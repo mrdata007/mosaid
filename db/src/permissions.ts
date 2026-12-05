@@ -173,7 +173,7 @@ export const PERMISSIONS: readonly Permission[] = [
   // costs, rates, margins, prices and hints (make the quote with sales.manage); formulas beyond the three shapes and the
   // company's templates. Owner only by default (OWNER_ONLY_BY_DEFAULT); never shop-safe, never connector-safe.
   { code: 'calc.use', requires: [], shopSafe: false, connectorSafe: false },
-  { code: 'calc.price', requires: ['calc.use', 'purchase_prices.view', 'sale_prices.view'], shopSafe: false, connectorSafe: false },
+  { code: 'calc.price', requires: ['calc.use', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view'], shopSafe: false, connectorSafe: false },
   { code: 'calc.templates', requires: ['calc.price'], shopSafe: false, connectorSafe: false },
 ];
 

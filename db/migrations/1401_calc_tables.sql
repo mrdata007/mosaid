@@ -135,7 +135,7 @@ CREATE TABLE public.calc_estimates (
   state              text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft', 'abandoned')),
   frozen_at          timestamptz,
   pricing_mode       text NOT NULL DEFAULT 'margin' CHECK (pricing_mode IN ('margin', 'markup')),
-  discount_bp        integer NOT NULL DEFAULT 0 CHECK (discount_bp BETWEEN 0 AND 10000),
+  discount_bp        integer NOT NULL DEFAULT 0 CHECK (discount_bp BETWEEN 0 AND 9900),
   price_rounding     integer NOT NULL DEFAULT 0 CHECK (price_rounding IN (0, 100, 1000, 10000)),
   vat_rate_bp        integer CHECK (vat_rate_bp IS NULL OR vat_rate_bp BETWEEN 0 AND 10000),
   customer_mode      text NOT NULL DEFAULT 'by_section' CHECK (customer_mode IN ('by_section', 'one_line')),
@@ -276,6 +276,8 @@ CREATE TABLE public.calc_quote_links (
   created_by  uuid NOT NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
   detached_at timestamptz,
+  -- the calculation revision the quote's lines were last written from (to_quote / update_quote, Fable M5)
+  synced_revision integer NOT NULL DEFAULT 1,
   UNIQUE (company_id, id),
   FOREIGN KEY (company_id, estimate_id) REFERENCES public.calc_estimates (company_id, id),
   FOREIGN KEY (company_id, quote_id) REFERENCES public.quotes (company_id, id),

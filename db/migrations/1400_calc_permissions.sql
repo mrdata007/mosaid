@@ -5,7 +5,8 @@
 --   calc.use        open the app, create calculations, type measures / quantities / labels, pick items, reference rows
 --                   and rates BY NAME. Sees no cost, no margin, no price (the métreur).
 --   calc.price      see and edit unit costs, rates, margins, prices; make the quote (with sales.manage).
---                   Requires calc.use, purchase_prices.view, sale_prices.view. Deliberately NOT wages.view: labour rates
+--                   Requires calc.use, purchase_prices.view, sale_prices.view and stock_value.view (the CMUP is stock value;
+--                   Fable review B3, lead decision 2026-12-05). Deliberately NOT wages.view: labour rates
 --                   here are typed rate cards per trade, not people's pay.
 --   calc.templates  formulas beyond the three common shapes, company templates, reference tables (phase 2 editors).
 --
@@ -15,5 +16,5 @@
 
 INSERT INTO public.permissions (code, requires, shop_safe, connector_safe) VALUES
   ('calc.use', ARRAY[]::text[], false, false),
-  ('calc.price', ARRAY['calc.use', 'purchase_prices.view', 'sale_prices.view'], false, false),
+  ('calc.price', ARRAY['calc.use', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view'], false, false),
   ('calc.templates', ARRAY['calc.price'], false, false);

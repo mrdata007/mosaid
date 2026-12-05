@@ -776,7 +776,7 @@ function Result({ e }: { e: CalcEstimate }) {
           </div>
           <label className="o-field__label">
             {t('editor.discount')}
-            <CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 10000); if (bp !== null) void s.price({ discountBp: bp }); }} />
+            <CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); if (bp !== null) void s.price({ discountBp: bp }); }} />
           </label>
           <label className="o-field__label">
             {t('editor.target')}
@@ -903,6 +903,7 @@ function QuoteStep({ e }: { e: CalcEstimate }) {
           <button type="button" className="o-btn" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
         </div>
       )}
+      {e.quoteOutOfDate && <p className="o-calc-note" data-tone="warning" role="status">{t('editor.quoteOutOfDate')}</p>}
       {e.quoteId && (
         <p>
           <Link to={`${QUOTE_PATH}/${e.quoteId}`} className="o-btn">{t('editor.openQuote', { number: e.quoteNumber ?? t('editor.draftQuote') })}</Link>

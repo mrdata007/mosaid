@@ -326,4 +326,47 @@ describe('golden files (public sources, to the centime)', () => {
     expect([p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([649995, 129999, 779994]);
     expect(q).toMatchObject({ est: '572000', margin: 1200 });
   });
+  it('Mechanics (Fable review): bars of 6 m (waste then step), a merged section spread line by line, rounding to 100 DH, a TTC company', async () => {
+    // tube sold by 6 m bars: 20,5 m net + 5 % = 21,525 m -> 4 bars = 24 m bought; 25,00 DH/m -> 600,00
+    await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = true WHERE id = $1', [G.companyId]));
+    try {
+      const id = await c.create(k, { templateKey: 'libre', customerId: customer, title: 'Garde-corps' });
+      let e = await c.get(k, id);
+      const [l1, l2] = e.lines;
+      const s2 = randomUUID();
+      await c.save(k, e, {
+        sections: { upsert: [{ id: s2, groupId: null, position: 2, title: 'Transport', mode: 'lines', priceNo: null, unit: null, qty: null }], remove: [] },
+        lines: {
+          upsert: [
+            { ...lineToPatch(l1!), label: 'Tube 40×40×2', unit: 'm', qtyTyped: '20.5', wasteBp: 500, step: '6' },
+            { ...lineToPatch(l2!), label: 'Pose', unit: 'h', qtyTyped: '6' },
+            { ...lineToPatch(l1!), id: randomUUID(), sectionId: s2, position: 1, kind: 'transport', costCategory: 'transport', label: 'Livraison', unit: 'forfait', qtyTyped: '1', wasteBp: 0, step: null },
+          ],
+          remove: [],
+        },
+      });
+      e = await c.get(k, id);
+      expect(byLabel(e, 'Tube 40×40×2')).toMatchObject({ qtyNet: '20.500', qty: '24.000' });
+      await c.costs(k, e, [
+        { lineId: byLabel(e, 'Tube 40×40×2').id, unitCostCentimes: 2500 },
+        { lineId: byLabel(e, 'Pose').id, unitCostCentimes: 8000 },
+        { lineId: byLabel(e, 'Livraison').id, unitCostCentimes: 15000 },
+      ]);
+      e = await c.get(k, id);
+      await c.price(k, e, { rateBp: 2000, priceRounding: 10000, sections: [{ sectionId: s2, customerMode: 'merged' }] });
+      e = await c.get(k, id);
+      expect(e.lines.map((l) => [l.label, l.costCentimes, l.priceCentimes])).toEqual([['Tube 40×40×2', 60000, 75000], ['Pose', 48000, 60000], ['Livraison', 15000, 18750]]);
+      // merged 187,50 spread by price (largest remainder): +104,17 / +83,33 -> 854,17 / 683,33; cost +83,33 / +66,67
+      // rounding 1 537,50 -> 1 500,00: -20,83 / -16,67 -> 833,34 / 666,66; unit prices 40,65 / 111,11 HT
+      // TTC company: 48,78 / 133,33 TTC unit -> 999,99 + 799,98 = 1 799,97 TTC; VAT per rate round(1 799,97 / 6) = 300,00
+      const { p } = await quoteAndCheck(id);
+      expect(p.lines.map((l) => [l.description, l.qty, l.listUnitPriceCentimes, (l as unknown as { costCentimes: number }).costCentimes])).toEqual([
+        ['Tube 40×40×2 (m)', '20.500', 4065, 68333],
+        ['Pose (h)', '6.000', 11111, 54667],
+      ]);
+      expect([p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([149997, 30000, 179997]);
+    } finally {
+      await t.asAdmin((q) => q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [G.companyId]));
+    }
+  });
 });

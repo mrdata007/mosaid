@@ -20,7 +20,7 @@
 -- Ventes guard (5): app.update_quote (restated from 0028:581, its only definition) and app.rep_update_quote (restated
 -- from 0166:642, its only definition) refuse to replace the LINES of a calculator-backed draft quote (calc_linked):
 -- they would silently drop the cost and margin. The validity date stays editable. "Détacher du calcul"
--- (calc.detach_quote, sales.manage) turns it into an ordinary quote. db/test/calc-quote.test.ts lists every function
+-- (calc.detach_quote, sales.manage) turns it into an ordinary quote. api/test/calc.test.ts lists every function
 -- that calls the quote line writer and fails on a new one without the guard or a reason.
 
 -- ---------------------------------------------------------------------------------------------
@@ -244,7 +244,11 @@ BEGIN
     v_target := CASE WHEN e.discount_bp > 0 THEN round(e.target_ht_centimes::numeric * 10000 / (10000 - e.discount_bp))::bigint
                      ELSE e.target_ht_centimes END;
   ELSIF e.price_rounding > 0 THEN
-    v_target := round(v_sum::numeric / e.price_rounding)::bigint * e.price_rounding;
+    -- rounding applies to what the customer pays: the net after the remise (Fable M1)
+    v_target := round(round(v_sum::numeric * (10000 - e.discount_bp) / 10000) / e.price_rounding) * e.price_rounding;
+    IF e.discount_bp > 0 THEN
+      v_target := round(v_target::numeric * 10000 / (10000 - e.discount_bp))::bigint;
+    END IF;
   END IF;
   IF v_target IS NOT NULL AND v_target <> v_sum THEN
     share := app._calc_spread(totals, v_target - v_sum);
@@ -299,6 +303,11 @@ CREATE FUNCTION app._calc_blockers(e public.calc_estimates, p_problems text[]) R
     CASE WHEN EXISTS (SELECT 1 FROM public.calc_lines l WHERE l.estimate_id = e.id AND l.error_code IS NULL
                         AND ((l.kind = 'percent' AND l.percent_bp IS NULL)
                              OR (l.kind <> 'percent' AND coalesce(l.qty, 0) > 0 AND l.unit_cost_centimes IS NULL))) THEN 'costs_missing' END,
+    CASE WHEN EXISTS (SELECT 1 FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id
+                       WHERE l.estimate_id = e.id AND s.mode = 'lines' AND l.cost_centimes IS NOT NULL AND l.price_centimes IS NULL)
+              OR EXISTS (SELECT 1 FROM public.calc_sections s
+                          WHERE s.estimate_id = e.id AND s.mode = 'per_unit' AND s.unit_cost_centimes IS NOT NULL AND s.unit_price_centimes IS NULL)
+         THEN 'price_missing' END,
     CASE WHEN 'unit_qty_zero' = ANY (p_problems) THEN 'unit_qty_zero' END,
     CASE WHEN 'nothing_to_show' = ANY (p_problems) THEN 'nothing_to_show' END,
     CASE WHEN 'too_many_lines' = ANY (p_problems) THEN 'too_many_lines' END,
@@ -322,7 +331,13 @@ CREATE FUNCTION app._calc_checks(p_id uuid) RETURNS jsonb
                       WHEN l.kind <> 'percent' AND l.qty = 0 AND l.unit_cost_centimes IS NULL THEN NULL
                  END AS code, l.id, l.section_id, s.position AS spos, l.position AS lpos
             FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id
-           WHERE l.estimate_id = p_id) z
+           WHERE l.estimate_id = p_id
+          UNION ALL
+          -- « tout ce qui précède » does not count the per-unit sections placed before (Fable M3; phase 2 adds them)
+          SELECT 'percent_skips_per_unit', l.id, l.section_id, s.position, l.position
+            FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id
+           WHERE l.estimate_id = p_id AND l.kind = 'percent' AND l.percent_base ->> 'scope' = 'before' AND s.mode = 'lines'
+             AND EXISTS (SELECT 1 FROM public.calc_sections b WHERE b.estimate_id = p_id AND b.mode = 'per_unit' AND b.position < s.position)) z
    WHERE z.code IS NOT NULL
 $$;
 
@@ -419,7 +434,7 @@ BEGIN
   IF 'frozen' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_frozen'; END IF;
   IF 'abandoned' = ANY (p_blockers) THEN RAISE EXCEPTION 'already_decided'; END IF;
   IF 'lines_to_fix' = ANY (p_blockers) OR 'unit_qty_zero' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_lines_to_fix'; END IF;
-  IF 'costs_missing' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_costs_missing'; END IF;
+  IF 'costs_missing' = ANY (p_blockers) OR 'price_missing' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_costs_missing'; END IF;
   IF 'nothing_to_show' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_nothing_to_show'; END IF;
   IF 'too_many_lines' = ANY (p_blockers) THEN RAISE EXCEPTION 'calc_too_many_lines'; END IF;
   IF 'no_customer' = ANY (p_blockers) THEN RAISE EXCEPTION 'customer_required'; END IF;
@@ -488,8 +503,8 @@ BEGIN
   END IF;
   SELECT x.prices_include_vat INTO v_incl FROM public.companies x WHERE x.id = c;
   v_q := app._create_quote(e.customer_id, app._calc_quote_json(cl.lines, v_incl), NULL, p_valid_until);
-  INSERT INTO public.calc_quote_links (company_id, estimate_id, quote_id, created_by)
-  VALUES (c, p_id, v_q, app.current_user_id()) RETURNING id INTO v_link;
+  INSERT INTO public.calc_quote_links (company_id, estimate_id, quote_id, created_by, synced_revision)
+  VALUES (c, p_id, v_q, app.current_user_id(), e.revision) RETURNING id INTO v_link;
   PERFORM app._calc_after_write(e, v_q, v_link, cl.lines, coalesce(p_confirm, false));
   PERFORM app._calc_bump(p_id);
   RETURN app._event_end(p_event, 'calc_to_quote', h, v_q);
@@ -523,6 +538,7 @@ BEGIN
   PERFORM app._calc_raise_blockers(app._calc_blockers(e, cl.problems));
   PERFORM app._write_quote_lines(q.id, q.prices_include_vat, app._calc_quote_json(cl.lines, q.prices_include_vat));
   PERFORM app._calc_after_write(e, q.id, v_link, cl.lines, coalesce(p_confirm, false));
+  UPDATE public.calc_quote_links SET synced_revision = e.revision WHERE id = v_link;
   PERFORM app._calc_bump(p_id);
   RETURN q.id;
 END $$;
@@ -551,6 +567,7 @@ BEGIN
     RAISE EXCEPTION 'already_decided';
   END IF;
   UPDATE public.calc_quote_links SET detached_at = now() WHERE id = v_link;
+  DELETE FROM public.calc_quote_line_map WHERE link_id = v_link;
   UPDATE public.calc_estimates SET revision = revision + 1, updated_at = now() WHERE id = v_estimate;
   RETURN true;
 END $$;
@@ -621,12 +638,14 @@ CREATE FUNCTION app.tg_calc_quote_status() RETURNS trigger
 BEGIN
   IF OLD.status::text = 'draft' AND NEW.status::text IN ('sent', 'accepted') THEN
     UPDATE public.calc_estimates e SET frozen_at = now()
-     WHERE e.frozen_at IS NULL
+     WHERE e.frozen_at IS NULL AND e.state = 'draft'
        AND e.id IN (SELECT k.estimate_id FROM public.calc_quote_links k
                      WHERE k.company_id = NEW.company_id AND k.quote_id = NEW.id AND k.detached_at IS NULL);
   ELSIF OLD.status::text = 'draft' AND NEW.status::text = 'cancelled' THEN
     -- a cancelled DRAFT releases the calculation (back to "brouillon, sans devis"); after sending, a refusal or a
     -- cancellation never unfreezes it
+    DELETE FROM public.calc_quote_line_map m USING public.calc_quote_links k
+     WHERE m.link_id = k.id AND k.company_id = NEW.company_id AND k.quote_id = NEW.id AND k.detached_at IS NULL;
     UPDATE public.calc_quote_links k SET detached_at = now()
      WHERE k.company_id = NEW.company_id AND k.quote_id = NEW.id AND k.detached_at IS NULL;
   END IF;

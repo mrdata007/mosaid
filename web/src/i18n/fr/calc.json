@@ -137,7 +137,8 @@
     "ownLastPurchase": "dernier achat {{price}} par {{unit}} chez {{supplier}} le {{date}}.",
     "ownUsualMargin": "votre marge habituelle sur ce modèle : {{pct}} ({{count}} devis gagnés).",
     "use": "Utiliser",
-    "market": "Repère Mosaid (médiane de {{n}} entreprises, {{days}} j) : {{price}} par {{unit}}."
+    "market": "Repère Mosaid (médiane de {{n}} entreprises, {{days}} j) : {{price}} par {{unit}}.",
+    "quoteOutOfDate": "Le calcul a changé depuis le devis : « Mettre à jour le devis » avant de l’envoyer."
   },
   "cols": {
     "line": "Ligne",
@@ -211,14 +212,16 @@
     "nothing_to_show": "Rien à montrer au client : au moins une ligne visible avec un prix.",
     "too_many_lines": "Plus de 200 lignes : regroupez des sections en une ligne.",
     "no_customer": "Choisissez le client.",
-    "other": "Le devis ne peut pas être fait pour l'instant."
+    "other": "Le devis ne peut pas être fait pour l'instant.",
+    "price_missing": "Un prix de vente manque (marge invalide pour le mode choisi)."
   },
   "checks": {
     "unpriced": "Ligne sans prix",
     "cost_missing": "Article sans coût (0 DH)",
     "negative_qty": "Quantité négative",
     "line_to_fix": "Ligne à corriger",
-    "unit_mismatch": "Unité différente de l'article"
+    "unit_mismatch": "Unité différente de l'article",
+    "percent_skips_per_unit": "Frais « tout ce qui précède » : les ouvrages au prix unitaire avant cette ligne ne sont pas comptés"
   },
   "errors": {
     "stale": "Quelqu'un a modifié ce calcul — rechargé, refaites votre changement.",

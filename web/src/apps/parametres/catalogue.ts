@@ -109,7 +109,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage']), c('contracts.view'), c('contracts.manage', ['contracts.view']), c('contracts.post', ['contracts.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
   // 1400 Calculateur de devis: quantities only; costs, margins, prices; formulas and templates (owner only by default)
-  { id: 'calculateur', codes: [c('calc.use'), c('calc.price', ['calc.use', 'purchase_prices.view', 'sale_prices.view']), c('calc.templates', ['calc.price'])] },
+  { id: 'calculateur', codes: [c('calc.use'), c('calc.price', ['calc.use', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view']), c('calc.templates', ['calc.price'])] },
   // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers); 1221 inbox.manage
   { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view']), c('inbox.manage', ['inbox.view'])] },
   {

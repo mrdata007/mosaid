@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CALC_INDUSTRIES, CALC_TEMPLATE_TAGS, CalcTemplateV1, parseFormula } from '@erp/contract';
+import { CALC_INDUSTRIES, CALC_TEMPLATE_TAGS, CalcTemplateV1, COMPANY_INDUSTRIES, parseFormula } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 
 const seed = fileURLToPath(new URL('../../db/seed/', import.meta.url));
@@ -75,9 +75,8 @@ describe('starter templates', () => {
     }
   });
 
-  it('the industry list matches the onboarding list (1370 on feat/onboarding-industry) without autre', () => {
-    expect([...CALC_INDUSTRIES]).toEqual(['negoce_distribution', 'btp_gros_oeuvre', 'btp_second_oeuvre', 'charpente_metallique', 'menuiserie', 'peinture',
-      'atelier_fabrication', 'transport_logistique', 'services', 'agroalimentaire', 'commerce_detail']);
+  it('the industry list is the onboarding list (1370 COMPANY_INDUSTRIES) without autre', () => {
+    expect([...CALC_INDUSTRIES]).toEqual(COMPANY_INDUSTRIES.filter((x) => x !== 'autre'));
   });
 });
 

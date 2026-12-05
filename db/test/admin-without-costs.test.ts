@@ -55,7 +55,8 @@ const at0037 = (codes: readonly string[]): string[] =>
 
 describe('admin template (src/permissions.ts)', () => {
   it('excludes the cost, ledger, connector and payroll codes from the admin template', () => {
-    expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(sorted([...REMOVED, ...LEDGER]));
+    // 1400 (Fable B3): calc.price requires stock_value.view, so it and calc.templates reach it
+    expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(sorted([...REMOVED, ...LEDGER, 'calc.price', 'calc.templates']));
     // 0098: connectors.link is in no template (owner only by default).
     // 1400: the Calculateur codes are owner only by default (in no template).
     const excluded = [...REMOVED, ...LEDGER, 'connectors.link', ...PAYROLL, ...CALC];

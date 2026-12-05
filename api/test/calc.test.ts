@@ -242,7 +242,7 @@ describe('the quote bridge', () => {
     expect(qrow).toEqual({ ht: '150000', est: '120000', margin: 2000, status: 'draft' });
     const g = await c.get(owner(), e.id);
     expect(g).toMatchObject({ status: 'quoted', quoteId: q1.quoteId, quoteHtCentimes: 150000, frozen: false });
-    expect(await c.data('calc.for_quote', metreur(), { quoteId: q1.quoteId })).toEqual({ estimateId: e.id, frozen: false });
+    expect(await c.data('calc.for_quote', metreur(), { quoteId: q1.quoteId })).toEqual({ estimateId: e.id, frozen: false, outOfDate: false });
   });
 
   it('units: a company unit with the same code is used, otherwise the unit goes into the description; zero lines are left out', async () => {
@@ -316,7 +316,7 @@ describe('the quote bridge', () => {
 
   it('selling under cost: the header margin is 0; under the minimum margin the owner confirms, anyone else is refused', async () => {
     await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code)
-                               SELECT $1, $2, x FROM unnest(ARRAY['calc.price', 'purchase_prices.view']) x ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
+                               SELECT $1, $2, x FROM unnest(ARRAY['calc.price', 'purchase_prices.view', 'stock_value.view']) x ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
     const e = await pricedEstimate();
     await c.price(owner(), e, { targetHtCentimes: 100000 });
     let g = await c.get(owner(), e.id);
@@ -452,6 +452,11 @@ describe('freeze, the Ventes guard, detach', () => {
     const bad = rows.filter((r) => !r.src.includes('app._calc_quote_guard(') && !(r.name in reasons)).map((r) => r.name);
     expect(bad).toEqual([]);
     expect(rows.map((r) => r.name)).toEqual(expect.arrayContaining(['update_quote', 'rep_update_quote']));
+    // Fable M11: no function writes quote_lines directly besides the line writer itself
+    const direct = await t.asAdmin((q) => q<{ name: string }>(
+      `SELECT DISTINCT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname IN ('app', 'public') AND p.prosrc ~* $1 ORDER BY 1`, ['(insert\\s+into|update|delete\\s+from)\\s+(public\\.)?quote_lines\\M']));
+    expect(direct.map((r) => r.name)).toEqual(['_write_quote_lines']);
   });
 
   it('a cancelled draft releases the calculation; a cancelled sent quote does not unfreeze', async () => {
@@ -549,6 +554,18 @@ describe('templates, order, rates', () => {
     expect(fab.orderedBy).toBe('sectors');
     expect(fab.templates.slice(0, 3).map((x) => [x.key, x.rank])).toEqual([['libre', 'free'], ['atelier_fabrication', 'industry'], ['charpente_metallique', 'industry']]);
     expect(fab.templates.slice(3).every((x) => x.rank === 'other')).toBe(true);
+    // the owner-chosen industries (1370) win over the sectors: primary first, then the other industries
+    await t.asAdmin((q) => q(`INSERT INTO company_industries (company_id, industry, is_primary) VALUES ($1, 'services', true), ($1, 'negoce_distribution', false)`, [B.companyId]));
+    const ind = await order(tok(B, 'owner'));
+    expect(ind.orderedBy).toBe('industries');
+    expect(ind.templates.slice(0, 3).map((x) => [x.key, x.rank])).toEqual([['libre', 'free'], ['services', 'primary'], ['negoce', 'industry']]);
+    // only « autre »: nothing matches and everything is shown (the sectors are not used)
+    await t.asAdmin((q) => q('DELETE FROM company_industries WHERE company_id = $1', [B.companyId]));
+    await t.asAdmin((q) => q(`INSERT INTO company_industries (company_id, industry, is_primary, detail) VALUES ($1, 'autre', true, 'Divers')`, [B.companyId]));
+    const autre = await order(tok(B, 'owner'));
+    expect(autre.orderedBy).toBe('industries');
+    expect(autre.templates.slice(1).every((x) => x.rank === 'other')).toBe(true);
+    await t.asAdmin((q) => q('DELETE FROM company_industries WHERE company_id = $1', [B.companyId]));
   });
 
   it('Mosaid ships no price: a rate the company has not filled is a gap; filled once, « Mettre mes tarifs » puts it on the lines', async () => {
@@ -593,17 +610,17 @@ describe('plan gating and the Ventes entry points', () => {
     await c.price(owner(), e, { rateBp: 2000 });
     e = await c.get(owner(), id);
     const q = (await c.data<{ quoteId: string }>('calc.to_quote', owner(), { clientEventId: randomUUID(), id, revision: e.revision })).quoteId;
-    expect(await c.data('calc.for_quote', owner(), { quoteId: q })).toEqual({ estimateId: id, frozen: false });
+    expect(await c.data('calc.for_quote', owner(), { quoteId: q })).toEqual({ estimateId: id, frozen: false, outOfDate: false });
     // a manual quote has no link
     const manual = await c.data<{ id: string }>('quotes.create', owner(), { customerId: customer, lines: [{ description: 'Pose', qty: 2.5, unitPriceCentimes: 15000, vatRateBp: 2000 }] });
-    expect(await c.data('calc.for_quote', owner(), { quoteId: manual.id })).toEqual({ estimateId: null, frozen: false });
+    expect(await c.data('calc.for_quote', owner(), { quoteId: manual.id })).toEqual({ estimateId: null, frozen: false, outOfDate: false });
     // « Calculer cette offre »: its customer and lines as free lines, no price copied as a cost
     const copy = await c.create(owner(), { fromQuoteId: manual.id });
     const g = await c.get(owner(), copy);
     expect(g).toMatchObject({ origin: 'quote_copy', customerId: customer });
     expect(g.lines.map((l) => [l.label, l.qty, l.unitCostCentimes, l.qtyOrigin])).toEqual([['Pose', '2.500', null, 'quote_copy']]);
     // the copied quote stays a manual quote
-    expect(await c.data('calc.for_quote', owner(), { quoteId: manual.id })).toEqual({ estimateId: null, frozen: false });
+    expect(await c.data('calc.for_quote', owner(), { quoteId: manual.id })).toEqual({ estimateId: null, frozen: false, outOfDate: false });
   });
 });
 

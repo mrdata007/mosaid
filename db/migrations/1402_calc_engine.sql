@@ -151,6 +151,19 @@ $$;
 -- 2. Default costs (dated snapshots, D13): stock item, company rate, company library price
 -- ---------------------------------------------------------------------------------------------
 
+-- How many base units one `p_unit` of the item is: 1 for its base unit (or no unit), the conversion factor for a unit it
+-- has a conversion for, NULL for any other unit (Fable B2: an unknown unit is a gap, never factor 1).
+CREATE FUNCTION app._calc_unit_factor(p_item uuid, p_unit text) RETURNS numeric
+  LANGUAGE sql STABLE SET search_path = app, public, pg_temp AS $$
+  SELECT CASE
+           WHEN p_unit IS NULL OR btrim(p_unit) = '' THEN 1
+           WHEN EXISTS (SELECT 1 FROM public.items i JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
+                         WHERE i.company_id = app.current_company_id() AND i.id = p_item AND lower(btrim(u.code)) = lower(btrim(p_unit))) THEN 1
+           ELSE (SELECT k.factor_to_base FROM public.item_unit_conversions k JOIN public.units u ON u.company_id = k.company_id AND u.id = k.unit_id
+                  WHERE k.company_id = app.current_company_id() AND k.item_id = p_item AND lower(btrim(u.code)) = lower(btrim(p_unit)) LIMIT 1)
+         END
+$$;
+
 -- An item's usable cost per 100 units of `p_unit` (the line's unit text: the item's base unit, or a unit it has a
 -- conversion for): CMUP (stock value / quantity) when the stock has a value, else the last purchase price. A cost of
 -- 0 DH or unknown answers NULL ("Coût manquant"): an item is never used at 0 (Ali 2026-12-05).
@@ -159,8 +172,7 @@ CREATE FUNCTION app._calc_item_cost(p_item uuid, p_unit text, OUT per100 bigint,
 DECLARE
   c uuid := app.current_company_id();
   v_base numeric;
-  v_factor numeric := 1;
-  v_conv numeric;
+  v_factor numeric;
 BEGIN
   SELECT CASE WHEN ic.total_qty_base > 0 AND ic.total_value_centimes > 0 THEN ic.total_value_centimes::numeric / ic.total_qty_base END
     INTO v_base FROM public.item_costs ic WHERE ic.company_id = c AND ic.item_id = p_item;
@@ -177,11 +189,10 @@ BEGIN
   IF v_base IS NULL THEN
     RETURN;
   END IF;
-  IF p_unit IS NOT NULL THEN
-    SELECT k.factor_to_base INTO v_conv
-      FROM public.item_unit_conversions k JOIN public.units u ON u.company_id = k.company_id AND u.id = k.unit_id
-     WHERE k.company_id = c AND k.item_id = p_item AND lower(btrim(u.code)) = lower(btrim(p_unit));
-    v_factor := coalesce(v_conv, 1);
+  v_factor := app._calc_unit_factor(p_item, p_unit);
+  IF v_factor IS NULL THEN
+    source := NULL;
+    RETURN;
   END IF;
   per100 := round(v_base * v_factor * 100)::bigint;
   IF per100 <= 0 THEN
@@ -379,6 +390,9 @@ END $$;
 -- 5. The patch writer (calc.save and calc.create): rows by id, structure and quantities only
 -- ---------------------------------------------------------------------------------------------
 
+-- Quantities come from the API's evaluator (contract/src/calc/patch.ts); this writer re-checks typed lines, waste, step
+-- and bounds. A direct app_user caller holding calc.use could still send its own formula results: accepted (Fable review:
+-- a calc.use person can type any quantity anyway); revisit if any door other than the API ever reaches the database.
 -- p_internal: the template / quote copy built by the API for calc.create (may carry inputLabels, rateKey, library
 -- row code, costBasis, qtyOrigin, variable labels). A client calc.save never reaches these keys (strict schema).
 CREATE FUNCTION app._calc_apply_patch(p_id uuid, p_patch jsonb, p_quantities jsonb, p_internal boolean) RETURNS void
@@ -579,7 +593,9 @@ BEGIN
                            ELSE (SELECT r."values" FROM public.calc_library_rows r WHERE r.id = l.library_row_id) END;
       -- What the line IS changed (item, row, rate) -> the old cost snapshot no longer fits: the default is taken again.
       v_changed := old.id IS NULL OR old.item_id IS DISTINCT FROM l.item_id OR old.library_row_id IS DISTINCT FROM l.library_row_id
-                   OR old.rate_id IS DISTINCT FROM l.rate_id OR old.kind IS DISTINCT FROM l.kind
+                   OR old.rate_id IS DISTINCT FROM l.rate_id
+                   OR (old.kind IS DISTINCT FROM l.kind AND (l.kind = 'percent' OR old.kind = 'percent'
+                       OR l.item_id IS NOT NULL OR l.rate_id IS NOT NULL OR l.library_row_id IS NOT NULL))
                    OR (l.item_id IS NOT NULL AND old.unit IS DISTINCT FROM l.unit);
       l.cost_basis := CASE WHEN p_internal AND x ? 'costBasis' THEN app._j_int(x, 'costBasis') ELSE coalesce(old.cost_basis, 1) END;
       IF l.cost_basis NOT IN (1, 100, 1000) THEN
@@ -613,6 +629,13 @@ BEGIN
         cost_source = EXCLUDED.cost_source, cost_source_at = EXCLUDED.cost_source_at, cost_source_ref = EXCLUDED.cost_source_ref,
         percent_bp = EXCLUDED.percent_bp, rate_bp = EXCLUDED.rate_bp;
     END LOOP;
+  END IF;
+
+  -- Positions are unique (Fable M4: the percent base and the customer order must not depend on row order)
+  IF EXISTS (SELECT 1 FROM public.calc_sections z WHERE z.estimate_id = p_id GROUP BY z.position HAVING count(*) > 1)
+     OR EXISTS (SELECT 1 FROM public.calc_lines z WHERE z.estimate_id = p_id GROUP BY z.section_id, z.position HAVING count(*) > 1)
+     OR EXISTS (SELECT 1 FROM public.calc_groups z WHERE z.estimate_id = p_id GROUP BY z.position HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'invalid_event';
   END IF;
 
   -- Limits (2.1)
@@ -826,11 +849,30 @@ END $$;
 
 -- Mode switch keeps the price (4.1): margin m -> mark-up m / (1 - m); mark-up k -> margin k / (1 + k), nearest bp.
 CREATE FUNCTION app._calc_convert_rate(p_rate integer, p_to text) RETURNS integer
-  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT CASE WHEN p_rate IS NULL THEN NULL
-              WHEN p_to = 'markup' THEN round(p_rate::numeric * 10000 / (10000 - p_rate))::integer
-              ELSE round(p_rate::numeric * 10000 / (10000 + p_rate))::integer END
-$$;
+  LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog AS $$
+DECLARE
+  v numeric;
+BEGIN
+  IF p_rate IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF p_to = 'markup' THEN
+    IF p_rate >= 10000 THEN
+      RAISE EXCEPTION 'invalid_amount';
+    END IF;
+    v := round(p_rate::numeric * 10000 / (10000 - p_rate));
+    -- a margin over 90,9 % is a mark-up over the 1 000 % limit (Fable B1): refused in words, never a raw check
+    IF v > 100000 THEN
+      RAISE EXCEPTION 'invalid_amount';
+    END IF;
+  ELSE
+    v := round(p_rate::numeric * 10000 / (10000 + p_rate));
+    IF v > 9500 THEN
+      RAISE EXCEPTION 'invalid_amount';
+    END IF;
+  END IF;
+  RETURN v::integer;
+END $$;
 
 CREATE FUNCTION app._calc_rate_ok(p_rate integer, p_mode text) RETURNS boolean
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
@@ -868,7 +910,7 @@ BEGIN
   IF p ? 'customerLabel' THEN e.customer_label := nullif(btrim(p ->> 'customerLabel'), ''); END IF;
   IF p ? 'customerUnit' THEN e.customer_unit := nullif(btrim(p ->> 'customerUnit'), ''); END IF;
   IF p ? 'customerQtyFrom' THEN e.customer_qty_from := nullif(btrim(p ->> 'customerQtyFrom'), ''); END IF;
-  IF e.discount_bp < 0 OR e.discount_bp > 10000 OR e.target_ht_centimes < 0 OR e.vat_rate_bp < 0 OR e.vat_rate_bp > 10000 THEN
+  IF e.discount_bp < 0 OR e.discount_bp > 9900 OR e.target_ht_centimes < 0 OR e.vat_rate_bp < 0 OR e.vat_rate_bp > 10000 THEN
     RAISE EXCEPTION 'invalid_amount';
   END IF;
   UPDATE public.calc_estimates
@@ -897,6 +939,11 @@ BEGIN
     UPDATE public.calc_lines SET rate_bp = app._j_int(x, 'rateBp') WHERE id = app._j_uuid(x, 'lineId') AND estimate_id = p_id;
     IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   END LOOP;
+  -- every stored rate must mean something in the mode in force (Fable B1: a switch without conversion)
+  IF EXISTS (SELECT 1 FROM public.calc_lines z WHERE z.estimate_id = p_id AND z.rate_bp IS NOT NULL AND NOT app._calc_rate_ok(z.rate_bp, v_mode))
+     OR EXISTS (SELECT 1 FROM public.calc_sections z WHERE z.estimate_id = p_id AND z.rate_bp IS NOT NULL AND NOT app._calc_rate_ok(z.rate_bp, v_mode)) THEN
+    RAISE EXCEPTION 'invalid_amount';
+  END IF;
   PERFORM app._calc_recompute(p_id);
   RETURN app._calc_bump(p_id);
 END $$;
@@ -931,6 +978,10 @@ CREATE FUNCTION app.calc_abandon(p_id uuid, p_revision integer) RETURNS boolean
 BEGIN
   PERFORM app._calc_require('calc.use');
   PERFORM app._calc_for_write(p_id, p_revision);
+  -- detach or cancel the quote first (Fable B4: sending it from Ventes must never fail on an abandoned calculation)
+  IF EXISTS (SELECT 1 FROM public.calc_quote_links k WHERE k.estimate_id = p_id AND k.detached_at IS NULL) THEN
+    RAISE EXCEPTION 'calc_linked';
+  END IF;
   UPDATE public.calc_estimates SET state = 'abandoned', revision = revision + 1, updated_at = now() WHERE id = p_id;
   RETURN true;
 END $$;
@@ -947,14 +998,15 @@ CREATE FUNCTION app._calc_company_industries(OUT industries text[], OUT primary_
   LANGUAGE plpgsql STABLE SET search_path = app, public, pg_temp AS $$
 DECLARE
   c uuid := app.current_company_id();
+  n integer;
 BEGIN
   IF to_regclass('public.company_industries') IS NOT NULL THEN
     EXECUTE 'SELECT array_agg(industry ORDER BY is_primary DESC, industry) FILTER (WHERE industry <> ''autre''),
-                    max(industry) FILTER (WHERE is_primary AND industry <> ''autre'')
+                    max(industry) FILTER (WHERE is_primary AND industry <> ''autre''), count(*)::integer
                FROM public.company_industries WHERE company_id = $1'
-      INTO industries, primary_industry USING c;
-    -- a company that chose only 'autre' matches nothing and sees everything (3.1)
-    IF industries IS NOT NULL THEN
+      INTO industries, primary_industry, n USING c;
+    -- any choice on file wins over the sectors; a company that chose only 'autre' matches nothing and sees everything (3.1)
+    IF n > 0 THEN
       via := 'industries';
       RETURN;
     END IF;
@@ -1082,12 +1134,15 @@ BEGIN
     'quoteId', qt.id, 'quoteStatus', qt.status::text,
     'quoteNumber', CASE WHEN qt.number IS NOT NULL THEN 'DV-' || qt.year || '-' || lpad(qt.number::text, 4, '0') END,
     'openQuotes', v_open,
+    -- the calculation changed after its quote was last written (Fable M5)
+    'quoteOutOfDate', coalesce((SELECT k.synced_revision < e.revision - 1 FROM public.calc_quote_links k
+                                 WHERE k.estimate_id = e.id AND k.detached_at IS NULL), false),
     'openQuoteIds', coalesce((SELECT jsonb_agg(q.id ORDER BY q.created_at) FROM public.calc_quote_links k
                                JOIN public.calc_estimates o ON o.id = k.estimate_id
                                JOIN public.quotes q ON q.company_id = k.company_id AND q.id = k.quote_id
                               WHERE o.company_id = c AND o.root_id = e.root_id AND o.id <> e.id AND k.detached_at IS NULL
                                 AND q.status::text IN ('draft', 'sent')), '[]'::jsonb),
-    'pricingMode', e.pricing_mode, 'discountBp', e.discount_bp, 'priceRounding', e.price_rounding, 'vatRateBp', e.vat_rate_bp,
+    'pricingMode', e.pricing_mode, 'discountBp', CASE WHEN m THEN e.discount_bp END, 'priceRounding', e.price_rounding, 'vatRateBp', e.vat_rate_bp,
     'customerMode', e.customer_mode, 'customerLabel', e.customer_label, 'customerUnit', e.customer_unit,
     'customerQtyFrom', e.customer_qty_from, 'keyUnit', e.key_unit, 'rateKeys', to_jsonb(e.rate_keys),
     'variables', coalesce((SELECT jsonb_agg(jsonb_build_object('key', v.key, 'labelFr', v.label_fr, 'labelAr', v.label_ar, 'unit', v.unit,
@@ -1149,9 +1204,10 @@ DECLARE
   r record;
 BEGIN
   PERFORM app._calc_require('calc.use');
-  SELECT e.id, e.frozen_at INTO r FROM public.calc_quote_links k JOIN public.calc_estimates e ON e.id = k.estimate_id
+  SELECT e.id, e.frozen_at, k.synced_revision < e.revision - 1 AS stale INTO r
+    FROM public.calc_quote_links k JOIN public.calc_estimates e ON e.id = k.estimate_id
    WHERE k.company_id = app.current_company_id() AND k.quote_id = p_quote AND k.detached_at IS NULL;
-  RETURN jsonb_build_object('estimateId', r.id, 'frozen', coalesce(r.frozen_at IS NOT NULL, false));
+  RETURN jsonb_build_object('estimateId', r.id, 'frozen', coalesce(r.frozen_at IS NOT NULL, false), 'outOfDate', coalesce(r.stale, false));
 END $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -1166,7 +1222,7 @@ BEGIN
     'app._calc_wall()', 'app._calc_require(text)', 'app._calc_can_price()', 'app._price_from_cost(bigint, integer)',
     'app._calc_price(bigint, text, integer)', 'app._calc_gross(numeric, integer, numeric)', 'app.calc_min_margin_bp()',
     'app._calc_dec(jsonb, text)', 'app._calc_status(text, text)', 'app._calc_for_write(uuid, integer)', 'app._calc_bump(uuid)',
-    'app._calc_item_cost(uuid, text)', 'app._calc_default_cost(public.calc_lines)', 'app._calc_current_rate(text)',
+    'app._calc_unit_factor(uuid, text)', 'app._calc_item_cost(uuid, text)', 'app._calc_default_cost(public.calc_lines)', 'app._calc_current_rate(text)',
     'app._calc_recompute(uuid)', 'app._calc_formula_doc(uuid)', 'app.calc_formula_doc(uuid)', 'app.calc_library_values(uuid[])',
     'app._calc_apply_patch(uuid, jsonb, jsonb, boolean)', 'app.calc_save(uuid, integer, jsonb, jsonb)',
     'app.calc_template_for_create(text)', 'app.calc_quote_copy_source(uuid)', 'app.calc_create(uuid, jsonb, jsonb, jsonb)',

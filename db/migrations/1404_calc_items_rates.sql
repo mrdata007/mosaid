@@ -27,13 +27,17 @@ CREATE FUNCTION app.calc_items(p_search text, p_limit integer) RETURNS jsonb
 DECLARE
   c uuid := app.current_company_id();
   m boolean;
+  v_stock boolean;
   s text := lower(btrim(coalesce(p_search, '')));
 BEGIN
   PERFORM app._calc_require('calc.use');
-  m := app._calc_can_price() AND app.has_permission('purchase_prices.view');
+  -- the cost (CMUP = stock value) only with calc.price (which requires stock_value.view) and the site stock rule
+  m := app._calc_can_price() AND app.has_permission('purchase_prices.view') AND app.can_see_stock_value();
+  -- the quantity on hand only with the stock read right (Fable M8)
+  v_stock := app.has_permission('stock.view_movements');
   RETURN coalesce((
     SELECT jsonb_agg(jsonb_build_object(
-             'id', z.id, 'code', z.code, 'name', z.name, 'unitCode', z.unit_code, 'qtyOnHand', trim_scale(z.on_hand)::text,
+             'id', z.id, 'code', z.code, 'name', z.name, 'unitCode', z.unit_code, 'qtyOnHand', CASE WHEN v_stock THEN trim_scale(z.on_hand)::text END,
              'noValue', z.per100 IS NULL, 'costPer100Centimes', CASE WHEN m THEN z.per100 END,
              'costSource', CASE WHEN m THEN z.source END, 'uses', z.uses) ORDER BY z.uses DESC, z.name)
       FROM (SELECT i.id, i.code, i.name, u.code AS unit_code,
@@ -112,6 +116,7 @@ DECLARE
   v_unit text;
   v_cmup bigint;
   v_last numeric;
+  v_factor numeric;
   best record;
 BEGIN
   PERFORM app._calc_require('calc.price');
@@ -131,9 +136,12 @@ BEGIN
      WHERE i.company_id = c AND i.id = v_item;
   END IF;
   IF v_item IS NOT NULL THEN
-    SELECT CASE WHEN x.total_qty_base > 0 AND x.total_value_centimes > 0 THEN round(x.total_value_centimes::numeric * 100 / x.total_qty_base)::bigint END
+    -- both at the line's unit (Fable B2), NULL when the unit has no conversion; the CMUP only with stock value (B3)
+    v_factor := app._calc_unit_factor(v_item, v_unit);
+    SELECT CASE WHEN x.total_qty_base > 0 AND x.total_value_centimes > 0 AND v_factor IS NOT NULL AND app.can_see_stock_value()
+                THEN round(x.total_value_centimes::numeric * 100 * v_factor / x.total_qty_base)::bigint END
       INTO v_cmup FROM public.item_costs x WHERE x.company_id = c AND x.item_id = v_item;
-    v_last := app._last_purchase_price(c, v_item);
+    v_last := app._last_purchase_price(c, v_item) * v_factor;
   END IF;
   SELECT r.source_ref, r.line_per100 INTO best FROM app._calc_purchase_rows(v_item, coalesce(p_search, ''), p_days, v_unit) r
    WHERE r.line_per100 IS NOT NULL AND r.line_per100 > 0 ORDER BY r.line_per100, r.doc_date DESC NULLS LAST LIMIT 1;
@@ -158,7 +166,8 @@ BEGIN
   PERFORM app.require_permission('purchase_prices.view');
   RETURN coalesce((
     SELECT jsonb_agg(jsonb_build_object('id', i.id, 'code', i.code, 'name', i.name, 'unitCode', u.code,
-             'qtyOnHand', trim_scale(coalesce((SELECT sum(sl.qty_base) FROM public.stock_levels sl WHERE sl.company_id = c AND sl.item_id = i.id), 0))::text,
+             'qtyOnHand', trim_scale(coalesce((SELECT sum(sl.qty_base) FROM public.stock_levels sl WHERE sl.company_id = c AND sl.item_id = i.id
+                                                AND NOT (sl.location_id = ANY (app.hidden_stock_locations()))), 0))::text,
              'lastPricePer100Centimes', CASE WHEN app._last_purchase_price(c, i.id) > 0 THEN round(app._last_purchase_price(c, i.id) * 100)::bigint END)
              ORDER BY i.name)
       FROM public.items i JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id

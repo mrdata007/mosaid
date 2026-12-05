@@ -192,8 +192,11 @@ export const CalcEstimate = z.strictObject({
   /** Other open quotes of the same job (earlier versions still draft / sent): "2 devis ouverts". */
   openQuotes: z.number().int(),
   openQuoteIds: z.array(Id),
+  /** The calculation changed after its quote's lines were last written (« Mettre à jour le devis »). */
+  quoteOutOfDate: z.boolean(),
   pricingMode: CalcPricingMode,
-  discountBp: z.number().int(),
+  /** Commercial: null without calc.price. */
+  discountBp: z.number().int().nullable(),
   priceRounding: z.number().int(),
   vatRateBp: z.number().int().nullable(),
   customerMode: z.enum(['by_section', 'one_line']),
@@ -231,7 +234,7 @@ export const calcGet = defineOp({ name: 'calc.get', input: z.strictObject({ id: 
 export const calcForQuote = defineOp({
   name: 'calc.for_quote',
   input: z.strictObject({ quoteId: Id }),
-  output: z.strictObject({ estimateId: Id.nullable(), frozen: z.boolean() }),
+  output: z.strictObject({ estimateId: Id.nullable(), frozen: z.boolean(), outOfDate: z.boolean() }),
 });
 
 // ---- create / save -------------------------------------------------------------------------------------------------
@@ -348,7 +351,8 @@ export const calcPriceSet = defineOp({
     /** Converts every rate so the price stays the same (rounded to the nearest bp) when switching mode. */
     convertRates: z.boolean().default(true),
     rateBp: z.number().int().min(0).max(100000).optional(),
-    discountBp: Bp.optional(),
+    /** At most 99 % (a 100 % remise has no list price to spread a target on). */
+    discountBp: z.number().int().min(0).max(9900).optional(),
     targetHtCentimes: Centimes.nullable().optional(),
     priceRounding: z.union([z.literal(0), z.literal(100), z.literal(1000), z.literal(10000)]).optional(),
     vatRateBp: Bp.nullable().optional(),
@@ -684,8 +688,9 @@ export const calcMarketRefs = defineOp({
     key: z.string(),
     unit: z.string(),
     medianPer100Centimes: z.number().int(),
-    p25Per100Centimes: z.number().int(),
-    p75Per100Centimes: z.number().int(),
+    /** The band only from 10 distinct owners. */
+    p25Per100Centimes: z.number().int().nullable(),
+    p75Per100Centimes: z.number().int().nullable(),
     nCompanies: z.number().int(),
     periodDays: z.number().int(),
     computedAt: z.string(),

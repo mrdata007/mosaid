@@ -46,7 +46,8 @@ export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | 
   if (estimateId) {
     return (
       <div className="o-alert o-alert--info o-calc-link" role="status">
-        {rec.status === 'draft' && <span>{t('devisForm.calc.linked')} </span>}
+        {rec.status === 'draft' && <span>{t('devisForm.calc.linked')}</span>}
+        {link.data.outOfDate && <span role="alert">{t('devisForm.calc.outOfDate')}</span>}
         <button type="button" className="o-btn" onClick={() => navigate(`${CALC_PATH}?id=${estimateId}`)}>
           {t('devisForm.calc.open')}
         </button>
