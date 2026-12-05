@@ -1,0 +1,252 @@
+{
+ "schema": 1,
+ "key": "menuiserie",
+ "version": 1,
+ "name": {
+  "fr": "Menuiserie bois / alu",
+  "ar": "النجارة خشب / ألومنيوم"
+ },
+ "description": {
+  "fr": "Profilés en ml depuis le périmètre (barres arrondies), vitrage en m², quincaillerie, pose, accessoires.",
+  "ar": "المقاطع بالمتر الطولي انطلاقا من المحيط (قضبان مقرّبة)، الزجاج بالمتر المربع، الأكسسوارات، التركيب."
+ },
+ "picture": "menuiserie",
+ "industries": [
+  "menuiserie"
+ ],
+ "variables": [
+  {
+   "key": "largeur",
+   "label": {
+    "fr": "Largeur d'un ouvrage",
+    "ar": "عرض الوحدة"
+   },
+   "unit": "m",
+   "default": null,
+   "min": "0"
+  },
+  {
+   "key": "hauteur",
+   "label": {
+    "fr": "Hauteur d'un ouvrage",
+    "ar": "ارتفاع الوحدة"
+   },
+   "unit": "m",
+   "default": null,
+   "min": "0"
+  },
+  {
+   "key": "nombre",
+   "label": {
+    "fr": "Combien ?",
+    "ar": "كم العدد؟"
+   },
+   "unit": "u",
+   "default": "1",
+   "min": "0"
+  },
+  {
+   "key": "jeu",
+   "label": {
+    "fr": "Jeu de l'ouvrant (total largeur et hauteur)",
+    "ar": "هامش الضلفة (المجموع في العرض والارتفاع)"
+   },
+   "unit": "m",
+   "default": "0.008",
+   "min": "0"
+  }
+ ],
+ "rates": [
+  {
+   "key": "profile_ml",
+   "kind": "material",
+   "label": {
+    "fr": "Profilés (alu ou bois)",
+    "ar": "المقاطع (ألومنيوم أو خشب)"
+   },
+   "unit": "ml"
+  },
+  {
+   "key": "vitrage_m2",
+   "kind": "material",
+   "label": {
+    "fr": "Vitrage",
+    "ar": "الزجاج"
+   },
+   "unit": "m²"
+  },
+  {
+   "key": "quincaillerie_u",
+   "kind": "material",
+   "label": {
+    "fr": "Quincaillerie (jeu complet)",
+    "ar": "الأكسسوارات (طقم كامل)"
+   },
+   "unit": "u"
+  },
+  {
+   "key": "pose_h",
+   "kind": "labour",
+   "label": {
+    "fr": "Pose",
+    "ar": "التركيب"
+   },
+   "unit": "h"
+  }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "materiaux",
+   "title": {
+    "fr": "Fabrication",
+    "ar": "التصنيع"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "profiles",
+     "kind": "material",
+     "label": {
+      "fr": "Profilés dormant et ouvrant (barres de 6 m)",
+      "ar": "مقاطع الإطار الثابت والضلفة (قضبان 6 م)"
+     },
+     "unit": "ml",
+     "formula": "(2 * (largeur + hauteur) + 2 * ((largeur - jeu) + (hauteur - jeu))) * nombre",
+     "wasteBp": 500,
+     "step": "6",
+     "rate": "profile_ml"
+    },
+    {
+     "key": "vitrage",
+     "kind": "material",
+     "label": {
+      "fr": "Vitrage (surface de l'ouvrant)",
+      "ar": "الزجاج (مساحة الضلفة)"
+     },
+     "unit": "m²",
+     "formula": "(largeur - jeu) * (hauteur - jeu) * nombre",
+     "rate": "vitrage_m2"
+    },
+    {
+     "key": "quincaillerie",
+     "kind": "material",
+     "label": {
+      "fr": "Quincaillerie",
+      "ar": "الأكسسوارات"
+     },
+     "unit": "u",
+     "formula": "nombre * jeux_par_ouvrage",
+     "rate": "quincaillerie_u",
+     "inputs": [
+      {
+       "key": "jeux_par_ouvrage",
+       "label": {
+        "fr": "Jeux de quincaillerie par ouvrage",
+        "ar": "أطقم الأكسسوارات لكل وحدة"
+       },
+       "unit": "u",
+       "default": "1"
+      }
+     ]
+    },
+    {
+     "key": "accessoires",
+     "kind": "percent",
+     "costCategory": "material",
+     "label": {
+      "fr": "Joints et accessoires (% de la matière)",
+      "ar": "الحشوات والملحقات (% من المواد)"
+     },
+     "percentBase": {
+      "scope": "section",
+      "categories": [
+       "material"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "pose",
+   "title": {
+    "fr": "Pose",
+    "ar": "التركيب"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "pose",
+     "kind": "labour",
+     "label": {
+      "fr": "Pose (heures)",
+      "ar": "التركيب (ساعات)"
+     },
+     "unit": "h",
+     "formula": "nombre * heures_pose",
+     "rate": "pose_h",
+     "inputs": [
+      {
+       "key": "heures_pose",
+       "label": {
+        "fr": "Heures de pose par ouvrage",
+        "ar": "ساعات التركيب لكل وحدة"
+       },
+       "unit": "h",
+       "default": null
+      }
+     ]
+    },
+    {
+     "key": "livraison",
+     "kind": "transport",
+     "label": {
+      "fr": "Livraison",
+      "ar": "التوصيل"
+     },
+     "unit": "forfait",
+     "qty": "0"
+    }
+   ]
+  },
+  {
+   "key": "frais",
+   "title": {
+    "fr": "Frais",
+    "ar": "المصاريف"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "frais_generaux",
+     "kind": "percent",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Frais généraux (%)",
+      "ar": "المصاريف العامة (%)"
+     },
+     "percentBase": {
+      "scope": "before",
+      "categories": []
+     }
+    }
+   ]
+  }
+ ],
+ "customer": {
+  "mode": "one_line",
+  "label": {
+   "fr": "Menuiserie, fourniture et pose",
+   "ar": "النجارة، توريد وتركيب"
+  },
+  "unit": "u",
+  "qtyFrom": "nombre"
+ },
+ "keyUnit": {
+  "unit": "u",
+  "from": "nombre"
+ }
+}

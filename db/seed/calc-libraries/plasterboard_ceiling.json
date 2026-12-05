@@ -1,0 +1,34 @@
+{
+ "key": "plasterboard_ceiling",
+ "name": {
+  "fr": "Faux plafond sur fourrures (entraxes)",
+  "ar": "السقف المستعار على الشرائح (المسافات)"
+ },
+ "columns": [
+  {
+   "key": "entraxe_fourrures_m",
+   "label_fr": "Entraxe des fourrures",
+   "label_ar": "المسافة بين الشرائح",
+   "unit": "m"
+  },
+  {
+   "key": "entraxe_suspentes_m",
+   "label_fr": "Entraxe des suspentes",
+   "label_ar": "المسافة بين المعلّقات",
+   "unit": "m"
+  }
+ ],
+ "source": "Siniat (Etex France Building Performance), fiche technique « Plafond PRÉGYMÉTAL sur fourrures S47 - 2 BA13 - REI30 - Isolant » (https://www.siniat.fr/-/print2pdf/system/pi80739/siniat-fiche-technique/fr-fr/plafond-pregymetal-sur-fourrures-s47-2-ba13-rei30-laine-de-verre.pdf, édition du 02/09/2026, consultée le 2026-12-05), attributs techniques : entraxe ossature 500 mm, entraxe suspentes 1150 mm, portée maximale 1,15 m, référence mécanique DTU 25-41. Les quantités par m² se déduisent de la géométrie (fourrures = 1 / entraxe ; suspentes = 1 / (entraxe des fourrures x entraxe des suspentes)).",
+ "rows": [
+  {
+   "code": "S47_E500",
+   "family": "PLAFOND",
+   "labelFr": "Fourrures S47 entraxe 50 cm, suspentes à 1,15 m",
+   "labelAr": "شرائح S47 بمسافة 50 سم، معلّقات كل 1.15 م",
+   "values": {
+    "entraxe_fourrures_m": "0.5",
+    "entraxe_suspentes_m": "1.15"
+   }
+  }
+ ]
+}

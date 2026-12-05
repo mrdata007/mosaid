@@ -1,0 +1,264 @@
+{
+ "schema": 1,
+ "key": "transport_logistique",
+ "version": 1,
+ "name": {
+  "fr": "Transport / logistique",
+  "ar": "النقل واللوجستيك"
+ },
+ "description": {
+  "fr": "Kilomètres avec retour à vide, carburant (L/100 km), pneus, entretien, amortissement et chauffeur par jour, péages.",
+  "ar": "الكيلومترات مع العودة فارغة، الوقود (ل/100 كلم)، الإطارات، الصيانة، الاستهلاك والسائق باليوم، رسوم الطريق."
+ },
+ "picture": "transport",
+ "industries": [
+  "transport_logistique"
+ ],
+ "variables": [
+  {
+   "key": "km",
+   "label": {
+    "fr": "Distance aller d'un voyage",
+    "ar": "مسافة الذهاب في الرحلة"
+   },
+   "unit": "km",
+   "default": null,
+   "min": "0"
+  },
+  {
+   "key": "voyages",
+   "label": {
+    "fr": "Nombre de voyages",
+    "ar": "عدد الرحلات"
+   },
+   "unit": "voyages",
+   "default": "1",
+   "min": "0"
+  },
+  {
+   "key": "retour_vide",
+   "label": {
+    "fr": "Retour à vide (% de l'aller)",
+    "ar": "العودة فارغة (% من الذهاب)"
+   },
+   "unit": "%",
+   "default": "100",
+   "min": "0"
+  },
+  {
+   "key": "conso",
+   "label": {
+    "fr": "Consommation du véhicule",
+    "ar": "استهلاك المركبة"
+   },
+   "unit": "L/100 km",
+   "default": null,
+   "min": "0"
+  },
+  {
+   "key": "jours",
+   "label": {
+    "fr": "Jours d'immobilisation du véhicule",
+    "ar": "أيام توقف المركبة"
+   },
+   "unit": "j",
+   "default": null,
+   "min": "0"
+  }
+ ],
+ "rates": [
+  {
+   "key": "gazole_l",
+   "kind": "transport",
+   "label": {
+    "fr": "Carburant (gazole)",
+    "ar": "الوقود (الغازوال)"
+   },
+   "unit": "L"
+  },
+  {
+   "key": "pneus_km",
+   "kind": "transport",
+   "label": {
+    "fr": "Pneumatiques",
+    "ar": "الإطارات"
+   },
+   "unit": "km"
+  },
+  {
+   "key": "entretien_km",
+   "kind": "transport",
+   "label": {
+    "fr": "Entretien et réparations",
+    "ar": "الصيانة والإصلاح"
+   },
+   "unit": "km"
+  },
+  {
+   "key": "amortissement_j",
+   "kind": "machine",
+   "label": {
+    "fr": "Amortissement du véhicule",
+    "ar": "استهلاك المركبة"
+   },
+   "unit": "j"
+  },
+  {
+   "key": "chauffeur_j",
+   "kind": "labour",
+   "label": {
+    "fr": "Chauffeur (salaire et charges)",
+    "ar": "السائق (الأجر والتحملات)"
+   },
+   "unit": "j"
+  },
+  {
+   "key": "assurance_taxes_j",
+   "kind": "other",
+   "label": {
+    "fr": "Assurance et taxes",
+    "ar": "التأمين والرسوم"
+   },
+   "unit": "j"
+  }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "roulage",
+   "title": {
+    "fr": "Roulage (au kilomètre)",
+    "ar": "السير (بالكيلومتر)"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "carburant",
+     "kind": "transport",
+     "label": {
+      "fr": "Carburant",
+      "ar": "الوقود"
+     },
+     "unit": "L",
+     "formula": "km * voyages * (1 + retour_vide / 100) * conso / 100",
+     "rate": "gazole_l"
+    },
+    {
+     "key": "pneus",
+     "kind": "transport",
+     "label": {
+      "fr": "Pneumatiques",
+      "ar": "الإطارات"
+     },
+     "unit": "km",
+     "formula": "km * voyages * (1 + retour_vide / 100)",
+     "rate": "pneus_km",
+     "publishes": "km_total"
+    },
+    {
+     "key": "entretien",
+     "kind": "transport",
+     "label": {
+      "fr": "Entretien et réparations",
+      "ar": "الصيانة والإصلاح"
+     },
+     "unit": "km",
+     "formula": "km * voyages * (1 + retour_vide / 100)",
+     "rate": "entretien_km"
+    },
+    {
+     "key": "peages",
+     "kind": "transport",
+     "label": {
+      "fr": "Péages",
+      "ar": "رسوم الطريق السيار"
+     },
+     "unit": "forfait",
+     "qty": "0"
+    }
+   ]
+  },
+  {
+   "key": "jour",
+   "title": {
+    "fr": "Véhicule et chauffeur (par jour)",
+    "ar": "المركبة والسائق (باليوم)"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "amortissement",
+     "kind": "machine",
+     "label": {
+      "fr": "Amortissement du véhicule",
+      "ar": "استهلاك المركبة"
+     },
+     "unit": "j",
+     "formula": "jours",
+     "rate": "amortissement_j"
+    },
+    {
+     "key": "chauffeur",
+     "kind": "labour",
+     "label": {
+      "fr": "Chauffeur",
+      "ar": "السائق"
+     },
+     "unit": "j",
+     "formula": "jours",
+     "rate": "chauffeur_j"
+    },
+    {
+     "key": "assurance_taxes",
+     "kind": "other",
+     "label": {
+      "fr": "Assurance et taxes",
+      "ar": "التأمين والرسوم"
+     },
+     "unit": "j",
+     "formula": "jours",
+     "rate": "assurance_taxes_j"
+    }
+   ]
+  },
+  {
+   "key": "frais",
+   "title": {
+    "fr": "Frais",
+    "ar": "المصاريف"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "frais_generaux",
+     "kind": "percent",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Frais généraux (%)",
+      "ar": "المصاريف العامة (%)"
+     },
+     "percentBase": {
+      "scope": "before",
+      "categories": []
+     }
+    }
+   ]
+  }
+ ],
+ "customer": {
+  "mode": "one_line",
+  "label": {
+   "fr": "Transport",
+   "ar": "النقل"
+  },
+  "unit": "km",
+  "qtyFrom": "km_total"
+ },
+ "keyUnit": {
+  "unit": "km",
+  "from": "km_total"
+ }
+}
