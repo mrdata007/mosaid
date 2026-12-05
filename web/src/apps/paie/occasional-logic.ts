@@ -3,6 +3,7 @@
 // database, and says the server computes the real one.
 import { occasionalWithholding } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { normalizeDigits } from '../../views/form/parse';
 
 /** The refusals the screen says in words (paie:occ.errors.*); anything else is "other" (or "network"). */
 export const OCC_REFUSALS = [
@@ -39,7 +40,7 @@ export function rateDayOf(year: number, now = new Date()): string {
 
 /** CIN as the server keeps it ("ab 123456" -> "AB123456"); null when it cannot be one. */
 export function cinOf(text: string): string | null {
-  const s = text.replace(/[\s.-]/g, '').toUpperCase();
+  const s = normalizeDigits(text).replace(/[\s.-]/g, '').toUpperCase();
   return /^[A-Z]{1,2}[0-9]{3,8}$/.test(s) ? s : null;
 }
 

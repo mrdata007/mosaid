@@ -3,7 +3,7 @@
 // French, and the input holding only the keys that changed (absent = kept, null = cleared). A real change opens
 // the Checker's 'company_legal' check; the same values again change nothing on the server.
 import { LEGAL_ID_RULES, normalizeLegalId, type companyLegalGet, type companySetLegalDetails, type LegalIdKind, type OpInput, type OpOutput } from '@erp/contract';
-import { parseMoney } from '../../views/form/parse';
+import { parseMoney, normalizeDigits } from '../../views/form/parse';
 
 export type LegalInput = OpInput<typeof companySetLegalDetails>;
 export type CompanyLegal = OpOutput<typeof companyLegalGet>;
@@ -77,7 +77,7 @@ export type LegalProblem =
   | { key: 'email' }
   | { key: 'tooLong'; max: number };
 
-const noSpaces = (v: string) => v.replace(/\s/g, '');
+const noSpaces = (v: string) => normalizeDigits(v).replace(/\s/g, '');
 /** As the server stores a digit field: a legal id without spaces / dots / dashes, the others without spaces. */
 const digitsOf = (field: string, v: string) => (LEGAL_IDS.includes(field) ? normalizeLegalId(v) : noSpaces(v));
 
@@ -98,7 +98,7 @@ export function legalProblem(d: LegalDraft, field: keyof LegalDraft): LegalProbl
     return v.length > max ? { key: 'tooLong', max } : null;
   }
   if (field === 'capital') return parseMoney(v) === null ? { key: 'capital' } : null;
-  if (field === 'phone') return v.length <= 30 && /^\+?[0-9]{9,15}$/.test(v.replace(/[\s.-]/g, '')) ? null : { key: 'phone' };
+  if (field === 'phone') return v.length <= 30 && /^\+?[0-9]{9,15}$/.test(normalizeDigits(v).replace(/[\s.-]/g, '')) ? null : { key: 'phone' };
   if (field === 'email') return v.length <= 120 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) ? null : { key: 'email' };
   return null;
 }
@@ -124,7 +124,7 @@ export function legalInput(d: LegalDraft, before: LegalDraft): LegalInput | null
     if (now === before[f].trim()) continue;
     if (f === 'capital') out.capitalCentimes = now === '' ? null : parseMoney(now);
     else if (f in DIGITS) out[f] = now === '' ? null : digitsOf(f, now);
-    else out[f] = now === '' ? null : now;
+    else out[f] = now === '' ? null : f === 'phone' ? normalizeDigits(now) : now;
   }
   // the server wants the court city with an RC: send the city along when only the RC changed
   if ('tradeRegister' in out && out.tradeRegister !== null && !('tradeRegisterCity' in out)) out.tradeRegisterCity = d.tradeRegisterCity.trim() || null;

@@ -15,6 +15,11 @@ export function normalizeNumberText(s: string, decimal: '.' | ',' = '.'): string
     .replace(/\u066C/g, '');
 }
 
+/** Digits only: Arabic-Indic and Persian digits become 0-9; nothing else changes (ids, phones, dates, codes). */
+export function normalizeDigits(s: string): string {
+  return s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf));
+}
+
 /** What the value parsers accept: an import cell, or a Date (older readers, tests). */
 export type ValueCell = ImportCell | Date;
 
@@ -114,8 +119,9 @@ export function parseDate(v: ValueCell): DateResult {
   if (v instanceof Date) {
     return Number.isNaN(v.getTime()) ? { ok: false, reason: 'not_a_date' } : { ok: true, date: isoDate(v) };
   }
-  const s = cellText(v);
-  if (s === null) return { ok: false, reason: 'not_a_date' };
+  const raw = cellText(v);
+  if (raw === null) return { ok: false, reason: 'not_a_date' };
+  const s = normalizeDigits(raw);
   let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(s);
   let out: string | null = null;
   if (m) out = validYmd(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -161,7 +167,7 @@ export type PhoneResult = { ok: true; phone: string | null; padded?: boolean } |
 export function normalizePhone(v: ValueCell): PhoneResult {
   if (v === null || v instanceof Date || typeof v === 'boolean') return v === null ? { ok: true, phone: null } : { ok: false };
   if (typeof v === 'number' && !(Number.isSafeInteger(v) && v > 0)) return { ok: false };
-  const s = String(v)
+  const s = normalizeDigits(String(v))
     .replace(/[\s  .\-–—/()[\]]/g, '')
     .trim();
   if (s === '') return { ok: true, phone: null };
@@ -200,7 +206,7 @@ export function normalizeIce(v: ValueCell): IceResult {
   }
   const s = cellText(v);
   if (s === null) return { ice: null };
-  const digits = s.replace(/[\s.\-]/g, '');
+  const digits = normalizeDigits(s).replace(/[\s.\-]/g, '');
   if (/^\d{15}$/.test(digits)) return { ice: digits };
   return { ice: null, warning: 'ice_format' };
 }

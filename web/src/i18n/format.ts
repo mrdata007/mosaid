@@ -2,6 +2,7 @@
 // narrow no-break space between thousands, comma before centimes, no-break space before the currency.
 // fr-MA in ICU groups with a dot, so the group separator is set here, not left to the locale.
 import { LOCALE } from './index';
+import { normalizeDigits } from '../views/form/parse';
 
 const GROUP = ' ';
 const BEFORE_CURRENCY = ' ';
@@ -51,7 +52,7 @@ export function formatBigIntMoney(centimes: bigint | string, currency = CURRENCY
 
 /** Display recognized Moroccan numbers in dialling groups. Preserve other numbers verbatim. */
 export function formatPhone(value: string): string {
-  const digits = value.replace(/[\s().-]/g, '');
+  const digits = normalizeDigits(value).replace(/[\s().-]/g, '');
   const national = /^0([5-8])(\d{2})(\d{2})(\d{2})(\d{2})$/;
   const international = /^(\+212|00212)([5-8])(\d{2})(\d{2})(\d{2})(\d{2})$/;
   if (national.test(digits)) return digits.replace(national, '0$1 $2 $3 $4 $5');

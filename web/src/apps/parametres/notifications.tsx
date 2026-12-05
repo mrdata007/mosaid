@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp, useOpMutation } from '../../api/query';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import '../comptabilite/relances.css';
-import { normalizeNumberText } from '../../views/form/parse';
+import { normalizeNumberText, normalizeDigits } from '../../views/form/parse';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Switch = Exclude<keyof Settings, 'dailyCap'>;
@@ -144,7 +144,7 @@ function CompanyBox() {
             className="o-field__input"
             inputMode="numeric"
             value={cap ?? String(s.dailyCap)}
-            onChange={(e) => (setCap(e.target.value.replace(/[^0-9]/g, '')), setCapBad(false))}
+            onChange={(e) => (setCap(normalizeDigits(e.target.value).replace(/[^0-9]/g, '')), setCapBad(false))}
             aria-invalid={capBad}
           />
           <button type="submit" className="o-btn o-btn--secondary" disabled={set.isPending}>
@@ -288,7 +288,7 @@ function CollectionBox() {
                 aria-invalid={stepsBad}
                 onChange={(e) => {
                   const next: [string, string, string] = [...currentSteps];
-                  next[idx] = e.target.value.replace(/[^0-9]/g, '');
+                  next[idx] = normalizeDigits(e.target.value).replace(/[^0-9]/g, '');
                   setStepInputs(next);
                   setStepsBad(false);
                 }}

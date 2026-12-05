@@ -15,6 +15,11 @@ export function normalizeNumberText(text: string, decimal: '.' | ',' = '.'): str
     .replace(/[٬\s  ]/g, '');
 }
 
+/** Digits only (PIN, codes, ids, phones, RIB): Arabic-Indic and Persian digits become 0-9, nothing else changes. */
+export function normalizeDigits(text: string): string {
+  return text.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf));
+}
+
 /** Currency labels a person may type after an amount, any case (plan W10c): DH, MAD, dhs, or nothing. */
 const CURRENCY_SUFFIX = /(?:dhs|dh|mad)$/i;
 

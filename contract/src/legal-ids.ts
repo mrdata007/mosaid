@@ -12,6 +12,7 @@
 // Spaces (also the non-breaking ones Excel writes), dots and dashes are removed first:
 // "12.345.678", "12 345 678" and "12-345-678" are the same IF.
 import { z } from 'zod';
+import { normalizeDigits } from './imports/values.js';
 
 export const LEGAL_ID_KINDS = ['ice', 'taxId', 'tradeRegister', 'professionalTax'] as const;
 export type LegalIdKind = (typeof LEGAL_ID_KINDS)[number];
@@ -63,7 +64,7 @@ export const LEGAL_ID_COLUMNS: Readonly<Record<LegalIdKind, string>> = {
 
 /** Spaces (any kind), dots and dashes removed; the server does the same (app.legal_id_norm). */
 export function normalizeLegalId(raw: string): string {
-  return raw.replace(/[\s.\-\u00a0\u202f]/g, '');
+  return normalizeDigits(raw).replace(/[\s.\-\u00a0\u202f]/g, '');
 }
 
 export type LegalIdProblem = 'not_digits' | 'too_short' | 'too_long' | 'repeated_digit';

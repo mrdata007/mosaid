@@ -1,6 +1,6 @@
 // Copied from tools/odoo-import/test/values.test.ts, plus the import-only cases.
 import { describe, expect, it } from 'vitest';
-import { cellText, normalizeIce, normalizeNumberText, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
+import { cellText, normalizeDigits, normalizeIce, normalizeNumberText, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
 
 describe('parseMoney -> integer centimes, never a float sum', () => {
   it.each([
@@ -170,5 +170,24 @@ describe('Arabic-Indic numerals (#350)', () => {
     expect(parseMoney('\u0661\u0662\u066b\u0665\u0660')).toEqual({ ok: true, centimes: 1250 });
     expect(parseMoney('\u0661\u066c\u0662\u0663\u0664\u066b\u0665')).toEqual({ ok: true, centimes: 123450 });
     expect(parseMoney('\u0661\u0662\u066b\u0665\u0660\u0660').ok).toBe(false);
+  });
+});
+
+describe('Arabic-Indic digits in dates, ICE and phones of a file (#350)', () => {
+  it('normalizeDigits', () => {
+    expect(normalizeDigits('\u0661\u0662\u0663 \u06f4\u06f5 ab')).toBe('123 45 ab');
+  });
+  it('dates', () => {
+    expect(parseDate('\u0662\u0660\u0662\u0666-\u0661\u0662-\u0660\u0665')).toEqual({ ok: true, date: '2026-12-05' });
+    expect(parseDate('\u0660\u0665/\u0661\u0662/\u0662\u0660\u0662\u0666')).toEqual({ ok: true, date: '2026-12-05' });
+    expect(parseDate('\u0663\u0661/\u0660\u0662/\u0662\u0660\u0662\u0666').ok).toBe(false);
+  });
+  it('ICE', () => {
+    expect(normalizeIce('\u0660\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u0660\u0661\u0662\u0663')).toEqual({ ice: '001234567890123' });
+    expect(normalizeIce('\u0661\u0662\u0663').ice).toBeNull();
+  });
+  it('phones', () => {
+    expect(normalizePhone('\u0660\u0666\u0661\u0662 \u0663\u0664 \u0665\u0666 \u0667\u0668')).toEqual({ ok: true, phone: '0612345678' });
+    expect(normalizePhone('+\u0662\u0661\u0662\u0666\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668')).toEqual({ ok: true, phone: '0612345678' });
   });
 });
