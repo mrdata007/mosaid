@@ -68,6 +68,13 @@ export const skippedTables = {
     'ai_tool_calls',
     'ai_usage',
   ],
+  // 1391 (paid subscriptions): what a company owes and paid RISMA (plan choice, payments, their invoices) belongs to the live
+  // company only; a test copy never inherits a payment or an invoice (its paid_until / grace_until are nulled in
+  // company-copy-data.ts, so a copy is never read-only because of a subscription).
+  'Subscription billing of RISMA to the live company': [
+    'app.company_subscriptions',
+    'app.subscription_payments',
+  ],
   'Raw import staging, queues and commercial leads': [
     'import_jobs',
     'import_job_rows',

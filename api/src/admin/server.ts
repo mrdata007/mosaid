@@ -10,8 +10,10 @@ import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import type { DbPool } from '../db.js';
+import { registerAdminActivationRoutes } from './activation-routes.js';
 import { registerAdminAiRoutes } from './ai-routes.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
+import { registerAdminBillingRoutes } from './billing-routes.js';
 import type { AdminConfig } from './config.js';
 import { registerAdminDemoRoutes } from './demo-routes.js';
 import { onboardingFromPepper } from './onboarding-credential.js';
@@ -120,10 +122,11 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       await staffTx(deps.db, (c) => c.query('SELECT 1'));
       return { ok: true };
     });
-    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now, onboarding: onboarding !== null });
+    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now, onboarding: onboarding !== null, activationMail: config.activationSeal !== null });
     registerAdminReadRoutes(scope, { pool: deps.db, config });
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
     registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
+    registerAdminBillingRoutes(scope, { pool: deps.db, config });
     registerAdminAiRoutes(scope, { pool: deps.db, config });
     registerAdminOnboardingRoutes(scope, {
       pool: deps.db,
@@ -131,6 +134,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       port: onboarding,
       alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
     });
+    registerAdminActivationRoutes(scope, { pool: deps.db, config });
   });
 
   return app;

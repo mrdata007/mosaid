@@ -12,7 +12,8 @@ import { readPref, writePref } from '../lib/prefs';
 import { CloseIcon, LockIcon } from '../views/icons-shell';
 import { Loading, useToast } from '../views/states/states';
 import { contactHref } from './contact';
-import { HIDE_ABOVE_DAYS, PlanContext, readOnlyKey, trialKey, usePlan } from './context';
+import { formatMoney } from '../i18n/format';
+import { frDay, HIDE_ABOVE_DAYS, PlanContext, paidDaysUntilBlock, paidNotice, readOnlyKey, trialKey, usePlan } from './context';
 
 /** Loads plan.status; the shell waits for it (a blocked company must never flash the app). No answer = as today. */
 export function PlanProvider({ children }: { children: ReactNode }) {
@@ -71,14 +72,25 @@ function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
   );
 }
 
+/** An amount or a reference inside a sentence: kept left-to-right so it never mirrors in Arabic text. */
+const ltr = (s: string) => `\u2066${s}\u2069`;
+
 function TransferInstructions() {
   const { t } = useTranslation('plan');
   const plan = usePlan();
   const href = contactHref();
-  if (!plan?.isOwner || plan.state !== 'trial') return null;
+  const sub = plan?.subscription ?? null;
+  // trial (before the first payment), or a paying company (the plan chosen says what to pay and with which reference)
+  if (!plan?.isOwner || !(plan.state === 'trial' || (plan.state === 'active' && sub))) return null;
   return (
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
+      {sub && (
+        <>
+          <p>{t('transfer.amountLine', { ttc: ltr(formatMoney(sub.amountTtcCentimes)), ht: ltr(formatMoney(sub.amountHtCentimes)) })}</p>
+          <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
+        </>
+      )}
       {plan.subscriptionPayment
         ? <>
             <p>{t('transfer.holder')} {plan.subscriptionPayment.holder}</p>
@@ -97,9 +109,10 @@ export function PlanStrip() {
   const { t } = useTranslation('plan');
   const plan = usePlan();
   const [hiddenOn, setHiddenOn] = useState(() => readPref(`trialStrip.hiddenOn`, '', isString));
+  const [paidHiddenOn, setPaidHiddenOn] = useState(() => readPref(`renewalStrip.hiddenOn`, '', isString));
   if (!plan) return null;
   if (plan.access === 'read_only') {
-    const untilBlock = plan.state === 'trial' && plan.isOwner && plan.daysLeft !== null ? 30 + plan.daysLeft : null;
+    const untilBlock = plan.state === 'trial' && plan.isOwner && plan.daysLeft !== null ? 30 + plan.daysLeft : plan.isOwner ? paidDaysUntilBlock(plan) : null;
     return (
       <div className="o-plan-strip" data-tone="read-only" data-owner-warning={plan.isOwner || undefined} role="status">
         <span className="o-plan-strip__text">{t(readOnlyKey(plan))}</span>
@@ -107,6 +120,40 @@ export function PlanStrip() {
           <span className="o-plan-strip__text">{t(untilBlock === 1 ? 'warning.tomorrowBlock' : 'warning.beforeBlock', { count: untilBlock })}</span>}
         <TransferInstructions />
         {plan.isOwner && <Links offers contact={false} />}
+      </div>
+    );
+  }
+  const paid = paidNotice(plan);
+  if (paid) {
+    // renewal in 10 days or less (may be hidden for the day above 3), or overdue inside the grace (always shown)
+    const hideable = paid.kind === 'renewal' && !paid.urgent;
+    if (hideable && paidHiddenOn === todayKey()) return null;
+    return (
+      <div className="o-plan-strip" data-tone={paid.kind === 'overdue' ? 'read-only' : 'trial'} data-owner-warning={!hideable || undefined} role="status">
+        <span className="o-plan-strip__text">
+          {paid.kind === 'overdue'
+            ? t('overdue.text', { paidUntil: ltr(frDay(paid.paidUntil)), graceUntil: ltr(frDay(paid.graceUntil)) })
+            : paid.days === 0
+              ? t('renewal.today', { date: ltr(frDay(paid.paidUntil)) })
+              : t('renewal.days', { count: paid.days, date: ltr(frDay(paid.paidUntil)) })}
+        </span>
+        <TransferInstructions />
+        <Links offers={false} contact />
+        {hideable && (
+          <button
+            type="button"
+            className="o-plan-strip__close"
+            aria-label={t('trial.hide')}
+            title={t('trial.hide')}
+            onClick={() => {
+              const today = todayKey();
+              writePref(`renewalStrip.hiddenOn`, today);
+              setPaidHiddenOn(today);
+            }}
+          >
+            <CloseIcon />
+          </button>
+        )}
       </div>
     );
   }
@@ -148,7 +195,7 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
     <main className="o-plan-lock">
       <div className="o-plan-lock__card" role="alert">
         <LockIcon className="o-plan-lock__icon" />
-        <h1 className="o-plan-lock__title">{t('blocked.title')}</h1>
+        <h1 className="o-plan-lock__title">{t(plan?.state === 'active' ? 'blockedPaid.title' : 'blocked.title')}</h1>
         {!plan?.isOwner && <p className="o-plan-lock__text">{t('blocked.other')}</p>}
         <div className="o-plan-lock__actions">
           {plan?.isOwner && (

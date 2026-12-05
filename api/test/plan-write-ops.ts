@@ -520,6 +520,9 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.update_quote',
   'calc.detach_quote',
   'calc.revise',
+  // 1423: « Et si… » writes on a throw-away copy inside a rolled-back sub-transaction (a write for the plan gate)
+  'calc.whatif',
+  'calc.whatif_version',
   'calc.abandon',
   'calc.attach',
   'calc.detach_file',

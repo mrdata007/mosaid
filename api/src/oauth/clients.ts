@@ -114,14 +114,32 @@ export interface ClientDoc {
 }
 
 /**
+ * True when the document can act as a public client (auth method `none`, PKCE). Our authorization
+ * server metadata offers only `none` (metadata.ts), so the client picks from the overlap of the two
+ * lists. ChatGPT's document says `token_endpoint_auth_method: private_key_jwt` (a preference, kept
+ * during a transition) plus `token_endpoint_auth_methods_supported: ["none","private_key_jwt"]`; OpenAI's
+ * auth guide says it picks from the overlap and that a server should reject methods outside it
+ * (https://developers.openai.com/apps-sdk/build/auth). So `none` in the supported list is enough, and
+ * the token endpoint then refuses any client assertion or secret (oauth/routes.ts), so a forged
+ * private_key_jwt assertion never authenticates anything. A document that lists the supported methods
+ * without `none`, or names only another method, stays refused.
+ */
+function offersPublicClient(d: Record<string, unknown>): boolean {
+  const supported = d.token_endpoint_auth_methods_supported;
+  if (supported !== undefined) return Array.isArray(supported) && supported.includes('none');
+  return d.token_endpoint_auth_method === undefined || d.token_endpoint_auth_method === 'none';
+}
+
+/**
  * Checks a CIMD document for `clientId`: client_id equal to the URL, a name, redirect URIs all on the
- * list and of the vendor of the document's host, a public client (auth method none). null = refused.
+ * list and of the vendor of the document's host, a client that can be public (auth method none, see
+ * offersPublicClient). null = refused.
  */
 export function checkCimdDocument(mcp: McpConfig, url: URL, doc: unknown): ClientDoc | null {
   if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return null;
   const d = doc as Record<string, unknown>;
   if (d.client_id !== url.href) return null;
-  if (d.token_endpoint_auth_method !== undefined && d.token_endpoint_auth_method !== 'none') return null;
+  if (!offersPublicClient(d)) return null;
   const vendor = vendorOfRedirects(mcp, d.redirect_uris);
   const hostVendor: Vendor | null = url.hostname === 'claude.ai' ? 'claude' : url.hostname === 'chatgpt.com' ? 'chatgpt' : null;
   if (!vendor || (hostVendor && vendor !== hostVendor)) return null;
