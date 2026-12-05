@@ -206,6 +206,32 @@
 .o-calc-checks ul { margin: 0; padding-inline-start: 16px; }
 .o-calc-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
+/* versions, compare, « Et si… », aléas (1423) */
+.o-calc-h3 { margin: 12px 0 6px; font-size: 1rem; }
+.o-calc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.o-calc-scroll { overflow-x: auto; }
+.o-calc-diff th[scope='row'] { font-weight: 600; }
+.o-calc-diff td[data-tone='good'] { color: var(--o-color-success, #067647); font-weight: 600; }
+.o-calc-diff td[data-tone='bad'] { color: var(--o-color-danger, #b42318); font-weight: 600; }
+.o-calc-diff tr[data-status='added'] th,
+.o-calc-diff tr[data-status='removed'] th { font-style: italic; }
+.o-calc-diff tr[data-status='same'] { opacity: 0.65; }
+.o-calc-diffview { display: flex; flex-direction: column; gap: 8px; }
+.o-calc-diffview[data-stale] { opacity: 0.6; }
+.o-calc-reason { display: flex; flex-direction: column; gap: 6px; margin-block-start: 8px; max-inline-size: 480px; }
+.o-calc-versions { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.o-calc-versions li { padding: 8px 10px; border: 1px solid var(--o-color-border); border-radius: var(--o-calc-radius); }
+.o-calc-versions li[data-current] { border-width: 2px; }
+.o-calc-versions__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.o-calc-versions__reason { margin: 4px 0 0; }
+.o-calc-compare-pick { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; margin-block-end: 8px; }
+.o-calc-whatif { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.o-calc-whatif li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.o-calc-whatif__name { flex: 1 1 140px; font-weight: 600; }
+.o-calc-whatif__field { display: inline-flex; align-items: center; }
+.o-calc-whatif__input { inline-size: 96px; min-block-size: var(--o-calc-touch); text-align: end; }
+.o-calc-risk-form { display: flex; flex-direction: column; gap: 8px; max-inline-size: 420px; }
+
 @media (max-width: 767px) {
   .o-calc .o-content { padding: 12px; }
   .o-calc-line,
@@ -219,4 +245,6 @@
   }
   .o-calc-desk { grid-template-columns: 1fr; }
   .o-calc-quote-lines li { grid-template-columns: 1fr; }
+  .o-calc-compare-pick { grid-template-columns: 1fr; }
+  .o-calc-whatif__input { inline-size: 88px; }
 }

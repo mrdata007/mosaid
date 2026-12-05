@@ -39,7 +39,8 @@ export const CALC_SECTOR_FALLBACK: Readonly<Record<'btp' | 'amenagement' | 'nego
 export const CALC_LINE_KINDS = ['material', 'labour', 'machine', 'subcontract', 'transport', 'other', 'percent'] as const;
 export const CalcLineKind = z.enum(CALC_LINE_KINDS);
 export type CalcLineKind = z.infer<typeof CalcLineKind>;
-export const CALC_COST_CATEGORIES = ['material', 'labour', 'subcontract', 'equipment', 'transport', 'overhead', 'other'] as const;
+// 'risk' = « Aléas / risque » (1423): a percent line kind with its own category, placed after the frais généraux.
+export const CALC_COST_CATEGORIES = ['material', 'labour', 'subcontract', 'equipment', 'transport', 'overhead', 'risk', 'other'] as const;
 export const CalcCostCategory = z.enum(CALC_COST_CATEGORIES);
 export type CalcCostCategory = z.infer<typeof CalcCostCategory>;
 /** The category a kind defaults to (2.2); a percent line must choose one. */
@@ -69,7 +70,7 @@ export const CalcPercentBase = z.strictObject({
   /** section: lines placed before it in its own section; before: every line placed before it in `lines` sections. */
   scope: z.enum(['section', 'before']),
   /** Empty = every category. */
-  categories: z.array(CalcCostCategory).max(7),
+  categories: z.array(CalcCostCategory).max(8),
 });
 export type CalcPercentBase = z.infer<typeof CalcPercentBase>;
 
