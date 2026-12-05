@@ -390,11 +390,19 @@
 .o-pt-photo[data-size="sm"] { inline-size: 28px; block-size: 28px; }
 .o-pt-photo[data-size="lg"] { inline-size: var(--o-pt-face); block-size: var(--o-pt-face); font-size: var(--mo-text-lg); }
 
+.o-pt-photo {
+  position: relative;
+}
+
 .o-pt-photo img {
+  position: absolute;
+  inset: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
 }
+
+.o-pt-photo img[data-loaded="false"] { visibility: hidden; }
 
 .o-pt-who {
   display: inline-flex;

@@ -9,10 +9,22 @@ import type { Refusal } from './logic';
 /** The face from /v1/files (an initial when there is none or the server refuses it). */
 export function FacePhoto({ path, name, size = 'md' }: { path: string | null; name: string; size?: 'sm' | 'md' | 'lg' }) {
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const src = photoUrl(path);
+  // the initials are always drawn; the photo covers them only once it has really loaded (never an empty disc)
   return (
     <span className="o-pt-photo" data-size={size} data-tint={tintOf(name)} aria-hidden="true">
-      {src && !broken ? <img src={src} alt={''} loading="lazy" onError={() => setBroken(true)} /> : <span className="o-pt-photo__initial">{initialsOf(name)}</span>}
+      <span className="o-pt-photo__initial">{initialsOf(name)}</span>
+      {src && !broken && (
+        <img
+          src={src}
+          alt={''}
+          loading="lazy"
+          data-loaded={loaded ? 'true' : 'false'}
+          onLoad={(e) => (e.currentTarget.naturalWidth > 0 ? setLoaded(true) : setBroken(true))}
+          onError={() => setBroken(true)}
+        />
+      )}
     </span>
   );
 }
