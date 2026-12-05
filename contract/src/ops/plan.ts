@@ -638,6 +638,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc.own_hints',
   'calc.price_base',
   'calc.attachments',
+  // 1423: versions and the compare only read the amounts the engine stored
+  'calc.versions',
+  'calc.compare',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',

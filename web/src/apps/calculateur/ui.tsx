@@ -24,7 +24,7 @@ export function useIsPhone(): boolean {
 export const KNOWN_ERRORS = new Set([
   'stale', 'calc_frozen', 'calc_linked', 'calc_lines_to_fix', 'calc_costs_missing', 'calc_nothing_to_show', 'calc_too_many_lines',
   'calc_margin_low', 'calc_customer_changed', 'forbidden_role', 'not_found', 'invalid_amount', 'too_many', 'already_decided',
-  'customer_required', 'invalid_input', 'expired_only', 'discount_over_limit', 'invalid_rate',
+  'customer_required', 'invalid_input', 'expired_only', 'discount_over_limit', 'invalid_rate', 'invalid_event',
 ]);
 
 export function refusalCode(e: unknown): string {
