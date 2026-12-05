@@ -94,7 +94,7 @@ export function CalcAiHelp() {
   return (
     <section className="o-calc-ai" aria-labelledby="calc-ai-title">
       <h2 id="calc-ai-title" className="o-calc-h2">
-        <bdi>Mosaid IA</bdi>
+        <bdi>{t('ai.title')}</bdi>
       </h2>
       <p className="o-calc-ai__intro">{t('ai.intro')}</p>
       <div className="o-calc-ai__helps" role="group" aria-label={t('ai.title')}>
@@ -129,6 +129,8 @@ export function CalcAiHelp() {
 
 // ---- running a help --------------------------------------------------------------------------------------------------
 
+const tenderLabel = (r: { reference: string; object: string }): string => [r.reference, r.object].join(' — ');
+const rowLabel = (r: { designation: string; unit: string | null }): string => (r.unit ? `${r.designation} (${r.unit})` : r.designation);
 const docsInput: OpInput<typeof driveDocumentsList> = { filters: [], groupBy: null, groupKey: null, search: null, sort: { field: 'updated', dir: 'desc' }, offset: 0, limit: 60, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
 const tendersInput: OpInput<typeof tendersList> = { filters: ['open'], groupBy: null, groupKey: null, search: null, sort: { field: 'deadline', dir: 'asc' }, offset: 0, limit: 50 };
 
@@ -197,7 +199,7 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
               <option value="">{t('ai.pick')}</option>
               {(tenders.data?.rows ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.reference} — {r.object}
+                  {tenderLabel(r)}
                 </option>
               ))}
             </select>
@@ -452,7 +454,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
                 <input type="checkbox" checked={kept[i] ?? false} onChange={() => toggle(i)} />
                 <span className="o-calc-ai__label">
                   {r.ref && <bdi dir="ltr">{r.ref} </bdi>}
-                  {r.designation} {r.unit ? <small>/ {r.unit}</small> : null}
+                  {rowLabel(r)}
                 </span>
               </label>
               <Crop fileUrlOf={file?.url ?? null} mime={file?.mime ?? null} page={r.page} box={r.box} />
