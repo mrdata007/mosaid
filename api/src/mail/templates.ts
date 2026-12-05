@@ -11,6 +11,8 @@ export {
   type RenderedCollectionReminder,
 } from '@erp/contract';
 
+import type { MailTemplate } from './brevo.js';
+
 export type MailLang = 'fr' | 'ar';
 
 export function normalizeMailLang(raw: unknown): MailLang | undefined {
@@ -20,6 +22,8 @@ export function normalizeMailLang(raw: unknown): MailLang | undefined {
 export interface Rendered {
   subject: string;
   text: string;
+  /** The HTML template of this message, when it has one (the plain text stays as its fallback). */
+  template?: MailTemplate;
 }
 
 /** At most this many lines in any list, then "et N autres" / "و N أخرى". */

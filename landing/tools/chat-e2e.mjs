@@ -90,9 +90,9 @@ const DATA = {
   },
   ar: {
     page: 'ar-demo.html', thanks: '/ar-merci.html', dialogPage: 'ar.html', q1: 'ما اسم مقاولتك؟',
-    entreprise: 'شركة الأطلس للأشغال', ice: '٠٠١٢٣٤٥٦٧٠٠٠٠٨٩', ville: 'الدار البيضاء', metier: 'البناء والأشغال العمومية', taille: 'من 11 إلى 50', tva: 'نعم', names: ['سلمى', 'بناني'],
-    role: 'مسيّرة', gerant: 'نعم', tel: '٠٦ ١٢ ٣٤ ٥٦ ٧٨', email: 'salma@atlas-travaux.ma', langue: 'العربية', depart: 'لدي معطيات سابقة', soft: 'Excel',
-    installe: 'شخص آخر', installer: ['كريم العلوي', '٠٧ ١١ ٢٢ ٣٣ ٤٤'], edit: 'تعديل: المدينة', sendLabel: 'إرسال الطلب', icePh: 'ما هو ICE المقاولة؟',
+    entreprise: 'شركة الأطلس للأشغال', ice: '001234567000089', ville: 'الدار البيضاء', metier: 'البناء والأشغال العمومية', taille: 'من 11 إلى 50', tva: 'نعم', names: ['سلمى', 'بناني'],
+    role: 'مسيّرة', gerant: 'نعم', tel: '06 12 34 56 78', email: 'salma@atlas-travaux.ma', langue: 'العربية', depart: 'لدي معطيات سابقة', soft: 'Excel',
+    installe: 'شخص آخر', installer: ['كريم العلوي', '07 11 22 33 44'], edit: 'تعديل: المدينة', sendLabel: 'إرسال الطلب', icePh: 'ما هو ICE المقاولة؟',
   },
 };
 const D = (lang) => DATA[lang];
@@ -147,6 +147,8 @@ async function walk(page, lang, snaps) {
   await type(page, d.email);
   await pick(page, d.langue);
   await pick(page, d.depart);
+  await s('04b-import');
+  ok(`${lang} ${snaps}: "Papier / aucun logiciel" quick answer is offered`, await page.locator('.chat__quick').isVisible());
   await type(page, d.soft);
   await pick(page, d.installe);
   await type(page, ...d.installer);

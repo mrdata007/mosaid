@@ -23,12 +23,13 @@ The web app lives at `app.mosaid.ma`; this folder is only the marketing page.
   Both pages link to each other (footer FR / العربية, `hreflang`). `?dir=rtl` still mirrors the French page for a layout check.
 - **"Parlez à notre équipe" form** (dialog in `index.html` / `ar.html`, page `demo.html`): posts to
   `https://api.mosaid.ma/v1/public/demo-request` (`api/src/public/demo-request.ts`). `form.js` checks the
-  fields (same rules as the API), posts with fetch (form-urlencoded, `Accept: application/json`, no
+  fields (same rules as the API) as a step-by-step chat (one question at a time, summary with "Modifier", answers kept in
+  sessionStorage until sent; the plain fields stay for no-JS and as fallback), posts with fetch (form-urlencoded, `Accept: application/json`, no
   cookies: a simple CORS request, no preflight) and shows success / "déjà reçu" / errors in FR or AR.
   Without JavaScript the browser posts the same form and the API answers 303 to `demande-recue.html`
   (`#deja`) or `demo.html?erreur=...#erreur-<code>` (messages shown with CSS `:target`). Hidden honeypot
   field `site_web`. Local test: `?api=http://127.0.0.1:PORT` (loopback pages only) and
-  `tools/form-e2e.mjs`.
+  `tools/chat-e2e.mjs` (chat, CSP, mock API) and `tools/form-e2e.mjs` (real local API).
 - **No tracking**: no cookie, no analytics, no request to another host.
 
 ## Run locally
@@ -49,7 +50,8 @@ node landing/tools/serve.mjs 4322      # gzip + cache headers like production, h
 | `tools/seo/check.mjs [--report]` | titles, descriptions, canonical, languages, links, sitemap, structured data, keywords (no browser) |
 | `tools/seo/og-image.mjs` | draws the share pictures `img/og/mosaid-{fr,ar}.png` |
 | `tools/perf.mjs <url>` | rough phone load under slow-4G + 4x CPU |
-| `tools/form-e2e.mjs <site> <localApi> <outDir>` | the form end to end against a LOCAL API: FR desktop, AR phone, no-JS post, duplicates, errors |
+| `tools/chat-e2e.mjs [shotsDir]` | the demo chat, FR + AR, phone + desktop, keyboard, dialog, no-JS, production CSP, mock API, screenshots |
+| `tools/form-e2e.mjs <site> <localApi> <outDir>` | the chat end to end against a LOCAL API: FR dialog, AR phone, duplicates, errors, no-JS post |
 
 They use Playwright from `web/node_modules` and the installed Chrome.
 

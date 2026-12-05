@@ -44,6 +44,17 @@ jobs:
           --mount "type=bind,src=${{ github.workspace }}/tests/release/dated-restore.test.mjs,dst=/srv/api/dated-restore.test.mjs,readonly"
           mosaid-ops:local node --import tsx --test dated-restore.test.mjs
 
+  caddyfile:
+    name: Caddyfile validates and site headers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: caddy validate + site headers (same Caddy image as the deploy web image)
+        run: bash deploy/test/caddyfile-check.sh
+
   release-browser:
     name: ${{ matrix.check }}
     runs-on: ubuntu-latest

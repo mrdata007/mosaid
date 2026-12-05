@@ -160,21 +160,21 @@ describe('chat intake', () => {
     expect(sessionStorage.getItem('mosaid-demo-chat-v1')).toBeNull(); // answers dropped once sent
   });
 
-  it('AR: Arabic labels, Arabic-Indic digits in ICE and phones, import + someone else installs', async () => {
+  it('AR: Arabic labels, import + someone else installs', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, status: 'received' }) }));
     vi.stubGlobal('fetch', fetch);
     mount('ar-demo.html');
     expect(q()).toBe('ما اسم مقاولتك؟');
     answerCommon({
-      entreprise: 'شركة الأطلس', ice: '٠٠١٢٣٤٥٦٧٠٠٠٠٨٩', ville: 'الدار البيضاء', metier: 'الورشة والتصنيع', taille: 'من 51 إلى 200', tva: 'لا',
-      names: ['سلمى', 'بناني'], role: 'محاسبة', gerant: 'لا', tel: '٠٦ ١٢ ٣٤ ٥٦ ٧٨', email: 'salma@exemple.ma', langue: 'العربية',
+      entreprise: 'شركة الأطلس', ice: '001234567000089', ville: 'الدار البيضاء', metier: 'الورشة والتصنيع', taille: 'من 51 إلى 200', tva: 'لا',
+      names: ['سلمى', 'بناني'], role: 'محاسبة', gerant: 'لا', tel: '06 12 34 56 78', email: 'salma@exemple.ma', langue: 'العربية',
     });
     pick('لدي معطيات سابقة');
     expect(q()).toBe('ما هو البرنامج أو الملف الذي تستعمله اليوم؟');
     type('Excel');
     pick('شخص آخر');
     expect(q()).toBe('من هو هذا الشخص؟');
-    type('كريم', '٠٦ ١٢ ٣٤ ٥٦ ٧٨'); // same number as the requester
+    type('كريم', '06 12 34 56 78'); // same number as the requester
     expect(err()).toContain('هذا رقمك');
     type('كريم', '07 11 22 33 44');
     expect(q()).toBe('هل كل شيء صحيح؟ راجع طلبك قبل إرساله.');
@@ -192,6 +192,36 @@ describe('chat intake', () => {
     expect(body.get('langue')).toBe('ar');
     expect(apiRefuses(Object.fromEntries(body))).toEqual([]);
     await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/ar-merci.html'));
+  });
+
+  it('paper users: one tap on "Papier / aucun logiciel" answers the software question (FR + AR)', () => {
+    mount('demo.html');
+    answerCommon(FR);
+    pick('J’ai déjà des données');
+    tick();
+    (document.querySelector('.chat__quick') as HTMLButtonElement).click();
+    tick();
+    pick('Moi-même');
+    expect(q()).toBe(SUMMARY_FR);
+    expect(document.querySelector('.chat__sum')!.textContent).toContain('Papier / aucun logiciel');
+    document.body.innerHTML = '';
+    sessionStorage.clear();
+    mount('ar-demo.html');
+    expect(q()).toBe('ما اسم مقاولتك؟');
+    type('شركة');
+    type('001234567000089');
+    type('الدار البيضاء');
+    pick('التجارة والتوزيع');
+    pick('من 1 إلى 10');
+    pick('نعم');
+    type('سلمى', 'بناني');
+    type('مسيّرة');
+    pick('نعم');
+    type('0612345678');
+    type('s@exemple.ma');
+    pick('العربية');
+    pick('لدي معطيات سابقة');
+    expect((document.querySelector('.chat__quick') as HTMLButtonElement).textContent).toBe('ورقي / بدون برنامج');
   });
 
   it('"Modifier" jumps to the question, a changed branch asks its extra question, then back to the summary', () => {

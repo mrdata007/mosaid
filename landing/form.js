@@ -63,7 +63,7 @@
           email: { q: 'Quel est votre e-mail professionnel ?', ph: { email: 'prenom@entreprise.ma' } },
           langue: { q: 'Dans quelle langue préférez-vous que nous vous répondions ?' },
           depart: { q: 'Démarrez-vous de zéro, ou avez-vous déjà des données à reprendre ?' },
-          import: { q: 'Quel logiciel ou quel fichier utilisez-vous aujourd’hui ?', help: 'Par exemple Excel, Sage, Ciel…', ph: { import_depuis: 'Excel' } },
+          import: { q: 'Quel logiciel ou quel fichier utilisez-vous aujourd’hui ?', help: 'Par exemple Excel, Sage, Ciel…', quick: 'Papier / aucun logiciel', ph: { import_depuis: 'Excel' } },
           installe: { q: 'Qui va installer Mosaid ?' },
           installateur: { q: 'Qui est cette personne ?', help: 'Nous la contactons pour l’installation.', l: { installateur_nom: 'Son nom', installateur_tel: 'Son téléphone (WhatsApp)' }, ph: { installateur_tel: '06 12 34 56 78' } },
         },
@@ -123,7 +123,7 @@
           email: { q: 'ما هو بريدك الإلكتروني المهني؟', ph: { email: 'name@entreprise.ma' } },
           langue: { q: 'بأي لغة تفضّل أن نتواصل معك؟' },
           depart: { q: 'هل تبدأ من الصفر أم لديك معطيات تريد نقلها؟' },
-          import: { q: 'ما هو البرنامج أو الملف الذي تستعمله اليوم؟', help: 'مثلاً Excel أو Sage أو Ciel…', ph: { import_depuis: 'Excel' } },
+          import: { q: 'ما هو البرنامج أو الملف الذي تستعمله اليوم؟', help: 'مثلاً Excel أو Sage أو Ciel…', quick: 'ورقي / بدون برنامج', ph: { import_depuis: 'Excel' } },
           installe: { q: 'من سيقوم بتثبيت Mosaid؟' },
           installateur: { q: 'من هو هذا الشخص؟', help: 'سنتصل به من أجل التثبيت.', l: { installateur_nom: 'اسمه', installateur_tel: 'هاتفه (واتساب)' }, ph: { installateur_tel: '06 12 34 56 78' } },
         },
@@ -433,6 +433,17 @@
         grp.append(wrap);
         return { f, inp, err };
       });
+      if (T.quick) { // a one-tap answer for visitors who have nothing to type (e.g. paper records)
+        const qb = el('button', 'chat__chip chat__quick', T.quick);
+        qb.type = 'button';
+        qb.addEventListener('click', () => {
+          if (Date.now() - shownAt < 250) return;
+          rows[0].inp.value = T.quick;
+          A[rows[0].f.n] = T.quick;
+          advance();
+        });
+        box.append(qb);
+      }
       const go = el('button', 'btn btn--primary btn--lg chat__next', C.next);
       go.type = 'button';
       box.append(go);

@@ -31,6 +31,10 @@ describe('login identifier (#361)', () => {
   it('an e-mail is never touched', () => {
     expect(normalizeContact('a٣@exemple.ma')).toBe('a٣@exemple.ma');
     expect(LoginIdentifier.parse('  Salma@Exemple.ma ')).toBe('Salma@Exemple.ma');
+    // Arabic-Indic and Persian digits inside an e-mail are left exactly as typed (only a phone is read as Western digits).
+    expect(LoginIdentifier.parse('  Salma٣@Exemple.ma ')).toBe('Salma٣@Exemple.ma');
+    expect(LoginIdentifier.parse(fa('a1@exemple.ma'))).toBe(fa('a1@exemple.ma'));
+    expect(WebPasswordLoginBody.parse({ login: 'sara٠٦@exemple.ma', password: 'x' }).login).toBe('sara٠٦@exemple.ma');
   });
   it('the activation body (access sheet + set-up) reads the phone too', () => {
     const r = WebActivateBody.parse({ login: ar('+212612345678'), password: 'x', setup: { email: 'a@b.ma', password: 'x' } });

@@ -816,6 +816,7 @@ html:not(.js) .demo .x { display: none; }
 .chat__next, .chat__send { justify-self: start; }
 .chat__choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .chat__chip { min-height: 48px; padding: 10px 20px; border: 1.5px solid #85879C; border-radius: 999px; background: #fff; color: var(--ink); font: 500 16px/1.2 var(--body); text-align: center; cursor: pointer; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.chat__quick { justify-self: start; }
 .chat__chip:hover { border-color: var(--indigo); background: var(--indigo-50); }
 .chat__chip[aria-pressed="true"] { border-color: var(--indigo); background: var(--indigo); color: #fff; }
 .chat__sum { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-m); background: #fff; overflow: hidden; }
