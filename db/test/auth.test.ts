@@ -149,6 +149,8 @@ describe('0038 auth: who can touch what', () => {
     // 0098: the AI connectors' OAuth tables. 0156: account_notices, recoveries.
     expect(rows.map((r) => r.name)).toEqual([
       'account_notices',
+      // 1380: the e-mailed activation links (token hash only).
+      'activation_links',
       // 1301: the draft tools' list read by auth.connector_begin_draft (one row per tool).
       'connector_draft_tools',
       'connector_tokens',

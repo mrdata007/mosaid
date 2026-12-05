@@ -28,6 +28,9 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   phone_taken: { status: 409, code: 'phone_taken' },
   phone_missing: { status: 409, code: 'phone_missing' },
   already_converted: { status: 409, code: 'already_converted' },
+  // 1380: the activation link
+  already_activated: { status: 409, code: 'already_activated' },
+  resend_limit: { status: 429, code: 'resend_limit' },
   // 1360: a known ICE / e-mail and the written reason does not say so
   reason_must_mention: { status: 400, code: 'reason_must_mention' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)

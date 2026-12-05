@@ -62,6 +62,10 @@ export const API_ONLY_CODES = [
   'pack_off',
   // 0193: password login refused on a browser that is the company's shared device (403, nothing counted)
   'shared_device',
+  // 1380 activation link: dead for any reason (unknown, used, revoked, expired, five wrong numbers: one answer, 401)
+  // and a phone number that is not the seat's (401, counted)
+  'activation_invalid',
+  'wrong_phone',
   // 0193: the first-login set-up from a browser that has no open set-up right (401)
   'setup_not_allowed',
   // 0193: a new password that breaks a rule (400; the answer adds { reason }, PASSWORD_PROBLEMS)

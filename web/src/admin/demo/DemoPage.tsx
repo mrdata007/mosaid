@@ -22,6 +22,7 @@ import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
 import { CreateCompanyDialog, type DemoSource } from '../companies/CreateCompany';
+import { ActivationCell, useActivation } from '../companies/Activation';
 import { DemoCompleteBadge, DemoFileDialog } from './DemoFile';
 import { saveCsv } from './download';
 
@@ -66,6 +67,8 @@ export function DemoPage() {
   const sinceId = useId();
   const total = q.data?.total ?? 0;
   const counts = q.data?.counts;
+  // 1380: the activation link of each converted request's company (one read for the page)
+  const activation = useActivation((q.data?.rows ?? []).flatMap((r) => (r.companyId ? [r.companyId] : [])));
 
   function startChange(r: Row) {
     setFailure(null);
@@ -193,6 +196,7 @@ export function DemoPage() {
                         {r.statusNote ? ` — ${r.statusNote}` : ''}
                       </span>
                     )}
+                    {r.companyId && <ActivationCell rows={activation.rows.filter((a) => a.companyId === r.companyId)} onChanged={activation.reload} />}
                   </td>
                   <td className="mo-adm-inline">
                     <DemoCompleteBadge row={r} />
@@ -252,7 +256,7 @@ export function DemoPage() {
         </ReasonDialog>
       )}
       {viewing && <DemoFileDialog row={viewing} onClose={() => setViewing(null)} />}
-      {converting && <CreateCompanyDialog demo={converting} onClose={() => setConverting(null)} onCreated={q.reload} />}
+      {converting && <CreateCompanyDialog demo={converting} onClose={() => setConverting(null)} onCreated={() => { q.reload(); activation.reload(); }} />}
       {exporting && (
         <ReasonDialog title={t('demo.exportTitle')} ready={since === '' || DAY_RE.test(since)} onClose={() => setExporting(false)} onConfirm={(reason) => void exportCsv(reason)}>
           <p className="mo-adm-reason__help">{t('demo.exportHelp')}</p>

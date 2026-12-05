@@ -98,7 +98,10 @@
     "already_converted": "Cette demande a déjà donné lieu à une entreprise. Pour une fiche perdue, ouvrez l'entreprise et cliquez sur « Nouvelle fiche ».",
     "other_company": "Cette personne appartient aussi à une autre entreprise : impossible de créer sa fiche ici.",
     "generic": "Une erreur est survenue. Réessayez.",
-    "reason_must_mention": "Cet ICE ou cet e-mail est déjà connu : écrivez-le dans le motif (« ICE » ou « e-mail ») avec la raison."
+    "reason_must_mention": "Cet ICE ou cet e-mail est déjà connu : écrivez-le dans le motif (« ICE » ou « e-mail ») avec la raison.",
+    "already_activated": "Ce compte est déjà activé, ou une fiche d'accès est encore valable : il n'y a plus de lien à renvoyer.",
+    "resend_limit": "Déjà 5 liens renvoyés aujourd'hui pour cette personne. Réessayez demain ou remettez-lui une fiche d'accès.",
+    "mail_unavailable": "L'envoi d'e-mails n'est pas configuré sur ce serveur. Utilisez la fiche d'accès."
   },
   "onboarding": {
     "create": "Créer une entreprise",
@@ -132,7 +135,16 @@
     "isOwnerQuestion": "Le demandeur est-il le gérant ?",
     "isOwnerHelp": "La demande ne le dit pas : choisissez avant de créer le compte.",
     "isOwnerYes": "Oui : il est le propriétaire (son nom et son numéro viennent de la demande).",
-    "isOwnerNo": "Non : saisissez le propriétaire après l'avoir rappelé ; le demandeur devient la personne qui installe."
+    "isOwnerNo": "Non : saisissez le propriétaire après l'avoir rappelé ; le demandeur devient la personne qui installe.",
+    "sendLink": "Envoyer le lien d'activation par e-mail",
+    "sendLinkHelp": "Rien à imprimer ni à transmettre : la personne reçoit un e-mail avec un lien (7 jours, une seule fois), tape son numéro de téléphone puis choisit son mot de passe et son code PIN. Sans la case, la fiche d'accès s'affiche comme avant.",
+    "sendLinkOwner": "Le lien part à l'adresse de la demande, pour le propriétaire.",
+    "sendLinkAdmin": "Le lien part à l'adresse de la demande, pour la personne qui installe. Le propriétaire reste inactif jusqu'à votre rappel.",
+    "linkSentTitle": "Compte créé : lien envoyé",
+    "linkNotSentTitle": "Compte créé : lien non envoyé",
+    "linkSent": "Le lien d'activation a été envoyé à {{email}} pour {{name}}. Il est valable jusqu'au {{until}}.",
+    "linkNotSent": "Le compte est créé mais l'e-mail n'a pas pu partir ({{email}}). Ouvrez l'entreprise : « Renvoyer le lien », ou remettez une fiche d'accès.",
+    "linkReplay": "Ce compte était déjà créé : aucun nouveau lien n'a été envoyé. Ouvrez l'entreprise pour renvoyer le lien."
   },
   "sheet": {
     "title": "Fiche d'accès",
@@ -470,5 +482,31 @@
     "reasonMustSay": "Le motif doit le mentionner (écrivez « {{words}} » et la raison).",
     "siblings": "Autres demandes avec le même e-mail, ICE ou téléphone :",
     "sibling": "{{day}} — {{company}} — {{status}} (même {{same}})"
+  },
+  "activation": {
+    "title": "Lien d'activation",
+    "column": "Activation",
+    "status_not_sent": "Non envoyé",
+    "status_sent": "Envoyé",
+    "status_opened": "Ouvert",
+    "status_activated": "Activé",
+    "status_expired": "Expiré",
+    "status_sheet": "Fiche d'accès",
+    "setupPending": "configuration en cours",
+    "detail": "Envoyé à {{email}} · valable jusqu'au {{until}}",
+    "detailNotSent": "Pour {{email}} · valable jusqu'au {{until}}",
+    "detailActivated": "Activé le {{at}}",
+    "resend": "Renvoyer le lien",
+    "resendFor": "Renvoyer le lien à {{name}}",
+    "resendTitle": "Renvoyer le lien d'activation à {{name}}",
+    "resendHelp": "L'ancien lien ne fonctionnera plus. Le nouveau est valable 7 jours et ne sert qu'une fois. Cinq renvois par jour au plus. Le motif est déjà rempli : un clic sur « Continuer » suffit.",
+    "fixEmail": "Corriger l'adresse e-mail (facultatif)",
+    "fixEmailHint": "Laissez vide pour garder {{email}}.",
+    "badEmail": "Cette adresse n'est pas valide.",
+    "resent": "Nouveau lien envoyé à {{email}}.",
+    "resentFailed": "Le nouveau lien est créé mais l'e-mail n'a pas pu partir. Réessayez dans un instant.",
+    "resentReplay": "Cette action avait déjà été faite : aucun nouvel e-mail.",
+    "left": "{{n}} renvoi(s) aujourd'hui",
+    "defaultReason": "Lien d'activation renvoyé à la demande de la personne"
   }
 }

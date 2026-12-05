@@ -33,6 +33,10 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'same_phone',
   // 1360
   'reason_must_mention',
+  // 1380 (activation link)
+  'already_activated',
+  'resend_limit',
+  'mail_unavailable',
 ]);
 
 export class AdminFailure extends Error {
@@ -162,6 +166,9 @@ export function adminErrorKey(e: unknown):
   | 'error.already_converted'
   | 'error.other_company'
   | 'error.reason_must_mention'
+  | 'error.already_activated'
+  | 'error.resend_limit'
+  | 'error.mail_unavailable'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -183,6 +190,10 @@ export function adminErrorKey(e: unknown):
     case 'already_converted':
     case 'other_company':
     case 'reason_must_mention':
+    // 1380 (activation link)
+    case 'already_activated':
+    case 'resend_limit':
+    case 'mail_unavailable':
       return `error.${e.code}`;
     default:
       return 'error.generic';

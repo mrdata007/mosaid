@@ -142,7 +142,7 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.demo_list(text,text,date,integer)',
         'staff.demo_set_status_once(text,uuid,uuid,text,text)',
         // 0209
-        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text,boolean)', // 0759: + p_outside_vat
+        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text,boolean,text,text)', // 0759: + p_outside_vat; 1380: + p_link_hash, p_link_to
         'staff.issue_sheet_once(text,uuid,uuid,uuid,text,integer,text)',
         'staff.owners_not_activated(text,integer)',
         // plans (0423)
@@ -153,6 +153,13 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.set_payment_account_once(text,uuid,text,text,text,text)',
         // 1360: the demo review screen (blocks and warnings)
         'staff.demo_review(text,uuid)',
+        // 1380: the activation link (re-send, statuses; the reminder job has no staff session, like begin_login)
+        'staff.resend_activation_once(text,uuid,uuid,uuid,text,integer,text,text)',
+        'staff.activation_statuses(text,uuid[])',
+        'staff.activation_job_due()',
+        'staff.activation_job_remind(uuid,text,text)',
+        'staff.activation_job_expired(uuid)',
+        'staff.activation_job_sent(uuid,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -246,6 +253,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'demo_set_status_once', 'demo_export_once',
         // 0209
         'create_company_once', 'issue_sheet_once',
+        // 1380
+        'resend_activation_once',
       ]),
     );
     expect(rows.filter((r) => !r.src.includes('staff._audit')).map((r) => r.name)).toEqual([]);
@@ -260,14 +269,15 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     const rows = await t.db.query<{ name: string; args: string }>(`
       SELECT p.proname AS name, pg_get_function_identity_arguments(p.oid) AS args
         FROM pg_proc p WHERE p.pronamespace = 'staff'::regnamespace AND has_function_privilege('app_staff', p.oid, 'EXECUTE')
-         AND p.proname NOT IN ('begin_login', 'finish_login') ORDER BY 1`);
+         AND p.proname NOT IN ('begin_login', 'finish_login') AND p.proname NOT LIKE 'activation\_job\_%' ORDER BY 1`);
     fns = rows.map((r) => ({ name: r.name, args: r.args.split(',').map((a) => a.trim().split(' ').slice(-1)[0]!) }));
     // 0205: 8; 0206: + companies_list, company_get, reveal_phone_once, health; 0207: + 6 company writes;
     // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company;
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
-    expect(fns.length).toBe(32); // 1360: + demo_review
+    // 1380: + resend_activation_once, activation_statuses (the four activation_job_* have no session, like begin_login)
+    expect(fns.length).toBe(34); // 1360: + demo_review
     await createStaff('t3admin', 'admin');
   });
 

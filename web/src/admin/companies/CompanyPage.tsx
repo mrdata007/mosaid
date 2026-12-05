@@ -18,6 +18,7 @@ import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
 import { CompanyActions } from './actions';
+import { ActivationCell, useActivation } from './Activation';
 import { SheetDialog, type AccessSheet } from './SheetDialog';
 import { StatusBadge, useSectorLabel } from './status';
 
@@ -43,6 +44,8 @@ function People({ company }: { company: Company }) {
   const [called, setCalled] = useState(false);
   const [made, setMade] = useState<{ name: string; sheet: AccessSheet | null } | null>(null);
   const sending = useRef(false);
+  // 1380: the activation link of each seat (Envoyé / Ouvert / Activé / Expiré) and « Renvoyer le lien »
+  const activation = useActivation([company.id]);
 
   async function issue(p: Person, reason: string) {
     if (sending.current) return; // one write per click
@@ -130,6 +133,12 @@ function People({ company }: { company: Company }) {
             })}
           </tbody>
         </table>
+      )}
+      {activation.rows.length > 0 && (
+        <div className="mo-adm-section" data-testid="activation-section">
+          <h3 className="mo-adm-h2">{t('activation.title')}</h3>
+          <ActivationCell rows={activation.rows} onChanged={() => { activation.reload(); }} />
+        </div>
       )}
       {sheetFor && (
         <ReasonDialog

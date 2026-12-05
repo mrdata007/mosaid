@@ -1,0 +1,636 @@
+// 1380: the activation LINK at the database. Created with the company (from a demo request, no sheet), bound to one
+// seat, the token never stored (only its SHA-256), 7 days, single use; the phone typed on the page is counted BEFORE
+// it is compared and 5 wrong = dead; peek consumes nothing; a right phone makes the browser the person's device with
+// must_setup (the existing set-up then walks on); the e-mail of the request becomes the seat's verified e-mail;
+// a re-send revokes the old link (5 a day at most); an access sheet revokes it too; a seat that finished its set-up
+// is refused; the journal and admin_events hold no address, phone or token; the reminder job's four functions
+// (48 h and 24 h before expiry keep the SAME deadline, the "expired" mail once). Hashes are placeholders in the API's
+// format; the real argon2 and the HTTP flow are in api/test/activation-links.test.ts. Invented data only.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../src/db.js';
+import { createTestDb, type TestDb } from '../src/testing.js';
+
+let t: TestDb;
+
+const hex = (n: number) => randomBytes(n).toString('hex');
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const staffHash = () => `scrypt$1024$8$1$${hex(32)}`;
+const pwHash = () => `argon2id$19456$2$1$${hex(16)}$${hex(32)}`;
+const mail = (name: string) => `${name.replace(/_/g, '-')}@mosaid.test`;
+const REASON = 'demande vérifiée, propriétaire joint par téléphone';
+
+const asStaff = <T>(fn: (q: Db['query']) => Promise<T>) =>
+  t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_staff');
+    return fn(q);
+  });
+const asAuth = <T>(fn: (q: Db['query']) => Promise<T>) =>
+  t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_auth');
+    return fn(q);
+  });
+const codeOf = async (p: Promise<unknown>): Promise<string> => {
+  try {
+    await p;
+    return 'ok';
+  } catch (e) {
+    return String((e as Error).message);
+  }
+};
+const sql = <T = Record<string, unknown>>(text: string, params: unknown[] = []) => t.db.query<T>(text, params);
+
+async function createStaff(login: string, role: 'lecture' | 'exploitation' | 'admin'): Promise<void> {
+  const r = await sql<{ id: string }>('SELECT staff.create_staff($1, $2, $3, $4, $5) AS id', [mail(login), `Nom ${login}`, role, staffHash(), hex(16)]);
+  await sql('UPDATE staff.staff_users SET pw_temporary = false WHERE id = $1', [r[0]!.id]);
+}
+async function login(name: string): Promise<string> {
+  const th = sha(randomUUID());
+  await asStaff(async (q) => {
+    await q('SELECT state FROM staff.begin_login($1, $2)', [mail(name), '10.0.0.9']);
+    return q('SELECT * FROM staff.finish_login($1, true, $2, $3)', [mail(name), th, '10.0.0.9']);
+  });
+  return th;
+}
+
+let phoneSeq = 71_000_000;
+const phone = () => `+2126${String(phoneSeq++).padStart(8, '0')}`;
+let iceSeq = 400_000_000_000_000;
+let seq = 0;
+async function prospect(o: { lang?: string | null; isOwner?: boolean | null } = {}): Promise<{ id: string; email: string }> {
+  iceSeq++;
+  seq++;
+  const email = `demande${seq}.${iceSeq}@exemple.test`;
+  const r = await sql<{ id: string }>(
+    `INSERT INTO public.demo_requests (first_name, last_name, email, company_size, company_name, ice, lang, requester_is_owner)
+     VALUES ('Karim', 'Testeur', $1, '1-10', $2, $3, $4, $5) RETURNING id::text AS id`,
+    [email, `Société Lien ${seq}`, String(iceSeq), o.lang === undefined ? 'fr' : o.lang, o.isOwner === undefined ? true : o.isOwner],
+  );
+  return { id: r[0]!.id, email };
+}
+
+type Row = Record<string, unknown>;
+interface Made {
+  token: string;
+  tokenHash: string;
+  r: Row;
+  companyId: string;
+  ownerUserId: string;
+  adminUserId: string;
+  linkUser: string;
+  ownerPhone: string;
+  adminPhone: string | null;
+  email: string;
+  event: string;
+}
+
+const newToken = () => randomBytes(32).toString('base64url');
+
+/** Create a company from a request in link mode (no sheet). */
+async function createLinked(adm: string, o: { one?: boolean; to?: 'owner' | 'admin'; lang?: string | null; isOwner?: boolean | null; reason?: string } = {}): Promise<Made> {
+  const p = await prospect({ lang: o.lang, isOwner: o.isOwner });
+  const token = newToken();
+  const ownerPhone = phone();
+  const adminPhone = o.one === false ? phone() : null;
+  const event = randomUUID();
+  const r = (
+    await asStaff((q) =>
+      q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, $5, NULL, 7, $6, $7, false, $8, $9) AS r', [
+        adm,
+        event,
+        `Société Lien ${seq}`,
+        JSON.stringify({ name: 'Karim Testeur', phone: ownerPhone }),
+        adminPhone ? JSON.stringify({ name: 'Sara Employée', phone: adminPhone }) : null,
+        p.id,
+        o.reason ?? REASON,
+        sha(token),
+        o.to ?? 'owner',
+      ]),
+    )
+  )[0]!.r;
+  const act = r.activation as Row;
+  return {
+    token,
+    tokenHash: sha(token),
+    r,
+    companyId: String(r.companyId),
+    ownerUserId: String(r.ownerUserId),
+    adminUserId: String(r.adminUserId),
+    linkUser: String(act.userId),
+    ownerPhone,
+    adminPhone,
+    email: p.email,
+    event,
+  };
+}
+
+const peek = (tokenHash: string) => asAuth((q) => q<{ live: boolean; company_name: string | null }>('SELECT * FROM auth.activation_peek($1)', [tokenHash])).then((r) => r[0]!);
+const redeem = (tokenHash: string, ph: string, secret = hex(32), temp = pwHash()) =>
+  asAuth((q) => q<{ outcome: string; email: string | null }>('SELECT * FROM auth.redeem_activation($1, $2, $3, $4)', [tokenHash, ph, sha(secret), temp])).then((r) => ({ ...r[0]!, secret }));
+const link = (tokenHash: string) => sql<Row>('SELECT * FROM auth.activation_links WHERE token_hash = $1', [tokenHash]).then((r) => r[0]!);
+const statusOf = (th: string, company: string) =>
+  asStaff((q) => q<Row>('SELECT * FROM staff.activation_statuses($1, $2::uuid[])', [th, [company]]));
+const sheet = (th: string, company: string, user: string) =>
+  asStaff((q) => q<{ r: Row }>('SELECT staff.issue_sheet_once($1, $2, $3, $4, $5, 7, $6) AS r', [th, randomUUID(), company, user, pwHash(), REASON])).then((r) => r[0]!.r);
+const resend = (th: string, m: { companyId: string; linkUser: string }, o: { hash?: string; email?: string | null; event?: string; days?: number } = {}) =>
+  asStaff((q) =>
+    q<{ r: Row }>('SELECT staff.resend_activation_once($1, $2, $3, $4, $5, $6, $7, $8) AS r', [
+      th,
+      o.event ?? randomUUID(),
+      m.companyId,
+      m.linkUser,
+      o.hash ?? sha(newToken()),
+      o.days ?? 7,
+      o.email ?? null,
+      REASON,
+    ]),
+  ).then((r) => r[0]!.r);
+
+let adm = '';
+let lect = '';
+
+beforeAll(async () => {
+  t = await createTestDb();
+  await createStaff('l_adm', 'admin');
+  await createStaff('l_lect', 'lecture');
+  adm = await login('l_adm');
+  lect = await login('l_lect');
+}, 600_000);
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('1380 the link is made with the company, bound to one seat, token never stored', () => {
+  it('one person: no sheet, the owner seat holds a phone and nothing else; one link row, only the SHA-256 of the token', async () => {
+    const m = await createLinked(adm, { one: true });
+    expect(m.linkUser).toBe(m.ownerUserId);
+    expect(m.adminUserId).toBe(m.ownerUserId);
+    const cred = (await sql<Row>('SELECT phone_e164, pw_hash, pin_hash, email FROM auth.credentials WHERE user_id = $1', [m.ownerUserId]))[0]!;
+    expect(cred).toMatchObject({ phone_e164: m.ownerPhone, pw_hash: null, pin_hash: null, email: null });
+    const rows = await sql<Row>('SELECT * FROM auth.activation_links WHERE company_id = $1', [m.companyId]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: 'first', user_id: m.ownerUserId, email: m.email, token_hash: m.tokenHash, used_at: null, revoked_at: null, wrong_tries: 0 });
+    // 7 days, as an access sheet
+    const days = (new Date(String(rows[0]!.expires_at)).getTime() - new Date(String(rows[0]!.created_at)).getTime()) / 86_400_000;
+    expect(days).toBeCloseTo(7, 1);
+    // the clear token is nowhere in the row (a column holding it would show up here)
+    expect(JSON.stringify(rows[0])).not.toContain(m.token);
+    // the request is converted in the same transaction
+    expect((await sql<Row>('SELECT status, company_id::text AS c FROM public.demo_requests WHERE email = $1', [m.email]))[0]).toMatchObject({ status: 'converted', c: m.companyId });
+  });
+
+  it('the answer carries the recipient ONCE; admin_events and the journal hold no address, phone, name or token', async () => {
+    const m = await createLinked(adm, { one: true });
+    expect(m.r.activation).toMatchObject({ email: m.email, name: 'Karim Testeur', lang: 'fr' });
+    const ev = (await sql<{ txt: string }>('SELECT to_jsonb(e)::text AS txt FROM staff.admin_events e WHERE client_event_id = $1', [m.event]))[0]!.txt;
+    const au = (await sql<{ txt: string }>('SELECT to_jsonb(a)::text AS txt FROM staff.audit_log a WHERE client_event_id = $1', [m.event]))[0]!.txt;
+    for (const txt of [ev, au]) {
+      expect(txt).not.toContain(m.email);
+      expect(txt).not.toContain(m.ownerPhone);
+      expect(txt).not.toContain(m.token);
+      expect(txt).not.toContain(m.tokenHash);
+      expect(txt).not.toContain('Karim');
+    }
+    expect(au).toContain('activationLinkId');
+    // a replay of the same click answers no recipient (and makes no second link)
+    const reqId = (await sql<{ id: string }>('SELECT id::text AS id FROM public.demo_requests WHERE email = $1', [m.email]))[0]!.id;
+    const again = (
+      await asStaff((q) =>
+        q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, $5, NULL, 7, $6, $7, false, $8, $9) AS r', [
+          adm, m.event, `Société Lien ${seq}`, JSON.stringify({ name: 'Karim Testeur', phone: m.ownerPhone }), null, reqId, REASON, m.tokenHash, 'owner',
+        ]),
+      )
+    )[0]!.r;
+    expect(again).toMatchObject({ replay: true });
+    expect(again.activation).toBeUndefined();
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE company_id = $1', [m.companyId])).toHaveLength(1);
+  });
+
+  it('two people: the link goes to the seat named (case C: the set-up person; case B: the owner), the other seat sleeps', async () => {
+    const c = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    expect(c.linkUser).toBe(c.adminUserId);
+    expect(c.linkUser).not.toBe(c.ownerUserId);
+    expect((await sql<Row>('SELECT pw_hash FROM auth.credentials WHERE user_id = ANY($1::uuid[])', [[c.ownerUserId, c.adminUserId]])).every((x) => x.pw_hash === null)).toBe(true);
+    const b = await createLinked(adm, { one: false, to: 'owner', isOwner: true });
+    expect(b.linkUser).toBe(b.ownerUserId);
+    // the owner of case C is still asleep: owner recovery refuses him (never activated)
+    expect((await sql<{ a: boolean }>('SELECT app._seat_activated($1, $2) AS a', [c.companyId, c.ownerUserId]))[0]!.a).toBe(false);
+  });
+
+  it('without a link a sheet is mandatory (a NULL hash alone creates nothing); the link mode needs a request, no sheet, a well-formed hash', async () => {
+    const p = await prospect();
+    const call = (args: unknown[]) =>
+      codeOf(asStaff((q) => q('SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, 7, $7, $8, false, $9, $10)', args)));
+    const owner = JSON.stringify({ name: 'Karim', phone: phone() });
+    // no hash, no link
+    expect(await call([adm, randomUUID(), 'Sans Rien', owner, null, null, p.id, REASON, null, null])).toBe('invalid_input');
+    // a link with a sheet
+    expect(await call([adm, randomUUID(), 'Les Deux', owner, null, pwHash(), p.id, REASON, sha('x'), 'owner'])).toBe('invalid_input');
+    // a link without a request
+    expect(await call([adm, randomUUID(), 'Sans Demande', owner, null, null, null, REASON, sha('x'), 'owner'])).toBe('invalid_input');
+    // a bad hash, a bad seat
+    expect(await call([adm, randomUUID(), 'Mauvais Hash', owner, null, null, p.id, REASON, 'abc', 'owner'])).toBe('invalid_input');
+    expect(await call([adm, randomUUID(), 'Mauvais Siege', owner, null, null, p.id, REASON, sha('x'), 'boss'])).toBe('invalid_input');
+    expect((await sql<{ n: number }>(`SELECT count(*)::int AS n FROM public.companies WHERE name IN ('Sans Rien', 'Les Deux', 'Sans Demande', 'Mauvais Hash', 'Mauvais Siege')`))[0]!.n).toBe(0);
+    // a lecture session cannot create
+    expect(await codeOf(asStaff((q) => q('SELECT staff.create_company_once($1, $2, $3, $4, NULL, NULL, 7, $5, $6, false, $7, $8)', [lect, randomUUID(), 'Lecture', owner, p.id, REASON, sha('y'), 'owner'])))).toBe('forbidden_role');
+  });
+});
+
+describe('1380 peek consumes nothing; the phone is counted before it is compared', () => {
+  it('peek: live + company name, marks opened_at once, changes nothing else; unknown token = not live', async () => {
+    const m = await createLinked(adm, { one: true });
+    expect(await peek(m.tokenHash)).toMatchObject({ live: true, company_name: expect.stringContaining('Société Lien') });
+    const first = await link(m.tokenHash);
+    expect(first.opened_at).not.toBeNull();
+    expect(first).toMatchObject({ used_at: null, wrong_tries: 0, revoked_at: null });
+    await peek(m.tokenHash);
+    expect((await link(m.tokenHash)).opened_at).toEqual(first.opened_at);
+    expect(await peek(sha('inconnu'))).toEqual({ live: false, company_name: null });
+    // 20 page loads later: still redeemable
+    for (let i = 0; i < 20; i++) await peek(m.tokenHash);
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('ok');
+  });
+
+  it('wrong phone x4 then the right one works; five wrong = dead for good (even with the right phone)', async () => {
+    const m = await createLinked(adm, { one: true });
+    for (let i = 0; i < 4; i++) expect((await redeem(m.tokenHash, phone())).outcome).toBe('wrong_phone');
+    expect((await link(m.tokenHash)).wrong_tries).toBe(4);
+    const n = await createLinked(adm, { one: true });
+    for (let i = 0; i < 4; i++) expect((await redeem(n.tokenHash, phone())).outcome).toBe('wrong_phone');
+    expect((await redeem(n.tokenHash, phone())).outcome).toBe('dead'); // the 5th wrong try kills it
+    expect(await link(n.tokenHash)).toMatchObject({ wrong_tries: 5, revoked_reason: 'tries' });
+    expect((await redeem(n.tokenHash, n.ownerPhone)).outcome).toBe('dead');
+    expect((await peek(n.tokenHash)).live).toBe(false);
+    // the seat got nothing: no password, no device
+    expect((await sql<Row>('SELECT pw_hash FROM auth.credentials WHERE user_id = $1', [n.ownerUserId]))[0]!.pw_hash).toBeNull();
+    expect(await sql('SELECT 1 FROM public.enrolled_devices WHERE user_id = $1', [n.ownerUserId])).toHaveLength(0);
+    // the right phone on the 5th try still opens the first link of the other test
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('ok');
+  });
+
+  it("another seat's phone (the owner's, on the set-up person's link) is a wrong phone", async () => {
+    const m = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('wrong_phone');
+    expect((await redeem(m.tokenHash, m.adminPhone!)).outcome).toBe('ok');
+  });
+
+  it('a malformed argument raises (the API never sends one), and a wrong try raises nothing: the counter commits', async () => {
+    expect(await codeOf(asAuth((q) => q('SELECT * FROM auth.redeem_activation($1, $2, $3, $4)', ['x', phone(), sha('s'), pwHash()])))).toBe('invalid_event');
+    expect(await codeOf(asAuth((q) => q('SELECT * FROM auth.redeem_activation($1, $2, $3, $4)', [sha('x'), phone(), 'nothex', pwHash()])))).toBe('invalid_event');
+    expect(await codeOf(asAuth((q) => q('SELECT * FROM auth.redeem_activation($1, $2, $3, $4)', [sha('x'), phone(), sha('s'), 'not-a-hash'])))).toBe('invalid_event');
+    expect(await codeOf(asAuth((q) => q('SELECT * FROM auth.activation_peek($1)', ['x'])))).toBe('invalid_event');
+  });
+});
+
+describe('1380 a right phone: the single use, the device, the set-up', () => {
+  it('ok once: this browser is the person\'s device with must_setup and 24 h; the request address is the seat\'s verified e-mail; second use dead', async () => {
+    const m = await createLinked(adm, { one: true });
+    const r = await redeem(m.tokenHash, m.ownerPhone);
+    expect(r).toMatchObject({ outcome: 'ok', email: m.email });
+    const dev = (
+      await sql<Row>(
+        `SELECT ds.must_setup, ds.may_set_pin, round(extract(epoch FROM (ds.confirm_until - now())) / 3600)::int AS hours
+           FROM auth.device_secrets ds JOIN public.enrolled_devices d ON d.id = ds.device_id WHERE d.user_id = $1 AND d.revoked_at IS NULL`,
+        [m.ownerUserId],
+      )
+    )[0]!;
+    expect(dev).toMatchObject({ must_setup: true, may_set_pin: true, hours: 24 });
+    const cred = (await sql<Row>('SELECT email, email_verified_at, pw_temporary, pw_expires_at <= now() AS consumed FROM auth.credentials WHERE user_id = $1', [m.ownerUserId]))[0]!;
+    expect(cred).toMatchObject({ email: m.email, pw_temporary: true, consumed: true });
+    expect(cred.email_verified_at).not.toBeNull();
+    expect((await link(m.tokenHash)).used_at).not.toBeNull();
+    // events as after a sheet
+    const kinds = (await sql<{ kind: string }>('SELECT kind FROM auth.events WHERE user_id = $1 ORDER BY id', [m.ownerUserId])).map((e) => e.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['member_created', 'credentials_issued', 'web_device_by_password', 'account_activated']));
+    // replay: dead, the same answer as an unknown token, nothing more is made
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('dead');
+    expect((await redeem(sha('inconnu'), m.ownerPhone)).outcome).toBe('dead');
+    expect((await peek(m.tokenHash)).live).toBe(false);
+    expect(await sql('SELECT 1 FROM public.enrolled_devices WHERE user_id = $1', [m.ownerUserId])).toHaveLength(1);
+  });
+
+  it('the existing set-up walks on from this browser: setup_context, finish_setup (e-mail kept verified when unchanged), then the PIN', async () => {
+    const m = await createLinked(adm, { one: true });
+    const r = await redeem(m.tokenHash, m.ownerPhone);
+    const ctx = await asAuth((q) => q<Row>('SELECT display_name, phone_e164, email, company_name FROM auth.setup_context($1)', [sha(r.secret)]));
+    expect(ctx[0]).toMatchObject({ display_name: 'Karim Testeur', phone_e164: m.ownerPhone, email: m.email });
+    const done = await asAuth((q) => q<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [sha(r.secret), m.email, pwHash()]));
+    expect(done).toEqual([{ needs_pin: true }]);
+    const cred = (await sql<Row>('SELECT email, email_verified_at, pw_temporary FROM auth.credentials WHERE user_id = $1', [m.ownerUserId]))[0]!;
+    expect(cred).toMatchObject({ email: m.email, pw_temporary: false });
+    expect(cred.email_verified_at).not.toBeNull(); // the same address: still verified
+    // the seat is activated now (owner recovery works, he leaves the not-activated list)
+    expect((await sql<{ a: boolean }>('SELECT app._seat_activated($1, $2) AS a', [m.companyId, m.ownerUserId]))[0]!.a).toBe(true);
+    // another address typed in the set-up is NOT verified (finish_setup's own rule)
+    const o = await createLinked(adm, { one: true });
+    const r2 = await redeem(o.tokenHash, o.ownerPhone);
+    await asAuth((q) => q('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [sha(r2.secret), 'autre.adresse@exemple.test', pwHash()]));
+    const c2 = (await sql<Row>('SELECT email, email_verified_at FROM auth.credentials WHERE user_id = $1', [o.ownerUserId]))[0]!;
+    expect(c2).toMatchObject({ email: 'autre.adresse@exemple.test', email_verified_at: null });
+  });
+
+  it('the temporary password the redeem leaves is consumed: it cannot log in (begin_password_login says not usable)', async () => {
+    const m = await createLinked(adm, { one: true });
+    await redeem(m.tokenHash, m.ownerPhone);
+    const b = await asAuth((q) => q<{ usable: boolean }>('SELECT usable FROM auth.begin_password_login($1)', [m.ownerPhone]));
+    expect(b).toEqual([{ usable: false }]);
+  });
+
+  it('expired: not live, redeem is dead with the right phone; a revoked link and an inactive person too', async () => {
+    const m = await createLinked(adm, { one: true });
+    await sql(`UPDATE auth.activation_links SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE token_hash = $1`, [m.tokenHash]);
+    expect((await peek(m.tokenHash)).live).toBe(false);
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('dead');
+    expect((await link(m.tokenHash)).wrong_tries).toBe(0); // a dead link counts nothing
+    // an inactive person (the owner of a one-person company cannot be switched off: last_owner), so a set-up seat
+    const n = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    await sql(`UPDATE public.users SET active = false WHERE id = $1`, [n.adminUserId]);
+    expect((await redeem(n.tokenHash, n.adminPhone!)).outcome).toBe('dead');
+  });
+
+  it('first activation only: a seat with a PIN or a permanent password is refused (the link gives no right over them)', async () => {
+    const m = await createLinked(adm, { one: true });
+    const r = await redeem(m.tokenHash, m.ownerPhone);
+    await asAuth((q) => q('SELECT needs_pin FROM auth.finish_setup($1, $2, $3)', [sha(r.secret), m.email, pwHash()]));
+    // a link forced onto the finished seat (what a bug or a hand-made row would do) is dead
+    const forced = sha(newToken());
+    await sql(`INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at)
+               VALUES ($1, $1, 'first', $2, $3, $4, $5, now() + interval '7 days')`, [randomUUID(), forced, m.companyId, m.ownerUserId, m.email]);
+    expect((await peek(forced)).live).toBe(false);
+    expect((await redeem(forced, m.ownerPhone)).outcome).toBe('dead');
+    // ... and a re-send refuses it
+    expect(await codeOf(resend(adm, m))).toBe('already_activated');
+  });
+
+  it('a link used but a set-up never finished: the seat is still open, "Renvoyer le lien" works and the lost browser ends', async () => {
+    const m = await createLinked(adm, { one: true });
+    const first = await redeem(m.tokenHash, m.ownerPhone);
+    const re = await resend(adm, m);
+    const t2 = String((re.activation as Row).linkId);
+    expect(t2).toBeTruthy();
+    const again = await sql<{ token_hash: string }>(`SELECT token_hash FROM auth.activation_links WHERE id = $1`, [t2]);
+    const second = await redeem(again[0]!.token_hash, m.ownerPhone);
+    expect(second.outcome).toBe('ok');
+    // the browser of the first try is not a device any more
+    const ctx = await asAuth((q) => q<Row>('SELECT 1 FROM auth.setup_context($1)', [sha(first.secret)]));
+    expect(ctx).toHaveLength(0);
+    expect(await asAuth((q) => q<Row>('SELECT 1 FROM auth.setup_context($1)', [sha(second.secret)]))).toHaveLength(1);
+  });
+});
+
+describe('1380 re-send, sheet, statuses', () => {
+  it('re-send revokes the old link and makes a new one for the same seat; the old one is dead; the journal has ids only', async () => {
+    const m = await createLinked(adm, { one: true });
+    const ev = randomUUID();
+    const r = await resend(adm, m, { event: ev });
+    const act = r.activation as Row;
+    expect(act).toMatchObject({ userId: m.ownerUserId, email: m.email });
+    expect(await link(m.tokenHash)).toMatchObject({ revoked_reason: 'replaced' });
+    expect((await peek(m.tokenHash)).live).toBe(false);
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('dead');
+    const live = await sql<Row>('SELECT * FROM auth.activation_links WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL', [m.ownerUserId]);
+    expect(live).toHaveLength(1);
+    expect(live[0]).toMatchObject({ kind: 'resend', id: act.linkId });
+    const au = (await sql<{ txt: string }>('SELECT to_jsonb(a)::text AS txt FROM staff.audit_log a WHERE client_event_id = $1', [ev]))[0]!.txt;
+    const evt = (await sql<{ txt: string }>('SELECT to_jsonb(e)::text AS txt FROM staff.admin_events e WHERE client_event_id = $1', [ev]))[0]!.txt;
+    for (const txt of [au, evt]) {
+      expect(txt).not.toContain(m.email);
+      expect(txt).not.toContain(m.ownerPhone);
+    }
+    expect(au).toContain('company.activation_resend');
+  });
+
+  it('a corrected address is used for the new link (the old one is kept for the record); a bad one is invalid_input', async () => {
+    const m = await createLinked(adm, { one: true });
+    const r = await resend(adm, m, { email: 'Corrige.Moi@Exemple.test' });
+    expect((r.activation as Row).email).toBe('corrige.moi@exemple.test');
+    expect((await sql<Row>('SELECT email FROM auth.activation_links WHERE id = $1', [(r.activation as Row).linkId]))[0]!.email).toBe('corrige.moi@exemple.test');
+    expect(await codeOf(resend(adm, m, { email: 'pas une adresse' }))).toBe('invalid_input');
+    expect(await codeOf(resend(adm, m, { days: 8 }))).toBe('invalid_input');
+  });
+
+  it('at most 5 manual re-sends per seat per 24 hours; reminders do not count', async () => {
+    const m = await createLinked(adm, { one: true });
+    for (let i = 0; i < 5; i++) await resend(adm, m);
+    expect(await codeOf(resend(adm, m))).toBe('resend_limit');
+    // a day later it works again
+    await sql(`UPDATE auth.activation_links SET created_at = now() - interval '25 hours', expires_at = now() + interval '5 days' WHERE user_id = $1 AND kind = 'resend' AND revoked_at IS NOT NULL`, [m.ownerUserId]);
+    await resend(adm, m);
+  });
+
+  it('a replayed re-send (same event) answers no recipient and makes nothing; roles: lecture refused; unknown seat not_found', async () => {
+    const m = await createLinked(adm, { one: true });
+    const ev = randomUUID();
+    const hash = sha(newToken());
+    await resend(adm, m, { event: ev, hash });
+    const again = await resend(adm, m, { event: ev, hash: sha(newToken()) });
+    expect(again).toMatchObject({ replay: true });
+    expect(again.activation).toBeUndefined();
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE user_id = $1', [m.ownerUserId])).toHaveLength(2);
+    expect(await codeOf(resend(lect, m))).toBe('forbidden_role');
+    expect(await codeOf(resend(adm, { companyId: m.companyId, linkUser: randomUUID() }))).toBe('not_found');
+  });
+
+  it('an access sheet for the seat revokes the live link (one way in at a time) and the link is then dead; a live sheet blocks a re-send', async () => {
+    const m = await createLinked(adm, { one: true });
+    await sheet(adm, m.companyId, m.ownerUserId);
+    expect(await link(m.tokenHash)).toMatchObject({ revoked_reason: 'sheet' });
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('dead');
+    expect(await codeOf(resend(adm, m))).toBe('already_activated'); // a sheet is valid: use it
+    const st = await statusOf(adm, m.companyId);
+    expect(st[0]).toMatchObject({ status: 'sheet' });
+  });
+
+  it('statuses: not_sent -> sent -> opened -> activated; expired; masked address; lecture may read, a bad call is refused', async () => {
+    const m = await createLinked(adm, { one: true });
+    let st = (await statusOf(lect, m.companyId))[0]!;
+    expect(st).toMatchObject({ status: 'not_sent', company_id: m.companyId, user_id: m.ownerUserId, is_owner: true, resends_today: 0, send_failed: false });
+    expect(String(st.email_masked)).toBe(`${m.email[0]}***@exemple.test`);
+    expect(JSON.stringify(st)).not.toContain(m.email);
+    expect(JSON.stringify(st)).not.toContain(m.token);
+    const linkId = String(st.link_id);
+    expect((await sql<{ ok: boolean }>('SELECT staff.activation_job_sent($1, NULL) AS ok', [linkId]))[0]!.ok).toBe(true);
+    st = (await statusOf(lect, m.companyId))[0]!;
+    expect(st.status).toBe('sent');
+    await peek(m.tokenHash);
+    expect((await statusOf(lect, m.companyId))[0]!.status).toBe('opened');
+    await redeem(m.tokenHash, m.ownerPhone);
+    st = (await statusOf(lect, m.companyId))[0]!;
+    expect(st).toMatchObject({ status: 'activated', setup_done: false });
+    const e = await createLinked(adm, { one: true });
+    await sql(`UPDATE auth.activation_links SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE token_hash = $1`, [e.tokenHash]);
+    expect((await statusOf(lect, e.companyId))[0]!.status).toBe('expired');
+    expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.activation_statuses($1, NULL::uuid[])', [lect])))).toBe('invalid_input');
+    expect(await codeOf(asStaff((q) => q('SELECT * FROM staff.activation_statuses($1, ARRAY[]::uuid[])', [sha('inconnu')])))).toBe('no_session');
+  });
+
+  it('the send outcome is recorded once, only on a fresh link: a failure is a short code, nothing else sticks', async () => {
+    const m = await createLinked(adm, { one: true });
+    const id = String((await statusOf(adm, m.companyId))[0]!.link_id);
+    expect((await sql<{ ok: boolean }>('SELECT staff.activation_job_sent($1, $2) AS ok', [id, 'mail_send_status:429']))[0]!.ok).toBe(true);
+    expect((await link(m.tokenHash)).send_error).toBe('mail_send_status:429');
+    // already recorded: unchanged
+    expect((await sql<{ ok: boolean }>('SELECT staff.activation_job_sent($1, NULL) AS ok', [id]))[0]!.ok).toBe(false);
+    expect((await statusOf(adm, m.companyId))[0]).toMatchObject({ status: 'not_sent', send_failed: true });
+    // an address or a text in the error is replaced by a neutral code
+    const n = await createLinked(adm, { one: true });
+    const nid = String((await statusOf(adm, n.companyId))[0]!.link_id);
+    await sql('SELECT staff.activation_job_sent($1, $2)', [nid, `refused for ${n.email}`]);
+    expect((await link(n.tokenHash)).send_error).toBe('send_failed');
+    // an old link's outcome cannot be rewritten
+    const o = await createLinked(adm, { one: true });
+    const oid = String((await statusOf(adm, o.companyId))[0]!.link_id);
+    await sql(`UPDATE auth.activation_links SET created_at = now() - interval '2 hours' WHERE id = $1`, [oid]);
+    expect((await sql<{ ok: boolean }>('SELECT staff.activation_job_sent($1, NULL) AS ok', [oid]))[0]!.ok).toBe(false);
+  });
+});
+
+describe('1380 the reminder job: 48 h and 24 h before expiry, same deadline, once; the expired mail once', () => {
+  const due = () => asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_due()'));
+  const dueFor = async (company: string) => (await due()).filter((d) => d.company_name === company);
+  /** The link expires in `expiresIn` from now (a 7-day link made 7 days minus that ago). */
+  const age = (m: Made, o: { expiresIn: string }) =>
+    sql(`UPDATE auth.activation_links SET expires_at = now() + interval '${o.expiresIn}', created_at = now() + interval '${o.expiresIn}' - interval '7 days' WHERE token_hash = $1`, [m.tokenHash]);
+  const sent = (m: Made) => sql(`UPDATE auth.activation_links SET sent_at = created_at WHERE token_hash = $1`, [m.tokenHash]);
+  const name = async (m: Made) => (await sql<{ name: string }>('SELECT name FROM public.companies WHERE id = $1', [m.companyId]))[0]!.name;
+  const remind = (id: string, kind: string, hash = sha(newToken())) => asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_remind($1, $2, $3)', [id, kind, hash]));
+
+  it('nothing is due on a fresh link or on a link that never went out ("non envoyé")', async () => {
+    const m = await createLinked(adm, { one: true });
+    expect(await dueFor(await name(m))).toEqual([]);
+    await age(m, { expiresIn: '40 hours' });
+    expect(await dueFor(await name(m))).toEqual([]); // never sent: no reminder for a mail that did not leave
+  });
+
+  it('r1 from 48 h before expiry (not before), r2 from 24 h before, the later one only when both are due', async () => {
+    const m = await createLinked(adm, { one: true });
+    await sent(m);
+    const co = await name(m);
+    await age(m, { expiresIn: '50 hours' });
+    expect(await dueFor(co)).toEqual([]);
+    await age(m, { expiresIn: '47 hours' });
+    expect((await dueFor(co)).map((d) => d.kind)).toEqual(['r1']);
+    await age(m, { expiresIn: '23 hours' });
+    expect((await dueFor(co)).map((d) => d.kind)).toEqual(['r2']); // the job was down: only the later reminder
+    await age(m, { expiresIn: '90 minutes' });
+    expect(await dueFor(co)).toEqual([]); // too close to the end for a reminder
+  });
+
+  it('a reminder makes a NEW link of the same chain with the SAME expiry; the old one is dead; a second run makes nothing', async () => {
+    const m = await createLinked(adm, { one: true });
+    await sent(m);
+    await age(m, { expiresIn: '47 hours' });
+    const before = await link(m.tokenHash);
+    const d = (await dueFor(await name(m)))[0]!;
+    const hash = sha(newToken());
+    const r = await remind(String(d.link_id), 'r1', hash);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ email: m.email });
+    expect(new Date(String(r[0]!.expires_at)).getTime()).toBe(new Date(String(before.expires_at)).getTime());
+    const fresh = await link(hash);
+    expect(fresh).toMatchObject({ kind: 'r1', chain_id: before.chain_id, user_id: m.ownerUserId, sent_at: null });
+    expect(new Date(String(fresh.expires_at)).getTime()).toBe(new Date(String(before.expires_at)).getTime());
+    expect(await link(m.tokenHash)).toMatchObject({ revoked_reason: 'replaced' });
+    // the old token is dead, the new one redeems
+    expect((await redeem(m.tokenHash, m.ownerPhone)).outcome).toBe('dead');
+    // a second run: nothing due, and the claim of the same link again returns nothing
+    expect(await dueFor(await name(m))).toEqual([]);
+    expect(await remind(String(d.link_id), 'r1')).toEqual([]);
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE chain_id = $1 AND kind = $2', [before.chain_id, 'r1'])).toHaveLength(1);
+    // the chain went out once (the first link), so r2 comes in its time, from the reminder's own row
+    await sql(`UPDATE auth.activation_links SET sent_at = now() WHERE token_hash = $1`, [hash]);
+    await sql(`UPDATE auth.activation_links SET expires_at = now() + interval '23 hours', created_at = now() - interval '2 hours' WHERE token_hash = $1`, [hash]);
+    const d2 = (await dueFor(await name(m)))[0]!;
+    expect(d2.kind).toBe('r2');
+    expect((await remind(String(d2.link_id), 'r2')).length).toBe(1);
+    expect(await dueFor(await name(m))).toEqual([]);
+    // a bad kind or hash is refused
+    expect(await codeOf(remind(String(d2.link_id), 'r3'))).toBe('invalid_input');
+    expect(await codeOf(remind(String(d2.link_id), 'r1', 'abc'))).toBe('invalid_input');
+  });
+
+  it('a link used, re-sent by hand, or whose seat finished its set-up is never reminded', async () => {
+    const a = await createLinked(adm, { one: true });
+    await sent(a);
+    await age(a, { expiresIn: '47 hours' });
+    await redeem(a.tokenHash, a.ownerPhone);
+    expect(await dueFor(await name(a))).toEqual([]);
+    const b = await createLinked(adm, { one: true });
+    await sent(b);
+    await age(b, { expiresIn: '47 hours' });
+    await resend(adm, b); // a fresh link: 7 days, nothing due
+    expect(await dueFor(await name(b))).toEqual([]);
+  });
+
+  it('expired mail: once, from the expiry to 3 days after, claimed before it is sent; a re-sent link is not "expired"', async () => {
+    const m = await createLinked(adm, { one: true });
+    await sent(m);
+    const co = await name(m);
+    await age(m, { expiresIn: '-1 hours' });
+    const d = (await dueFor(co))[0]!;
+    expect(d.kind).toBe('expired');
+    const claim = await asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_expired($1)', [String(d.link_id)]));
+    expect(claim).toHaveLength(1);
+    expect(claim[0]).toMatchObject({ email: m.email });
+    expect(await dueFor(co)).toEqual([]);
+    expect(await asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_expired($1)', [String(d.link_id)]))).toEqual([]);
+    // 4 days after: too late, nothing
+    const n = await createLinked(adm, { one: true });
+    await sent(n);
+    await age(n, { expiresIn: '-4 days' });
+    expect(await dueFor(await name(n))).toEqual([]);
+    // Ali re-sent before the end: a live link, not an expired one
+    const o = await createLinked(adm, { one: true });
+    await sent(o);
+    await resend(adm, o);
+    expect(await dueFor(await name(o))).toEqual([]);
+  });
+});
+
+describe('1380 the wall', () => {
+  it('app_user, PUBLIC and app_staff cannot read or write the table; app_auth and app_staff cannot read it directly either', async () => {
+    for (const who of ['app_user', 'app_auth', 'app_staff']) {
+      const r = await sql<{ s: boolean; i: boolean; u: boolean; d: boolean }>(
+        `SELECT has_table_privilege($1, 'auth.activation_links', 'SELECT') AS s, has_table_privilege($1, 'auth.activation_links', 'INSERT') AS i,
+                has_table_privilege($1, 'auth.activation_links', 'UPDATE') AS u, has_table_privilege($1, 'auth.activation_links', 'DELETE') AS d`,
+        [who],
+      );
+      expect(r[0], who).toEqual({ s: false, i: false, u: false, d: false });
+    }
+    expect(await codeOf(asAuth((q) => q('SELECT * FROM auth.activation_links')))).toMatch(/permission denied/);
+    expect(await codeOf(asStaff((q) => q('SELECT * FROM auth.activation_links')))).toMatch(/permission denied/);
+    const meta = (await sql<Row>(`SELECT pg_get_userbyid(relowner) AS owner, relrowsecurity AS rls FROM pg_class WHERE oid = 'auth.activation_links'::regclass`))[0]!;
+    expect(meta).toMatchObject({ owner: 'app_owner', rls: true });
+  });
+
+  it('app_auth runs only peek and redeem; the helpers are nobody\'s; app_staff gets the five new staff functions and nothing in auth', async () => {
+    const rows = await sql<{ sig: string; auth: boolean; staff: boolean; user: boolean }>(
+      `SELECT p.oid::regprocedure::text AS sig, has_function_privilege('app_auth', p.oid, 'EXECUTE') AS auth,
+              has_function_privilege('app_staff', p.oid, 'EXECUTE') AS staff, has_function_privilege('app_user', p.oid, 'EXECUTE') AS user
+         FROM pg_proc p WHERE p.proname ~ 'activation' AND p.pronamespace IN ('auth'::regnamespace, 'staff'::regnamespace)`,
+    );
+    const by = (s: string) => rows.find((r) => r.sig.startsWith(s))!;
+    expect(by('auth.activation_peek(')).toMatchObject({ auth: true, staff: false, user: false });
+    expect(by('auth.redeem_activation(')).toMatchObject({ auth: true, staff: false, user: false });
+    for (const h of ['auth._activation_seat_open(', 'auth._activation_live(', 'staff._activation_due(']) expect(by(h)).toMatchObject({ auth: false, staff: false, user: false });
+    for (const f of ['staff.resend_activation_once(', 'staff.activation_statuses(', 'staff.activation_job_due(', 'staff.activation_job_remind(', 'staff.activation_job_expired(', 'staff.activation_job_sent(']) {
+      expect(by(f), f).toMatchObject({ auth: false, staff: true, user: false });
+    }
+    // every one is a definer with a pinned search_path
+    const pins = await sql<{ n: string; definer: boolean; pinned: boolean }>(
+      `SELECT p.proname AS n, p.prosecdef AS definer, EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%') AS pinned
+         FROM pg_proc p WHERE p.proname ~ 'activation' AND p.pronamespace IN ('auth'::regnamespace, 'staff'::regnamespace)`,
+    );
+    expect(pins.every((p) => p.definer && p.pinned)).toBe(true);
+  });
+
+  it('a person of two companies, or a shop account, gets a dead link', async () => {
+    const m = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    const other = await createLinked(adm, { one: true });
+    await sql(`INSERT INTO public.memberships (company_id, user_id, role_id)
+               SELECT $1, $2, (SELECT id FROM public.company_roles WHERE company_id = $1 AND template_key = 'admin')`, [other.companyId, m.adminUserId]);
+    expect((await peek(m.tokenHash)).live).toBe(false);
+    expect((await redeem(m.tokenHash, m.adminPhone!)).outcome).toBe('dead');
+  });
+});

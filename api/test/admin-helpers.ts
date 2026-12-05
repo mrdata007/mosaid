@@ -5,7 +5,7 @@ import type { FastifyInstance, InjectOptions } from 'fastify';
 import type { TestDb } from '../../db/src/testing.js';
 import type { AdminConfig } from '../src/admin/config.js';
 import { makeStaffHasher, type StaffHasher } from '../src/admin/secrets.js';
-import { buildAdminServer } from '../src/admin/server.js';
+import { buildAdminServer, type AdminServerDeps } from '../src/admin/server.js';
 import { createStaff, type StaffRoleArg } from '../src/cli/staff.js';
 import type { DbPool } from '../src/db.js';
 
@@ -30,6 +30,8 @@ export function adminTestConfig(over: Partial<AdminConfig> = {}): AdminConfig {
     loginIpMax: 10_000,
     loginEmailMax: 10_000,
     ipMax: 10_000,
+    activationMail: null,
+    activationJob: false,
     ...over,
   };
 }
@@ -66,13 +68,14 @@ export interface AdminApp {
   logs: string[];
 }
 
-export async function adminApp(pool: DbPool, over: Partial<AdminConfig> = {}, logLevel: AdminConfig['logLevel'] = 'silent'): Promise<AdminApp> {
+export async function adminApp(pool: DbPool, over: Partial<AdminConfig> = {}, logLevel: AdminConfig['logLevel'] = 'silent', extra: Partial<AdminServerDeps> = {}): Promise<AdminApp> {
   const logs: string[] = [];
   const hasher = fastHasher();
   const app = buildAdminServer({
     db: pool,
     config: adminTestConfig({ logLevel, ...over }),
     hasher,
+    ...extra,
     logStream: new Writable({
       write(chunk, _enc, cb) {
         logs.push(String(chunk));

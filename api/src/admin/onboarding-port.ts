@@ -27,6 +27,20 @@ export interface CreateCompanyIn {
   /** 0759: outside VAT (cost basis 'ttc'); false = recovers VAT ('ht'). */
   outsideVat?: boolean;
   demoRequestId?: string;
+  /** 1380: the link mode (no sheet): the hash of the link's token and the seat that gets it. A demo request only. */
+  activation?: { tokenHash: string; to: 'owner' | 'admin' };
+}
+
+/** 1380: whom the activation link goes to (read from the request in the database, once; never stored in the journal). */
+export interface ActivationRecipient {
+  linkId: string;
+  userId: string;
+  email: string;
+  name: string;
+  /** The company's name (the mail says "le compte de <company> est prêt"). */
+  company: string;
+  lang: 'fr' | 'ar';
+  expiresAt: string;
 }
 
 export interface CreateCompanyOut {
@@ -36,8 +50,12 @@ export interface CreateCompanyOut {
   adminUserId: string;
   trialEndsOn: string | null;
   demoRequestId: string | null;
-  /** The set-up person's sheet; null on a replay. */
+  /** The set-up person's sheet; null on a replay and in the link mode. */
   sheet: AccessSheetOut | null;
+  /** 1380: the link's recipient in the link mode; null otherwise and on a replay. */
+  activation: ActivationRecipient | null;
+  /** The same click made the company already (nothing new was made). */
+  replay: boolean;
 }
 
 export interface IssueSheetIn {

@@ -18,7 +18,8 @@ import { AdminFailure, adminErrorKey } from '../api';
 import { DemoFile } from '../demo/DemoFile';
 import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
-import { SheetDialog } from './SheetDialog';
+import { Dialog } from '../../views/dialog/Dialog';
+import { SheetDialog, sheetUntil } from './SheetDialog';
 
 type Created = z.output<typeof AdminCreateCompanyAnswer>['data'];
 type Review = z.output<typeof AdminDemoReviewAnswer>;
@@ -135,6 +136,28 @@ function ReviewNotes({ review, failed }: { review: Review | null; failed: boolea
   );
 }
 
+/** 1380: the answer of the link mode: where the e-mail went (the address masked) and whether it left. Never the token. */
+function LinkDialog({ created, name, onClose, onOpen }: { created: Created; name: string; onClose: () => void; onOpen: () => void }) {
+  const { t } = useTranslation('admin');
+  const a = created.activation ?? null;
+  const sent = a?.status === 'sent';
+  return (
+    <Dialog
+      title={sent ? t('onboarding.linkSentTitle') : t('onboarding.linkNotSentTitle')}
+      onClose={onClose}
+      centered
+      buttons={[
+        { label: t('sheet.openCompany'), primary: true, onClick: onOpen },
+        { label: t('sheet.close'), onClick: onClose },
+      ]}
+    >
+      <p role="note" data-testid="link-result">
+        {a === null ? t('onboarding.linkReplay') : sent ? t('onboarding.linkSent', { email: a.emailMasked, name, until: sheetUntil(a.expiresAt) }) : t('onboarding.linkNotSent', { email: a.emailMasked })}
+      </p>
+    </Dialog>
+  );
+}
+
 export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoSource; onClose: () => void; onCreated?: () => void }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
@@ -150,6 +173,8 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
   const [adminName, setAdminName] = useState(start?.adminName ?? '');
   const [phone, setPhone] = useState(start?.adminPhone ?? '');
   const [outsideVat, setOutsideVat] = useState(demo ? (demo.chargesVat ?? null) === false : false);
+  // 1380: from a demo request, the person gets an e-mailed activation link (no sheet) when the program can send it
+  const [sendLink, setSendLink] = useState(!!demo && s.canMail);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
   const sending = useRef(false);
@@ -206,7 +231,9 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
     try {
       const path = demo ? `/demo-requests/${encodeURIComponent(demo.id)}/convert` : '/companies';
       const seats = { owner: { name: owner.name, phone: ownerRead }, admin: onePerson ? null : { name: admin.name, phone: adminRead } };
-      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), ...seats, outsideVat }, { reason });
+      // the link goes to the owner (he sets up himself, or case B), else to the set-up person (case C: the owner sleeps)
+      const activation = demo && sendLink ? { activation: { to: onePerson || isOwner === true ? ('owner' as const) : ('admin' as const) } } : {};
+      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), ...seats, outsideVat, ...activation }, { reason });
       setCreated(r.data);
       onCreated?.();
     } catch (e) {
@@ -215,6 +242,11 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
     } finally {
       sending.current = false;
     }
+  }
+
+  if (created && created.activation !== undefined) {
+    const open = () => void navigate(`/entreprises/${created.companyId}`);
+    return <LinkDialog created={created} name={onePerson || isOwner === true ? owner.name : admin.name} onClose={onClose} onOpen={open} />;
   }
 
   if (created) {
@@ -280,6 +312,17 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
           <TextField id={`${ids}-an`} label={t('onboarding.adminName')} value={adminName} onChange={setAdminName} max={80} />
           <PhoneField id={`${ids}-ap`} label={t('onboarding.adminPhone')} hint={t('onboarding.phoneHint')} value={phone} onChange={setPhone} />
         </>
+      )}
+      {demo && s.canMail && (
+        <div className="mo-auth__field">
+          <label className="mo-adm-check">
+            <input type="checkbox" checked={sendLink} onChange={(e) => setSendLink(e.target.checked)} />
+            {t('onboarding.sendLink')}
+          </label>
+          <p className="mo-adm-reason__help">
+            {sendLink ? (onePerson || isOwner === true ? t('onboarding.sendLinkOwner') : t('onboarding.sendLinkAdmin')) : null} {t('onboarding.sendLinkHelp')}
+          </p>
+        </div>
       )}
       {/* 0759: "Hors TVA ?" - yes puts the company on cost basis 'ttc' at creation (like create-company --outside-vat) */}
       <div className="mo-auth__field">
