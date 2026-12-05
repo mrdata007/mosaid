@@ -261,6 +261,7 @@ export const READ_OPS = new Set([
   'opportunities.list',
   'opportunities.aggregate',
   'opportunities.get',
+  'opportunities.calcs',
   'crm_stages.list',
   'crm_lost_reasons.list',
   'crm_tags.list',
@@ -446,6 +447,7 @@ export const READ_OPS = new Set([
   'calc.price_lists',
   'calc.price_list_rows',
   'calc.attachments',
+  'calc.stats',
   // 1423: versions and compare read the stored amounts
   'calc.versions',
   'calc.compare',

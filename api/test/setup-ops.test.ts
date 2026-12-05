@@ -1308,6 +1308,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc.attachments': async () => ({ id: await calcEstimate() }),
   'calc.attach': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
   'calc.detach_file': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
+  'calc.stats': async () => ({}),
   'calc_templates.list': async () => ({}),
   'calc_libraries.list': async () => ({}),
   'calc_libraries.rows': async () => ({ key: 'steel_profiles' }),
@@ -1331,6 +1332,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'opportunities.reopen': async () => ({ opportunityId: await crmCard() }),
   'opportunities.archive': async () => ({ opportunityId: await crmCard(), archived: true }),
   'opportunities.create_quote': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
+  // 1421 Calculateur phase 2d: the card's calculations and « Calculer »
+  'opportunities.calcs': async () => ({ opportunityId: await crmCard() }),
+  'opportunities.create_calc': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
   'crm_stages.list': async () => ({}),
   'crm_stages.save': async () => ({ id: (await crmStageIds())[0]!, name: 'Nouveau' }),
   'crm_stages.reorder': async () => ({ stageIds: await crmStageIds() }),
