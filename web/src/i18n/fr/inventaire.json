@@ -395,7 +395,9 @@
     "siteScoped": "Totaux de vos chantiers et de l'entrepôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "ttcWithVat": "Vos coûts de stock incluent la TVA alors que vous facturez la TVA.",
     "ttcWithVatLink": "Passer en hors taxes",
+    "chip": { "out": "Rupture", "low": "Bas" },
     "columns": {
+      "status": "État",
       "product": "Produit",
       "unitCost": "Coût unitaire",
       "value": "Valeur totale",
