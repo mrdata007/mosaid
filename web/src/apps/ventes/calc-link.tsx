@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router';
 import { useApiClient, useOp, refreshAfterWrite } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '../../shell/context';
-import { CalcPdfButton } from '../calculateur/pdf';
+import { CalcPdfButton } from '../calculateur/pdf-button';
 import type { QuoteDraft, Quote } from './devis.form';
 
 const CALC_PATH = '/a/calculateur/calculs';
@@ -52,7 +52,13 @@ export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | 
         <button type="button" className="o-btn" onClick={() => navigate(`${CALC_PATH}?id=${estimateId}`)}>
           {t('devisForm.calc.open')}
         </button>
-        {perms.has('sales.view') && <CalcPdfButton estimateId={estimateId} kind="annex" />}
+        {perms.has('sales.view') && (
+          <CalcPdfButton
+            estimateId={estimateId}
+            kind="annex"
+            labels={{ text: t('devisForm.calc.annex'), filed: t('devisForm.calc.annexFiled'), denied: t('devisForm.calc.annexDenied'), failed: t('devisForm.calc.failed') }}
+          />
+        )}
         {rec.status === 'draft' && perms.has('sales.manage') && (
           <button
             type="button"
