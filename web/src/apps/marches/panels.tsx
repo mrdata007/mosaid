@@ -14,6 +14,7 @@ import {
   tenderLinesImport,
   tenderLinesList,
   tenderLinesPriceFromEstimate,
+  tenderLinesPriceFromCalc,
   tenderLinesSave,
   tenderLotsDelete,
   tenderLotsSave,
@@ -42,6 +43,7 @@ import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, is
 import { AddPublicResultButton, BidPriceCard } from './bid-price';
 import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
+import { TenderCalc, useCalcTenderPricing } from '../calculateur/connections';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
@@ -552,6 +554,7 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
   return (
     <div className="o-mp-tab">
       <p className="o-mp-muted">{label(mk('lines.htOnly'))}</p>
+      {can && canSeeCosts && lines.length > 0 && <TenderCalc tenderId={rec.id} />}
       <BidPriceCard tenderId={rec.id} lots={rec.lots} />
       {lines.length === 0 ? (
         <Empty help={label(mk('lines.none'))} />
@@ -742,13 +745,15 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
     void w.run(() => client.callOp(tenderLinesSave, { tenderId: rec.id, ...(line ? { lineId: line.id } : {}), fields }), onClose);
   };
   // owner only (rule 5): from the cost history and a margin; never fetched, never drawn without canSeeCosts
-  const estimate = () => {
+  const calcPricing = useCalcTenderPricing();
+  const priceFromCalc = calcPricing && line?.estimatedUnitCostCentimes != null;
+  const estimate = (fromCalc: boolean) => {
     const m = parsePercentBp(f.margin);
     if (!line || m === null || m >= 10_000) {
       setBad(true);
       return;
     }
-    void w.run(() => client.callOp(tenderLinesPriceFromEstimate, { lineId: line.id, marginBp: m }), onClose);
+    void w.run(() => fromCalc ? client.callOp(tenderLinesPriceFromCalc, { lineId: line.id, marginBp: m }) : client.callOp(tenderLinesPriceFromEstimate, { lineId: line.id, marginBp: m }), onClose);
   };
   return (
     <Dialog
@@ -812,12 +817,15 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
               <Row labelKey={mk('lines.unitCost')} hint={mk('lines.unitCostHint')}>
                 {(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.cost} onChange={set('cost')} />}
               </Row>
-              {line?.productId && (
+              {(line?.productId || priceFromCalc) && (
                 <div className="o-mp-estimate">
                   <Row labelKey={mk('lines.marginPct')}>{(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.margin} onChange={set('margin')} />}</Row>
-                  <button type="button" className="o-btn o-btn--secondary" onClick={estimate} disabled={w.busy}>
+                  {line?.productId && <button type="button" className="o-btn o-btn--secondary" onClick={() => estimate(false)} disabled={w.busy}>
                     {label(mk('lines.fromEstimate'))}
-                  </button>
+                  </button>}
+                  {priceFromCalc && <button type="button" className="o-btn o-btn--secondary" onClick={() => estimate(true)} disabled={w.busy}>
+                    {label(mk('lines.fromCalcCost'))}
+                  </button>}
                 </div>
               )}
             </div>

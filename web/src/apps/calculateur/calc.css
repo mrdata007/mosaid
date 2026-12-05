@@ -220,3 +220,17 @@
   .o-calc-desk { grid-template-columns: 1fr; }
   .o-calc-quote-lines li { grid-template-columns: 1fr; }
 }
+
+.o-calc-connections,
+.o-calc-connections section,
+.o-calc-connections fieldset { display: grid; min-inline-size: 0; gap: 8px; }
+.o-calc-connections { margin-block: 12px; }
+.o-calc-connections fieldset { border: 1px solid var(--o-color-border); padding: 10px; }
+.o-calc-connections button { justify-self: start; }
+.o-calc-connections h3,
+.o-calc-connections p { margin-block: 4px; }
+.o-calc-table-wrap { overflow-x: auto; }
+.o-calc-compare { inline-size: 100%; border-collapse: collapse; }
+.o-calc-compare th,
+.o-calc-compare td { padding: 6px 8px; border-block-end: 1px solid var(--o-color-border); text-align: end; }
+.o-calc-compare th:first-child { text-align: start; }

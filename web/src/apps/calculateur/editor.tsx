@@ -33,7 +33,8 @@ import {
 } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FactoryCost, WonJob, TenderWriteback } from './connections';
 import { useApiClient, useOp } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { ErrorState, Loading } from '../../views/states/states';
@@ -92,6 +93,7 @@ function Panel({ id, title, children }: { id: string; title: string; children: R
 export function CalcEditor({ id }: { id: string }) {
   const { t, i18n } = useTranslation('calc');
   const q = useOp(calcGet, { id });
+  const [params] = useSearchParams();
   const phone = useIsPhone();
   const [step, setStep] = useState<Step>('mesures');
   if (q.isPending) return <Loading rows={6} />;
@@ -109,6 +111,8 @@ export function CalcEditor({ id }: { id: string }) {
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
       <Header e={e} />
+      {e.status === 'won' && <WonJob id={e.id} />}
+      {params.get('tender') && <TenderWriteback e={e} tenderId={params.get('tender')!} />}
       {phone ? (
         <>
           <nav className="o-calc-steps" aria-label={t('editor.steps')}>
@@ -532,6 +536,7 @@ function LineRow({ e, l, lang }: { e: CalcEstimate; l: CalcLine; lang: Lang }) {
           </button>
         )}
       </span>
+      {e.canPrice && !ro && l.kind === 'material' && <FactoryCost e={e} line={l} />}
       {e.canPrice && !ro && l.itemId && <OwnLineHint e={e} l={l} />}
       {open === 'item' && <ItemPicker e={e} l={l} onDone={() => setOpen(null)} />}
       {open === 'purchase' && <PurchasePicker e={e} l={l} onDone={() => setOpen(null)} />}

@@ -103,6 +103,7 @@ export const purchaseOrdersGet = defineOp({
   input: z.strictObject({ purchaseOrderId: Id }),
   output: PurchaseOrderRow.extend({
     note: z.string().nullable(),
+    projectId: Id.nullable().optional(),
     createdByName: z.string().nullable(),
     createdAt: Timestamp,
     /** Copied from the company when the order was made (0099): true = unit prices include VAT, false = HT. */
@@ -133,9 +134,10 @@ export const purchaseOrdersGet = defineOp({
       z.strictObject({
         poLineId: Id,
         position: z.number().int(),
-        itemId: Id,
+        itemId: Id.nullable(),
         itemName: z.string(),
-        unitId: Id,
+        unitId: Id.nullable(),
+        serviceUnit: z.string().nullable().optional(),
         qty: Decimal,
         /**
          * 0099: 'unit_price' = unitPriceCentimes (per unit of the line, HT or TTC as pricesIncludeVat) and
@@ -391,7 +393,8 @@ export const PoLinePriced = z.strictObject({
 });
 /** @deprecated The 0025 line (TTC and VAT as the supplier printed them; priceSource 'typed_total'). Kept until the web and site requests move to PoLinePriced. */
 export const PoLineTyped = z.strictObject({ itemId: Id, unitId: Id, qty: PositiveQty, lineTotalCentimes: Money, vatCentimes: Money });
-export const PoLine = z.union([PoLinePriced, PoLineTyped]);
+const PoServiceLine = z.strictObject({ serviceLabel: z.string().trim().min(1).max(300), serviceUnit: z.string().max(20).nullable(), qty: PositiveQty, unitPriceCentimes: Money, vatRateBp: PoLinePriced.shape.vatRateBp });
+export const PoLine = z.union([PoLinePriced, PoLineTyped, PoServiceLine]);
 const SupplierRef = z.string().trim().min(1).max(100);
 
 /** purchases.manage. A draft order ("Demande de prix"), no number. supplierRef: the supplier's reference (optional). */

@@ -1271,6 +1271,18 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_drafts.reject': async () => ({ id: randomUUID() }),
   // 1400-1407 Calculateur de devis: an empty calculation made by the owner (revision 1); the money and quote ops answer
   // their business code (nothing to show, not_found) past the guard.
+  'projects.budget_from_calc': async () => ({ id: randomUUID() }),
+  'project_lots.seed_from_calc': async () => ({ id: randomUUID() }),
+  'projects.calc_compare': async () => ({ id: randomUUID() }),
+  'projects.calc_margins': async () => ({}),
+  'purchase_orders.calc_plan': async () => ({ id: randomUUID() }),
+  'purchase_orders.create_from_calc': async () => ({ id: randomUUID() }),
+  'products.cost_for_calc': async () => ({ lineId: randomUUID(), productId: randomUUID() }),
+  'products.apply_calc_cost': async () => ({ id: randomUUID(), revision: 1, lineId: randomUUID(), productId: randomUUID() }),
+  'runs.create_from_calc': async () => ({ id: randomUUID() }),
+  'tender_lines.to_calc': async () => ({ tenderId: randomUUID() }),
+  'tender_lines.cost_from_calc': async () => ({ tenderId: randomUUID(), id: randomUUID(), revision: 1 }),
+  'tender_lines.price_from_calc': async () => ({ lineId: randomUUID(), marginBp: 1000 }),
   'calc.home': async () => ({}),
   'calc.list': async () => ({}),
   'calc.get': async () => ({ id: await calcEstimate() }),

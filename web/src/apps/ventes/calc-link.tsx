@@ -7,6 +7,7 @@
 //                      quantities; never a price copied as a cost). The quote stays as it is.
 import { calcCreate, calcDetachQuote, calcForQuote } from '@erp/contract';
 import { useState } from 'react';
+import { WonJob } from '../calculateur/connections';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useApiClient, useOp, refreshAfterWrite } from '../../api/query';
@@ -46,6 +47,7 @@ export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | 
   if (estimateId) {
     return (
       <div className="o-alert o-alert--info o-calc-link" role="status">
+        {rec.status === 'accepted' && <WonJob id={estimateId} />}
         {rec.status === 'draft' && <span>{t('devisForm.calc.linked')}</span>}
         {link.data.outOfDate && <span role="alert">{t('devisForm.calc.outOfDate')}</span>}
         <button type="button" className="o-btn" onClick={() => navigate(`${CALC_PATH}?id=${estimateId}`)}>
