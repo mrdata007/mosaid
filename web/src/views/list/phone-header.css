@@ -1,27 +1,42 @@
 /* Phone list header on ONE row: Nouveau, search, view control. The pager sits under the rows. */
 @media (width < 48em) {
+  /* row 1: the screen name, one small line; row 2: Nouveau, search, view control */
   .o-list-view > .o-cp {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: var(--o-cp-gap);
-  }
-
-  .o-list-view > .o-cp .o-breadcrumbs {
-    display: none;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    row-gap: 0;
   }
 
   .o-list-view > .o-cp .o-cp__start {
-    grid-column: 1;
+    display: contents;
+  }
+
+  .o-list-view > .o-cp .o-breadcrumbs {
+    grid-column: 1 / -1;
     grid-row: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    font-size: var(--mo-fs-sm, 0.8125rem);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .o-list-view > .o-cp .o-breadcrumbs__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .o-list-view > .o-cp .o-cp__start > :not(.o-breadcrumbs) {
+    grid-row: 2;
   }
 
   .o-list-view > .o-cp .o-cp__middle {
-    grid-column: 2;
-    grid-row: 1;
+    grid-column: 3;
+    grid-row: 2;
   }
 
   .o-list-view > .o-cp .o-cp__end {
-    grid-column: 3;
-    grid-row: 1;
+    grid-column: 4;
+    grid-row: 2;
     justify-content: flex-end;
   }
 

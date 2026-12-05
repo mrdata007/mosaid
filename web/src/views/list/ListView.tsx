@@ -442,7 +442,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-content">
         {body}
         {phone && page && !groupBy && !q.isError && (
-          <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={(a.crumbs[0]?.label ?? '').toLocaleLowerCase()} onPage={(p) => a.setState({ ...a.state, page: p })} />
+          <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} />
         )}
         {!showStubs() && page && !q.isError && !q.isPlaceholderData && !groupBy && page.total <= 6 && <RelatedListActions />}
       </div>
