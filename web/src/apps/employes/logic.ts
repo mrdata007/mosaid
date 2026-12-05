@@ -4,7 +4,7 @@
 // (wages.view to read: the server sends null without it; wages.edit to change: sending the key at all needs it).
 // The ID card photo is never shown here: only the server's identity status.
 import { WORKER_TRADES, type OpInput, type OpOutput, type workersList, type workersSave } from '@erp/contract';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeDigits } from '../../views/form/parse';
 import type { ListQueryLike } from '../../views/search/model';
 import { localPage, type LocalPage } from '../../views/list/types';
 
@@ -44,7 +44,7 @@ export function toDraft(w: Worker | null): EmployeeDraft {
   };
 }
 
-const blankToNull = (s: string) => (s.trim() === '' ? null : s.trim());
+const blankToNull = (s: string) => (s.trim() === '' ? null : normalizeDigits(s.trim()));
 
 /** Field errors before saving (keys of views:form.*). */
 export function validateDraft(d: EmployeeDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount'> {
@@ -53,7 +53,7 @@ export function validateDraft(d: EmployeeDraft): Record<string, 'required' | 'in
   if (!(WORKER_KINDS as readonly string[]).includes(d.workerKind)) e.workerKind = 'required';
   // CIN / CNSS: 4 to 30 letters or digits once the separators are dropped (the server drops them too)
   for (const f of ['idNumber', 'cnssNumber'] as const) {
-    const v = d[f].trim();
+    const v = normalizeDigits(d[f].trim());
     if (v && !/^[A-Za-z0-9 ./-]{4,30}$/.test(v)) e[f] = 'invalidNumber';
   }
   if (d.dayRate.trim() && parseMoney(d.dayRate) === null) e.dayRate = 'invalidAmount';

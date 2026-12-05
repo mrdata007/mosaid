@@ -23,6 +23,7 @@ import '../../views/form/form.css';
 import '../../views/form/formbar.css';
 import '../../views/list/list.css';
 import './portfolio.css';
+import { normalizeNumberText } from '../../views/form/parse';
 
 const k = (s: string) => `compta:horsDelai.${s}` as LabelKey;
 type LateList = OpOutput<typeof billsLateList>;
@@ -38,9 +39,11 @@ export function lateBands(l: LateList): { band: LateRow['band']; title: string; 
 
 /** The thresholds as typed: whole days, 1 <= first < second <= 3650; else null (nothing is sent). */
 export function parseThresholds(first: string, second: string): { firstDays: number; secondDays: number } | null {
-  const a = Number(first.trim());
-  const b = Number(second.trim());
-  if (!/^\d+$/.test(first.trim()) || !/^\d+$/.test(second.trim())) return null;
+  first = normalizeNumberText(first);
+  second = normalizeNumberText(second);
+  const a = Number(first);
+  const b = Number(second);
+  if (!/^\d+$/.test(first) || !/^\d+$/.test(second)) return null;
   return a >= 1 && b <= 3650 && a < b ? { firstDays: a, secondDays: b } : null;
 }
 

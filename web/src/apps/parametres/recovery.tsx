@@ -15,6 +15,7 @@ import { useOp, useOpMutation } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { normalizeDigits } from '../../views/form/parse';
 
 /** Verify the saved (unverified) e-mail: send a code, type it back. */
 function EmailCheck({ onDone }: { onDone: () => void }) {
@@ -74,7 +75,7 @@ function EmailCheck({ onDone }: { onDone: () => void }) {
             autoComplete="one-time-code"
             maxLength={6}
             value={code}
-            onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(e) => setCode(normalizeDigits(e.target.value).replace(/[^0-9]/g, ''))}
           />
           <button type="submit" className="o-btn o-btn--primary" disabled={busy || code.length !== 6}>
             {t('recovery.checkConfirm')}

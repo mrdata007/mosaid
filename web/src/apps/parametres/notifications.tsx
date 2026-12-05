@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp, useOpMutation } from '../../api/query';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import '../comptabilite/relances.css';
+import { normalizeNumberText, normalizeDigits } from '../../views/form/parse';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Switch = Exclude<keyof Settings, 'dailyCap'>;
@@ -143,7 +144,7 @@ function CompanyBox() {
             className="o-field__input"
             inputMode="numeric"
             value={cap ?? String(s.dailyCap)}
-            onChange={(e) => (setCap(e.target.value.replace(/[^0-9]/g, '')), setCapBad(false))}
+            onChange={(e) => (setCap(normalizeDigits(e.target.value).replace(/[^0-9]/g, '')), setCapBad(false))}
             aria-invalid={capBad}
           />
           <button type="submit" className="o-btn o-btn--secondary" disabled={set.isPending}>
@@ -228,7 +229,7 @@ function CollectionBox() {
 
   function saveSteps(e: FormEvent) {
     e.preventDefault();
-    const nums = currentSteps.map((v) => Number(v.trim()));
+    const nums = currentSteps.map((v) => Number(normalizeNumberText(v)));
     const ok =
       nums.every((n) => Number.isInteger(n) && n >= 1 && n <= 365) &&
       nums[0]! < nums[1]! &&
@@ -287,7 +288,7 @@ function CollectionBox() {
                 aria-invalid={stepsBad}
                 onChange={(e) => {
                   const next: [string, string, string] = [...currentSteps];
-                  next[idx] = e.target.value.replace(/[^0-9]/g, '');
+                  next[idx] = normalizeDigits(e.target.value).replace(/[^0-9]/g, '');
                   setStepInputs(next);
                   setStepsBad(false);
                 }}

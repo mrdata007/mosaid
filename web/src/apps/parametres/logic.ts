@@ -6,6 +6,7 @@ import { Phone, type devicesList, type OpOutput, type peopleList, type rolesAssi
 import { i18n } from '../../i18n';
 import type { ListQueryLike } from '../../views/search/model';
 import { localPage, type LocalPage } from '../../views/list/types';
+import { normalizeDigits } from '../../views/form/parse';
 
 export type Person = OpOutput<typeof peopleList>[number];
 export type Device = OpOutput<typeof devicesList>[number];
@@ -79,7 +80,7 @@ export function maskedPhone(tail: string | null): string {
  * Moroccan habits: "06 12 34 56 78" / "0612345678" -> +212612345678, "00212…" -> "+212…", "+212 6…" kept.
  */
 export function normalizePhone(text: string): string | null {
-  let s = text.replace(/[\s.()-]/g, '');
+  let s = normalizeDigits(text).replace(/[\s.()-]/g, '');
   if (s.startsWith('00')) s = `+${s.slice(2)}`;
   else if (/^0[5-7]\d{8}$/.test(s)) s = `+212${s.slice(1)}`;
   return Phone.safeParse(s).success ? s : null;

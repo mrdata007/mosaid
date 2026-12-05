@@ -4,6 +4,7 @@
 // the payroll.run_fill object, and says the server's codes in this app's words.
 import type { OpInput, OpOutput, payrollRubricsList, payrollRunFill, payrollRunGet, payrollRunsList, payrollSettingsList, payrollSettingsSet } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { normalizeNumberText } from '../../views/form/parse';
 
 export type Run = OpOutput<typeof payrollRunGet>;
 export type Person = Run['people'][number];
@@ -183,7 +184,7 @@ export function effectiveSource(terms: Pick<PersonTerms, 'timeSource'> | null, t
 
 /** "8", "8,5", "8.25", "8:30", "8h30", "8 h" -> minutes; null when not hours (or more than a month of minutes). */
 export function parseHours(text: string): number | null {
-  const s = text.replace(/[\s  ]/g, '').toLowerCase();
+  const s = normalizeNumberText(text).toLowerCase();
   if (s === '') return null;
   let m = /^(\d{1,3})(?:[h:](\d{1,2}))?h?$/.exec(s);
   if (m && (m[2] === undefined || Number(m[2]) < 60)) {
@@ -206,7 +207,7 @@ export function hoursInput(minutes: number): string {
 
 /** Days with halves ("1,5", "2") -> 1.5 / 2; null when not a multiple of a half or out of 0 .. max. */
 export function parseHalfDays(text: string, max = 31): number | null {
-  const s = text.replace(/[\s  ]/g, '').replace(',', '.');
+  const s = normalizeNumberText(text).replace(',', '.');
   if (!/^\d{1,2}(\.(0|5|50))?$/.test(s)) return null;
   const n = Number(s);
   return n <= max ? n : null;
@@ -214,7 +215,7 @@ export function parseHalfDays(text: string, max = 31): number | null {
 
 /** A whole count 0 .. max ("22") -> 22; null otherwise. */
 export function parseCount(text: string, max: number): number | null {
-  const s = text.trim();
+  const s = normalizeNumberText(text);
   if (!/^\d{1,3}$/.test(s)) return null;
   const n = Number(s);
   return n <= max ? n : null;
@@ -583,7 +584,7 @@ export function settingsInEffect(rows: readonly SettingsRow[], ym: YearMonth): S
 
 /** A rate typed in percent ("6", "7,8", "12.5") as basis points 0..10 000; '' = none; null = not a rate. */
 export function parseRatePercent(text: string): number | null | '' {
-  const s = text.trim().replace(',', '.');
+  const s = normalizeNumberText(text).replace(',', '.');
   if (s === '') return '';
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return null;
   const bp = Math.round(Number(s) * 100);

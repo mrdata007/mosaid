@@ -4,7 +4,7 @@
 import { DEFAULT_SITE_LOTS } from '@erp/contract';
 import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
-import { parseQty } from '../../views/form/parse';
+import { normalizeNumberText, parseQty } from '../../views/form/parse';
 
 export type SiteRequestStatus = 'demande' | 'commande' | 'transfere' | 'refuse';
 export type SiteMode = 'suivi' | 'direct';
@@ -43,7 +43,7 @@ export function barPercent(bp: number | null): number {
 
 /** "45", "45,5", "45 %" -> 4550 bp; '' -> null; outside 0..100 or not a number -> NaN. */
 export function parsePercent(text: string): number | null {
-  const s = text.replace(/[\s %]/g, '');
+  const s = normalizeNumberText(text.replace('%', ''));
   if (s === '') return null;
   const n = parseQty(s);
   if (n === null || n < 0 || n > 100) return Number.NaN;

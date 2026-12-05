@@ -17,7 +17,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
 import { useSalesVatOptions, useUnitOptions } from './devis.form';
 import { isRetiredRate } from './vat2026';
@@ -99,7 +99,7 @@ export function toDraft(rec: Product | null): ProductDraft {
 }
 
 const QTY = /^\d{1,11}([.,]\d{1,3})?$/;
-const qtyOf = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
+const qtyOf = (s: string): number | null => (s.trim() === '' ? null : Number(normalizeNumberText(s).replace(',', '.')));
 
 const moneyOf = (s: string): number | null => (s.trim() === '' ? null : parseMoney(s.trim()));
 
@@ -317,7 +317,7 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     if (!d.name.trim()) e.name = 'required';
     if (rec && !d.code.trim()) e.code = 'required';
     if (!d.unit) e.unit = 'required';
-    if (d.minQty.trim() !== '' && !QTY.test(d.minQty.trim())) e.minQty = 'invalidNumber';
+    if (d.minQty.trim() !== '' && !QTY.test(normalizeNumberText(d.minQty))) e.minQty = 'invalidNumber';
     // EPI-001: a price needs its rate; amounts must read as money; a catalogue cost is changed, never emptied
     if (d.salePrice.trim() !== '' && moneyOf(d.salePrice) === null) e.salePrice = 'invalidNumber';
     else if (moneyOf(d.salePrice) !== null && d.saleVat === '') e.saleTaxes = 'required';

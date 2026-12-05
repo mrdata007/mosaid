@@ -11,6 +11,7 @@ import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { normalizeDigits } from '../../views/form/parse';
 
 type Account = z.output<typeof AdminPaymentAccountAnswer>;
 
@@ -26,7 +27,7 @@ export function PaymentPage() {
   const [holder, setHolder] = useState('');
   const [bank, setBank] = useState('');
 
-  const cleanRib = rib.replace(/\s+/g, '');
+  const cleanRib = normalizeDigits(rib).replace(/\s+/g, '');
   const ribOk = clear || isValidRib(cleanRib);
   const holderOk = holder.trim().length >= 2 && holder.trim().length <= 120;
   const bankOk = bank.trim() === '' || (bank.trim().length >= 2 && bank.trim().length <= 80);

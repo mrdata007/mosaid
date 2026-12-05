@@ -23,6 +23,7 @@
 // ambiguous_match ("plusieurs fiches portent ce nom").
 import {
   cellText,
+  normalizeNumberText,
   fold,
   ICE_DIGITS,
   legalIdError,
@@ -102,7 +103,8 @@ function parseInteger(v: ImportCell | undefined): number | null | 'bad' {
   if (typeof v === 'boolean') return 'bad';
   const s = cellText(v);
   if (s === null) return null;
-  return /^\d{1,9}$/.test(s) ? Number(s) : 'bad';
+  const d = normalizeNumberText(s);
+  return /^\d{1,9}$/.test(d) ? Number(d) : 'bad';
 }
 
 /** The partner rules for one table (customers.create or suppliers.create). */

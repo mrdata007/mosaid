@@ -3,6 +3,27 @@
 // Money is integer centimes (MAD); never summed as floats.
 import type { ImportCell } from './cells.js';
 
+/**
+ * A number typed or pasted by someone with an Arabic keyboard -> plain ASCII (#350): Arabic-Indic (U+0660-0669)
+ * and Eastern Arabic/Persian (U+06F0-06F9) digits become 0-9, the Arabic decimal mark U+066B becomes `decimal`,
+ * the Arabic thousands mark U+066C is dropped. Other text is left alone. Names and codes are never passed here.
+ */
+export function normalizeNumberText(s: string, decimal: '.' | ',' = '.'): string {
+  const t = s
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf))
+    .replace(/\u066B/g, decimal)
+    .replace(/\u060C/g, ',');
+  // U+066C is accepted only as a real thousands mark (1-3 digits, then groups of exactly 3); anywhere else it stays,
+  // so the caller's own check refuses the entry (S1, review of #356)
+  const g = /^([-(]?\d{1,3})((?:\u066C\d{3})+)(?![\d\u066C])([\s\S]*)$/.exec(t);
+  return g ? g[1] + g[2]!.replace(/\u066C/g, '') + g[3] : t;
+}
+
+/** Digits only: Arabic-Indic and Persian digits become 0-9; nothing else changes (ids, phones, dates, codes). */
+export function normalizeDigits(s: string): string {
+  return s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf));
+}
+
 /** What the value parsers accept: an import cell, or a Date (older readers, tests). */
 export type ValueCell = ImportCell | Date;
 
@@ -36,7 +57,7 @@ export function parseMoney(v: ValueCell): MoneyResult {
     if (Math.abs(v * 100 - c) > 1e-6 || !Number.isSafeInteger(c)) return { ok: false, reason: 'more_than_2_decimals' };
     return { ok: true, centimes: c === 0 ? 0 : c };
   }
-  let s = v.replace(SPACES, '');
+  let s = normalizeNumberText(v, ',').replace(SPACES, '');
   let neg = false;
   if (/^\(.*\)$/.test(s)) {
     neg = true;
@@ -102,8 +123,9 @@ export function parseDate(v: ValueCell): DateResult {
   if (v instanceof Date) {
     return Number.isNaN(v.getTime()) ? { ok: false, reason: 'not_a_date' } : { ok: true, date: isoDate(v) };
   }
-  const s = cellText(v);
-  if (s === null) return { ok: false, reason: 'not_a_date' };
+  const raw = cellText(v);
+  if (raw === null) return { ok: false, reason: 'not_a_date' };
+  const s = normalizeDigits(raw);
   let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/.exec(s);
   let out: string | null = null;
   if (m) out = validYmd(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -149,7 +171,7 @@ export type PhoneResult = { ok: true; phone: string | null; padded?: boolean } |
 export function normalizePhone(v: ValueCell): PhoneResult {
   if (v === null || v instanceof Date || typeof v === 'boolean') return v === null ? { ok: true, phone: null } : { ok: false };
   if (typeof v === 'number' && !(Number.isSafeInteger(v) && v > 0)) return { ok: false };
-  const s = String(v)
+  const s = normalizeDigits(String(v))
     .replace(/[\s  .\-–—/()[\]]/g, '')
     .trim();
   if (s === '') return { ok: true, phone: null };
@@ -188,7 +210,7 @@ export function normalizeIce(v: ValueCell): IceResult {
   }
   const s = cellText(v);
   if (s === null) return { ice: null };
-  const digits = s.replace(/[\s.\-]/g, '');
+  const digits = normalizeDigits(s).replace(/[\s.\-]/g, '');
   if (/^\d{15}$/.test(digits)) return { ice: digits };
   return { ice: null, warning: 'ice_format' };
 }

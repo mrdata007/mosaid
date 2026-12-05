@@ -3,6 +3,7 @@
 import { i18n } from '../../i18n';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
+import { normalizeNumberText } from '../../views/form/parse';
 
 /** Minutes -> "hh:mm" as the reference shows hours (PR-30 "00:00"); null stays empty. */
 export function formatMinutes(minutes: number | null | undefined): string {
@@ -17,7 +18,7 @@ export function formatMinutes(minutes: number | null | undefined): string {
  * The server bounds the value (1..1440 for a line, 0..10 000 000 for a budget).
  */
 export function parseHours(text: string): number | null {
-  const t = text.trim();
+  const t = normalizeNumberText(text);
   if (t === '') return null;
   let m = /^(\d{1,6}):([0-5]\d)$/.exec(t);
   if (m) return Number(m[1]) * 60 + Number(m[2]);

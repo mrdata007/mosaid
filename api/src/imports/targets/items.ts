@@ -21,7 +21,7 @@
 // Create a missing unit in the first accepted product's savepoint. Later rows in the same chunk
 // reuse its id, including folded spellings. Refusing a product rolls back its new unit with it.
 import { createHash } from 'node:crypto';
-import { fold, ITEMS_IMPORT_META, parseBool, parseMoney, z, type ImportCell } from '@erp/contract';
+import { fold, ITEMS_IMPORT_META, normalizeNumberText, parseBool, parseMoney, z, type ImportCell } from '@erp/contract';
 import { cellString, parseQty } from './stock-opening.js';
 import type { ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
@@ -82,7 +82,7 @@ export function parseVatBp(v: ImportCell | undefined): number | null {
     if (!Number.isFinite(v) || v < 0) return null;
     pct = v > 0 && v < 1 ? v * 100 : v;
   } else {
-    const s = v.replace(/[\s %]/g, '').replace(',', '.');
+    const s = normalizeNumberText(v).replace(/[\s %]/g, '').replace(',', '.');
     if (!/^\d+(\.\d+)?$/.test(s)) return null;
     pct = Number(s);
   }
@@ -94,7 +94,7 @@ export function parseVatBp(v: ImportCell | undefined): number | null {
 function parseWeight(v: ImportCell | undefined): number | null | 'bad' {
   const s = cellString(v);
   if (s === null) return null;
-  const t = s.replace(/[\s  ]/g, '');
+  const t = normalizeNumberText(s).replace(/[\s  ]/g, '');
   if (!/^-?\d+$/.test(t)) return 'bad';
   const n = Number(t);
   return Number.isSafeInteger(n) ? n : 'bad';

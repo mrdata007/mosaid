@@ -4,7 +4,7 @@
 // converted). Lines never carry a price: the AI never prices. USD figures are micro-USD from the server / 1e6.
 import { AI_HEADER_FIELDS, type AiReadingSelection, type AiTenderHeader, type AiTenderReading } from '@erp/contract';
 import { formatNumber2 } from '../../i18n/format';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { localText, parseLocalText } from './logic';
 
 export type HeaderKey = keyof AiTenderHeader;
@@ -57,8 +57,9 @@ export function parseHeaderInput(key: HeaderKey, text: string): string | number 
       return v === null || v === 'invalid' ? 'invalid' : v;
     }
     case 'days': {
-      if (!/^\d{1,4}$/.test(t)) return 'invalid';
-      const n = Number(t);
+      const td = normalizeNumberText(t);
+      if (!/^\d{1,4}$/.test(td)) return 'invalid';
+      const n = Number(td);
       return n >= 1 && n <= 3650 ? n : 'invalid';
     }
     default:

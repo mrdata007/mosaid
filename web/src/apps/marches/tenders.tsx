@@ -22,7 +22,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { BuildingIcon, CalendarViewIcon, PaperclipIcon, StarIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
@@ -521,7 +521,7 @@ export function tenderFields(d: TenderDraft, r: Tender | null): Record<string, u
   if (d.caution.trim() !== b.caution) f.cautionCentimes = d.caution.trim() ? parseMoney(d.caution) : null;
   text('place', 'place');
   text('qualification', 'qualificationText');
-  if (d.validity.trim() !== b.validity) f.offerValidityDays = d.validity.trim() ? Number(d.validity) : null;
+  if (d.validity.trim() !== b.validity) f.offerValidityDays = d.validity.trim() ? Number(normalizeNumberText(d.validity)) : null;
   if ((d.responsible?.value ?? null) !== (b.responsible?.value ?? null)) f.responsibleUserId = d.responsible?.value ?? null;
   text('openingPlace', 'openingPlace');
   text('agrements', 'agrements');
@@ -641,7 +641,7 @@ export const TENDER_FORM: FormDef<Tender, TenderDraft> = {
     for (const [k] of LOCAL_FIELDS) if (parseLocalText(d[k]) === 'invalid') e[k] = 'invalidNumber';
     if (d.estimate.trim() && parseMoney(d.estimate) === null) e.estimate = 'invalidAmount';
     if (d.caution.trim() && parseMoney(d.caution) === null) e.caution = 'invalidAmount';
-    if (d.validity.trim() && !/^\d{1,4}$/.test(d.validity.trim())) e.validity = 'invalidNumber';
+    if (d.validity.trim() && !/^\d{1,4}$/.test(normalizeNumberText(d.validity))) e.validity = 'invalidNumber';
     if (d.portalUrl.trim() && !PortalUrl.safeParse(d.portalUrl.trim()).success) e.portalUrl = 'invalidNumber';
     return e;
   },

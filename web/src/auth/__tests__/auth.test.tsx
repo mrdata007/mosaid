@@ -194,6 +194,21 @@ describe('choose PIN', () => {
 });
 
 describe('login', () => {
+  it('#350: a PIN typed with Arabic-Indic digits signs in like the same PIN in 0-9; the server gets the Western digits', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],
+      'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
+    });
+    await screen.findByText('Bonjour Samir');
+    const field = screen.getByLabelText(/^Code PIN/);
+    // 482913 in Arabic-Indic digits, then a Persian-digit variant of the same number is not needed: one entry is enough
+    await user.type(field, '\u0664\u0668\u0662\u0669\u0661\u0663');
+    expect(field).toHaveValue(PIN);
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+    expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/login')?.input).toEqual({ pin: PIN });
+  });
+
   it('shows the name, the PIN field only accepts 6 digits, then signs in', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],

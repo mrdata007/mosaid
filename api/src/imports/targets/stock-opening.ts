@@ -17,7 +17,7 @@
 // Semantic refusals (quantity 0 or below, a negative value) are left to stock.post: the same code as the
 // form (invalid_movement). Dry run by rollback writes nothing: stock_movements.seq is an identity (a
 // rolled-back line leaves a gap in that internal sequence, no business number), levels and costs are rows.
-import { cellText, fold, parseMoney, QTY_MAX, STOCK_OPENING_IMPORT_META, z, type ImportCell } from '@erp/contract';
+import { cellText, fold, normalizeNumberText, parseMoney, QTY_MAX, STOCK_OPENING_IMPORT_META, z, type ImportCell } from '@erp/contract';
 import { ApiError } from '../../errors.js';
 import type { ImportIssue, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
@@ -46,7 +46,7 @@ export function parseQty(v: ImportCell | undefined): { ok: true; milli: bigint; 
     if (Math.abs(v * 1000 - m) > 1e-6 || !Number.isSafeInteger(m) || Math.abs(m) > Number(QTY_MAX_MILLI)) return { ok: false };
     return { ok: true, milli: BigInt(m), qty: m / 1000 };
   }
-  let s = v.replace(/[\s  ]/g, '');
+  let s = normalizeNumberText(v).replace(/[\s  ]/g, '');
   let neg = false;
   if (s.startsWith('-')) {
     neg = true;

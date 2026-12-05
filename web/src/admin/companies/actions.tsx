@@ -12,6 +12,7 @@ import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import type { Company } from './CompanyPage';
 import { SECTORS, useSectorLabel } from './status';
+import { normalizeNumberText } from '../../views/form/parse';
 
 /** Models the database can price (app._ai_price): the only ones a Marchés document type accepts. */
 export const PRICED_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
@@ -28,14 +29,14 @@ type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'tier' | 'aiPack' | 'pack' 
 
 /** '12,5' -> 12 500 000 micro-USD; null when not a valid amount. */
 export function usdToMicro(raw: string): number | null {
-  const v = raw.trim();
+  const v = normalizeNumberText(raw);
   if (!USD_RE.test(v)) return null;
   return Math.round(Number(v.replace(',', '.')) * 100) * 10_000;
 }
 
 /** '2' -> 2 GiB in bytes; null when not a valid size (0 to 1024 Go, one decimal). */
 export function goToBytes(raw: string): number | null {
-  const v = raw.trim();
+  const v = normalizeNumberText(raw);
   if (!GO_RE.test(v)) return null;
   const go = Number(v.replace(',', '.'));
   if (go > QUOTA_MAX_GO) return null;
@@ -104,7 +105,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
     switch (k) {
       case 'trial':
         route = 'plan';
-        body = { state: 'trial', trialDays: Number(days) };
+        body = { state: 'trial', trialDays: Number(normalizeNumberText(days)) };
         break;
       case 'active':
       case 'lift':
@@ -121,7 +122,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         break;
       case 'aiPack':
         route = 'ai-doc-pack';
-        body = { packs: Number(aiPacks) };
+        body = { packs: Number(normalizeNumberText(aiPacks)) };
         break;
       case 'pack':
         route = 'pack';
@@ -154,8 +155,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
     }
   }
 
-  const daysOk = /^\d{1,3}$/.test(days) && Number(days) >= 1 && Number(days) <= 365;
-  const aiPacksOk = /^\d{1,3}$/.test(aiPacks) && Number(aiPacks) >= 1 && Number(aiPacks) <= 100;
+  const daysOk = /^\d{1,3}$/.test(normalizeNumberText(days)) && Number(normalizeNumberText(days)) >= 1 && Number(normalizeNumberText(days)) <= 365;
+  const aiPacksOk = /^\d{1,3}$/.test(normalizeNumberText(aiPacks)) && Number(normalizeNumberText(aiPacks)) >= 1 && Number(normalizeNumberText(aiPacks)) <= 100;
   const marches = docType.trim().startsWith('marches_');
   const modelOk = model.trim() === '' ? true : model.trim().length <= 100 && (!marches || (PRICED_MODELS as readonly string[]).includes(model.trim()));
   const aiOk = DOC_TYPE_RE.test(docType.trim()) && modelOk && packVersion.trim().length <= 32;

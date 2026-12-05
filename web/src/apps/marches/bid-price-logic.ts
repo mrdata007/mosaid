@@ -1,7 +1,7 @@
 // Pure logic for W5-4 Tender bid price help (legal band bar geometry, template summary, manual result validation).
 // Zero AI calls, zero side effects, zero bid price auto-fill.
 import type { OpInput, OpOutput, tenderHistoryAddPublic, tendersBidPriceHelp } from '@erp/contract';
-import { dateText, parseDateText, parseMoney } from '../../views/form/parse';
+import { dateText, parseDateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
 
 export type BidPriceHelp = OpOutput<typeof tendersBidPriceHelp>;
@@ -142,7 +142,7 @@ export function publicResultInput(
   if (winning === null || winning < 1 || winning > 100_000_000_000_000) errors.push('winning');
   let lotNo: number | null = null;
   if (d.lotNo.trim()) {
-    const n = /^\d{1,3}$/.test(d.lotNo.trim()) ? Number(d.lotNo.trim()) : NaN;
+    const n = /^\d{1,3}$/.test(normalizeNumberText(d.lotNo)) ? Number(normalizeNumberText(d.lotNo)) : NaN;
     if (!Number.isInteger(n) || n < 1 || n > 999) errors.push('lotNo');
     else lotNo = n;
   }

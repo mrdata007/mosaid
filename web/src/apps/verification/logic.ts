@@ -17,6 +17,7 @@
 import { checksGet, checksWaiting, defineOp, z, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { recordPath } from '../record-links';
+import { normalizeDigits } from '../../views/form/parse';
 
 /** checks.waiting with subjectType open (any text). */
 export const checksWaitingAny = defineOp({
@@ -107,7 +108,7 @@ export function ageDays(requestedAt: string, now: Date): number {
 /** ICE: 15 digits (spaces ignored). null = not typed. */
 export function iceState(ice: string | null): 'missing' | 'ok' | 'bad' {
   if (ice === null || ice.trim() === '') return 'missing';
-  return /^\d{15}$/.test(ice.replace(/\s/g, '')) ? 'ok' : 'bad';
+  return /^\d{15}$/.test(normalizeDigits(ice).replace(/\s/g, '')) ? 'ok' : 'bad';
 }
 
 // ---- decide ----

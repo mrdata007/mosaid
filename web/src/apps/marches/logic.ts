@@ -5,7 +5,7 @@
 // whole by tender_lines.import (all or nothing).
 import type { OpOutput } from '@erp/contract';
 import type { tendersGet, tenderLinesList, tenderRequirementsList, guaranteesGet } from '@erp/contract';
-import { parseMoney, parseQty } from '../../views/form/parse';
+import { parseMoney, parseQty, normalizeNumberText } from '../../views/form/parse';
 
 export type Tender = NonNullable<OpOutput<typeof tendersGet>>;
 export type Lines = OpOutput<typeof tenderLinesList>;
@@ -270,7 +270,7 @@ export function rateText(bp: number): string {
 
 /** A whole number typed by a person ("12", " 3 ") within [min, max]; null otherwise (no Number() on free text). */
 export function parseWhole(text: string, min: number, max: number): number | null {
-  const s = text.replace(/[\s  ]/g, '');
+  const s = normalizeNumberText(text);
   if (!/^\d{1,15}$/.test(s)) return null;
   const n = Number(s);
   return n >= min && n <= max ? n : null;

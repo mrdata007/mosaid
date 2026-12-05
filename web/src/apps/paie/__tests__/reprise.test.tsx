@@ -97,6 +97,14 @@ describe('helpers', () => {
     // Fable S2-1: the deductions declared (taxable - frais pro - net taxable = 7 200,04) within the contributions typed.
     expect(figuresOf({ ...FULL, amoEmployeeCentimes: '5 587,23' })).toMatchObject({ ok: false, problem: 'deductions_over_contributions' });
     expect(figuresOf({ ...FULL, monthsPaid: '12' })).toEqual({ ok: false, bad: ['monthsPaid'], problem: null });
+    // B1 (review of #356): an Arabic decimal with 3 digits is refused, never read as thousands; with 2 digits it is read
+    const badOf = (patch: Partial<typeof FULL>) => {
+      const r = figuresOf({ ...FULL, ...patch });
+      return 'bad' in r ? r.bad : [];
+    };
+    expect(badOf({ grossCentimes: '\u0661\u0662\u066b\u0665\u0660\u0660' })).toContain('grossCentimes');
+    expect(badOf({ grossCentimes: '\u0661\u0662\u066b\u0665\u0660' })).not.toContain('grossCentimes');
+    expect(badOf({ monthsPaid: '\u0666' })).not.toContain('monthsPaid');
     expect(figuresOf({ ...FULL, irCentimes: '' })).toEqual({ ok: false, bad: ['irCentimes'], problem: null });
     expect(figuresOf({ ...FULL, irCentimes: '12,345' })).toMatchObject({ ok: false, bad: ['irCentimes'] });
     expect(figuresOf({ ...FULL, grossTaxableCentimes: '130 000' })).toMatchObject({ ok: false, problem: 'taxable_over_gross' });

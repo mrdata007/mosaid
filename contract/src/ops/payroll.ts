@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, Id, IdAnswer } from './common.js';
+import { normalizeDigits } from '../imports/values.js';
 
 /** Operations with personal pay data. They require the company switch and are never model tools. */
 export const PAYROLL_OP_PREFIXES = ['payroll.', 'payslips.', 'pay_runs.', 'salary_advances.'] as const;
@@ -31,7 +32,7 @@ export const PayRubricBehaviour = z.enum(['exempt_allowance', 'health_insurance'
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {
-  const digits = text.replace(/[\s.-]/g, '');
+  const digits = normalizeDigits(text).replace(/[\s.-]/g, '');
   if (!/^[0-9]{24}$/.test(digits)) return null;
   const key = 97n - ((BigInt(digits.slice(0, 22)) * 100n) % 97n);
   return key === BigInt(digits.slice(22)) ? digits : null;

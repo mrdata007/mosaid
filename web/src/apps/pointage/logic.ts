@@ -4,6 +4,7 @@
 // server, wages.view only).
 import type { attendanceDayCorrect, attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { normalizeDigits } from '../../views/form/parse';
 
 export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
 export type DayRow = SheetView['days'][number];
@@ -294,7 +295,7 @@ export function proposalInputOk(i: { displayName: string; trade: string; note: s
 
 /** A CIN as the contract takes it (CinRef: 1 or 2 letters then digits, 4 to 20 characters), else null. */
 export function normalizeSiteCin(v: string): string | null {
-  const n = v.replace(/[\s\-./]/g, '').toUpperCase();
+  const n = normalizeDigits(v).replace(/[\s\-./]/g, '').toUpperCase();
   return n.length >= 4 && n.length <= 20 && /^[A-Z]{1,2}[0-9]+$/.test(n) ? n : null;
 }
 
@@ -313,7 +314,7 @@ export function wallClock(text: string | null | undefined): string {
  * The server normalises the same way (contract attendance.ts IdRef).
  */
 export function normalizeIdRef(v: string): string | null {
-  const n = v.replace(/[\s\-./]/g, '').toUpperCase();
+  const n = normalizeDigits(v).replace(/[\s\-./]/g, '').toUpperCase();
   return /^[A-Z0-9]{4,20}$/.test(n) ? n : null;
 }
 

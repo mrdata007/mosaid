@@ -18,7 +18,7 @@ import {
   type RecoReason,
 } from '@erp/contract';
 import { formatMoney, formatNumber2 } from '../../i18n/format';
-import { dateText, parseMoney } from '../../views/form/parse';
+import { dateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { localText } from './logic';
 import { mt } from './ui';
 
@@ -526,8 +526,9 @@ function amountOf(text: string): number | null | 'invalid' {
 }
 
 function wholeOf(text: string, min: number, max: number): number | null {
-  if (!/^\s*\d{1,3}\s*$/.test(text)) return null;
-  const n = Number(text.trim());
+  const t = normalizeNumberText(text);
+  if (!/^\d{1,3}$/.test(t)) return null;
+  const n = Number(t);
   return n >= min && n <= max ? n : null;
 }
 

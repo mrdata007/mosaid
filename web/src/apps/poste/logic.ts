@@ -4,6 +4,7 @@
 // price, no cost is ever read here (the board does not send any).
 import type { itemsList, shopfloorBoard, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { normalizeNumberText } from '../../views/form/parse';
 
 export type Board = OpOutput<typeof shopfloorBoard>;
 export type BoardRun = Board[number];
@@ -94,6 +95,7 @@ export function pressKey(text: string, key: PadKey): string {
 
 /** The pad's text as the number usages.propose takes (Qty), or null when it is not above zero. */
 export function padQty(text: string): number | null {
+  text = normalizeNumberText(text, ',');
   if (!/^[0-9]+(,[0-9]*)?$/.test(text)) return null;
   const n = Number(text.replace(',', '.').replace(/\.$/, ''));
   return Number.isFinite(n) && n > 0 ? n : null;

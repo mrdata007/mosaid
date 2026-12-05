@@ -14,6 +14,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
+import { normalizeDigits } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { inboxCode, localText } from './logic';
 import { qrSvgPath } from './qr';
@@ -52,6 +53,11 @@ function QrDialog({ link, onClose }: { link: LinkRow; onClose: () => void }) {
       </div>
     </Dialog>
   );
+}
+
+/** A typed whole number clamped to 1..max (30 when there is none); Arabic digits read as 0-9, anything that is not a digit is dropped. */
+export function limitOf(text: string, max: number): number {
+  return Math.max(1, Math.min(max, Number(normalizeDigits(text).replace(/[^0-9]/g, '')) || 30));
 }
 
 export function LinksView() {
@@ -184,26 +190,24 @@ export function LinksView() {
           <label htmlFor={daysId}>{t('links.expiresField')}</label>
           <input
             id={daysId}
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="o-field__input"
-            min={1}
-            max={365}
             dir="ltr"
             value={expiresDays}
-            onChange={(e) => setExpiresDays(Math.max(1, Math.min(365, Number(e.target.value) || 30)))}
+            onChange={(e) => setExpiresDays(limitOf(e.target.value, 365))}
           />
         </div>
         <div className="o-inbox-links__field o-inbox-links__field--sm">
           <label htmlFor={maxFilesId}>{t('links.maxFilesField')}</label>
           <input
             id={maxFilesId}
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="o-field__input"
-            min={1}
-            max={500}
             dir="ltr"
             value={maxFilesPerDay}
-            onChange={(e) => setMaxFilesPerDay(Math.max(1, Math.min(500, Number(e.target.value) || 30)))}
+            onChange={(e) => setMaxFilesPerDay(limitOf(e.target.value, 500))}
           />
         </div>
         <button type="submit" className="o-btn o-btn--primary" disabled={busy || !label.trim()}>

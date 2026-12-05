@@ -16,6 +16,7 @@ import { EspacesPage, ESPACE_FORM } from './espaces';
 import { EtiquettesPage } from './etiquettes';
 import { docTypeName } from './Inspector';
 import './documents.css';
+import { normalizeNumberText } from '../../views/form/parse';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 
@@ -81,7 +82,7 @@ export const RETENTION_RANGE = 'retention_range';
 
 /** "45" -> 45; anything else than a whole number from 7 to 3650 (drive.set_retention bounds) -> null. */
 export function binDaysOf(text: string): number | null {
-  const t = text.trim();
+  const t = normalizeNumberText(text);
   if (!/^\d{1,4}$/.test(t)) return null;
   const n = Number(t);
   return n >= 7 && n <= 3650 ? n : null;

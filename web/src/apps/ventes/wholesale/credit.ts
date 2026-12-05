@@ -5,6 +5,7 @@
 import type { customersCreditCheck, customersExposure, OpOutput } from '@erp/contract';
 import { i18n } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
+import { normalizeNumberText } from '../../../views/form/parse';
 
 export type Exposure = OpOutput<typeof customersExposure>;
 export type Colour = Exposure['colour'];
@@ -79,8 +80,8 @@ export const LONG_TERMS_DAYS = 120;
 
 /** The note under Conditions de paiement (customer form): over LONG_TERMS_DAYS -> "voir le comptable". */
 export function termsNote(text: string): string | null {
-  const n = Number(text.trim());
-  return text.trim() !== '' && Number.isInteger(n) && n > LONG_TERMS_DAYS ? t('termsNote', { days: LONG_TERMS_DAYS }) : null;
+  const n = Number(normalizeNumberText(text));
+  return normalizeNumberText(text) !== '' && Number.isInteger(n) && n > LONG_TERMS_DAYS ? t('termsNote', { days: LONG_TERMS_DAYS }) : null;
 }
 
 /** "" -> null (no limit); "1 000,50" -> 100050; anything else -> 'invalid'. */
@@ -92,7 +93,7 @@ export function parseLimit(text: string, parseMoney: (s: string) => number | nul
 
 /** "" -> null (no check); "0".."3650" -> days; anything else -> 'invalid'. */
 export function parseDays(text: string): number | null | 'invalid' {
-  const s = text.trim();
+  const s = normalizeNumberText(text);
   if (s === '') return null;
   if (!/^\d{1,4}$/.test(s)) return 'invalid';
   const n = Number(s);
@@ -101,7 +102,7 @@ export function parseDays(text: string): number | null | 'invalid' {
 
 /** "1".."100" -> the warning %; anything else -> 'invalid'. */
 export function parseWarnPct(text: string): number | 'invalid' {
-  const s = text.trim().replace(/\s*%$/, '');
+  const s = normalizeNumberText(text).replace(/%$/, '');
   if (!/^\d{1,3}$/.test(s)) return 'invalid';
   const n = Number(s);
   return n >= 1 && n <= 100 ? n : 'invalid';

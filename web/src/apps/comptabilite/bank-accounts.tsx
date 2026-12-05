@@ -21,6 +21,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 import { RefusalLine, useMoneyWrite } from './money';
+import { normalizeDigits } from '../../views/form/parse';
 
 type BankAccount = OpOutput<typeof bankAccountsList>[number];
 
@@ -51,7 +52,7 @@ export function BankAccountDialog({
   function submit() {
     const cleanLabel = name.trim();
     const cleanBank = bankName.trim();
-    const cleanRib = rib.trim();
+    const cleanRib = normalizeDigits(rib.trim());
     if (!cleanLabel) return setInvalid('invalidLabel');
     if (!cleanBank) return setInvalid('invalidBank');
     if (!editing && !hasFourDigits(cleanRib)) return setInvalid('invalidRib');

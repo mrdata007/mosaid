@@ -16,7 +16,7 @@ import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { salesServer } from '../fixtures';
-import { catalogChanges, changedFields, toDraft, type Product } from '../produits.form';
+import { catalogChanges, changedFields, PRODUIT_FORM, toDraft, type Product } from '../produits.form';
 import { answerProducts, demoProducts, productsServer } from '../produits.fixtures';
 import { photoUrl } from '../produits.values';
 
@@ -322,5 +322,16 @@ describe('Product form (V-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Archiver' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, active: false }]));
+  });
+});
+
+describe('product minimum quantity (#350 review S5)', () => {
+  it('validates the normalised text: Arabic digits pass, junk is refused', () => {
+    const e = (minQty: string) => PRODUIT_FORM.validate!({ ...toDraft(null), name: 'Table', minQty }, null).minQty;
+    expect(e('2,5')).toBeUndefined();
+    expect(e('\u0662\u066b\u0665')).toBeUndefined();
+    expect(e('\u0662\u060c\u0665')).toBeUndefined();
+    expect(e('abc')).toBe('invalidNumber');
+    expect(e('1,2345')).toBe('invalidNumber');
   });
 });
