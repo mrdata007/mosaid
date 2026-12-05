@@ -1,6 +1,7 @@
 // Mosaid IA of the Calculateur: labelled evaluation (phase 4a). Runs every case of tools/calc-ai-eval/cases.ts through the
 // SAME prompts and parsers the product uses (src/ai/calc-ai.ts) and scores the answer against the labels:
-//   suggest   template hit, quantity error (mean relative error over the labelled variables), parse failures
+//   suggest   template hit, quantity error (mean relative error over the labelled variables), parse failures (a template-only
+//             answer, with no quantity, is a valid proposal)
 //   bordereau printed quantities kept exactly, lines of one trade grouped together / different trades kept apart
 //   prices    printed-price row recall and precision (a row counts only with the right price in centimes)
 // Prints a table, the tokens and the total cost (USD and DH).
@@ -149,8 +150,10 @@ function scoreSuggest(id: string, text: string, stop: string): string[] {
     agg.qerr.push(m);
     qerr = `${(m * 100).toFixed(0)}%`;
   }
-  const why = !parsed ? (c.template && Object.keys(c.answers).length === 0 ? 'no variable in this template: no proposal' : 'unusable') : 'ok';
-  return [`${c.lang}/${c.sector}`, `${raw?.template_key ?? '?'} ${hit ? 'HIT' : `MISS (want ${c.template})`}`, `qty err ${qerr}`, `parse ${parsed ? 'ok' : `FAIL (${why})`}`];
+  // A template with no variable (or none the description answers) is a valid, template-only proposal (Fable review M6); only the blank
+  // « libre » with nothing to fill, or a made-up template / unusable answer, fails.
+  const note = parsed && parsed.payload.lines.length === 0 ? 'ok, template only' : parsed ? 'ok' : 'FAIL';
+  return [`${c.lang}/${c.sector}`, `${raw?.template_key ?? '?'} ${hit ? 'HIT' : `MISS (want ${c.template})`}`, `qty err ${qerr}`, `parse ${note}`];
 }
 function scoreBordereau(id: string, text: string, stop: string): string[] {
   const c = BORDEREAU_CASES.find((x) => x.id === id)!;
