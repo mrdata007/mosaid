@@ -463,6 +463,8 @@ l'unité `OnFailure` envoie l'alerte téléphone (comme la sauvegarde) ; pas de 
 `deploy/install.sh` ; sur un serveur déjà installé : relancer `install.sh` ou `systemctl enable --now mosaid-purge-oauth.timer`.
 *Dead rows only; live connections are never touched. A failure alerts the phone through `mosaid-alert@`.*
 
+**Base de prix Mosaid / weekly refresh** (`mosaid-calc-market.timer`, Sundays 03:10 -> `deploy/mosaid.sh calc-market [--days N]`, N >= 30, 90 by default): recomputes the anonymous market aggregates (a key needs 5 companies at least; test companies and companies that opted out in Paramètres are left out). A failure alerts the phone. Installed and enabled by `deploy/install.sh`; on an installed server: rerun `install.sh` or `systemctl enable --now mosaid-calc-market.timer`.
+
 **Purge des imports / imports purge** (0195) : **à mettre en place avant la mise en service des
 imports** — toutes les heures, `npm run purge-imports` (api, connexion de migration
 `DATABASE_ADMIN_URL`). Efface les cellules des fichiers importés au plus tard 24 h après l'envoi
