@@ -255,6 +255,7 @@
   display: grid;
   place-items: center;
 }
+.o-calc-tile__pic:not([data-picture]) { display: none; }
 .o-calc-tile__pic::before {
   content: '';
   inline-size: 26px;
