@@ -16,9 +16,9 @@
   const l = document.documentElement.lang;
   const lang = l === 'ar' || l === 'en' ? l : 'fr';
   const T = {
-    fr: { text: 'Nous utilisons des cookies de mesure (Google et OpenAI) pour améliorer nos annonces.', yes: 'Accepter', no: 'Refuser', label: 'Cookies', manage: 'Gérer les cookies', more: 'En savoir plus' },
-    ar: { text: 'نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google وOpenAI) لتحسين إعلاناتنا.', yes: 'قبول', no: 'رفض', label: 'ملفات تعريف الارتباط', manage: 'إدارة ملفات تعريف الارتباط', more: 'المزيد' },
-    en: { text: 'We use measurement cookies (Google and OpenAI) to improve our ads.', yes: 'Accept', no: 'Decline', label: 'Cookies', manage: 'Manage cookies', more: 'Learn more' },
+    fr: { text: 'Nous utilisons des cookies de mesure pour améliorer nos publicités.', yes: 'Accepter', no: 'Refuser', label: 'Cookies', manage: 'Gérer les cookies', more: 'En savoir plus' },
+    ar: { text: 'نستعمل ملفات تعريف الارتباط الخاصة بالقياس لتحسين إعلاناتنا.', yes: 'قبول', no: 'رفض', label: 'ملفات تعريف الارتباط', manage: 'إدارة ملفات تعريف الارتباط', more: 'المزيد' },
+    en: { text: 'We use measurement cookies to improve our ads.', yes: 'Accept', no: 'Decline', label: 'Cookies', manage: 'Manage cookies', more: 'Learn more' },
   }[lang];
   // legal.html is in the site root; the articles live in articles/.
   const LEGAL = (location.pathname.includes('/articles/') ? '../' : '') + 'legal.html#cookies';
