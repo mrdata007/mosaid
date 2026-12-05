@@ -39,7 +39,8 @@ import { FileDialog, LostDialog, WonDialog } from './dialogs';
 import { NewContractDialog } from './contracts';
 import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
-import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
+import { ProgressBar } from '../../views/ProgressBar';
+import { DeadlineChip,LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -221,6 +222,7 @@ function TenderCard({ t }: { t: TenderRow }) {
         {t.papersRing && <span className={showStubs() ? undefined : 'tender-card__papers'}>
           {!showStubs() && <><PaperclipIcon /><span>{label(mk('columns.papers'))}</span></>}
           <PapersRing ready={t.papersReady} total={t.papersTotal} ring={t.papersRing} />
+          {!showStubs() && t.papersTotal > 0 && <ProgressBar value={t.papersReady} max={t.papersTotal} label={mt('ring.label', { ready: t.papersReady, total: t.papersTotal })} />}
         </span>}
         {t.portalUrl && (
           <a className="o-mp-card__link" href={t.portalUrl} target="_blank" rel="noreferrer noopener">
