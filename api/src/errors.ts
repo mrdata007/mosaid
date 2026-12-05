@@ -188,6 +188,8 @@ const CONFLICT: readonly DbCode[] = [
   'calc_nothing_to_show',
   'calc_too_many_lines',
   'calc_margin_low',
+  'calc_basis_ttc',
+  'calc_list_vat_missing',
   'calc_customer_changed',
   'calc_budget_not_empty',
   'calc_group_sections',
