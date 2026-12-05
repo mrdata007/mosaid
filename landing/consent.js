@@ -1,6 +1,6 @@
-// Cookie notice + Google Tag Manager (container GTM-WV6VS445) for the public site (mosaid.ma).
+// Cookie notice + Google Tag Manager (container GTM-WV6VS445) + OpenAI Ads pixel for the public site (mosaid.ma).
 // Rules (Ali, 2026-12-04):
-//  - Nothing from Google is requested until the visitor clicks "Accepter". Before that, window.dataLayer
+//  - Nothing from Google or OpenAI is requested until the visitor clicks "Accepter". Before that, window.dataLayer
 //    only collects our own events (main.js: cta_click); GTM reads that queue when it loads.
 //  - The choice ("accepted" / "refused") is kept in localStorage only. No cookie of ours.
 //  - The notice is a small bar at the bottom: the page stays fully usable, nothing is blocked.
@@ -9,13 +9,16 @@
 (() => {
   'use strict';
   const GTM_ID = 'GTM-WV6VS445';
+  const OAIQ_ID = '1fk7i51um6c97PsaN4HiVF';
+  const OAIQ_DEBUG = false; // flip to true to see the OpenAI pixel's console output while testing
+  const OAIQ_SRC = 'https://bzrcdn.openai.com/sdk/oaiq.min.js';
   const KEY = 'mosaid_cookie_choice';
   const l = document.documentElement.lang;
   const lang = l === 'ar' || l === 'en' ? l : 'fr';
   const T = {
-    fr: { text: 'Nous utilisons des cookies de mesure (Google) pour améliorer nos annonces.', yes: 'Accepter', no: 'Refuser', label: 'Cookies', manage: 'Gérer les cookies', more: 'En savoir plus' },
-    ar: { text: 'نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google) لتحسين إعلاناتنا.', yes: 'قبول', no: 'رفض', label: 'ملفات تعريف الارتباط', manage: 'إدارة ملفات تعريف الارتباط', more: 'المزيد' },
-    en: { text: 'We use measurement cookies (Google) to improve our ads.', yes: 'Accept', no: 'Decline', label: 'Cookies', manage: 'Manage cookies', more: 'Learn more' },
+    fr: { text: 'Nous utilisons des cookies de mesure (Google et OpenAI) pour améliorer nos annonces.', yes: 'Accepter', no: 'Refuser', label: 'Cookies', manage: 'Gérer les cookies', more: 'En savoir plus' },
+    ar: { text: 'نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google وOpenAI) لتحسين إعلاناتنا.', yes: 'قبول', no: 'رفض', label: 'ملفات تعريف الارتباط', manage: 'إدارة ملفات تعريف الارتباط', more: 'المزيد' },
+    en: { text: 'We use measurement cookies (Google and OpenAI) to improve our ads.', yes: 'Accept', no: 'Decline', label: 'Cookies', manage: 'Manage cookies', more: 'Learn more' },
   }[lang];
   // legal.html is in the site root; the articles live in articles/.
   const LEGAL = (location.pathname.includes('/articles/') ? '../' : '') + 'legal.html#cookies';
@@ -36,6 +39,32 @@
     document.head.appendChild(s);
   };
 
+  // OpenAI Ads pixel: same rule as GTM, loaded only after "Accepter" (or on later visits when the choice is
+  // "accepted"). The oaiq queue is created here, so events asked for before the SDK arrives are replayed by it.
+  let oaiqLoaded = false;
+  const loadOaiq = () => {
+    if (oaiqLoaded) return;
+    oaiqLoaded = true;
+    const q = (window.oaiq = window.oaiq || function () { q.q.push(arguments); });
+    q.q = q.q || [];
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = OAIQ_SRC;
+    document.head.appendChild(s);
+    window.oaiq('init', { pixelId: OAIQ_ID, debug: OAIQ_DEBUG });
+    window.oaiq('consent', true); // the visitor accepted our notice
+  };
+
+  // "demo" conversion: once per browser tab, only on the pages a successful demo request lands on
+  // (form.js sends the visitor there after the API said "received"; demande-recue.html is the no-JavaScript
+  // landing). No personal data in the event. Skipped entirely unless the visitor accepted the notice.
+  const DEMO_DONE = /\/(merci|ar-merci|demande-recue)\.html$/.test(location.pathname);
+  const sendDemo = () => {
+    if (!DEMO_DONE || !oaiqLoaded) return;
+    try { if (sessionStorage.getItem('mosaid_demo_sent')) return; sessionStorage.setItem('mosaid_demo_sent', '1'); } catch { /* no storage: still send once per page load */ }
+    window.oaiq('measure', 'custom', { type: 'custom' }, { custom_event_name: 'demo' });
+  };
+
   // Withdrawing consent after GTM ran: remove the Google measurement cookies we can reach, then reload
   // so that no Google script stays active on the page.
   const forget = () => {
@@ -45,15 +74,23 @@
     document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(_ga|_gid|_gcl|_gac|FPLC)/.test(n)).forEach((n) => {
       domains.forEach((d) => { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : ''); });
     });
+    // OpenAI pixel: its click-id / consent cookies (oppref, __oppref, __obref, __oaiq_consent) and its localStorage keys.
+    document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(oppref|__oppref|__obref|_?_?oaiq)/.test(n)).forEach((n) => {
+      domains.forEach((d) => { ['', '; Secure'].forEach((sec) => { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '') + sec; }); });
+    });
+    try {
+      Object.keys(localStorage).filter((k) => /^(oppref|__oppref|__obref|_?_?oaiq)/.test(k)).forEach((k) => localStorage.removeItem(k));
+      sessionStorage.removeItem('mosaid_demo_sent');
+    } catch { /* storage unavailable: nothing to clean */ }
   };
 
   let bar = null;
   const close = () => { if (bar) { bar.remove(); bar = null; } };
   const choose = (v) => {
-    const wasLoaded = loaded;
+    const wasLoaded = loaded || oaiqLoaded;
     write(v);
     close();
-    if (v === 'accepted') loadGtm();
+    if (v === 'accepted') { loadGtm(); loadOaiq(); sendDemo(); }
     else if (wasLoaded) { forget(); location.reload(); }
   };
 
@@ -104,7 +141,7 @@
   const start = () => {
     addManage();
     const c = read();
-    if (c === 'accepted') loadGtm();
+    if (c === 'accepted') { loadGtm(); loadOaiq(); sendDemo(); }
     else if (c !== 'refused') show(false);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
