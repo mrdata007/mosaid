@@ -42,7 +42,7 @@ import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, margi
 import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
-import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
+import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
 type Lang = 'fr' | 'ar';
@@ -647,7 +647,7 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
                     <span>{p.supplierName ?? '—'}</span>
                     <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {p.docDate ?? ''}</bdi>
                     <span className="o-calc-help">{p.description}</span>
-                    <bdi dir="ltr">{t('editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
                   </button>
                 </li>
               ))}
@@ -670,6 +670,7 @@ function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
   const s = useSave(e);
   const [text, setText] = useState(l.label.slice(0, 40));
   const [estimates, setEstimates] = useState(false);
+  const ttcStock = useStockValuedTtc();
   const q = useOp(calcPriceBase, { search: text.trim().slice(0, 64), rateKeys: null, includeEstimates: estimates }, { enabled: text.trim().length >= 2 });
   const norm = (u: string | null) => ({ unité: 'u', unite: 'u', pièce: 'u', piece: 'u', m3: 'm³', m2: 'm²' } as Record<string, string>)[(u ?? '').trim().toLowerCase()] ?? (u ?? '').trim().toLowerCase();
   return (
@@ -683,7 +684,7 @@ function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
       {q.isError && <ErrorState error={q.error} message={t('errors.load')} />}
       {(q.data ?? []).map((r) => (
         <BaseHint key={r.key} row={r}
-          onUse={r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
+          onUse={!ttcStock && r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
       ))}
       {(q.data ?? []).some((r) => norm(r.unit) !== norm(l.unit)) && <p className="o-calc-help">{t('base.unitHelp', { unit: l.unit ?? '' })}</p>}
     </div>
@@ -720,6 +721,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const s = useSave(e);
   const amounts = useOp(calcRatesAmounts, {});
   const names = useOp(calcRatesList, {});
+  const ttcStock = useStockValuedTtc();
   const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
@@ -736,7 +738,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
           return (
             <li key={key} className="o-calc-rate">
               {(base.data ?? []).filter((x) => x.rateKey === key).map((x) => (
-                <BaseHint key={x.key} row={x} onUse={x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
+                <BaseHint key={x.key} row={x} onUse={!ttcStock && x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
               ))}
               <label className="o-field__label">
                 {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit })}</span>
