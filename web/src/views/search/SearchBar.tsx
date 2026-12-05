@@ -92,7 +92,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
         </ul>
         <input
           className="o-searchview__input"
-          dir="auto"
+          dir={text ? 'auto' : undefined}
           placeholder={t('search.placeholder')}
           aria-label={t('search.placeholder')}
           role="combobox"
