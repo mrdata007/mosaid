@@ -205,7 +205,8 @@ describe('chantiers kanban, list and create', () => {
     await screen.findByText('Villa Bouskoura');
     expect(screen.getByText('Immeuble Maarif')).toBeInTheDocument();
     expect(screen.queryByText('Hangar Ain Sebaa')).toBeNull();
-    expect(screen.getByText(/Bouskoura · Avancement/)).toBeInTheDocument();
+    expect(screen.getByText(/^Bouskoura/)).toBeInTheDocument();
+    expect(screen.getAllByRole('progressbar', { name: /Avancement/ })[0]).toHaveAttribute('aria-valuenow');
     await user.click(screen.getByText('Villa Bouskoura'));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/chantiers/chantiers/${siteId(1)}`));
   });
