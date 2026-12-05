@@ -14,7 +14,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { Chantier } from './chantiers';
-import { ck, MEMBER_ROLES, parsePercent, roleKey, type MemberRole } from './logic';
+import { ck, lotLabel, MEMBER_ROLES, parsePercent, roleKey, type MemberRole } from './logic';
 import { Progress, Refusal, RequestBadge, Row } from './ui';
 
 /** Runs one write: busy guard, the refusal kept for the dialog, everything read again after. */
@@ -84,14 +84,14 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
             {q.data.map((l) => (
               <tr key={l.id}>
                 <td className="o-cw-num">{l.no}</td>
-                <td>{l.name}</td>
+                <td>{lotLabel(l.name)}</td>
                 {showAmount && <td className="o-cw-num">{l.plannedAmountCentimes === null ? null : <Money centimes={l.plannedAmountCentimes} />}</td>}
                 <td>
                   <Progress bp={l.progressBp} />
                 </td>
                 <td className="o-cw-actions">
                   {progressOk && (
-                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(l)} aria-label={`${label(ck('lots.setProgress'))} ${l.name}`}>
+                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(l)} aria-label={`${label(ck('lots.setProgress'))} ${lotLabel(l.name)}`}>
                       {label(ck('lots.setProgress'))}
                     </button>
                   )}
@@ -139,7 +139,7 @@ export function LotCostsPanel({ rec }: { rec: Chantier }) {
         <tbody>
           {report.lots.map((lot) => (
             <tr key={lot.lotId}>
-              <th scope="row">{lot.name}</th>
+              <th scope="row">{lotLabel(lot.name)}</th>
               <td className="o-cw-num">{lot.plannedAmountCentimes === null ? null : <Money centimes={lot.plannedAmountCentimes} />}</td>
               <td className="o-cw-num"><Money centimes={lot.actualCentimes} /></td>
             </tr>
@@ -176,7 +176,7 @@ export function LotCostsPanel({ rec }: { rec: Chantier }) {
                     </span>
                   </div>
                   {cost.actualCentimes !== null && <Money centimes={cost.actualCentimes} />}
-                  <span dir="auto">{lot?.name ?? label(ck('bilan.unassigned'))}</span>
+                  <span dir="auto">{(lot ? lotLabel(lot.name) : null) ?? label(ck('bilan.unassigned'))}</span>
                   {report.lots.length > 0 && (
                     <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(cost)}
                       aria-label={`${label(ck('bilan.assignTo'))} ${name}`}>
@@ -225,7 +225,7 @@ function AssignCostLotDialog({ projectId, cost, lots, onClose }: {
         {(id) => (
           <select id={id} className="o-field__input" value={lotId} onChange={(event) => setLotId(event.target.value)} disabled={w.busy}>
             <option value="">{label(ck('bilan.unassigned'))}</option>
-            {lots.map((lot) => <option key={lot.lotId} value={lot.lotId}>{lot.name}</option>)}
+            {lots.map((lot) => <option key={lot.lotId} value={lot.lotId}>{lotLabel(lot.name)}</option>)}
           </select>
         )}
       </Row>
@@ -247,7 +247,7 @@ function ProgressDialog({ lot, onClose }: { lot: Lot; onClose: () => void }) {
   };
   return (
     <Dialog
-      title={`${label(ck('lots.progressTitle'))} ${lot.name}`}
+      title={`${label(ck('lots.progressTitle'))} ${lotLabel(lot.name)}`}
       onClose={onClose}
       buttons={[
         { label: label(ck('save')), primary: true, onClick: submit, disabled: w.busy },
