@@ -180,14 +180,41 @@ done
 # from, $2 = front door container, then wget arguments.
 w() { local from="$1" to="$2"; shift 2; docker exec "$from" wget -S -q -O - -T 10 "$@" 2>&1 | tr -d '\r' || true; }
 status() { { grep -o 'HTTP/[0-9.]* [0-9][0-9][0-9]' || true; } | tail -n 1 | awk '{print $2}'; }
-up=0
-for _ in $(seq 1 40); do
-  if [ -n "$(w "$NAME-stub" x "http://$NAME-open:$N8N_PORT_CHECK/webhook/ready" | status)" ] && [ -n "$(w "$NAME-stub" x "http://$NAME-closed:$N8N_PORT_CHECK/webhook/ready" | status)" ]; then up=1; break; fi
-  sleep 0.5
-done
-[ "$up" = 1 ] || { docker logs "$NAME-open" >&2 || true; docker logs "$NAME-closed" >&2 || true; bad "the n8n site block did not answer"; exit 1; }
 OPEN="http://$NAME-open:$N8N_PORT_CHECK"
 CLOSED="http://$NAME-closed:$N8N_PORT_CHECK"
+CLOSED_HOST="http://127.0.0.1:${N8N_CLOSED_HOST_PORT:-8097}"
+# Readiness, not luck: nothing below is requested before everything it needs answers for real.
+# wait_for SECONDS DESCRIPTION COMMAND...: poll COMMAND (every 0.25 s) until it succeeds, at most SECONDS.
+wait_for() {
+  local limit="$1" what="$2" end; shift 2
+  end=$((SECONDS + limit))
+  while ! "$@" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 0.25
+  done
+}
+# Why no `... | grep -q` here and below: under `set -o pipefail` grep -q quits at its first match, the writer
+# (docker logs, printf of a long answer) can then die of SIGPIPE, and the whole pipeline is "false" although
+# the text was there: a coin toss decided by timing. has() greps a variable through a here-string instead.
+has() { grep -qi -- "$1" <<<"$2"; }
+# 1. the stand-in itself: a real 200 from its own port (any answer is not enough: a not-yet-started
+#    stand-in makes Caddy answer 502, and busybox wget prints "HTTP/1.1 502" for that too).
+stub_ok() { [ "$(docker exec "$NAME-stub" wget -q -O - -T 5 "http://127.0.0.1:5678/ready" 2>/dev/null)" = "n8n-stub /ready xff=" ]; }
+# 2. each front door: a public path reaches the stand-in THROUGH Caddy (200 and the stand-in's own text, not a 502),
+#    and the editor path is closed for an outsider (403).
+door_ok() { # door URL
+  [ "$(w "$NAME-stub" x "$1/webhook/ready" | status)" = 200 ] && [ "$(w "$NAME-stub" x "$1/" | status)" = 403 ]
+}
+# 3. the closed door's port on the host (published by Docker, a moment after the container starts).
+host_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$CLOSED_HOST/")" = 403 ]; }
+# 4. env.sh's own warning (it is printed before Caddy starts; checked from a copy of the log, not a pipe).
+empty_logged() { has 'N8N_ALLOW_IPS is empty' "$(docker logs "$NAME-closed" 2>&1)"; }
+wait_for 60 "the stand-in n8n" stub_ok || { docker logs "$NAME-stub" >&2 || true; bad "the stand-in n8n did not answer 200 on its own port within 60 s"; exit 1; }
+for door in "$OPEN" "$CLOSED"; do
+  wait_for 60 "front door $door" door_ok "$door" || { docker logs "$NAME-open" >&2 || true; docker logs "$NAME-closed" >&2 || true; bad "the n8n site block $door did not become ready (/webhook/ready = 200 and / = 403 from outside) within 60 s"; exit 1; }
+done
+wait_for 60 "published port of the closed door" host_ok || { docker logs "$NAME-closed" >&2 || true; bad "the closed n8n door did not answer 403 on $CLOSED_HOST within 60 s"; exit 1; }
+wait_for 60 "env.sh warning in the log" empty_logged || { docker logs "$NAME-closed" >&2 || true; bad "env.sh did not log that N8N_ALLOW_IPS is empty (within 60 s)"; exit 1; }
 # "outside" = the stand-in container (another address on the network); "inside" = the front door itself (127.0.0.1).
 outside() { w "$NAME-stub" x "$@"; }
 inside() { w "$NAME-open" x "$@"; }
@@ -199,7 +226,7 @@ expect() { # description wanted-status actual-output
 # public from outside
 for path in /webhook/abc /WEBHOOK/abc; do
   out="$(outside "$OPEN$path")"; expect "outside $path (allow-list set)" 200 "$out"
-  printf '%s' "$out" | grep -q "n8n-stub $path" || bad "outside $path: the stand-in did not get the request"
+  has "n8n-stub $path" "$out" || bad "outside $path: the stand-in did not get the request"
 done
 expect "outside /webhook/abc (EMPTY allow-list)" 200 "$(outside "$CLOSED/webhook/abc")"
 # everything else is closed from outside, with a list and without
@@ -211,7 +238,7 @@ done
 for path in / /rest/settings /signin /form/abc /healthz /webhook-test/abc; do expect "allowed address $path" 200 "$(inside "http://127.0.0.1:$N8N_PORT_CHECK$path")"; done
 # a list with nobody in it stays closed even for 127.0.0.1 (fail closed)
 expect "EMPTY allow-list, even 127.0.0.1 /" 403 "$(w "$NAME-closed" x "http://127.0.0.1:$N8N_PORT_CHECK/")"
-docker logs "$NAME-closed" 2>&1 | grep -q 'N8N_ALLOW_IPS is empty' && ok "env.sh says why the editor is closed" || bad "env.sh did not log that N8N_ALLOW_IPS is empty"
+empty_logged && ok "env.sh says why the editor is closed" || bad "env.sh did not log that N8N_ALLOW_IPS is empty"
 
 # X-Forwarded-For: the forged value never reaches n8n; the address Caddy saw does.
 out="$(outside --header 'X-Forwarded-For: 203.0.113.9' "$OPEN/webhook/abc")"
@@ -228,19 +255,19 @@ for pair in "/webhook/abc:public answer" "/:403 answer"; do
   p="${pair%%:*}"; label="${pair#*:}"
   if [ "$label" = "403 answer" ]; then
     out="$(curl -s -D - -o /dev/null "http://127.0.0.1:${N8N_CLOSED_HOST_PORT:-8097}$p" | tr -d '\r')"
-    printf '%s' "$out" | head -n 1 | grep -q ' 403' || bad "n8n $label: not a 403 ($(printf '%s' "$out" | head -n 1))"
+    has ' 403' "$(head -n 1 <<<"$out")" || bad "n8n $label: not a 403 ($(head -n 1 <<<"$out"))"
   else
     out="$(outside "$OPEN$p")"
   fi
   for want in 'Strict-Transport-Security: max-age=31536000' 'X-Content-Type-Options: nosniff' 'Referrer-Policy: no-referrer' \
               'Cross-Origin-Resource-Policy: same-origin' 'Cross-Origin-Opener-Policy: same-origin-allow-popups' 'X-Robots-Tag: noindex, nofollow' 'Cache-Control: no-store'; do
-    printf '%s' "$out" | grep -qi "^ *$want\$" && ok "n8n $label: $want" || bad "n8n $label: missing header '$want'"
+    has "^ *$want$" "$out" && ok "n8n $label: $want" || bad "n8n $label: missing header '$want'"
   done
-  printf '%s' "$out" | grep -qi '^ *Server:' && bad "n8n $label: a Server header is sent"
-  printf '%s' "$out" | grep -qi "^ *Content-Security-Policy: frame-ancestors 'self'; base-uri 'none'; object-src 'none'\$" && ok "n8n $label: our CSP (frame-ancestors 'self') added" || bad "n8n $label: our CSP missing"
+  has '^ *Server:' "$out" && bad "n8n $label: a Server header is sent"
+  has "^ *Content-Security-Policy: frame-ancestors 'self'; base-uri 'none'; object-src 'none'$" "$out" && ok "n8n $label: our CSP (frame-ancestors 'self') added" || bad "n8n $label: our CSP missing"
 done
 out="$(outside "$OPEN/webhook/abc")"
-printf '%s' "$out" | grep -qi "^ *Content-Security-Policy: script-src 'nonce-stub' 'strict-dynamic' 'unsafe-eval'" && ok "n8n's own CSP kept on the public answer (ours is added, not substituted)" || bad "n8n's own CSP was replaced or lost"
-printf '%s' "$out" | grep -i 'Content-Security-Policy' | grep -qi "default-src 'self'" && bad "the app's strict CSP leaked onto the n8n site"
+has "^ *Content-Security-Policy: script-src 'nonce-stub' 'strict-dynamic' 'unsafe-eval'" "$out" && ok "n8n's own CSP kept on the public answer (ours is added, not substituted)" || bad "n8n's own CSP was replaced or lost"
+has "default-src 'self'" "$(grep -i 'Content-Security-Policy' <<<"$out" || true)" && bad "the app's strict CSP leaked onto the n8n site"
 
 [ "$fail" = 0 ] && echo "CADDYFILE CHECK PASSED" || { echo "CADDYFILE CHECK FAILED" >&2; exit 1; }
