@@ -159,6 +159,13 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.activation_job_due()',
         'staff.activation_job_remind(uuid,text,text,text)',
         'staff.activation_job_expired(uuid)',
+        // 1391: paid subscriptions (plan choice, payment received, grace, reads)
+        'staff.record_plan_choice_once(text,uuid,uuid,text,text,bigint,text,text)',
+        'staff.record_payment_once(text,uuid,uuid,date,bigint,text,jsonb,text)',
+        'staff.set_paid_until_once(text,uuid,uuid,date,text)', // 1392
+        'staff.extend_grace_once(text,uuid,uuid,integer,text)',
+        'staff.subscription_get(text,uuid)',
+        'staff.payment_invoice(text,uuid,uuid)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -254,6 +261,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'create_company_once', 'issue_sheet_once',
         // 1380
         'resend_activation_once',
+        // 1391
+        'record_plan_choice_once', 'record_payment_once', 'extend_grace_once', 'set_paid_until_once',
       ]),
     );
     expect(rows.filter((r) => !r.src.includes('staff._audit')).map((r) => r.name)).toEqual([]);
@@ -276,7 +285,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
     // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
-    expect(fns.length).toBe(34); // 1360: + demo_review
+    expect(fns.length).toBe(40); // 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2
     await createStaff('t3admin', 'admin');
   });
 

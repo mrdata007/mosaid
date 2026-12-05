@@ -318,6 +318,13 @@ describe('/oauth/authorize and registration refusals', () => {
       ['https://claude.ai/c2.json', { client_id: 'https://claude.ai/c2.json', redirect_uris: ['https://evil.example/cb'] }],
       ['https://claude.ai/c3.json', { client_id: 'https://claude.ai/c3.json', redirect_uris: [CHATGPT_CB] }],
       ['https://chatgpt.com/c4.json', { client_id: 'https://chatgpt.com/c4.json', redirect_uris: [CHATGPT_CB], token_endpoint_auth_method: 'client_secret_post' }],
+      // F2: private_key_jwt alone (no `none` offered) stays refused; so does a supported list without `none`
+      ['https://chatgpt.com/c5.json', { client_id: 'https://chatgpt.com/c5.json', redirect_uris: [CHATGPT_CB], token_endpoint_auth_method: 'private_key_jwt' }],
+      ['https://chatgpt.com/c6.json', { client_id: 'https://chatgpt.com/c6.json', redirect_uris: [CHATGPT_CB], token_endpoint_auth_methods_supported: ['private_key_jwt'] }],
+      ['https://chatgpt.com/c7.json', { client_id: 'https://chatgpt.com/c7.json', redirect_uris: [CHATGPT_CB], token_endpoint_auth_methods_supported: 'none' }],
+      // F2: ChatGPT's own document on another host, or with a foreign redirect, is still refused
+      ['https://claude.ai/c8.json', { client_id: 'https://claude.ai/c8.json', redirect_uris: [CHATGPT_CB], token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] }],
+      ['https://chatgpt.com/c9.json', { client_id: 'https://chatgpt.com/c9.json', redirect_uris: ['https://evil.example/cb'], token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] }],
     ] as const;
     for (const [id, doc] of bad) {
       cimdDocs.set(id, doc);
@@ -445,10 +452,10 @@ describe('approval: web session + fresh PIN + connectors.link + company switch',
 // ---------------------------------------------------------------------------------------------
 describe('codes and tokens', () => {
   /** Approve a fresh request; returns the code, the verifier and the client. */
-  async function approved(clientId?: string) {
+  async function approved(clientId?: string, cb: string = CLAUDE_CB) {
     const client = clientId ?? String((await registerClient(app)).body.client_id);
     const v = verifier();
-    const r = await authorize(app, { client_id: client, redirect_uri: CLAUDE_CB, code_challenge: challengeOf(v) });
+    const r = await authorize(app, { client_id: client, redirect_uri: cb, code_challenge: challengeOf(v) });
     const req = r.location!.searchParams.get('req')!;
     await ownerBrowser.post('/v1/auth/step-up', { pin: OWNER_PIN });
     const ok = await ownerBrowser.post('/v1/connectors/approve', { req, drafts: false });
@@ -474,6 +481,56 @@ describe('codes and tokens', () => {
     expect((await call(access, 'mosaid_contexte')).status).toBe(401);
     const ev = await t.asAdmin((q) => q<{ event: string }>(`SELECT event FROM ai_tool_calls WHERE company_id = $1 AND event = 'replay'`, [A.companyId]));
     expect(ev.length).toBeGreaterThan(0);
+  });
+
+  it("F2: ChatGPT's real client document (private_key_jwt preferred, `none` also supported) links as a public client: code -> token -> refresh", async () => {
+    const id = 'https://chatgpt.com/oauth/client.json';
+    cimdDocs.set(id, {
+      client_id: id,
+      client_uri: 'https://chatgpt.com/',
+      redirect_uris: [CHATGPT_CB],
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+      grant_types: ['authorization_code', 'refresh_token', 'urn:ietf:params:oauth:grant-type:jwt-bearer'],
+      response_types: ['code'],
+      client_name: 'ChatGPT',
+      token_endpoint_auth_signing_alg: 'RS256',
+      jwks_uri: 'https://chatgpt.com/oauth/jwks.json',
+    });
+    const x = await approved(id, CHATGPT_CB);
+    const r = await swap(x, { redirect_uri: CHATGPT_CB });
+    expect(r.status).toBe(200);
+    expect(String(r.body.access_token)).toMatch(/^mcp_at_[A-Za-z0-9_-]{43}$/);
+    expect((await call(String(r.body.access_token), 'mosaid_contexte')).status).toBe(200);
+    const rt = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r.body.refresh_token), client_id: id, resource: MCP.resource });
+    expect(rt.status).toBe(200);
+    // The consent screen names the vendor from the redirect host, not from the document.
+    const stored = await t.asAdmin((q) => q<{ vendor: string }>(`SELECT vendor FROM auth.oauth_clients WHERE client_id = $1`, [id]));
+    expect(stored[0]?.vendor).toBe('chatgpt');
+  });
+
+  it('F2: a client that sends a signed assertion, a secret or a Basic header is refused at the token endpoint (we offer only `none`); the code is not spent', async () => {
+    const id = 'https://chatgpt.com/oauth/client.json';
+    const attempts: Record<string, string>[] = [
+      { client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: 'eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJmb3JnZWQifQ.AAAA' },
+      { client_assertion: 'eyJhbGciOiJub25lIn0.eyJpc3MiOiJmb3JnZWQifQ.' },
+      { client_secret: 'guess' },
+    ];
+    for (const extra of attempts) {
+      const x = await approved(id, CHATGPT_CB);
+      const r = await swap(x, { redirect_uri: CHATGPT_CB, ...extra });
+      expect([Object.keys(extra).join(','), r.status, r.body.error]).toEqual([Object.keys(extra).join(','), 401, 'invalid_client']);
+      // refused before anything is checked: the code still works afterwards (a forger cannot burn it)
+      expect((await swap(x, { redirect_uri: CHATGPT_CB })).status).toBe(200);
+    }
+    const x = await approved(id, CHATGPT_CB);
+    const basic = await app.inject({
+      method: 'POST',
+      url: '/oauth/token',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', host: MCP_HOST, authorization: `Basic ${Buffer.from(`${id}:x`).toString('base64')}` },
+      payload: new URLSearchParams({ grant_type: 'authorization_code', code: x.code, redirect_uri: CHATGPT_CB, client_id: id, code_verifier: x.v, resource: MCP.resource }).toString(),
+    });
+    expect(basic.statusCode).toBe(401);
   });
 
   it('wrong verifier, wrong client, wrong redirect, wrong resource, expired (60 s) -> invalid_grant, and the code is burnt', async () => {

@@ -1,0 +1,92 @@
+// Calculateur — small shared pieces: the write runner (busy, refusal in words, refresh), money and quantity text, the
+// phone breakpoint, a status chip (icon + word, never colour alone).
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
+import { refreshAfterWrite } from '../../api/query';
+import { formatMoney } from '../../i18n/format';
+
+/** Phone layout below 768 px (the wizard); a table above. */
+export function useIsPhone(): boolean {
+  const q = '(max-width: 767px)';
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const m = window.matchMedia(q);
+    const on = () => setPhone(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+export const KNOWN_ERRORS = new Set([
+  'stale', 'calc_frozen', 'calc_linked', 'calc_lines_to_fix', 'calc_costs_missing', 'calc_nothing_to_show', 'calc_too_many_lines',
+  'calc_margin_low', 'calc_customer_changed', 'forbidden_role', 'not_found', 'invalid_amount', 'too_many', 'already_decided',
+  'customer_required', 'invalid_input', 'expired_only', 'discount_over_limit', 'invalid_rate',
+]);
+
+export function refusalCode(e: unknown): string {
+  const code = e instanceof ApiFailure ? e.code : 'generic';
+  return KNOWN_ERRORS.has(code) ? code : 'generic';
+}
+
+/** Runs a write: busy flag, the refusal in words, then the calc reads are asked again. */
+export function useCalcWrite() {
+  const queries = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const run = useCallback(
+    async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+      setBusy(true);
+      setRefusal(null);
+      try {
+        const r = await fn();
+        await refreshAfterWrite(queries, { only: ['calc.', 'calc_rates.', 'calc_settings.', 'quotes.'] });
+        return r;
+      } catch (e) {
+        setRefusal(refusalCode(e));
+        if (refusalCode(e) === 'stale') await refreshAfterWrite(queries, { only: ['calc.'] });
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [queries],
+  );
+  return { busy, refusal, run, clear: () => setRefusal(null) };
+}
+
+export function Refusal({ code }: { code: string | null }) {
+  const { t } = useTranslation('calc');
+  if (!code) return null;
+  return (
+    <p className="o-calc-note" data-tone="danger" role="alert">
+      {t(`errors.${code}` as 'errors.generic')}
+    </p>
+  );
+}
+
+/** Symbols drawn beside words (never alone): kept out of JSX text. */
+export const SP = ' ';
+export const WARN = '⚠ ';
+export const DOT = '● ';
+export const NO = '✖ ';
+export const OK = '✔';
+export const PCT = '%';
+/** Joins pieces of a figure (numbers and their signs) outside JSX text. */
+export const cat = (...parts: (string | number)[]): string => parts.join('');
+
+export const money = (c: number | null | undefined): string => (c === null || c === undefined ? '—' : formatMoney(c));
+
+/** The status of a calculation: a word with its icon (never colour alone). */
+export function StatusChip({ status }: { status: string }) {
+  const { t } = useTranslation('calc');
+  const icon: Record<string, string> = { draft: '✎', quoted: '📄', sent: '✉', won: '✔', lost: '✖', expired: '⌛', cancelled: '⊘', abandoned: '⊘' };
+  return (
+    <span className="o-calc-chip" data-status={status}>
+      <span aria-hidden="true">{icon[status] ?? '•'}</span>{SP}{t(`status.${status}` as 'status.draft')}
+    </span>
+  );
+}

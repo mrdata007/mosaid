@@ -66,6 +66,8 @@ describe('company page', () => {
     expect(page).toHaveTextContent('Essai');
     expect(page).toHaveTextContent('20/12/2026');
     expect(page).toHaveTextContent('BTP, Négoce');
+    // 1370: the owner's declared industry sits next to the staff sectors (read only)
+    expect(page).toHaveTextContent('Menuiserie ★, Peinture');
     expect(page).toHaveTextContent('Affiché (Chantiers, Pointage, Marchés)');
     expect(page).toHaveTextContent(/512\sMo sur 1\sGo \(50 %\)/);
     expect(page).toHaveTextContent(/2,50\s\$US sur 10,00\s\$US \(25 %\)/);

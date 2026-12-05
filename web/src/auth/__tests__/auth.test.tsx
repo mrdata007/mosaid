@@ -7,6 +7,7 @@ import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport, type Answer, type RouteFixtures, type FixtureEntry } from '../../api/transport';
 import { DEMO_PERMISSIONS } from '../../apps/fixtures';
 import '../../i18n';
+import { compose } from '../../views/form/__tests__/ime';
 import { SessionGate } from '../SessionGate';
 import { useSession } from '../session';
 
@@ -96,6 +97,57 @@ describe('session states', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Pas de connexion au serveur');
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+  });
+});
+
+describe('typed 12-digit enrolment code (#372)', () => {
+  const noDeviceApp = (pwa: string): Answer => ({ status: 200, body: { state: 'no_device', pwa } });
+  const shortCalls = (t: { calls: { name: string; input?: unknown }[] }) => t.calls.filter((c) => c.name === 'POST /v1/web/enrol/short');
+
+  it('shown when the installable app is on; Western digits with spaces are sent as 12 digits, then the PIN is chosen', async () => {
+    const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
+    const field = await screen.findByLabelText('Code à 12 chiffres');
+    const submit = screen.getByRole('button', { name: 'Valider le code' });
+    expect(submit).toBeDisabled();
+    await user.type(field, '1234 5678 9012');
+    await user.click(submit);
+    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
+    expect(shortCalls(transport)[0]!.input).toEqual({ code: '123456789012' });
+  });
+
+  it('the typed value is not rewritten while typing; fewer than 12 digits cannot be sent', async () => {
+    const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
+    const field = (await screen.findByLabelText('Code à 12 chiffres')) as HTMLInputElement;
+    await user.type(field, '1234-5678');
+    expect(field.value).toBe('1234-5678');
+    expect(screen.getByRole('button', { name: 'Valider le code' })).toBeDisabled();
+    await user.type(field, '-9012');
+    expect(field.value).toBe('1234-5678-9012');
+    await user.click(screen.getByRole('button', { name: 'Valider le code' }));
+    await waitFor(() => expect(shortCalls(transport)).toHaveLength(1));
+    expect(shortCalls(transport)[0]!.input).toEqual({ code: '123456789012' });
+  });
+
+  it('a refused code says so and the field is emptied (nothing kept)', async () => {
+    const { user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': fail(401, 'invalid_code') });
+    const field = (await screen.findByLabelText('Code à 12 chiffres')) as HTMLInputElement;
+    await user.type(field, '123456789012');
+    await user.click(screen.getByRole('button', { name: 'Valider le code' }));
+    expect(await screen.findByText(/Ce code n'est pas valable/)).toBeInTheDocument();
+    expect(field.value).toBe('');
+  });
+
+  it('the server pause (too many wrong codes) is explained', async () => {
+    const { user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': fail(429, 'short_code_paused') });
+    await user.type(await screen.findByLabelText('Code à 12 chiffres'), '123456789012');
+    await user.click(screen.getByRole('button', { name: 'Valider le code' }));
+    expect(await screen.findByText(/en pause quelques minutes/)).toBeInTheDocument();
+  });
+
+  it('not offered when the installable app is off', async () => {
+    setup({ 'GET /v1/web/session': noDeviceApp('off') });
+    expect(await screen.findByRole('heading', { name: 'Connexion à Mosaid' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Code à 12 chiffres')).toBeNull();
   });
 });
 
@@ -194,15 +246,14 @@ describe('choose PIN', () => {
 });
 
 describe('login', () => {
-  it('#350: a PIN typed with Arabic-Indic digits signs in like the same PIN in 0-9; the server gets the Western digits', async () => {
+  it('#366: a PIN entered through an IME composition (pre-edit text, then commit) is not doubled and signs in', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],
       'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
     });
     await screen.findByText('Bonjour Samir');
     const field = screen.getByLabelText(/^Code PIN/);
-    // 482913 in Arabic-Indic digits, then a Persian-digit variant of the same number is not needed: one entry is enough
-    await user.type(field, '\u0664\u0668\u0662\u0669\u0661\u0663');
+    compose(field, [PIN.slice(0, 2), PIN.slice(0, 4), PIN]);
     expect(field).toHaveValue(PIN);
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
@@ -556,8 +607,8 @@ describe('0156 owner recovery', () => {
   });
 });
 
-describe('recovery contact typed with Arabic-Indic digits (#361)', () => {
-  it('the phone is sent as Western digits and the Arabic-digit code is read as the 6 digits', async () => {
+describe('recovery contact and code (#361, #366)', () => {
+  it('the contact is sent as Western digits (read at send time); the code entered through an IME composition is not doubled', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('needs_pin')],
       'POST /v1/web/recovery/start': ok,
@@ -568,7 +619,9 @@ describe('recovery contact typed with Arabic-Indic digits (#361)', () => {
     await user.type(screen.getByLabelText('Téléphone ou e-mail'), '٠٦ ١٢ ٣٤ ٥٦ ٧٨');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     await screen.findByText(/Si ce contact est celui d'un propriétaire/);
-    await user.type(screen.getByLabelText(/Code reçu/), '٦٤٠٢١٨');
+    const code = screen.getByLabelText(/Code reçu/);
+    compose(code, ['64', '640', '640218']);
+    expect(code).toHaveValue('640218');
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
     expect(transport.calls.find((c) => c.name === 'POST /v1/web/recovery/start')?.input).toEqual({ contact: '06 12 34 56 78' });

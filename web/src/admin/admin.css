@@ -159,3 +159,8 @@
 .mo-adm-choice p {
   flex-basis: 100%;
 }
+
+/* a badge next to a value in a table cell (companies list: payment late / to renew) */
+.mo-adm-badge-gap {
+  margin-inline-start: 6px;
+}

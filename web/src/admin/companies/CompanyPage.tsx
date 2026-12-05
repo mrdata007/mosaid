@@ -20,6 +20,7 @@ import { useAdminGet } from '../useAdminGet';
 import { CompanyActions } from './actions';
 import { ActivationCell, useActivation } from './Activation';
 import { SheetDialog, type AccessSheet } from './SheetDialog';
+import { SubscriptionSection } from './SubscriptionSection';
 import { StatusBadge, useSectorLabel } from './status';
 
 export type Company = z.output<typeof AdminCompanyAnswer>;
@@ -168,7 +169,7 @@ function People({ company }: { company: Company }) {
   );
 }
 
-export function CompanyView({ company, actions }: { company: Company; actions?: ReactNode }) {
+export function CompanyView({ company, actions, onChanged }: { company: Company; actions?: ReactNode; onChanged?: () => void }) {
   const { t } = useTranslation('admin');
   const sectorLabel = useSectorLabel();
   const c = company;
@@ -187,8 +188,10 @@ export function CompanyView({ company, actions }: { company: Company; actions?: 
             <Field label={t('company.planState')}>{t(`plan.${c.planState}`)}</Field>
             <Field label={t('company.planTier')}>{t(`tier.${c.planTier}`)}</Field>
             <Field label={t('company.trialEnd')}>{formatDay(c.trialEndsOn) || '—'}</Field>
+            {c.paidUntil && <Field label={t('subscription.paidUntil')}>{formatDay(c.paidUntil)}</Field>}
             <Field label={t('company.createdAt')}>{formatDateTime(c.createdAt)}</Field>
             <Field label={t('company.sectors')}>{c.sectors.length ? c.sectors.map(sectorLabel).join(', ') : t('company.noSector')}</Field>
+            <Field label={t('company.industries')}>{c.industries.length ? c.industries.map((i) => t(`industry.${i.industry}`) + (i.primary && c.industries.length > 1 ? ' ★' : '')).join(', ') : t('company.noIndustry')}</Field>
             <Field label={t('company.pack')}>{c.constructionPack ? t('company.packOn') : t('company.packOff')}</Field>
           </div>
           <div>
@@ -208,6 +211,8 @@ export function CompanyView({ company, actions }: { company: Company; actions?: 
             <Field label={t('company.aiBudget')}>{t('company.aiBudgetValue', { spent: formatUsd(c.aiBudget.monthSpentMicroUsd), limit: formatUsd(c.aiBudget.limitMicroUsd), pct: spent })}</Field>
           </div>
         </div>
+
+        <SubscriptionSection companyId={c.id} currentTier={c.planTier} onChanged={onChanged} />
 
         <People company={c} />
 
@@ -297,7 +302,7 @@ export function CompanyPage() {
         <ErrorState error={q.error} message={t(adminErrorKey(q.error))} onRetry={q.reload} />
       ) : q.data ? (
         <div aria-busy={q.loading || undefined}>
-          <CompanyView company={q.data} actions={<CompanyActions company={q.data} onDone={q.reload} />} />
+          <CompanyView company={q.data} actions={<CompanyActions company={q.data} onDone={q.reload} />} onChanged={q.reload} />
         </div>
       ) : null}
     </AdminPage>

@@ -711,8 +711,10 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     END IF;
     SELECT * INTO prev FROM auth.activation_links x WHERE x.user_id = p_user AND x.company_id = p_company
      ORDER BY x.created_at DESC, x.id LIMIT 1;
-    IF NOT FOUND AND v_email IS NULL THEN
-      RAISE EXCEPTION 'invalid_input';
+    -- lead decision (Fable's question on #382): a re-send is for a seat that HAD a link; a first link comes only from
+    -- create_company_once, with its owner rule. A seat that never had one (made with a sheet, or by hand): refused.
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
     END IF;
     IF (SELECT count(*) FROM auth.activation_links x WHERE x.user_id = p_user AND x.kind = 'resend'
                                                        AND x.created_at > now() - interval '24 hours') >= 5 THEN

@@ -13,6 +13,7 @@ import type { DbPool } from '../db.js';
 import { registerAdminActivationRoutes } from './activation-routes.js';
 import { registerAdminAiRoutes } from './ai-routes.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
+import { registerAdminBillingRoutes } from './billing-routes.js';
 import type { AdminConfig } from './config.js';
 import { registerAdminDemoRoutes } from './demo-routes.js';
 import { onboardingFromPepper } from './onboarding-credential.js';
@@ -125,6 +126,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     registerAdminReadRoutes(scope, { pool: deps.db, config });
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
     registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
+    registerAdminBillingRoutes(scope, { pool: deps.db, config });
     registerAdminAiRoutes(scope, { pool: deps.db, config });
     registerAdminOnboardingRoutes(scope, {
       pool: deps.db,

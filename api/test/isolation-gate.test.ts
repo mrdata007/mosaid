@@ -129,6 +129,12 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'ai_connectors', op: 'ai_connectors.settings', expect: 'own_200', payload: () => ({}) },
   // 1310: Mosaid IA drafts (transfer / partner / filing proposals); the foreign-id creates are in CROSS_TENANT_WRITES.
   { family: 'ai_drafts', op: 'ai_drafts.list', expect: 'own_200', payload: () => ({}) },
+  // 1400-1407: Calculateur de devis (own-company reads; a foreign calculation answers not_found, api/test/calc.test.ts)
+  { family: 'calc', op: 'calc.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'calc_templates', op: 'calc_templates.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'calc_libraries', op: 'calc_libraries.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'calc_rates', op: 'calc_rates.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'calc_settings', op: 'calc_settings.get', expect: 'own_200', payload: () => ({}) },
   { family: 'ai_proposals', op: 'ai_proposals.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   { family: 'ai_tool_calls', op: 'ai_tool_calls.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
   { family: 'amendments', op: 'amendments.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },

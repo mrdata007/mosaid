@@ -10,6 +10,14 @@
     "inbox_classes": "Pièces classées",
     "chantiers": "Chantiers"
   },
+  "activityTypes": {
+    "todo": "À faire",
+    "call": "Appeler",
+    "meeting": "Réunion",
+    "email": "Email",
+    "reminder": "Rappel",
+    "upload": "Télécharger un document"
+  },
   "app": {
     "name": "Mosaid"
   },

@@ -60,6 +60,13 @@ ALLOWLIST.add('terms_documents');
 // W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
 // reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
 ALLOWLIST.add('tender_legal_bands');
+// 1407 Calculateur de devis « Repère Mosaid »: anonymised aggregates only (no company by design: key, unit, period,
+// median / p25 / p75, n_companies >= 5); RLS on, no policy, no app_user privilege (read through app.calc_market_refs).
+ALLOWLIST.add('calc_market_refs');
+// 1408 « Base de prix Mosaid »: shipped seed rows and the provider switches (no company by design); RLS on, no policy, no
+// app_user privilege (read through app.calc_price_base, calc.price).
+ALLOWLIST.add('calc_price_base_rows');
+ALLOWLIST.add('calc_price_base_switches');
 
 let t: TestDb;
 

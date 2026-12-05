@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "key": "services",
+ "version": 1,
+ "name": { "fr": "Services", "ar": "الخدمات" },
+ "description": { "fr": "Jours × personnes × taux par profil, frais de déplacement, charges, frais généraux.", "ar": "الأيام × الأشخاص × السعر حسب المهنة، مصاريف التنقل، التكاليف، المصاريف العامة." },
+ "picture": "services",
+ "industries": ["services"],
+ "variables": [
+  { "key": "jours", "label": { "fr": "Combien de jours ?", "ar": "كم يوما؟" }, "unit": "j", "default": null, "min": "0" },
+  { "key": "personnes", "label": { "fr": "Combien de personnes ?", "ar": "كم شخصا؟" }, "unit": "pers.", "default": "1", "min": "0" }
+ ],
+ "rates": [
+  { "key": "intervenant_j", "kind": "labour", "label": { "fr": "Intervenant (jour)", "ar": "متدخل (يوم)" }, "unit": "j" },
+  { "key": "hebergement_nuit", "kind": "other", "label": { "fr": "Hébergement", "ar": "الإقامة" }, "unit": "nuit" }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "prestation",
+   "title": { "fr": "Prestation", "ar": "الخدمة" },
+   "mode": "lines",
+   "customerMode": "one_line",
+   "customerUnit": "j",
+   "customerQtyFrom": "jours",
+   "lines": [
+    { "key": "intervenants", "kind": "labour", "label": { "fr": "Intervenants", "ar": "المتدخلون" }, "unit": "j", "formula": "jours * personnes", "rate": "intervenant_j" },
+    { "key": "charges", "kind": "percent", "costCategory": "labour", "label": { "fr": "Charges sociales (%)", "ar": "التكاليف الاجتماعية (%)" }, "percentBase": { "scope": "section", "categories": ["labour"] } }
+   ]
+  },
+  {
+   "key": "frais",
+   "title": { "fr": "Frais", "ar": "المصاريف" },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    { "key": "deplacement", "kind": "transport", "label": { "fr": "Déplacement", "ar": "التنقل" }, "unit": "forfait", "qty": "0" },
+    { "key": "hebergement", "kind": "other", "label": { "fr": "Hébergement", "ar": "الإقامة" }, "unit": "nuit", "qty": "0", "rate": "hebergement_nuit" },
+    { "key": "divers", "kind": "other", "label": { "fr": "Assurances et frais divers", "ar": "التأمينات ومصاريف متنوعة" }, "unit": "forfait", "qty": "0" },
+    { "key": "frais_generaux", "kind": "percent", "costCategory": "overhead", "label": { "fr": "Frais généraux (%)", "ar": "المصاريف العامة (%)" }, "percentBase": { "scope": "before", "categories": [] } }
+   ]
+  }
+ ],
+ "keyUnit": { "unit": "j", "from": "jours" }
+}

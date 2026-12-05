@@ -1,0 +1,120 @@
+{
+ "key": "steel_plates",
+ "name": {
+  "fr": "Tôles acier",
+  "ar": "الصفائح الفولاذية"
+ },
+ "columns": [
+  {
+   "key": "kg_m2",
+   "label_fr": "Masse",
+   "label_ar": "الكتلة",
+   "unit": "kg/m²"
+  },
+  {
+   "key": "epaisseur_mm",
+   "label_fr": "Épaisseur",
+   "label_ar": "السماكة",
+   "unit": "mm"
+  }
+ ],
+ "source": "Masse surfacique = épaisseur (mm) x 7,85 kg/m2 (masse volumique de l'acier 7850 kg/m3, EN 1991-1-1 tableau A.4). Calculé par Mosaid; recalculé par db/test/calc-libraries.test.ts.",
+ "rows": [
+  {
+   "code": "T2",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "15.70",
+    "epaisseur_mm": "2"
+   }
+  },
+  {
+   "code": "T3",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "23.55",
+    "epaisseur_mm": "3"
+   }
+  },
+  {
+   "code": "T4",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "31.40",
+    "epaisseur_mm": "4"
+   }
+  },
+  {
+   "code": "T5",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "39.25",
+    "epaisseur_mm": "5"
+   }
+  },
+  {
+   "code": "T6",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "47.10",
+    "epaisseur_mm": "6"
+   }
+  },
+  {
+   "code": "T8",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "62.80",
+    "epaisseur_mm": "8"
+   }
+  },
+  {
+   "code": "T10",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "78.50",
+    "epaisseur_mm": "10"
+   }
+  },
+  {
+   "code": "T12",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "94.20",
+    "epaisseur_mm": "12"
+   }
+  },
+  {
+   "code": "T15",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "117.75",
+    "epaisseur_mm": "15"
+   }
+  },
+  {
+   "code": "T20",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "157.00",
+    "epaisseur_mm": "20"
+   }
+  },
+  {
+   "code": "T25",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "196.25",
+    "epaisseur_mm": "25"
+   }
+  },
+  {
+   "code": "T30",
+   "family": "TOLE",
+   "values": {
+    "kg_m2": "235.50",
+    "epaisseur_mm": "30"
+   }
+  }
+ ]
+}

@@ -2,6 +2,7 @@
 // Rules (api/test/registry-meta.test.ts): `sql` is a string literal with $n parameters, no
 // template substitution, no semicolon, one statement starting with SELECT / WITH; a write is
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
+import { CALC_ENTRIES } from './calc.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
 import { AI_ENTRIES, AI_INTERNAL_ENTRIES } from './ai.js';
@@ -69,6 +70,7 @@ import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 import { ONBOARDING_ENTRIES } from './onboarding.js';
 import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
 import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
+import { COMPANY_INDUSTRY_ENTRIES } from './company-industry.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_ENTRIES } from './finance.js';
 // W5-2 Cash forecast (1190-1192)
@@ -150,6 +152,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...ONBOARDING_ENTRIES,
   ...ONBOARDING_WELCOME_ENTRIES,
   ...COMPANY_ONBOARDING_ENTRIES,
+  ...COMPANY_INDUSTRY_ENTRIES,
   // Finance agent V1
   ...FINANCE_ENTRIES,
   // W5-2 Cash forecast (1190-1192)
@@ -162,6 +165,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...COLLECTION_ENTRIES,
   // 1310: Mosaid IA drafts
   ...AI_DRAFTS_ENTRIES,
+  // 1400-1407: Calculateur de devis
+  ...CALC_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

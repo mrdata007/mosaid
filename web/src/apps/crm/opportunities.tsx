@@ -23,6 +23,7 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import type { SearchDef } from '../../views/search/model';
 import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
+import { activityTypeLabel } from '../../views/chatter/activity-type-label';
 import { withCrmEvent } from './events';
 import { fieldErrorText, FieldRefusal, fieldRefusalText, fieldsOfRefusal, RefusedValues } from './field-errors';
 import { stageLabel, BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
@@ -87,7 +88,7 @@ const COL = {
     width: 100,
     optional: 'hide',
   },
-  nextActivity: { id: 'nextActivity', labelKey: ck('columns.nextActivity'), widget: 'text', value: (r: OppRow) => (r.nextActivity ? r.nextActivity.summary || r.nextActivity.typeName : null), width: 200 },
+  nextActivity: { id: 'nextActivity', labelKey: ck('columns.nextActivity'), widget: 'text', value: (r: OppRow) => (r.nextActivity ? r.nextActivity.summary || activityTypeLabel(r.nextActivity.typeName) : null), width: 200 },
   nextDate: { id: 'nextDate', labelKey: ck('columns.nextDate'), widget: 'date', value: (r: OppRow) => r.nextActivity?.dueDate ?? null, width: 120, danger: (r: OppRow) => r.activityState === 'overdue' },
 } satisfies Record<string, ColumnDef<OppRow>>;
 

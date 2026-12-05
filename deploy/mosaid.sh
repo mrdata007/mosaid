@@ -8,11 +8,17 @@
 #   deploy/mosaid.sh ps|logs [service]
 #   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh)
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
+#   deploy/mosaid.sh n8n-backup   encrypted copy of n8n's data volume only (also part of `backup`; n8n is paused a few seconds)
+#   deploy/mosaid.sh n8n-check-walls   from inside n8n: what it must NOT reach (real ports, the host, metadata) and the internet control
+#   deploy/mosaid.sh n8n-firewall apply|check|remove   host rules for n8n's network (deploy/scripts/n8n-firewall.sh; root)
+#   deploy/mosaid.sh n8n-restore <latest|n8n-<stamp>.tar.age> --yes   put a copy back into n8n's volume (n8n must be stopped);
+#                              needs AGE_IDENTITY_FILE (Ali's private backup key file). docs/deploy/n8n.md
 #   deploy/mosaid.sh check-backup  dead-man check: alert when the last good backup is too old
 #   deploy/mosaid.sh issue-register publish|heartbeat|target|progress|seal|resume  off-site numbered series
 #   deploy/mosaid.sh check-issue-register  independently check publisher timer and last verified transfer
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
+#   deploy/mosaid.sh purge-oauth [--days N]  daily purge of dead AI connector rows (requests, codes, tokens, unused clients; 0098)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh notice-reader [--status|--dry-run]  the shared notice reader of the tender agent (0696; needs
 #                                 DATABASE_NOTICE_READER_URL + NOTICE_READER_ANTHROPIC_KEY); runs in its OWN compose
@@ -191,6 +197,101 @@ rollback() {
   fi
 }
 
+# ---- n8n (docs/deploy/n8n.md) -------------------------------------------------------------------------------
+# The ops container sees n8n's data folder read-only. SQLite in WAL mode copied while n8n writes can be torn, so
+# n8n is PAUSED (frozen, not stopped: its connections stay) for the few seconds of the encrypted copy, and ALWAYS
+# resumed, even if this script is interrupted. The upload happens after, with n8n running.
+N8N_COMPOSE=("${COMPOSE[@]}" --profile n8n)
+n8n_alert() { "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/alert.sh "$1" >/dev/null 2>&1 || true; }
+# running | paused | exited | ... | "" (no container)
+n8n_state() {
+  local cid
+  cid="$("${N8N_COMPOSE[@]}" ps -q n8n 2>/dev/null | head -n 1)"
+  [[ -n "$cid" ]] && docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || true
+}
+# A container that is up, frozen or not (a frozen one is NOT stopped: it must not be restored over).
+n8n_running() { [[ "$(n8n_state)" == running || "$(n8n_state)" == paused ]]; }
+n8n_snapshot() {
+  local image rc=0
+  image="$("${N8N_COMPOSE[@]}" config --images 2>/dev/null | grep -m1 '^n8nio/n8n:' || true)"
+  # A run killed while n8n was frozen (SIGKILL, OOM, a systemd timeout) cannot run its own trap: resume it first.
+  if [[ "$(n8n_state)" == paused ]]; then
+    if "${N8N_COMPOSE[@]}" unpause n8n >/dev/null 2>&1; then
+      echo "n8n backup: n8n was found PAUSED (an earlier backup was killed): resumed" >&2
+      n8n_alert "Mosaid: n8n was found paused on $MOSAID_HOSTNAME (an earlier backup was killed); it was resumed"
+    else
+      n8n_alert "Mosaid: n8n is PAUSED on $MOSAID_HOSTNAME and could not be resumed (docker compose unpause n8n)"
+      return 1
+    fi
+  fi
+  if [[ "$(n8n_state)" == running ]]; then
+    (
+      trap '"${N8N_COMPOSE[@]}" unpause n8n >/dev/null 2>&1 || "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/alert.sh "Mosaid: n8n could not be resumed after its backup on $MOSAID_HOSTNAME (docker compose unpause n8n)" || true' EXIT
+      trap 'exit 1' TERM INT HUP
+      "${N8N_COMPOSE[@]}" pause n8n >/dev/null || { echo "n8n backup: could not pause n8n, no copy made" >&2; exit 1; }
+      # 5 minutes at most while n8n is frozen (the copy itself takes seconds); a hang unfreezes it through the trap.
+      timeout -k 10 300 "${COMPOSE[@]}" run --rm -T --no-deps -e "N8N_IMAGE=$image" ops /srv/deploy/n8n-backup.sh snapshot
+    ) || rc=$?
+  else
+    "${COMPOSE[@]}" run --rm -T --no-deps -e "N8N_IMAGE=$image" ops /srv/deploy/n8n-backup.sh snapshot || rc=$?
+  fi
+  return $rc
+}
+n8n_backup() {
+  n8n_snapshot || return $?
+  "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/n8n-backup.sh ship
+}
+# `backup` = n8n's copy (its failure alerts and fails the job, but never skips the database backup) + the database / Drive backup.
+backup_all() {
+  local rc=0
+  n8n_backup || { echo "n8n backup FAILED (the database and Drive backup still runs)" >&2; rc=1; }
+  "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh || rc=$?
+  return $rc
+}
+# What n8n can and cannot reach, tried from INSIDE its container (docs/deploy/n8n.md): the real ports of the services it
+# must not see, the host (its network gateway) on SSH / Postgres / the web ports, the metadata address; and, as a control,
+# the internet on 443. Every "must not" line has to say UNREACHABLE; the control has to say REACHABLE.
+n8n_check_walls() {
+  n8n_running || { echo "n8n is not running" >&2; return 1; }
+  "${N8N_COMPOSE[@]}" exec -T n8n node -e '
+    const net = require("node:net"), fs = require("node:fs");
+    const gwHex = (fs.readFileSync("/proc/net/route", "utf8").split("\n").map((l) => l.split("\t")).find((c) => c[1] === "00000000") || [])[2];
+    const gw = gwHex ? gwHex.match(/../g).reverse().map((h) => parseInt(h, 16)).join(".") : null;
+    const tryc = (host, port) => new Promise((ok) => {
+      const s = net.connect({ host, port, timeout: 3000 });
+      s.on("connect", () => { s.destroy(); ok(true); }).on("error", () => ok(false)).on("timeout", () => { s.destroy(); ok(false); });
+    });
+    const must_not = [["db", 5432], ["api", 8080], ["admin-api", 8081], ["admin-api-edge", 8081], ["web", 5432], ["ops", 22], ["procurement-intelligence", 8000]];
+    if (gw) for (const p of [22, 25, 5432, 8080, 8081, 80, 443]) must_not.push([gw, p]);
+    must_not.push(["169.254.169.254", 80], ["10.0.0.1", 80], ["192.168.0.1", 80]);
+    (async () => {
+      let bad = 0;
+      if (!gw) { console.log("FAIL could not read the default gateway"); bad++; }
+      for (const [h, p] of must_not) {
+        const up = await tryc(h, p);
+        console.log((up ? "FAIL " : "ok   ") + h + ":" + p + (up ? " REACHABLE" : " UNREACHABLE"));
+        if (up) bad++;
+      }
+      const ctl = await tryc("one.one.one.one", 443);
+      console.log((ctl ? "ok   " : "FAIL ") + "control: the internet, one.one.one.one:443 " + (ctl ? "REACHABLE" : "UNREACHABLE (egress broken)"));
+      if (!ctl) bad++;
+      process.exit(bad ? 1 : 0);
+    })();'
+}
+n8n_restore() {
+  local which="${1:-}" confirm="${2:-}" ident
+  [[ -n "$which" && "$confirm" == --yes ]] || { echo "usage: mosaid.sh n8n-restore <latest|n8n-<stamp>.tar.age> --yes  (n8n stopped; AGE_IDENTITY_FILE = the private backup key)" >&2; return 2; }
+  [[ -n "${AGE_IDENTITY_FILE:-}" && -r "$AGE_IDENTITY_FILE" ]] || { echo "set AGE_IDENTITY_FILE to Ali's private backup key file" >&2; return 2; }
+  if n8n_running; then echo "refused: n8n is running. Stop it first: docker compose -p $PROJECT --env-file $MOSAID_ENV_FILE -f $HERE/docker-compose.prod.yml --profile n8n stop n8n" >&2; return 1; fi
+  echo "n8n-restore: 1/2 safety copy of what is in the volume now"
+  n8n_snapshot || { echo "ERROR: the safety copy failed, nothing was restored" >&2; return 1; }
+  ident="$(cat "$AGE_IDENTITY_FILE")"
+  echo "n8n-restore: 2/2 restoring $which (the volume is emptied first)"
+  AGE_IDENTITY="$ident" "${COMPOSE[@]}" run --rm -T --no-deps -e AGE_IDENTITY -e N8N_RESTORE_WIPE=1 \
+    -v "${PROJECT}_n8n_data:/restore" ops /srv/deploy/n8n-backup.sh restore "$which" /restore
+  echo "n8n-restore: now start n8n on the image named in the .info next to the copy (docs/deploy/n8n.md, Restore)"
+}
+
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
@@ -207,7 +308,11 @@ case "$cmd" in
   logs) "${COMPOSE[@]}" logs --tail=200 "$@" ;;
   config) "${COMPOSE[@]}" config "$@" ;;
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
-  backup) with_beat backup "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
+  backup) with_beat backup backup_all ;;
+  n8n-backup) n8n_backup ;;
+  n8n-firewall) "$HERE/scripts/n8n-firewall.sh" "$@" ;;
+  n8n-check-walls) n8n_check_walls ;;
+  n8n-restore) n8n_restore "$@" ;;
   check-backup) with_beat backup_check "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
   issue-register)
     register_tty=(-T)
@@ -224,6 +329,9 @@ case "$cmd" in
     ;;
   purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
   purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;
+  # No with_beat here: the heartbeat table only knows the jobs of its CHECK list (0761). A failure exits non-zero and the
+  # unit's OnFailure=mosaid-alert@ sends the phone alert, as for the backup.
+  purge-oauth) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-oauth.ts "$@" ;;
   import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
   # its own service: the reader's container never sees the env file's other secrets (Fable review B-2)
   notice-reader) with_beat notice_reader "${COMPOSE[@]}" --profile notice-reader run --rm -T notice-reader "$@" ;;

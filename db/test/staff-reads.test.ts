@@ -85,7 +85,7 @@ describe('wall: grants, definer, _require first', () => {
              pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer
         FROM pg_proc p
        WHERE p.oid IN ('staff.record_heartbeat(text,boolean,text)'::regprocedure, 'staff._mask_phone(text)'::regprocedure,
-                       'staff._company_status(app.plan_state,date)'::regprocedure, 'staff._company_people(uuid)'::regprocedure,
+                       'staff._company_status(app.plan_state,date,date)'::regprocedure, 'staff._company_people(uuid)'::regprocedure,
                        'staff._job_period(text)'::regprocedure, 'auth.report_server_flags(boolean,boolean,boolean,text)'::regprocedure)
        ORDER BY 1`);
     expect(rows).toHaveLength(6);
@@ -193,7 +193,7 @@ describe('T19: status mapping follows app._plan_access', () => {
     );
     expect(rows).toHaveLength(7);
     const truth = await t.db.query<{ id: string; a: string }>(
-      `SELECT id::text AS id, app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now())) AS a FROM public.companies WHERE name LIKE 'T19 %'`,
+      `SELECT id::text AS id, app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now()), grace_until) AS a FROM public.companies WHERE name LIKE 'T19 %'`,
     );
     for (const r of rows) {
       const label = r.name.slice(4);
@@ -233,6 +233,7 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     adminId = co.userIds.admin;
     await t.db.query(`INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, '+212612345612'), ($2, '+212698765434')`, [ownerId, adminId]);
     await t.db.query(`INSERT INTO public.company_sectors (company_id, sector) VALUES ($1, 'btp'), ($1, 'negoce')`, [co.companyId]);
+    await t.db.query(`INSERT INTO public.company_industries (company_id, industry, is_primary, detail) VALUES ($1, 'menuiserie', true, NULL), ($1, 'autre', false, 'Texte libre privé')`, [co.companyId]);
     await t.db.query(`SELECT app.admin_set_plan($1, 'trial', 45, 'prolongé pour essai')`, [co.companyId]);
     await t.db.query(`INSERT INTO public.ai_budgets (company_id, monthly_limit_micro_usd) VALUES ($1, 25000000)`, [co.companyId]);
   });
@@ -245,12 +246,15 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     ]);
     expect(JSON.stringify(r)).not.toContain('612345612');
     expect(r.sectors).toEqual(['btp', 'negoce']);
+    // 1370: the owner's industry codes next to the sectors, read only, never the free text
+    expect(r.industries).toEqual([{ industry: 'menuiserie', primary: true }, { industry: 'autre', primary: false }]);
+    expect(JSON.stringify(r)).not.toContain('Texte libre');
     expect(r.aiBudget).toEqual({ limitMicroUsd: 25000000, monthSpentMicroUsd: 0 });
     expect((r.planEvents as { toState: string; note: string }[])[0]).toMatchObject({ toState: 'trial', note: 'prolongé pour essai' });
     expect(Object.keys(r).sort()).toEqual(
-      ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs', 'id',
-        'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'people', 'planEvents', 'planState', 'planTier', 'quotaBytes', 'sectors',
-        'status', 'trialEndsOn', 'usedAiDocs'].sort(),
+      ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'billing', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs',
+        'graceUntil', 'id', 'industries', 'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'paidUntil', 'people', 'planEvents', 'planState',
+        'planTier', 'quotaBytes', 'sectors', 'status', 'trialEndsOn', 'usedAiDocs'].sort(),
     );
   });
 

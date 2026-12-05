@@ -19,7 +19,9 @@
     "rib": "RIB de Mosaid",
     "missing": "Contactez Mosaid pour obtenir le RIB de paiement.",
     "proof": "Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.",
-    "send": "Envoyer la preuve de paiement"
+    "send": "Envoyer la preuve de paiement",
+    "amountLine": "Montant à virer : {{ttc}} TTC ({{ht}} HT)",
+    "referenceLine": "Référence à écrire sur le virement : {{ref}}"
   },
   "readOnly": {
     "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
@@ -28,6 +30,21 @@
   "blocked": {
     "title": "Votre essai est terminé. Vos données sont conservées.",
     "other": "Adressez-vous au propriétaire."
+  },
+  "renewal": {
+    "today": "Votre abonnement Mosaid se termine aujourd'hui ({{date}}). Réglez la période suivante par virement pour garder l'accès complet.",
+    "days_one": "Votre abonnement Mosaid se termine dans {{count}} jour ({{date}}). Réglez la période suivante par virement.",
+    "days_other": "Votre abonnement Mosaid se termine dans {{count}} jours ({{date}}). Réglez la période suivante par virement."
+  },
+  "overdue": {
+    "text": "Votre abonnement Mosaid est échu depuis le {{paidUntil}}. Réglez par virement avant le {{graceUntil}} pour garder l'accès complet : ensuite, votre compte passe en lecture seule."
+  },
+  "readOnlyPaid": {
+    "owner": "Abonnement échu. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter. Réglez votre abonnement par virement pour tout retrouver.",
+    "other": "Compte en lecture seule. Parlez-en au propriétaire."
+  },
+  "blockedPaid": {
+    "title": "Votre abonnement est échu. Vos données sont conservées."
   },
   "links": {
     "offers": "Voir les offres",

@@ -1,0 +1,39 @@
+{
+ "key": "concrete_mix",
+ "name": {
+  "fr": "Dosages de béton (par m³)",
+  "ar": "جرعات الخرسانة (للمتر المكعب)"
+ },
+ "columns": [
+  {
+   "key": "ciment_kg",
+   "label_fr": "Ciment",
+   "label_ar": "الإسمنت",
+   "unit": "kg/m³"
+  },
+  {
+   "key": "granulats_t",
+   "label_fr": "Mélange à béton (granulats)",
+   "label_ar": "خليط الخرسانة (حصى ورمل)",
+   "unit": "t/m³"
+  },
+  {
+   "key": "eau_m3",
+   "label_fr": "Eau",
+   "label_ar": "الماء",
+   "unit": "m³/m³"
+  }
+ ],
+ "source": "CEMEX France, fiche technique « Mélange à béton » (https://www.cemex.fr/fiches-techniques/melange-beton, consultée le 2026-12-05) : « Pour la confection d'1m3 de béton avec notre mélange à béton, mélangez : 2 tonnes de mélange à béton, 350 kg de ciment, 170 l d'eau ».",
+ "rows": [
+  {
+   "code": "B350",
+   "family": "BETON",
+   "values": {
+    "ciment_kg": "350",
+    "granulats_t": "2",
+    "eau_m3": "0.17"
+   }
+  }
+ ]
+}

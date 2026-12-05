@@ -324,7 +324,7 @@ describe('a write touches only what it should', () => {
       const rowB = await companyRow(C.companyId);
       const otherB = await companyRow(other.companyId);
       const alsoB = await t.db.query('SELECT count(*)::int AS n FROM public.company_plan_events WHERE company_id = $1', [other.companyId]);
-      await w(op, expl, randomUUID(), C.companyId, args[op]);
+      await w(op, op === 'plan' ? adm : expl, randomUUID(), C.companyId, args[op]); // 1392: trial -> active needs the admin
       const after = await counts();
       const extra = changedTables(before, after).filter((x) => !allowed[op].includes(x));
       expect(extra, `${op}: tables moved`).toEqual([]);

@@ -409,7 +409,7 @@ export const READ_OPS = new Set([
   'bank_statements.list', 'bank_statements.lines', 'bank_statements.proposals',
   'bank_statements.accounts', 'bank_statements.matches',
   // Onboarding
-  'onboarding.status', 'company.onboarding_get',
+  'onboarding.status', 'company.onboarding_get', 'company.industry_get',
   // 0329: the saved Art. 193 flag of a money write
   'payments.write_warning',
   // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)
@@ -430,5 +430,25 @@ export const READ_OPS = new Set([
   // 1310: Mosaid IA drafts (STABLE reads)
   'ai_drafts.list',
   'ai_drafts.get',
+  // 1400-1407 Calculateur de devis (calc.quote_preview: a dry run rolled back inside the function; on a read-only
+  // transaction it answers the line maths without the writer)
+  'calc.home',
+  'calc.list',
+  'calc.get',
+  'calc.for_quote',
+  'calc.refresh_costs',
+  'calc.quote_preview',
+  'calc.items',
+  'calc.purchase_prices',
+  'calc.unvalued_items',
+  'calc.own_hints',
+  'calc.price_base',
+  'calc.attachments',
+  'calc_templates.list',
+  'calc_libraries.list',
+  'calc_libraries.rows',
+  'calc_rates.list',
+  'calc_rates.amounts',
+  'calc_settings.get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -371,3 +371,60 @@ describe('company onboarding metadata (0532)', () => {
     expect(await data(get, owner)).toEqual({ ...saved, logoFileId: null });
   });
 });
+
+describe('company industry (1370)', () => {
+  const get = 'company.industry_get';
+  const set = 'company.set_industry';
+  const empty = { industries: [], primary: null, detail: null, suggested: null };
+
+  it('lets any member read, only company.edit write, with company, plan and validation gates, and never touches sectors', async () => {
+    const owner = tok(A, 'owner');
+    const sectorsBefore = await sql<{ sector: string }>('SELECT sector FROM public.company_sectors WHERE company_id = $1 ORDER BY sector', [A.co.companyId]);
+    expect(await data(get, owner)).toEqual(empty);
+    expect(await data(set, owner, { industries: ['menuiserie', 'peinture', 'autre'], primary: 'peinture', detail: ' Marbrerie ' })).toEqual({ ok: true });
+    const saved = { industries: ['peinture', 'autre', 'menuiserie'], primary: 'peinture', detail: 'Marbrerie', suggested: null };
+    expect(await data(get, owner)).toEqual(saved);
+    expect(await data(get, tok(A, 'ventes'))).toEqual(saved);
+    expect(await data(get, tok(B, 'owner'))).toEqual(empty);
+    expect(code(await op(get, 'no-session'))).toEqual([401, 'no_session']);
+    expect(code(await op(set, tok(A, 'ventes'), { industries: ['services'] }))).toEqual([403, 'forbidden_role']);
+    const shopToken = 'industry-shop';
+    contexts.set(shopToken, { ...contexts.get(owner)!, ctx: { ...contexts.get(owner)!.ctx, isShop: true } });
+    expect(code(await op(set, shopToken, { industries: ['services'] }))).toEqual([403, 'forbidden_role']);
+    for (const input of [
+      {}, { industries: ['forge'] }, { industries: ['menuiserie', 'peinture'] }, { industries: ['menuiserie'], detail: 'x' },
+      { industries: ['services'], companyId: B.co.companyId }, { industries: ['services'], sector: 'btp' },
+    ]) {
+      expect(await op(set, owner, input), JSON.stringify(input)).toMatchObject({ status: 400 });
+    }
+    expect(await data(get, owner)).toEqual(saved);
+    expect(await sql<{ sector: string }>('SELECT sector FROM public.company_sectors WHERE company_id = $1 ORDER BY sector', [A.co.companyId])).toEqual(sectorsBefore);
+
+    try {
+      await readOnly(A);
+      expect(await data(get, owner)).toEqual(saved);
+      expect(code(await op(set, owner, { industries: ['services'] }))).toEqual([403, 'account_read_only']);
+      await blocked(A);
+      expect(code(await op(get, owner))).toEqual([403, 'account_blocked']);
+      expect(code(await op(set, owner, { industries: ['services'] }))).toEqual([403, 'account_blocked']);
+    } finally {
+      await active(A);
+    }
+    expect(await data(set, owner, { industries: [] })).toEqual({ ok: true });
+    expect(await data(get, owner)).toEqual(empty);
+  });
+
+  it('shows the Premiers pas industry step first, skippable, and done once chosen', async () => {
+    const owner = tok(B, 'owner');
+    type Status = { steps: { key: string; state: string }[]; done: number; total: number };
+    const first = await data<Status>('onboarding.status', owner);
+    expect(first.steps[0]).toEqual(expect.objectContaining({ key: 'industry', state: 'open' }));
+    await data('onboarding.set_later', owner, { key: 'industry', later: true });
+    expect((await data<Status>('onboarding.status', owner)).steps[0]!.state).toBe('later');
+    await data(set, owner, { industries: ['transport_logistique'] });
+    const done = await data<Status>('onboarding.status', owner);
+    expect(done.steps[0]!.state).toBe('done');
+    expect(done.done).toBe(first.done + 1);
+    expect(code(await op('onboarding.set_later', tok(B, 'ventes'), { key: 'industry', later: true }))[0]).toBe(403);
+  });
+});

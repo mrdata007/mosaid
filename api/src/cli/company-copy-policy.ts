@@ -6,7 +6,7 @@ app.cgi_arf_changes app.cgi_arf_history app.ledger_cash_count_explanations app.v
 stock_destruction_evidence
 activity_types ai_proposals attachement_lines attachements attendance_days attendance_sheets
 bank_accounts bank_balance_entries bank_deposit_lines bank_deposits bank_matches bank_statement_lines bank_statements
-batches cash_movements cash_recurring_items cash_registers chantiers company_drive_retention company_legal_details company_onboarding_metadata
+batches cash_movements cash_recurring_items cash_registers chantiers company_drive_retention company_industries company_legal_details company_onboarding_metadata
 company_qualifications company_roles company_sectors company_storage contract_amendments contract_price_lines
 contract_receptions contract_term_sets contracts cost_basis_switch_lines cost_basis_switch_project_adjustments cost_basis_switches crm_lost_reasons crm_stages crm_tags customer_item_prices customers
 decompte_adjustments decompte_lines decomptes delivery_note_lines delivery_notes delivery_return_lines delivery_returns
@@ -68,6 +68,13 @@ export const skippedTables = {
     'ai_tool_calls',
     'ai_usage',
   ],
+  // 1391 (paid subscriptions): what a company owes and paid RISMA (plan choice, payments, their invoices) belongs to the live
+  // company only; a test copy never inherits a payment or an invoice (its paid_until / grace_until are nulled in
+  // company-copy-data.ts, so a copy is never read-only because of a subscription).
+  'Subscription billing of RISMA to the live company': [
+    'app.company_subscriptions',
+    'app.subscription_payments',
+  ],
   'Raw import staging, queues and commercial leads': [
     'import_jobs',
     'import_job_rows',
@@ -101,6 +108,21 @@ export const skippedTables = {
     'ai_drafts',
     // 1300: AI-proposed customer payments waiting for a person belong to the live company; a test copy starts with none
     'customer_payment_proposals',
+    // 1401 Calculateur de devis: the company's calculations, rate card, own templates / library rows and settings start
+    // empty in a test copy (a calculation links quotes, customers and items of the live company)
+    'calc_estimates',
+    'calc_variables',
+    'calc_groups',
+    'calc_sections',
+    'calc_lines',
+    'calc_quote_links',
+    'calc_quote_line_map',
+    'calc_attachments',
+    'calc_rates',
+    'calc_settings',
+    'calc_templates',
+    'calc_libraries',
+    'calc_library_rows',
   ],
   // Physical leaf numbers and reservations belong to the source company. A test company opens its own books.
   'Cheque and LCN register': [

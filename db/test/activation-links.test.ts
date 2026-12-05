@@ -840,6 +840,21 @@ describe('1380 Fable review fixes', () => {
     expect((await sql<{ v: boolean | null }>('SELECT requester_is_owner AS v FROM public.demo_requests WHERE id = $1', [refused.id]))[0]!.v).toBe(false);
   });
 
+  it('a re-send is refused (not_found) for a sleeping seat that never had a link (the owner of a sheet-made company), even with an address: a first link only comes from create_company_once', async () => {
+    const pr = await prospect();
+    const made = (await asStaff((q) =>
+      q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, 7, $7, $8) AS r', [
+        adm, randomUUID(), 'Fiche Sans Lien ' + seq, JSON.stringify({ name: 'K', phone: phone() }), JSON.stringify({ name: 'S', phone: phone() }), pwHash(), pr.id, REASON,
+      ]),
+    ))[0]!.r;
+    const m = { companyId: String(made.companyId), linkUser: String(made.ownerUserId) };
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE company_id = $1', [m.companyId])).toHaveLength(0);
+    expect(await codeOf(resend(adm, m, { email: 'quelquun@exemple.test' }))).toBe('not_found');
+    expect(await codeOf(resend(adm, m))).toBe('not_found');
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE company_id = $1', [m.companyId])).toHaveLength(0);
+    expect(await outbox(m.companyId)).toHaveLength(0);
+  });
+
   it('plan test: case C, the sleeping owner: owner recovery refuses him (never activated), also after the set-up person activated by link', async () => {
     const c = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
     const start = (contact: string) => asAuth((q) => q<{ channel: string }>('SELECT channel FROM auth.start_owner_recovery($1, $2, $3)', [contact, sha(hex(8)), sha(hex(8))]));

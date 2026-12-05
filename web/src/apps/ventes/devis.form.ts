@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { createElement, Fragment } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import {
   customersList,
@@ -16,6 +17,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
+import { QuoteCalcLink } from './calc-link';
 import { itemPickSource, useItemName } from '../items-pick';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
@@ -299,6 +301,11 @@ export function quoteSmartButtons(r: Quote): SmartButton[] {
   return r.orderId ? [{ id: 'order', labelKey: 'ventes:devisForm.smart.order', count: null, icon: 'sales', fit: true, to: recordPath(ORDER_PATH, r.orderId), needs: NEEDS.sales }] : [];
 }
 
+/** Late-payer warning (W5-3d) and the Calculateur links (1400) above the sheet. */
+function QuoteDraftNotices(props: { draft: QuoteDraft; rec: Quote | null }) {
+  return createElement(Fragment, null, createElement(QuoteLatePayerNotice, props), createElement(QuoteCalcLink, props));
+}
+
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
@@ -309,7 +316,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   // + VAT 2026: a draft still carrying 7 % / 14 % (refused when sent)
   // + W5-3d: late-payer warning banner on new and open quotes (warns, never blocks)
-  draftNotice: QuoteLatePayerNotice,
+  // + 1400: the Calculateur de devis entry points (calc.use): start a calculation, open the linked one, detach, copy
+  draftNotice: QuoteDraftNotices,
   notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
@@ -361,7 +369,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     }
   },
   saveErrorText: overLimitText,
-  saveErrorKeys: { price_required: 'views:form.linePriceRequired', vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' },
+  saveErrorKeys: { price_required: 'views:form.linePriceRequired', vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [

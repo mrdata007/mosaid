@@ -38,6 +38,15 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'resend_limit',
   'mail_unavailable',
   'owner_link_refused',
+  // 1391 (paid subscriptions)
+  'amount_mismatch',
+  'no_plan_choice',
+  'company_locked',
+  'duplicate_payment',
+  // 1392
+  'seller_identity_incomplete',
+  'test_company',
+  'no_payment_yet',
 ]);
 
 export class AdminFailure extends Error {
@@ -84,6 +93,8 @@ export interface AdminApi {
   write<T>(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<T>;
   /** An admin write whose answer is a file (the demo-requests CSV): the text; a refusal is still `{ code }`. */
   writeText(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<string>;
+  /** A POST whose answer is a file (a RISMA invoice, PDF): the bytes; a refusal is still `{ code }`. */
+  postBlob(path: string, body?: Record<string, unknown>): Promise<Blob>;
 }
 
 /** Paths whose no_session is an answer, not a lost session (the login form, the first session check). */
@@ -93,8 +104,11 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
   const doFetch = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const newId = opts.newId ?? (() => crypto.randomUUID());
 
-  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, asText = false): Promise<T> {
-    const headers: Record<string, string> = { 'X-Mosaid-Admin': '1', Accept: asText ? 'text/csv, application/json' : 'application/json' };
+  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, asText = false, asBlob = false): Promise<T> {
+    const headers: Record<string, string> = {
+      'X-Mosaid-Admin': '1',
+      Accept: asBlob ? 'application/pdf, application/json' : asText ? 'text/csv, application/json' : 'application/json',
+    };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let res: Response;
     try {
@@ -109,6 +123,7 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
       throw new AdminFailure(0, 'network');
     }
     hooks.onActivity?.();
+    if (asBlob && res.ok) return (await res.blob()) as T;
     let data: unknown = null;
     const text = await res.text().catch(() => '');
     if (asText && res.ok) return text as T;
@@ -145,6 +160,9 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
     writeText(path: string, body: Record<string, unknown>, o: WriteOptions) {
       return request<string>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) }, true);
     },
+    postBlob(path: string, body?: Record<string, unknown>) {
+      return request<Blob>('POST', path, body ?? {}, false, true);
+    },
   };
 }
 
@@ -171,6 +189,13 @@ export function adminErrorKey(e: unknown):
   | 'error.resend_limit'
   | 'error.mail_unavailable'
   | 'error.owner_link_refused'
+  | 'error.amount_mismatch'
+  | 'error.no_plan_choice'
+  | 'error.company_locked'
+  | 'error.duplicate_payment'
+  | 'error.seller_identity_incomplete'
+  | 'error.test_company'
+  | 'error.no_payment_yet'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -197,6 +222,14 @@ export function adminErrorKey(e: unknown):
     case 'resend_limit':
     case 'mail_unavailable':
     case 'owner_link_refused':
+    // 1391 (paid subscriptions)
+    case 'amount_mismatch':
+    case 'no_plan_choice':
+    case 'company_locked':
+    case 'duplicate_payment':
+    case 'seller_identity_incomplete':
+    case 'test_company':
+    case 'no_payment_yet':
       return `error.${e.code}`;
     default:
       return 'error.generic';

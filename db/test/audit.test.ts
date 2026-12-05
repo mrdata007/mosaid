@@ -167,6 +167,8 @@ export const AUDITED_TABLES = [
   // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
+  // 1370: the owner's chosen industry (every change)
+  'company_industries',
   'ai_doc_switches',
   // 0140: the company's monthly AI budget (set by us).
   'ai_budgets',
@@ -234,10 +236,22 @@ export const AUDITED_TABLES = [
   'collection_pauses',
   'collection_reminders',
   'collection_reminder_invoices',
+  // 1401 Calculateur de devis: the pricing fields and state of a calculation, the rate card, company library rows and
+  // templates (shipped rows are repository data), settings, quote links.
+  'calc_estimates',
+  'calc_rates',
+  'calc_library_rows',
+  'calc_templates',
+  'calc_settings',
+  'calc_quote_links',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  calc_sections: 'the working document of a calculation (1401): every write bumps the audited calc_estimates revision; amounts are recomputed from the lines',
+  calc_lines: 'the working document of a calculation (1401): every write bumps the audited calc_estimates revision; the frozen version is the reference',
+  calc_price_base_rows: 'shipped seed rows of the Base de prix Mosaid (1408/1409), no company, versioned in the repository; never written at run time',
+  calc_quote_line_map: 'derived (1403): rewritten from the calculation each time its quote is written; the quote and the calculation are audited',
   pin_free_totals: 'a running counter per person, family and day written only by the PIN gates (1320); the money ops it counts are audited',
   cost_basis_switch_lines: 'append-only immutable justification rows written once by the audited cost_basis_switches row (0728)',
   cost_basis_switch_project_adjustments: 'append-only immutable open-project adjustments written once by the audited cost_basis_switches row (0728)',

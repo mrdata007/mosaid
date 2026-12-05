@@ -343,6 +343,11 @@
     "copied": "Lien copié",
     "copyByHand": "Sélectionnez le lien pour le copier",
     "close": "Fermer",
+    "withShortCode": "Créer aussi un code à 12 chiffres à saisir",
+    "withShortCodeHelp": "Pour quelqu'un qui ne peut pas scanner le QR ni ouvrir le lien : il saisit le code sur l'écran de connexion. Le code s'affiche une seule fois, ici.",
+    "shortCodeIntro": "Ou donnez ce code à saisir sur l'écran de connexion de l'appareil :",
+    "shortCode": "Code à 12 chiffres",
+    "shortCodeOff": "Le code à saisir n'a pas été créé : l'installation d'appareil n'est pas activée pour la société. Utilisez le QR ou le lien.",
     "forbidden": "Vous ne pouvez pas ajouter d'appareil pour cette personne."
   },
   "pinDialog": {
@@ -542,7 +547,8 @@
     "marches": "Marchés publics",
     "documents": "Documents",
     "inbox": "Boîte de réception",
-    "administration": "Administration"
+    "administration": "Administration",
+    "calculateur": "Calculateur de devis"
   },
   "codes": {
     "sales_view": "Voir les ventes",
@@ -641,7 +647,10 @@
     "bank_view": "Lire les relevés bancaires",
     "bank_import": "Importer des relevés bancaires",
     "bank_reconcile": "Confirmer et annuler des rapprochements bancaires",
-    "portal_manage": "Gérer l'espace client (invitations et documents partagés)"
+    "portal_manage": "Gérer l'espace client (invitations et documents partagés)",
+    "calc_use": "Faire des calculs (quantités, sans prix)",
+    "calc_price": "Voir et mettre les coûts, marges et prix du Calculateur",
+    "calc_templates": "Modifier les formules et les modèles du Calculateur"
   },
   "voice": {
     "title": "Voix",

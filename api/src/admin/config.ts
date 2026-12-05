@@ -6,6 +6,7 @@ import { BlockList, isIP } from 'node:net';
 import { z } from '@erp/contract';
 import type { KeyObject } from 'node:crypto';
 import { parseSealPublicKey } from '../auth/activation-seal.js';
+import { loadRismaIdentity, type RismaIdentity } from './risma.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -51,6 +52,17 @@ const EnvSchema = z.object({
   ACTIVATION_OUTBOX_PRIVATE_KEY: z.string().optional(),
   // 'off' stops the reminder job (48 h and 24 h before expiry, the expired note); anything else = on when the key is set.
   ACTIVATION_JOB: z.string().optional(),
+  // 1391: RISMA's legal identity printed on the invoices it issues to its clients. All optional: what is empty prints
+  // no payment can be recorded while RC, ICE or IF is empty (never an invented number). See api/src/admin/risma.ts.
+  RISMA_RC: z.string().optional(),
+  RISMA_RC_CITY: z.string().optional(),
+  RISMA_ICE: z.string().optional(),
+  RISMA_IF: z.string().optional(),
+  RISMA_ADDRESS: z.string().optional(),
+  RISMA_CITY: z.string().optional(),
+  RISMA_CAPITAL: z.string().optional(),
+  RISMA_PATENTE: z.string().optional(),
+  RISMA_CNSS: z.string().optional(),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
   DATABASE_ADMIN_URL: z.string().optional(),
@@ -72,6 +84,8 @@ export interface AdminConfig {
   appUrl: string;
   /** ntfy topic URL for new-company alerts; absent = none. */
   alertNtfyUrl?: string;
+  /** RISMA's identity on its invoices (1391). Absent = the published defaults, identifiers not issued yet. */
+  risma?: RismaIdentity;
   /** e.g. 'https://admin.mosaid.ma' */
   adminOrigin: string;
   /** Host header value accepted (host[:port] of adminOrigin). */
@@ -181,6 +195,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     pinPepper: pin,
     appUrl: appUrl ? appUrl.origin : '',
     ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
+    risma: loadRismaIdentity(e),
     adminOrigin: origin.origin,
     adminDomain: origin.host,
     allowIps: allow,

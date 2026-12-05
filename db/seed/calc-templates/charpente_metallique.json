@@ -1,0 +1,336 @@
+{
+ "schema": 1,
+ "key": "charpente_metallique",
+ "version": 1,
+ "name": {
+  "fr": "Charpente métallique",
+  "ar": "الهياكل المعدنية"
+ },
+ "description": {
+  "fr": "Profilés (kg/m EN 10365) et tôles, boulonnerie, atelier en h/t, galvanisation, peinture, transport, montage.",
+  "ar": "المقاطع (كلغ/م حسب EN 10365) والصفائح، البراغي، الورشة بالساعة/طن، الجلفنة، الطلاء، النقل، التركيب."
+ },
+ "picture": "charpente",
+ "industries": [
+  "charpente_metallique"
+ ],
+ "variables": [],
+ "rates": [
+  {
+   "key": "acier_kg",
+   "kind": "material",
+   "label": {
+    "fr": "Acier (profilés, tôles)",
+    "ar": "الفولاذ (مقاطع وصفائح)"
+   },
+   "unit": "kg"
+  },
+  {
+   "key": "soudeur_h",
+   "kind": "labour",
+   "label": {
+    "fr": "Atelier (soudeur, monteur)",
+    "ar": "الورشة (لحام، مركّب)"
+   },
+   "unit": "h"
+  },
+  {
+   "key": "galva_kg",
+   "kind": "subcontract",
+   "label": {
+    "fr": "Galvanisation",
+    "ar": "الجلفنة"
+   },
+   "unit": "kg"
+  },
+  {
+   "key": "peinture_m2",
+   "kind": "subcontract",
+   "label": {
+    "fr": "Peinture",
+    "ar": "الطلاء"
+   },
+   "unit": "m²"
+  },
+  {
+   "key": "camion_voyage",
+   "kind": "transport",
+   "label": {
+    "fr": "Camion (voyage)",
+    "ar": "شاحنة (رحلة)"
+   },
+   "unit": "voyage"
+  },
+  {
+   "key": "monteur_h",
+   "kind": "labour",
+   "label": {
+    "fr": "Équipe de montage",
+    "ar": "فريق التركيب"
+   },
+   "unit": "h"
+  },
+  {
+   "key": "grue_j",
+   "kind": "machine",
+   "label": {
+    "fr": "Grue",
+    "ar": "الرافعة"
+   },
+   "unit": "j"
+  }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "acier",
+   "title": {
+    "fr": "Acier",
+    "ar": "الفولاذ"
+   },
+   "mode": "lines",
+   "customerMode": "detail",
+   "lines": [
+    {
+     "key": "profil",
+     "kind": "material",
+     "label": {
+      "fr": "Profilé",
+      "ar": "مقطع"
+     },
+     "unit": "kg",
+     "formula": "longueur * ref.kg_m * nombre",
+     "inputs": [
+      {
+       "key": "longueur",
+       "label": {
+        "fr": "Longueur d'une barre",
+        "ar": "طول القضيب"
+       },
+       "unit": "m",
+       "default": null
+      },
+      {
+       "key": "nombre",
+       "label": {
+        "fr": "Combien de barres ?",
+        "ar": "كم عدد القضبان؟"
+       },
+       "unit": "u",
+       "default": null
+      }
+     ],
+     "wasteBp": 500,
+     "library": "steel_profiles",
+     "libraryRow": "IPE 200",
+     "rate": "acier_kg",
+     "publishes": "poids_total"
+    },
+    {
+     "key": "tole",
+     "kind": "material",
+     "label": {
+      "fr": "Tôle",
+      "ar": "صفيحة"
+     },
+     "unit": "kg",
+     "formula": "longueur * largeur * ref.kg_m2 * nombre",
+     "inputs": [
+      {
+       "key": "longueur",
+       "label": {
+        "fr": "Longueur",
+        "ar": "الطول"
+       },
+       "unit": "m",
+       "default": "0"
+      },
+      {
+       "key": "largeur",
+       "label": {
+        "fr": "Largeur",
+        "ar": "العرض"
+       },
+       "unit": "m",
+       "default": "0"
+      },
+      {
+       "key": "nombre",
+       "label": {
+        "fr": "Combien ?",
+        "ar": "كم العدد؟"
+       },
+       "unit": "u",
+       "default": "0"
+      }
+     ],
+     "wasteBp": 1000,
+     "library": "steel_plates",
+     "libraryRow": "T10",
+     "rate": "acier_kg",
+     "publishes": "poids_total"
+    },
+    {
+     "key": "boulonnerie",
+     "kind": "percent",
+     "costCategory": "material",
+     "label": {
+      "fr": "Boulonnerie (% de l'acier)",
+      "ar": "البراغي (% من الفولاذ)"
+     },
+     "percentBase": {
+      "scope": "section",
+      "categories": [
+       "material"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "fabrication",
+   "title": {
+    "fr": "Atelier et traitement",
+    "ar": "الورشة والمعالجة"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "atelier",
+     "kind": "labour",
+     "label": {
+      "fr": "Atelier (heures par tonne)",
+      "ar": "الورشة (ساعات للطن)"
+     },
+     "unit": "h",
+     "formula": "poids_total / 1000 * heures_par_tonne",
+     "inputs": [
+      {
+       "key": "heures_par_tonne",
+       "label": {
+        "fr": "Heures par tonne",
+        "ar": "ساعات لكل طن"
+       },
+       "unit": "h/t",
+       "default": null
+      }
+     ],
+     "rate": "soudeur_h"
+    },
+    {
+     "key": "galvanisation",
+     "kind": "subcontract",
+     "label": {
+      "fr": "Galvanisation",
+      "ar": "الجلفنة"
+     },
+     "unit": "kg",
+     "formula": "poids_total",
+     "rate": "galva_kg"
+    },
+    {
+     "key": "peinture",
+     "kind": "subcontract",
+     "label": {
+      "fr": "Peinture (surface à peindre)",
+      "ar": "الطلاء (المساحة المطلوب طلاؤها)"
+     },
+     "unit": "m²",
+     "qty": "0",
+     "rate": "peinture_m2"
+    }
+   ]
+  },
+  {
+   "key": "chantier",
+   "title": {
+    "fr": "Transport et montage",
+    "ar": "النقل والتركيب"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "transport",
+     "kind": "transport",
+     "label": {
+      "fr": "Transport",
+      "ar": "النقل"
+     },
+     "unit": "voyage",
+     "qty": "0",
+     "rate": "camion_voyage"
+    },
+    {
+     "key": "montage",
+     "kind": "labour",
+     "label": {
+      "fr": "Montage",
+      "ar": "التركيب"
+     },
+     "unit": "h",
+     "formula": "jours * equipe * 8",
+     "inputs": [
+      {
+       "key": "jours",
+       "label": {
+        "fr": "Jours de montage",
+        "ar": "أيام التركيب"
+       },
+       "unit": "j",
+       "default": "0"
+      },
+      {
+       "key": "equipe",
+       "label": {
+        "fr": "Personnes dans l'équipe",
+        "ar": "عدد أفراد الفريق"
+       },
+       "unit": "pers.",
+       "default": "0"
+      }
+     ],
+     "rate": "monteur_h"
+    },
+    {
+     "key": "grue",
+     "kind": "machine",
+     "label": {
+      "fr": "Grue",
+      "ar": "الرافعة"
+     },
+     "unit": "j",
+     "qty": "0",
+     "rate": "grue_j"
+    },
+    {
+     "key": "frais_generaux",
+     "kind": "percent",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Frais généraux (%)",
+      "ar": "المصاريف العامة (%)"
+     },
+     "percentBase": {
+      "scope": "before",
+      "categories": []
+     }
+    }
+   ]
+  }
+ ],
+ "customer": {
+  "mode": "one_line",
+  "label": {
+   "fr": "Charpente métallique, fourniture et pose",
+   "ar": "هيكل معدني، توريد وتركيب"
+  },
+  "unit": "kg",
+  "qtyFrom": "poids_total"
+ },
+ "keyUnit": {
+  "unit": "kg",
+  "from": "poids_total"
+ }
+}

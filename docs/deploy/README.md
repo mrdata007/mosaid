@@ -354,7 +354,7 @@ CI (job « Caddyfile validates and site headers », ~20 s) lance `bash deploy/te
 
 1. `caddy validate` sur `deploy/caddy/Caddyfile` avec des valeurs factices pour chaque `{$VAR}`
    (`SITE_DOMAIN`, `APP_DOMAIN`, `API_DOMAIN`, `MCP_DOMAIN`, `ADMIN_DOMAIN`, `PORTAL_DOMAIN`,
-   `ADMIN_CADDY_ALLOW`, `ACME_EMAIL`). Une nouvelle `{$VAR}` sans valeur par défaut fait échouer le
+   `ADMIN_CADDY_ALLOW`, `N8N_DOMAIN`, `N8N_CADDY_ALLOW`, `ACME_EMAIL`). Une nouvelle `{$VAR}` sans valeur par défaut fait échouer le
    test tant qu'on ne l'ajoute pas à `DUMMY_VARS` dans le script.
 2. Sert le bloc `{$SITE_DOMAIN}` tel quel sur `127.0.0.1:8099` (admin off, auto_https off) devant
    `landing/` et vérifie les en-têtes : CSP identique au Caddyfile (`script-src` octet pour octet, sans
@@ -362,8 +362,21 @@ CI (job « Caddyfile validates and site headers », ~20 s) lance `bash deploy/te
    `Cross-Origin-Resource-Policy: same-origin` sur `/` et `/img/favicon_180.png`, `cross-origin` sur
    `/img/email/*`, `X-Content-Type-Options: nosniff`.
 
+3. Sert le site n8n (`{$N8N_DOMAIN}`) tel quel, par le vrai `env.sh`, devant un faux n8n : `/webhook/*`
+   répond (`/webhook-test/*` : liste seulement), tout le reste fait 403 hors de la liste (et pour tout le monde si la liste est vide), `..` refusé,
+   `X-Forwarded-For` écrasé, CSP propre à n8n conservée + la nôtre ajoutée. Détail : `docs/deploy/n8n.md`.
+
 EN: if it fails after you edit a landing inline script, update the `sha256-` in the Caddyfile CSP; after
 a Caddy version bump, the check runs on the new image by itself.
+
+### n8n auto-hébergé / Self-hosted n8n
+
+Service à part, muré (réseaux à lui, aucun secret Mosaid, `/webhook/*` seul public, éditeur limité à `N8N_ALLOW_IPS`,
+fermé si la liste est vide), copié chaque nuit dans la sauvegarde chiffrée. Installation, premier login, mise à jour,
+retour arrière, rotation de la clé, restauration : **`docs/deploy/n8n.md`**. Tests : `deploy/test/caddyfile-check.sh`
+(site n8n derrière le vrai `env.sh`), `deploy/test/compose-check.sh`, `deploy/test/n8n-backup.sh`.
+*EN: separate walled service; its own networks, no Mosaid secret, only `/webhook/*` public, editor limited to
+`N8N_ALLOW_IPS` (closed when empty), in the nightly encrypted backup. All steps: `docs/deploy/n8n.md`.*
 
 Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/mosaid/mosaid.env`) :
 `up` (construit + migre + démarre), `restart`, `stop`, `ps`, `logs [service]`, `smoke`, `backup`,
@@ -442,6 +455,13 @@ CIN d'un ouvrier parti, les envois jamais rattachés ; jamais un papier comptabl
   Before the first real ID photo: prune the backup copy of every file the purge removed (e.g. a
   manifest diff + `rclone delete`, or `rclone sync` of the Drive copy), and keep old database dumps
   only as long as the keeping periods allow.
+
+**Purge des connecteurs IA / AI connector purge** (0098, `app.purge_oauth`) : chaque nuit à 01:50 (`mosaid-purge-oauth.timer` ->
+`deploy/mosaid.sh purge-oauth [--days N]`, N >= 7, 30 par défaut). Supprime seulement des lignes mortes : demandes et codes expirés depuis plus
+d'un jour, jetons morts, clients enregistrés jamais utilisés depuis N jours. Une connexion vivante n'est jamais touchée. En cas d'échec,
+l'unité `OnFailure` envoie l'alerte téléphone (comme la sauvegarde) ; pas de ligne « heartbeat » pour cette tâche. Installé et activé par
+`deploy/install.sh` ; sur un serveur déjà installé : relancer `install.sh` ou `systemctl enable --now mosaid-purge-oauth.timer`.
+*Dead rows only; live connections are never touched. A failure alerts the phone through `mosaid-alert@`.*
 
 **Purge des imports / imports purge** (0195) : **à mettre en place avant la mise en service des
 imports** — toutes les heures, `npm run purge-imports` (api, connexion de migration

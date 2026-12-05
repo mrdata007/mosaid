@@ -99,6 +99,8 @@ export const API_ONLY_CODES = [
   // W5-5c (1221): public inbox upload link disabled, malware detected, or ClamAV unavailable (fail closed).
   'inbox_public_off',
   'infected_file',
+  // the sender phone of a public upload is not a Moroccan number (400, nothing stored)
+  'invalid_phone',
   'scanner_unavailable',
   // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
   'mail_unavailable',
@@ -391,6 +393,18 @@ export const DB_CODES = [
   // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).
   'portal_disabled',
   'portal_unavailable',
+  // 1401-1404 Calculateur de devis (409): the calculation is frozen (its quote was sent); a calculator-backed draft quote
+  // is edited from the calculator (or detached); lines to correct / costs missing / nothing visible / over 200 customer
+  // lines block the quote; under the minimum margin (owner confirms, others refused); the customer changed since the
+  // quote was made.
+  'calc_frozen',
+  'calc_linked',
+  'calc_lines_to_fix',
+  'calc_costs_missing',
+  'calc_nothing_to_show',
+  'calc_too_many_lines',
+  'calc_margin_low',
+  'calc_customer_changed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
