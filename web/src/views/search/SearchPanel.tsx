@@ -181,6 +181,7 @@ export function SearchPanel({
           <form className="o-search-panel__save" onSubmit={save}>
             <input
               className="o-search-panel__name"
+              dir="auto"
               aria-label={t('search.favoriteName')}
               value={name}
               onChange={(e) => setName(e.target.value)}

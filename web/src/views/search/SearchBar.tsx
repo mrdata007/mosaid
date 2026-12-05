@@ -81,7 +81,9 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
                   {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
                 </span>
               )}
-              <span className="o-facet__values">{facetLabel(f)}</span>
+              <span className="o-facet__values">
+                <bdi>{facetLabel(f)}</bdi>
+              </span>
               <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: facetLabel(f) })} onClick={() => onChange(removeFacet(def, state, f))}>
                 <CloseIcon />
               </button>
@@ -90,6 +92,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
         </ul>
         <input
           className="o-searchview__input"
+          dir="auto"
           placeholder={t('search.placeholder')}
           aria-label={t('search.placeholder')}
           role="combobox"
