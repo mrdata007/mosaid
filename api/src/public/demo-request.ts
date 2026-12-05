@@ -19,9 +19,13 @@
 //   (#deja for a duplicate) or <origin>/demo.html?erreur=<code>[&champs=a,b]#erreur-<code> (the page
 //   shows the matching message with CSS :target). The origin is one of the allowed ones, so this is
 //   never an open redirect.
+// - 1360: the rest of the prospect's file, every field OPTIONAL (the short site form keeps working): telephone
+//   (normalised as the admin seat's phone: contract AdminPhone, Arabic-Indic digits too), ville, metier, tva,
+//   langue, depart, import_depuis, gerant, installe_seul, installateur_nom, installateur_tel. A second person
+//   (installateur_*) only when installe_seul is no, and then both. Booleans: oui/non, 1/0, true/false.
 // - No e-mail, no outside service. Only one short phone alert (ntfy, ALERT_NTFY_URL) for a NEW stored
 //   request: company name and size only, fire-and-forget, never for duplicates, bots or refusals.
-import { z } from '@erp/contract';
+import { AdminPhone, DEMO_TRADES, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
@@ -37,6 +41,27 @@ const optionalText = (max: number) =>
     .string()
     .trim()
     .max(max)
+    .optional()
+    .transform((v) => (v === undefined || v === '' ? null : v));
+
+/** An optional yes / no field: a JSON boolean or the form's text (oui/non, 1/0, true/false); empty = not answered. */
+const yesNo = z
+  .union([z.boolean(), z.enum(['oui', 'non', '1', '0', 'true', 'false', ''])])
+  .optional()
+  .transform((v) => (v === undefined || v === '' ? null : v === true || v === 'oui' || v === '1' || v === 'true'));
+/** An optional phone: empty = not given; otherwise the admin seat's rule (E.164). */
+const optionalPhone = z
+  .string()
+  .max(40)
+  .optional()
+  .transform((v) => (v === undefined || v.trim() === '' ? null : v))
+  .pipe(z.union([z.null(), AdminPhone]));
+const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
+const optionalLine = (max: number) =>
+  optionalText(max).pipe(z.union([z.null(), z.string().regex(NO_CONTROL)]));
+const optionalEnum = <const T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .union([z.enum(values), z.literal('')])
     .optional()
     .transform((v) => (v === undefined || v === '' ? null : v));
 
@@ -56,12 +81,33 @@ export const DemoRequestSchema = z
       .pipe(z.string().regex(/^[0-9]{15}$/)),
     role: optionalText(120),
     source: optionalText(200),
+    // 1360: the rest of the file (optional)
+    telephone: optionalPhone,
+    ville: optionalLine(80),
+    metier: optionalEnum(DEMO_TRADES),
+    tva: yesNo,
+    langue: optionalEnum(['fr', 'ar'] as const),
+    depart: optionalEnum(['zero', 'import'] as const),
+    import_depuis: optionalLine(120),
+    gerant: yesNo,
+    installe_seul: yesNo,
+    installateur_nom: optionalLine(80),
+    installateur_tel: optionalPhone,
     // Honeypot: a person never sees it. Any value = a bot.
     site_web: z.string().max(500).optional(),
     // Set by the page's script; only used to choose the answer type, never stored.
     js: z.literal('1').optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((d, ctx) => {
+    // a second person only when the requester does not set Mosaid up himself, and then name + phone
+    const second = d.installateur_nom !== null || d.installateur_tel !== null;
+    if (d.installe_seul !== false && second) ctx.addIssue({ code: 'custom', path: ['installe_seul'], message: 'setup' });
+    if (d.installe_seul === false && d.installateur_nom === null) ctx.addIssue({ code: 'custom', path: ['installateur_nom'], message: 'setup' });
+    if (d.installe_seul === false && d.installateur_tel === null) ctx.addIssue({ code: 'custom', path: ['installateur_tel'], message: 'setup' });
+    if (d.installateur_tel !== null && d.installateur_tel === d.telephone) ctx.addIssue({ code: 'custom', path: ['installateur_tel'], message: 'same_phone' });
+    if (d.import_depuis !== null && d.depart !== 'import') ctx.addIssue({ code: 'custom', path: ['import_depuis'], message: 'import' });
+  });
 
 export type DemoRequestInput = z.infer<typeof DemoRequestSchema>;
 
@@ -175,7 +221,9 @@ export function registerDemoRequestRoute(app: FastifyInstance, deps: DemoRouteDe
       try {
         const rows = await inTransaction(deps.pool, async (conn) => {
           await conn.query('SET LOCAL ROLE app_auth');
-          return conn.query<{ r: string }>('SELECT auth.submit_demo_request($1, $2, $3, $4, $5, $6, $7, $8) AS r', [
+          return conn.query<{ r: string }>(
+            'SELECT auth.submit_demo_request($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) AS r',
+            [
             d.prenom,
             d.nom,
             d.email,
@@ -184,7 +232,19 @@ export function registerDemoRequestRoute(app: FastifyInstance, deps: DemoRouteDe
             d.ice,
             d.role,
             d.source,
-          ]);
+            d.ville,
+            d.metier,
+            d.tva,
+            d.telephone,
+            d.langue,
+            d.depart,
+            d.import_depuis,
+            d.installe_seul,
+            d.installateur_nom,
+            d.installateur_tel,
+            d.gerant,
+            ],
+          );
         });
         status = rows[0]?.r === 'already_received' ? 'already_received' : 'received';
       } catch (err) {

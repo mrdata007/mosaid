@@ -119,3 +119,32 @@
   align-items: center;
   gap: var(--mo-s-2);
 }
+
+/* 1360: a demo request's whole file (detail dialog, top of the review screen) */
+.mo-adm-file {
+  display: grid;
+  gap: var(--mo-s-1);
+  margin: 0 0 var(--mo-s-3);
+}
+.mo-adm-file__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: var(--mo-s-2);
+}
+.mo-adm-file dt {
+  color: var(--o-color-text-muted, inherit);
+}
+.mo-adm-file dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mo-adm-file--compact {
+  font-size: 0.925em;
+}
+.mo-adm-alert[data-tone="warning"] {
+  color: var(--mo-warn-ink);
+}
+.mo-adm-siblings {
+  margin: 0;
+  padding-inline-start: var(--mo-s-4);
+}

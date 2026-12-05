@@ -186,19 +186,154 @@ describe('convert a demo request', () => {
       ],
     });
 
-  it('admin + PIN_PEPPER: "Créer l\'entreprise" prefilled with the requested company name, POST convert, the sheet, the list reloaded', async () => {
+  const REVIEW_OK = ok({ phoneTaken: null, setupPhoneTaken: null, iceConverted: [], emailOnAccount: false, siblings: [] });
+  const FULL = {
+    phone: '+212661112233',
+    city: 'Casablanca',
+    trade: 'btp',
+    chargesVat: true,
+    lang: 'fr',
+    startMode: 'import',
+    importFrom: 'Excel',
+    setupSelf: true,
+    setupName: null,
+    setupPhone: null,
+    requesterIsOwner: true,
+    complete: true,
+  };
+  const convertRoutes = (row: Record<string, unknown>, review: Handler = REVIEW_OK, extra: Record<string, Handler[]> = {}) => ({
+    'GET /session': [sessionAs('admin', true)],
+    'GET /demo-requests': [demoList(row)],
+    [`GET /demo-requests/${DEMO_ID}/review`]: [review],
+    [`POST /demo-requests/${DEMO_ID}/convert`]: [created()],
+    ...extra,
+  });
+  const openConvert = async (user: ReturnType<typeof renderAdmin>['user']) => {
+    await user.click(await screen.findByRole('button', { name: "Créer l'entreprise de Salma Essai" }));
+    return screen.findByRole('dialog');
+  };
+
+  it('a complete request: everything prefilled, ONE person by default, Ali types nothing: "Créer le compte" sends admin: null', async () => {
+    const { user, calls } = renderAdmin(convertRoutes(FULL), '/demandes');
+    const dialog = await openConvert(user);
+    // the whole file is shown read-only
+    const file = within(dialog).getByTestId('demo-file');
+    expect(within(file).getByText('+212661112233')).toBeInTheDocument();
+    expect(within(file).getByText('Casablanca')).toBeInTheDocument();
+    expect(within(file).getByText('Import depuis Excel')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Nom de l'entreprise")).toHaveValue('Essai Travaux SARL');
+    expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('Salma Essai');
+    expect(within(dialog).getByLabelText('Téléphone du propriétaire')).toHaveValue('+212661112233');
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).toBeChecked();
+    expect(within(dialog).queryByLabelText('Nom de la personne qui installe')).toBeNull();
+    expect(within(dialog).getByLabelText('Hors TVA ?')).not.toBeChecked(); // charges VAT -> not outside VAT
+    expect(within(dialog).getByLabelText('Motif (noté au journal)')).toHaveValue('Demande de démo du 19/11/2026 (Essai Travaux SARL)');
+    const go = within(dialog).getByRole('button', { name: 'Créer le compte' });
+    await waitFor(() => expect(go).toBeEnabled());
+    await user.click(go);
+    expect(await screen.findByTestId('access-sheet')).toBeInTheDocument();
+    const writes = calls.filter((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.body).toMatchObject({
+      companyName: 'Essai Travaux SARL',
+      owner: { name: 'Salma Essai', phone: '+212661112233' },
+      admin: null,
+      outsideVat: false,
+      reason: 'Demande de démo du 19/11/2026 (Essai Travaux SARL)',
+    });
+    expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('unticking shows the second person; a request with a set-up person comes prefilled with him; no VAT -> "Hors TVA ?" ticked', async () => {
     const { user, calls } = renderAdmin(
-      { 'GET /session': [sessionAs('admin', true)], 'GET /demo-requests': [demoList()], [`POST /demo-requests/${DEMO_ID}/convert`]: [created()] },
+      convertRoutes({ ...FULL, chargesVat: false, setupSelf: false, setupName: 'Hind Aide', setupPhone: '+212522123456' }),
       '/demandes',
     );
-    await user.click(await screen.findByRole('button', { name: "Créer l'entreprise de Salma Essai" }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText("Nom de l'entreprise")).toHaveValue('Essai Travaux SARL');
-    await fill(user, dialog);
-    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByTestId('access-sheet')).toBeInTheDocument();
-    expect(calls.filter((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`)).toHaveLength(1);
-    expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests').length).toBeGreaterThanOrEqual(2);
+    const dialog = await openConvert(user);
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Nom de la personne qui installe')).toHaveValue('Hind Aide');
+    expect(within(dialog).getByLabelText('Téléphone de la personne qui installe')).toHaveValue('+212522123456');
+    expect(within(dialog).getByLabelText('Hors TVA ?')).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
+    await screen.findByTestId('access-sheet');
+    const w = calls.find((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`)!;
+    expect(w.body).toMatchObject({ admin: { name: 'Hind Aide', phone: '+212522123456' }, outsideVat: true });
+  });
+
+  it('an old request without phone: everything else prefilled, only the phone to type; the two-person form still works', async () => {
+    const { user, calls } = renderAdmin(convertRoutes({}), '/demandes');
+    const dialog = await openConvert(user);
+    expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('Salma Essai');
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).toBeChecked();
+    const go = within(dialog).getByRole('button', { name: 'Créer le compte' });
+    expect(go).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Téléphone du propriétaire'), '06 61 11 22 33');
+    expect(go).toBeEnabled();
+    // untick: the two-person path as before
+    await user.click(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même'));
+    expect(go).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Nom de la personne qui installe'), 'Salma Idrissi');
+    await user.type(within(dialog).getByLabelText('Téléphone de la personne qui installe'), '06 61 23 45 00');
+    await user.click(go);
+    await screen.findByTestId('access-sheet');
+    const w = calls.find((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`)!;
+    expect(w.body).toMatchObject({ owner: { phone: '+212661112233' }, admin: { name: 'Salma Idrissi', phone: '+212661234500' } });
+  });
+
+  it('the requester is not the owner: owner fields empty (call-back rule), the requester is the set-up person', async () => {
+    const { user } = renderAdmin(convertRoutes({ ...FULL, requesterIsOwner: false, complete: false }), '/demandes');
+    const dialog = await openConvert(user);
+    expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Nom de la personne qui installe')).toHaveValue('Salma Essai');
+    expect(within(dialog).getByLabelText('Téléphone de la personne qui installe')).toHaveValue('+212661112233');
+  });
+
+  it('review: a phone already a login blocks; a known ICE or e-mail needs the reason to say so; siblings listed', async () => {
+    const blocked = renderAdmin(
+      convertRoutes(FULL, ok({ phoneTaken: { companyName: 'Déjà Client', phoneMasked: '+2126•••••233' }, setupPhoneTaken: null, iceConverted: [], emailOnAccount: false, siblings: [] })),
+      '/demandes',
+    );
+    const d1 = await openConvert(blocked.user);
+    expect(await within(d1).findByText(/Bloqué : ce téléphone est déjà un identifiant/)).toBeInTheDocument();
+    expect(within(d1).getByRole('button', { name: 'Créer le compte' })).toBeDisabled();
+    await blocked.user.click(within(d1).getByRole('button', { name: 'Annuler' }));
+  });
+
+  it('review warnings: ICE already converted -> the reason must contain "ICE"', async () => {
+    const r = renderAdmin(
+      convertRoutes(
+        FULL,
+        ok({
+          phoneTaken: null,
+          setupPhoneTaken: null,
+          iceConverted: [{ requestId: NEW_ID, companyId: NEW_ID, companyName: 'Essai Un', convertedAt: '2026-11-18T09:00:00.000Z' }],
+          emailOnAccount: true,
+          siblings: [{ id: NEW_ID, createdAt: '2026-11-18T09:00:00.000Z', status: 'converted', companyName: 'Essai Un', sameEmail: false, sameIce: true, samePhone: false }],
+        }),
+      ),
+      '/demandes',
+    );
+    const d = await openConvert(r.user);
+    expect(await within(d).findByText(/cet ICE a déjà donné une entreprise \(Essai Un\)/)).toBeInTheDocument();
+    expect(within(d).getByText(/cet e-mail est déjà celui/)).toBeInTheDocument();
+    expect(within(d).getByText(/Essai Un — Convertie/)).toBeInTheDocument();
+    const go = within(d).getByRole('button', { name: 'Créer le compte' });
+    expect(go).toBeDisabled();
+    await r.user.type(within(d).getByLabelText('Motif (noté au journal)'), ' — même ICE, filiale');
+    expect(go).toBeDisabled(); // still no "mail"
+    await r.user.type(within(d).getByLabelText('Motif (noté au journal)'), ', e-mail du gérant');
+    expect(go).toBeEnabled();
+  });
+
+  it('the list: "Complet / Incomplet" badge and "Voir" opens the whole file', async () => {
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('lecture')], 'GET /demo-requests': [demoList(FULL)] }, '/demandes');
+    expect(await screen.findByText('Complet')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Voir le dossier de Salma Essai' }));
+    const d = await screen.findByRole('dialog');
+    expect(within(d).getByText('Dossier de Salma Essai')).toBeInTheDocument();
+    expect(within(d).getByText('BTP')).toBeInTheDocument();
+    expect(within(d).getByText('+212661112233')).toBeInTheDocument();
   });
 
   it('a request already linked to a company: no convert button; exploitation: none either', async () => {

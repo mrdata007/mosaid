@@ -68,6 +68,7 @@ describe('catalog scan: single-owner rule across pg_trigger, pg_proc, and every 
     // public.memberships or public.company_roles must be explicitly reviewed here. Any newly added
     // migration that writes to those tables without updating this reviewed allow-list fails CI.
     const ALLOWED_WRITERS = [
+      'app.admin_create_company_one_seat', // 1360: one person = the owner seat only (reviewed)
       'app.admin_create_company_with_seats',
       'app.confirm_owner_transfer',
       'app.create_member',

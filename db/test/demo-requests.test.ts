@@ -108,7 +108,7 @@ describe('access', () => {
                has_table_privilege('app_user', c.oid, 'SELECT,INSERT,UPDATE,DELETE') AS app_user,
                has_table_privilege('app_auth', c.oid, 'SELECT,INSERT,UPDATE,DELETE') AS app_auth,
                has_function_privilege('app_auth', 'app.admin_list_demo_requests(timestamptz)', 'EXECUTE') AS auth_list,
-               has_function_privilege('app_user', 'auth.submit_demo_request(text,text,text,text,text,text,text,text)', 'EXECUTE') AS user_submit
+               has_function_privilege('app_user', 'auth.submit_demo_request(text,text,text,text,text,text,text,text,text,text,boolean,text,text,text,text,boolean,text,text,boolean)', 'EXECUTE') AS user_submit
           FROM pg_class c WHERE c.oid = 'public.demo_requests'::regclass`),
     );
     expect(r[0]).toEqual({ rls: true, forced: true, owner: 'app_owner', app_user: false, app_auth: false, auth_list: false, user_submit: false });
@@ -159,5 +159,66 @@ describe('0192 purge after 12 months', () => {
                                          has_function_privilege('app_auth', 'app.purge_demo_requests(boolean,timestamptz)', 'EXECUTE') AS a`),
     );
     expect(r[0]).toEqual({ u: false, a: false });
+  });
+});
+
+describe('1360: the rest of the file (every part optional)', () => {
+  const full = (ice: string, o: Record<string, unknown> = {}) => {
+    const v = {
+      city: ' Casablanca ', trade: 'btp', chargesVat: true, phone: '+212612340001', lang: 'ar', start: 'import', importFrom: ' Excel ',
+      setupSelf: false, setupName: ' Sara Installe ', setupPhone: '+212612340002', isOwner: true, ...o,
+    };
+    return asAuth((q) =>
+      q<{ r: string }>(
+        'SELECT auth.submit_demo_request($1, $2, $3, $4, $5, $6, NULL, NULL, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) AS r',
+        ['Nour', 'Complet', `nour${ice}@exemple.test`, '1-10', 'Dossier Complet SARL', ice,
+          v.city, v.trade, v.chargesVat, v.phone, v.lang, v.start, v.importFrom, v.setupSelf, v.setupName, v.setupPhone, v.isOwner],
+      ),
+    ).then((r) => r[0]?.r);
+  };
+  const code = async (p: Promise<unknown>) => p.then(() => 'ok', (e: Error) => e.message);
+
+  it('stores every new field trimmed; old rows and the 8-argument call keep them null', async () => {
+    expect(await full('001360000000001')).toBe('received');
+    const [row] = await t.asAdmin((q) =>
+      q<Record<string, unknown>>(
+        `SELECT city, trade, charges_vat, phone, lang, start_mode, import_from, setup_self, setup_name, setup_phone, requester_is_owner
+           FROM public.demo_requests WHERE ice = '001360000000001'`,
+      ),
+    );
+    expect(row).toEqual({
+      city: 'Casablanca', trade: 'btp', charges_vat: true, phone: '+212612340001', lang: 'ar', start_mode: 'import', import_from: 'Excel',
+      setup_self: false, setup_name: 'Sara Installe', setup_phone: '+212612340002', requester_is_owner: true,
+    });
+    expect(await submit(good({ 5: '001360000000002' }))).toBe('received');
+    const [old] = await t.asAdmin((q) =>
+      q<Record<string, unknown>>(`SELECT phone, setup_self, setup_name, requester_is_owner FROM public.demo_requests WHERE ice = '001360000000002'`),
+    );
+    expect(old).toEqual({ phone: null, setup_self: null, setup_name: null, requester_is_owner: null });
+  });
+
+  it('refuses a bad value of any new field (invalid_input, nothing stored)', async () => {
+    const before = await count();
+    const bad: Record<string, unknown>[] = [
+      { trade: 'pêche' }, { lang: 'en' }, { start: 'later' }, { phone: '0612345678' }, { setupPhone: 'abc' },
+      { start: 'zero' }, // import_from only with start_mode import
+      { setupSelf: true }, // a second person while the requester sets up himself
+      { setupSelf: false, setupName: null }, // a second person without a name
+      { setupPhone: '+212612340001' }, // the same phone as the requester
+      { city: 'x'.repeat(81) }, { setupName: 'a\nb' },
+    ];
+    let i = 10;
+    for (const o of bad) expect(await code(full(`0013600000000${i++}`, o)), JSON.stringify(o)).toBe('invalid_input');
+    expect(await count()).toBe(before);
+    expect(await full('001360000000099', { setupSelf: true, setupName: null, setupPhone: null })).toBe('received');
+  });
+
+  it('the table CHECKs hold even without the function (admin login)', async () => {
+    await expect(
+      t.asAdmin((q) =>
+        q(`INSERT INTO public.demo_requests (first_name, last_name, email, company_size, company_name, ice, setup_self, setup_name)
+           VALUES ('A', 'B', 'ab@exemple.test', '1-10', 'AB SARL', '001360000000098', false, 'Seul')`),
+      ),
+    ).rejects.toThrow(/demo_requests_setup/);
   });
 });

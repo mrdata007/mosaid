@@ -3,21 +3,59 @@
 // (admin of the company, his access sheet shown at once). From a demo request, the same form converts it
 // (POST /demo-requests/:id/convert: the request becomes "converted" in the same transaction). A written reason,
 // as every write. The sheet is shown once (SheetDialog) and kept nowhere.
-import { AdminCreateCompanyAnswer, AdminSeat, type z } from '@erp/contract';
-import { useId, useRef, useState } from 'react';
+// 1360 (one-click conversion): from a demo request the dialog is a REVIEW screen — the whole file read-only, every
+// field prefilled from it (company name, owner = the requester, his phone, the set-up person, "Hors TVA ?" = not
+// charges VAT, the reason "Demande de démo du <date> (<company>)"), and "Le demandeur installe Mosaid lui-même"
+// ticked by default: ONE seat (the owner, owner role) and his sheet at once (admin: null). Unticked = the two
+// people as before. The review (GET /demo-requests/:id/review) blocks a phone that is already a login and asks the
+// reason to say "ICE" / "mail" when the ICE is already converted or the e-mail already on an account (the server
+// checks the same). Ali types nothing for a complete request.
+import { AdminCreateCompanyAnswer, AdminSeat, type AdminDemoAnswer, type AdminDemoReviewAnswer, type z } from '@erp/contract';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { AdminFailure, adminErrorKey } from '../api';
+import { DemoFile } from '../demo/DemoFile';
 import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { SheetDialog } from './SheetDialog';
 
 type Created = z.output<typeof AdminCreateCompanyAnswer>['data'];
+type Review = z.output<typeof AdminDemoReviewAnswer>;
+/** A demo request row (older answers may lack the 1360 fields: read with ?? null). */
+export type DemoSource = z.output<typeof AdminDemoAnswer>['rows'][number];
 
 /** The phone as it will be saved, or null when it is not a valid number. */
 export function readPhone(raw: string): string | null {
   const r = AdminSeat.shape.phone.safeParse(raw);
   return r.success ? r.data : null;
+}
+
+const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' });
+
+/** "Demande de démo du 19/11/2026 (Essai Travaux SARL)" — the prefilled reason. */
+export function demoReason(d: { createdAt: string; companyName: string }): string {
+  const at = new Date(d.createdAt);
+  const day = Number.isNaN(at.getTime()) ? d.createdAt : dayFmt.format(at);
+  return `Demande de démo du ${day} (${d.companyName})`;
+}
+
+/** The form's starting values from a request (1360). */
+export function demoPrefill(d: DemoSource) {
+  const requester = `${d.firstName} ${d.lastName}`.trim();
+  const isOwner = (d.requesterIsOwner ?? null) !== false;
+  const setupSelf = (d.setupSelf ?? null) !== false;
+  if (!isOwner) {
+    // the requester is not the owner: he is the set-up person; the owner is typed after the call-back
+    return { ownerName: '', ownerPhone: '', onePerson: false, adminName: requester, adminPhone: d.phone ?? '' };
+  }
+  return {
+    ownerName: requester,
+    ownerPhone: d.phone ?? '',
+    onePerson: setupSelf,
+    adminName: setupSelf ? '' : (d.setupName ?? ''),
+    adminPhone: setupSelf ? '' : (d.setupPhone ?? ''),
+  };
 }
 
 function PhoneField({ id, label, hint, value, onChange }: { id: string; label: string; hint: string; value: string; onChange: (v: string) => void }) {
@@ -44,9 +82,48 @@ function TextField({ id, label, value, onChange, max }: { id: string; label: str
   );
 }
 
-export interface DemoSource {
-  id: string;
-  companyName: string;
+/** The review's blocks and warnings for a request (1360). Loads only for a demo conversion. */
+function ReviewNotes({ review, failed }: { review: Review | null; failed: boolean }) {
+  const { t } = useTranslation('admin');
+  if (failed) return <p className="mo-adm-reason__help">{t('review.unavailable')}</p>;
+  if (!review) return null;
+  return (
+    <>
+      {review.phoneTaken && (
+        <p className="mo-adm-alert" role="alert">
+          {t('review.phoneTaken', { company: review.phoneTaken.companyName ?? '?', phone: review.phoneTaken.phoneMasked ?? '' })}
+        </p>
+      )}
+      {review.setupPhoneTaken && (
+        <p className="mo-adm-alert" role="alert">
+          {t('review.setupPhoneTaken', { company: review.setupPhoneTaken.companyName ?? '?', phone: review.setupPhoneTaken.phoneMasked ?? '' })}
+        </p>
+      )}
+      {review.iceConverted.length > 0 && (
+        <p className="mo-adm-alert" data-tone="warning">
+          {t('review.iceConverted', { companies: review.iceConverted.map((x) => x.companyName).join(', ') })}
+        </p>
+      )}
+      {review.emailOnAccount && (
+        <p className="mo-adm-alert" data-tone="warning">
+          {t('review.emailOnAccount')}
+        </p>
+      )}
+      {review.siblings.length > 0 && (
+        <div className="mo-auth__field">
+          <p className="mo-adm-reason__help">{t('review.siblings')}</p>
+          <ul className="mo-adm-siblings">
+            {review.siblings.map((x) => (
+              <li key={x.id}>
+                {dayFmt.format(new Date(x.createdAt))} — {x.companyName} — {t(`demo.status_${x.status}`)} (
+                {[x.sameEmail && t('demo.email'), x.sameIce && t('demo.ice'), x.samePhone && t('demo.phone')].filter(Boolean).join(', ')})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoSource; onClose: () => void; onCreated?: () => void }) {
@@ -54,22 +131,50 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
   const s = useAdminSession();
   const navigate = useNavigate();
   const ids = useId();
+  const start = demo ? demoPrefill(demo) : null;
   const [name, setName] = useState(demo?.companyName ?? '');
-  const [ownerName, setOwnerName] = useState('');
-  const [ownerPhone, setOwnerPhone] = useState('');
-  const [adminName, setAdminName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [outsideVat, setOutsideVat] = useState(false);
+  const [ownerName, setOwnerName] = useState(start?.ownerName ?? '');
+  const [ownerPhone, setOwnerPhone] = useState(start?.ownerPhone ?? '');
+  // 1360: one person by default for a demo request (the requester is the owner and sets Mosaid up himself)
+  const [onePerson, setOnePerson] = useState(start?.onePerson ?? false);
+  const [adminName, setAdminName] = useState(start?.adminName ?? '');
+  const [phone, setPhone] = useState(start?.adminPhone ?? '');
+  const [outsideVat, setOutsideVat] = useState(demo ? (demo.chargesVat ?? null) === false : false);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
   const sending = useRef(false);
+  // the review loads for a demo conversion only (the plain create form asks nothing more)
+  const [review, setReview] = useState<Review | null>(null);
+  const [reviewFailed, setReviewFailed] = useState(false);
+  const demoId = demo?.id;
+  const { api } = s;
+  useEffect(() => {
+    if (!demoId) return;
+    let live = true;
+    api.get<Review>(`/demo-requests/${encodeURIComponent(demoId)}/review`).then(
+      (d) => live && setReview(d),
+      () => live && setReviewFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api, demoId]);
 
   const owner = { name: ownerName.trim(), phone: ownerPhone };
   const admin = { name: adminName.trim(), phone };
   const ownerRead = readPhone(ownerPhone);
   const adminRead = readPhone(phone);
-  const ready =
-    name.trim().length >= 1 && name.trim().length <= 120 && AdminSeat.safeParse(owner).success && AdminSeat.safeParse(admin).success && ownerRead !== adminRead;
+  const seatsOk = onePerson
+    ? AdminSeat.safeParse(owner).success
+    : AdminSeat.safeParse(owner).success && AdminSeat.safeParse(admin).success && ownerRead !== adminRead;
+  // blocks from the review: the request's phone (or the second person's) is already a login and is still the one used
+  const blocked =
+    !!review &&
+    ((!!review.phoneTaken && !!demo?.phone && (ownerRead === demo.phone || (!onePerson && adminRead === demo.phone))) ||
+      (!!review.setupPhoneTaken && !onePerson && !!demo?.setupPhone && adminRead === demo.setupPhone));
+  const needIce = !!review && review.iceConverted.length > 0;
+  const needMail = !!review && review.emailOnAccount;
+  const ready = name.trim().length >= 1 && name.trim().length <= 120 && seatsOk && !blocked;
 
   async function send(reason: string) {
     if (sending.current) return; // one write per click (a double click sends nothing more)
@@ -77,7 +182,8 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
     setFailure(null);
     try {
       const path = demo ? `/demo-requests/${encodeURIComponent(demo.id)}/convert` : '/companies';
-      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), owner: { name: owner.name, phone: ownerRead }, admin: { name: admin.name, phone: adminRead }, outsideVat }, { reason });
+      const seats = { owner: { name: owner.name, phone: ownerRead }, admin: onePerson ? null : { name: admin.name, phone: adminRead } };
+      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), ...seats, outsideVat }, { reason });
       setCreated(r.data);
       onCreated?.();
     } catch (e) {
@@ -90,22 +196,54 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
 
   if (created) {
     const open = () => void navigate(`/entreprises/${created.companyId}`);
-    return <SheetDialog name={admin.name} sheet={created.sheet} onClose={onClose} extra={{ label: t('sheet.openCompany'), onClick: open }} />;
+    return <SheetDialog name={onePerson ? owner.name : admin.name} sheet={created.sheet} onClose={onClose} extra={{ label: t('sheet.openCompany'), onClick: open }} />;
   }
 
   return (
-    <ReasonDialog title={demo ? t('onboarding.convertTitle', { company: demo.companyName }) : t('onboarding.createTitle')} ready={ready} onClose={onClose} onConfirm={(reason) => void send(reason)}>
-      <p className="mo-adm-reason__help">{t('onboarding.help')}</p>
+    <ReasonDialog
+      title={demo ? t('onboarding.convertTitle', { company: demo.companyName }) : t('onboarding.createTitle')}
+      ready={ready}
+      onClose={onClose}
+      onConfirm={(reason) => void send(reason)}
+      {...(demo
+        ? {
+            initialReason: demoReason(demo),
+            confirmLabel: t('onboarding.createAccount'),
+            reasonCheck: (r: string) => (!needIce || /ICE/i.test(r)) && (!needMail || /mail/i.test(r)),
+          }
+        : {})}
+    >
+      <p className="mo-adm-reason__help">{demo ? t('onboarding.reviewHelp') : t('onboarding.help')}</p>
       {failure && (
         <p className="mo-adm-alert" role="alert">
           {failure}
         </p>
       )}
+      {demo && (
+        <>
+          <DemoFile row={demo} compact />
+          <ReviewNotes review={review} failed={reviewFailed} />
+          {(needIce || needMail) && <p className="mo-adm-reason__help">{t('review.reasonMustSay', { words: [needIce && 'ICE', needMail && 'e-mail'].filter(Boolean).join(' / ') })}</p>}
+        </>
+      )}
       <TextField id={`${ids}-n`} label={t('onboarding.companyName')} value={name} onChange={setName} max={120} />
       <TextField id={`${ids}-on`} label={t('onboarding.ownerName')} value={ownerName} onChange={setOwnerName} max={80} />
       <PhoneField id={`${ids}-op`} label={t('onboarding.ownerPhone')} hint={t('onboarding.ownerPhoneHint')} value={ownerPhone} onChange={setOwnerPhone} />
-      <TextField id={`${ids}-an`} label={t('onboarding.adminName')} value={adminName} onChange={setAdminName} max={80} />
-      <PhoneField id={`${ids}-ap`} label={t('onboarding.adminPhone')} hint={t('onboarding.phoneHint')} value={phone} onChange={setPhone} />
+      {demo && (
+        <div className="mo-auth__field">
+          <label className="mo-adm-check">
+            <input type="checkbox" checked={onePerson} onChange={(e) => setOnePerson(e.target.checked)} />
+            {t('onboarding.selfSetup')}
+          </label>
+          <p className="mo-adm-reason__help">{onePerson ? t('onboarding.selfSetupHelp') : t('onboarding.twoPeopleHelp')}</p>
+        </div>
+      )}
+      {!onePerson && (
+        <>
+          <TextField id={`${ids}-an`} label={t('onboarding.adminName')} value={adminName} onChange={setAdminName} max={80} />
+          <PhoneField id={`${ids}-ap`} label={t('onboarding.adminPhone')} hint={t('onboarding.phoneHint')} value={phone} onChange={setPhone} />
+        </>
+      )}
       {/* 0759: "Hors TVA ?" - yes puts the company on cost basis 'ttc' at creation (like create-company --outside-vat) */}
       <div className="mo-auth__field">
         <label className="mo-adm-check">

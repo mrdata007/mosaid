@@ -15,6 +15,7 @@ const fill = async (p, email, ice = '001234567000089') => {
   const f = (n) => `form[data-demo-form] [name="${n}"]`;
   await p.fill(f('prenom'), 'Salma'); await p.fill(f('nom'), 'Bennani'); await p.fill(f('email'), email);
   await p.selectOption(f('taille'), '11-50'); await p.fill(f('entreprise'), 'Exemple Travaux SARL'); await p.fill(f('ice'), ice);
+  await p.fill(f('telephone'), '06 12 34 56 78'); // 1360: required
 };
 const external = [];
 let routed = 0; // requests to api.mosaid.ma answered by the LOCAL API through ctx.route (never sent out)

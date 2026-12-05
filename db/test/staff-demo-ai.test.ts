@@ -214,7 +214,9 @@ describe('T26: demo list and status', () => {
     expect(all.map((r) => r.first_name).slice(0, 2)).toEqual(['Yasmine', 'Badr']);
     expect(Number(all[0]!.total)).toBe(all.length);
     expect(Object.keys(all[0]!).sort()).toEqual(
-      ['id', 'created_at', 'first_name', 'last_name', 'email', 'company_size', 'company_name', 'ice', 'job_role', 'heard_from', 'status', 'status_at', 'status_by_name', 'status_note', 'company_id', 'total'].sort(),
+      ['id', 'created_at', 'first_name', 'last_name', 'email', 'company_size', 'company_name', 'ice', 'job_role', 'heard_from', 'status', 'status_at', 'status_by_name', 'status_note', 'company_id', 'total',
+        // 1360: the rest of the file
+        'city', 'trade', 'charges_vat', 'phone', 'lang', 'start_mode', 'import_from', 'setup_self', 'setup_name', 'setup_phone', 'requester_is_owner'].sort(),
     );
     const since = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
     expect((await list(lect, null, since)).map((r) => r.id)).not.toContain(old);

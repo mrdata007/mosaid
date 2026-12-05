@@ -348,3 +348,125 @@ describe('0759 "Hors TVA ?" at creation', () => {
     expect(await basisOf(first.companyId)).toBe('ttc');
   });
 });
+
+describe('1360 one-click demo conversion: one person, the file, the warnings', () => {
+  const createOne = (ev: string, o: { name?: string; owner?: Seat; demo?: string | null; reason?: string } = {}) =>
+    asStaff((q) =>
+      q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, NULL, $5, 7, $6, $7) AS r', [
+        adm, ev, o.name ?? 'Seul Maître SARL', JSON.stringify(o.owner ?? { name: 'Omar Seul', phone: phone() }), pwHash(), o.demo ?? null, o.reason ?? REASON,
+      ]),
+    ).then((r) => r[0]!.r);
+  async function fileProspect(first: string, extra: Record<string, unknown>): Promise<string> {
+    const id = await prospect(first);
+    const sets = Object.keys(extra).map((k, i) => `${k} = $${i + 2}`).join(', ');
+    await t.db.query(`UPDATE public.demo_requests SET ${sets} WHERE id = $1`, [id, ...Object.values(extra)]);
+    return id;
+  }
+  const review = (id: string, th = adm) => asStaff((q) => q<{ r: Row }>('SELECT staff.demo_review($1, $2) AS r', [th, id])).then((r) => r[0]!.r);
+
+  it('one person: ONE user, owner role, his own sheet at once; request converted in the same transaction; journal row', async () => {
+    const tel = phone();
+    const id = await fileProspect('Omar', { phone: tel, trade: 'atelier', lang: 'ar', setup_self: true });
+    const ev = randomUUID();
+    const r = await createOne(ev, { name: 'Seul Maître SARL', owner: { name: 'Omar Seul', phone: tel }, demo: id });
+    expect(r).toMatchObject({ replay: false, login: tel, demoRequestId: id });
+    expect(r.adminUserId).toBe(r.ownerUserId);
+    const members = await t.db.query<{ user_id: string; is_owner: boolean }>(
+      'SELECT m.user_id::text AS user_id, r.is_owner FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1',
+      [r.companyId],
+    );
+    expect(members).toEqual([{ user_id: r.ownerUserId, is_owner: true }]);
+    const c = await cred(String(r.ownerUserId));
+    expect(c.phone_e164).toBe(tel);
+    expect(c.pw_temporary).toBe(true);
+    expect(c.pw_hash).toMatch(/^argon2id\$/);
+    const d = (await t.db.query<Row>('SELECT status, company_id::text AS company_id FROM public.demo_requests WHERE id = $1', [id]))[0]!;
+    expect(d).toEqual({ status: 'converted', company_id: r.companyId });
+    // the file's trade and language: atelier -> sector fabrication, the owner's language ar
+    expect((await t.db.query<{ s: string }>('SELECT sector AS s FROM public.company_sectors WHERE company_id = $1', [r.companyId])).map((x) => x.s)).toEqual(['fabrication']);
+    expect((await t.db.query<{ l: string }>('SELECT preferred_language AS l FROM public.users WHERE id = $1', [r.ownerUserId]))[0]!.l).toBe('ar');
+    const [a] = await auditRows(ev);
+    expect(a).toMatchObject({ action: 'company.create', target: id, after: { onePerson: true, sector: 'fabrication', language: 'ar', adminUserId: r.ownerUserId } });
+    for (const secret of [tel, tel.slice(-8), 'Omar Seul', 'argon2id']) expect(a!.txt, secret).not.toContain(secret);
+    const ev2 = (await eventRows(ev))[0]!;
+    expect(ev2.txt).not.toContain(tel);
+    // replay: the first ids, no identifier, nothing more made; a second convert -> already_converted
+    const again = await createOne(ev, { name: 'Seul Maître SARL', owner: { name: 'Omar Seul', phone: tel }, demo: id });
+    expect(again).toMatchObject({ replay: true, companyId: r.companyId });
+    expect(again.login).toBeUndefined();
+    expect(await codeOf(createOne(randomUUID(), { name: 'Seul Deux', demo: id }))).toBe('already_converted');
+    expect(await companiesNamed('Seul Deux')).toBe(0);
+  });
+
+  it('one person: refusals keep their codes (phone_taken, invalid_phone, invalid_input) and roles (admin only), nothing made', async () => {
+    const taken = phone();
+    await createOne(randomUUID(), { name: 'Prend Le Numéro', owner: { name: 'Premier', phone: taken } });
+    expect(await codeOf(createOne(randomUUID(), { name: 'Seul Pris', owner: { name: 'Second', phone: taken } }))).toBe('phone_taken');
+    expect(await codeOf(createOne(randomUUID(), { name: 'Seul Faux', owner: { name: 'Second', phone: '0612' } }))).toBe('invalid_phone');
+    expect(await codeOf(createOne(randomUUID(), { name: 'Seul Vide', owner: { name: ' ', phone: phone() } }))).toBe('invalid_input');
+    expect(await codeOf(createOne(randomUUID(), { name: 'Seul Raison', reason: 'court' }))).toBe('invalid_input');
+    for (const n of ['Seul Pris', 'Seul Faux', 'Seul Vide', 'Seul Raison']) expect(await companiesNamed(n)).toBe(0);
+    for (const th of [lect, expl]) {
+      const code = await codeOf(
+        asStaff((q) =>
+          q('SELECT staff.create_company_once($1, $2, $3, $4, NULL, $5, 7, NULL, $6)', [th, randomUUID(), 'Seul Role', JSON.stringify({ name: 'R', phone: phone() }), pwHash(), REASON]),
+        ),
+      );
+      expect(code).toBe('forbidden_role');
+    }
+    expect(await companiesNamed('Seul Role')).toBe(0);
+  });
+
+  it('a one-person and a two-person request with the same event never replay each other', async () => {
+    const ev = randomUUID();
+    const owner = { name: 'Karim Proprio', phone: phone() };
+    await createOne(ev, { name: 'Rejeu Croisé', owner });
+    expect(await codeOf(create(adm, ev, { name: 'Rejeu Croisé', owner }))).toBe('invalid_event');
+  });
+
+  it('two-person path from a demo request unchanged: owner asleep, admin with the sheet, no onePerson in the journal', async () => {
+    const id = await fileProspect('Rachid', { phone: phone(), setup_self: false, setup_name: 'Aide Rachid', setup_phone: phone() });
+    const ev = randomUUID();
+    const r = await create(adm, ev, { name: 'Deux Personnes SARL', demo: id });
+    expect(r.adminUserId).not.toBe(r.ownerUserId);
+    expect((await cred(String(r.ownerUserId))).pw_hash).toBeNull();
+    const [a] = await auditRows(ev);
+    expect(a!.after).not.toHaveProperty('onePerson');
+  });
+
+  it('warnings: an ICE already converted or an e-mail already on an account needs the reason to say so', async () => {
+    const first = await prospect('Iceberg');
+    const dupIce = (await t.db.query<{ ice: string }>('SELECT ice FROM public.demo_requests WHERE id = $1', [first]))[0]!.ice;
+    await createOne(randomUUID(), { name: 'Iceberg Un', demo: first });
+    const second = await fileProspect('Iceberg', { ice: dupIce });
+    expect(await codeOf(createOne(randomUUID(), { name: 'Iceberg Deux', demo: second }))).toBe('reason_must_mention');
+    expect(await companiesNamed('Iceberg Deux')).toBe(0);
+    const ok = await createOne(randomUUID(), { name: 'Iceberg Deux', demo: second, reason: 'même ICE que Iceberg Un : filiale, vérifié au téléphone' });
+    expect(ok.companyId).toBeTruthy();
+
+    const mailer = await prospect('Mailer');
+    const email = (await t.db.query<{ email: string }>('SELECT email FROM public.demo_requests WHERE id = $1', [mailer]))[0]!.email;
+    const other = await createOne(randomUUID(), { name: 'Compte Existant' });
+    await t.db.query('UPDATE auth.credentials SET email = $1 WHERE user_id = $2', [email, other.ownerUserId]);
+    expect(await codeOf(createOne(randomUUID(), { name: 'Mailer SARL', demo: mailer }))).toBe('reason_must_mention');
+    const ok2 = await createOne(randomUUID(), { name: 'Mailer SARL', demo: mailer, reason: 'e-mail déjà sur un compte : même gérant, vérifié' });
+    expect(ok2.companyId).toBeTruthy();
+  });
+
+  it('demo_review (admin only): phone taken (company + masked), ICE converted, e-mail on account, sibling requests', async () => {
+    const tel = phone();
+    await createOne(randomUUID(), { name: 'Déjà Client', owner: { name: 'Client', phone: tel } });
+    const a = await fileProspect('Revue', { phone: tel });
+    const rIce = (await t.db.query<{ ice: string }>('SELECT ice FROM public.demo_requests WHERE id = $1', [a]))[0]!.ice;
+    const sib = await fileProspect('Revue', { ice: rIce, email: `autre${rIce}@exemple.test` });
+    const r = await review(a);
+    expect(r.phoneTaken).toEqual({ companyName: 'Déjà Client', phoneMasked: expect.any(String) });
+    expect(String((r.phoneTaken as Row).phoneMasked)).not.toContain(tel.slice(-6));
+    expect(r.setupPhoneTaken).toBeNull();
+    expect(r.iceConverted).toEqual([]);
+    expect(r.emailOnAccount).toBe(false);
+    expect(r.siblings).toEqual([expect.objectContaining({ id: sib, status: 'new', sameIce: true, sameEmail: false, samePhone: false })]);
+    for (const th of [lect, expl]) expect(await codeOf(review(a, th))).toBe('forbidden_role');
+    expect(await codeOf(review(randomUUID()))).toBe('not_found');
+  });
+});

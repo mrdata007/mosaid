@@ -2,6 +2,7 @@
 //   POST /admin/v1/companies                     admin   { clientEventId, reason, companyName, owner, admin }
 //   POST /admin/v1/companies/:id/sheet           admin   { clientEventId, reason, userId }
 //   POST /admin/v1/demo-requests/:id/convert     admin   { clientEventId, reason, companyName, owner, admin }
+// admin: null (1360) = one person: the owner sets Mosaid up himself, ONE seat (owner role), his sheet at once.
 //   GET  /admin/v1/owners-not-activated?days=    lecture owners who never activated their seat (phone masked)
 // The three writes exist only when the program holds PIN_PEPPER (port !== null); otherwise they answer 404
 // and GET /session says onboarding: false (the screens hide their buttons).

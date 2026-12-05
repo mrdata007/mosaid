@@ -43,6 +43,8 @@ export const ADMIN_CODES = [
   'phone_missing',
   'phone_taken',
   'rate_limited',
+  // 1360: an ICE already converted / an e-mail already on an account, and the reason does not say so
+  'reason_must_mention',
   'same_phone',
   'too_large',
 ] as const;
@@ -352,6 +354,22 @@ export const DEMO_STATUSES = ['new', 'contacted', 'converted', 'rejected'] as co
 export const DemoStatus = z.enum(DEMO_STATUSES);
 
 /** GET /admin/v1/demo-requests?status=&since=&page= (50 per page, newest first). */
+/** 1360: the prospect's trade (demo_requests.trade). */
+export const DEMO_TRADES = ['negoce', 'btp', 'atelier', 'services', 'autre'] as const;
+export const DemoTrade = z.enum(DEMO_TRADES);
+
+/** 1360: a request can be converted without typing anything: a phone, and the set-up person known. */
+export function demoComplete(r: {
+  phone: string | null;
+  setupSelf: boolean | null;
+  setupName: string | null;
+  setupPhone: string | null;
+  requesterIsOwner: boolean | null;
+}): boolean {
+  if (!r.phone || r.requesterIsOwner === false) return false;
+  return r.setupSelf !== false || (!!r.setupName && !!r.setupPhone);
+}
+
 export const AdminDemoQuery = z.strictObject({
   status: DemoStatus.optional(),
   since: Day.optional(),
@@ -374,6 +392,22 @@ export const AdminDemoRow = z.strictObject({
   statusByName: z.string().nullable(),
   statusNote: z.string().nullable(),
   companyId: z.uuid().nullable(),
+  // 1360: the rest of the prospect's file (null on requests sent before it, or by the short site form)
+  city: z.string().nullable(),
+  trade: DemoTrade.nullable(),
+  chargesVat: z.boolean().nullable(),
+  phone: z.string().nullable(),
+  lang: z.enum(['fr', 'ar']).nullable(),
+  startMode: z.enum(['zero', 'import']).nullable(),
+  importFrom: z.string().nullable(),
+  /** null = not asked: the requester sets Mosaid up himself (the default). */
+  setupSelf: z.boolean().nullable(),
+  setupName: z.string().nullable(),
+  setupPhone: z.string().nullable(),
+  /** "Vous êtes le gérant ?" null = not asked (treated as yes). false = the owner must be typed (call-back rule). */
+  requesterIsOwner: z.boolean().nullable(),
+  /** Ready to convert without typing: a phone, and the set-up person known (himself, or a second name + phone). */
+  complete: z.boolean(),
 });
 export const AdminDemoCounts = z.strictObject({
   new: z.number().int(),
@@ -382,6 +416,31 @@ export const AdminDemoCounts = z.strictObject({
   rejected: z.number().int(),
 });
 export const AdminDemoAnswer = z.strictObject({ rows: z.array(AdminDemoRow), total: z.number().int(), counts: AdminDemoCounts });
+
+/** GET /admin/v1/demo-requests/:id/review (admin, 1360): what the convert screen blocks or warns about. */
+const LoginTaken = z.strictObject({ companyName: z.string().nullable(), phoneMasked: z.string().nullable() }).nullable();
+export const AdminDemoReviewAnswer = z.strictObject({
+  /** The request's phone is already a login (block). */
+  phoneTaken: LoginTaken,
+  /** The second person's phone is already a login (block when that person is created). */
+  setupPhoneTaken: LoginTaken,
+  /** Other converted requests with the same ICE (warn: the reason must contain "ICE"). */
+  iceConverted: z.array(z.strictObject({ requestId: z.uuid(), companyId: z.uuid(), companyName: z.string(), convertedAt: z.string().nullable() })),
+  /** The e-mail is already an account's e-mail (warn: the reason must contain "mail"). */
+  emailOnAccount: z.boolean(),
+  /** Other requests with the same e-mail, ICE or phone (newest first, 20 at most). */
+  siblings: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      createdAt: z.string(),
+      status: DemoStatus,
+      companyName: z.string(),
+      sameEmail: z.boolean(),
+      sameIce: z.boolean(),
+      samePhone: z.boolean(),
+    }),
+  ),
+});
 
 /** POST /admin/v1/demo-requests/:id/status — exploitation, reason (the note shown in the list = the reason, 300 characters). */
 export const AdminDemoStatusBody = AdminWriteBase.extend({ status: DemoStatus });
@@ -444,14 +503,20 @@ export const AdminAiUsageCompanyAnswer = z.strictObject({
 /** Days an access sheet made by staff stays valid (the credential plan's TEMP_PASSWORD_DAYS). */
 export const ADMIN_SHEET_DAYS = TEMP_PASSWORD_DAYS;
 
-/** '06 12 34 56 78', '0612345678', '00212612345678', '+212 612-345-678' -> '+212612345678'; anything else unchanged. */
+/** '06 12 34 56 78', '0612345678', '00212612345678', '+212 612-345-678' -> '+212612345678'; anything else unchanged.
+ * Arabic-Indic digits (٠-٩, ۰-۹) count as digits (1360: the Arabic site form). */
 export function adminPhone(raw: string): string {
-  const s = raw.trim().replace(/[\s.()-]/g, '');
+  const s = raw
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s.()-]/g, '');
   if (/^0[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(1)}`;
   if (/^00[1-9][0-9]{7,14}$/.test(s)) return `+${s.slice(2)}`;
   return s;
 }
-const AdminPhone = z.string().max(40).transform(adminPhone).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
+/** A phone as staff or a prospect types it -> E.164 (the admin seat's rule; also the public demo form, 1360). */
+export const AdminPhone = z.string().max(40).transform(adminPhone).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
 // The database refuses a control character in a name (0194); refused here first.
 const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
 const PersonName = z.string().trim().min(1).max(80).regex(NO_CONTROL).refine(nameOk);
@@ -462,7 +527,8 @@ export const AdminSeat = z.strictObject({ name: PersonName, phone: AdminPhone })
 export const AdminCreateCompanyBody = AdminWriteBase.extend({
   companyName: CompanyName,
   owner: AdminSeat,
-  admin: AdminSeat,
+  /** 1360: null = one person — the owner sets Mosaid up himself (one seat, his sheet at once). */
+  admin: AdminSeat.nullable(),
   /** 0759: "Hors TVA ?" yes = the company is outside VAT (stock valued TTC); absent / false = it recovers VAT (HT, the default). */
   outsideVat: z.boolean().optional(),
 });
