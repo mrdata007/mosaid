@@ -88,10 +88,9 @@ export const CHANTIERS_LIST = defineList({
   banner: NewChantierHost,
 });
 
-/** The kanban card's second line: city · progress · open requests (the server's figures). */
-export function cardSubtitle(r: Pick<ChantierRow, 'city' | 'progressBp' | 'openRequests'>): string {
+/** The kanban card's second line: city · open requests (the server's figures); the progress is the bar under the title. */
+export function cardSubtitle(r: Pick<ChantierRow, 'city' | 'openRequests'>): string {
   const parts = [r.city];
-  if (r.progressBp !== null) parts.push(i18n.t('kanban.progress', { ns: 'chantiers', value: formatBp(r.progressBp) }));
   if (r.openRequests > 0) parts.push(i18n.t('kanban.requests', { ns: 'chantiers', count: r.openRequests }));
   return parts.filter(Boolean).join(' · ');
 }
@@ -101,6 +100,7 @@ export const CHANTIERS_KANBAN = defineKanban({
   list: CHANTIERS_LIST,
   title: (r) => r.name,
   subtitle: cardSubtitle,
+  progress: (r) => (r.progressBp === null ? null : { bp: r.progressBp, text: formatBp(r.progressBp), label: i18n.t('kanban.progress', { ns: 'chantiers', value: formatBp(r.progressBp) }) }),
   badge: (r) => ({ tone: STATUS_TONE[r.projectStatus], s: STATUS_SHAPE[r.projectStatus], labelKey: projectStatusKey(r.projectStatus) }),
   groupLabelKey: (g, key) => (key !== null && g === 'status' ? projectStatusKey(key as ProjectStatus) : null),
 });
