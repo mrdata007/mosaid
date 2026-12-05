@@ -8,6 +8,7 @@
 import { z } from 'zod';
 import type { ImportCell } from './cells.js';
 import { normHeader, type HeaderSpec } from './headers.js';
+import { CALC_PRICE_LIST_IMPORT_META } from './meta-calc-price-list.js';
 import { EMPLOYEES_IMPORT_META } from './meta-employees.js';
 import { CUSTOMERS_IMPORT_META, SUPPLIERS_IMPORT_META } from './meta-partners.js';
 import { CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META } from './meta-openings.js';
@@ -27,6 +28,7 @@ export const IMPORT_TARGET_KEYS = [
   'employees',
   'price_rules',
   'tender_lines',
+  'calc_price_list',
 ] as const;
 export type ImportTargetKey = (typeof IMPORT_TARGET_KEYS)[number];
 
@@ -88,6 +90,7 @@ export const IMPORT_TARGET_METAS: Readonly<Record<string, ImportTargetMeta>> = O
   supplier_open_items: SUPPLIER_OPEN_ITEMS_IMPORT_META,
   price_rules: PRICE_RULES_IMPORT_META,
   tender_lines: TENDER_LINES_IMPORT_META,
+  calc_price_list: CALC_PRICE_LIST_IMPORT_META,
 });
 
 /** Targets a caller may use: data.import is already checked; every `needs` code held; pack ones only while the pack is on. */
@@ -166,6 +169,8 @@ export const NEVER_PERSONAL_FIELDS: Readonly<Record<string, readonly string[]>> 
   site_opening_stock: ['item'],
   price_rules: ['itemCode'],
   tender_lines: ['priceNo'],
+  // a supplier's printed reference ("AB12345") is shaped like a CIN: it is a reference, never a person
+  calc_price_list: ['reference'],
 });
 
 /** The field keys of `meta` that are never personal (NEVER_PERSONAL_FIELDS, pii fields excluded). */

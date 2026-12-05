@@ -66,11 +66,17 @@ diff -r "$T/src" "$T/restore2" >/dev/null && [ ! -e "$T/restore2/old-file" ] && 
 
 # 4. a damaged copy on the box, a wrong key, a bad name
 cp "$T/box/n8n/$name" "$T/good.age"
-printf 'X' | dd of="$T/box/n8n/$name" bs=1 seek=100 conv=notrunc 2>/dev/null
+# Damage ONE byte for certain: write a byte different from the one that is there. (A fixed 'X' was a no-op about
+# 1 time in 64: offset 100 lies in the base64 text of age's header, 'X' is one of its 64 characters; then the
+# "damaged" copy was intact, the restore went through, wiped the target and the checks below blamed the wrong key.)
+orig="$(dd if="$T/box/n8n/$name" bs=1 skip=100 count=1 2>/dev/null | od -An -tu1 | tr -d ' ')"
+printf "\\$(printf '%03o' $(( (orig + 1) % 256 )))" | dd of="$T/box/n8n/$name" bs=1 seek=100 conv=notrunc 2>/dev/null
+! cmp -s "$T/good.age" "$T/box/n8n/$name" && ok "the copy on the box is really damaged" || bad "test setup: the damaged copy is identical to the good one"
 echo keep > "$T/restore2/keep"
 if AGE_IDENTITY="$AGE_IDENTITY" N8N_RESTORE_WIPE=1 bash $B restore "$name" "$T/restore2"; then bad "a damaged copy was restored"; else ok "damaged copy refused"; fi
 [ -f "$T/restore2/keep" ] && ok "damaged copy changed nothing in the target" || bad "damaged copy emptied the target"
 cp "$T/good.age" "$T/box/n8n/$name"
+echo keep > "$T/restore2/keep"   # a fresh marker: this check stands on its own, whatever happened above
 age-keygen -o "$T/other.txt" 2>/dev/null
 if AGE_IDENTITY="$(cat "$T/other.txt")" N8N_RESTORE_WIPE=1 bash $B restore "$name" "$T/restore2"; then bad "restored with the wrong key"; else ok "wrong key refused"; fi
 [ -f "$T/restore2/keep" ] && ok "wrong key changed nothing in the target" || bad "wrong key emptied the target"

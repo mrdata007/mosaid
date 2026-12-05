@@ -1,6 +1,7 @@
 // The import targets of this build (plan 2026-11-19 §3), by key. One line per target; S1 ships none
 // (the engine is proved by a test-only target, api/test/fixtures/import-test-target.ts). Each key must
 // also have its meta in contract IMPORT_TARGET_METAS (api/test/imports-engine.test.ts checks it).
+import { priceListTarget } from './calc-price-list.js';
 import { customersTarget } from './customers.js';
 import { employeesTarget } from './employees.js';
 import { itemsTarget } from './items.js';
@@ -23,6 +24,7 @@ export const IMPORT_TARGETS: ReadonlyMap<string, AnyImportTarget> = new Map<stri
   ['supplier_open_items', supplierOpenItemsTarget],
   ['price_rules', priceRulesTarget],
   ['tender_lines', tenderLinesTarget],
+  ['calc_price_list', priceListTarget],
 ]);
 
 export type { AnyImportTarget, FieldCells, ImportIssue, ImportLine, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
