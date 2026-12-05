@@ -165,6 +165,10 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      # Where the consent screen lives (the web app). Needed as soon as MCP_PUBLIC_URL is set: the API refuses to start
+      # (config_invalid) without it. Not read while MCP_PUBLIC_URL is empty. Do NOT pass MCP_REDIRECT_URIS /
+      # MCP_CIMD_HOSTS here as ${VAR:-}: an empty string is not "unset", it would empty the lists; the code has the defaults.
+      MCP_CONSENT_URL: ${MCP_CONSENT_URL:-https://${APP_DOMAIN}/connecteurs/autoriser}
       # Marchés AI: Claude API key. Empty = the AI routes answer 503 ai_unavailable (no paid call).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Inbox reader (0200/0219) and voice chat (0225): off by default. GEMINI_API_KEY is needed for
