@@ -103,7 +103,7 @@
       hot = el('button', 'tour-hot');
       hot.type = 'button';
       hot.setAttribute('aria-label', pick(s.caption));
-      var h = s.hotspot;
+      var h = (L === 'ar' && s.hotspot.ar) || s.hotspot;
       // CSSOM custom properties are allowed under a strict CSP (unlike a style attribute in markup)
       hot.style.setProperty('--x', h.x + '%'); hot.style.setProperty('--y', h.y + '%');
       hot.style.setProperty('--w', h.w + '%'); hot.style.setProperty('--h', h.h + '%');

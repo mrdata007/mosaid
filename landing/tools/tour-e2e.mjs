@@ -52,6 +52,7 @@ for (const lang of ['fr', 'ar']) {
       await page.locator('#demo-tour').scrollIntoViewIfNeeded();
       const w = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       log(w <= 0, `${tag} no horizontal overflow (${w})`);
+      await page.waitForTimeout(500);
       await page.screenshot({ path: join(out, `${tag}-first.png`), fullPage: false });
       const total = await page.locator('.tour-dot').count();
       let steps = 0;
