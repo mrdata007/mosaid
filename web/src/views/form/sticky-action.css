@@ -1,0 +1,35 @@
+/* Phone (<48em): the form's main button (Confirmer, Valider, Enregistrer...) stays pinned at the bottom of the screen.
+   The statusbar sits at the top of the sheet, so a sticky offset cannot hold it: it is fixed to the true bottom edge
+   (the webclient is 100dvh, there is no bottom nav). A backdrop strip behind it keeps the fields readable.
+   The assistant button rides above the bar, like Pointage's bar. The scroller already ends with room for both
+   (fab.css: 76 + 56 + 12 px >= bar height + 56 + 12 px). */
+.o-pager[data-single] {
+  display: none;
+}
+
+@media (width < 48em) {
+  .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary:not(.o-btn--primary ~ .o-btn--primary) {
+    position: fixed;
+    inset-inline: 0.75rem;
+    inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0rem));
+    z-index: 40;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    inline-size: auto;
+  }
+
+  .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary:not(.o-btn--primary ~ .o-btn--primary)::before {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: calc(4.25rem + env(safe-area-inset-bottom, 0rem));
+    z-index: -1;
+    border-block-start: thin solid var(--o-color-border);
+    background: var(--o-color-surface);
+  }
+
+  .o-webclient:has(.o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary) .mo-asst-root {
+    inset-block-end: calc(5rem + env(safe-area-inset-bottom, 0rem));
+  }
+}
