@@ -68,6 +68,8 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['calc_lines', 'cost_centimes'],
   ['calc_lines', 'price_centimes'],
   ['calc_library_rows', 'unit_cost_centimes'],
+  // 1419 supplier price lists: the unit price of a row (definer functions with calc.price only)
+  ['calc_price_list_rows', 'unit_cost_centimes'],
   ['calc_rates', 'amount_centimes'],
   ['calc_quote_line_map', 'cost_centimes'],
 ];
