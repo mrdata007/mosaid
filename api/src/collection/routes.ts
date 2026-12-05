@@ -15,6 +15,7 @@ import { ApiError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { MAIL_UNSUB_ROUTE } from '../public/mail-unsubscribe.js';
+import { collectionTemplate } from '../mail/template-params.js';
 import type { Mailer } from '../mail/types.js';
 import { MIN_SECRET_LENGTH, unsubscribeUrl } from '../mail/unsub.js';
 import type { Header, LegalAnswer } from '../pdf/routes.js';
@@ -113,6 +114,13 @@ export function registerCollectionRoutes(app: FastifyInstance, deps: CollectionR
         to,
         subject: rendered.subject,
         text: rendered.text,
+        template: collectionTemplate({
+          companyName: claimed.companyName,
+          customerName: claimed.customerName,
+          invoices: claimed.invoices,
+          lang: claimed.language ?? 'fr',
+          attached: built.attachments.length > 0,
+        }),
         fromName: claimed.companyName,
         ...(claimed.replyTo ? { replyTo: claimed.replyTo } : {}),
         ...(Object.keys(headers).length > 0 ? { headers } : {}),

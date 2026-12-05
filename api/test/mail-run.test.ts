@@ -102,6 +102,11 @@ describe('runNotifications', () => {
     expect(c1[0]!.fromName).toMatch(/^Société \d+ SARL$/);
     expect(c1[0]!.replyTo).toMatch(/^contact\d+@societe\.example$/);
     expect(c1[0]!.text).toContain(`${URL_}/v1/public/mail-unsubscribe?t=`);
+    // the HTML template rides along (plain text above stays the fallback)
+    expect(c1[0]!.template).toMatchObject({ name: 'client-payment-reminder', lang: 'fr', params: { LEVEL: '1', MORE_COUNT: 0 } });
+    expect(c1[0]!.template!.params.COMPANY_NAME).toMatch(/^Société \d+ SARL$/);
+    expect(String(c1[0]!.template!.params.UNSUB_URL)).toContain(`${URL_}/v1/public/mail-unsubscribe?t=`);
+    expect((c1[0]!.template!.params.INVOICES as unknown[]).length).toBe(2);
     expect(to(m.sent, A.owner)).toHaveLength(1);
     expect(to(m.sent, B.client)).toHaveLength(0);
     expect(to(m.sent, B.owner)).toHaveLength(0);
@@ -178,6 +183,12 @@ describe('runNotifications', () => {
       }
     }
     expect(ownerMail.slice(0, 2).every((mail) => !/MAD|درهم/.test(mail.text))).toBe(true);
+    // c1 and m1 carry their HTML template in the recipient's language; the others stay plain text
+    const lang = isArabic ? 'ar' : 'fr';
+    expect(customerMail[0]!.template).toMatchObject({ name: 'client-payment-reminder', lang });
+    expect(customerMail[1]!.template).toBeUndefined();
+    expect(ownerMail[0]!.template).toMatchObject({ name: 'new-tenders-digest', lang, params: { NOTICES_COUNT: 0 } });
+    expect(ownerMail[1]!.template).toBeUndefined();
     await admin('UPDATE mail_settings SET master_on = false WHERE company_id = $1', [C.id]);
   });
 

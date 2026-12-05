@@ -87,6 +87,8 @@ const EnvSchema = z.object({
   RECOVERY_EMAIL_AUTH: z.string().optional(),
   RECOVERY_EMAIL_BODY: z.string().optional(),
   RECOVERY_EMAIL_FROM: z.string().optional(),
+  // Brevo HTML template ids of the e-mails (JSON, see mail/brevo.ts). Empty = plain text only.
+  MAIL_TEMPLATE_IDS: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -408,7 +410,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const recovery: RecoveryProviders = { sms: null, email: null };
   for (const [k, prefix] of [['sms', 'RECOVERY_SMS'], ['email', 'RECOVERY_EMAIL']] as const) {
     try {
-      const vars = Object.fromEntries(Object.entries(e).filter(([n]) => n.startsWith(`${prefix}_`)).map(([n, v]) => [n, typeof v === 'string' ? v : undefined]));
+      const vars = Object.fromEntries(
+        Object.entries(e)
+          .filter(([n]) => n.startsWith(`${prefix}_`) || (prefix === 'RECOVERY_EMAIL' && n === 'MAIL_TEMPLATE_IDS'))
+          .map(([n, v]) => [n, typeof v === 'string' ? v : undefined]),
+      );
       recovery[k] = providerFromEnv(prefix, vars, !cookieSecure);
     } catch (err) {
       bad.push((err as Error).message);
