@@ -1,0 +1,17 @@
+# Weekly refresh of the Base de prix Mosaid (« Repère »): app.calc_market_refresh as erp_migrator (DATABASE_ADMIN_URL of the
+# ops service). Only anonymised aggregates; a key is written only with at least 5 contributing companies; test companies and
+# companies that opted out in Paramètres are left out. Prints the number of keys written.
+# Started by mosaid-calc-market.timer. By hand: deploy/mosaid.sh calc-market [--days N]
+# A failure alerts the phone through mosaid-alert@ (same as the backup); there is no heartbeat row for this job.
+[Unit]
+Description=Mosaid weekly refresh of the Base de prix Mosaid
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh calc-market
+TimeoutStartSec=30min
