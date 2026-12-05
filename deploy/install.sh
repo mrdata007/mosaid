@@ -161,7 +161,7 @@ for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-import-notices.service mosaid-import-notices.timer          mosaid-notice-reader.service mosaid-notice-reader.timer \
          mosaid-finance-agent.service mosaid-finance-agent.timer mosaid-appdown.service mosaid-appdown.timer \
-         mosaid-alert@.service; do
+         mosaid-n8n-firewall.service mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh

@@ -140,9 +140,9 @@ if [ -s "$WORK/entry.sh" ]; then
   mkdir -p "$WORK/bin"
   printf '#!/bin/sh\necho "TINI-STARTED $*"\n' > "$WORK/bin/tini"; chmod +x "$WORK/bin/tini"
   guard() { PATH="$WORK/bin:$PATH" N8N_ENCRYPTION_KEY="$1" sh -c "$(cat "$WORK/entry.sh")" n8n-entry 2>&1; }
-  for k in "" "short" "0123456789abcdef0123456789abcde"; do
+  for k in "" "short" "0123456789abcdef0123456789abcde" "0000000000000000000000000000000000000000" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" "0123456789abcdef 0123456789abcdef0123456789" "0123456789abcdef0123456789abcdef;ls" "0123456789abcdef0123456789abcdef\$(id)"; do
     if out="$(guard "$k")"; then bad "the guard let n8n start with a ${#k}-character key"; else
-      case "$out" in *"refuses to start"*) ok "key guard refuses a ${#k}-character key" ;; *) bad "guard failed without saying why: $out" ;; esac
+      case "$out" in *"refuses to start"*) ok "key guard refuses a bad key (${#k} characters)" ;; *) bad "guard failed without saying why: $out" ;; esac
     fi
   done
   if out="$(guard 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)"; then

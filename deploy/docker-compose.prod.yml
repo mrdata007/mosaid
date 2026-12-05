@@ -298,8 +298,14 @@ services:
       - /bin/sh
       - -c
       - |
-        if [ "$${#N8N_ENCRYPTION_KEY}" -lt 32 ]; then
-          echo "n8n refuses to start: set N8N_ENCRYPTION_KEY (32+ characters, openssl rand -hex 32) in the env file" >&2
+        k="$$N8N_ENCRYPTION_KEY"
+        bad=0
+        [ "$${#k}" -ge 32 ] || bad=1
+        case "$$k" in *[!A-Za-z0-9_+/=.-]*) bad=1 ;; esac
+        # one character repeated (all zeros, all a): not a key
+        if [ "$$bad" = 0 ] && command -v tr >/dev/null 2>&1 && [ -z "$$(printf %s "$$k" | tr -d "$$(printf %.1s "$$k")")" ]; then bad=1; fi
+        if [ "$$bad" = 1 ]; then
+          echo "n8n refuses to start: set N8N_ENCRYPTION_KEY (32+ letters / digits, not one character repeated, no spaces; openssl rand -hex 32) in the env file" >&2
           exit 1
         fi
         exec tini -- /docker-entrypoint.sh "$$@"
@@ -356,6 +362,9 @@ services:
     cpus: 1
     pids_limit: 256
     networks: [n8n_edge, n8n_egress]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     healthcheck:
       # n8n's own /healthz, from inside (Caddy answers 403 to /healthz from outside).
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

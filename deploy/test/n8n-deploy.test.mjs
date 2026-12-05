@@ -101,5 +101,44 @@ test('mosaid.sh: backup runs the n8n copy first and never lets it skip the datab
   const snap = m.slice(m.indexOf('n8n_snapshot() {'), m.indexOf('n8n_backup() {'));
   assert.match(snap, /trap '"\$\{N8N_COMPOSE\[@\]\}" unpause n8n[^\n]*' EXIT/, 'unpause on every exit');
   assert.match(snap, /trap 'exit 1' TERM INT HUP/, 'a signal also unpauses');
-  assert.ok(snap.indexOf('pause n8n') > snap.indexOf('trap '), 'the trap is set before the pause');
+  assert.ok(snap.indexOf('" pause n8n >/dev/null') > snap.indexOf('trap '), 'the trap is set before the pause');
+});
+
+test('mosaid.sh: a paused n8n (earlier backup killed) is resumed with an alert; the work inside the pause has a time limit', () => {
+  const m = file('mosaid.sh');
+  const snap = m.slice(m.indexOf('n8n_snapshot() {'), m.indexOf('n8n_backup() {'));
+  assert.match(snap, /== paused \]\]; then\n\s+if "\$\{N8N_COMPOSE\[@\]\}" unpause n8n/, 'paused -> unpause first');
+  assert.match(snap, /n8n_alert "Mosaid: n8n was found paused/);
+  assert.match(snap, /timeout -k 10 300 "\$\{COMPOSE\[@\]\}" run .* ops \/srv\/deploy\/n8n-backup\.sh snapshot/, '300 s limit inside the pause');
+  assert.match(m, /n8n_running\(\) \{ \[\[ "\$\(n8n_state\)" == running \|\| "\$\(n8n_state\)" == paused \]\]; \}/, 'paused counts as up (no restore over it)');
+});
+
+test('n8n-firewall.sh print: DNS + web out only, nothing to the host, private ranges or metadata', () => {
+  const sh = fileURLToPath(new URL('../scripts/n8n-firewall.sh', import.meta.url));
+  const r = spawnSync('bash', [sh, 'print', '--subnet', '172.31.0.0/24', '--bridge', 'br-abc123'], { encoding: 'utf8' });
+  if (r.error) return; // no bash on this machine
+  assert.equal(r.status, 0, r.stderr);
+  const lines = r.stdout.trim().split('\n');
+  assert.equal(lines[0], 'DOCKER-USER|-s 172.31.0.0/24 -j MOSAID-N8N');
+  assert.equal(lines[1], 'INPUT|-i br-abc123 -j MOSAID-N8N-IN');
+  const fwd = lines.filter((l) => l.startsWith('MOSAID-N8N|')).map((l) => l.split('|')[1]);
+  assert.equal(fwd.at(-1), '-j DROP', 'default = drop');
+  for (const must of ['-p udp --dport 53 -j RETURN', '-p tcp --dport 53 -j RETURN', '-d 169.254.0.0/16 -j DROP', '-d 10.0.0.0/8 -j DROP', '-d 172.16.0.0/12 -j DROP', '-d 192.168.0.0/16 -j DROP', '-p tcp -m multiport --dports 80,443 -j RETURN']) {
+    assert.ok(fwd.includes(must), must);
+  }
+  // the private-range drops come before the general 80/443 allowance, so 443 to a private address is refused
+  assert.ok(fwd.indexOf('-d 10.0.0.0/8 -j DROP') < fwd.indexOf('-p tcp -m multiport --dports 80,443 -j RETURN'));
+  const inp = lines.filter((l) => l.startsWith('MOSAID-N8N-IN|')).map((l) => l.split('|')[1]);
+  assert.equal(inp.at(-1), '-j DROP', 'nothing from n8n to the host');
+  assert.notEqual(spawnSync('bash', [sh, 'print', '--subnet', 'x', '--bridge', 'br-abc123; id'], { encoding: 'utf8' }).status, 0, 'a bad value is refused');
+  const unit = file('systemd/mosaid-n8n-firewall.service');
+  assert.match(unit, /ExecStart=@MOSAID_DIR@\/deploy\/scripts\/n8n-firewall\.sh apply/);
+});
+
+test('mosaid.sh n8n-check-walls tries the real ports, the gateway and the metadata address, with an internet control', () => {
+  const m = file('mosaid.sh');
+  const w = m.slice(m.indexOf('n8n_check_walls() {'), m.indexOf('n8n_restore() {'));
+  for (const hp of ['["db", 5432]', '["api", 8080]', '["admin-api", 8081]', '["admin-api-edge", 8081]', '"169.254.169.254", 80']) assert.ok(w.includes(hp), hp);
+  assert.match(w, /\/proc\/net\/route/);
+  assert.match(w, /control: the internet/);
 });

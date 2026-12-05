@@ -85,10 +85,25 @@ if AGE_RECIPIENT= bash $B snapshot; then bad "snapshot without AGE_RECIPIENT suc
 grep -q 'n8n backup FAILED' "$T/alerts" && ok "the failure raised an alert" || bad "no alert"
 if BACKUP_REMOTE= bash $B ship; then bad "ship without BACKUP_REMOTE succeeded"; else ok "ship without a box fails (never silently local only)"; fi
 
-# 6. retention: an old local copy goes, a recent one stays
-touch -d '10 days ago' "$T/backup/n8n/n8n-20200101T000000Z.tar.age" "$T/backup/n8n/n8n-20200101T000000Z.tar.age.sha256"
+# 6. retention: old copies go (local and on the box), the newest 3 stay whatever their age
+for d in 01 02 03 04 05; do
+  for suffix in "" .sha256 .info; do : > "$T/backup/n8n/n8n-202001${d}T000000Z.tar.age$suffix"; done
+  touch -d '400 days ago' "$T/backup/n8n/n8n-202001${d}T000000Z.tar.age"
+done
 bash $B ship >/dev/null
-[ ! -e "$T/backup/n8n/n8n-20200101T000000Z.tar.age" ] && [ -e "$f" ] && ok "retention: old local copy pruned, recent kept" || bad "retention"
+left="$(cd "$T/backup/n8n" && ls n8n-*.tar.age | tr '
+' ' ')"
+[ "$left" = "n8n-20200104T000000Z.tar.age n8n-20200105T000000Z.tar.age $name " ] && ok "retention: old copies pruned locally, newest 3 kept" || bad "local retention left: $left"
+[ ! -e "$T/backup/n8n/n8n-20200101T000000Z.tar.age.sha256" ] && ok "retention: the pruned copy's sidecars went too" || bad "sidecar left behind"
+rleft="$(cd "$T/box/n8n" && ls n8n-*.tar.age | tr '
+' ' ')"
+[ "$rleft" = "n8n-20200104T000000Z.tar.age n8n-20200105T000000Z.tar.age $name " ] && ok "retention: same on the box" || bad "remote retention left: $rleft"
+# only old copies on the box (backups stopped): the newest 3 still stay
+for x in "$T"/box/n8n/n8n-*; do case "$x" in *"$name"*) rm -f "$x" ;; esac; done
+rm -f "$T"/backup/n8n/n8n-*
+for d in 01 02 03 04 05; do : > "$T/backup/n8n/n8n-202001${d}T000000Z.tar.age"; : > "$T/box/n8n/n8n-202001${d}T000000Z.tar.age"; done
+N8N_SRC="$T/empty" bash $B ship >/dev/null || true
+[ "$(ls "$T/box/n8n"/n8n-*.tar.age | wc -l)" -ge 3 ] && ok "retention: backups stopped, the newest copies are never all deleted" || bad "all copies deleted"
 [ "$fail" = 0 ] && echo "N8N BACKUP CHECK PASSED" || { echo "N8N BACKUP CHECK FAILED" >&2; exit 1; }
 INNER
 # A run that printed nothing (no stdin, wrong image) must not pass.

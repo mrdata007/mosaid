@@ -38,7 +38,7 @@ for the n8n editor. n8n sends its own `Content-Security-Policy` (from n8n 3.0: n
 `Referrer-Policy: no-referrer`, CORP `same-origin`, COOP `same-origin-allow-popups` (the OAuth "connect" window of a
 credential must talk back to the editor), `X-Robots-Tag: noindex`, `Cache-Control: no-store` when n8n set none, no
 `Server` header. `frame-ancestors 'self'` rather than the plan's `'none'`: the editor shows its own form / chat
-previews in frames. Deploy check: the editor's answer must carry n8n's own CSP (section 4, step 6).
+previews in frames. Deploy check: the editor's answer must carry n8n's own CSP (section 4, step 9).
 
 **Walls inside the server** (`deploy/docker-compose.prod.yml`, checked by `deploy/test/compose-check.sh`):
 
@@ -56,8 +56,15 @@ previews in frames. Deploy check: the editor's answer must carry n8n's own CSP (
 
 - The container's root file system is writable (n8n writes outside its data folder at start-up). `read_only: true` with
   a `/tmp` tmpfs is a follow-up once the first start has shown what it writes; I could not run the image here.
-- n8n can reach the internet and, like every container, the Docker host's gateway address. Close the host's own
-  listening ports to the Docker bridges in the host firewall if any exist beyond 22/80/443 (not changed here).
+- Without the host firewall (section 4, step 7) n8n can reach the internet AND the Docker host's gateway address with every
+  port the host listens on (SSH, anything bound to 0.0.0.0), the LAN and the cloud metadata address. The compose walls
+  do not cover that: `deploy/scripts/n8n-firewall.sh` does. It is a deploy step, not optional.
+- Calling Mosaid from n8n by its public name (`https://api.mosaid.ma`) goes out to the server's own public address and
+  back in (hairpin). Whether that path works on this host is NOT verified here; the firewall lets exactly that traffic
+  through (web ports DNATed to Caddy). If it fails, the fix is a network alias (`api.mosaid.ma` on `n8n_edge` pointing at
+  Caddy, real certificate, no hairpin): decide that in the flows PR, after a test from the container.
+- The flows PR must verify Meta's `X-Hub-Signature-256` HMAC (app secret) on every `/webhook/*` call inside the workflow:
+  Caddy has no rate limit and any host on the internet can post to `/webhook/*`; a workflow must not trust a call without it.
 - 768 MB is the plan's figure. n8n 3.x starts a task runner for Code nodes inside the same container. Watch it the first
   days: `docker stats --no-stream`, and `docker inspect -f '{{.State.OOMKilled}}' <container>`; raise `mem_limit` if killed.
 - The editor is closed to IPv6 clients unless an IPv6 address is in `N8N_ALLOW_IPS`. Ali's address is IPv4 (102.78.73.102);
@@ -117,35 +124,49 @@ On the server, in the checked-out repo, as root. The env file is `/etc/mosaid/mo
    `grep -q '^N8N_ENCRYPTION_KEY=.\+' /etc/mosaid/mosaid.env || sed -i "s|^N8N_ENCRYPTION_KEY=$|N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)|" /etc/mosaid/mosaid.env`
    Then put a copy in `erp-data/secrets` and in Ali's password manager (copy from the file, not from a terminal
    that logs). **A lost key = every credential saved in n8n is lost.**
-4. The list and the profile: set `N8N_ALLOW_IPS=102.78.73.102`, `N8N_DOMAIN=n8n.mosaid.ma`, and add `n8n` to
-   `COMPOSE_PROFILES` (e.g. `COMPOSE_PROFILES=n8n`, or `procurement,n8n` when another profile is already there).
-   Check the file is still `chmod 600`.
+4. The list and the profile: keep **`N8N_ALLOW_IPS` EMPTY for now** (the editor is then 403 for everyone: nobody can
+   create the owner account yet). Set `N8N_DOMAIN=n8n.mosaid.ma` and add `n8n` to `COMPOSE_PROFILES` (e.g.
+   `COMPOSE_PROFILES=n8n`, or `procurement,n8n` when another profile is already there). Check the file is still `chmod 600`.
 5. Start. The web image carries the Caddyfile and `env.sh`, so it must be REBUILT, not only restarted:
    `deploy/mosaid.sh up` (build + migrate + start everything, n8n included through the profile), or only the two:
    `docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml build web && docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml up -d --wait n8n web`.
    The first n8n start pulls the image and migrates its database (up to about a minute). Caddy asks Let's Encrypt for
-   `n8n.mosaid.ma` on its own (ports 80/443 as for the other names).
+   `n8n.mosaid.ma` on its own (ports 80/443 as for the other names). Caddy's log says "N8N_ALLOW_IPS is empty": expected.
    Without the profile in the env file, `deploy/mosaid.sh up|restart` leave n8n alone (it keeps running; it is not recreated).
-6. Checks (from the server, which is NOT in the allow-list unless its address is listed):
-   - `curl -s -o /dev/null -w '%{http_code}\n' https://n8n.mosaid.ma/` gives `403`; same for `/rest/settings` and `/healthz`.
+6. Checks with the list still EMPTY (from the server and from anywhere):
+   - `curl -s -o /dev/null -w '%{http_code}\n' https://n8n.mosaid.ma/` gives `403`; same for `/rest/settings`, `/healthz`,
+     `/webhook-test/x`, `/signin`.
    - `curl -s -o /dev/null -w '%{http_code}\n' https://n8n.mosaid.ma/webhook/anything` gives a `404` JSON from n8n
      ("webhook not registered"): it is public and n8n answers.
-   - From Ali's address: the editor opens. `curl -sI https://n8n.mosaid.ma/` from there must show n8n's own
-     `content-security-policy` (with a nonce and `unsafe-eval`) AND ours (`frame-ancestors 'self'`).
-   - Walls from inside the container (each must say UNREACHABLE):
-     `for h in db admin-api admin-api-edge api ops web; do docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml exec -T n8n node -e "require('node:net').connect({host:'$h',port:5432,timeout:2000}).on('connect',()=>{console.log('$h REACHABLE');process.exit()}).on('error',()=>{console.log('$h UNREACHABLE');process.exit()}).on('timeout',()=>{console.log('$h UNREACHABLE');process.exit()})"; done`
-     (`web` is the one name that resolves on `n8n_edge`; port 5432 is closed there, so it must say UNREACHABLE too.)
-   - `docker stats --no-stream` (n8n under 768 MB) and `deploy/mosaid.sh smoke` (the app smoke test).
-   - `deploy/mosaid.sh backup` once by hand, then look for `n8n copy ... published` in its output.
-7. Tell Ali the editor is ready for the first login (section 5). **Until he has created the owner account, anyone at an
-   allowed address could create it: do step 7 right after step 6.**
+   - `docker stats --no-stream` (n8n under 768 MB), `deploy/mosaid.sh smoke` (the app smoke test), and
+     `deploy/mosaid.sh backup` once by hand, then look for `n8n copy ... published` in its output.
+7. **Host firewall (root).** `deploy/scripts/n8n-firewall.sh apply` (idempotent; `check` and `remove` also exist; or
+   `deploy/mosaid.sh n8n-firewall apply`). It adds two chains and one jump each in `DOCKER-USER` and `INPUT`: n8n's network
+   may send DNS (53) and web (80/443) only; the host itself (gateway address, SSH, every listening port), the private
+   ranges, the CGNAT range and `169.254.0.0/16` (cloud metadata) are dropped. Make it survive reboots:
+   `systemctl enable --now mosaid-n8n-firewall.service` (the unit is copied by `deploy/install.sh`, not enabled). The rules
+   use the network's subnet and bridge name, so run `apply` again after any `docker compose down` that removes the network
+   (the unit does it at boot). Then the wall check, from inside the container:
+   `deploy/mosaid.sh n8n-check-walls`: every line must say `ok`: `db:5432`, `api:8080`, `admin-api:8081`, `admin-api-edge:8081`,
+   the gateway on 22 / 25 / 5432 / 8080 / 8081 / 80 / 443, `169.254.169.254:80` UNREACHABLE, and the control (the internet on 443)
+   REACHABLE. Without step 7 the gateway lines FAIL: that is the point of the check.
+8. **Only when Ali is at his keyboard**, and after confirming that `102.78.73.102` is his OWN fixed address (not a shared or
+   mobile CGNAT one: ask him to compare with what https://ifconfig.me shows on his computer): set `N8N_ALLOW_IPS=102.78.73.102` in the env file and
+   `deploy/mosaid.sh restart` (or `docker compose ... up -d web`: only Caddy needs the new list). Ali creates the owner account
+   AT ONCE (section 5) and turns on 2FA. The owner-setup form is open to whoever is in the list until he has finished: that
+   is why the list stays empty until this moment. After the owner exists, open nothing more.
+9. From Ali's address: the editor opens; `curl -sI https://n8n.mosaid.ma/` from there shows n8n's own `content-security-policy`
+   (with a nonce and `unsafe-eval`) AND ours (`frame-ancestors 'self'`). Then, in the editor, a Code or HTTP Request node test
+   against `http://<gateway>:22` (the gateway address is the one on the `22` line of `n8n-check-walls`)
+   must fail: the same wall seen from n8n's own side.
 
 If n8n does not become healthy: `deploy/mosaid.sh logs n8n`. "n8n refuses to start: set N8N_ENCRYPTION_KEY" = the key
-is empty or shorter than 32 characters. The rest of the stack is not affected (the customer site does not wait for n8n).
+is empty, shorter than 32 characters, has a space or a character other than letters, digits and `_+/=.-`, or is one
+character repeated. The rest of the stack is not affected (the customer site does not wait for n8n).
 
 ## 5. First login (Ali, in the editor, never in chat)
 
-1. From the allowed address open `https://n8n.mosaid.ma`. The "Set up owner account" form appears.
+1. Only after the lead set `N8N_ALLOW_IPS` to Ali's address (section 4, step 8), from that address, open `https://n8n.mosaid.ma`. The "Set up owner account" form appears.
 2. Ali types his own e-mail, name and a long password (password manager). Nobody else sees them; nothing goes in chat.
 3. Right after: Settings > Personal > Two-factor authentication: turn it on (n8n cannot force it).
 4. Check the webhook URL: add a Webhook node; the Production URL must read `https://n8n.mosaid.ma/webhook/...`.
@@ -162,7 +183,9 @@ because SQLite in WAL mode copied while n8n writes can be torn. The tar goes str
 (`n8n-<UTC stamp>.tar.age`, `.sha256`, `.info` = the n8n image the copy was made with), read back and compared. Local copies
 live in the `backups` volume (`/backup/n8n`), kept `BACKUP_KEEP_LOCAL_DAYS`; the box keeps `BACKUP_KEEP_REMOTE_DAYS`.
 The ops image carries `/data/n8n` owned by uid 1000 (n8n's own user), so the volume has the right owner whichever
-container creates it first. A failure of the n8n copy alerts and fails the job but never skips the database backup. n8n not installed yet (no
+container creates it first. A failure of the n8n copy alerts and fails the job but never skips the database backup. If a run is killed (SIGKILL, OOM,
+a systemd timeout) while n8n is frozen, the next run finds it `paused`, resumes it and alerts; the work inside the pause has a 5-minute
+limit. Retention: copies older than the keep days are deleted on the server and on the box, but the newest 3 always stay. n8n not installed yet (no
 database in its volume) = "nothing to back up", not an error. By hand: `deploy/mosaid.sh n8n-backup`.
 
 The credentials inside the copy are encrypted by `N8N_ENCRYPTION_KEY` AND the whole copy by age: restoring needs Ali's
@@ -225,4 +248,7 @@ file, start with a fresh volume, type the credentials again in the editor, impor
   headers on the 403, the 2 MB body limit in the adapted configuration.
 - `deploy/test/compose-check.sh`: `docker compose config` with a dummy env (also without the n8n key), the walls above, and the key guard.
 - `deploy/test/n8n-backup.sh`: snapshot, ship, restore round trip with real age and rclone, damaged copy, wrong key, retention.
-- `deploy/test/n8n-deploy.test.mjs`: `env.sh` lists, Caddyfile shape, `mosaid.sh backup` order and the always-resume trap.
+- `deploy/test/n8n-deploy.test.mjs`: `env.sh` lists, Caddyfile shape, `mosaid.sh backup` order, the always-resume trap, the paused-n8n
+  recovery and 300 s limit, the firewall rules printed by `n8n-firewall.sh print`, the wall-check ports.
+- Not in CI (needs the real server): `deploy/scripts/n8n-firewall.sh apply|check` (iptables) and `deploy/mosaid.sh n8n-check-walls`
+  (a running n8n). They are deploy steps 7 and 9; I could not run them here.

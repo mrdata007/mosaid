@@ -9,7 +9,8 @@
 #                        container around this step (a few seconds): SQLite in WAL mode copied while n8n writes can
 #                        be torn. A folder with no database yet (n8n never started) is not an error: nothing to save.
 #   ship                 copies the encrypted files to $BACKUP_REMOTE/n8n/, checks them, then prunes: local copies
-#                        older than BACKUP_KEEP_LOCAL_DAYS, remote ones older than BACKUP_KEEP_REMOTE_DAYS.
+#                        older than BACKUP_KEEP_LOCAL_DAYS, remote ones older than BACKUP_KEEP_REMOTE_DAYS, never the
+#                        newest 3 whatever their age.
 #   restore <name|latest> <target dir>
 #                        Disaster recovery / rollback: fetches the copy from the box, checks its sha256, decrypts it
 #                        with AGE_IDENTITY (Ali's PRIVATE backup key, for this run only) into <target dir>, which must
@@ -33,6 +34,14 @@ umask 077
 mode="${1:-}"
 
 remote_matches() { rclone cat "$1" 2>/dev/null | cmp -s - "$2"; }
+
+# old_names "<copy names, one per line>" <days>: the names older than <days> by their stamp, never the newest 3.
+KEEP_NEWEST=3
+old_names() {
+  local cutoff
+  cutoff="$(date -u -d "-$2 days" +%Y%m%dT%H%M%SZ)" || return 1
+  printf '%s\n' "$1" | grep -E '^n8n-[0-9]{8}T[0-9]{6}Z\.tar\.age$' | sort | head -n "-$KEEP_NEWEST" | awk -v c="$cutoff" '{ s = substr($0, 5, 16); if (s < c) print $0 }'
+}
 
 case "$mode" in
   snapshot)
@@ -74,8 +83,20 @@ case "$mode" in
     remote_matches "$BACKUP_REMOTE/n8n/$newest.sha256" "$OUT_DIR/$newest.sha256" || die "remote n8n checksum sidecar differs or could not be read"
     remote_matches "$BACKUP_REMOTE/n8n/$newest" "$OUT_DIR/$newest" || die "remote n8n copy differs or could not be read"
     log "n8n copy $newest published to the backup box (${#files[@]} local copies)"
-    rclone delete "$BACKUP_REMOTE/n8n" --min-age "${KEEP_REMOTE}d" --include 'n8n-*.tar.age*' --quiet || die "rclone retention (n8n)"
-    find "$OUT_DIR" -maxdepth 1 -type f -name 'n8n-*.tar.age*' -mtime "+$KEEP_LOCAL" -print -delete | sed 's/^/removed old local n8n copy: /'
+    # Retention by the age in the name, but the newest KEEP_NEWEST copies stay whatever their age (backups that stopped
+    # must never end with every copy deleted).
+    remote_old="$(old_names "$(rclone lsf "$BACKUP_REMOTE/n8n" --files-only --include 'n8n-????????T??????Z.tar.age' 2>/dev/null)" "$KEEP_REMOTE")" || die "rclone listing (n8n retention)"
+    while IFS= read -r old; do
+      [[ -n "$old" ]] || continue
+      for suffix in "" .sha256 .info; do rclone deletefile "$BACKUP_REMOTE/n8n/$old$suffix" --quiet >/dev/null 2>&1 || true; done
+      log "removed old n8n copy on the box: $old"
+    done <<< "$remote_old"
+    local_old="$(old_names "$(cd "$OUT_DIR" && ls -1 n8n-????????T??????Z.tar.age 2>/dev/null)" "$KEEP_LOCAL")"
+    while IFS= read -r old; do
+      [[ -n "$old" ]] || continue
+      rm -f -- "$OUT_DIR/$old" "$OUT_DIR/$old.sha256" "$OUT_DIR/$old.info"
+      echo "removed old local n8n copy: $old"
+    done <<< "$local_old"
     ;;
 
   restore)
@@ -97,12 +118,12 @@ case "$mode" in
     (cd "$work" && sha256sum --quiet -c "$which.sha256") || { log "FAILED: $which does not match its checksum (nothing was changed)"; exit 1; }
     # Decrypt and unpack into a side folder first: the target is only touched once the whole archive was good.
     mkdir "$work/out"
-    if ! age --decrypt --identity <(printf '%s\n' "$AGE_IDENTITY") "$work/$which" | tar -C "$work/out" -xf -; then
+    if ! age --decrypt --identity <(printf '%s\n' "$AGE_IDENTITY") "$work/$which" | tar --no-same-owner -C "$work/out" -xf -; then
       log "FAILED: could not decrypt / unpack $which (nothing was changed)"; exit 1
     fi
     [[ -s "$work/out/database.sqlite" ]] || { log "FAILED: $which holds no database.sqlite (nothing was changed)"; exit 1; }
     find "$target" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || { log "FAILED: could not empty $target"; exit 1; }
-    (cd "$work/out" && tar -cf - .) | tar -C "$target" -xf - || { log "FAILED: could not write into $target"; exit 1; }
+    (cd "$work/out" && tar -cf - .) | tar --no-same-owner -C "$target" -xf - || { log "FAILED: could not write into $target"; exit 1; }
     log "restored $which into $target ($(find "$target" -type f | wc -l | tr -d ' ') files). Start n8n with the image named in $which.info on the box."
     ;;
 
