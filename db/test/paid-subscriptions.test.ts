@@ -466,6 +466,13 @@ describe('billing flags, the companies list and the owner view', () => {
     expect(await view(own)).toMatchObject({ phase: 'blocked' });
   });
 
+  it('a company staff suspended shows as blocked, whatever its dates', async () => {
+    const co = await newCompany('Suspendue SARL');
+    await choose(adm, co, 'atelier', 'monthly');
+    await sql(`UPDATE public.companies SET plan_state = 'locked' WHERE id = $1`, [co]);
+    expect(await get(lect, co)).toMatchObject({ phase: 'blocked', access: 'blocked', planState: 'locked' });
+  });
+
   it('scheduled jobs and the portal obey the same access: a company past its grace is skipped', async () => {
     const co = await newCompany('Jobs SARL');
     const day = await today();

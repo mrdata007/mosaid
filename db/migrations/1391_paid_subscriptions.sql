@@ -49,7 +49,7 @@ CREATE FUNCTION app._subscription_period_end(p_start date, p_period text) RETURN
 $$;
 
 -- Where a paid company stands: none (no subscription), pending (a plan is chosen, nothing paid yet), paid,
--- grace (paid_until passed, full access), read_only, blocked. Uses the one access function.
+-- grace (paid_until passed, full access), read_only, blocked (also a company staff suspended). Uses the one access function.
 CREATE FUNCTION app._subscription_phase(p_state app.plan_state, p_trial_ends_on date, p_today date, p_paid_until date, p_grace_until date, p_has_choice boolean) RETURNS text
   LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
     SELECT CASE
@@ -58,6 +58,7 @@ CREATE FUNCTION app._subscription_phase(p_state app.plan_state, p_trial_ends_on 
                     ELSE CASE app._plan_access(p_state, p_trial_ends_on, p_today, p_grace_until)
                            WHEN 'full' THEN 'grace' WHEN 'read_only' THEN 'read_only' ELSE 'blocked' END
                END
+             WHEN p_state = 'locked' THEN 'blocked'
              WHEN p_has_choice THEN 'pending'
              ELSE 'none'
            END
