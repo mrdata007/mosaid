@@ -536,6 +536,9 @@ BEGIN
       l.item_id := app._j_uuid(x, 'itemId');
       l.library_row_id := app._j_uuid(x, 'libraryRowId');
       l.rate_id := CASE WHEN p_internal AND x ? 'rateKey' THEN app._calc_current_rate(x ->> 'rateKey') ELSE app._j_uuid(x, 'rateId') END;
+      l.rate_key := CASE WHEN p_internal AND x ? 'rateKey' THEN x ->> 'rateKey'
+                         WHEN l.rate_id IS NOT NULL THEN (SELECT r.key FROM public.calc_rates r WHERE r.company_id = c AND r.id = l.rate_id)
+                         ELSE old.rate_key END;
       l.inputs := coalesce(x -> 'inputs', '{}'::jsonb);
       l.input_labels := CASE WHEN p_internal AND x ? 'inputLabels' THEN x -> 'inputLabels' WHEN old.id IS NOT NULL THEN old.input_labels ELSE '{}'::jsonb END;
       l.qty_typed := app._calc_dec(x, 'qtyTyped');
@@ -603,7 +606,7 @@ BEGIN
       ON CONFLICT (id) DO UPDATE SET
         section_id = EXCLUDED.section_id, position = EXCLUDED.position, kind = EXCLUDED.kind, cost_category = EXCLUDED.cost_category,
         label = EXCLUDED.label, unit = EXCLUDED.unit, item_id = EXCLUDED.item_id, library_row_id = EXCLUDED.library_row_id,
-        rate_id = EXCLUDED.rate_id, inputs = EXCLUDED.inputs, input_labels = EXCLUDED.input_labels, ref_values = EXCLUDED.ref_values,
+        rate_id = EXCLUDED.rate_id, rate_key = EXCLUDED.rate_key, inputs = EXCLUDED.inputs, input_labels = EXCLUDED.input_labels, ref_values = EXCLUDED.ref_values,
         qty_typed = EXCLUDED.qty_typed, qty_formula = EXCLUDED.qty_formula, qty_origin = EXCLUDED.qty_origin,
         waste_bp = EXCLUDED.waste_bp, step = EXCLUDED.step, publishes = EXCLUDED.publishes, publishes_basis = EXCLUDED.publishes_basis,
         percent_base = EXCLUDED.percent_base, unit_cost_centimes = EXCLUDED.unit_cost_centimes, cost_basis = EXCLUDED.cost_basis,
@@ -898,6 +901,30 @@ BEGIN
   RETURN app._calc_bump(p_id);
 END $$;
 
+-- calc.price. The Tarifs step: lines that ask a rate (the template's rate key) get the company's current rate and its
+-- amount (a dated snapshot, source rate); lines whose snapshot is still the rate's are left alone.
+CREATE FUNCTION app.calc_apply_rates(p_id uuid, p_revision integer) RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+DECLARE
+  l public.calc_lines%ROWTYPE;
+  v_rate uuid;
+BEGIN
+  PERFORM app._calc_require('calc.price');
+  PERFORM app._calc_for_write(p_id, p_revision);
+  FOR l IN SELECT * FROM public.calc_lines x WHERE x.estimate_id = p_id AND x.rate_key IS NOT NULL AND x.item_id IS NULL AND x.kind <> 'percent'
+                                              AND (x.unit_cost_centimes IS NULL OR x.cost_source = 'rate') FOR UPDATE LOOP
+    v_rate := app._calc_current_rate(l.rate_key);
+    CONTINUE WHEN v_rate IS NULL OR (v_rate = l.rate_id AND l.unit_cost_centimes IS NOT NULL);
+    l.rate_id := v_rate;
+    l := app._calc_default_cost(l);
+    UPDATE public.calc_lines SET rate_id = l.rate_id, unit_cost_centimes = l.unit_cost_centimes, cost_basis = l.cost_basis,
+           cost_source = l.cost_source, cost_source_at = l.cost_source_at, cost_source_ref = l.cost_source_ref
+     WHERE id = l.id;
+  END LOOP;
+  PERFORM app._calc_recompute(p_id);
+  RETURN app._calc_bump(p_id);
+END $$;
+
 -- calc.use. Abandon a draft (not frozen).
 CREATE FUNCTION app.calc_abandon(p_id uuid, p_revision integer) RETURNS boolean
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
@@ -1055,6 +1082,11 @@ BEGIN
     'quoteId', qt.id, 'quoteStatus', qt.status::text,
     'quoteNumber', CASE WHEN qt.number IS NOT NULL THEN 'DV-' || qt.year || '-' || lpad(qt.number::text, 4, '0') END,
     'openQuotes', v_open,
+    'openQuoteIds', coalesce((SELECT jsonb_agg(q.id ORDER BY q.created_at) FROM public.calc_quote_links k
+                               JOIN public.calc_estimates o ON o.id = k.estimate_id
+                               JOIN public.quotes q ON q.company_id = k.company_id AND q.id = k.quote_id
+                              WHERE o.company_id = c AND o.root_id = e.root_id AND o.id <> e.id AND k.detached_at IS NULL
+                                AND q.status::text IN ('draft', 'sent')), '[]'::jsonb),
     'pricingMode', e.pricing_mode, 'discountBp', e.discount_bp, 'priceRounding', e.price_rounding, 'vatRateBp', e.vat_rate_bp,
     'customerMode', e.customer_mode, 'customerLabel', e.customer_label, 'customerUnit', e.customer_unit,
     'customerQtyFrom', e.customer_qty_from, 'keyUnit', e.key_unit, 'rateKeys', to_jsonb(e.rate_keys),
@@ -1077,7 +1109,9 @@ BEGIN
                   'itemName', (SELECT i.name FROM public.items i WHERE i.company_id = c AND i.id = l.item_id),
                   'libraryRowId', l.library_row_id,
                   'libraryRowCode', (SELECT r.code FROM public.calc_library_rows r WHERE r.id = l.library_row_id),
-                  'rateId', l.rate_id, 'rateKey', (SELECT r.key FROM public.calc_rates r WHERE r.company_id = c AND r.id = l.rate_id),
+                  'rateId', l.rate_id, 'rateKey', l.rate_key,
+                  'libraryKey', (SELECT lib.key FROM public.calc_library_rows r JOIN public.calc_libraries lib ON lib.id = r.library_id
+                                  WHERE r.id = l.library_row_id),
                   'inputs', l.inputs, 'inputLabels', l.input_labels, 'refValues', l.ref_values,
                   'qtyTyped', l.qty_typed::text, 'qtyFormula', l.qty_formula, 'qtyOrigin', l.qty_origin, 'wasteBp', l.waste_bp,
                   'step', l.step::text, 'publishes', l.publishes, 'publishesBasis', l.publishes_basis, 'percentBase', l.percent_base,
@@ -1138,6 +1172,7 @@ BEGIN
     'app.calc_template_for_create(text)', 'app.calc_quote_copy_source(uuid)', 'app.calc_create(uuid, jsonb, jsonb, jsonb)',
     'app.calc_costs_set(uuid, integer, jsonb)', 'app._calc_convert_rate(integer, text)', 'app._calc_rate_ok(integer, text)',
     'app.calc_price_set(uuid, integer, jsonb)', 'app.calc_abandon(uuid, integer)', 'app._calc_company_industries()',
+    'app.calc_apply_rates(uuid, integer)',
     'app._calc_template_cards()', 'app._calc_card(public.calc_estimates, boolean)', 'app.calc_list(text, boolean, integer)',
     'app.calc_home()', 'app.calc_templates_list()', 'app.calc_get(uuid)', 'app.calc_for_quote(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
@@ -1147,7 +1182,7 @@ BEGIN
     'app.calc_min_margin_bp()', 'app.calc_formula_doc(uuid)', 'app.calc_library_values(uuid[])', 'app.calc_save(uuid, integer, jsonb, jsonb)',
     'app.calc_template_for_create(text)', 'app.calc_quote_copy_source(uuid)', 'app.calc_create(uuid, jsonb, jsonb, jsonb)',
     'app.calc_costs_set(uuid, integer, jsonb)', 'app.calc_price_set(uuid, integer, jsonb)', 'app.calc_abandon(uuid, integer)',
-    'app.calc_list(text, boolean, integer)', 'app.calc_home()', 'app.calc_templates_list()', 'app.calc_get(uuid)',
+    'app.calc_apply_rates(uuid, integer)', 'app.calc_list(text, boolean, integer)', 'app.calc_home()', 'app.calc_templates_list()', 'app.calc_get(uuid)',
     'app.calc_for_quote(uuid)'] LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);
   END LOOP;

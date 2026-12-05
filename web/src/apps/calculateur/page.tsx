@@ -1,0 +1,153 @@
+// Calculateur › Calculs: the home (one big « Nouveau calcul », model tiles in the company's order — Calcul libre first,
+// the company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
+// cards) and, with ?id=, the calculation itself (editor.tsx). A calculation opened from Ventes « Nouveau devis » arrives
+// with the customer and title in the navigation state (never in the URL) and remembers it came from Ventes.
+import { calcCreate, calcHome } from '@erp/contract';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useApiClient, useOp } from '../../api/query';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useLabel } from '../../shell/context';
+import { ControlPanel } from '../../views/ControlPanel';
+import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { CalcEditor } from './editor';
+import { money, Refusal, StatusChip, useCalcWrite } from './ui';
+import './calc.css';
+
+/** What Ventes « Calculer avec le Calculateur de devis » hands over (navigation state). */
+export interface CalcNewState {
+  calcNew?: { customerId: string | null; customerName?: string | null; title?: string | null; origin: 'ventes' };
+}
+
+export const CALC_PATH = '/a/calculateur/calculs';
+export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
+
+function Home() {
+  const { t, i18n } = useTranslation('calc');
+  const client = useApiClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as CalcNewState | null)?.calcNew ?? null;
+  const home = useOp(calcHome, {});
+  const write = useCalcWrite();
+  const [others, setOthers] = useState(false);
+  const [picking, setPicking] = useState(from !== null);
+  const lang = i18n.language === 'ar' ? 'ar' : 'fr';
+
+  async function start(templateKey: string) {
+    const r = await write.run(() =>
+      client.callOp(calcCreate, {
+        clientEventId: crypto.randomUUID(),
+        templateKey,
+        lang,
+        customerId: from?.customerId ?? null,
+        origin: from ? 'ventes' : 'calculateur',
+        fromQuoteId: null,
+        ...(from?.title ? { title: from.title } : {}),
+      }),
+    );
+    if (r) navigate(`${CALC_PATH}?id=${r.id}`);
+  }
+
+  if (home.isPending) return <Loading rows={4} />;
+  if (home.isError) return <ErrorState error={home.error} onRetry={() => void home.refetch()} message={t('errors.load')} />;
+  const tiles = home.data.templates;
+  const first = tiles.filter((x) => x.rank !== 'other');
+  const rest = tiles.filter((x) => x.rank === 'other');
+  const name = (x: (typeof tiles)[number]) => x.name[lang];
+
+  return (
+    <div className="o-calc-home">
+      {from && (
+        <p className="o-calc-note" data-tone="info">
+          {t('home.fromVentes', { customer: from.customerName ?? '' })}
+        </p>
+      )}
+      <button type="button" className="o-btn o-btn--primary o-calc-big" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>
+        {t('home.new')}
+      </button>
+      {picking && (
+        <section aria-labelledby="calc-models" className="o-calc-models">
+          <h2 id="calc-models" className="o-calc-h2">
+            {t('home.models')}
+          </h2>
+          <ul className="o-calc-tiles">
+            {first.map((x) => (
+              <li key={x.id}>
+                <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
+                  <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                  <span className="o-calc-tile__name">{name(x)}</span>
+                  {x.description && <span className="o-calc-tile__help">{x.description[lang]}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {rest.length > 0 && (
+            <>
+              <button type="button" className="o-btn o-btn--link" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+                {t('home.otherTrades')}
+              </button>
+              {others && (
+                <ul className="o-calc-tiles">
+                  {rest.map((x) => (
+                    <li key={x.id}>
+                      <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
+                        <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                        <span className="o-calc-tile__name">{name(x)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      <Refusal code={write.refusal} />
+      <section aria-labelledby="calc-recent">
+        <h2 id="calc-recent" className="o-calc-h2">
+          {t('home.recent')}
+        </h2>
+        {home.data.recent.length === 0 ? (
+          <Empty title={t('home.emptyTitle')} help={t('home.emptyHelp')} />
+        ) : (
+          <ul className="o-calc-cards">
+            {home.data.recent.map((r) => (
+              <li key={r.id}>
+                <button type="button" className="o-calc-card" onClick={() => navigate(`${CALC_PATH}?id=${r.id}`)}>
+                  <span className="o-calc-tile__pic" data-picture={r.picture ?? 'libre'} aria-hidden="true" />
+                  <span className="o-calc-card__body">
+                    <span className="o-calc-card__title">{r.title}</span>
+                    <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
+                    {r.version > 1 && <span className="o-calc-card__version">{t('home.version', { n: r.version })}</span>}
+                  </span>
+                  {r.priceCentimes !== null && (
+                    <bdi className="o-calc-card__price" dir="ltr">
+                      {money(r.priceCentimes)}
+                    </bdi>
+                  )}
+                  <StatusChip status={r.status} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function CalcPage() {
+  const a = useAction();
+  const label = useLabel();
+  const [params] = useSearchParams();
+  const id = params.get('id');
+  const { t } = useTranslation('calc');
+  return (
+    <div className="o-list-view o-calc">
+      <ControlPanel start={<Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />} />
+      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home />}</div>
+    </div>
+  );
+}

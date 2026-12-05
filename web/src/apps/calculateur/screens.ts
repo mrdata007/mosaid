@@ -1,0 +1,16 @@
+// The Calculateur screens, loaded on first use of the app (its own chunk, bundle budget).
+// Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/calc';
+import '../../i18n/ns/views';
+import type { AppScreens } from '../registry';
+import { CalcPage } from './page';
+import { RatesPage } from './rates';
+import { SettingsPage } from './settings';
+import { UnvaluedPage } from './unvalued';
+
+export const SCREENS: AppScreens = {
+  calculs: { page: CalcPage },
+  tarifs: { page: RatesPage },
+  'sans-valeur': { page: UnvaluedPage },
+  reglages: { page: SettingsPage },
+};

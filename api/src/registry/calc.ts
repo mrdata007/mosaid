@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import {
   applyPatch,
   calcAbandon,
+  calcApplyRates,
   calcAttach,
   calcAttachments,
   calcCostsSet,
@@ -125,6 +126,12 @@ export const CALC_ENTRIES: readonly RegistryEntry[] = [
       const { id, revision, ...rest } = i;
       return [id, revision, JSON.stringify(rest)];
     },
+    guard: price,
+    map: revisionOf,
+  }),
+  registerOp(calcApplyRates, {
+    sql: 'SELECT app.calc_apply_rates($1, $2) AS revision',
+    params: (i) => [i.id, i.revision],
     guard: price,
     map: revisionOf,
   }),

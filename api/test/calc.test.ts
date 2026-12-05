@@ -559,6 +559,12 @@ describe('templates, order, hints', () => {
       expect(rates).toEqual([expect.objectContaining({ key: 'acier_kg', amountCentimes: 1400, origin: 'indicative', originDate: '2026-10-01' })]);
       // the calculation made before the tap is unchanged (no silent cost)
       expect((await c.get(tok(B, 'owner'), id)).lines.every((l) => l.unitCostCentimes === null)).toBe(true);
+      // « Mettre mes tarifs sur les lignes » (Tarifs step): the steel lines take the company's rate, by their rate key
+      const before = await c.get(tok(B, 'owner'), id);
+      await c.data('calc.apply_rates', tok(B, 'owner'), { id, revision: before.revision });
+      const after = await c.get(tok(B, 'owner'), id);
+      expect(after.lines.filter((l) => l.rateKey === 'acier_kg').map((l) => [l.unitCostCentimes, l.costSource])).toEqual([[1400, 'rate'], [1400, 'rate']]);
+      expect(after.lines.filter((l) => l.rateKey === 'galva_kg').map((l) => l.unitCostCentimes)).toEqual([null]);
     } finally {
       await t.asAdmin((q) => q(`UPDATE calc_rate_hints SET status = 'placeholder', amount_centimes = NULL, source_label = NULL, source_date = NULL,
                                     checked_against = NULL, review_by = NULL WHERE rate_key = 'acier_kg'`));

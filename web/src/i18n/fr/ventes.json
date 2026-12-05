@@ -170,7 +170,16 @@
     },
     "project": "Projet",
     "errors": {
-      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
+      "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent.",
+      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le."
+    },
+    "calc": {
+      "start": "Calculer avec le Calculateur de devis",
+      "linked": "Ce devis vient du Calculateur : ses lignes se modifient depuis le calcul.",
+      "open": "Ouvrir le calcul",
+      "detach": "Détacher du calcul",
+      "fromQuote": "Calculer cette offre",
+      "failed": "Cela n’a pas marché. Réessayez."
     }
   },
   "commandes": {

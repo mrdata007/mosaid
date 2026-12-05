@@ -243,6 +243,8 @@ CREATE TABLE public.calc_lines (
   -- single-column key: a shipped row has no company (3.3); the writer checks "no company, or mine"
   library_row_id     uuid REFERENCES public.calc_library_rows (id),
   rate_id            uuid,
+  -- the template's rate key (« Soudeur »): the wizard's Tarifs step puts the company's rate on these lines
+  rate_key           text CHECK (rate_key IS NULL OR rate_key ~ '^[a-z][a-z0-9_]{0,39}$'),
   inputs             jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(inputs) = 'object'),
   input_labels       jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(input_labels) = 'object'),
   ref_values         jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(ref_values) = 'object'),

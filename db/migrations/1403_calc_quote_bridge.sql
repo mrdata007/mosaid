@@ -259,7 +259,7 @@ BEGIN
     v_out := v_out || jsonb_build_object(
       'position', i,
       'description', left(CASE WHEN v_unit IS NULL AND units[i] IS NOT NULL THEN descs[i] || ' (' || units[i] || ')' ELSE descs[i] END, 300),
-      'qty', qtys[i]::text, 'unitCode', units[i], 'unitId', v_unit,
+      'qty', round(qtys[i], 3)::text, 'unitCode', units[i], 'unitId', v_unit,
       -- a stock item line keeps its item only when the unit is its base unit or a conversion it has (limits then apply)
       'itemId', CASE WHEN items[i] IS NOT NULL AND v_unit IS NOT NULL AND (
                        EXISTS (SELECT 1 FROM public.items it WHERE it.company_id = e.company_id AND it.id = items[i] AND it.base_unit_id = v_unit)
@@ -607,11 +607,11 @@ BEGIN
          s.customer_mode, s.customer_unit, s.customer_qty_from, s.vat_rate_bp, s.rate_bp
     FROM public.calc_sections s WHERE s.estimate_id = p_id;
   INSERT INTO public.calc_lines (id, company_id, estimate_id, section_id, position, kind, cost_category, label, unit, item_id,
-         library_row_id, rate_id, inputs, input_labels, ref_values, qty_typed, qty_formula, qty_origin, waste_bp, step, publishes,
+         library_row_id, rate_id, rate_key, inputs, input_labels, ref_values, qty_typed, qty_formula, qty_origin, waste_bp, step, publishes,
          publishes_basis, percent_base, qty_net, qty, error_code, error_detail, unit_cost_centimes, cost_basis, cost_source,
          cost_source_at, cost_source_ref, percent_bp, rate_bp)
   SELECT (v_map ->> l.id::text)::uuid, c, v_id, (v_map ->> l.section_id::text)::uuid, l.position, l.kind, l.cost_category, l.label, l.unit,
-         l.item_id, l.library_row_id, l.rate_id, l.inputs, l.input_labels, l.ref_values, l.qty_typed, l.qty_formula, l.qty_origin,
+         l.item_id, l.library_row_id, l.rate_id, l.rate_key, l.inputs, l.input_labels, l.ref_values, l.qty_typed, l.qty_formula, l.qty_origin,
          l.waste_bp, l.step, l.publishes, l.publishes_basis, l.percent_base, l.qty_net, l.qty, l.error_code, l.error_detail,
          l.unit_cost_centimes, l.cost_basis, l.cost_source, l.cost_source_at, l.cost_source_ref, l.percent_bp, l.rate_bp
     FROM public.calc_lines l WHERE l.estimate_id = p_id;

@@ -282,7 +282,7 @@ CREATE FUNCTION app.calc_rates_hints() RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 BEGIN
   PERFORM app._calc_require('calc.price');
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('rateKey', h.rate_key, 'labelFr', h.label_fr, 'labelAr', h.label_ar, 'unit', h.unit,
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('rateKey', h.rate_key, 'kind', h.kind, 'labelFr', h.label_fr, 'labelAr', h.label_ar, 'unit', h.unit,
                     'amountCentimes', h.amount_centimes, 'sourceLabel', h.source_label, 'sourceDate', h.source_date,
                     'checkedAgainst', h.checked_against, 'reviewBy', h.review_by, 'stale', h.review_by < app.today()) ORDER BY h.rate_key)
                     FROM public.calc_rate_hints h WHERE h.status = 'published'), '[]'::jsonb);

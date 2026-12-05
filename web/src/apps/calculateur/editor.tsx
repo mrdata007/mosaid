@@ -1,0 +1,898 @@
+// Calculateur — one calculation. Phone: guided steps, one thing per screen (Mesures, Lignes, Tarifs, Résultat, Devis);
+// desktop: the same panels side by side, the lines as a table (groups, sections, lines; a per-unit section shows its
+// sous-détail in place). Every edit is saved by itself (calc.save: changed rows by id, quantities only; money through
+// calc.costs_set / calc.price_set, calc.price only), with the revision the screen started from: someone else's change
+// meanwhile answers « recharger ». No money on screen without calc.price (the server sends none). Numbers stay LTR (bdi).
+import {
+  calcApplyRates,
+  calcCostsSet,
+  calcGet,
+  calcItems,
+  calcLibrariesRows,
+  calcPriceSet,
+  calcPurchasePrices,
+  calcQuotePreview,
+  calcRatesAmounts,
+  calcRatesHints,
+  calcRatesList,
+  calcRatesSave,
+  calcRatesUseHint,
+  calcRefreshCosts,
+  calcRevise,
+  calcSave,
+  calcToQuote,
+  calcUpdateQuote,
+  customersCreate,
+  type CalcEstimate,
+  type CalcLinePatch,
+  type CalcPatch,
+} from '@erp/contract';
+import { useId, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { useApiClient, useOp } from '../../api/query';
+import { usePermissions } from '../../shell/context';
+import { ErrorState, Loading } from '../../views/states/states';
+import { PartnerPicker } from '../partner-pick';
+import { QUOTE_PATH } from '../ventes/links';
+import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
+import { CALC_PATH } from './page';
+import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
+
+type Lang = 'fr' | 'ar';
+const STEPS = ['mesures', 'lignes', 'tarifs', 'resultat', 'devis'] as const;
+type Step = (typeof STEPS)[number];
+
+/** An input saved when left (blur or Enter), only when changed. */
+function CommitInput({ value, onCommit, label, numeric, className, disabled }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; className?: string; disabled?: boolean }) {
+  const [v, setV] = useState(value);
+  // the saved value changed (after a save or a reload): show it (state adjusted during render, no effect)
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setV(value);
+  }
+  const commit = () => {
+    if (v !== value) onCommit(v);
+  };
+  return (
+    <input
+      className={`o-field__input ${className ?? ''}`}
+      aria-label={label}
+      value={v}
+      disabled={disabled}
+      dir={numeric ? 'ltr' : undefined}
+      inputMode={numeric ? 'decimal' : undefined}
+      autoComplete="off"
+      onChange={(e) => setV(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+      }}
+    />
+  );
+}
+
+function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="o-calc-panel" aria-labelledby={id}>
+      <h2 id={id} className="o-calc-h2">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+export function CalcEditor({ id }: { id: string }) {
+  const { t, i18n } = useTranslation('calc');
+  const q = useOp(calcGet, { id });
+  const phone = useIsPhone();
+  const [step, setStep] = useState<Step>('mesures');
+  if (q.isPending) return <Loading rows={6} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
+  const e = q.data;
+  const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
+  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' || s === 'resultat' ? e.canPrice : true));
+  const cur = steps.includes(step) ? step : steps[0]!;
+  const panel = (s: Step) =>
+    s === 'mesures' ? <Measures key={s} e={e} lang={lang} />
+    : s === 'lignes' ? <Lines key={s} e={e} lang={lang} />
+    : s === 'tarifs' ? <RatesStep key={s} e={e} lang={lang} />
+    : s === 'resultat' ? <Result key={s} e={e} />
+    : <QuoteStep key={s} e={e} />;
+  return (
+    <div className="o-calc-editor" data-phone={phone || undefined}>
+      <Header e={e} />
+      {phone ? (
+        <>
+          <nav className="o-calc-steps" aria-label={t('editor.steps')}>
+            <ol>
+              {steps.map((s, i) => (
+                <li key={s}>
+                  <button type="button" aria-current={s === cur ? 'step' : undefined} onClick={() => setStep(s)}>
+                    <bdi dir="ltr">{i + 1}</bdi> {t(`steps.${s}`)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          {panel(cur)}
+          <div className="o-calc-actions">
+            {steps.indexOf(cur) > 0 && (
+              <button type="button" className="o-btn" onClick={() => setStep(steps[steps.indexOf(cur) - 1]!)}>
+                {t('editor.previous')}
+              </button>
+            )}
+            {steps.indexOf(cur) < steps.length - 1 && (
+              <button type="button" className="o-btn o-btn--primary" onClick={() => setStep(steps[steps.indexOf(cur) + 1]!)}>
+                {t('editor.next')}
+              </button>
+            )}
+          </div>
+          {!e.canPrice && <p className="o-calc-note" data-tone="info">{t('editor.metreurNote')}</p>}
+        </>
+      ) : (
+        <div className="o-calc-desk">
+          <div className="o-calc-desk__main">
+            {e.variables.length > 0 && panel('mesures')}
+            {panel('lignes')}
+          </div>
+          <div className="o-calc-desk__side">
+            {e.canPrice && panel('tarifs')}
+            {e.canPrice && panel('resultat')}
+            {panel('devis')}
+            {!e.canPrice && <p className="o-calc-note" data-tone="info">{t('editor.metreurNote')}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The save runner of one calculation (changed rows only; a big change is cut in chunks under the request limit). */
+function useSave(e: CalcEstimate) {
+  const client = useApiClient();
+  const write = useCalcWrite();
+  const save = (patch: CalcPatch) =>
+    write.run(async () => {
+      let revision = e.revision;
+      for (const part of chunkPatch(patch)) revision = (await client.callOp(calcSave, { id: e.id, revision, patch: part })).revision;
+      return revision;
+    });
+  const line = (l: CalcLine, change: Partial<CalcLinePatch>) => save({ lines: { upsert: [{ ...lineToPatch(l), ...change }], remove: [] } });
+  const costs = (lines: Parameters<typeof client.callOp<typeof calcCostsSet>>[1]['lines']) => write.run(() => client.callOp(calcCostsSet, { id: e.id, revision: e.revision, lines }));
+  const price = (input: Omit<Parameters<typeof client.callOp<typeof calcPriceSet>>[1], 'id' | 'revision' | 'convertRates' | 'sections' | 'lines'> & Partial<Pick<Parameters<typeof client.callOp<typeof calcPriceSet>>[1], 'sections' | 'lines' | 'convertRates'>>) =>
+    write.run(() => client.callOp(calcPriceSet, { convertRates: true, sections: [], lines: [], ...input, id: e.id, revision: e.revision }));
+  return { ...write, save, line, costs, price };
+}
+
+function Header({ e }: { e: CalcEstimate }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const client = useApiClient();
+  const navigate = useNavigate();
+  const [customerText, setCustomerText] = useState('');
+  const perms = usePermissions();
+  async function revise() {
+    const r = await s.run(() => client.callOp(calcRevise, { clientEventId: crypto.randomUUID(), id: e.id }));
+    if (r) navigate(`${CALC_PATH}?id=${r.id}`);
+  }
+  return (
+    <header className="o-calc-header">
+      <div className="o-calc-header__title">
+        <CommitInput value={e.title} label={t('editor.title')} disabled={e.frozen} onCommit={(v) => v.trim() && void s.save({ title: v.trim() })} className="o-calc-title" />
+        <StatusChip status={e.status} />
+        {e.version > 1 && <span className="o-calc-chip">{t('home.version', { n: e.version })}</span>}
+        {e.openQuotes > 0 && <span className="o-calc-chip" data-tone="warning">{t('editor.openQuotes', { count: e.openQuotes + (e.quoteId ? 1 : 0) })}</span>}
+      </div>
+      <div className="o-calc-header__customer">
+        {e.customerName ? (
+          <p>
+            {t('editor.customer')} <strong>{e.customerName}</strong>{SP}
+            {!e.frozen && !e.quoteId && (
+              <button type="button" className="o-btn o-btn--link" onClick={() => void s.save({ customerId: null })}>
+                {t('editor.changeCustomer')}
+              </button>
+            )}
+          </p>
+        ) : (
+          !e.frozen && (
+            <div className="o-calc-customer">
+              <PartnerPicker
+                side="customer"
+                text={customerText}
+                onText={setCustomerText}
+                onPick={(p) => void s.save({ customerId: p.id })}
+                labels={{ field: t('editor.customer'), placeholder: t('editor.customerPlaceholder'), loading: t('editor.loading'), none: t('editor.noCustomerFound'), failed: t('errors.load') }}
+              />
+              {perms.has('partners.edit') && customerText.trim().length >= 2 && (
+                <button
+                  type="button"
+                  className="o-btn"
+                  disabled={s.busy}
+                  onClick={async () => {
+                    const r = await s.run(() => client.callOp(customersCreate, { name: customerText.trim(), legal: {} }));
+                    if (r) void s.save({ customerId: r.id });
+                  }}
+                >
+                  {t('editor.newProspect', { name: customerText.trim() })}
+                </button>
+              )}
+            </div>
+          )
+        )}
+      </div>
+      {e.frozen && (
+        <div className="o-calc-note" data-tone="info" role="status">
+          {t('editor.frozen')}{SP}
+          <button type="button" className="o-btn" disabled={s.busy} onClick={() => void revise()}>
+            {t('editor.newVersion')}
+          </button>
+        </div>
+      )}
+      <Refusal code={s.refusal} />
+    </header>
+  );
+}
+
+function Measures({ e, lang }: { e: CalcEstimate; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const [bad, setBad] = useState<string | null>(null);
+  return (
+    <Panel id="calc-mesures" title={t('steps.mesures')}>
+      <ul className="o-calc-measures">
+        {e.variables.map((v) => (
+          <li key={v.key} className="o-field">
+            <label className="o-field__label">
+              {lang === 'ar' ? v.labelAr : v.labelFr}
+              <span className="o-calc-measure">
+                <CommitInput
+                  value={qtyShow(v.value)}
+                  numeric
+                  label={lang === 'ar' ? v.labelAr : v.labelFr}
+                  disabled={e.frozen}
+                  className="o-calc-big-input"
+                  onCommit={(x) => {
+                    const q = qtyText(x);
+                    if (q === 'bad') return setBad(v.key);
+                    setBad(null);
+                    void s.save({ variables: [{ key: v.key, value: q }] });
+                  }}
+                />
+                {v.unit && <span className="o-calc-unit">{v.unit}</span>}
+              </span>
+            </label>
+            {bad === v.key && <p className="o-calc-note" data-tone="danger">{t('editor.badNumber')}</p>}
+          </li>
+        ))}
+      </ul>
+      <Refusal code={s.refusal} />
+    </Panel>
+  );
+}
+
+function Lines({ e, lang }: { e: CalcEstimate; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const sections = [...e.sections].sort((a, b) => a.position - b.position);
+  const groups = new Map(e.groups.map((g) => [g.id, g]));
+  // a group title above the first section of each run of sections in that group
+  const heads = sections.map((sec, i) => (sec.groupId && sec.groupId !== sections[i - 1]?.groupId ? groups.get(sec.groupId) ?? null : null));
+  return (
+    <Panel id="calc-lignes" title={t('steps.lignes')}>
+      {sections.map((sec, i) => {
+        const head = heads[i];
+        return (
+          <div key={sec.id}>
+            {head && <h3 className="o-calc-group">{head.title}</h3>}
+            <SectionBlock e={e} sec={sec} lang={lang} />
+          </div>
+        );
+      })}
+      {!e.frozen && (
+        <button
+          type="button"
+          className="o-btn"
+          disabled={s.busy}
+          onClick={() =>
+            void s.save({
+              sections: { upsert: [{ id: crypto.randomUUID(), groupId: null, position: (sections.at(-1)?.position ?? 0) + 1, title: t('editor.newSection'), mode: 'lines', priceNo: null, unit: null, qty: null }], remove: [] },
+            })
+          }
+        >
+          {t('editor.addSection')}
+        </button>
+      )}
+      <Refusal code={s.refusal} />
+    </Panel>
+  );
+}
+
+const KINDS = ['material', 'labour', 'machine', 'subcontract', 'transport', 'other', 'percent'] as const;
+
+function SectionBlock({ e, sec, lang }: { e: CalcEstimate; sec: CalcSection; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const [kind, setKind] = useState<(typeof KINDS)[number]>('material');
+  const lines = linesOf(e, sec.id);
+  const secPatch = (change: Partial<{ title: string; qty: string | null }>) => ({
+    sections: { upsert: [{ id: sec.id, groupId: sec.groupId, position: sec.position, title: sec.title, mode: sec.mode, priceNo: sec.priceNo, unit: sec.unit, qty: sec.qty === null ? null : qtyText(qtyShow(sec.qty)) as string | null, ...change }], remove: [] },
+  });
+  return (
+    <div className="o-calc-section" data-mode={sec.mode}>
+      <div className="o-calc-section__head">
+        {sec.priceNo && <bdi className="o-calc-priceno">{sec.priceNo}</bdi>}
+        <CommitInput value={sec.title} label={t('editor.sectionTitle')} disabled={e.frozen} onCommit={(v) => v.trim() && void s.save(secPatch({ title: v.trim() }))} />
+        {sec.mode === 'per_unit' && (
+          <span className="o-calc-measure">
+            <CommitInput
+              value={qtyShow(sec.qty)}
+              numeric
+              label={t('editor.sectionQty')}
+              disabled={e.frozen}
+              onCommit={(v) => {
+                const q = qtyText(v);
+                if (q !== 'bad') void s.save(secPatch({ qty: q ?? '0' }));
+              }}
+            />
+            <span className="o-calc-unit">{sec.unit}</span>
+          </span>
+        )}
+        {e.canPrice && (
+          <span className="o-calc-section__money">
+            {sec.mode === 'per_unit' && <span>{t('editor.unitCost')} <bdi dir="ltr">{money(sec.unitCostCentimes)}</bdi></span>}
+            <span>{t('editor.cost')} <bdi dir="ltr">{money(sec.costCentimes)}</bdi></span>
+            <span>{t('editor.price')} <bdi dir="ltr">{money(sec.priceCentimes)}</bdi></span>
+          </span>
+        )}
+      </div>
+      {sec.mode === 'per_unit' && <p className="o-calc-help">{t('editor.perUnitHelp', { unit: sec.unit ?? '' })}</p>}
+      <div className="o-calc-lines" role="table" aria-label={sec.title}>
+        <div className="o-calc-line o-calc-line--head" role="row">
+          <span role="columnheader">{t('cols.line')}</span>
+          <span role="columnheader">{t('cols.qty')}</span>
+          <span role="columnheader">{t('cols.result')}</span>
+          {e.canPrice && <span role="columnheader">{t('cols.unitCost')}</span>}
+          {e.canPrice && <span role="columnheader">{t('cols.cost')}</span>}
+          <span role="columnheader">{t('cols.actions')}</span>
+        </div>
+        {lines.map((l) => (
+          <LineRow key={l.id} e={e} l={l} lang={lang} />
+        ))}
+      </div>
+      {!e.frozen && (
+        <div className="o-calc-add">
+          <select className="o-field__input" aria-label={t('editor.lineKind')} value={kind} onChange={(x) => setKind(x.target.value as typeof kind)}>
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`kinds.${k}`)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="o-btn" disabled={s.busy} onClick={() => void s.save({ lines: { upsert: [newLine(e, sec.id, kind, t(`kinds.${kind}`), crypto.randomUUID())], remove: [] } })}>
+            {t('editor.addLine')}
+          </button>
+        </div>
+      )}
+      <Refusal code={s.refusal} />
+    </div>
+  );
+}
+
+function LineRow({ e, l, lang }: { e: CalcEstimate; l: CalcLine; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const perms = usePermissions();
+  const [open, setOpen] = useState<null | 'item' | 'purchase'>(null);
+  const [bad, setBad] = useState(false);
+  const ro = e.frozen;
+  const basisNote = l.costBasis && l.costBasis > 1 ? t('editor.perBasis', { n: l.costBasis }) : '';
+  return (
+    <div className="o-calc-line" role="row" id={`calc-line-${l.id}`} data-state={l.state} data-missing={l.costMissing || undefined}>
+      <span role="cell" className="o-calc-line__label">
+        <span className="o-calc-kind" data-kind={l.kind}>{t(`kinds.${l.kind}`)}</span>
+        <CommitInput value={l.label} label={t('cols.line')} disabled={ro} onCommit={(v) => v.trim() && void s.line(l, { label: v.trim() })} />
+        {l.itemName && <span className="o-calc-help">{t('editor.item', { name: l.itemName })}</span>}
+        {l.libraryKey && <LibraryRowSelect e={e} l={l} lang={lang} />}
+      </span>
+      <span role="cell" className="o-calc-line__qty">
+        {l.kind === 'percent' ? (
+          e.canPrice ? (
+            <label className="o-calc-inline">
+              <CommitInput
+                value={l.percentBp === null ? '' : String(l.percentBp / 100).replace('.', ',')}
+                numeric
+                label={t('editor.percent')}
+                disabled={ro}
+                onCommit={(v) => {
+                  const bp = bpOf(v);
+                  if (bp === null) return setBad(true);
+                  setBad(false);
+                  void s.costs([{ lineId: l.id, percentBp: bp }]);
+                }}
+              />
+              {PCT}
+            </label>
+          ) : (
+            <span className="o-calc-help">{t('editor.percentHidden')}</span>
+          )
+        ) : l.qtyFormula ? (
+          <span className="o-calc-inputs">
+            {Object.keys(l.inputs).map((k) => (
+              <label key={k} className="o-calc-inline">
+                <span className="o-calc-help">{l.inputLabels[k]?.[lang] ?? k}</span>
+                <CommitInput
+                  value={qtyShow(l.inputs[k] ?? null)}
+                  numeric
+                  label={l.inputLabels[k]?.[lang] ?? k}
+                  disabled={ro}
+                  onCommit={(v) => {
+                    const q = qtyText(v);
+                    if (q === 'bad') return setBad(true);
+                    setBad(false);
+                    void s.line(l, { inputs: { ...lineToPatch(l).inputs, [k]: q } });
+                  }}
+                />
+                {l.inputLabels[k]?.unit && <span className="o-calc-unit">{l.inputLabels[k]!.unit}</span>}
+              </label>
+            ))}
+            <details className="o-calc-advanced">
+              <summary>{t('editor.advanced')}</summary>
+              <bdi dir="ltr" className="o-calc-formula">{l.qtyFormula}</bdi>
+              {perms.has('calc.templates') && !ro && (
+                <CommitInput value={l.qtyFormula} label={t('editor.formula')} onCommit={(v) => v.trim() && void s.line(l, { qtyFormula: v.trim() })} />
+              )}
+            </details>
+          </span>
+        ) : (
+          <span className="o-calc-measure">
+            <CommitInput
+              value={qtyShow(l.qtyTyped)}
+              numeric
+              label={t('cols.qty')}
+              disabled={ro}
+              onCommit={(v) => {
+                const q = qtyText(v);
+                if (q === 'bad') return setBad(true);
+                setBad(false);
+                void s.line(l, { qtyTyped: q ?? '0' });
+              }}
+            />
+            <span className="o-calc-unit">{l.unit}</span>
+          </span>
+        )}
+        {bad && <span className="o-calc-note" data-tone="danger">{t('editor.badNumber')}</span>}
+      </span>
+      <span role="cell" className="o-calc-line__result">
+        {l.state === 'inactive' && <span className="o-calc-muted">{t('editor.unused')}</span>}
+        {l.state === 'error' && <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: l.errorDetail ?? '' })}</span>}
+        {l.state === 'active' && (
+          <span>
+            <bdi dir="ltr">{qtyShow(l.qty)}</bdi> {l.unit}
+            {l.qtyNet !== l.qty && <span className="o-calc-help"> {t('editor.net', { qty: qtyShow(l.qtyNet) })}</span>}
+          </span>
+        )}
+        <span className="o-calc-badge" data-badge={l.qtyOrigin}>{t(`badges.qty.${l.qtyOrigin}`)}</span>
+        {l.costMissing && <span className="o-calc-missing">{DOT}{t(l.itemId ? 'editor.costMissing' : 'editor.priceMissing')}</span>}
+      </span>
+      {e.canPrice && (
+        <span role="cell" className="o-calc-line__cost">
+          {l.kind !== 'percent' && (
+            <>
+              <CommitInput
+                value={l.unitCostCentimes === null ? '' : (l.unitCostCentimes / 100).toFixed(2).replace('.', ',')}
+                numeric
+                label={t('cols.unitCost')}
+                disabled={ro}
+                onCommit={(v) => {
+                  if (v.trim() === '') return void s.costs([{ lineId: l.id, unitCostCentimes: null }]);
+                  const c = centimesOf(v);
+                  if (c === null) return setBad(true);
+                  setBad(false);
+                  void s.costs([{ lineId: l.id, unitCostCentimes: c, costSource: 'typed' }]);
+                }}
+              />
+              {basisNote && <span className="o-calc-help">{basisNote}</span>}
+              {l.costSource && <span className="o-calc-badge" data-badge={l.costSource}>{t(`badges.cost.${l.costSource}`)}</span>}
+            </>
+          )}
+        </span>
+      )}
+      {e.canPrice && (
+        <span role="cell" className="o-calc-line__money">
+          <bdi dir="ltr">{money(l.costCentimes)}</bdi>
+          {l.priceCentimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.priceIs', { price: money(l.priceCentimes) })}</bdi>}
+        </span>
+      )}
+      <span role="cell" className="o-calc-line__actions">
+        {!ro && l.kind === 'material' && (
+          <button type="button" className="o-btn o-btn--link" onClick={() => setOpen(open === 'item' ? null : 'item')}>
+            {t('editor.pickItem')}
+          </button>
+        )}
+        {!ro && e.canPrice && perms.has('purchase_prices.view') && l.kind !== 'percent' && (
+          <button type="button" className="o-btn o-btn--link" onClick={() => setOpen(open === 'purchase' ? null : 'purchase')}>
+            {t('editor.fromPurchases')}
+          </button>
+        )}
+        {!ro && (
+          <button type="button" className="o-btn o-btn--link" data-tone="danger" disabled={s.busy} onClick={() => void s.save({ lines: { upsert: [], remove: [l.id] } })}>
+            {t('editor.removeLine')}
+          </button>
+        )}
+      </span>
+      {open === 'item' && <ItemPicker e={e} l={l} onDone={() => setOpen(null)} />}
+      {open === 'purchase' && <PurchasePicker e={e} l={l} onDone={() => setOpen(null)} />}
+      <Refusal code={s.refusal} />
+    </div>
+  );
+}
+
+function LibraryRowSelect({ e, l, lang }: { e: CalcEstimate; l: CalcLine; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const rows = useOp(calcLibrariesRows, { key: l.libraryKey!, family: null });
+  if (!rows.data) return null;
+  return (
+    <select className="o-field__input" aria-label={t('editor.libraryRow')} value={l.libraryRowId ?? ''} disabled={e.frozen} onChange={(x) => void s.line(l, { libraryRowId: x.target.value })}>
+      {rows.data.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.code === r.labelFr ? r.code : lang === 'ar' ? r.labelAr : r.labelFr}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The company's own stock items: search on name / code / barcode, most used first; the cost only with calc.price. */
+function ItemPicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: () => void }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const [text, setText] = useState('');
+  const items = useOp(calcItems, { search: text.trim().slice(0, 64), limit: 30 });
+  const id = useId();
+  return (
+    <div className="o-calc-picker" role="dialog" aria-labelledby={id}>
+      <h4 id={id}>{t('editor.pickItem')}</h4>
+      <input className="o-field__input" type="search" aria-label={t('editor.searchItem')} placeholder={t('editor.searchItem')} value={text} onChange={(x) => setText(x.target.value)} />
+      {items.isPending ? <Loading rows={2} /> : items.isError ? <ErrorState error={items.error} message={t('errors.load')} /> : items.data.length === 0 ? <p>{t('editor.noItem')}</p> : (
+        <ul className="o-calc-options">
+          {items.data.map((it) => (
+            <li key={it.id}>
+              <button type="button" className="o-calc-option" disabled={s.busy} onClick={async () => { if (await s.line(l, { itemId: it.id, label: it.name, unit: it.unitCode })) onDone(); }}>
+                <span>{it.name}</span>
+                <bdi dir="ltr" className="o-calc-help">{it.code}</bdi>
+                <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: it.unitCode })}</span>
+                {it.noValue && <span className="o-calc-missing">{t('editor.noValue')}</span>}
+                {it.costPer100Centimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.itemCost', { cost: money(Math.round(it.costPer100Centimes / 100)), unit: it.unitCode })}</bdi>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="o-btn" onClick={onDone}>{t('editor.close')}</button>
+      <Refusal code={s.refusal} />
+    </div>
+  );
+}
+
+/** « Prix depuis mes achats »: the company's real purchase lines (bills first), newest first, and the quick choices. */
+function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: () => void }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const [days, setDays] = useState<30 | 90 | 365>(365);
+  const [text, setText] = useState('');
+  const pp = useOp(calcPurchasePrices, { lineId: l.id, itemId: null, search: text.trim().slice(0, 64), days });
+  const id = useId();
+  const take = async (per100: number, source: 'last_purchase' | 'cmup' | 'best_price' | 'purchase_line', ref: string | null) => {
+    if (await s.costs([{ lineId: l.id, unitCostCentimes: per100, costBasis: 100, costSource: source, costSourceRef: ref }])) onDone();
+  };
+  return (
+    <div className="o-calc-picker" role="dialog" aria-labelledby={id}>
+      <h4 id={id}>{t('editor.fromPurchases')}</h4>
+      {!l.itemId && <input className="o-field__input" type="search" aria-label={t('editor.searchPurchases')} placeholder={t('editor.searchPurchases')} value={text} onChange={(x) => setText(x.target.value)} />}
+      {pp.isPending ? <Loading rows={2} /> : pp.isError ? <ErrorState error={pp.error} message={t('errors.load')} /> : (
+        <>
+          <div className="o-calc-quick">
+            {pp.data.lastPricePer100Centimes !== null && (
+              <button type="button" className="o-btn" onClick={() => void take(pp.data.lastPricePer100Centimes!, 'last_purchase', l.itemId)}>
+                {t('editor.lastPrice', { price: money(Math.round(pp.data.lastPricePer100Centimes / 100)) })}
+              </button>
+            )}
+            {pp.data.cmupPer100Centimes !== null && (
+              <button type="button" className="o-btn" onClick={() => void take(pp.data.cmupPer100Centimes!, 'cmup', l.itemId)}>
+                {t('editor.cmup', { price: money(Math.round(pp.data.cmupPer100Centimes / 100)) })}
+              </button>
+            )}
+            {pp.data.bestPricePer100Centimes !== null && (
+              <button type="button" className="o-btn" onClick={() => void take(pp.data.bestPricePer100Centimes!, 'best_price', pp.data.bestPriceRef)}>
+                {t('editor.bestPrice', { price: money(Math.round(pp.data.bestPricePer100Centimes / 100)) })}
+              </button>
+            )}
+            <select className="o-field__input" aria-label={t('editor.period')} value={days} onChange={(x) => setDays(Number(x.target.value) as 30 | 90 | 365)}>
+              {[30, 90, 365].map((d) => <option key={d} value={d}>{t('editor.days', { n: d })}</option>)}
+            </select>
+          </div>
+          {pp.data.lines.length === 0 ? <p>{t('editor.noPurchase')}</p> : (
+            <ul className="o-calc-options">
+              {pp.data.lines.map((p) => (
+                <li key={p.sourceRef}>
+                  <button type="button" className="o-calc-option" disabled={p.linePricePer100Centimes === null && l.itemId !== null} onClick={() => void take(p.linePricePer100Centimes ?? p.unitPriceHtPer100Centimes, 'purchase_line', p.sourceRef)}>
+                    <span>{p.supplierName ?? '—'}</span>
+                    <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {p.docDate ?? ''}</bdi>
+                    <span className="o-calc-help">{p.description}</span>
+                    <bdi dir="ltr">{t('editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <button type="button" className="o-btn" onClick={onDone}>{t('editor.close')}</button>
+      <Refusal code={s.refusal} />
+    </div>
+  );
+}
+
+/** Tarifs: the money rates the model asks, each with its indicative price when one is published (« à vérifier »). */
+function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
+  const { t } = useTranslation('calc');
+  const client = useApiClient();
+  const s = useSave(e);
+  const amounts = useOp(calcRatesAmounts, {});
+  const hints = useOp(calcRatesHints, {});
+  const names = useOp(calcRatesList, {});
+  if (e.rateKeys.length === 0) return null;
+  if (amounts.isPending || hints.isPending || names.isPending) return <Loading rows={2} />;
+  if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.load')} />;
+  const missingOnLines = e.lines.some((l) => l.rateKey && l.costMissing);
+  return (
+    <Panel id="calc-tarifs" title={t('steps.tarifs')}>
+      <ul className="o-calc-rates">
+        {e.rateKeys.map((key) => {
+          const a = amounts.data.find((r) => r.key === key);
+          const h = hints.data?.find((x) => x.rateKey === key);
+          const line = e.lines.find((l) => l.rateKey === key);
+          const labelText = a ? (lang === 'ar' ? a.labelAr : a.labelFr) : h ? (lang === 'ar' ? h.labelAr : h.labelFr) : line?.label ?? key;
+          const unit = a?.unit ?? h?.unit ?? line?.unit ?? 'u';
+          return (
+            <li key={key} className="o-calc-rate">
+              <label className="o-field__label">
+                {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit })}</span>
+                <CommitInput
+                  value={a ? (a.amountCentimes / 100).toFixed(2).replace('.', ',') : ''}
+                  numeric
+                  label={labelText}
+                  onCommit={(v) => {
+                    const c = centimesOf(v);
+                    if (c !== null) void s.run(() => client.callOp(calcRatesSave, { key, kind: a?.kind ?? h?.kind ?? 'other', labelFr: a?.labelFr ?? h?.labelFr ?? labelText, labelAr: a?.labelAr ?? h?.labelAr ?? labelText, unit, amountCentimes: c }));
+                  }}
+                />
+              </label>
+              {a?.origin === 'indicative' && <span className="o-calc-badge" data-badge="indicative">{t('editor.indicativeUsed', { date: a.originDate ?? '' })}</span>}
+              {h && (
+                <p className="o-calc-hint" data-stale={h.stale || undefined}>
+                  {t(h.stale ? 'editor.hintOld' : 'editor.hint', { price: money(h.amountCentimes), unit: h.unit, source: h.sourceLabel, date: h.sourceDate })}
+                  {!h.stale && (
+                    <button type="button" className="o-btn o-btn--link" onClick={() => void s.run(() => client.callOp(calcRatesUseHint, { rateKey: key }))}>
+                      {t('editor.useHint')}
+                    </button>
+                  )}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {!e.frozen && (
+        <button type="button" className={missingOnLines ? 'o-btn o-btn--primary' : 'o-btn'} disabled={s.busy} onClick={() => void s.run(() => client.callOp(calcApplyRates, { id: e.id, revision: e.revision }))}>
+          {t('editor.applyRates')}
+        </button>
+      )}
+      <Refusal code={s.refusal} />
+    </Panel>
+  );
+}
+
+function Result({ e }: { e: CalcEstimate }) {
+  const { t } = useTranslation('calc');
+  const s = useSave(e);
+  const cost = e.costCentimes ?? 0;
+  const price = e.quoteHtCentimes ?? e.priceCentimes ?? 0;
+  const f = marginFigures(cost, price);
+  const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
+  const key = keyUnitValue(e, price);
+  const pct = (bp: number | null) => (bp === null ? '—' : `${(bp / 100).toFixed(1).replace('.', ',')} %`);
+  return (
+    <Panel id="calc-resultat" title={t('steps.resultat')}>
+      <dl className="o-calc-figures">
+        <div><dt>{t('editor.cost')}</dt><dd><bdi dir="ltr">{money(cost)}</bdi></dd></div>
+        <div className="o-calc-figures__price"><dt>{t(e.quoteHtCentimes !== null ? 'editor.quotePrice' : 'editor.price')}</dt><dd><bdi dir="ltr">{money(price)}</bdi></dd></div>
+        <div data-tone={low ? 'danger' : 'success'}><dt>{t('editor.margin')}</dt><dd><bdi dir="ltr">{cat(money(price - cost), ' · ', pct(f.marginBp))}</bdi>{SP}{low ? cat(WARN, t('editor.lowMargin')) : OK}</dd></div>
+        <div><dt>{t('editor.markup')}</dt><dd><bdi dir="ltr">{pct(f.markupBp)}</bdi></dd></div>
+        {key && <div><dt>{t('editor.keyUnit', { unit: key.unit })}</dt><dd><bdi dir="ltr">{money(key.centimes)}</bdi></dd></div>}
+      </dl>
+      {(e.costsMissing > 0 || e.linesToFix > 0) && <p className="o-calc-note" data-tone="warning">{t('editor.incomplete', { missing: e.costsMissing, fix: e.linesToFix })}</p>}
+      {!e.frozen && (
+        <div className="o-calc-pricing">
+          <fieldset>
+            <legend>{t('editor.mode')}</legend>
+            {(['margin', 'markup'] as const).map((m) => (
+              <label key={m} className="o-calc-inline">
+                <input type="radio" name={`mode-${e.id}`} checked={e.pricingMode === m} onChange={() => void s.price({ pricingMode: m })} /> {t(`editor.mode_${m}`)}
+              </label>
+            ))}
+          </fieldset>
+          <label className="o-field__label">
+            {t(e.pricingMode === 'margin' ? 'editor.marginRate' : 'editor.markupRate')}
+            <CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); if (bp !== null) void s.price({ rateBp: bp }); }} />
+          </label>
+          <div className="o-calc-chips">
+            {[1000, 2000, 3000].map((bp) => (
+              <button key={bp} type="button" className="o-btn" aria-pressed={e.rateBp === bp} onClick={() => void s.price({ rateBp: bp })}>
+                <bdi dir="ltr">{cat(bp / 100, ' %')}</bdi>
+              </button>
+            ))}
+          </div>
+          <label className="o-field__label">
+            {t('editor.discount')}
+            <CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 10000); if (bp !== null) void s.price({ discountBp: bp }); }} />
+          </label>
+          <label className="o-field__label">
+            {t('editor.target')}
+            <CommitInput value={e.targetHtCentimes === null ? '' : (e.targetHtCentimes / 100).toFixed(2).replace('.', ',')} numeric label={t('editor.target')} onCommit={(v) => { if (v.trim() === '') return void s.price({ targetHtCentimes: null }); const c = centimesOf(v); if (c !== null) void s.price({ targetHtCentimes: c }); }} />
+          </label>
+          <label className="o-field__label">
+            {t('editor.rounding')}
+            <select className="o-field__input" value={e.priceRounding} onChange={(x) => void s.price({ priceRounding: Number(x.target.value) as 0 | 100 | 1000 | 10000 })}>
+              {[0, 100, 1000, 10000].map((r) => <option key={r} value={r}>{r === 0 ? t('editor.noRounding') : t('editor.roundTo', { dh: r / 100 })}</option>)}
+            </select>
+          </label>
+          {e.minJobPriceCentimes !== null && price < e.minJobPriceCentimes && (
+            <p className="o-calc-note" data-tone="warning">
+              {t('editor.underMinimum', { min: money(e.minJobPriceCentimes) })}{SP}
+              <button type="button" className="o-btn" onClick={() => void s.price({ targetHtCentimes: e.minJobPriceCentimes })}>{t('editor.applyMinimum')}</button>
+            </p>
+          )}
+          <table className="o-calc-sections">
+            <thead><tr><th>{t('cols.section')}</th><th>{t('cols.rate')}</th><th>{t('cols.customerView')}</th></tr></thead>
+            <tbody>
+              {e.sections.map((sec) => (
+                <tr key={sec.id}>
+                  <td>{sec.title}</td>
+                  <td><CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); if (bp !== undefined && (bp !== null || v.trim() === '')) void s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} /></td>
+                  <td>
+                    <select className="o-field__input" aria-label={t('cols.customerView')} value={sec.customerMode} onChange={(x) => void s.price({ sections: [{ sectionId: sec.id, customerMode: x.target.value as 'detail' | 'one_line' | 'merged' }] })}>
+                      {(['detail', 'one_line', 'merged'] as const).map((m) => <option key={m} value={m}>{t(`customerModes.${m}`)}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Refusal code={s.refusal} />
+    </Panel>
+  );
+}
+
+function QuoteStep({ e }: { e: CalcEstimate }) {
+  const { t } = useTranslation('calc');
+  const client = useApiClient();
+  const navigate = useNavigate();
+  const perms = usePermissions();
+  const s = useSave(e);
+  const canQuote = e.canPrice && perms.has('sales.manage');
+  const preview = useOp(calcQuotePreview, { id: e.id }, { enabled: e.canPrice });
+  const refresh = useOp(calcRefreshCosts, { id: e.id }, { enabled: e.canPrice && perms.has('purchase_prices.view') && !e.frozen });
+  const [confirmLow, setConfirmLow] = useState(false);
+  const [replace, setReplace] = useState<'ask' | 'replace' | 'keep'>(e.openQuoteIds.length > 0 ? 'ask' : 'keep');
+
+  async function make(confirm: boolean) {
+    const r = await s.run(() =>
+      e.quoteId
+        ? client.callOp(calcUpdateQuote, { id: e.id, revision: e.revision, confirmLowMargin: confirm })
+        : client.callOp(calcToQuote, { clientEventId: crypto.randomUUID(), id: e.id, revision: e.revision, confirmLowMargin: confirm, replaceQuoteId: replace === 'replace' ? e.openQuoteIds[0] ?? null : null, validUntil: null }),
+    );
+    if (r) {
+      setConfirmLow(false);
+      if (e.origin === 'ventes' && !e.quoteId) navigate(`${QUOTE_PATH}/${r.quoteId}`);
+    }
+  }
+  const p = preview.data;
+  const lowAsked = s.refusal === 'calc_margin_low';
+  return (
+    <Panel id="calc-devis" title={t('steps.devis')}>
+      {!e.canPrice && <p className="o-calc-help">{t('editor.metreurNote')}</p>}
+      {e.canPrice && preview.isPending && <Loading rows={2} />}
+      {e.canPrice && preview.isError && <ErrorState error={preview.error} message={t('errors.load')} />}
+      {p && (
+        <>
+          <ul className="o-calc-quote-lines">
+            {p.lines.map((x) => (
+              <li key={x.position}>
+                <span>{x.description}</span>
+                <bdi dir="ltr">{cat(qtyShow(x.qty), ' × ', money(x.listUnitPriceCentimes), x.discountBp > 0 ? cat(' −', x.discountBp / 100, ' %') : '')}</bdi>
+                <bdi dir="ltr">{money(x.htCentimes)}</bdi>
+              </li>
+            ))}
+          </ul>
+          <dl className="o-calc-figures">
+            <div className="o-calc-figures__price"><dt>{t('editor.ht')}</dt><dd><bdi dir="ltr">{money(p.htCentimes)}</bdi></dd></div>
+            {p.vatCentimes !== null && <div><dt>{t('editor.vat')}</dt><dd><bdi dir="ltr">{money(p.vatCentimes)}</bdi></dd></div>}
+            {p.ttcCentimes !== null && <div><dt>{t('editor.ttc')}</dt><dd><bdi dir="ltr">{money(p.ttcCentimes)}</bdi></dd></div>}
+          </dl>
+          {p.targetHtCentimes !== null && p.targetHtCentimes !== p.htCentimes && (
+            <p className="o-calc-note" data-tone="info">
+              {t('editor.achievable', { asked: money(p.targetHtCentimes), got: money(p.htCentimes) })}{SP}
+              <button type="button" className="o-btn" onClick={() => void s.price({ customerQtyFrom: null, customerUnit: 'forfait', sections: e.sections.filter((x) => x.customerQtyFrom).map((x) => ({ sectionId: x.id, customerQtyFrom: null, customerUnit: 'forfait' })) })}>
+                {t('editor.exactForfait')}
+              </button>
+            </p>
+          )}
+          {!p.exact && <p className="o-calc-help">{t('editor.notExact')}</p>}
+          {p.belowMinimumMargin && <p className="o-calc-note" data-tone="danger">{WARN}{t('editor.lowMarginQuote')}</p>}
+          {(p.checks.length > 0 || p.blockers.length > 0) && (
+            <div className="o-calc-checks" role="region" aria-label={t('editor.checks')}>
+              <h3>{t('editor.checks')}</h3>
+              <ul>
+                {p.blockers.map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
+                {p.checks.map((c, i) => (
+                  <li key={`${c.code}-${i}`} data-tone="warning">
+                    {WARN}{t(`checks.${c.code}` as 'checks.unpriced')}{SP}
+                    {c.lineId && <a href={`#calc-line-${c.lineId}`}>{t('editor.seeLine', { label: e.lines.find((l) => l.id === c.lineId)?.label ?? '' })}</a>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+      {refresh.data && refresh.data.length > 0 && (
+        <div className="o-calc-note" data-tone="info">
+          <h3>{t('editor.newPrices')}</h3>
+          <ul>
+            {refresh.data.map((d) => (
+              <li key={d.lineId}>
+                {cat(d.label, ' : ')}<bdi dir="ltr">{cat(money(d.oldUnitCostCentimes), ' → ', money(d.newUnitCostCentimes))}</bdi>{SP}
+                <button type="button" className="o-btn o-btn--link" onClick={() => void s.costs([{ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef }])}>{t('editor.apply')}</button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="o-btn" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
+        </div>
+      )}
+      {e.quoteId && (
+        <p>
+          <Link to={`${QUOTE_PATH}/${e.quoteId}`} className="o-btn">{t('editor.openQuote', { number: e.quoteNumber ?? t('editor.draftQuote') })}</Link>
+        </p>
+      )}
+      {canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
+        <>
+          {!e.quoteId && e.openQuoteIds.length > 0 && (
+            <fieldset className="o-calc-replace">
+              <legend>{t('editor.replaceAsk')}</legend>
+              <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'replace'} onChange={() => setReplace('replace')} /> {t('editor.replace')}</label>
+              <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'keep'} onChange={() => setReplace('keep')} /> {t('editor.keepBoth')}</label>
+            </fieldset>
+          )}
+          {(lowAsked || confirmLow) ? (
+            <div className="o-calc-note" data-tone="warning">
+              {t('editor.confirmLow')}{SP}
+              <button type="button" className="o-btn o-btn--primary" disabled={s.busy} onClick={() => { setConfirmLow(true); void make(true); }}>{t('editor.confirm')}</button>
+            </div>
+          ) : (
+            <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || (p !== undefined && p.blockers.length > 0)} onClick={() => void make(false)}>
+              {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
+            </button>
+          )}
+        </>
+      )}
+      {lowAsked && confirmLow ? <p className="o-calc-note" data-tone="danger">{t('errors.ownerOnly')}</p> : <Refusal code={s.refusal === 'calc_margin_low' ? null : s.refusal} />}
+    </Panel>
+  );
+}

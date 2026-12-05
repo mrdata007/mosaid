@@ -116,6 +116,7 @@ export const CalcLine = z.strictObject({
   libraryRowCode: z.string().nullable(),
   rateId: Id.nullable(),
   rateKey: z.string().nullable(),
+  libraryKey: z.string().nullable(),
   inputs: z.record(z.string(), Decimal.nullable()),
   inputLabels: z.record(z.string(), z.strictObject({ fr: z.string(), ar: z.string(), unit: z.string().nullable() })),
   refValues: z.record(z.string(), Decimal),
@@ -190,6 +191,7 @@ export const CalcEstimate = z.strictObject({
   quoteNumber: z.string().nullable(),
   /** Other open quotes of the same job (earlier versions still draft / sent): "2 devis ouverts". */
   openQuotes: z.number().int(),
+  openQuoteIds: z.array(Id),
   pricingMode: CalcPricingMode,
   discountBp: z.number().int(),
   priceRounding: z.number().int(),
@@ -462,6 +464,13 @@ export const calcDetachQuote = defineOp({ name: 'calc.detach_quote', input: z.st
 /** calc.use. « Nouvelle version »: a copy (same root, version + 1). The old quote is never touched. */
 export const calcRevise = defineOp({ name: 'calc.revise', input: z.strictObject({ clientEventId: Id, id: Id }), output: IdAnswer });
 
+/** calc.price. The Tarifs step: lines asking a rate get the company's current rate and its amount (source rate). */
+export const calcApplyRates = defineOp({
+  name: 'calc.apply_rates',
+  input: z.strictObject({ id: Id, revision: Revision }),
+  output: z.strictObject({ revision: z.number().int() }),
+});
+
 /** calc.use. Abandon a draft calculation (not frozen). */
 export const calcAbandon = defineOp({ name: 'calc.abandon', input: z.strictObject({ id: Id, revision: Revision }), output: Ok });
 
@@ -625,6 +634,7 @@ export const calcRatesSave = defineOp({
 
 export const CalcHint = z.strictObject({
   rateKey: z.string(),
+  kind: CalcRateKind,
   labelFr: z.string(),
   labelAr: z.string(),
   unit: z.string(),
@@ -671,6 +681,7 @@ export const CALC_OPS = [
   calcSave,
   calcCostsSet,
   calcPriceSet,
+  calcApplyRates,
   calcRefreshCosts,
   calcQuotePreview,
   calcToQuote,

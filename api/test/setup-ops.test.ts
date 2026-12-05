@@ -1279,6 +1279,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc.save': async () => ({ id: await calcEstimate(), revision: 1, patch: { title: 'Calcul probe 2' } }),
   'calc.costs_set': async () => ({ id: await calcEstimate(), revision: 1, lines: [{ lineId: randomUUID(), percentBp: 100 }] }),
   'calc.price_set': async () => ({ id: await calcEstimate(), revision: 1, rateBp: 1000 }),
+  'calc.apply_rates': async () => ({ id: await calcEstimate(), revision: 1 }),
   'calc.refresh_costs': async () => ({ id: await calcEstimate() }),
   'calc.quote_preview': async () => ({ id: await calcEstimate() }),
   'calc.to_quote': async () => ({ clientEventId: randomUUID(), id: await calcEstimate(), revision: 1 }),
