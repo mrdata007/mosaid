@@ -79,7 +79,7 @@ const CHROME = {
       ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
-    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure (Google) uniquement avec votre accord.',
+    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure (Google et OpenAI) uniquement avec votre accord.',
   },
   ar: {
     dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
@@ -126,7 +126,7 @@ const CHROME = {
       ['الولوج', [['ar-demo.html', 'اطلب عرضاً تجريبياً'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
-    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google) إلا بموافقتك.',
+    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google وOpenAI) إلا بموافقتك.',
   },
   en: {
     dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
@@ -146,7 +146,7 @@ const CHROME = {
       ['Access', [['demo.html', 'Request a demo (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
       ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
     ],
-    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies (Google) are used only with your consent.',
+    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies (Google and OpenAI) are used only with your consent.',
   },
 };
 
