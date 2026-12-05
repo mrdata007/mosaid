@@ -346,6 +346,25 @@ bash deploy/scripts/localtest.sh        # répétition complète, doit finir par
 Postgres : rester en 16.x (même version majeure que les données ; un passage en 17 = une
 migration de données à part).
 
+### Contrôle du Caddyfile / Caddyfile check
+
+CI (job « Caddyfile validates and site headers », ~20 s) lance `bash deploy/test/caddyfile-check.sh`
+(Docker seulement, utilisable à la main). Il utilise la **même image Caddy** (version + digest) que
+`deploy/web.Dockerfile` (l'`ARG CADDY_IMAGE` est lu, jamais recopié) et fait deux choses :
+
+1. `caddy validate` sur `deploy/caddy/Caddyfile` avec des valeurs factices pour chaque `{$VAR}`
+   (`SITE_DOMAIN`, `APP_DOMAIN`, `API_DOMAIN`, `MCP_DOMAIN`, `ADMIN_DOMAIN`, `PORTAL_DOMAIN`,
+   `ADMIN_CADDY_ALLOW`, `ACME_EMAIL`). Une nouvelle `{$VAR}` sans valeur par défaut fait échouer le
+   test tant qu'on ne l'ajoute pas à `DUMMY_VARS` dans le script.
+2. Sert le bloc `{$SITE_DOMAIN}` tel quel sur `127.0.0.1:8099` (admin off, auto_https off) devant
+   `landing/` et vérifie les en-têtes : CSP identique au Caddyfile (`script-src` octet pour octet, sans
+   `unsafe-inline`/`unsafe-eval`, et chaque `<script>` en ligne de `landing/*.html` couvert par un hash),
+   `Cross-Origin-Resource-Policy: same-origin` sur `/` et `/img/favicon_180.png`, `cross-origin` sur
+   `/img/email/*`, `X-Content-Type-Options: nosniff`.
+
+EN: if it fails after you edit a landing inline script, update the `sha256-` in the Caddyfile CSP; after
+a Caddy version bump, the check runs on the new image by itself.
+
 Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/mosaid/mosaid.env`) :
 `up` (construit + migre + démarre), `restart`, `stop`, `ps`, `logs [service]`, `smoke`, `backup`,
 `drill`, `seed-demo` (entreprise de démo inventée, jamais sur une vraie base).
