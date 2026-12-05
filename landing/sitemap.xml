@@ -261,6 +261,10 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/cloture-caisse-journaliere.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/cout-importation-rendu-depot-maroc.html</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/devis-travaux-maroc.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-devis-travaux-maroc.html"/>
@@ -422,6 +426,10 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/ia-pme-donnees-personnelles.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/frais-tpe-rapprochement-carte-maroc.html</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/plan-tresorerie-pme.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-plan-tresorerie-pme.html"/>
@@ -429,11 +437,23 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/plan-tresorerie-pme.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/planifier-ordres-fabrication-atelier.html</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/prix-transport-marchandises.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-prix-transport-marchandises.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/retenue-source-prestations-services-maroc.html</loc>
+    <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html</loc>
+    <lastmod>2026-12-05</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/suivi-commandes-fournisseurs.html</loc>

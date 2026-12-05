@@ -1,4 +1,4 @@
-// The articles of the site: one topic = one French article (articles/<slug>.html) and one Arabic article
+// The articles of the site: each topic has a French article (articles/<slug>.html). Translated topics also have an Arabic article
 // (articles/ar-<slug>.html). Texts are in articles/fr/*.mjs and articles/ar/*.mjs.
 export const GROUPS = {
   marches: { fr: 'Marchés publics', ar: 'الصفقات العمومية' },
@@ -8,7 +8,7 @@ export const GROUPS = {
   ia: { fr: 'Intelligence artificielle', ar: 'الذكاء الاصطناعي' },
 };
 
-// [slug, group, solution page (French), solution page (Arabic), working subject, optional publication date]
+// [slug, group, solution page (French), solution page (Arabic, null for French-only topics), working subject, optional publication date]
 export const TOPICS = [
   ['repondre-appel-offres-maroc', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Comment répondre à un appel d’offres au Maroc, étape par étape'],
   ['cautionnement-provisoire', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer'],
@@ -40,4 +40,9 @@ export const TOPICS = [
   ['bon-livraison-client', 'gestion', 'logiciel-gestion-commerciale-negoce.html', 'ar-mabiate-tijara.html', 'Bon de livraison et livraisons partielles', '2026-12-05'],
   ['facture-avoir-retour-client', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Facture d’avoir après un retour client', '2026-12-05'],
   ['avenant-marche-public-travaux', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Avenant d’un marché de travaux publics', '2026-12-05'],
+  ['retenue-source-prestations-services-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Retenue à la source sur les prestations de services en 2027', '2026-12-05'],
+  ['revision-prix-marches-publics-travaux', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Révision des prix d’un marché public de travaux', '2026-12-05'],
+  ['frais-tpe-rapprochement-carte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Frais TPE et rapprochement des versements par carte', '2026-12-05'],
+  ['cout-importation-rendu-depot-maroc', 'terrain', 'logiciel-gestion-stock-achats.html', null, 'Coût rendu au dépôt d’une importation', '2026-12-05'],
+  ['planifier-ordres-fabrication-atelier', 'terrain', 'logiciel-gestion-production-atelier.html', null, 'Planifier les ordres de fabrication et les besoins en matières', '2026-12-05'],
 ];
