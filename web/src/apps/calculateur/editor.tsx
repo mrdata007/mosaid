@@ -40,6 +40,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
+import { PriceListPicker } from './pricelists';
 import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -653,6 +654,7 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
           )}
         </>
       )}
+      <PriceListPicker e={e} l={l} onDone={onDone} />
       <BasePicker e={e} l={l} onDone={onDone} />
       <button type="button" className="o-btn" onClick={onDone}>{t('editor.close')}</button>
       <Refusal code={s.refusal} />
