@@ -77,6 +77,7 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
     selectionActions: [],
     actionMenu: [],
     createStub: false,
+    emptyActions: true,
     createNeeds: ['stock.post'],
   });
 }
