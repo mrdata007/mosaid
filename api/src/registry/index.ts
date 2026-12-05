@@ -3,6 +3,7 @@
 // template substitution, no semicolon, one statement starting with SELECT / WITH; a write is
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
 import { CALC_ENTRIES } from './calc.js';
+import { CALC_ANNEX_ENTRIES } from './calc-annex.js';
 import { CALC_PRICE_LIST_ENTRIES } from './calc-price-lists.js';
 import { CALC_CRM_ENTRIES } from './calc-crm.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
@@ -169,6 +170,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...AI_DRAFTS_ENTRIES,
   // 1400-1407: Calculateur de devis
   ...CALC_ENTRIES,
+  ...CALC_ANNEX_ENTRIES,
   // 1419-1420: supplier price lists
   ...CALC_PRICE_LIST_ENTRIES,
   ...CALC_CRM_ENTRIES,
