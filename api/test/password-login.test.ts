@@ -1066,3 +1066,31 @@ describe('secrets (T12)', () => {
     expect(found).toEqual([]);
   }, 300_000);
 });
+
+// #361: the first sign-in with the phone typed on an Arabic keyboard (Arabic-Indic or Persian digits) = the same
+// as with Western digits. Only the phone string is read as Western digits; the password is compared as typed.
+describe('phone typed with Arabic-Indic digits (#361)', () => {
+  const toArabic = (s: string, base = 0x0660) => s.replace(/[0-9]/g, (d) => String.fromCharCode(base + Number(d)));
+
+  it('+212 phone with Arabic-Indic digits and the temporary password -> setup, like Western digits', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const b = new Browser();
+    const l = await b.post('/v1/web/password/login', { login: toArabic(sheet.login), password: sheet.temporaryPassword });
+    expect(l).toMatchObject({ status: 200, body: { next: 'setup' } });
+  });
+
+  it('a Moroccan local number with Persian digits is the same person (another sheet)', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const local = `0${p.phone.slice(4)}`;
+    expect(await new Browser().post('/v1/web/password/login', { login: toArabic(local, 0x06f0), password: sheet.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
+  });
+
+  it('a wrong password with an Arabic-digit phone is still refused (the same 401)', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const r = await new Browser().post('/v1/web/password/login', { login: toArabic(sheet.login), password: 'AAAA-BBBB-CCCC' });
+    expect(r).toMatchObject({ status: 401, body: { code: 'invalid_login' } });
+  });
+});

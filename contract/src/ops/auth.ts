@@ -2,13 +2,14 @@
 // Secrets made on the phone: 32 random bytes, base64url (43 characters). Session tokens: same shape.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeContact, normalizeDigits } from '../imports/values.js';
 
 export const Secret = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const Pin = z.string().regex(/^[0-9]{6}$/);
 /** QR code payload (43 characters). QR only for the pilot (DECISIONS 2026-11-17): typed 8-digit codes are refused. */
 export const EnrolCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 /** 0791: optional 12-digit typed enrolment code (PWA pairing). */
-export const ShortEnrolCode = z.string().regex(/^[0-9]{12}$/);
+export const ShortEnrolCode = z.string().transform(normalizeDigits).pipe(z.string().regex(/^[0-9]{12}$/));
 
 // ---- route bodies and answers --------------------------------------------------------------
 
@@ -115,9 +116,9 @@ export const WebFaceLoginBody = z.strictObject({ userId: z.uuid(), pin: Pin });
 // otherwise (5 tries per code). 503 recovery_unavailable when the server has no code sender.
 
 /** A phone number (+212..., or a Moroccan 0X... number) or an e-mail address. */
-export const RecoveryContact = z.string().trim().min(5).max(254);
+export const RecoveryContact = z.string().transform(normalizeContact).pipe(z.string().trim().min(5).max(254));
 export const WebRecoveryStartBody = z.strictObject({ contact: RecoveryContact });
-export const RecoveryCode = z.string().regex(/^[0-9]{6}$/);
+export const RecoveryCode = z.string().transform(normalizeDigits).pipe(z.string().regex(/^[0-9]{6}$/));
 export const WebRecoveryFinishBody = z.strictObject({ code: RecoveryCode });
 /**
  * POST /v1/web/recovery/channels -> { sms, email } (no cookie): the channels this server can send codes on.
@@ -147,7 +148,7 @@ export const PasswordProblem = z.enum(PASSWORD_PROBLEMS);
 /** Typed text, bounded; the API normalises (NFKC) and checks the rules. */
 export const PasswordInput = z.string().min(1).max(512);
 /** The phone number (+212..., 06...) or the e-mail of the account. */
-export const LoginIdentifier = z.string().trim().min(5).max(254);
+export const LoginIdentifier = z.string().transform(normalizeContact).pipe(z.string().trim().min(5).max(254));
 /** Plain addresses only (the 0157 rule): letters, digits and ._%+- . */
 export const SetupEmail = z
   .string()

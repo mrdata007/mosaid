@@ -12,7 +12,7 @@ import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { DateInput } from './DateInput';
 import { FilePicker } from './FilePicker';
-import { parseMoney } from './parse';
+import { normalizeDigits, parseMoney } from './parse';
 import { Many2One } from './Many2One';
 import type { FieldDef, Option } from './types';
 import './m2o-link.css';
@@ -196,13 +196,13 @@ function Widget<D, R>({
     case 'phone': {
       const phone = typeof value === 'string' ? value : '';
       if (readOnly) return <bdi className="o-field__text" id={id} dir="ltr">{formatPhone(phone)}</bdi>;
-      return <input {...common} className="o-field__input" type="tel" dir="ltr" value={phone} onChange={(e) => onChange(e.target.value)} />;
+      return <input {...common} className="o-field__input" type="tel" dir="ltr" value={phone} onChange={(e) => onChange(normalizeDigits(e.target.value))} />;
     }
     case 'char': {
       const v = typeof value === 'string' ? value : '';
       if (def.id === 'phone') return readOnly
         ? <bdi className="o-field__text" dir="ltr" id={id}>{v}</bdi>
-        : <input {...common} type="tel" dir="ltr" className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+        : <input {...common} type="tel" dir="ltr" className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(normalizeDigits(e.target.value))} />;
       if (readOnly) return <span className="o-field__text" id={id}>{v}</span>;
       return <input {...common} {...typing} className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
     }

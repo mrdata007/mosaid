@@ -8,6 +8,7 @@
 // (the file) payroll.declare. No PIN (reads and record keeping).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeDigits } from '../imports/values.js';
 import { Id, IdAnswer } from './common.js';
 
 /** The version of the DGI cahier des charges the file follows (July 2026, declarations of 2026 filed in 2027). */
@@ -68,7 +69,7 @@ export const payrollDtsDeclarantSet = defineOp({
   input: z.strictObject({
     clientEventId: Id,
     communeCode: DtsCommuneCode.nullable(),
-    fax: z.string().trim().regex(/^$|^[0-9+][0-9 ]{5,19}$/).nullable().transform((s) => (s ? s : null)),
+    fax: z.string().transform(normalizeDigits).pipe(z.string().trim().regex(/^$|^[0-9+][0-9 ]{5,19}$/)).nullable().transform((s) => (s ? s : null)),
     ownerLastName: Opt(60),
     ownerFirstName: Opt(60),
     ownerIdDocType: DtsDocType.nullable(),
@@ -107,10 +108,10 @@ export const payrollDtsIdentitySet = defineOp({
     lastName: Name,
     firstName: Name,
     idDocType: DtsDocType,
-    taxId: z.string().trim().regex(/^$|^[0-9]{1,15}$/).nullable().transform((s) => (s ? s : null)),
-    pprNumber: z.string().trim().toUpperCase().regex(/^$|^[A-Z0-9]{1,20}$/).nullable().transform((s) => (s ? s : null)),
+    taxId: z.string().transform(normalizeDigits).pipe(z.string().trim().regex(/^$|^[0-9]{1,15}$/)).nullable().transform((s) => (s ? s : null)),
+    pprNumber: z.string().transform(normalizeDigits).pipe(z.string().trim().toUpperCase().regex(/^$|^[A-Z0-9]{1,20}$/)).nullable().transform((s) => (s ? s : null)),
     /** Digits only until a file Simpl-IR accepts proves otherwise (matricule_digits_only from the server). */
-    employeeNumber: z.string().trim().regex(/^$|^[0-9]{1,20}$/).nullable().transform((s) => (s ? s : null)),
+    employeeNumber: z.string().transform(normalizeDigits).pipe(z.string().trim().regex(/^$|^[0-9]{1,20}$/)).nullable().transform((s) => (s ? s : null)),
   }),
   output: IdAnswer,
 });
