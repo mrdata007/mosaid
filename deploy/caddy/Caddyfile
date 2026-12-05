@@ -65,7 +65,7 @@
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), interest-cohort=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		Cross-Origin-Resource-Policy "same-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
@@ -76,6 +76,10 @@
 	header @html Cache-Control "no-cache"
 	@files not path / *.html */
 	header @files Cache-Control "public, max-age=86400"
+	# Logos used in Mosaid emails (Brevo): mail apps load them from other origins, so this path alone is
+	# cross-origin. Inline path matcher = sorted before the plain header block above, which only fills CORP
+	# when absent ("?").
+	header /img/email/* Cross-Origin-Resource-Policy "cross-origin"
 	file_server
 }
 
