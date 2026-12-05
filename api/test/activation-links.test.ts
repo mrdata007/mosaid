@@ -699,7 +699,7 @@ describe('the Brevo sender and its settings', () => {
     expect((brevoBody(cfg, { ...mail, kind: 'reminder' }) as { templateId?: number }).templateId).toBe(8);
     const plain = brevoBody(cfg, { ...mail, kind: 'expired', url: undefined, expiresAt: undefined }) as { subject: string; textContent: string; templateId?: number };
     expect(plain.templateId).toBeUndefined();
-    expect(plain.subject).toContain('Mosaid');
+    expect(plain.subject).toBe("Votre lien d'activation a expiré / انتهت صلاحية رابط التفعيل");
     expect(plain.textContent).not.toContain('https://');
     expect(plain.textContent).toMatch(/[؀-ۿ]/);
     expect(plain.textContent).toContain('PIN');
