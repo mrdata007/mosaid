@@ -1,0 +1,54 @@
+/* Comptabilité dashboard, customer build: each card is a list of rows "label (start, may wrap) · amount (end,
+   fixed column, never wraps)"; the buttons / links sit under the rows; cards size to their content.
+   The replica build (no [data-customer]) keeps the Odoo geometry from comptabilite.css. */
+[data-customer] .o-jcard {
+  min-block-size: 0;
+}
+
+[data-customer] .o-jcard .o-jcard__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+}
+
+[data-customer] .o-jcard .o-jcard__stats {
+  order: 1;
+}
+
+[data-customer] .o-jcard .o-jcard__hint {
+  order: 1;
+  margin: 0;
+}
+
+[data-customer] .o-jcard .o-jcard__left {
+  order: 2;
+  align-items: flex-start;
+  gap: var(--mo-s-1);
+}
+
+[data-customer] .o-jcard .o-jcard__stat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: var(--mo-s-3);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+[data-customer] .o-jcard .o-jcard__stat:last-child {
+  border-block-end: 0;
+}
+
+[data-customer] .o-jcard .o-jcard__stat > :first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-customer] .o-jcard .o-jcard__amount {
+  justify-self: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-customer] .o-jcard .o-jcard__amount .mo-money {
+  white-space: nowrap;
+}
