@@ -168,6 +168,9 @@ import { CALC_OPS } from './ops/calc.js';
 export * from './ops/calc.js';
 import { CALC_PRICE_LIST_OPS } from './ops/calc-price-lists.js';
 export * from './ops/calc-price-lists.js';
+import { CALC_AI_OPS } from './ops/calc-ai.js';
+export * from './ops/calc-ai.js';
+export * from './calc/ai-apply.js';
 export * from './calc/price-list.js';
 export * from './calc/decimal.js';
 export * from './calc/formula.js';
@@ -225,6 +228,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CALC_OPS,
   // Calculateur de devis, phase 2c (1419-1420): supplier price lists
   ...CALC_PRICE_LIST_OPS,
+  ...CALC_AI_OPS,
 ];
 
 export * from './procurement.js';

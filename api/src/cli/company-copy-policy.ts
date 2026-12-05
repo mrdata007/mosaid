@@ -127,6 +127,8 @@ export const skippedTables = {
     'calc_price_lists',
     'calc_price_list_rows',
     'calc_price_list_choice',
+    // 1440 Mosaid IA of the calculator: the run log (replay + budget reservation) starts empty in a test copy
+    'calc_ai_runs',
   ],
   // Physical leaf numbers and reservations belong to the source company. A test company opens its own books.
   'Cheque and LCN register': [

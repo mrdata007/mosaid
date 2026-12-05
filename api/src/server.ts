@@ -31,6 +31,7 @@ import { IMPORT_TARGETS } from './imports/targets/index.js';
 import type { AnyImportTarget } from './imports/targets/types.js';
 import { fileURLToPath } from 'node:url';
 import { registerAiRoutes } from './ai/routes.js';
+import { registerCalcAiRoutes } from './ai/calc-routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
@@ -562,6 +563,18 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     scope.addHook('onRequest', modelRequest);
     registerAiRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      client: deps.aiClient ?? null,
+      knowledgeRoot: deps.knowledgeRoot ?? fileURLToPath(new URL('../../knowledge', import.meta.url)),
+      ipMax: config.filesIpMax,
+    });
+    // 1440-1442: Calculateur de devis, Mosaid IA proposals (same model client, same limits)
+    registerCalcAiRoutes(scope, {
       pool: deps.db,
       sessions,
       now,
