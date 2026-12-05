@@ -179,6 +179,9 @@
       "open": "Ouvrir le calcul",
       "detach": "Détacher du calcul",
       "fromQuote": "Calculer cette offre",
+      "annex": "Annexe du devis (PDF)",
+      "annexFiled": "Annexe jointe au devis (voir ses documents).",
+      "annexDenied": "Vous n’avez pas le droit d’imprimer ce document.",
       "failed": "Cela n’a pas marché. Réessayez.",
       "outOfDate": "Le calcul a changé depuis ce devis : mettez le devis à jour depuis le calcul avant de l’envoyer."
     }
