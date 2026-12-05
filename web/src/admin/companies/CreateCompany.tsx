@@ -115,8 +115,12 @@ function ReviewNotes({ review, failed }: { review: Review | null; failed: boolea
           <ul className="mo-adm-siblings">
             {review.siblings.map((x) => (
               <li key={x.id}>
-                {dayFmt.format(new Date(x.createdAt))} — {x.companyName} — {t(`demo.status_${x.status}`)} (
-                {[x.sameEmail && t('demo.email'), x.sameIce && t('demo.ice'), x.samePhone && t('demo.phone')].filter(Boolean).join(', ')})
+                {t('review.sibling', {
+                  day: dayFmt.format(new Date(x.createdAt)),
+                  company: x.companyName,
+                  status: t(`demo.status_${x.status}`),
+                  same: [x.sameEmail && t('demo.email'), x.sameIce && t('demo.ice'), x.samePhone && t('demo.phone')].filter(Boolean).join(', '),
+                })}
               </li>
             ))}
           </ul>

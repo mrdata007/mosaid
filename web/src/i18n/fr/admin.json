@@ -464,6 +464,7 @@
     "iceConverted": "Attention : cet ICE a déjà donné une entreprise ({{companies}}).",
     "emailOnAccount": "Attention : cet e-mail est déjà celui d’un compte Mosaid.",
     "reasonMustSay": "Le motif doit le mentionner (écrivez « {{words}} » et la raison).",
-    "siblings": "Autres demandes avec le même e-mail, ICE ou téléphone :"
+    "siblings": "Autres demandes avec le même e-mail, ICE ou téléphone :",
+    "sibling": "{{day}} — {{company}} — {{status}} (même {{same}})"
   }
 }

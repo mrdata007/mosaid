@@ -83,9 +83,12 @@ const sampleParam = (name: string): string => {
   if (name === 'id' || name === 'companyId') return co.companyId;
   throw new Error(`no sample value for :${name}`);
 };
-const fill = (url: string) => url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p));
+// 1360: the review of a demo request takes a demo request id (made in the test below)
+let demoId = '';
+const REVIEW = '/admin/v1/demo-requests/:id/review';
+const fill = (url: string) => (url === REVIEW ? url.replace(':id', demoId) : url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p)));
 
-const ADMIN_ONLY_GETS = new Set(['/admin/v1/payment-account']);
+const ADMIN_ONLY_GETS = new Set(['/admin/v1/payment-account', REVIEW]);
 
 describe('T17: canary — no GET answer carries business data', () => {
   it('every GET route of the admin server answers without the marker (admin and lecture sessions, with queries)', async () => {
@@ -100,6 +103,12 @@ describe('T17: canary — no GET answer carries business data', () => {
                      '/admin/v1/payment-account']) {
       expect(gets).toContain(u);
     }
+    demoId = (
+      await t.db.query<{ id: string }>(
+        `INSERT INTO public.demo_requests (first_name, last_name, email, company_size, company_name, ice)
+         VALUES ('Prospect', 'Revue', 'prospect.revue@exemple.test', '1-10', 'Prospect Revue SARL', '001360000000777') RETURNING id::text AS id`,
+      )
+    )[0]!.id;
     let checked = 0;
     for (const route of gets) {
       const base = fill(route);
@@ -107,7 +116,7 @@ describe('T17: canary — no GET answer carries business data', () => {
         for (const cookie of [admCookie, lectCookie]) {
           const r = await call(A.app, 'GET', url, { cookie });
           // a query a route does not take is refused (400); everything else answers
-          // (1351: the platform payment account is for admins only: a lecture session gets 403)
+          // (1351: the platform payment account is for admins only: a lecture session gets 403; 1360: the demo review too)
           if (url === base) expect(r.status, `${url}`).toBe(ADMIN_ONLY_GETS.has(route) && cookie === lectCookie ? 403 : 200);
           expect(r.raw.includes(CANARY), `${url} -> ${r.raw.slice(0, 200)}`).toBe(false);
           checked++;

@@ -194,8 +194,8 @@ export function DemoPage() {
                       </span>
                     )}
                   </td>
-                  <td>
-                    <DemoCompleteBadge row={r} />{' '}
+                  <td className="mo-adm-inline">
+                    <DemoCompleteBadge row={r} />
                     <button
                       type="button"
                       className="o-btn o-btn--secondary"

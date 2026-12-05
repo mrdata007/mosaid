@@ -464,6 +464,7 @@
     "iceConverted": "تنبيه: هذا الـ ICE سبق أن أعطى مقاولة ({{companies}}).",
     "emailOnAccount": "تنبيه: هذا البريد الإلكتروني مستعمل في حساب Mosaid.",
     "reasonMustSay": "يجب أن يذكر السبب ذلك (اكتب «{{words}}» والسبب).",
-    "siblings": "طلبات أخرى بنفس البريد أو ICE أو الهاتف:"
+    "siblings": "طلبات أخرى بنفس البريد أو ICE أو الهاتف:",
+    "sibling": "{{day}} — {{company}} — {{status}} (نفس {{same}})"
   }
 }
