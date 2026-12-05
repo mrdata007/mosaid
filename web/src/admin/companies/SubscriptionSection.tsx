@@ -146,7 +146,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const daysN = Number(normalizeNumberText(days));
   const daysOk = /^\d{1,2}$/.test(normalizeNumberText(days)) && daysN >= 1 && daysN <= 30;
   const canGrace = d !== null && d.planState === 'active' && d.paidUntil !== null;
-  const canFix = d !== null && d.planState === 'active';
+  const canFix = canGrace; // a correction needs a first payment (paid_until set)
   // the grid price of the tier and period being chosen, and a price below it (a discount, with its reason)
   const gridRow = d?.priceGrid.find((g) => g.planTier === tier);
   const gridPrice = gridRow ? (period === 'yearly' ? gridRow.yearlyHtCentimes : gridRow.quarterlyHtCentimes) : null;

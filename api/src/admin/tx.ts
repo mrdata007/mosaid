@@ -39,6 +39,8 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   // 1392: RISMA's RC / ICE / IF are not set; a test copy cannot take a payment
   seller_identity_incomplete: { status: 409, code: 'seller_identity_incomplete' },
   test_company: { status: 409, code: 'test_company' },
+  // 1393: the paid-until correction needs a first payment
+  no_payment_yet: { status: 409, code: 'no_payment_yet' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
   other_company: { status: 409, code: 'other_company' },
 });

@@ -175,6 +175,16 @@ describe('company page: subscription section', () => {
     expect(screen.queryByRole('button', { name: 'Prolonger la grâce' })).toBeNull();
   });
 
+  it('an account active by hand with no payment yet (a pilot): no date correction offered', async () => {
+    renderAdmin(
+      { 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage({ planState: 'active' }))], [SUB]: [ok(sub({ planState: 'active', paidUntil: null, graceUntil: null, phase: 'none', subscription: null, payments: [] }))] },
+      PAGE,
+    );
+    expect(await screen.findByText('Aucune formule enregistrée.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Corriger la date payé jusqu'au" })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Prolonger la grâce' })).toBeNull();
+  });
+
   it('a read failure of the subscription leaves the rest of the page working (one quiet line)', async () => {
     renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())] }, PAGE);
     expect(await screen.findByText("Impossible de lire l'abonnement de cette entreprise.")).toBeInTheDocument();

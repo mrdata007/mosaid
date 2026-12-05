@@ -104,7 +104,8 @@
     "company_locked": "Cette entreprise est suspendue. Levez d'abord la suspension.",
     "duplicate_payment": "Ce paiement est déjà enregistré (même référence, même date).",
     "seller_identity_incomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : aucun paiement ne peut être enregistré (la facture serait invalide).",
-    "test_company": "Entreprise de test : aucun paiement ne peut y être enregistré."
+    "test_company": "Entreprise de test : aucun paiement ne peut y être enregistré.",
+    "no_payment_yet": "Enregistrez d'abord un paiement : cette entreprise n'a pas encore de date « payé jusqu'au » à corriger."
   },
   "onboarding": {
     "create": "Créer une entreprise",

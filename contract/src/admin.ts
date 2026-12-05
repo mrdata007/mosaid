@@ -56,6 +56,8 @@ export const ADMIN_CODES = [
   // 1392: no invoice while RISMA's RC / ICE / IF are not set; no payment on a test company
   'seller_identity_incomplete',
   'test_company',
+  // 1393: « Corriger la date payé jusqu'au » on a company that has no payment yet
+  'no_payment_yet',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];

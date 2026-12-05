@@ -41,6 +41,7 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   // 1392
   'seller_identity_incomplete',
   'test_company',
+  'no_payment_yet',
 ]);
 
 export class AdminFailure extends Error {
@@ -185,6 +186,7 @@ export function adminErrorKey(e: unknown):
   | 'error.duplicate_payment'
   | 'error.seller_identity_incomplete'
   | 'error.test_company'
+  | 'error.no_payment_yet'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -213,6 +215,7 @@ export function adminErrorKey(e: unknown):
     case 'duplicate_payment':
     case 'seller_identity_incomplete':
     case 'test_company':
+    case 'no_payment_yet':
       return `error.${e.code}`;
     default:
       return 'error.generic';

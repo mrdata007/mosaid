@@ -272,6 +272,10 @@ describe('the RISMA invoice PDF', () => {
     const base = `/admin/v1/companies/${co.companyId}`;
     await sql(`UPDATE companies SET plan_state = 'active' WHERE id = $1`, [co.companyId]);
     const target = (await sql<{ d: string }>(`SELECT (app._casablanca_day(now()) + 20)::text AS d`))[0]!.d;
+    // 1393: no payment yet (an account active by hand): refused, nothing written
+    const none = await post(A, admCookie, `${base}/paid-until`, { clientEventId: cid(), reason: REASON, paidUntil: target });
+    expect([none.status, none.body.code]).toEqual([409, 'no_payment_yet']);
+    await sql(`UPDATE companies SET paid_until = app._casablanca_day(now()) + 5, grace_until = app._casablanca_day(now()) + 15 WHERE id = $1`, [co.companyId]);
     for (const cookie of [lectCookie, explCookie]) {
       expect((await post(A, cookie, `${base}/paid-until`, { clientEventId: cid(), reason: REASON, paidUntil: target })).status).toBe(403);
     }

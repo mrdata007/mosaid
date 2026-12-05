@@ -628,6 +628,10 @@ describe("« Corriger la date payé jusqu'au »", () => {
     for (const th of [lect, expl]) expect(await codeOf(fixPaidUntil(th, co, await addDays(day, 30))), 'role').toBe('forbidden_role');
     expect(await codeOf(fixPaidUntil(adm, co, await addDays(day, 30)))).toBe('invalid_input'); // still a trial: not active
     await sql(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [co]);
+    // 1393: active by hand with no payment yet (a pilot, a free account): no dates by accident
+    expect(await codeOf(fixPaidUntil(adm, co, await addDays(day, 30)))).toBe('no_payment_yet');
+    expect((await sql<{ p: string | null }>(`SELECT paid_until::text AS p FROM public.companies WHERE id = $1`, [co]))[0]!.p).toBeNull();
+    await sql(`UPDATE public.companies SET paid_until = $2::date + 10, grace_until = $2::date + 20 WHERE id = $1`, [co, day]);
     const target = await addDays(day, 45);
     const r = await fixPaidUntil(adm, co, target, ev);
     expect(r).toEqual({ companyId: co, paidUntil: target, graceUntil: await addDays(target, 10) });
