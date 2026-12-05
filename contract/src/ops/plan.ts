@@ -12,6 +12,26 @@ export type PlanTierValue = z.infer<typeof PlanTier>;
 export const PlanState = z.enum(['trial', 'active', 'locked']);
 export const PlanAccess = z.enum(['full', 'read_only', 'blocked']);
 
+/** 1391: how often a company pays (yearly = 12 months for the price of 10), and where its subscription stands. */
+export const PlanPeriod = z.enum(['quarterly', 'yearly']);
+export const SubscriptionPhaseValue = z.enum(['none', 'pending', 'paid', 'grace', 'read_only', 'blocked']);
+/**
+ * Owner only (1391). paidUntil = the last day paid; graceUntil = the last day of full access (paidUntil + 10 days,
+ * unless staff extended it). daysToPaidUntil is negative once paidUntil has passed. paymentRef is what the client
+ * writes on the transfer; the amounts are in centimes (HT from the price grid, TTC with 20 % VAT).
+ */
+export const PlanSubscription = z.strictObject({
+  phase: SubscriptionPhaseValue,
+  paidUntil: z.iso.date().nullable(),
+  graceUntil: z.iso.date().nullable(),
+  daysToPaidUntil: z.number().int().nullable(),
+  planTier: PlanTier,
+  period: PlanPeriod,
+  paymentRef: z.string(),
+  amountHtCentimes: z.number().int(),
+  amountTtcCentimes: z.number().int(),
+});
+
 /**
  * Any signed-in session (shop phone included). daysLeft measures Casablanca days until read-only.
  * Zero is the first read-only day. Minus 30 is the first blocked day. daysLeft and trialEndsOn
@@ -30,6 +50,8 @@ export const planStatus = defineOp({
     subscriptionPayment: z.strictObject({ rib: Rib, holder: z.string(), bank: z.string().nullable() }).nullable().optional(),
     /** The pricing plan (0420); the web hides the screens of locked modules. Optional for older answers. */
     tier: PlanTier.optional(),
+    /** Owner only (1391): the paid subscription (dates, phase, what to pay). Null or absent: no plan choice recorded. */
+    subscription: PlanSubscription.nullable().optional(),
   }),
   shop: true,
 });

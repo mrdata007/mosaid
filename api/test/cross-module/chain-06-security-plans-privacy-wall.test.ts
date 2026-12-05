@@ -734,7 +734,7 @@ describe('d) plans and trial: Atelier refuses payroll and Marchés; day 35 is re
     await setTier('marches');
     expect(await data('me.company', tok(P, 'owner'))).toMatchObject({ payrollAvailable: true });
     await sql(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 4 WHERE id = $1`, [P.co.companyId]);
-    expect((await sql<{ a: string }>(`SELECT app._plan_access('trial', app._casablanca_day(now()) - 4, app._casablanca_day(now())) AS a`))[0]!.a).toBe('read_only');
+    expect((await sql<{ a: string }>(`SELECT app._plan_access('trial', app._casablanca_day(now()) - 4, app._casablanca_day(now()), NULL) AS a`))[0]!.a).toBe('read_only');
     expect(await data('plan.status', tok(P, 'owner'))).toMatchObject({ state: 'trial', access: 'read_only', daysLeft: -4 });
     const before = await counts();
     const RO = { status: 403, code: 'account_read_only' };
