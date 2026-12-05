@@ -821,12 +821,18 @@ html:not(.js) .demo .x { display: none; }
 .tour-msg { grid-column: 1 / -1; text-align: center; }
 .tour-msg p { margin: 0 0 12px; }
 @media (max-width: 760px) {
-  .tour-stage { grid-template-columns: minmax(0, 390px); min-height: calc(min(100vw - 48px, 390px) * 2.164 + 190px); }
-  .tour-stage { align-content: start; align-items: start; }
+  .tour .h2 { font-size: 28px; line-height: 1.2; }
+  .tour__lead { font-size: 15px; margin-top: 6px; }
+  .tour-stage { grid-template-columns: minmax(0, 390px); align-content: start; align-items: start; gap: 14px; margin-top: 14px; min-height: calc(min(58vh, 540px) + 330px); }
+  .tour-phone { height: min(58vh, 540px); }
+  .tour-pan { position: absolute; inset-inline: 0; top: 0; transform: translateY(var(--pan, 0px)); }
+  @media (prefers-reduced-motion: no-preference) { .tour-pan { transition: transform .4s ease; } }
   .tour-side { align-items: center; text-align: center; }
   .tour-ctl, .tour-end__row { justify-content: center; }
   .tour-end .btn { width: 100%; }
-  .tour-tab { flex: 1 1 calc(50% - 8px); padding-inline: 10px; }
+  .tour-tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 14px calc(var(--gutter) * -1) 0; padding: 2px var(--gutter); scroll-padding-inline: var(--gutter); }
+  .tour-tabs::-webkit-scrollbar { display: none; }
+  .tour-tab { flex: none; min-height: 40px; padding: 8px 14px; font-size: 14px; white-space: nowrap; }
 }
 .tour-js-only { display: none; }
 .js .tour-js-only { display: block; }

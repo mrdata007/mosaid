@@ -57,7 +57,19 @@ for (const lang of ['fr', 'ar']) {
       const total = await page.locator('.tour-dot').count();
       let steps = 0;
       // alternate: tap the hotspot, then the Suivant button, to cover both paths
+      const inside = async (what) => {
+        await page.waitForTimeout(500); // pan transition
+        const r = await page.evaluate(() => {
+          const h = document.querySelector('.tour-hot').getBoundingClientRect();
+          const p = document.querySelector('.tour-phone').getBoundingClientRect();
+          const nx = document.querySelector('.tour-next').getBoundingClientRect();
+          return { top: h.top >= p.top - 1, bot: h.bottom <= p.bottom + 1, l: h.left >= p.left - 1, r: h.right <= p.right + 1, vis: h.height > 0, nextOn: nx.bottom <= innerHeight && nx.top >= 0 };
+        });
+        return r.top && r.bot && r.l && r.r && r.vis ? (what === 'first' ? r.nextOn || 'next-not-on-screen' : true) : JSON.stringify(r);
+      };
+      let k = 0;
       while (await page.locator('.tour-hot').count()) {
+        if (vp === 'phone') { const ok = await inside(steps === 0 ? 'first' : 'x'); log(ok === true, `${tag} step ${steps + 1} hotspot inside window${ok === true ? '' : ' ' + ok}`); }
         if (steps % 2 === 0) await page.locator('.tour-hot').click(); else await page.locator('.tour-next').click();
         steps++;
         if (steps > 12) break;

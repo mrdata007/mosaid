@@ -11,8 +11,11 @@
 
   var tabs = [].slice.call(root.querySelectorAll('.tour-tab'));
   var stage = root.querySelector('.tour-stage');
+  var tabsBox = root.querySelector('.tour-tabs');
   var cache = {};
-  var story = null, idx = 0, cur = 0, token = 0;
+  var story = null, idx = 0, cur = 0, token = 0, lastPan = null, relayout = null;
+  var mobile = window.matchMedia('(max-width: 760px)');
+  window.addEventListener('resize', function () { if (relayout) relayout(); });
 
   function el(tag, cls, txt) {
     var e = document.createElement(tag);
@@ -97,7 +100,9 @@
     img.alt = pick(s.caption);
     img.decoding = 'async';
     img.draggable = false;
-    phone.appendChild(img);
+    var pan = el('div', 'tour-pan');
+    pan.appendChild(img);
+    phone.appendChild(pan);
     var hot = null;
     if (!done) {
       hot = el('button', 'tour-hot');
@@ -109,9 +114,24 @@
       hot.style.setProperty('--w', h.w + '%'); hot.style.setProperty('--h', h.h + '%');
       hot.appendChild(el('span', 'tour-ring'));
       hot.addEventListener('click', next);
-      phone.appendChild(hot);
+      pan.appendChild(hot);
     }
     stage.appendChild(phone);
+    // phone: the stage is a fixed-height window; slide the screenshot so the hotspot sits at ~40% of it
+    function place() {
+      var target = 0;
+      if (mobile.matches && hot) {
+        var vh = phone.clientHeight, ih = phone.clientWidth * s.h / s.w;
+        var hs = (L === 'ar' && s.hotspot.ar) || s.hotspot;
+        target = Math.max(vh - ih - 24,Math.min(0, vh * 0.4 - (hs.y + hs.h / 2) / 100 * ih));
+      }
+      pan.style.setProperty('--pan', Math.round(target) + 'px');
+      return target;
+    }
+    if (lastPan !== null && mobile.matches) pan.style.setProperty('--pan', lastPan + 'px');
+    pan.getBoundingClientRect();
+    lastPan = place();
+    relayout = place;
 
     var side = el('div', 'tour-side');
     side.appendChild(dots(total, done ? total : idx));
@@ -146,7 +166,12 @@
   }
 
   tabs.forEach(function (t, i) {
-    t.addEventListener('click', function () { select(i + 1, false); });
+    t.addEventListener('click', function () {
+      select(i + 1, false);
+      // bring the chips + the demo window fully on screen (scroll-padding keeps it below the nav)
+      if (mobile.matches) { lastPan = null; tabsBox.scrollIntoView({ block: 'start' }); }
+      t.scrollIntoView({ inline: 'center', block: 'nearest' });
+    });
     t.addEventListener('keydown', function (e) {
       var d = 0, k = e.key, n;
       if (k === 'ArrowRight') d = ar ? -1 : 1;
