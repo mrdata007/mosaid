@@ -10,7 +10,7 @@
 #                              static files + /admin/v1/* forwarded to the admin program (admin-api,
 #                              port 8081). No other site reaches the admin program: each answers 404
 #                              for /admin/v1 (snippet no_admin).
-#   N8N_DOMAIN  n8n.mosaid.ma    self-hosted n8n (docs/deploy/n8n.md): only /webhook/* and /webhook-test/* are
+#   N8N_DOMAIN  n8n.mosaid.ma    self-hosted n8n (docs/deploy/n8n.md): only /webhook/* is
 #                              public; the editor and everything else answer 403 outside N8N_ALLOW_IPS (and to
 #                              everyone when that list is empty).
 # HTTPS is automatic: Caddy gets and renews Let's Encrypt certificates for real names (ports 80 and
@@ -192,8 +192,8 @@ www.{$SITE_DOMAIN} {
 
 # n8n (docs/deploy/n8n.md), a walled service on its own networks (compose: n8n_edge, shared with Caddy only).
 # In this order (`route` keeps it literal):
-#   1. @public = /webhook/* and /webhook-test/* (n8n's production and test webhook paths; `webhook-waiting`, `form*`,
-#      /rest, /signin, the editor and /healthz are NOT public). A decoded path containing ".." is never public (no
+#   1. @public = /webhook/* ONLY (n8n's production webhook path; /webhook-test/* (editor test URLs), `webhook-waiting`,
+#      `form*`, /rest, /signin, the editor and /healthz are NOT public). A decoded path containing ".." is never public (no
 #      walking from /webhook/ to /rest/). Public requests carry at most 2 MB of body (the plan's WhatsApp
 #      messages are tiny). X-Forwarded-For is OVERWRITTEN with the connecting address, never appended (n8n runs with
 #      N8N_PROXY_HOPS=1 and believes that one hop).
@@ -229,7 +229,7 @@ www.{$SITE_DOMAIN} {
 	import n8n_headers
 	route {
 		@public {
-			path /webhook/* /webhook-test/*
+			path /webhook/*
 			not path_regexp \.\.
 		}
 		request_body @public {

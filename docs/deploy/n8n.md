@@ -19,12 +19,14 @@ Site `n8n.mosaid.ma` (Caddy block `{$N8N_DOMAIN}` in `deploy/caddy/Caddyfile`; D
 | Path | Who can reach it |
 |---|---|
 | `/webhook/*` | everyone (n8n's production webhooks: Meta's calls, the site chat later) |
-| `/webhook-test/*` | everyone (test webhooks: only answer while the editor is listening; needed to test Meta's verification call. One-line change to close it: delete `/webhook-test/*` from `@public`) |
-| everything else: the editor `/`, `/rest/*`, `/signin`, `/healthz`, `/form*`, `/webhook-waiting/*`, `/assets/*`, `/mcp` ... | only the addresses in `N8N_ALLOW_IPS` (Caddy answers 403 to anyone else). **Fail closed:** an empty or mistyped list = nobody (unlike `ADMIN_ALLOW_IPS`, where empty = off). |
+| everything else: the editor `/`, `/rest/*`, `/signin`, `/healthz`, `/webhook-test/*` (editor test URLs; lead's decision 2026-12-05), `/form*`, `/webhook-waiting/*`, `/assets/*`, `/mcp` ... | only the addresses in `N8N_ALLOW_IPS` (Caddy answers 403 to anyone else). **Fail closed:** an empty or mistyped list = nobody (unlike `ADMIN_ALLOW_IPS`, where empty = off). |
 
 Other rules of the site: a decoded path containing `..` is never public; public requests carry at most 2 MB;
 `X-Forwarded-For` is overwritten with the connecting address (n8n runs with `N8N_PROXY_HOPS=1`); n8n's own owner
 login and two-factor authentication come on top of the allow-list.
+
+Note for testing: a test webhook (`/webhook-test/...`) can only be called from an allowed address (or a tool run from it). Meta's webhook
+verification must be done against the production URL, with the workflow active.
 
 Note for later flows: `webhook-waiting` (Wait node resume links) and `form*` (n8n forms) are NOT public. If a flow needs
 one, open exactly that path in `@public`, and add a test line in `deploy/test/caddyfile-check.sh`.

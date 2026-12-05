@@ -7,8 +7,8 @@
 #      its hash), CORP same-origin on / and /img/favicon_180.png, cross-origin on /img/email/*, nosniff.
 #   3. The n8n site block ({$N8N_DOMAIN}) is served in front of a stand-in "n8n" (a second Caddy answering on
 #      n8n:5678 on a throw-away Docker network), through the REAL deploy/caddy/env.sh: from an address that is not
-#      in N8N_ALLOW_IPS the editor and every path but /webhook/* and /webhook-test/* answer 403 (also with an
-#      empty list: fail closed), /webhook/* and /webhook-test/* answer, ".." cannot walk out of /webhook/, a forged
+#      in N8N_ALLOW_IPS the editor and every path but /webhook/* answer 403 (also with an
+#      empty list: fail closed; /webhook-test/* too), /webhook/* answers, an allowed address reaches /webhook-test/*, ".." cannot walk out of /webhook/, a forged
 #      X-Forwarded-For is overwritten, a body over 2 MB is refused, n8n's own CSP is kept and ours added.
 # Caddy runs from the SAME image (version + digest) as the deploy web image: the ARG in
 # deploy/web.Dockerfile is read, never copied here. Nothing is asked from Let's Encrypt (auto_https off,
@@ -197,19 +197,18 @@ expect() { # description wanted-status actual-output
   [ "$got" = "$2" ] && ok "$1 = $2" || bad "$1: expected $2, got '${got:-none}'"
 }
 # public from outside
-for path in /webhook/abc /webhook-test/abc /WEBHOOK/abc; do
+for path in /webhook/abc /WEBHOOK/abc; do
   out="$(outside "$OPEN$path")"; expect "outside $path (allow-list set)" 200 "$out"
   printf '%s' "$out" | grep -q "n8n-stub $path" || bad "outside $path: the stand-in did not get the request"
 done
 expect "outside /webhook/abc (EMPTY allow-list)" 200 "$(outside "$CLOSED/webhook/abc")"
-expect "outside /webhook-test/abc (EMPTY allow-list)" 200 "$(outside "$CLOSED/webhook-test/abc")"
 # everything else is closed from outside, with a list and without
-for path in / /index.html /signin /rest/login /rest/settings /healthz /metrics /form/abc /form-test/abc /webhook-waiting/abc /webhook /webhooks/abc /assets/x.js /api/v1/workflows /mcp /webhook/../rest/login /webhook/%2e%2e/rest/login /webhook/..%2frest/login /webhook-test/../; do
+for path in / /index.html /signin /rest/login /rest/settings /healthz /metrics /form/abc /form-test/abc /webhook-test/abc /webhook-test/ /webhook-waiting/abc /webhook /webhooks/abc /assets/x.js /api/v1/workflows /mcp /webhook/../rest/login /webhook/%2e%2e/rest/login /webhook/..%2frest/login /webhook-test/../; do
   expect "outside $path (allow-list set)" 403 "$(outside "$OPEN$path")"
   expect "outside $path (EMPTY allow-list)" 403 "$(outside "$CLOSED$path")"
 done
 # from an allowed address the editor opens (the stand-in answers)
-for path in / /rest/settings /signin /form/abc /healthz; do expect "allowed address $path" 200 "$(inside "http://127.0.0.1:$N8N_PORT_CHECK$path")"; done
+for path in / /rest/settings /signin /form/abc /healthz /webhook-test/abc; do expect "allowed address $path" 200 "$(inside "http://127.0.0.1:$N8N_PORT_CHECK$path")"; done
 # a list with nobody in it stays closed even for 127.0.0.1 (fail closed)
 expect "EMPTY allow-list, even 127.0.0.1 /" 403 "$(w "$NAME-closed" x "http://127.0.0.1:$N8N_PORT_CHECK/")"
 docker logs "$NAME-closed" 2>&1 | grep -q 'N8N_ALLOW_IPS is empty' && ok "env.sh says why the editor is closed" || bad "env.sh did not log that N8N_ALLOW_IPS is empty"

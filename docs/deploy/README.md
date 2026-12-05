@@ -362,8 +362,8 @@ CI (job « Caddyfile validates and site headers », ~20 s) lance `bash deploy/te
    `Cross-Origin-Resource-Policy: same-origin` sur `/` et `/img/favicon_180.png`, `cross-origin` sur
    `/img/email/*`, `X-Content-Type-Options: nosniff`.
 
-3. Sert le site n8n (`{$N8N_DOMAIN}`) tel quel, par le vrai `env.sh`, devant un faux n8n : `/webhook/*` et `/webhook-test/*`
-   répondent, tout le reste fait 403 hors de la liste (et pour tout le monde si la liste est vide), `..` refusé,
+3. Sert le site n8n (`{$N8N_DOMAIN}`) tel quel, par le vrai `env.sh`, devant un faux n8n : `/webhook/*`
+   répond (`/webhook-test/*` : liste seulement), tout le reste fait 403 hors de la liste (et pour tout le monde si la liste est vide), `..` refusé,
    `X-Forwarded-For` écrasé, CSP propre à n8n conservée + la nôtre ajoutée. Détail : `docs/deploy/n8n.md`.
 
 EN: if it fails after you edit a landing inline script, update the `sha256-` in the Caddyfile CSP; after

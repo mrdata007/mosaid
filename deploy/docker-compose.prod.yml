@@ -281,7 +281,7 @@ services:
   # (WhatsApp, later others) and calls Mosaid only through the public API name with its own key: the walls are
   # the networks (see the top of this file), the environment below (only n8n's own settings: no Mosaid
   # secret), cap_drop ALL and the limits. SQLite on its own volume (not the Mosaid database: that would put n8n
-  # on the `backend` network). Caddy's {$N8N_DOMAIN} site is the only way in: /webhook/* and /webhook-test/*
+  # on the `backend` network). Caddy's {$N8N_DOMAIN} site is the only way in: /webhook/*
   # from anywhere, everything else from N8N_ALLOW_IPS only (closed when that list is empty).
   # Every setting name below was checked on docs.n8n.io (list and links: docs/deploy/n8n.md).
   # The key is checked by the entry point, not by `${VAR:?}`: that would stop EVERY docker compose command
@@ -396,7 +396,7 @@ services:
       # Read by deploy/caddy/env.sh (the image's entry point) for the admin site's allow-list.
       ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
       # n8n site (deploy/caddy/Caddyfile): the editor's allow-list, made into N8N_CADDY_ALLOW by env.sh. Empty =
-      # the editor refuses everyone (unlike the admin list); /webhook/* and /webhook-test/* stay public.
+      # the editor refuses everyone (unlike the admin list); /webhook/* stays public.
       N8N_DOMAIN: ${N8N_DOMAIN:-n8n.mosaid.ma}
       N8N_ALLOW_IPS: ${N8N_ALLOW_IPS:-}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in the env file (Let's Encrypt expiry notices)}

@@ -52,7 +52,7 @@ test('env.sh: a bad N8N_ALLOW_IPS closes the editor only; nothing can reach the 
   }
 });
 
-test('Caddyfile: the n8n site is public for /webhook/* and /webhook-test/* only, closed to everything else, in this order', () => {
+test('Caddyfile: the n8n site is public for /webhook/* only (test URLs are allow-listed), closed to everything else, in this order', () => {
   const n8n = codeOnly(site('{$N8N_DOMAIN:n8n.mosaid.ma}'));
   assert.match(n8n, /^\troute \{/m);
   const pub = n8n.indexOf('@public {');
@@ -61,7 +61,8 @@ test('Caddyfile: the n8n site is public for /webhook/* and /webhook-test/* only,
   const deny = n8n.indexOf('respond @outside "forbidden" 403');
   const proxyAll = n8n.indexOf('reverse_proxy n8n:5678');
   assert.ok(pub > -1 && proxyPublic > pub && outside > proxyPublic && deny > outside && proxyAll > deny, 'public paths, then the allow-list, then the rest (route keeps the order)');
-  assert.match(n8n, /path \/webhook\/\* \/webhook-test\/\*\n/);
+  assert.match(n8n, /path \/webhook\/\*\n/);
+  assert.ok(!/@public \{[^}]*webhook-test/.test(n8n), '/webhook-test/* is not public');
   assert.match(n8n, /not path_regexp \\\.\\\./, 'no ".." in a public path');
   assert.ok(!/path[^\n]*(\/rest|\/signin|\/form|\/healthz|webhook-waiting)/.test(n8n.slice(pub, proxyPublic)), 'nothing but the two webhook paths is public');
   assert.equal((n8n.match(/header_up X-Forwarded-For \{remote_host\}/g) ?? []).length, 2, 'X-Forwarded-For overwritten on both proxies');
