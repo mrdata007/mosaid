@@ -365,7 +365,7 @@ CREATE TRIGGER audit_row_delete AFTER DELETE ON public.calc_library_rows FOR EAC
 -- shipped rows (no company) are repository data, versioned in git: only company rows are audited
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE ON public.calc_templates FOR EACH ROW WHEN (NEW.company_id IS NOT NULL) EXECUTE FUNCTION app.audit_row();
 CREATE TRIGGER audit_row_delete AFTER DELETE ON public.calc_templates FOR EACH ROW WHEN (OLD.company_id IS NOT NULL) EXECUTE FUNCTION app.audit_row();
-CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.calc_settings FOR EACH ROW EXECUTE FUNCTION app.audit_row();
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.calc_settings FOR EACH ROW EXECUTE FUNCTION app.audit_row('company_id');
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.calc_quote_links FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 
 -- Who may read the audit rows of these tables (money inside): calc.price.

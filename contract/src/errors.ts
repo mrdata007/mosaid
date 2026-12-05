@@ -387,6 +387,18 @@ export const DB_CODES = [
   // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).
   'portal_disabled',
   'portal_unavailable',
+  // 1401-1404 Calculateur de devis (409): the calculation is frozen (its quote was sent); a calculator-backed draft quote
+  // is edited from the calculator (or detached); lines to correct / costs missing / nothing visible / over 200 customer
+  // lines block the quote; under the minimum margin (owner confirms, others refused); the customer changed since the
+  // quote was made.
+  'calc_frozen',
+  'calc_linked',
+  'calc_lines_to_fix',
+  'calc_costs_missing',
+  'calc_nothing_to_show',
+  'calc_too_many_lines',
+  'calc_margin_low',
+  'calc_customer_changed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

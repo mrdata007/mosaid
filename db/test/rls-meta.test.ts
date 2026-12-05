@@ -60,6 +60,9 @@ ALLOWLIST.add('terms_documents');
 // W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
 // reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
 ALLOWLIST.add('tender_legal_bands');
+// 1401 Calculateur de devis: indicative prices, shipped only (no company by design, architecture 3.4); RLS on, no policy,
+// no app_user privilege (read through app.calc_rates_hints, calc.price).
+ALLOWLIST.add('calc_rate_hints');
 
 let t: TestDb;
 

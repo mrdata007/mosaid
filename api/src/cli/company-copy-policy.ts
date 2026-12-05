@@ -101,6 +101,21 @@ export const skippedTables = {
     'ai_drafts',
     // 1300: AI-proposed customer payments waiting for a person belong to the live company; a test copy starts with none
     'customer_payment_proposals',
+    // 1401 Calculateur de devis: the company's calculations, rate card, own templates / library rows and settings start
+    // empty in a test copy (a calculation links quotes, customers and items of the live company)
+    'calc_estimates',
+    'calc_variables',
+    'calc_groups',
+    'calc_sections',
+    'calc_lines',
+    'calc_quote_links',
+    'calc_quote_line_map',
+    'calc_attachments',
+    'calc_rates',
+    'calc_settings',
+    'calc_templates',
+    'calc_libraries',
+    'calc_library_rows',
   ],
   // Physical leaf numbers and reservations belong to the source company. A test company opens its own books.
   'Cheque and LCN register': [

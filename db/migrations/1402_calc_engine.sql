@@ -199,7 +199,8 @@ DECLARE
   v_amount bigint;
 BEGIN
   l.unit_cost_centimes := NULL;
-  l.cost_basis := 1;
+  -- the price basis stays the line's (a rate per tonne on a line in kg keeps 1000); a stock snapshot is per 100 units
+  l.cost_basis := coalesce(p_line.cost_basis, 1);
   l.cost_source := NULL;
   l.cost_source_at := NULL;
   l.cost_source_ref := NULL;
@@ -577,11 +578,12 @@ BEGIN
       v_changed := old.id IS NULL OR old.item_id IS DISTINCT FROM l.item_id OR old.library_row_id IS DISTINCT FROM l.library_row_id
                    OR old.rate_id IS DISTINCT FROM l.rate_id OR old.kind IS DISTINCT FROM l.kind
                    OR (l.item_id IS NOT NULL AND old.unit IS DISTINCT FROM l.unit);
+      l.cost_basis := CASE WHEN p_internal AND x ? 'costBasis' THEN app._j_int(x, 'costBasis') ELSE coalesce(old.cost_basis, 1) END;
+      IF l.cost_basis NOT IN (1, 100, 1000) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
       IF v_changed THEN
         l := app._calc_default_cost(l);
-        IF p_internal AND x ? 'costBasis' AND l.unit_cost_centimes IS NULL THEN
-          l.cost_basis := app._j_int(x, 'costBasis');
-        END IF;
         l.percent_bp := CASE WHEN old.id IS NOT NULL AND old.kind = 'percent' AND l.kind = 'percent' THEN old.percent_bp END;
         l.rate_bp := old.rate_bp;
       ELSE

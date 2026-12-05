@@ -121,6 +121,8 @@ export const CalcLine = z.strictObject({
   refValues: z.record(z.string(), Decimal),
   qtyTyped: Decimal.nullable(),
   qtyFormula: z.string().nullable(),
+  /** Source badge of the quantity: saisi / formule / collé / IA / copié du devis / modèle. */
+  qtyOrigin: z.enum(['typed', 'formula', 'paste', 'ai', 'quote_copy', 'template']),
   wasteBp: z.number().int(),
   step: Decimal.nullable(),
   publishes: z.string().nullable(),
@@ -247,6 +249,8 @@ export const calcCreate = defineOp({
     customerId: Id.nullable().default(null),
     origin: CalcOrigin.default('calculateur'),
     fromQuoteId: Id.nullable().default(null),
+    /** The language the template's labels are copied in (each template text has FR and AR). */
+    lang: z.enum(['fr', 'ar']).default('fr'),
   }),
   output: IdAnswer,
 });
@@ -420,6 +424,9 @@ export const calcQuotePreview = defineOp({
     belowMinimumPrice: z.boolean(),
     /** Blocking reasons, in words on screen: lines_to_fix, costs_missing, nothing_to_show, too_many_lines, no_customer, frozen. */
     blockers: z.array(z.string()),
+    /** The quality checks (each with its line): unpriced, cost_missing, negative_qty, line_to_fix, unit_mismatch,
+     * indicative_as_is (a cost taken from an indicative price), rate_indicative (a rate copied from a hint, unchanged). */
+    checks: z.array(z.strictObject({ code: z.string(), lineId: Id.nullable(), sectionId: Id.nullable() })),
   }),
 });
 

@@ -440,7 +440,6 @@ DECLARE
   v_ht bigint;
   v_cost bigint := coalesce(p_estimate.cost_centimes, 0);
   v_min integer := app.calc_min_margin_bp();
-  z jsonb;
 BEGIN
   SELECT q.ht_centimes INTO v_ht FROM public.quotes q WHERE q.id = p_quote;
   -- Minimum margin (4.1): the calculator's real price control. Owner: confirms; anyone else: refused. No PIN.

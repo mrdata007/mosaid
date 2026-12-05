@@ -59,13 +59,13 @@ END $$;
 -- HT price per 100 purchase units of a purchase line, and converted to `p_unit` when the item has that conversion.
 CREATE FUNCTION app._calc_purchase_rows(p_item uuid, p_search text, p_days integer, p_line_unit text) RETURNS TABLE (
   source_ref text, doc_kind text, doc_id uuid, doc_number text, doc_date date, supplier_name text, item_id uuid,
-  description text, qty numeric, unit_code text, per100 bigint, line_per100 bigint)
+  description text, qty numeric, unit_code text, per100 bigint, line_per100 bigint, doc_at timestamptz)
   LANGUAGE sql STABLE SET search_path = app, public, pg_temp AS $$
   WITH raw AS (
     SELECT 'sil:' || l.id AS source_ref, 'supplier_invoice'::text AS doc_kind, b.id AS doc_id,
            coalesce(b.supplier_ref, CASE WHEN b.number IS NOT NULL THEN 'FA-' || b.year || '-' || lpad(b.number::text, 4, '0') END) AS doc_number,
            b.invoice_date AS doc_date, sp.name AS supplier_name, l.item_id, l.description, l.qty, l.unit_id,
-           (l.line_total_centimes - l.vat_centimes)::numeric AS ht, 1 AS pri
+           (l.line_total_centimes - l.vat_centimes)::numeric AS ht, 1 AS pri, coalesce(b.decided_at, b.proposed_at) AS doc_at
       FROM public.supplier_invoice_lines l
       JOIN public.supplier_invoices b ON b.company_id = l.company_id AND b.id = l.supplier_invoice_id
       LEFT JOIN public.suppliers sp ON sp.company_id = b.company_id AND sp.id = b.supplier_id
@@ -75,7 +75,7 @@ CREATE FUNCTION app._calc_purchase_rows(p_item uuid, p_search text, p_days integ
     SELECT 'pol:' || l.id, 'purchase_order', o.id,
            CASE WHEN o.number IS NOT NULL THEN 'BC-' || o.year || '-' || lpad(o.number::text, 4, '0') END,
            o.order_date, sp.name, l.item_id, NULL::text, l.qty, l.unit_id,
-           (l.line_total_centimes - l.vat_centimes)::numeric, 2
+           (l.line_total_centimes - l.vat_centimes)::numeric, 2, o.created_at
       FROM public.purchase_order_lines l
       JOIN public.purchase_orders o ON o.company_id = l.company_id AND o.id = l.purchase_order_id
       LEFT JOIN public.suppliers sp ON sp.company_id = o.company_id AND sp.id = o.supplier_id
@@ -91,7 +91,8 @@ CREATE FUNCTION app._calc_purchase_rows(p_item uuid, p_search text, p_days integ
                  * coalesce((SELECT k.factor_to_base FROM public.item_unit_conversions k JOIN public.units lu ON lu.company_id = k.company_id AND lu.id = k.unit_id
                               WHERE k.company_id = app.current_company_id() AND k.item_id = r.item_id AND lower(btrim(lu.code)) = lower(btrim(p_line_unit))),
                             CASE WHEN lower(btrim(bu.code)) = lower(btrim(p_line_unit)) THEN 1 END))::bigint
-         END
+         END,
+         r.doc_at
     FROM raw r
     LEFT JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = r.item_id
     LEFT JOIN public.units u ON u.company_id = app.current_company_id() AND u.id = r.unit_id
@@ -100,7 +101,7 @@ CREATE FUNCTION app._calc_purchase_rows(p_item uuid, p_search text, p_days integ
      AND (p_item IS NOT NULL OR p_search = '' OR lower(coalesce(r.description, i.name, '')) LIKE '%' || lower(p_search) || '%'
           OR lower(coalesce(r.supplier_name, '')) LIKE '%' || lower(p_search) || '%')
      AND (p_days IS NULL OR r.doc_date IS NULL OR r.doc_date >= app.today() - p_days)
-   ORDER BY r.pri, r.doc_date DESC NULLS LAST, r.source_ref
+   ORDER BY r.pri, r.doc_date DESC NULLS LAST, r.doc_at DESC, r.source_ref
    LIMIT 100
 $$;
 
@@ -110,7 +111,7 @@ DECLARE
   c uuid := app.current_company_id();
   v_item uuid := p_item;
   v_unit text;
-  ic record;
+  v_cmup bigint;
   v_last numeric;
   best record;
 BEGIN
@@ -131,8 +132,8 @@ BEGIN
      WHERE i.company_id = c AND i.id = v_item;
   END IF;
   IF v_item IS NOT NULL THEN
-    SELECT CASE WHEN x.total_qty_base > 0 AND x.total_value_centimes > 0 THEN round(x.total_value_centimes::numeric * 100 / x.total_qty_base)::bigint END AS v
-      INTO ic FROM public.item_costs x WHERE x.company_id = c AND x.item_id = v_item;
+    SELECT CASE WHEN x.total_qty_base > 0 AND x.total_value_centimes > 0 THEN round(x.total_value_centimes::numeric * 100 / x.total_qty_base)::bigint END
+      INTO v_cmup FROM public.item_costs x WHERE x.company_id = c AND x.item_id = v_item;
     v_last := app._last_purchase_price(c, v_item);
   END IF;
   SELECT r.source_ref, r.line_per100 INTO best FROM app._calc_purchase_rows(v_item, coalesce(p_search, ''), p_days, v_unit) r
@@ -144,7 +145,7 @@ BEGIN
                          'unitPriceHtPer100Centimes', r.per100, 'linePricePer100Centimes', r.line_per100))
                          FROM app._calc_purchase_rows(v_item, coalesce(p_search, ''), 3650, v_unit) r), '[]'::jsonb),
     'lastPricePer100Centimes', CASE WHEN v_last > 0 THEN round(v_last * 100)::bigint END,
-    'cmupPer100Centimes', ic.v,
+    'cmupPer100Centimes', v_cmup,
     'bestPricePer100Centimes', best.line_per100,
     'bestPriceRef', best.source_ref);
 END $$;
@@ -206,7 +207,7 @@ BEGIN
     ELSIF l.cost_source IN ('purchase_line', 'best_price', 'supplier_price') AND l.item_id IS NOT NULL THEN
       -- the newest purchase line of the item (bills first), converted to the line's unit
       SELECT p.source_ref, p.line_per100, p.doc_date INTO r FROM app._calc_purchase_rows(l.item_id, '', 3650, l.unit) p
-       WHERE p.line_per100 IS NOT NULL ORDER BY p.doc_date DESC NULLS LAST, p.source_ref LIMIT 1;
+       WHERE p.line_per100 IS NOT NULL ORDER BY p.doc_date DESC NULLS LAST, p.doc_at DESC, p.source_ref LIMIT 1;
       IF r.line_per100 IS NOT NULL AND r.source_ref IS DISTINCT FROM l.cost_source_ref THEN
         v_new := CASE WHEN l.cost_basis = 100 THEN r.line_per100 ELSE round(r.line_per100::numeric * l.cost_basis / 100)::bigint END;
         v_ref := r.source_ref;

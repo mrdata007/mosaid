@@ -625,6 +625,24 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // Onboarding
   'onboarding.status',
   'company.onboarding_get',
+  // 1400-1407 Calculateur de devis (core, every plan: never locked; listed so the classification stays explicit)
+  'calc.home',
+  'calc.list',
+  'calc.get',
+  'calc.for_quote',
+  'calc.refresh_costs',
+  'calc.quote_preview',
+  'calc.items',
+  'calc.purchase_prices',
+  'calc.unvalued_items',
+  'calc.attachments',
+  'calc_templates.list',
+  'calc_libraries.list',
+  'calc_libraries.rows',
+  'calc_rates.list',
+  'calc_rates.amounts',
+  'calc_rates.hints',
+  'calc_settings.get',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 
