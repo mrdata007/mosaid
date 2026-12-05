@@ -162,7 +162,7 @@ describe('pure pieces', () => {
     const d = { ...chantierDraft(rec), city: 'Dar Bouazza', architect: '', siteMode: 'suivi' };
     expect(chantierFields(d, rec)).toEqual({ city: 'Dar Bouazza', architect: null, siteMode: 'suivi' });
     expect(chantierFields(chantierDraft(rec), rec)).toEqual({});
-    expect(cardSubtitle({ city: 'Bouskoura', progressBp: 4550, openRequests: 2 })).toBe('Bouskoura · Avancement 45,5 % · 2 demandes');
+    expect(cardSubtitle({ city: 'Bouskoura', openRequests: 2 })).toBe('Bouskoura · 2 demandes');
   });
 
   it('members: add, change a role, remove (pure); progress by sites.manage or chef / conducteur', () => {
