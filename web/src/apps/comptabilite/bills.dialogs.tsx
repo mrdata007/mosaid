@@ -3,6 +3,7 @@
 // same bytes is the same file), then bills.attach_file. A bill's file is set ONCE: another file afterwards is
 // refused (already_decided); a file already used by another document is refused (file_in_use). The Checker
 // rule is unchanged by the file: a bill made without a file still needs its approval.
+import { locationLabel } from '../inventaire/location-label';
 import { billsAttachFile, billsConfirm, billsGet, billsList, billsUpdate, FILE_MAX_BYTES, FileUploadAnswer, ledgerDocumentOptionSet, locationsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
@@ -168,7 +169,7 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: 
                 <option value={DEFAULT_STORE}>{label(c('default'))}</option>
                 {stores.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.name}
+                    {locationLabel(l.name, l.isDefault)}
                   </option>
                 ))}
               </select>

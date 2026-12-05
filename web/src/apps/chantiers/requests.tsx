@@ -4,6 +4,7 @@
 // Commander (site_requests.to_purchase_order, purchases.manage: a draft purchase order priced here, opened in Achats),
 // Transférer (site_requests.to_transfer, stock.post + PIN: depot -> site store), Refuser (site_requests.decide,
 // sites.manage, a reason). No price is ever shown to the site: the request has none.
+import { locationLabel } from '../inventaire/location-label';
 import {
   FILE_MAX_BYTES,
   FileUploadAnswer,
@@ -500,7 +501,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
             <option value="" />
             {depots.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.name}
+                {locationLabel(l.name, l.isDefault)}
               </option>
             ))}
           </select>

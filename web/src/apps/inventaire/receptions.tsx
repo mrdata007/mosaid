@@ -7,6 +7,7 @@
 // receipts.update (purchases.manage); Valider = receipts.post and Annuler = receipts.cancel (purchases.post, PIN:
 // stock moves). Event ids by the rule of events.ts (renewed only after a refusal that wrote nothing; never on
 // invalid_event). Columns without data in receipts.list (De, Vers, Document d'origine) are replica stubs (gaps).
+import { locationLabel } from './location-label';
 import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, unitsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -143,7 +144,7 @@ export const DEFAULT_LOCATION = 'default';
 /** Every location the person may see (locations.list), each once. */
 export function useLocationOptions(): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).map((l) => ({ value: l.id, label: l.name }));
+  return (q.data ?? []).map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 
 /**
@@ -154,7 +155,7 @@ export function useLocationOptions(): Option[] {
 export function receiptLocationOptions(all: readonly { id: string; name: string; isDefault: boolean; kind?: string; active?: boolean }[], current: string): Option[] {
   // EPI-014: never the scrap place (Rebut) nor an inactive place; the receipt's own place stays listed so it still reads
   const places = all.filter((l) => l.id === current || ((l.active ?? true) && l.kind !== 'damaged'));
-  return places.map((l) => ({ value: l.isDefault && current === DEFAULT_LOCATION ? DEFAULT_LOCATION : l.id, label: l.name }));
+  return places.map((l) => ({ value: l.isDefault && current === DEFAULT_LOCATION ? DEFAULT_LOCATION : l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 function useReceiptLocationOptions(current: string): Option[] {
   const q = useOp(locationsList, {});

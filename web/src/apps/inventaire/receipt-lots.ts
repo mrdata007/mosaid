@@ -2,6 +2,7 @@
 // Inventaire receipt, the Achats receipt and the order's "Recevoir les produits" share: which items follow lots, the
 // places goods may go into (never the scrap place, Rebut, EPI-014), and the precise refusal of Valider line by line
 // (no "Une erreur est survenue", no "facture" on a receipt). The database still decides (receipts.post).
+import { locationLabel } from './location-label';
 import { itemsList, locationsList, receiptsGet, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
@@ -167,5 +168,5 @@ export function receivingLocations<L extends { kind: string; active: boolean }>(
 export function useReceivingLocations(): { options: Option[]; defaultId: string | null; loading: boolean } {
   const q = useOp(locationsList, {});
   const places = receivingLocations(q.data ?? []);
-  return { options: places.map((l) => ({ value: l.id, label: l.name })), defaultId: places.find((l) => l.isDefault)?.id ?? null, loading: q.isPending };
+  return { options: places.map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) })), defaultId: places.find((l) => l.isDefault)?.id ?? null, loading: q.isPending };
 }

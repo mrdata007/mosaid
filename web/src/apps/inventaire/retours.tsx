@@ -12,6 +12,7 @@
 //   invalid_transition, invalid_date. Nothing is counted here: delivered / returned quantities are the server's.
 // Not built (Left): batch choice per line (deliveries.get sends no batches: the server spreads over the note's
 // batches), the BR chatter (record type not wired by the server lane).
+import { locationLabel } from './location-label';
 import {
   deliveriesGet,
   deliveryReturnsCancel,
@@ -60,7 +61,7 @@ const useReturnToOptions = (): Option[] => (['stock', 'damaged'] as const).map((
 /** Locations a return may go to: active, never the damaged one (that is the "Abîmé" line choice; the server refuses it). */
 function useReturnLocations(): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).filter((l) => l.active && l.kind !== 'damaged').map((l) => ({ value: l.id, label: l.name }));
+  return (q.data ?? []).filter((l) => l.active && l.kind !== 'damaged').map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 
 /** The database's printed number (BR-YYYY-NNNN, 0168); "Brouillon" before posting. */

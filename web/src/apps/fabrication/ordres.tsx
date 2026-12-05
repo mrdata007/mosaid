@@ -17,6 +17,7 @@
 // minutes) is refused by the server (run_no_cost) instead of entering stock at 0 DH: the sheet warns before the close
 // and the close asks the total cost ("valuer au coût saisi", runs.close declaredCostCentimes); a basis the caller
 // can see worth 0 is warned, and the cost may be typed there too.
+import { locationLabel } from '../inventaire/location-label';
 import {
   employeesFaces,
   locationsList,
@@ -249,7 +250,7 @@ export const runPlaces = <L extends { active: boolean; kind: string }>(all: read
 
 function useStoreOptions(): Option[] {
   const q = useOp(locationsList, {});
-  return runPlaces(q.data ?? []).map((l) => ({ value: l.id, label: l.name }));
+  return runPlaces(q.data ?? []).map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 
 export async function createRun(client: ApiClient, d: RunDraft): Promise<string> {
@@ -410,7 +411,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       useHint: () => tf('runs.fields.storeHint'),
       hidden: (r) => r !== null,
     } satisfies RF,
-    { id: 'storeName', labelKey: k('fields.store'), widget: 'char', get: (_d, r) => (r ? (r.locationName ?? tf('runs.fields.storeDefault')) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
+    { id: 'storeName', labelKey: k('fields.store'), widget: 'char', get: (_d, r) => (r ? (locationLabel(r.locationName) ?? tf('runs.fields.storeDefault')) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
     { id: 'start', labelKey: k('fields.start'), widget: 'date', get: (_d, r) => r?.createdAt.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => r === null } satisfies RF,
     { id: 'end', labelKey: k('fields.end'), widget: 'date', get: (_d, r) => r?.closedAt?.slice(0, 10) ?? null, readOnly: ro, hidden: (r) => !r?.closedAt } satisfies RF,
     { id: 'minutes', labelKey: k('fields.minutes'), widget: 'char', get: (_d, r) => (r ? minutesText(r.minutes) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,
@@ -594,7 +595,7 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
           <select id={locId} className="o-field__input" value={chosen ?? ''} onChange={(e) => setPlace(e.target.value || null)}>
             {places.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.name}
+                {locationLabel(l.name, l.isDefault)}
               </option>
             ))}
           </select>
