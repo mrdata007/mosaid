@@ -44,7 +44,6 @@ ALTER TABLE public.calc_lines ADD COLUMN origin_id uuid;
 DO $$
 DECLARE
   v_name text;
-  v_def text;
 BEGIN
   SELECT c.conname INTO v_name FROM pg_constraint c
    WHERE c.conrelid = 'public.calc_lines'::regclass AND c.contype = 'c'
@@ -55,14 +54,304 @@ BEGIN
   EXECUTE format('ALTER TABLE public.calc_lines DROP CONSTRAINT %I', v_name);
   ALTER TABLE public.calc_lines ADD CONSTRAINT calc_lines_cost_category_check
     CHECK (cost_category IN ('material', 'labour', 'subcontract', 'equipment', 'transport', 'overhead', 'risk', 'other'));
+END $$;
 
-  -- The line writer validates the category inline. Its latest body is taken as it is in the database and gets the one
-  -- new word (so a later or earlier restatement of the writer by another file is never overwritten with an old body).
-  v_def := pg_get_functiondef('app._calc_apply_patch(uuid, jsonb, jsonb, boolean)'::regprocedure);
-  IF position($q$'overhead', 'other')$q$ IN v_def) = 0 THEN
-    RAISE EXCEPTION 'app._calc_apply_patch: category list not found';
+-- The line writer validates the category inline: restated in full from its latest definition (1402:398-691, the only
+-- one: 1403-1409 do not touch it), with the one new word 'risk' in the category list. Owner and grants are kept by
+-- CREATE OR REPLACE. Whoever restates it later starts from THIS body.
+CREATE OR REPLACE FUNCTION app._calc_apply_patch(p_id uuid, p_patch jsonb, p_quantities jsonb, p_internal boolean) RETURNS void
+  LANGUAGE plpgsql VOLATILE SET search_path = app, public, pg_temp AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  e public.calc_estimates%ROWTYPE;
+  x jsonb;
+  q jsonb;
+  old public.calc_lines%ROWTYPE;
+  l public.calc_lines%ROWTYPE;
+  v_customer uuid;
+  v_id uuid;
+  v_formula text;
+  v_changed boolean;
+  v_row uuid;
+  v_n integer;
+  v_kind text;
+  v_cat text;
+  v_shapes constant text[] := ARRAY['longueur * nombre', 'longueur * largeur', 'longueur * largeur * hauteur'];
+  v_line_keys constant text[] := ARRAY['id', 'sectionId', 'position', 'kind', 'costCategory', 'label', 'unit', 'itemId',
+    'libraryRowId', 'rateId', 'inputs', 'qtyTyped', 'qtyFormula', 'wasteBp', 'step', 'publishes', 'publishesBasis', 'percentBase'];
+  v_internal_line_keys constant text[] := ARRAY['inputLabels', 'rateKey', 'costBasis', 'qtyOrigin'];
+  v_net numeric;
+  v_gross numeric;
+BEGIN
+  SELECT * INTO e FROM public.calc_estimates z WHERE z.id = p_id;
+  PERFORM app._json_keys(p_patch, ARRAY['title', 'customerId', 'variables', 'groups', 'sections', 'lines']);
+
+  -- Header
+  IF p_patch ? 'title' THEN
+    UPDATE public.calc_estimates SET title = btrim(p_patch ->> 'title') WHERE id = p_id;
   END IF;
-  EXECUTE replace(v_def, $q$'overhead', 'other')$q$, $q$'overhead', 'risk', 'other')$q$);
+  IF p_patch ? 'customerId' THEN
+    v_customer := app._j_uuid(p_patch, 'customerId');
+    IF v_customer IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.customers k WHERE k.company_id = c AND k.id = v_customer) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    UPDATE public.calc_estimates SET customer_id = v_customer WHERE id = p_id AND customer_id IS DISTINCT FROM v_customer;
+  END IF;
+
+  -- Variables (by key; values only for a client, labels too for the template copy)
+  FOR x IN SELECT value FROM jsonb_array_elements(coalesce(p_patch -> 'variables', '[]'::jsonb)) LOOP
+    PERFORM app._json_keys(x, ARRAY['key', 'value', 'labelFr', 'labelAr', 'unit']);
+    IF NOT ((x ->> 'key') ~ '^[a-z][a-z0-9_]{0,39}$') THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF app._calc_dec(x, 'value') < 0 THEN
+      RAISE EXCEPTION 'invalid_quantity';
+    END IF;
+    INSERT INTO public.calc_variables AS v (company_id, estimate_id, key, label_fr, label_ar, unit, value, position)
+    VALUES (c, p_id, x ->> 'key', coalesce(nullif(btrim(x ->> 'labelFr'), ''), x ->> 'key'), coalesce(nullif(btrim(x ->> 'labelAr'), ''), x ->> 'key'),
+            nullif(btrim(x ->> 'unit'), ''), app._calc_dec(x, 'value'),
+            coalesce((SELECT max(z.position) FROM public.calc_variables z WHERE z.estimate_id = p_id), 0) + 1)
+    ON CONFLICT (estimate_id, key) DO UPDATE
+      SET value = EXCLUDED.value,
+          label_fr = CASE WHEN x ? 'labelFr' THEN EXCLUDED.label_fr ELSE v.label_fr END,
+          label_ar = CASE WHEN x ? 'labelAr' THEN EXCLUDED.label_ar ELSE v.label_ar END,
+          unit = CASE WHEN x ? 'unit' THEN EXCLUDED.unit ELSE v.unit END;
+  END LOOP;
+
+  -- Groups
+  IF p_patch ? 'groups' THEN
+    PERFORM app._json_keys(p_patch -> 'groups', ARRAY['upsert', 'remove']);
+    UPDATE public.calc_sections SET group_id = NULL
+     WHERE estimate_id = p_id AND group_id IN (SELECT jsonb_array_elements_text(coalesce(p_patch -> 'groups' -> 'remove', '[]'::jsonb))::uuid);
+    DELETE FROM public.calc_groups
+     WHERE estimate_id = p_id AND id IN (SELECT jsonb_array_elements_text(coalesce(p_patch -> 'groups' -> 'remove', '[]'::jsonb))::uuid);
+    FOR x IN SELECT value FROM jsonb_array_elements(coalesce(p_patch -> 'groups' -> 'upsert', '[]'::jsonb)) LOOP
+      PERFORM app._json_keys(x, ARRAY['id', 'position', 'title']);
+      v_id := app._j_uuid(x, 'id');
+      IF EXISTS (SELECT 1 FROM public.calc_groups g WHERE g.id = v_id AND g.estimate_id <> p_id) THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      INSERT INTO public.calc_groups AS g (id, company_id, estimate_id, position, title)
+      VALUES (v_id, c, p_id, app._j_int(x, 'position'), btrim(x ->> 'title'))
+      ON CONFLICT (id) DO UPDATE SET position = EXCLUDED.position, title = EXCLUDED.title;
+    END LOOP;
+  END IF;
+
+  -- Sections (removing one removes its lines)
+  IF p_patch ? 'sections' THEN
+    PERFORM app._json_keys(p_patch -> 'sections', ARRAY['upsert', 'remove']);
+    DELETE FROM public.calc_lines
+     WHERE estimate_id = p_id AND section_id IN (SELECT jsonb_array_elements_text(coalesce(p_patch -> 'sections' -> 'remove', '[]'::jsonb))::uuid);
+    DELETE FROM public.calc_sections
+     WHERE estimate_id = p_id AND id IN (SELECT jsonb_array_elements_text(coalesce(p_patch -> 'sections' -> 'remove', '[]'::jsonb))::uuid);
+    FOR x IN SELECT value FROM jsonb_array_elements(coalesce(p_patch -> 'sections' -> 'upsert', '[]'::jsonb)) LOOP
+      PERFORM app._json_keys(x, ARRAY['id', 'groupId', 'position', 'title', 'mode', 'priceNo', 'unit', 'qty',
+                                      'customerMode', 'customerUnit', 'customerQtyFrom']);
+      IF NOT p_internal AND (x ? 'customerMode' OR x ? 'customerUnit' OR x ? 'customerQtyFrom') THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      v_id := app._j_uuid(x, 'id');
+      IF EXISTS (SELECT 1 FROM public.calc_sections s WHERE s.id = v_id AND s.estimate_id <> p_id) THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      IF coalesce(x ->> 'mode', 'lines') NOT IN ('lines', 'per_unit') OR app._calc_dec(x, 'qty') < 0 OR app._calc_dec(x, 'qty') >= 100000000000 THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      INSERT INTO public.calc_sections AS s (id, company_id, estimate_id, group_id, position, title, mode, price_no, unit, qty,
+                                             customer_mode, customer_unit, customer_qty_from)
+      VALUES (v_id, c, p_id, app._j_uuid(x, 'groupId'), app._j_int(x, 'position'), btrim(x ->> 'title'), coalesce(x ->> 'mode', 'lines'),
+              nullif(btrim(x ->> 'priceNo'), ''), nullif(btrim(x ->> 'unit'), ''),
+              CASE WHEN coalesce(x ->> 'mode', 'lines') = 'per_unit' THEN coalesce(app._calc_dec(x, 'qty'), 0) ELSE app._calc_dec(x, 'qty') END,
+              coalesce(x ->> 'customerMode', CASE WHEN coalesce(x ->> 'mode', 'lines') = 'per_unit' THEN 'one_line' ELSE 'detail' END),
+              nullif(btrim(x ->> 'customerUnit'), ''), nullif(btrim(x ->> 'customerQtyFrom'), ''))
+      ON CONFLICT (id) DO UPDATE
+        SET group_id = EXCLUDED.group_id, position = EXCLUDED.position, title = EXCLUDED.title, mode = EXCLUDED.mode,
+            price_no = EXCLUDED.price_no, unit = EXCLUDED.unit, qty = EXCLUDED.qty;
+    END LOOP;
+  END IF;
+
+  -- Lines
+  IF p_patch ? 'lines' THEN
+    PERFORM app._json_keys(p_patch -> 'lines', ARRAY['upsert', 'remove']);
+    DELETE FROM public.calc_lines
+     WHERE estimate_id = p_id AND id IN (SELECT jsonb_array_elements_text(coalesce(p_patch -> 'lines' -> 'remove', '[]'::jsonb))::uuid);
+    FOR x IN SELECT value FROM jsonb_array_elements(coalesce(p_patch -> 'lines' -> 'upsert', '[]'::jsonb)) LOOP
+      PERFORM app._json_keys(x, CASE WHEN p_internal THEN v_line_keys || v_internal_line_keys ELSE v_line_keys END);
+      v_id := app._j_uuid(x, 'id');
+      SELECT * INTO old FROM public.calc_lines z WHERE z.id = v_id;
+      IF FOUND AND old.estimate_id <> p_id THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      v_kind := x ->> 'kind';
+      v_cat := x ->> 'costCategory';
+      IF v_kind NOT IN ('material', 'labour', 'machine', 'subcontract', 'transport', 'other', 'percent')
+         OR v_cat NOT IN ('material', 'labour', 'subcontract', 'equipment', 'transport', 'overhead', 'risk', 'other') THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      IF jsonb_typeof(coalesce(x -> 'inputs', '{}'::jsonb)) <> 'object'
+         OR (SELECT count(*) FROM jsonb_object_keys(coalesce(x -> 'inputs', '{}'::jsonb))) > 8
+         OR EXISTS (SELECT 1 FROM jsonb_each(coalesce(x -> 'inputs', '{}'::jsonb)) i
+                     WHERE i.key !~ '^[a-z][a-z0-9_]{0,39}$'
+                        OR NOT (jsonb_typeof(i.value) = 'null' OR (jsonb_typeof(i.value) = 'string' AND i.value #>> '{}' ~ '^[0-9]{1,11}(\.[0-9]{1,3})?$'))) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      -- Formulas: a calc.use person may only put one of the three common shapes; anything else needs calc.templates.
+      v_formula := nullif(btrim(x ->> 'qtyFormula'), '');
+      IF v_formula IS NOT NULL AND NOT p_internal AND v_formula IS DISTINCT FROM old.qty_formula
+         AND NOT (v_formula = ANY (v_shapes)) AND NOT app.has_permission('calc.templates') THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
+      l := NULL;
+      l.id := v_id;
+      l.company_id := c;
+      l.estimate_id := p_id;
+      l.section_id := app._j_uuid(x, 'sectionId');
+      l.position := app._j_int(x, 'position');
+      l.kind := v_kind;
+      l.cost_category := v_cat;
+      l.label := btrim(x ->> 'label');
+      l.unit := nullif(btrim(x ->> 'unit'), '');
+      l.item_id := app._j_uuid(x, 'itemId');
+      l.library_row_id := app._j_uuid(x, 'libraryRowId');
+      l.rate_id := CASE WHEN p_internal AND x ? 'rateKey' THEN app._calc_current_rate(x ->> 'rateKey') ELSE app._j_uuid(x, 'rateId') END;
+      l.rate_key := CASE WHEN p_internal AND x ? 'rateKey' THEN x ->> 'rateKey'
+                         WHEN l.rate_id IS NOT NULL THEN (SELECT r.key FROM public.calc_rates r WHERE r.company_id = c AND r.id = l.rate_id)
+                         ELSE old.rate_key END;
+      l.inputs := coalesce(x -> 'inputs', '{}'::jsonb);
+      l.input_labels := CASE WHEN p_internal AND x ? 'inputLabels' THEN x -> 'inputLabels' WHEN old.id IS NOT NULL THEN old.input_labels ELSE '{}'::jsonb END;
+      l.qty_typed := app._calc_dec(x, 'qtyTyped');
+      l.qty_formula := v_formula;
+      l.qty_origin := CASE WHEN p_internal AND x ? 'qtyOrigin' THEN x ->> 'qtyOrigin'
+                           WHEN v_formula IS NOT NULL THEN 'formula'
+                           WHEN old.id IS NOT NULL AND old.qty_typed IS NOT DISTINCT FROM l.qty_typed AND old.qty_formula IS NULL THEN old.qty_origin
+                           ELSE 'typed' END;
+      l.waste_bp := coalesce(app._j_int(x, 'wasteBp'), 0);
+      l.step := app._calc_dec(x, 'step');
+      l.publishes := nullif(btrim(x ->> 'publishes'), '');
+      l.publishes_basis := coalesce(x ->> 'publishesBasis', 'net');
+      l.percent_base := CASE WHEN v_kind = 'percent' THEN coalesce(x -> 'percentBase', jsonb_build_object('scope', 'section', 'categories', '[]'::jsonb)) END;
+      IF l.percent_base IS NOT NULL AND (coalesce(l.percent_base ->> 'scope', '') NOT IN ('section', 'before')
+                                         OR jsonb_typeof(coalesce(l.percent_base -> 'categories', '[]'::jsonb)) <> 'array') THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM public.calc_sections s WHERE s.id = l.section_id AND s.estimate_id = p_id) THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      IF l.item_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.items i WHERE i.company_id = c AND i.id = l.item_id) THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      IF l.rate_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calc_rates r WHERE r.company_id = c AND r.id = l.rate_id) THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+      -- A library row: shipped (no company) or mine; another company's row answers as unknown.
+      IF l.library_row_id IS NOT NULL THEN
+        SELECT r.id INTO v_row FROM public.calc_library_rows r
+         WHERE r.id = l.library_row_id AND (r.company_id IS NULL OR r.company_id = c);
+        IF v_row IS NULL THEN
+          RAISE EXCEPTION 'not_found';
+        END IF;
+      END IF;
+      -- Reference values: the server's snapshot of the row (never the client's).
+      l.ref_values := CASE WHEN l.library_row_id IS NULL THEN '{}'::jsonb
+                           WHEN old.id IS NOT NULL AND old.library_row_id IS NOT DISTINCT FROM l.library_row_id THEN old.ref_values
+                           ELSE (SELECT r."values" FROM public.calc_library_rows r WHERE r.id = l.library_row_id) END;
+      -- What the line IS changed (item, row, rate) -> the old cost snapshot no longer fits: the default is taken again.
+      v_changed := old.id IS NULL OR old.item_id IS DISTINCT FROM l.item_id OR old.library_row_id IS DISTINCT FROM l.library_row_id
+                   OR old.rate_id IS DISTINCT FROM l.rate_id
+                   OR (old.kind IS DISTINCT FROM l.kind AND (l.kind = 'percent' OR old.kind = 'percent'
+                       OR l.item_id IS NOT NULL OR l.rate_id IS NOT NULL OR l.library_row_id IS NOT NULL))
+                   OR (l.item_id IS NOT NULL AND old.unit IS DISTINCT FROM l.unit);
+      l.cost_basis := CASE WHEN p_internal AND x ? 'costBasis' THEN app._j_int(x, 'costBasis') ELSE coalesce(old.cost_basis, 1) END;
+      IF l.cost_basis NOT IN (1, 100, 1000) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      IF v_changed THEN
+        l := app._calc_default_cost(l);
+        l.percent_bp := CASE WHEN old.id IS NOT NULL AND old.kind = 'percent' AND l.kind = 'percent' THEN old.percent_bp END;
+        l.rate_bp := old.rate_bp;
+      ELSE
+        l.unit_cost_centimes := old.unit_cost_centimes;
+        l.cost_basis := old.cost_basis;
+        l.cost_source := old.cost_source;
+        l.cost_source_at := old.cost_source_at;
+        l.cost_source_ref := old.cost_source_ref;
+        l.percent_bp := old.percent_bp;
+        l.rate_bp := old.rate_bp;
+      END IF;
+      l.qty_net := old.qty_net;
+      l.qty := old.qty;
+      l.error_code := old.error_code;
+      l.error_detail := old.error_detail;
+      INSERT INTO public.calc_lines VALUES (l.*)
+      ON CONFLICT (id) DO UPDATE SET
+        section_id = EXCLUDED.section_id, position = EXCLUDED.position, kind = EXCLUDED.kind, cost_category = EXCLUDED.cost_category,
+        label = EXCLUDED.label, unit = EXCLUDED.unit, item_id = EXCLUDED.item_id, library_row_id = EXCLUDED.library_row_id,
+        rate_id = EXCLUDED.rate_id, rate_key = EXCLUDED.rate_key, inputs = EXCLUDED.inputs, input_labels = EXCLUDED.input_labels, ref_values = EXCLUDED.ref_values,
+        qty_typed = EXCLUDED.qty_typed, qty_formula = EXCLUDED.qty_formula, qty_origin = EXCLUDED.qty_origin,
+        waste_bp = EXCLUDED.waste_bp, step = EXCLUDED.step, publishes = EXCLUDED.publishes, publishes_basis = EXCLUDED.publishes_basis,
+        percent_base = EXCLUDED.percent_base, unit_cost_centimes = EXCLUDED.unit_cost_centimes, cost_basis = EXCLUDED.cost_basis,
+        cost_source = EXCLUDED.cost_source, cost_source_at = EXCLUDED.cost_source_at, cost_source_ref = EXCLUDED.cost_source_ref,
+        percent_bp = EXCLUDED.percent_bp, rate_bp = EXCLUDED.rate_bp;
+    END LOOP;
+  END IF;
+
+  -- Positions are unique (Fable M4: the percent base and the customer order must not depend on row order)
+  IF EXISTS (SELECT 1 FROM public.calc_sections z WHERE z.estimate_id = p_id GROUP BY z.position HAVING count(*) > 1)
+     OR EXISTS (SELECT 1 FROM public.calc_lines z WHERE z.estimate_id = p_id GROUP BY z.section_id, z.position HAVING count(*) > 1)
+     OR EXISTS (SELECT 1 FROM public.calc_groups z WHERE z.estimate_id = p_id GROUP BY z.position HAVING count(*) > 1) THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  -- Limits (2.1)
+  IF (SELECT count(*) FROM public.calc_groups g WHERE g.estimate_id = p_id) > 60
+     OR (SELECT count(*) FROM public.calc_sections s WHERE s.estimate_id = p_id) > 500
+     OR (SELECT count(*) FROM public.calc_lines z WHERE z.estimate_id = p_id) > 2000
+     OR (SELECT count(*) FROM public.calc_variables v WHERE v.estimate_id = p_id) > 40 THEN
+    RAISE EXCEPTION 'too_many';
+  END IF;
+
+  -- Quantities of EVERY line after the change (the API's evaluation of the whole document), re-checked here.
+  PERFORM app._json_array(p_quantities);
+  SELECT count(*) INTO v_n FROM public.calc_lines z WHERE z.estimate_id = p_id;
+  IF jsonb_array_length(p_quantities) <> v_n THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  FOR q IN SELECT value FROM jsonb_array_elements(p_quantities) LOOP
+    PERFORM app._json_keys(q, ARRAY['id', 'qtyNet', 'qty', 'state', 'error', 'detail']);
+    SELECT * INTO l FROM public.calc_lines z WHERE z.id = app._j_uuid(q, 'id') AND z.estimate_id = p_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_net := app._calc_dec(q, 'qtyNet');
+    v_gross := app._calc_dec(q, 'qty');
+    IF q ->> 'state' = 'none' THEN
+      IF l.kind <> 'percent' THEN RAISE EXCEPTION 'invalid_event'; END IF;
+      v_net := NULL;
+      v_gross := NULL;
+    ELSIF q ->> 'state' = 'error' THEN
+      IF v_net IS NOT NULL OR (q ->> 'error') IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    ELSIF q ->> 'state' IN ('active', 'inactive') THEN
+      IF v_net IS NULL OR v_net < 0 OR v_net >= 100000000000 OR v_net <> round(v_net, 3)
+         OR (q ->> 'state' = 'inactive') <> (v_net = 0)
+         OR v_gross IS DISTINCT FROM (CASE WHEN v_net = 0 THEN 0 ELSE app._calc_gross(v_net, l.waste_bp, l.step) END)
+         OR v_gross >= 100000000000
+         OR (l.qty_formula IS NULL AND v_net IS DISTINCT FROM l.qty_typed) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+    ELSE
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    UPDATE public.calc_lines
+       SET qty_net = v_net, qty = v_gross,
+           error_code = CASE WHEN q ->> 'state' = 'error' THEN left(q ->> 'error', 40) END,
+           error_detail = CASE WHEN q ->> 'state' = 'error' THEN left(q ->> 'detail', 200) END
+     WHERE id = l.id
+       AND (qty_net IS DISTINCT FROM v_net OR qty IS DISTINCT FROM v_gross
+            OR error_code IS DISTINCT FROM CASE WHEN q ->> 'state' = 'error' THEN left(q ->> 'error', 40) END
+            OR error_detail IS DISTINCT FROM CASE WHEN q ->> 'state' = 'error' THEN left(q ->> 'detail', 200) END);
+  END LOOP;
+
+  PERFORM app._calc_recompute(p_id);
 END $$;
 
 -- ---------------------------------------------------------------------------------------------
