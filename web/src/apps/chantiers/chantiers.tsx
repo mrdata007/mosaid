@@ -18,7 +18,7 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { grants } from '../permissions';
 import { employeeSource } from '../projets/ui';
 import { withSiteEvent } from './events';
-import { ck, formatBp, modeKey, type SiteMode } from './logic';
+import { ck, formatBp, lotLabel, modeKey, type SiteMode } from './logic';
 import { LotCostsPanel, LotsPanel, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
@@ -247,7 +247,7 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
           {DEFAULT_SITE_LOTS.map((lot) => (
             <label key={lot} className="o-cw-lots-pick__item">
               <input type="checkbox" className="o-check" checked={lots.includes(lot)} onChange={() => toggleLot(lot)} />
-              <span>{lot}</span>
+              <span>{lotLabel(lot)}</span>
             </label>
           ))}
         </fieldset>

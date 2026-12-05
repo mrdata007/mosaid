@@ -1,6 +1,8 @@
 // Pure pieces of the Chantiers screens (CW1): progress in basis points, the request lines as site_requests.draft
 // takes them, the office's choices for a request, the site store rows. No amount is computed here: progress and
 // stock levels are the server's (chantiers.progress, stock.on_hand), only formatted.
+import { DEFAULT_SITE_LOTS } from '@erp/contract';
+import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import { parseQty } from '../../views/form/parse';
 
@@ -13,6 +15,15 @@ export const statusKey = (s: SiteRequestStatus) => ck(`requestStatus.${s}`);
 export const modeKey = (m: SiteMode) => ck(`siteMode.${m}`);
 export const roleKey = (r: MemberRole) => ck(`roles.${r}`);
 export const MEMBER_ROLES: readonly MemberRole[] = ['chef', 'conducteur', 'magasinier', 'lecture'];
+
+// Display only (issue #351): the nine lots offered at creation (contract DEFAULT_SITE_LOTS) read in the interface
+// language. project_lots has no code or flag, so a lot is recognised by its exact seeded French name; the stored name is
+// never changed, and any other name (typed or edited by the company) is shown as it is. Same order as DEFAULT_SITE_LOTS.
+const DEFAULT_LOT_KEYS = ['terrassement', 'grosOeuvre', 'etancheite', 'menuiserie', 'electricite', 'plomberie', 'revetements', 'peinture', 'vrd'] as const;
+export function lotLabel(name: string): string {
+  const i = DEFAULT_SITE_LOTS.indexOf(name as (typeof DEFAULT_SITE_LOTS)[number]);
+  return i < 0 ? name : i18n.t(ck(`defaultLots.${DEFAULT_LOT_KEYS[i]!}`) as unknown as 'app.name');
+}
 
 export const REQUEST_TONE = { demande: 'warning', commande: 'info', transfere: 'success', refuse: 'danger' } as const;
 export const REQUEST_SHAPE = { demande: 'draft', commande: 'info', transfere: 'ok', refuse: 'danger' } as const;

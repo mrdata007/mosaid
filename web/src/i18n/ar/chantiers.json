@@ -144,6 +144,17 @@
     "unassigned": "بلا حصّة محدّدة",
     "total": "التكلفة الإجمالية ديال الورش"
   },
+  "defaultLots": {
+    "terrassement": "الحفر وأشغال التراب",
+    "grosOeuvre": "الأشغال الكبرى",
+    "etancheite": "العزل المائي",
+    "menuiserie": "النجارة",
+    "electricite": "الكهرباء",
+    "plomberie": "السباكة",
+    "revetements": "الكسوة والتبليط",
+    "peinture": "الصباغة",
+    "vrd": "الطرق والشبكات المختلفة"
+  },
   "lots": {
     "no": "الرقم",
     "name": "الحصة",

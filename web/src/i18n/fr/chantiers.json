@@ -144,6 +144,17 @@
     "unassigned": "Non affecté",
     "total": "Coût total du chantier"
   },
+  "defaultLots": {
+    "terrassement": "Terrassement",
+    "grosOeuvre": "Gros œuvre",
+    "etancheite": "Étanchéité",
+    "menuiserie": "Menuiserie",
+    "electricite": "Électricité",
+    "plomberie": "Plomberie",
+    "revetements": "Revêtements",
+    "peinture": "Peinture",
+    "vrd": "VRD"
+  },
   "lots": {
     "no": "N°",
     "name": "Lot",
