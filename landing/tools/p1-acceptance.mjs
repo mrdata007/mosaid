@@ -205,6 +205,7 @@ for (const file of htmlFiles) {
   if (html.includes('data-demo-form')) {
     check(`demo form [${file}]: posts to the API`, /<form[^>]*data-demo-form[^>]*action="https:\/\/api\.mosaid\.ma\/v1\/public\/demo-request"[^>]*method="post"/i.test(html), file);
     check(`demo form [${file}]: has the ICE field and the honeypot`, html.includes('name="ice"') && html.includes('name="site_web"'), file);
+    check(`demo form [${file}]: has the required phone field (1360)`, /<input[^>]*name="telephone"[^>]*required/.test(html), file);
   }
   // Broken local link check
   for (const m of body.matchAll(/<(?:a|img|source|use)\b[^>]*?\s(?:href|src|srcset)="([^"]*)"/g)) {

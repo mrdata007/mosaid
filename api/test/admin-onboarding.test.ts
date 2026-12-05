@@ -317,3 +317,146 @@ describe('without PIN_PEPPER', () => {
     expect(await call(A.app, 'GET', '/admin/v1/owners-not-activated?days=400', { cookie: lectC })).toMatchObject({ status: 400 });
   });
 });
+
+describe('1360 one-click demo conversion over HTTP', () => {
+  const fileProspect = async (first: string, extra: Record<string, unknown> = {}) => {
+    const id = (
+      await t.db.query<{ id: string }>(
+        `INSERT INTO public.demo_requests (first_name, last_name, email, company_size, company_name, ice)
+         VALUES ($1, 'Dossier', $2, '1-10', $3, $4) RETURNING id::text AS id`,
+        [first, `${first.toLowerCase()}${phoneSeq}@exemple.test`, `Société ${first}`, String(500_000_000_000_000 + phoneSeq++)],
+      )
+    )[0]!.id;
+    const keys = Object.keys(extra);
+    if (keys.length) await t.db.query(`UPDATE public.demo_requests SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...Object.values(extra)]);
+    return id;
+  };
+
+  it('admin: null -> ONE seat (owner role) with the sheet at once; it logs in; the request is converted; the list says complete', async () => {
+    const tel = phone();
+    const id = await fileProspect('Yassine', { phone: tel, setup_self: true, requester_is_owner: true });
+    const list = await call(A.app, 'GET', '/admin/v1/demo-requests?status=new', { cookie: admC });
+    const row = (list.body.rows as Record<string, unknown>[]).find((x) => x.id === id)!;
+    expect(row).toMatchObject({ phone: tel, setupSelf: true, requesterIsOwner: true, complete: true });
+    const local = `0${tel.slice(4)}`; // typed in its Moroccan local form
+    const r = await call(A.app, 'POST', `/admin/v1/demo-requests/${id}/convert`, {
+      cookie: admC,
+      body: body({ companyName: 'Société Yassine', owner: { name: 'Yassine Dossier', phone: local }, admin: null }),
+    });
+    expect(r.status, r.raw).toBe(200);
+    const d = dataOf(r);
+    expect(d.adminUserId).toBe(d.ownerUserId);
+    expect(d.sheet).toMatchObject({ login: tel });
+    const seats = await t.db.query<{ is_owner: boolean }>(
+      'SELECT r.is_owner FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1',
+      [d.companyId],
+    );
+    expect(seats).toEqual([{ is_owner: true }]);
+    expect(await passwordLogin(d.sheet!.login, d.sheet!.temporaryPassword)).toMatchObject({ status: 200, body: { next: 'setup' } });
+    expect((await t.db.query<{ status: string }>('SELECT status FROM public.demo_requests WHERE id = $1', [id]))[0]!.status).toBe('converted');
+    // the journal row is there, without the phone or the password
+    const j = await dbText(`SELECT to_jsonb(a)::text AS x FROM staff.audit_log a WHERE action = 'company.create' AND target = $1`, [id]);
+    expect(j).toContain('"onePerson": true');
+    for (const secret of [tel, d.sheet!.temporaryPassword]) expect(j).not.toContain(secret);
+  });
+
+  it('old requests: no phone -> incomplete; requester not the owner -> incomplete', async () => {
+    const old = await fileProspect('Ancien');
+    const notOwner = await fileProspect('Employe', { phone: phone(), requester_is_owner: false });
+    const list = await call(A.app, 'GET', '/admin/v1/demo-requests', { cookie: lectC });
+    const rows = list.body.rows as Record<string, unknown>[];
+    expect(rows.find((x) => x.id === old)).toMatchObject({ phone: null, complete: false, city: null, trade: null });
+    expect(rows.find((x) => x.id === notOwner)).toMatchObject({ complete: false });
+  });
+
+  it('review (admin): phone already a login is shown (masked) and the convert answers 409 phone_taken; lecture 403', async () => {
+    const tel = phone();
+    const first = await createCo(admC, body({ companyName: 'Déjà Inscrit', owner: { name: 'Déjà', phone: tel } }));
+    expect(first.status).toBe(200);
+    const id = await fileProspect('Doublon', { phone: tel });
+    const rv = await call(A.app, 'GET', `/admin/v1/demo-requests/${id}/review`, { cookie: admC });
+    expect(rv.status, rv.raw).toBe(200);
+    expect(rv.body).toMatchObject({ phoneTaken: { companyName: 'Déjà Inscrit' }, iceConverted: [], emailOnAccount: false, siblings: [] });
+    expect(rv.raw).not.toContain(tel);
+    expect((await call(A.app, 'GET', `/admin/v1/demo-requests/${id}/review`, { cookie: lectC })).status).toBe(403);
+    expect((await call(A.app, 'GET', `/admin/v1/demo-requests/not-a-uuid/review`, { cookie: admC })).status).toBe(404);
+    const conv = await call(A.app, 'POST', `/admin/v1/demo-requests/${id}/convert`, { cookie: admC, body: body({ owner: { name: 'Doublon', phone: tel }, admin: null }) });
+    expect(conv).toMatchObject({ status: 409, body: { code: 'phone_taken' } });
+  });
+
+  it('an ICE already converted: 400 reason_must_mention unless the reason says ICE', async () => {
+    const a = await fileProspect('Glace');
+    expect((await call(A.app, 'POST', `/admin/v1/demo-requests/${a}/convert`, { cookie: admC, body: body({ companyName: 'Glace Un', admin: null }) })).status).toBe(200);
+    const ice = (await t.db.query<{ ice: string }>('SELECT ice FROM public.demo_requests WHERE id = $1', [a]))[0]!.ice;
+    const b = await fileProspect('Glace', { ice });
+    const rv = await call(A.app, 'GET', `/admin/v1/demo-requests/${b}/review`, { cookie: admC });
+    expect(rv.body.iceConverted).toEqual([expect.objectContaining({ companyName: 'Glace Un' })]);
+    expect(rv.body.siblings).toEqual([expect.objectContaining({ id: a, status: 'converted', sameIce: true })]);
+    expect(await call(A.app, 'POST', `/admin/v1/demo-requests/${b}/convert`, { cookie: admC, body: body({ companyName: 'Glace Deux', admin: null }) })).toMatchObject({
+      status: 400,
+      body: { code: 'reason_must_mention' },
+    });
+    const ok = await call(A.app, 'POST', `/admin/v1/demo-requests/${b}/convert`, {
+      cookie: admC,
+      body: body({ companyName: 'Glace Deux', admin: null, reason: 'même ICE que Glace Un, second site vérifié' }),
+    });
+    expect(ok.status, ok.raw).toBe(200);
+  });
+});
+
+describe('1360 one-person owner over HTTP (Fable F6)', () => {
+  /** A tiny browser on the CUSTOMER API (cookie jar). */
+  class Browser {
+    jar = new Map<string, string>();
+    async post(url: string, payload: object = {}) {
+      const headers: Record<string, string> = { 'x-mosaid-web': '1', origin: 'https://app.test.ma' };
+      if (this.jar.size > 0) headers.cookie = [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+      const res = await customer.inject({ method: 'POST', url, headers, payload });
+      const raw = res.headers['set-cookie'];
+      for (const r of raw === undefined ? [] : Array.isArray(raw) ? raw : [String(raw)]) {
+        const first = r.split(';')[0]!;
+        const i = first.indexOf('=');
+        if (/Max-Age=0\b/i.test(r)) this.jar.delete(first.slice(0, i));
+        else this.jar.set(first.slice(0, i), first.slice(i + 1));
+      }
+      let body: Record<string, unknown> = {};
+      try {
+        body = res.json() as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+      return { status: res.statusCode, body };
+    }
+  }
+
+  it('replay -> sheet null and nothing more; the owner is on the not-activated list; his sheet goes through set-up to the PIN; then he is off the list', async () => {
+    const tel = phone();
+    const b = body({ companyName: 'Seul Jusqu au PIN', owner: { name: 'Hassan Seul', phone: tel }, admin: null });
+    const r = await createCo(admC, b);
+    expect(r.status, r.raw).toBe(200);
+    const d = dataOf(r);
+    expect(d.adminUserId).toBe(d.ownerUserId);
+    // replay of the same click: same ids, no sheet, no second company
+    const again = await createCo(admC, b);
+    expect(again.status).toBe(200);
+    expect(dataOf(again)).toMatchObject({ companyId: d.companyId, ownerUserId: d.ownerUserId, sheet: null });
+    expect((await t.db.query('SELECT 1 FROM public.companies WHERE name = $1', ['Seul Jusqu au PIN'])).length).toBe(1);
+
+    const sleeping = async () =>
+      ((await call(A.app, 'GET', '/admin/v1/owners-not-activated?days=0', { cookie: lectC })).body.rows as { ownerUserId: string }[]).map((x) => x.ownerUserId);
+    expect(await sleeping()).toContain(d.ownerUserId);
+
+    // the sheet -> set-up (e-mail + own password) -> PIN -> signed in
+    const br = new Browser();
+    expect(await br.post('/v1/web/password/login', { login: d.sheet!.login, password: d.sheet!.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
+    expect(await br.post('/v1/web/setup', { email: 'hassan.seul@exemple.ma', password: 'Trois mots faciles hassan soleil-vert' })).toMatchObject({
+      status: 200,
+      body: { needsPin: true },
+    });
+    expect((await br.post('/v1/web/pin', { pin: '274813' })).status).toBe(200);
+    expect((await br.post('/v1/web/login', { pin: '274813' })).status).toBe(200);
+    expect(await sleeping()).not.toContain(d.ownerUserId);
+    // the temporary password is spent
+    expect((await passwordLogin(d.sheet!.login, d.sheet!.temporaryPassword)).status).toBe(401);
+  });
+});

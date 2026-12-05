@@ -2,6 +2,7 @@
 //   GET  /admin/v1/demo-requests?status=&since=&page=   lecture        one page + counts per status
 //   POST /admin/v1/demo-requests/:id/status              exploitation   { clientEventId, reason, status }
 //   POST /admin/v1/demo-requests/export                  admin          { clientEventId, reason, since } -> text/csv
+//   GET  /admin/v1/demo-requests/:id/review              admin          blocks / warnings for the convert screen (1360)
 // Personal data of prospects (law 09-08). The export answers a CSV attachment (no-store, the CLI's format:
 // admin/core/csv.ts, formula-injection guard included); the journal row holds the count only (0208). D1-bis:
 // no step-up; the role is checked by the database (staff._require) and a refusal is recorded (staffCall).
@@ -10,7 +11,9 @@ import {
   AdminDemoAnswer,
   AdminDemoExportBody,
   AdminDemoQuery,
+  AdminDemoReviewAnswer,
   AdminDemoStatusBody,
+  demoComplete,
   AdminWriteAnswer,
   type z,
 } from '@erp/contract';
@@ -69,7 +72,9 @@ export function registerAdminDemoRoutes(app: FastifyInstance, deps: AdminDemoDep
         `SELECT id::text AS id, created_at AS "createdAt", first_name AS "firstName", last_name AS "lastName", email,
                 company_size AS "companySize", company_name AS "companyName", ice, job_role AS "jobRole", heard_from AS "heardFrom",
                 status, status_at AS "statusAt", status_by_name AS "statusByName", status_note AS "statusNote",
-                company_id::text AS "companyId", total::int AS total
+                company_id::text AS "companyId", total::int AS total,
+                city, trade, charges_vat AS "chargesVat", phone, lang, start_mode AS "startMode", import_from AS "importFrom",
+                setup_self AS "setupSelf", setup_name AS "setupName", setup_phone AS "setupPhone", requester_is_owner AS "requesterIsOwner"
            FROM staff.demo_list($1, $2, $3, $4)`,
         [th, q.status ?? null, q.since ?? null, q.page],
       );
@@ -79,7 +84,15 @@ export function registerAdminDemoRoutes(app: FastifyInstance, deps: AdminDemoDep
     return AdminDemoAnswer.parse({
       total: num(rows[0]?.total),
       counts: { new: num(counts.new), contacted: num(counts.contacted), converted: num(counts.converted), rejected: num(counts.rejected) },
-      rows: rows.map((r) => ({
+      rows: rows.map((r) => {
+        const file = {
+          phone: (r.phone as string | null) ?? null,
+          setupSelf: (r.setupSelf as boolean | null) ?? null,
+          setupName: (r.setupName as string | null) ?? null,
+          setupPhone: (r.setupPhone as string | null) ?? null,
+          requesterIsOwner: (r.requesterIsOwner as boolean | null) ?? null,
+        };
+        return {
         id: r.id,
         createdAt: iso(r.createdAt),
         firstName: r.firstName,
@@ -95,7 +108,16 @@ export function registerAdminDemoRoutes(app: FastifyInstance, deps: AdminDemoDep
         statusByName: r.statusByName ?? null,
         statusNote: r.statusNote ?? null,
         companyId: r.companyId ?? null,
-      })),
+        city: r.city ?? null,
+        trade: r.trade ?? null,
+        chargesVat: r.chargesVat ?? null,
+        lang: r.lang ?? null,
+        startMode: r.startMode ?? null,
+        importFrom: r.importFrom ?? null,
+        ...file,
+        complete: demoComplete(file),
+        };
+      }),
     });
   });
 
@@ -107,6 +129,21 @@ export function registerAdminDemoRoutes(app: FastifyInstance, deps: AdminDemoDep
       c.query<{ r: Record<string, unknown> }>('SELECT staff.demo_set_status_once($1, $2, $3, $4, $5) AS r', [th, b.clientEventId, req.params.id, b.status, b.reason]),
     );
     return AdminWriteAnswer.parse({ data: rows[0]?.r ?? {} });
+  });
+
+  app.get<{ Params: { id: string } }>('/admin/v1/demo-requests/:id/review', { config: readLimit }, async (req) => {
+    const th = tokenHashOf(req);
+    if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
+    const rows = await staffCall(pool, th, (c) => c.query<{ r: Record<string, unknown> }>('SELECT staff.demo_review($1, $2) AS r', [th, req.params.id]));
+    const r = rows[0]?.r ?? {};
+    const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+    return AdminDemoReviewAnswer.parse({
+      phoneTaken: r.phoneTaken ?? null,
+      setupPhoneTaken: r.setupPhoneTaken ?? null,
+      iceConverted: list(r.iceConverted).map((x) => ({ ...x, convertedAt: isoOrNull(x.convertedAt) })),
+      emailOnAccount: r.emailOnAccount === true,
+      siblings: list(r.siblings).map((x) => ({ ...x, createdAt: iso(x.createdAt) })),
+    });
   });
 
   app.post('/admin/v1/demo-requests/export', { config: exportLimit }, async (req, reply) => {

@@ -17,6 +17,7 @@
       required: 'Champ obligatoire.',
       email: 'Adresse e-mail invalide.',
       ice: 'L’ICE compte exactement 15 chiffres.',
+      telephone: 'Numéro invalide (ex. 06 12 34 56 78).',
       entreprise: '2 caractères minimum.',
       long: 'Texte trop long.',
       fix: 'Merci de corriger les champs indiqués.',
@@ -31,13 +32,14 @@
       subject: 'Demande de démo Mosaid',
       intro: 'Bonjour l’équipe Mosaid,\r\n\r\nJe souhaite demander une démo et ouvrir un essai gratuit de 30 jours.\r\n',
       outro: '\r\nMerci de me recontacter.',
-      labels: { prenom: 'Prénom', nom: 'Nom', email: 'E-mail professionnel', entreprise: 'Entreprise', ice: 'ICE', taille: 'Taille', module: 'Module', formule: 'Formule', role: 'Rôle', message: 'Besoins' },
+      labels: { prenom: 'Prénom', nom: 'Nom', email: 'E-mail professionnel', telephone: 'Téléphone (WhatsApp)', entreprise: 'Entreprise', ice: 'ICE', taille: 'Taille', module: 'Module', formule: 'Formule', role: 'Rôle', message: 'Besoins' },
       thanks: 'merci.html',
     },
     ar: {
       required: 'هذا الحقل إلزامي.',
       email: 'البريد الإلكتروني غير صحيح.',
       ice: 'يتكوّن ICE من 15 رقماً بالضبط.',
+      telephone: 'رقم غير صحيح (مثال: 06 12 34 56 78).',
       entreprise: 'حرفان على الأقل.',
       long: 'النص طويل جداً.',
       fix: 'يرجى تصحيح الحقول المشار إليها.',
@@ -52,12 +54,21 @@
       subject: 'طلب عرض تجريبي Mosaid',
       intro: 'مرحباً فريق Mosaid،\r\n\r\nأرغب في طلب عرض تجريبي وفتح تجربة مجانية لمدة 30 يوماً.\r\n',
       outro: '\r\nشكراً لتواصلكم معي.',
-      labels: { prenom: 'الاسم الشخصي', nom: 'الاسم العائلي', email: 'البريد الإلكتروني', entreprise: 'المقاولة', ice: 'ICE', taille: 'الحجم', module: 'الوحدة', formule: 'الصيغة', role: 'الدور', message: 'الاحتياجات' },
+      labels: { prenom: 'الاسم الشخصي', nom: 'الاسم العائلي', email: 'البريد الإلكتروني', telephone: 'الهاتف (واتساب)', entreprise: 'المقاولة', ice: 'ICE', taille: 'الحجم', module: 'الوحدة', formule: 'الصيغة', role: 'الدور', message: 'الاحتياجات' },
       thanks: 'ar-merci.html',
     },
   }[lang];
 
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  /** The API's phone rule (contract adminPhone): Arabic-Indic digits, spaces, dots, dashes; 06… / 00… / +… -> +E.164, or ''. */
+  function phone(raw) {
+    const s = raw.trim()
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+      .replace(/[\s.()-]/g, '');
+    const e = /^0[5-7][0-9]{8}$/.test(s) ? `+212${s.slice(1)}` : /^00[1-9][0-9]{7,14}$/.test(s) ? `+${s.slice(2)}` : s;
+    return /^\+[1-9][0-9]{7,14}$/.test(e) ? e : '';
+  }
   /** Same rules as the API's Zod schema (DemoRequestSchema). Returns an error message or ''. */
   function check(el) {
     const v = el.value.trim();
@@ -66,6 +77,7 @@
     if (v === '') return '';
     if (el.name === 'email' && !EMAIL.test(v)) return M.email;
     if (el.name === 'ice' && !/^[0-9]{15}$/.test(v.replace(/\s+/g, ''))) return M.ice;
+    if (el.name === 'telephone' && !phone(v)) return M.telephone;
     if (el.name === 'entreprise' && v.length < 2) return M.entreprise;
     if (max && v.length > max) return M.long;
     return '';
@@ -88,11 +100,14 @@
     return form.action;
   }
 
-  /** The API only knows prenom, nom, email, taille, entreprise, ice, role, source: module / formule / needs go into "source". */
+  /** The API knows prenom, nom, email, telephone, taille, entreprise, ice, role, source, langue (and the rest of the
+   * file, sent by the coming chat intake): module / formule / needs go into "source". */
   function payload(form) {
     const body = new URLSearchParams();
     for (const n of ['prenom', 'nom', 'email', 'taille', 'entreprise', 'role']) body.set(n, val(form, n));
     body.set('ice', val(form, 'ice').replace(/\s+/g, ''));
+    if (fieldsOf(form).some((x) => x.name === 'telephone')) body.set('telephone', phone(val(form, 'telephone')));
+    body.set('langue', lang);
     const extra = [['module', 'module'], ['formule', 'formule'], ['message', 'besoins']]
       .map(([n, k]) => (val(form, n) ? `${k}: ${val(form, n)}` : ''))
       .filter(Boolean);

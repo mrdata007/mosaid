@@ -97,7 +97,8 @@
     "phone_missing": "Cette personne n'a pas de numéro : impossible de créer sa fiche d'accès.",
     "already_converted": "Cette demande a déjà donné lieu à une entreprise. Pour une fiche perdue, ouvrez l'entreprise et cliquez sur « Nouvelle fiche ».",
     "other_company": "Cette personne appartient aussi à une autre entreprise : impossible de créer sa fiche ici.",
-    "generic": "Une erreur est survenue. Réessayez."
+    "generic": "Une erreur est survenue. Réessayez.",
+    "reason_must_mention": "Cet ICE ou cet e-mail est déjà connu : écrivez-le dans le motif (« ICE » ou « e-mail ») avec la raison."
   },
   "onboarding": {
     "create": "Créer une entreprise",
@@ -122,7 +123,16 @@
     "sheetHelp": "Un mot de passe provisoire, valable 7 jours et une seule fois. L'ancienne fiche de cette personne ne fonctionnera plus.",
     "ownerWarn": "Propriétaire : rappelez-le d'abord sur son numéro connu (celui du bon de commande), jamais sur un numéro donné par un employé. Notez-le dans le motif.",
     "ownerCalled": "J'ai rappelé le propriétaire sur son numéro connu",
-    "sleeping": "Propriétaires pas encore activés"
+    "sleeping": "Propriétaires pas encore activés",
+    "createAccount": "Créer le compte",
+    "reviewHelp": "Tout vient de la demande : vérifiez, corrigez si besoin, puis « Créer le compte ». L'entreprise démarre avec 30 jours d'essai.",
+    "selfSetup": "Le demandeur installe Mosaid lui-même",
+    "selfSetupHelp": "Une seule personne : le propriétaire installe Mosaid et reçoit sa fiche d'accès tout de suite.",
+    "twoPeopleHelp": "Deux personnes : le propriétaire (son accès reste inactif jusqu'à ce que vous lui remettiez sa fiche, après l'avoir rappelé) et la personne qui installe (sa fiche s'affiche tout de suite).",
+    "isOwnerQuestion": "Le demandeur est-il le gérant ?",
+    "isOwnerHelp": "La demande ne le dit pas : choisissez avant de créer le compte.",
+    "isOwnerYes": "Oui : il est le propriétaire (son nom et son numéro viennent de la demande).",
+    "isOwnerNo": "Non : saisissez le propriétaire après l'avoir rappelé ; le demandeur devient la personne qui installe."
   },
   "sheet": {
     "title": "Fiche d'accès",
@@ -372,7 +382,33 @@
     "exportTitle": "Exporter les demandes de démo",
     "exportHelp": "Le fichier contient des données personnelles (loi 09-08) : gardez-le sur un poste de travail, supprimez-le après les appels, ne l'envoyez à personne. Le journal note le nombre de lignes exportées.",
     "since": "Depuis le (facultatif)",
-    "exportDone": "Fichier CSV téléchargé. Export noté au journal."
+    "exportDone": "Fichier CSV téléchargé. Export noté au journal.",
+    "phone": "Téléphone",
+    "complete": "Complet",
+    "incomplete": "Incomplet",
+    "fileState": "Dossier",
+    "file": "Voir",
+    "fileFor": "Voir le dossier de {{name}}",
+    "fileTitle": "Dossier de {{name}}",
+    "isOwner": "Gérant",
+    "lang": "Langue",
+    "lang_fr": "Français",
+    "lang_ar": "Arabe",
+    "city": "Ville",
+    "trade": "Métier",
+    "trade_negoce": "Négoce",
+    "trade_btp": "BTP",
+    "trade_atelier": "Atelier / fabrication",
+    "trade_services": "Services",
+    "trade_autre": "Autre",
+    "chargesVat": "Facture la TVA",
+    "start": "Démarrage",
+    "startZero": "De zéro",
+    "startImport": "Import depuis {{from}}",
+    "setup": "Installation",
+    "setupSelfYes": "Le demandeur lui-même",
+    "setupNotAsked": "Non précisé (le demandeur lui-même)",
+    "setupOther": "{{name}} ({{phone}})"
   },
   "ai": {
     "month": "Mois",
@@ -424,5 +460,15 @@
     "bankLabel": "Nom de la banque (facultatif)",
     "clear": "Retirer le RIB actuel",
     "saved": "Compte bancaire enregistré."
+  },
+  "review": {
+    "unavailable": "Vérifications des doublons indisponibles pour le moment. Le serveur refusera quand même un numéro déjà utilisé.",
+    "phoneTaken": "Bloqué : ce téléphone est déjà un identifiant ({{phone}}, entreprise « {{company}} »). Utilisez un autre numéro ou ouvrez cette entreprise.",
+    "setupPhoneTaken": "Bloqué : le téléphone de la personne qui installe est déjà un identifiant ({{phone}}, entreprise « {{company}} »).",
+    "iceConverted": "Attention : cet ICE a déjà donné une entreprise ({{companies}}).",
+    "emailOnAccount": "Attention : cet e-mail est déjà celui d’un compte Mosaid.",
+    "reasonMustSay": "Le motif doit le mentionner (écrivez « {{words}} » et la raison).",
+    "siblings": "Autres demandes avec le même e-mail, ICE ou téléphone :",
+    "sibling": "{{day}} — {{company}} — {{status}} (même {{same}})"
   }
 }

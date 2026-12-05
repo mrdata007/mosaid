@@ -6,6 +6,8 @@
 //   CLI's format, formulas neutralised) and journals the count only.
 // - Create the company of a request (slice A8, admin + PIN_PEPPER): the create form; the request becomes
 //   "converted" with its company in the same transaction; the set-up person's sheet is shown once.
+// - 1360: a "complet / incomplet" badge per request and "Dossier" (every field, read-only, every role); the
+//   convert dialog is the review screen, everything prefilled from the file ("Créer le compte").
 import { DEMO_STATUSES, type AdminDemoAnswer, type z } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +22,7 @@ import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
 import { CreateCompanyDialog, type DemoSource } from '../companies/CreateCompany';
+import { DemoCompleteBadge, DemoFileDialog } from './DemoFile';
 import { saveCsv } from './download';
 
 type Answer = z.output<typeof AdminDemoAnswer>;
@@ -58,6 +61,7 @@ export function DemoPage() {
   const [since, setSince] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const [converting, setConverting] = useState<DemoSource | null>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
   const statusId = useId();
   const sinceId = useId();
   const total = q.data?.total ?? 0;
@@ -162,6 +166,7 @@ export function DemoPage() {
                 <th>{t('demo.source')}</th>
                 <th>{t('demo.status')}</th>
                 <th>{t('demo.followUp')}</th>
+                <th>{t('demo.fileState')}</th>
                 {s.canWrite && <th aria-hidden="true" />}
               </tr>
             </thead>
@@ -189,6 +194,17 @@ export function DemoPage() {
                       </span>
                     )}
                   </td>
+                  <td className="mo-adm-inline">
+                    <DemoCompleteBadge row={r} />
+                    <button
+                      type="button"
+                      className="o-btn o-btn--secondary"
+                      aria-label={t('demo.fileFor', { name: `${r.firstName} ${r.lastName}` })}
+                      onClick={() => setViewing(r)}
+                    >
+                      {t('demo.file')}
+                    </button>
+                  </td>
                   {s.canWrite && (
                     <td>
                       <button
@@ -204,7 +220,7 @@ export function DemoPage() {
                           type="button"
                           className="o-btn o-btn--secondary"
                           aria-label={t('onboarding.convertFor', { name: `${r.firstName} ${r.lastName}` })}
-                          onClick={() => setConverting({ id: r.id, companyName: r.companyName })}
+                          onClick={() => setConverting(r)}
                         >
                           {t('onboarding.convert')}
                         </button>
@@ -235,6 +251,7 @@ export function DemoPage() {
           </div>
         </ReasonDialog>
       )}
+      {viewing && <DemoFileDialog row={viewing} onClose={() => setViewing(null)} />}
       {converting && <CreateCompanyDialog demo={converting} onClose={() => setConverting(null)} onCreated={q.reload} />}
       {exporting && (
         <ReasonDialog title={t('demo.exportTitle')} ready={since === '' || DAY_RE.test(since)} onClose={() => setExporting(false)} onConfirm={(reason) => void exportCsv(reason)}>

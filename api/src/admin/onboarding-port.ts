@@ -22,7 +22,8 @@ export interface CreateCompanyIn {
   reason: string;
   company: { name: string };
   owner: { name: string; phone: string };
-  admin: { name: string; phone: string };
+  /** 1360: null = one person, the owner sets Mosaid up himself (one seat, his sheet). */
+  admin: { name: string; phone: string } | null;
   /** 0759: outside VAT (cost basis 'ttc'); false = recovers VAT ('ht'). */
   outsideVat?: boolean;
   demoRequestId?: string;
@@ -31,6 +32,7 @@ export interface CreateCompanyIn {
 export interface CreateCompanyOut {
   companyId: string;
   ownerUserId: string;
+  /** = ownerUserId for a one-person company. */
   adminUserId: string;
   trialEndsOn: string | null;
   demoRequestId: string | null;

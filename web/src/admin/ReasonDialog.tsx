@@ -17,6 +17,8 @@ export function reasonOk(r: string): boolean {
 /**
  * children: the fields of the change itself (shown above the reason); ready = they hold a valid value.
  * The button stays off until both the fields and the reason are valid.
+ * 1360: initialReason prefills the reason (still editable); confirmLabel renames the button; reasonCheck adds a
+ * rule the reason must meet (e.g. "say ICE when the ICE is already known").
  */
 export function ReasonDialog({
   title,
@@ -24,24 +26,30 @@ export function ReasonDialog({
   ready = true,
   onConfirm,
   onClose,
+  initialReason = '',
+  confirmLabel,
+  reasonCheck,
 }: {
   title?: string;
   children?: ReactNode;
   ready?: boolean;
   onConfirm: (reason: string) => void;
   onClose: () => void;
+  initialReason?: string;
+  confirmLabel?: string;
+  reasonCheck?: (reason: string) => boolean;
 }) {
   const { t } = useTranslation('admin');
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason);
   const id = useId();
-  const ok = ready && reasonOk(reason);
+  const ok = ready && reasonOk(reason) && (reasonCheck ? reasonCheck(reason) : true);
   return (
     <Dialog
       title={title ?? t('reason.title')}
       onClose={onClose}
       centered
       buttons={[
-        { label: t('reason.confirm'), primary: true, disabled: !ok, onClick: () => ok && onConfirm(cleanReason(reason)) },
+        { label: confirmLabel ?? t('reason.confirm'), primary: true, disabled: !ok, onClick: () => ok && onConfirm(cleanReason(reason)) },
         { label: t('reason.cancel'), onClick: onClose },
       ]}
     >

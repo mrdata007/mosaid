@@ -151,6 +151,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         // 1351: one platform payment account (replaces the per-company 1350 RIB)
         'staff.payment_account(text)',
         'staff.set_payment_account_once(text,uuid,text,text,text,text)',
+        // 1360: the demo review screen (blocks and warnings)
+        'staff.demo_review(text,uuid)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -265,7 +267,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
-    expect(fns.length).toBe(31);
+    expect(fns.length).toBe(32); // 1360: + demo_review
     await createStaff('t3admin', 'admin');
   });
 

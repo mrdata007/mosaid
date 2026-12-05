@@ -304,3 +304,74 @@ describe('nightly purge command purge-demo-requests (0192)', () => {
     expect(await rows(newF.email!)).toBe(1);
   });
 });
+
+describe('demo request: the rest of the file (1360, every field optional)', () => {
+  const stored = (email: string) =>
+    t
+      .asAdmin((q) =>
+        q<Record<string, unknown>>(
+          `SELECT phone, city, trade, charges_vat, lang, start_mode, import_from, requester_is_owner, setup_self, setup_name, setup_phone
+             FROM public.demo_requests WHERE email = $1`,
+          [email],
+        ),
+      )
+      .then((r) => r[0]);
+
+  it('a local phone (also typed in Arabic-Indic digits) is stored as +212; the whole file is stored', async () => {
+    const f = form({
+      telephone: '٠٦ ١٢ ٣٤ ٥٦ ٧٨',
+      ville: ' Fès ',
+      metier: 'atelier',
+      tva: 'non',
+      langue: 'ar',
+      depart: 'import',
+      import_depuis: 'Sage',
+      gerant: 'oui',
+      installe_seul: 'non',
+      installateur_nom: 'Hind Aide',
+      installateur_tel: '0522 12 34 56',
+    });
+    const res = await post(f);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await stored(f.email!)).toEqual({
+      phone: '+212612345678', city: 'Fès', trade: 'atelier', charges_vat: false, lang: 'ar', start_mode: 'import', import_from: 'Sage',
+      requester_is_owner: true, setup_self: false, setup_name: 'Hind Aide', setup_phone: '+212522123456',
+    });
+  });
+
+  it('the short form (no new field) still works and leaves them null; JSON booleans are accepted', async () => {
+    const f = form();
+    expect((await post(f)).statusCode).toBe(200);
+    expect(await stored(f.email!)).toMatchObject({ phone: null, setup_self: null, requester_is_owner: null });
+    const j = form({ telephone: '+212 661-000-111' });
+    const res = await app.inject({
+      method: 'POST',
+      url: DEMO_ROUTE,
+      headers: { 'content-type': 'application/json', accept: 'application/json', origin: SITE },
+      payload: JSON.stringify({ ...j, tva: true, installe_seul: true }),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await stored(j.email!)).toMatchObject({ phone: '+212661000111', charges_vat: true, setup_self: true });
+  });
+
+  it('bad values -> 400 with the field names only, nothing stored', async () => {
+    const before = await total();
+    const cases: [Record<string, string>, string][] = [
+      [{ telephone: '12' }, 'telephone'],
+      [{ metier: 'pêche' }, 'metier'],
+      [{ langue: 'en' }, 'langue'],
+      [{ tva: 'peut-être' }, 'tva'],
+      [{ installe_seul: 'oui', installateur_nom: 'X' }, 'installe_seul'],
+      [{ installe_seul: 'non', installateur_nom: 'Y' }, 'installateur_tel'],
+      [{ telephone: '0612345678', installe_seul: 'non', installateur_nom: 'Z', installateur_tel: '06 12 34 56 78' }, 'installateur_tel'],
+      [{ depart: 'zero', import_depuis: 'Excel' }, 'import_depuis'],
+    ];
+    for (const [over, field] of cases) {
+      const res = await post(form(over));
+      expect(res.statusCode, JSON.stringify(over)).toBe(400);
+      expect((res.json() as { fields: string[] }).fields, JSON.stringify(over)).toContain(field);
+      expect(res.body).not.toContain(Object.values(over)[0]!);
+    }
+    expect(await total()).toBe(before);
+  });
+});

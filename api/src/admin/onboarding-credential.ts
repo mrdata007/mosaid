@@ -45,7 +45,8 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
           a.clientEventId,
           a.company.name,
           JSON.stringify({ name: a.owner.name, phone: a.owner.phone }),
-          JSON.stringify({ name: a.admin.name, phone: a.admin.phone }),
+          // 1360: SQL NULL = one person (the owner is the set-up person)
+          a.admin === null ? null : JSON.stringify({ name: a.admin.name, phone: a.admin.phone }),
           pw.hash,
           ADMIN_SHEET_DAYS,
           a.demoRequestId ?? null,
