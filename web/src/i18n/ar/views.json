@@ -29,7 +29,7 @@
   "actions": "إجراءات",
   "print": "طباعة",
   "search": {
-    "placeholder": "بحث...",
+    "placeholder": "بحث…",
     "toggle": "إظهار خيارات البحث",
     "for": "البحث في {{field}} عن: {{text}}",
     "remove": "حذف",

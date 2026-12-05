@@ -14,9 +14,16 @@ import { SearchPanel, type Favorite } from './SearchPanel';
 const isFavorites = (v: unknown): v is Favorite[] =>
   Array.isArray(v) && v.every((f) => typeof f === 'object' && f !== null && typeof (f as Favorite).name === 'string' && typeof (f as Favorite).state === 'object');
 
+/** Direction of a string from its first strong character (Arabic/Hebrew: rtl, Latin: ltr); undefined when there is none. */
+export const textDir = (s: string): 'ltr' | 'rtl' | undefined => {
+  if (/^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(s)) return 'rtl';
+  return /\p{L}/u.test(s) ? 'ltr' : undefined;
+};
+
 export function SearchBar({ def, prefsKey, state, onChange, title }: { def: SearchDef; prefsKey: string; state: ViewState; onChange: (s: SearchState) => void; title: string }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const placeholder = t('search.placeholder');
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
   const [favorites, setFavorites] = useState<Favorite[]>(() => readPref(`${prefsKey}.favorites`, [], isFavorites));
@@ -81,7 +88,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
                   {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
                 </span>
               )}
-              <span className="o-facet__values">{facetLabel(f)}</span>
+              <bdi className="o-facet__values">{facetLabel(f)}</bdi>
               <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: facetLabel(f) })} onClick={() => onChange(removeFacet(def, state, f))}>
                 <CloseIcon />
               </button>
@@ -90,8 +97,9 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
         </ul>
         <input
           className="o-searchview__input"
-          placeholder={t('search.placeholder')}
-          aria-label={t('search.placeholder')}
+          dir={text ? 'auto' : textDir(placeholder)}
+          placeholder={placeholder}
+          aria-label={placeholder}
           role="combobox"
           aria-expanded={suggestions.length > 0}
           aria-controls="o-search-suggestions"
