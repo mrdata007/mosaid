@@ -638,6 +638,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc.own_hints',
   'calc.price_base',
   'calc.attachments',
+  'calc.annex_map',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',

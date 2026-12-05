@@ -444,6 +444,7 @@ export const READ_OPS = new Set([
   'calc.own_hints',
   'calc.price_base',
   'calc.attachments',
+  'calc.annex_map',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',

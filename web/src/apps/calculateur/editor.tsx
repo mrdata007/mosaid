@@ -41,6 +41,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
 import { CALC_PATH } from './page';
+import { CalcPdfActions } from './pdf';
 import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -953,6 +954,7 @@ function QuoteStep({ e }: { e: CalcEstimate }) {
           <Link to={`${QUOTE_PATH}/${e.quoteId}`} className="o-btn">{t('editor.openQuote', { number: e.quoteNumber ?? t('editor.draftQuote') })}</Link>
         </p>
       )}
+      <CalcPdfActions estimateId={e.id} hasQuote={e.quoteId !== null} canPrice={e.canPrice} />
       {canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
         <>
           {!e.quoteId && e.openQuoteIds.length > 0 && (

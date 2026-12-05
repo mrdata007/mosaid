@@ -1295,6 +1295,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc.price_base_use_rate': async () => ({ key: 'acier_profile_ipe' }),
   'calc.price_base_use_line': async () => ({ id: await calcEstimate(), revision: 1, lineId: randomUUID(), key: 'acier_profile_ipe' }),
   'calc.attachments': async () => ({ id: await calcEstimate() }),
+  'calc.annex_map': async () => ({ id: await calcEstimate() }),
   'calc.attach': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
   'calc.detach_file': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
   'calc_templates.list': async () => ({}),

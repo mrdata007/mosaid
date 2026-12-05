@@ -165,6 +165,8 @@ export * from './ops/ai-drafts.js';
 // Calculateur de devis (1400-1414)
 import { CALC_OPS } from './ops/calc.js';
 export * from './ops/calc.js';
+import { CALC_ANNEX_OPS } from './ops/calc-annex.js';
+export * from './ops/calc-annex.js';
 export * from './calc/decimal.js';
 export * from './calc/formula.js';
 export * from './calc/engine.js';
@@ -219,6 +221,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...AI_DRAFTS_OPS,
   // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
   ...CALC_OPS,
+  // Calculateur de devis phase 2b (1417): calc.annex_map
+  ...CALC_ANNEX_OPS,
 ];
 
 export * from './procurement.js';
