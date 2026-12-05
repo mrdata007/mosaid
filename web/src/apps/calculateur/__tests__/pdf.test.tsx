@@ -52,7 +52,7 @@ describe('CalcPdfActions', () => {
     expect(screen.getByRole('button', { name: 'Fiche interne (PDF)' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Annexe du devis (PDF)' }));
     await waitFor(() => expect(saved).toEqual(['Annexe au devis DV-2026-0001.pdf']));
-    expect(post).toHaveBeenCalledWith(`/v1/calc/${ID}/annex`, { lang: 'fr' });
+    expect(post).toHaveBeenCalledWith(`/v1/calc/${ID}/annex`, {}); // no language: the quote's document language
     expect(await screen.findByText('Annexe jointe au devis (voir ses documents).')).toBeInTheDocument();
   });
 
@@ -66,5 +66,14 @@ describe('CalcPdfActions', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith(`/v1/calc/${ID}/sheet`, { lang: 'ar' }));
     expect(await screen.findByText('ليس لديك صلاحية طباعة هذه الوثيقة.')).toBeInTheDocument();
     expect(saved).toEqual([]);
+  });
+  it('two small links give the annex in FR or AR on demand (the language is sent; the main button sends none)', async () => {
+    perms = new Set(['sales.view']);
+    post.mockResolvedValue({ status: 200, body: { fileName: 'Annexe au devis.pdf', pdfBase64: 'JVBERi0xLjM=', bytes: 8, documentId: null, filed: false } });
+    render(<CalcPdfActions estimateId={ID} hasQuote canPrice={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Annexe en arabe (PDF)' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/v1/calc/${ID}/annex`, { lang: 'ar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annexe en français (PDF)' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/v1/calc/${ID}/annex`, { lang: 'fr' }));
   });
 });

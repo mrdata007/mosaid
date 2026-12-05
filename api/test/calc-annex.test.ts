@@ -52,7 +52,8 @@ const seller = () => tok(A, 'ventes');
 const asOwner = (sql: string, params: unknown[] = []) =>
   t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId }, (q) => q<Record<string, unknown>>(sql, params));
 const post = (url: string, token: string, payload: object = {}) => app.inject({ method: 'POST', url, headers: bearer(token), payload });
-const annexOf = (token: string, id: string, lang: 'fr' | 'ar' = 'fr') => post(`/v1/calc/${id}/annex`, token, { lang });
+/** No lang = the quote's document language (the one filed with the quote). */
+const annexOf = (token: string, id: string, lang?: 'fr' | 'ar') => post(`/v1/calc/${id}/annex`, token, lang ? { lang } : {});
 const sheetOf = (token: string, id: string, lang: 'fr' | 'ar' = 'fr') => post(`/v1/calc/${id}/sheet`, token, { lang });
 const pdfOf = (res: { json: () => unknown }) => Buffer.from((res.json() as { pdfBase64: string }).pdfBase64, 'base64');
 /** Arabic runs come out of the text layer word by word in drawing order: every word of the phrase is on the page. */
@@ -339,18 +340,18 @@ describe('the annex PDF (AR, right to left)', () => {
 });
 
 describe('filed with the quote (Drive document, existing record-document link)', () => {
-  it('making the quote files the annex (FR + AR) as documents of the quote, in the Ventes folder, readable and customer-safe', async () => {
+  it('making the quote files ONE annex as a document of the quote, in the Ventes folder, readable and customer-safe', async () => {
     const b = await annexEstimate();
     const docs = await c.data<{ count: number; rows: { id: string; name: string; fileId: string; docType: string | null; folderName: string | null; linkedType: string; linkedId: string; currentVersion: number; mime: string }[] }>(
       'drive.record_documents', owner(), { recordType: 'quote', recordId: b.quoteId });
-    expect(docs.rows.map((d) => d.docType).sort()).toEqual(['calc_annex', 'calc_annex_ar']);
+    expect(docs.rows.map((d) => d.docType)).toEqual(['calc_annex']);
     for (const d of docs.rows) {
       expect(d).toMatchObject({ linkedType: 'quote', linkedId: b.quoteId, mime: 'application/pdf', currentVersion: 1 });
-      expect(d.name).toMatch(/^(Annexe au devis|ملحق عرض الأثمان)\.pdf$/); // a draft quote has no number yet
+      expect(d.name).toBe('Annexe au devis.pdf'); // a draft quote has no number yet; the customer's language is FR
       const f = await download(owner(), d.fileId);
       expect(f.statusCode).toBe(200);
       const text = pdfTextLayer(f.rawPayload);
-      expect(hasWords(text, d.docType === 'calc_annex' ? 'Annexe au devis' : 'ملحق عرض الأثمان')).toBe(true);
+      expect(text).toContain('Annexe au devis');
       for (const w of FORBIDDEN_WORDS) expect([d.docType, w, text.includes(w)]).toEqual([d.docType, w, false]);
     }
     // a seller (sales.view, no calc code) can read the quote's documents and the annex route too
@@ -391,6 +392,35 @@ describe('filed with the quote (Drive document, existing record-document link)',
     expect(text).toContain(`Annexe au devis ${q.displayNumber}`);
     expect(text).not.toContain('BROUILLON');
     expect(text).toContain(`${money(q.htCentimes)} DH`);
+  });
+
+  it('the annex is filed in the quote\'s document language (the customer\'s: AR here); the other language is answered on demand and never stored', async () => {
+    await t.asAdmin((q) => q(`UPDATE customers SET preferred_language = 'ar' WHERE company_id = $1 AND id = $2`, [A.companyId, customer]));
+    try {
+      const b = await annexEstimate();
+      expect((await c.data<{ lang: string }>('calc.annex_map', owner(), { id: b.id })).lang).toBe('ar');
+      const list = async () =>
+        (await c.data<{ rows: { id: string; name: string; fileId: string; docType: string; currentVersion: number }[] }>('drive.record_documents', owner(), { recordType: 'quote', recordId: b.quoteId })).rows;
+      const rows = await list();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ docType: 'calc_annex', currentVersion: 1, name: 'ملحق عرض الأثمان.pdf' });
+      expect(hasWords(pdfTextLayer((await download(owner(), rows[0]!.fileId)).rawPayload), 'ملحق عرض الأثمان')).toBe(true);
+      const files = async () => Number((await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM files WHERE company_id = $1', [A.companyId])))[0]!.n);
+      const n0 = await files();
+      // no lang: the document language, same bytes, nothing new
+      const same = (await annexOf(owner(), b.id)).json() as { documentId: string; filed: boolean; fileName: string };
+      expect(same).toMatchObject({ documentId: rows[0]!.id, filed: true, fileName: 'ملحق عرض الأثمان.pdf' });
+      // the other language on demand: the PDF is answered, nothing is filed, no second document, no new version
+      const fr = await annexOf(owner(), b.id, 'fr');
+      expect(fr.json()).toMatchObject({ documentId: null, filed: false, fileName: 'Annexe au devis.pdf' });
+      expect(pdfTextLayer(pdfOf(fr))).toContain('Annexe au devis');
+      const after = await list();
+      expect(after).toHaveLength(1);
+      expect(after[0]).toMatchObject({ id: rows[0]!.id, currentVersion: 1 });
+      expect(await files()).toBe(n0);
+    } finally {
+      await t.asAdmin((q) => q(`UPDATE customers SET preferred_language = 'fr' WHERE company_id = $1 AND id = $2`, [A.companyId, customer]));
+    }
   });
 
   it('a user without Drive rights still gets the PDF (filed: false) and the quote is made all the same', async () => {
@@ -452,7 +482,7 @@ describe('the internal sheet PDF', () => {
     const b = await annexEstimate();
     await sheetOf(owner(), b.id);
     const docs = await c.data<{ rows: { fileId: string }[] }>('drive.record_documents', owner(), { recordType: 'quote', recordId: b.quoteId });
-    expect(docs.rows).toHaveLength(2);
+    expect(docs.rows).toHaveLength(1);
     for (const d of docs.rows) {
       const text = pdfTextLayer((await download(owner(), d.fileId)).rawPayload);
       expect(text).not.toContain('FICHE INTERNE');
@@ -465,7 +495,8 @@ describe('calc.annex_map and the routes: rights and walls', () => {
   it('answers a closed list of keys, no money; not_found without a quote or for another company; an AI channel is refused', async () => {
     const b = await annexEstimate();
     const m = await c.data<{ quoteId: string; customerMode: string; rows: Record<string, unknown>[] }>('calc.annex_map', owner(), { id: b.id });
-    expect(Object.keys(m).sort()).toEqual(['customerMode', 'quoteId', 'rows']);
+    expect(Object.keys(m).sort()).toEqual(['customerMode', 'lang', 'quoteId', 'rows']);
+    expect(m).toMatchObject({ lang: 'fr' });
     expect(m.rows).toHaveLength(6);
     for (const r of m.rows) expect(Object.keys(r).sort()).toEqual(['groupId', 'groupTitle', 'position', 'priceNo', 'quoteLineId', 'sectionId', 'sectionTitle', 'unit']);
     const json = JSON.stringify(m);

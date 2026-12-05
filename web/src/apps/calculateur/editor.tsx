@@ -594,7 +594,7 @@ function ItemPicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
               <button type="button" className="o-calc-option" disabled={s.busy} onClick={async () => { if (await s.line(l, { itemId: it.id, label: it.name, unit: it.unitCode })) onDone(); }}>
                 <span>{it.name}</span>
                 <bdi dir="ltr" className="o-calc-help">{it.code}</bdi>
-                <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: it.unitCode })}</span>
+                {it.qtyOnHand !== null && <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: it.unitCode })}</span>}
                 {it.noValue && <span className="o-calc-missing">{t('editor.noValue')}</span>}
                 {it.costPer100Centimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.itemCost', { cost: money(Math.round(it.costPer100Centimes / 100)), unit: it.unitCode })}</bdi>}
               </button>
@@ -688,7 +688,7 @@ function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
       {q.isError && <ErrorState error={q.error} message={t('errors.load')} />}
       {(q.data ?? []).map((r) => (
         <BaseHint key={r.key} row={r}
-          onUse={norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
+          onUse={r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
       ))}
       {(q.data ?? []).some((r) => norm(r.unit) !== norm(l.unit)) && <p className="o-calc-help">{t('base.unitHelp', { unit: l.unit ?? '' })}</p>}
     </div>
@@ -706,6 +706,7 @@ export function BaseHint({ row, onUse, useLabel }: { row: CalcPriceBaseRowT; onU
       {row.label}{SP}
       <bdi dir="ltr">{range}</bdi>{SP}
       {t('base.per', { unit: row.unit, date: row.date })}
+      {row.tax === 'ttc' && <>{SP}{t('base.ttc')}</>}
       {row.source && <>{SP}{t('base.source', { source: row.source })}</>}
       {onUse && (
         <>

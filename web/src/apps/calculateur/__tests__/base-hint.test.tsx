@@ -20,6 +20,7 @@ const row = (o: Partial<Row> = {}): Row => ({
   level: 'reference',
   date: '2026-10-31',
   nOwners: null,
+  tax: 'ht',
   source: null,
   rateKey: null,
   rateCentimes: null,
@@ -46,6 +47,9 @@ describe('BaseHint', () => {
     cleanup();
     const b = render(<BaseHint row={row({ level: 'clients', nOwners: 7, minCentimes: null, maxCentimes: null })} />);
     expect(b.container.textContent).toContain('Données clients (7 entreprises)');
+    cleanup();
+    const c = render(<BaseHint row={row({ tax: 'ttc', source: 'Le360' })} />);
+    expect(c.container.textContent).toContain('TTC');
   });
 
   it('estimation label and one tap to use', async () => {

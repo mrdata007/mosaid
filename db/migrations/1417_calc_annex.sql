@@ -20,6 +20,7 @@ DECLARE
   v_link uuid;
   v_quote uuid;
   v_mode text;
+  v_lang text;
 BEGIN
   PERFORM app._calc_wall();
   PERFORM app.require_permission('sales.view');
@@ -33,8 +34,13 @@ BEGIN
     -- no quote yet (or detached): there is nothing to annex
     RAISE EXCEPTION 'not_found';
   END IF;
+  -- the document language of the quote: its customer's preferred language (0201: fr / ar, default fr)
+  SELECT cu.preferred_language INTO v_lang
+    FROM public.quotes q JOIN public.customers cu ON cu.company_id = q.company_id AND cu.id = q.customer_id
+   WHERE q.company_id = c AND q.id = v_quote;
   RETURN jsonb_build_object(
     'quoteId', v_quote,
+    'lang', coalesce(v_lang, 'fr'),
     'customerMode', v_mode,
     'rows', coalesce((
       SELECT jsonb_agg(jsonb_build_object(

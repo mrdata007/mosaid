@@ -485,7 +485,8 @@ export const CalcItemOption = z.strictObject({
   code: z.string(),
   name: z.string(),
   unitCode: z.string(),
-  qtyOnHand: Decimal,
+  /** null without stock.view_movements. */
+  qtyOnHand: Decimal.nullable(),
   /** No usable cost (0 DH or unknown): « sans valeur ». Shown to everyone as a mark, without figures. */
   noValue: z.boolean(),
   /** Per base unit, centimes per 100 units (cost basis 100); null without calc.price + purchase_prices.view. */
@@ -695,6 +696,8 @@ export const CalcPriceBaseRow = z.strictObject({
   level: z.enum(['clients', 'reference', 'estimation']),
   date: z.string(),
   nOwners: z.number().int().nullable(),
+  /** HT, TTC (shown, never used as a cost or a rate) or none (wages). */
+  tax: z.enum(['ht', 'ttc', 'none']),
   /** Official / CONVXA / press rows only (« BO n° 7469 », « ADM »...); null otherwise. */
   source: z.string().nullable(),
   /** The template rate it may fill by one tap, and the median at that rate's unit. */

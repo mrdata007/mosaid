@@ -1,5 +1,6 @@
 // Calculateur — the two PDFs of a calculation (phase 2b), as buttons:
-//   « Annexe du devis (PDF) »   the customer-safe annex of the quote (POST /v1/calc/:id/annex): the quote's own lines under
+//   « Annexe du devis (PDF) »   (in the quote's document language; two small links give FR or AR on demand, not stored)
+//                               the customer-safe annex of the quote (POST /v1/calc/:id/annex): the quote's own lines under
 //                               their groups and sections. Needs sales.view. The server also files it with the quote
 //                               (it shows under the quote's Documents), so the person can send it with the quote.
 //   « Fiche interne (PDF) »     the owner's calculation sheet (POST /v1/calc/:id/sheet): costs, margins, indicators.
@@ -32,7 +33,18 @@ export function saveCalcPdf(answer: { fileName: string; pdfBase64: string }): vo
 }
 
 /** One button: asks the server for the PDF in the screen's language and saves it. */
-export function CalcPdfButton({ estimateId, kind, className = 'o-btn' }: { estimateId: string; kind: Kind; className?: string }) {
+export function CalcPdfButton({
+  estimateId,
+  kind,
+  annexLang,
+  className = 'o-btn',
+}: {
+  estimateId: string;
+  kind: Kind;
+  /** Annex only: a language asked for. Absent = the quote's document language (the one filed with the quote). */
+  annexLang?: 'fr' | 'ar';
+  className?: string;
+}) {
   const { t, i18n } = useTranslation('calc');
   const session = useSession();
   const [busy, setBusy] = useState(false);
@@ -50,7 +62,7 @@ export function CalcPdfButton({ estimateId, kind, className = 'o-btn' }: { estim
           try {
             const answer =
               kind === 'annex'
-                ? await request(() => session.transport.post(`/v1/calc/${estimateId}/annex`, { lang }), CalcAnnexAnswer, false)
+                ? await request(() => session.transport.post(`/v1/calc/${estimateId}/annex`, annexLang ? { lang: annexLang } : {}), CalcAnnexAnswer, false)
                 : await request(() => session.transport.post(`/v1/calc/${estimateId}/sheet`, { lang }), CalcPdfAnswer, false);
             saveCalcPdf(answer);
             if (kind === 'annex' && 'filed' in answer && answer.filed) setNote(t('pdf.filed'));
@@ -61,7 +73,7 @@ export function CalcPdfButton({ estimateId, kind, className = 'o-btn' }: { estim
           }
         }}
       >
-        {t(kind === 'annex' ? 'pdf.annex' : 'pdf.sheet')}
+        {t(kind === 'sheet' ? 'pdf.sheet' : annexLang === 'fr' ? 'pdf.annexFr' : annexLang === 'ar' ? 'pdf.annexAr' : 'pdf.annex')}
       </button>
       {note && (
         <span role="status" className="o-calc-note">
@@ -83,6 +95,8 @@ export function CalcPdfActions({ estimateId, hasQuote, canPrice }: { estimateId:
   return (
     <p className="o-calc-pdf">
       {annex && <CalcPdfButton estimateId={estimateId} kind="annex" />}
+      {annex && <CalcPdfButton estimateId={estimateId} kind="annex" annexLang="fr" className="o-btn o-btn--link" />}
+      {annex && <CalcPdfButton estimateId={estimateId} kind="annex" annexLang="ar" className="o-btn o-btn--link" />}
       {canPrice && <CalcPdfButton estimateId={estimateId} kind="sheet" />}
     </p>
   );

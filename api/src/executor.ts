@@ -98,6 +98,7 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'enrolments.create',
   'connectors.approve',
   'company.set_ai_connectors',
+  'company.set_ai_drafts',
   'people.issue_credentials',
   'people.create',
   'people.create_shop',

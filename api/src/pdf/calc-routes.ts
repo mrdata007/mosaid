@@ -4,7 +4,9 @@
 //        -> { fileName, pdfBase64, bytes, documentId, filed }
 //        The customer-safe annex (calc-annex.ts), drawn from the quote as it stands and filed WITH the quote: a Drive
 //        document linked to the quote (the existing record-document link: it shows under the quote's Documents), docType
-//        calc_annex (fr) / calc_annex_ar, in the company's Ventes folder. Asking again files nothing new when the bytes
+//        calc_annex, in the company's Ventes folder. ONE annex per quote, in the quote's document language (its customer's
+//        preferred language, FR by default). lang absent = that language; the other language is answered on request and
+//        NEVER stored (filed = false). Asking again files nothing new when the bytes
 //        are the same, a new version of the same document when they changed (the quote was sent: number, no draft mark).
 //        It is filed when the quote is made or updated (calc.to_quote / calc.update_quote: fileCalcAnnexes, called by the
 //        op route right after the write, best effort: a company without Drive rights still gets the quote) and refreshed
@@ -17,7 +19,7 @@
 //
 // Both read AS THE CALLER through registry ops (company, rights, AI-channel wall), like the other PDF routes.
 import { createHash, randomUUID } from 'node:crypto';
-import { CALC_ANNEX_DOC_TYPE, CalcPdfBody, CalcPdfParams, type CalcEstimate } from '@erp/contract';
+import { CALC_ANNEX_DOC_TYPE, CalcAnnexBody, CalcPdfBody, CalcPdfParams, type CalcEstimate } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
@@ -47,8 +49,8 @@ const entry = (name: string) => {
   return e;
 };
 
-/** The Drive document type of the filed annex, by language. */
-export const annexDocType = (lang: AnnexLang): string => (lang === 'ar' ? `${CALC_ANNEX_DOC_TYPE}_ar` : CALC_ANNEX_DOC_TYPE);
+/** The Drive document type of the filed annex: ONE per quote, in the quote's document language. */
+export const annexDocType = CALC_ANNEX_DOC_TYPE;
 
 interface QuoteAnswer extends AnnexQuote {
   customerId: string;
@@ -60,15 +62,19 @@ interface LegalAnswer {
   buyer: Record<string, unknown> | null;
 }
 
-/** Read the annex's inputs as the caller and draw it. Throws the ops' own errors (not_found without a live quote, forbidden_role). */
-export async function buildAnnex(exec: Exec, token: string, estimateId: string, lang: AnnexLang) {
-  const map = (await runOp(exec, entry('calc.annex_map'), token, { id: estimateId })) as { quoteId: string; rows: AnnexMapRow[] };
+/**
+ * Read the annex's inputs as the caller and draw it. lang null = the quote's document language (its customer's preferred
+ * language, FR by default). Throws the ops' own errors (not_found without a live quote, forbidden_role).
+ */
+export async function buildAnnex(exec: Exec, token: string, estimateId: string, wanted: AnnexLang | null) {
+  const map = (await runOp(exec, entry('calc.annex_map'), token, { id: estimateId })) as { quoteId: string; lang: AnnexLang; rows: AnnexMapRow[] };
+  const lang = wanted ?? map.lang;
   const quote = (await runOp(exec, entry('quotes.get'), token, { quoteId: map.quoteId })) as QuoteAnswer | null;
   if (!quote) return null;
   const legal = (await runOp(exec, entry('documents.legal'), token, { customerId: quote.customerId, invoiceId: null })) as LegalAnswer;
   const doc = annexDoc(quote, map.rows, { company: partyOf(legal.seller, legal.companyName), buyer: partyOf(legal.buyer, quote.customerName) }, lang);
   const bytes = await renderAnnex(doc);
-  return { quoteId: map.quoteId, doc, bytes, fileName: annexFileName(doc) };
+  return { quoteId: map.quoteId, docLang: map.lang, lang, doc, bytes, fileName: annexFileName(doc) };
 }
 
 interface DocRow {
@@ -86,13 +92,12 @@ export async function fileAnnexWithQuote(
   deps: Pick<CalcPdfDeps, 'pool' | 'sessions' | 'now' | 'files' | 'masterKey'>,
   token: string,
   quoteId: string,
-  lang: AnnexLang,
   name: string,
   bytes: Buffer,
 ): Promise<string | null> {
   if (!deps.masterKey) return null;
   const exec: Exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
-  const docType = annexDocType(lang);
+  const docType = annexDocType;
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   let existing: DocRow | undefined;
   try {
@@ -178,18 +183,17 @@ async function uploadDriveFile(
 }
 
 /**
- * Called by the op route right after calc.to_quote / calc.update_quote committed: files the annex (FR and AR) with the
- * quote. Best effort by design: the quote is already made, an annex that cannot be filed is filed on the next download.
+ * Called by the op route right after calc.to_quote / calc.update_quote committed: files the ONE annex of the quote, in
+ * the quote's document language. Best effort by design: the quote is already made, an annex that cannot be filed is
+ * filed on the next download.
  */
 export async function fileCalcAnnexes(deps: CalcPdfDeps, token: string, estimateId: string, log?: { warn: (o: object, m: string) => void }): Promise<void> {
   const exec: Exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
-  for (const lang of ['fr', 'ar'] as const) {
-    try {
-      const built = await buildAnnex(exec, token, estimateId, lang);
-      if (built) await fileAnnexWithQuote(deps, token, built.quoteId, lang, built.fileName, built.bytes);
-    } catch (e) {
-      log?.warn({ lang, err: e instanceof Error ? e.message : 'unknown' }, 'calc_annex_not_filed');
-    }
+  try {
+    const built = await buildAnnex(exec, token, estimateId, null);
+    if (built) await fileAnnexWithQuote(deps, token, built.quoteId, built.fileName, built.bytes);
+  } catch (e) {
+    log?.warn({ err: e instanceof Error ? e.message : 'unknown' }, 'calc_annex_not_filed');
   }
 }
 
@@ -202,11 +206,12 @@ export function registerCalcPdfRoutes(app: FastifyInstance, deps: CalcPdfDeps): 
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const p = CalcPdfParams.safeParse(req.params);
-    const b = CalcPdfBody.safeParse(req.body ?? {});
+    const b = CalcAnnexBody.safeParse(req.body ?? {});
     if (!p.success || !b.success) return reply.code(400).send({ code: 'invalid_input' });
-    const built = await buildAnnex(exec, token, p.data.id, b.data.lang);
+    const built = await buildAnnex(exec, token, p.data.id, b.data.lang ?? null);
     if (!built) return reply.code(404).send({ code: 'not_found' });
-    const documentId = await fileAnnexWithQuote(deps, token, built.quoteId, b.data.lang, built.fileName, built.bytes);
+    // Only the quote's document language is filed (and refreshed); the other language is answered on demand, not stored.
+    const documentId = built.lang === built.docLang ? await fileAnnexWithQuote(deps, token, built.quoteId, built.fileName, built.bytes) : null;
     void reply.header('Cache-Control', 'no-store');
     return { fileName: built.fileName, pdfBase64: built.bytes.toString('base64'), bytes: built.bytes.length, documentId, filed: documentId !== null };
   });

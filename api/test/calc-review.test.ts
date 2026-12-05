@@ -121,6 +121,20 @@ describe('B3 stock value', () => {
   it('calc.price requires stock_value.view', () => {
     expect(PERMISSIONS.find((p) => p.code === 'calc.price')!.requires).toContain('stock_value.view');
   });
+
+  it('re-check R1: a calc.use-only role (no stock.view_movements) gets the item picker, on-hand null', async () => {
+    await t.asAdmin(async (q) => {
+      await q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2`, [A.companyId, A.roleIds.checker]);
+      await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.use')`, [A.companyId, A.roleIds.checker]);
+    });
+    const r = await c.op('calc.items', tok('checker'), { search: '' });
+    expect(r.status).toBe(200);
+    const items = r.body.data as { id: string; qtyOnHand: string | null; costPer100Centimes: number | null }[];
+    expect(items.find((i) => i.id === cat.screw)).toMatchObject({ qtyOnHand: null, costPer100Centimes: null });
+    // with stock.view_movements the owner sees the quantity
+    const own = await c.data<{ id: string; qtyOnHand: string | null }[]>('calc.items', owner(), { search: '' });
+    expect(own.find((i) => i.id === cat.screw)!.qtyOnHand).toBe('100');
+  });
 });
 
 describe('B4 abandon and Ventes', () => {
@@ -157,7 +171,7 @@ describe('« Base de prix Mosaid » (seed rows)', () => {
     // provenance is kept internally
     const prov = await t.asAdmin((q) => q<{ p: { source_url: string; licence: string } }>("SELECT provenance AS p FROM calc_price_base_rows WHERE key = 'cit_al_001'"));
     expect(prov[0]!.p).toMatchObject({ licence: 'CC BY 4.0', source_url: 'https://citurbarea.com/materiaux/moteur-de-rideau-volet' });
-    type Row = { key: string; level: string; source: string | null; label: string; unit: string; medianCentimes: number; rateCentimes: number | null };
+    type Row = { key: string; level: string; tax: string; source: string | null; label: string; unit: string; medianCentimes: number; rateCentimes: number | null };
     const shown = await c.data<Row[]>('calc.price_base', owner(), { search: 'moteur de rideau' });
     expect(shown.find((r) => r.key === 'cit_al_001')).toBeUndefined(); // an estimation, hidden by default
     const withEst = await c.data<Row[]>('calc.price_base', owner(), { search: 'moteur de rideau', includeEstimates: true });
@@ -167,7 +181,11 @@ describe('« Base de prix Mosaid » (seed rows)', () => {
     expect(JSON.stringify(all)).not.toMatch(/citurbarea|CC BY/i);
     expect(all.length).toBe(60); // at most 60 rows per answer
     const smig = await c.data<Row[]>('calc.price_base', owner(), { search: 'smig' });
-    expect(smig.find((r) => r.key === 'smig_horaire')).toMatchObject({ source: 'BO n° 7469', rateCentimes: null });
+    expect(smig.find((r) => r.key === 'smig_horaire')).toMatchObject({ source: 'BO n° 7469', rateCentimes: null, tax: 'none' });
+    // pump price and toll are TTC (shown so, never used as a cost); the rest is HT
+    const ttc = await t.asAdmin((q) => q<{ key: string }>("SELECT key FROM calc_price_base_rows WHERE tax = 'ttc' ORDER BY key"));
+    expect(ttc.map((r) => r.key)).toEqual(['gasoil_pompe', 'peage_casa_rabat']);
+    expect((await c.data<Row[]>('calc.price_base', owner(), { search: 'gasoil' })).find((r) => r.key === 'gasoil_pompe')).toMatchObject({ tax: 'ttc', unit: 'L' });
     expect(JSON.stringify(await c.data<Row[]>('calc.price_base', owner(), { search: 'brique', includeEstimates: true }))).not.toMatch(/citurbarea|CC BY/i);
     expect((await c.op('calc.price_base', tok('achats'), {})).body.code).toBe('forbidden_role');
     // one tap: acier HA 7,98 DH/kg -> 7 980,00 DH/t on the rate acier_ha_t
@@ -183,6 +201,9 @@ describe('« Base de prix Mosaid » (seed rows)', () => {
     e = await c.get(owner(), e.id);
     expect(e.lines[0]).toMatchObject({ unitCostCentimes: 188, costSource: 'market', costSourceRef: 'base:brique_8t', costCentimes: 18800 });
     expect((await c.op('calc.price_base_use_line', owner(), { id: e.id, revision: e.revision, lineId: e.lines[1]!.id, key: 'brique_8t' })).body.code).toBe('invalid_event');
+    await c.save(owner(), e, { lines: { upsert: [{ ...lineToPatch(e.lines[1]!), unit: 'L', qtyTyped: '10' }], remove: [] } });
+    e = await c.get(owner(), e.id);
+    expect((await c.op('calc.price_base_use_line', owner(), { id: e.id, revision: e.revision, lineId: e.lines[1]!.id, key: 'gasoil_pompe' })).body.code).toBe('invalid_event');
     // the switch: every CITURBAREA row disappears at once (no migration)
     await t.asAdmin((q) => q("UPDATE calc_price_base_switches SET enabled = false WHERE provider = 'citurbarea'"));
     try {
@@ -205,6 +226,21 @@ describe('M1 / M2 / M4 / M5 / M12', () => {
     const p = await c.data<{ htCentimes: number; lines: { listUnitPriceCentimes: number; htCentimes: number }[] }>('calc.quote_preview', owner(), { id: e.id });
     expect(p.lines.map((l) => [l.listUnitPriceCentimes, l.htCentimes])).toEqual([[129630, 116667], [25926, 23333]]);
     expect(p.htCentimes).toBe(140000);
+  });
+
+  it('re-check: rounding to 100 DH never brings a small job to 0 (rounding skipped below half a step)', async () => {
+    const id = await c.create(owner(), { templateKey: 'libre', title: 'Petit', customerId: customer });
+    let e = await c.get(owner(), id);
+    // costs 30,00 + 0 -> price 30,00 at 0 %; rounded to 100 DH would be 0
+    await c.costs(owner(), e, [{ lineId: e.lines[0]!.id, unitCostCentimes: 3000 }, { lineId: e.lines[1]!.id, unitCostCentimes: 0 }]);
+    e = await c.get(owner(), id);
+    await c.price(owner(), e, { rateBp: 0, priceRounding: 10000 });
+    const p = await c.data<{ htCentimes: number }>('calc.quote_preview', owner(), { id });
+    expect(p.htCentimes).toBe(3000);
+    // from half a step the rounding applies as before: 60,00 -> 100,00
+    e = await c.get(owner(), id);
+    await c.costs(owner(), e, [{ lineId: e.lines[0]!.id, unitCostCentimes: 6000 }]);
+    expect((await c.data<{ htCentimes: number }>('calc.quote_preview', owner(), { id })).htCentimes).toBe(10000);
   });
 
   it('M2: a 100 % remise is refused', async () => {
