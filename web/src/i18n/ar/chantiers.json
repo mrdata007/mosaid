@@ -145,13 +145,13 @@
     "total": "التكلفة الإجمالية ديال الورش"
   },
   "defaultLots": {
-    "terrassement": "الحفر وأشغال التراب",
+    "terrassement": "الحفر والردم",
     "grosOeuvre": "الأشغال الكبرى",
     "etancheite": "العزل المائي",
     "menuiserie": "النجارة",
     "electricite": "الكهرباء",
-    "plomberie": "السباكة",
-    "revetements": "الكسوة والتبليط",
+    "plomberie": "الترصيص",
+    "revetements": "التكسية",
     "peinture": "الصباغة",
     "vrd": "الطرق والشبكات المختلفة"
   },

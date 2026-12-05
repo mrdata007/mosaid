@@ -28,13 +28,13 @@ const VIEWS: ViewRenderers = {
 };
 
 const AR_LOTS: Record<string, string> = {
-  Terrassement: 'الحفر وأشغال التراب',
+  Terrassement: 'الحفر والردم',
   'Gros œuvre': 'الأشغال الكبرى',
   Étanchéité: 'العزل المائي',
   Menuiserie: 'النجارة',
   Électricité: 'الكهرباء',
-  Plomberie: 'السباكة',
-  Revêtements: 'الكسوة والتبليط',
+  Plomberie: 'الترصيص',
+  Revêtements: 'التكسية',
   Peinture: 'الصباغة',
   VRD: 'الطرق والشبكات المختلفة',
 };
