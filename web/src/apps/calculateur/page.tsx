@@ -14,6 +14,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CalcEditor } from './editor';
 import { money, Refusal, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
+import './chips.css';
 
 /** What Ventes « Calculer avec le Calculateur de devis » hands over (navigation state). */
 export interface CalcNewState {
@@ -122,12 +123,12 @@ function Home() {
                     <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
                     {r.version > 1 && <span className="o-calc-card__version">{t('home.version', { n: r.version })}</span>}
                   </span>
-                  {r.priceCentimes !== null && (
+                  <span className="o-calc-card__side">
                     <bdi className="o-calc-card__price" dir="ltr">
                       {money(r.priceCentimes)}
                     </bdi>
-                  )}
-                  <StatusChip status={r.status} />
+                    <StatusChip status={r.status} />
+                  </span>
                 </button>
               </li>
             ))}
