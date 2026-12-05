@@ -156,7 +156,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const navigate = useNavigate();
   const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
-  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
+  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
