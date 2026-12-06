@@ -96,7 +96,7 @@ const RAW_BORDEREAU: RawBordereauCase[] = [
  * one per priced line, numbered 1..k, with the lot title (if the tender has lots). Heading rows of the extract become the lot title
  * (b1, which therefore has lots: the groups are the tender's own) or are dropped (b2, b3: no lots, the model proposes the groups).
  */
-export interface BordereauFact { n: number; section: string; priceNo: string | null; designation: string; unit: string | null; quantity: string | null; lot: string | null }
+export interface BordereauFact { n: number; section: string; title: string; priceNo: string | null; designation: string; unit: string | null; quantity: string | null; lot: string | null }
 export interface BordereauCase {
   id: string;
   title: string;
@@ -123,7 +123,7 @@ export const BORDEREAU_CASES: BordereauCase[] = RAW_BORDEREAU.map((r) => {
     }
     k++;
     newN.set(l.n, k);
-    lines.push({ n: k, section: sid(r.id, k), priceNo: l.priceNo, designation: l.designation, unit: l.unit, quantity: l.quantity, lot: hasGroups ? heading : null });
+    lines.push({ n: k, section: sid(r.id, k), title: [hasGroups ? heading : null, l.designation].filter(Boolean).join(' · ').slice(0, 160), priceNo: l.priceNo, designation: l.designation, unit: l.unit, quantity: l.quantity, lot: hasGroups ? heading : null });
   }
   const guess: Record<number, string | null> = {};
   for (const l of r.lines) if (l.kind === 'prix' && l.quantity === null) guess[newN.get(l.n)!] = r.qty[l.n] ?? null;
