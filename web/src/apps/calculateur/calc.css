@@ -408,6 +408,7 @@
 .o-calc-light { margin: 8px 0; padding: 8px 12px; border-radius: var(--o-calc-radius); font-weight: 700; }
 .o-calc-light[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
 .o-calc-light[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
+.o-calc-light[data-tone='neutral'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); font-weight: 500; }
 .o-calc-light[data-tone='danger'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
 .o-calc-slider { display: flex; flex-direction: column; gap: 8px; margin-block: 8px; }
 .o-calc-slider__label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 600; }

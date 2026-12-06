@@ -249,3 +249,8 @@ export function marginTone(marginBp: number | null, minBp: number | null): 'dang
   if (marginBp < min + 500) return 'warning';
   return 'success';
 }
+
+/** A calculation with no cost and no price yet (nothing typed): the margin is not « too low », it is not there yet. */
+export function isEmptyCalc(costCentimes: number, priceCentimes: number): boolean {
+  return costCentimes <= 0 && priceCentimes <= 0;
+}
