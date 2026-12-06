@@ -12,6 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, type SeededCatalog, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { expectNoMoney } from '../../api/test/helpers/no-money.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -122,7 +123,7 @@ describe('#344 control: the owner on a web session still sees every figure', () 
 
     it('no figure of the SCREW alerts appears anywhere in the raw output of list (A4 and all rules) and get', async () => {
       const text = JSON.stringify([await list(ctx(), ai), await list(ctx(), ai, null), await get(ctx(), ai, m1)]);
-      expect(text).not.toMatch(/777700|555500/);
+      expectNoMoney(JSON.parse(text), { amounts: [777700, 555500], label: 'screw alerts' });
     });
 
     it('a purchased item keeps its alert value (as stock.items keeps its cost): decision for #281', async () => {
@@ -157,7 +158,7 @@ describe('#344 connector device (no marker: the second layer)', () => {
       expect(r.metrics.lossValueCentimes).toBeUndefined();
     }
     await expect(get(conn(), false, m2)).rejects.toThrow('not_found');
-    expect(JSON.stringify(page)).not.toMatch(/777700|555500/);
+    expectNoMoney(page, { amounts: [777700, 555500], label: 'screw page' });
   });
 });
 

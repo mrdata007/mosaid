@@ -10,7 +10,7 @@ import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { BaseHint } from './editor';
-import { centimesOf } from './logic';
+import { centimesOf, dayText, unitText } from './logic';
 import { money, Refusal, useCalcWrite, useStockValuedTtc } from './ui';
 import './calc.css';
 
@@ -61,9 +61,9 @@ export function RatesPage() {
                 {amounts.data.map((r) => (
                   <tr key={r.id}>
                     <td>{ar ? r.labelAr : r.labelFr}</td>
-                    <td><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: r.unit })}</td>
+                    <td><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: unitText(r.unit, ar ? 'ar' : 'fr') })}</td>
                     <td>
-                      {t(`rates.origins.${r.origin}`, { date: r.originDate ?? r.validFrom })}
+                      {t(`rates.origins.${r.origin}`, { date: dayText(r.originDate ?? r.validFrom) })}
                       <RateBase rateKey={r.key} onUse={(key) => void write.run(() => client.callOp(calcPriceBaseUseRate, { key }))} />
                     </td>
                   </tr>

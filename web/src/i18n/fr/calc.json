@@ -201,7 +201,6 @@
     "lowMargin": "sous le minimum",
     "markup": "Coefficient (sur le coût)",
     "keyUnit": "Prix par {{unit}}",
-    "incomplete": "Calcul incomplet : {{missing}} prix manquant(s), {{fix}} ligne(s) à corriger.",
     "mode": "Marge calculée",
     "mode_margin": "Sur le prix de vente",
     "mode_markup": "Sur le coût",
@@ -245,7 +244,29 @@
     "reasonHelp": "Facultatif : la raison reste visible dans la liste des versions.",
     "createVersion": "Créer la version",
     "cancel": "Annuler",
-    "reasonOf": "Raison de cette version : {{reason}}"
+    "reasonOf": "Raison de cette version : {{reason}}",
+    "question": "Question {{n}} sur {{total}}",
+    "lineActions": "Actions de la ligne « {{label}} »",
+    "manufactured": "Fabriqué",
+    "edit": "Modifier",
+    "setPrice": "Mettre le prix",
+    "salePrice": "Prix de vente (HT)",
+    "moreOptions": "Plus d'options",
+    "usualChip": "Habituelle",
+    "light": {
+      "success": "Bonne marge",
+      "warning": "Marge juste",
+      "danger": "Marge trop basse"
+    },
+    "incomplete": "Calcul incomplet : {{list}}.",
+    "listSep": ", ",
+    "incompleteMissing_one": "{{count}} prix manquant",
+    "incompleteMissing_other": "{{count}} prix manquants",
+    "incompleteFix_one": "{{count}} ligne à corriger",
+    "incompleteFix_other": "{{count}} lignes à corriger",
+    "askPrice": "À chiffrer : envoyer au responsable",
+    "asked": "Envoyé au responsable : il le voit dans ses activités.",
+    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités."
   },
   "cols": {
     "line": "Ligne",
@@ -326,7 +347,7 @@
   },
   "checks": {
     "unpriced": "Ligne sans prix",
-    "cost_missing": "Article sans coût (0 DH)",
+    "cost_missing": "Prix manquant (article sans coût)",
     "negative_qty": "Quantité négative",
     "line_to_fix": "Ligne à corriger",
     "unit_mismatch": "Unité différente de l'article",
@@ -365,7 +386,8 @@
     "generic": "Cela n'a pas marché. Réessayez.",
     "load": "Le calcul n'a pas pu être chargé.",
     "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
-    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût."
+    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
+    "loadPart": "Cette partie n'a pas pu être chargée. Réessayez plus tard."
   },
   "rates": {
     "card": "Mes tarifs",
@@ -429,7 +451,8 @@
     "showEstimates": "Afficher les estimations",
     "estimatesWarning": "Une estimation n’est pas un prix relevé : vérifiez-la avant de l’utiliser.",
     "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
-    "ttc": "TTC"
+    "ttc": "TTC",
+    "hintsHead": "Base de prix Mosaid : prix indicatifs, à vérifier."
   },
   "bridge": {
     "itemWithUnit": "{{name}} ({{unit}})",
@@ -498,7 +521,9 @@
       "overhead": "Frais généraux",
       "risk": "Aléas / risque",
       "other": "Autres coûts"
-    }
+    },
+    "factoryOverhead": "Ce coût contient déjà vos frais généraux : ne les ajoutez pas une deuxième fois en pourcentage.",
+    "subcontractBill": "Sous-traitance : une seule facture par ligne, pour la quantité commandée. Une deuxième facture (situation, solde) se rattache au projet à la main."
   },
   "categories": {
     "material": "Matières",
@@ -610,6 +635,28 @@
       "help": "Le prix choisi est copié sur la ligne avec sa date : si la liste change plus tard, la ligne garde son prix.",
       "unitHelp": "Seuls les articles dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
       "use": "Utiliser ce prix"
+    }
+  },
+  "sources": {
+    "qty": {
+      "typed": "quantité tapée",
+      "formula": "quantité calculée",
+      "paste": "quantité collée",
+      "ai": "quantité proposée par Mosaid IA",
+      "quote_copy": "quantité copiée du devis",
+      "template": "quantité du modèle"
+    },
+    "cost": {
+      "factory": "coût de fabrication",
+      "typed": "prix tapé",
+      "cmup": "prix du stock",
+      "last_purchase": "dernier achat",
+      "purchase_line": "prix d'un achat",
+      "best_price": "meilleur achat",
+      "supplier_price": "prix fournisseur",
+      "library": "prix de la liste",
+      "rate": "prix de vos tarifs",
+      "market": "Base de prix Mosaid"
     }
   }
 }

@@ -13,7 +13,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CalcAiHelp } from './ai-help';
 import { CalcEditor } from './editor';
-import { money, Refusal, StatusChip, useCalcWrite } from './ui';
+import { money, Refusal, SP, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
 import './chips.css';
 
@@ -96,7 +96,8 @@ function Home() {
           </ul>
           {rest.length > 0 && (
             <>
-              <button type="button" className="o-btn o-btn--link" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+              <button type="button" className="o-btn o-btn--secondary o-calc-others" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+                <span aria-hidden="true" className={others ? undefined : 'mo-mirror'}>{others ? '▾' : '▸'}</span>{SP}
                 {t('home.otherTrades')}
               </button>
               {others && (
@@ -128,7 +129,8 @@ function Home() {
             {home.data.recent.map((r) => (
               <li key={r.id}>
                 <button type="button" className="o-calc-card" onClick={() => navigate(`${CALC_PATH}?id=${r.id}`)}>
-                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture)} aria-hidden="true" />
+                  {/* a recent card always has a picture: its model's, else the « Calcul libre » pencil */}
+                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture) ?? 'libre'} aria-hidden="true" />
                   <span className="o-calc-card__body">
                     <span className="o-calc-card__title">{r.title}</span>
                     <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
