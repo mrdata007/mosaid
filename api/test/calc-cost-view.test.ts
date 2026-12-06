@@ -158,6 +158,17 @@ describe('#456 a seller (calc.price, no costs.view) prices and quotes; costs, ma
     return { text: res.body, json: res.json() as { data: unknown } };
   };
 
+  // every owner cost figure (line, section, total, unit) and every number found in the seller's answers: none may be equal
+  const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.flatMap(numbers) : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : typeof v === 'number' ? [v] : []);
+  const ownerCosts = (o: CalcEstimate) => [
+    o.costCentimes, ...o.sections.flatMap((x) => [x.costCentimes, x.unitCostCentimes]), ...o.lines.flatMap((x) => [x.costCentimes, x.unitCostCentimes]),
+  ].filter((n): n is number => typeof n === 'number' && n > 100);
+  const expectNoOwnerCost = (o: CalcEstimate, answers: unknown[]) => {
+    const costs = new Set(ownerCosts(o));
+    expect(costs.size).toBeGreaterThan(0);
+    for (const a of answers) expect([JSON.stringify(a).slice(0, 3000), numbers(a).filter((n) => costs.has(n))]).toEqual([expect.anything(), []]);
+  };
+
   it('sets the wanted price and the discount, sees sale figures, makes and updates the quote; raw answers hold no cost, margin or rate', async () => {
     await revoke('costs.view');
     await grant('sales.manage');
@@ -172,14 +183,14 @@ describe('#456 a seller (calc.price, no costs.view) prices and quotes; costs, ma
     expect(g.canSell).toBe(true);
     expect(g.canPrice).toBe(false);
     expect(g.priceCentimes ?? 0).toBeGreaterThan(0);
-    expect(g.lines.some((l) => (l.priceCentimes ?? 0) > 0)).toBe(true);
+    expect(g.lines.every((l) => l.priceCentimes === null)).toBe(true); // line prices are the cost build-up: cost right only
     expect(costLeaks(sellerView.json.data)).toEqual([]);
-    expect(sellerView.text).not.toContain(String(ownerView.json.data && (ownerView.json.data as CalcEstimate).costCentimes) + ',"priceCentimes"');
+    expectNoOwnerCost(ownerView.json.data as CalcEstimate, [sellerView.json.data]);
     // sets the sale price (wanted price HT, discount) with calc.price_set; the margin/mode/rate writes stay refused
-    const rev = await c.price(T, g, { targetHtCentimes: 500000, discountBp: 500 });
+    const rev = await c.price(T, g, { targetHtCentimes: 530000, discountBp: 500 });
     const after = await c.get(T, e.id);
     expect(after.revision).toBe(rev);
-    expect(after.targetHtCentimes).toBe(500000);
+    expect(after.targetHtCentimes).toBe(530000);
     expect(after.discountBp).toBe(500);
     for (const input of [{ rateBp: 1000 }, { pricingMode: 'markup' }, { sections: [{ sectionId: g.sections[0]!.id, rateBp: 1000 }] }, { lines: [{ lineId: g.lines[0]!.id, rateBp: 1000 }] }]) {
       expect((await c.op('calc.price_set', T, { id: e.id, revision: after.revision, ...input })).body.code).toBe('forbidden_role');
@@ -209,6 +220,7 @@ describe('#456 a seller (calc.price, no costs.view) prices and quotes; costs, ma
     const list = await rawJson('calc.list', T, { allVersions: false, limit: 50 });
     expect((list.json.data as { priceCentimes: number | null }[]).some((x) => (x.priceCentimes ?? 0) > 0)).toBe(true);
     expect(costLeaks(list.json.data)).toEqual([]);
+    expectNoOwnerCost(await c.get(owner(), e.id), [list.json.data, pv.json.data, (await rawJson('calc.home', T, {})).json.data]);
     // every cost op stays refused for the seller
     for (const [name, input] of [
       ['calc.costs_set', { id: e.id, revision: again.revision, lines: [{ lineId: g.lines[0]!.id, unitCostCentimes: 1 }] }],
@@ -265,5 +277,56 @@ describe('#456 a seller (calc.price, no costs.view) prices and quotes; costs, ma
     } finally {
       await revoke('sites.view');
     }
+  });
+});
+
+describe('#466 M1: a not-yet-priced calculation (0 % rate, price = cost) shows a seller « À chiffrer », never the cost', () => {
+  it('seller-made calculation at the default 0 %: no owner cost in get / list / home / preview; no quote without a wanted price; a wanted price is allowed; once priced, the price shows', async () => {
+    await t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = 'costs.view'`, [A.companyId, A.roleIds.ventes]));
+    await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'sales.manage') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
+    const T = tok('ventes');
+    const numbers = (v: unknown): number[] => (Array.isArray(v) ? v.flatMap(numbers) : v && typeof v === 'object' ? Object.values(v).flatMap(numbers) : typeof v === 'number' ? [v] : []);
+    const id = await c.create(T, { templateKey: 'libre', title: 'Probe 0 %', customerId: customer });
+    let e = await c.get(T, id);
+    await c.save(T, e, { lines: { upsert: [{ ...lineToPatch(e.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+    // the owner fills the cost of the second line (the seller cannot): every line is costed, the rate stays 0 %
+    const before = await c.get(owner(), id);
+    await c.costs(owner(), before, [{ lineId: before.lines[1]!.id, unitCostCentimes: 20000 }]);
+    const o = await c.get(owner(), id);
+    expect(o.rateBp).toBe(0);
+    const costs = [o.costCentimes, ...o.sections.flatMap((x) => [x.costCentimes, x.unitCostCentimes]), ...o.lines.flatMap((x) => [x.costCentimes, x.unitCostCentimes])].filter((n): n is number => typeof n === 'number' && n > 100);
+    expect(costs.length).toBeGreaterThan(0);
+    const answers = async () => [
+      await c.data('calc.get', T, { id }), await c.data('calc.list', T, { allVersions: false, limit: 50 }), await c.data('calc.home', T, {}),
+      await c.data('calc.quote_preview', T, { id }),
+    ];
+    for (const a of await answers()) expect(numbers(a).filter((n) => costs.includes(n))).toEqual([]);
+    e = await c.get(T, id);
+    expect(e.priceCentimes).toBeNull();
+    const pv = await c.data<{ blockers: string[]; lines: unknown[]; htCentimes: number; basePriceCentimes: number | null }>('calc.quote_preview', T, { id });
+    expect(pv.blockers).toContain('to_price');
+    expect(pv.lines).toEqual([]);
+    expect(pv.basePriceCentimes).toBeNull();
+    expect((await c.op('calc.to_quote', T, { clientEventId: randomUUID(), id, revision: e.revision })).body.code).toBe('calc_costs_missing');
+    // the owner (cost right) still sees everything at 0 %
+    expect((await c.get(owner(), id)).priceCentimes).toBe(o.costCentimes);
+    // the seller types a wanted price: their own figure, the quote can be made
+    await c.price(T, e, { targetHtCentimes: 700000 });
+    for (const a of await answers()) expect(numbers(a).filter((n) => costs.includes(n))).toEqual([]);
+    const pv2 = await c.data<{ htCentimes: number; basePriceCentimes: number | null; blockers: string[] }>('calc.quote_preview', T, { id });
+    expect(Math.abs(pv2.htCentimes - 700000)).toBeLessThan(100); // the achievable price
+    expect(pv2.basePriceCentimes).toBeNull();
+    expect(pv2.blockers).not.toContain('to_price');
+    e = await c.get(T, id);
+    expect((await c.op('calc.to_quote', T, { clientEventId: randomUUID(), id, revision: e.revision })).status).toBe(200);
+    // the owner prices the calculation: a seller sees the sale price
+    const id2 = await c.create(T, { templateKey: 'libre', title: 'Probe 20 %', customerId: customer });
+    const e2 = await c.get(T, id2);
+    await c.save(T, e2, { lines: { upsert: [{ ...lineToPatch(e2.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+    await c.costs(owner(), await c.get(owner(), id2), [{ lineId: e2.lines[1]!.id, unitCostCentimes: 20000 }]);
+    await c.price(owner(), await c.get(owner(), id2), { rateBp: 2000 });
+    const priced = await c.get(T, id2);
+    expect(priced.priceCentimes ?? 0).toBeGreaterThan(0);
+    expect((await c.data<{ blockers: string[] }>('calc.quote_preview', T, { id: id2 })).blockers).not.toContain('to_price');
   });
 });

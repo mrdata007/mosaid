@@ -1019,7 +1019,9 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
   const sliderId = useId();
   const [slide, setSlide] = useState<number | null>(null);
   const cost = e.costCentimes ?? 0;
-  const price = e.quoteHtCentimes ?? e.priceCentimes ?? 0;
+  // a seller has no estimate price while the calculation is not priced (0 % rate): their own wanted price, else « À chiffrer »
+  const price = e.quoteHtCentimes ?? e.priceCentimes ?? e.targetHtCentimes ?? 0;
+  const toPrice = !e.canPrice && e.quoteHtCentimes === null && e.priceCentimes === null && e.targetHtCentimes === null;
   const f = marginFigures(cost, price);
   const empty = isEmptyCalc(cost, price);
   // 1458: a seller (calc.price without costs.view) sees the sale price only: no cost, margin, rate or slider
@@ -1047,7 +1049,7 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
     <Panel id="calc-resultat" title={t('steps.resultat')}>
       <div className="o-calc-bigprice" data-tone={tone}>
         <span className="o-calc-bigprice__label">{t(e.quoteHtCentimes !== null ? 'editor.quotePrice' : 'editor.salePrice')}</span>
-        <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>
+        {toPrice ? <span className="o-calc-bigprice__value">{t('editor.toPrice')}</span> : <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>}
         {key && (
           <span className="o-calc-bigprice__key">
             {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
@@ -1225,10 +1227,11 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const p = preview.data;
   const lowAsked = s.refusal === 'calc_margin_low';
   const blocked = p !== undefined && p.blockers.length > 0;
+  const toPriceBlock = p?.blockers.includes('to_price') ?? false;
   return (
     <Panel id="calc-devis" title={t('steps.devis')}>
       {phone && <CustomerBox e={e} />}
-      {!e.canSell && <AskPrice e={e} />}
+      {(!e.canSell || toPriceBlock) && <AskPrice e={e} />}
       {e.canSell && preview.isPending && <Loading rows={2} />}
       {e.canSell && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
       {p && (
@@ -1260,11 +1263,11 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
           )}
           {!p.exact && <p className="o-calc-help">{t('editor.notExact')}</p>}
           {p.belowMinimumMargin && <p className="o-calc-note" data-tone="danger">{WARN}{t('editor.lowMarginQuote')}</p>}
-          {(p.checks.length > 0 || p.blockers.length > 0) && (
+          {(p.checks.length > 0 || p.blockers.filter((b) => b !== 'to_price').length > 0) && (
             <div className="o-calc-checks" role="region" aria-label={t('editor.checks')}>
               <h3>{t('editor.checks')}</h3>
               <ul>
-                {p.blockers.map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
+                {p.blockers.filter((b) => b !== 'to_price').map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
                 {p.checks.map((c, i) => (
                   <li key={`${c.code}-${i}`} data-tone="warning">
                     {WARN}{t(`checks.${c.code}` as 'checks.unpriced')}{SP}

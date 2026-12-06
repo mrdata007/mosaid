@@ -21,6 +21,13 @@
 --   * calc_quote_preview: a seller gets the lines, HT / VAT / TTC and the sale checks; costCentimes, marginBp, markupBp are null.
 --     belowMinimumMargin stays a yes/no (to_quote refuses with calc_margin_low either way); no figure.
 --   * calc_get answers canPrice = cost right (as before) and canSell = sale right.
+--   * #466 review M1: with a 0 % rate (the default of a new calculation) the sale price IS the cost. So a seller sees a sale
+--     price only once the calculation is priced (app._calc_priced: no costed line or per-unit section has an effective rate of 0).
+--     Not priced: calc_get has no estimate price, the list cards no price (unless a quote exists), the preview answers the blocker
+--     'to_price' (« À chiffrer ») with no lines, and to_quote / update_quote refuse (calc_costs_missing). A wanted price typed by the
+--     seller is their own figure and is allowed. Line and section price figures of calc_get need the cost right (cost build-up).
+--     basePriceCentimes (the price before the wanted price) is null for a seller. cost_missing / unpriced checks and the
+--     costs_missing / price_missing blockers are shown to a seller as 'to_price' (no link to a cost box).
 -- Not changed: calc_stats / the CRM tiles and calc_versions stay on the cost right (counts only for a seller).
 
 CREATE OR REPLACE FUNCTION app._calc_can_cost() RETURNS boolean
@@ -43,6 +50,23 @@ BEGIN
   RETURN app._calc_can_cost();
 END $$;
 
+-- true when no costed line (of a 'lines' section) and no per-unit section has an effective rate of 0 (line > section > calculation,
+-- the same coalesce as app._calc_recompute): at a 0 % rate the price equals the cost, so it is not a price yet.
+CREATE OR REPLACE FUNCTION app._calc_priced(p_id uuid) RETURNS boolean
+  LANGUAGE sql STABLE SET search_path = app, public, pg_temp AS $$
+  SELECT NOT EXISTS (SELECT 1 FROM public.calc_estimates e
+                       JOIN public.calc_sections s ON s.estimate_id = e.id
+                       JOIN public.calc_lines l ON l.section_id = s.id
+                      WHERE e.id = p_id AND s.mode <> 'per_unit' AND coalesce(l.cost_centimes, 0) > 0
+                        AND coalesce(l.rate_bp, s.rate_bp, e.rate_bp, 0) = 0)
+     AND NOT EXISTS (SELECT 1 FROM public.calc_estimates e
+                       JOIN public.calc_sections s ON s.estimate_id = e.id
+                      WHERE e.id = p_id AND s.mode = 'per_unit' AND coalesce(s.cost_centimes, 0) > 0
+                        AND coalesce(s.rate_bp, e.rate_bp, 0) = 0)
+$$;
+
+ALTER FUNCTION app._calc_priced(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._calc_priced(uuid) FROM PUBLIC;
 ALTER FUNCTION app._calc_can_cost() OWNER TO app_owner;
 ALTER FUNCTION app._calc_can_sell() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._calc_can_cost() FROM PUBLIC;
@@ -143,8 +167,8 @@ BEGIN
                   'unit', s.unit, 'qty', s.qty::text, 'customerMode', s.customer_mode, 'customerUnit', s.customer_unit,
                   'customerQtyFrom', s.customer_qty_from, 'vatRateBp', s.vat_rate_bp,
                   'rateBp', CASE WHEN m THEN s.rate_bp END, 'unitCostCentimes', CASE WHEN m THEN s.unit_cost_centimes END,
-                  'costCentimes', CASE WHEN m THEN s.cost_centimes END, 'unitPriceCentimes', CASE WHEN sl THEN s.unit_price_centimes END,
-                  'priceCentimes', CASE WHEN sl THEN s.price_centimes END) ORDER BY s.position)
+                  'costCentimes', CASE WHEN m THEN s.cost_centimes END, 'unitPriceCentimes', CASE WHEN m THEN s.unit_price_centimes END,
+                  'priceCentimes', CASE WHEN m THEN s.price_centimes END) ORDER BY s.position)
                   FROM public.calc_sections s WHERE s.estimate_id = e.id), '[]'::jsonb),
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
                   'id', l.id, 'sectionId', l.section_id, 'position', l.position, 'kind', l.kind, 'costCategory', l.cost_category,
@@ -168,7 +192,7 @@ BEGIN
                   'costSource', CASE WHEN m THEN l.cost_source END, 'costSourceAt', CASE WHEN m THEN l.cost_source_at END,
                   'costSourceRef', CASE WHEN m THEN l.cost_source_ref END, 'percentBp', CASE WHEN m THEN l.percent_bp END,
                   'rateBp', CASE WHEN m THEN l.rate_bp END, 'costCentimes', CASE WHEN m THEN l.cost_centimes END,
-                  'priceCentimes', CASE WHEN sl THEN l.price_centimes END,
+                  'priceCentimes', CASE WHEN m THEN l.price_centimes END,
                   -- 1449: a line costed from a manufactured product (1429). A flag, not a figure: shown to everyone.
                   'manufactured', l.factory_product_id IS NOT NULL) ORDER BY s.position, l.position)
                   FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id WHERE l.estimate_id = e.id), '[]'::jsonb),
@@ -184,7 +208,7 @@ BEGIN
     'priceAsked', EXISTS (SELECT 1 FROM public.record_activities a WHERE a.company_id = c AND a.record_type = 'calc_estimate'
                            AND a.record_id = e.id AND a.state = 'planned'),
     'rateBp', CASE WHEN m THEN e.rate_bp END, 'targetHtCentimes', CASE WHEN sl THEN e.target_ht_centimes END,
-    'costCentimes', CASE WHEN m THEN e.cost_centimes END, 'priceCentimes', CASE WHEN sl THEN e.price_centimes END,
+    'costCentimes', CASE WHEN m THEN e.cost_centimes END, 'priceCentimes', CASE WHEN m OR (sl AND app._calc_priced(e.id)) THEN e.price_centimes END,
     'minMarginBp', CASE WHEN m THEN app.calc_min_margin_bp() END,
     'minJobPriceCentimes', CASE WHEN m THEN (SELECT s.min_job_price_centimes FROM public.calc_settings s WHERE s.company_id = c) END,
     'quoteHtCentimes', CASE WHEN sl THEN qt.ht_centimes END);
@@ -194,13 +218,16 @@ END $$;
 CREATE OR REPLACE FUNCTION app.calc_list(p_status text, p_all_versions boolean, p_limit integer) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 DECLARE
-  v_money boolean;
+  v_cost boolean;
+  v_sell boolean;
 BEGIN
   PERFORM app._calc_require('calc.use');
-  v_money := app._calc_can_sell();
+  v_cost := app._calc_can_cost();
+  v_sell := app._calc_can_sell();
   RETURN coalesce((
     SELECT jsonb_agg(card ORDER BY upd DESC)
-      FROM (SELECT app._calc_card(e, v_money) AS card, e.updated_at AS upd
+      FROM (SELECT app._calc_card(e, v_cost OR (v_sell AND (app._calc_priced(e.id)
+                       OR EXISTS (SELECT 1 FROM public.calc_quote_links k WHERE k.estimate_id = e.id AND k.detached_at IS NULL)))) AS card, e.updated_at AS upd
               FROM public.calc_estimates e
              WHERE e.company_id = app.current_company_id()
                AND (p_all_versions OR e.version = (SELECT max(e2.version) FROM public.calc_estimates e2
@@ -224,7 +251,7 @@ BEGIN
   -- the mode and every rate (the margin) are cost writes: a seller without costs.view writes the wanted price, the discount,
   -- the rounding, the VAT and the customer view only
   IF NOT app._calc_can_cost() AND (p ?| ARRAY['pricingMode', 'rateBp']
-     OR jsonb_array_length(coalesce(p -> 'lines', '[]'::jsonb)) > 0
+     OR coalesce(p -> 'lines', '[]'::jsonb) <> '[]'::jsonb
      OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(p -> 'sections', '[]'::jsonb)) z WHERE z ? 'rateBp')) THEN
     RAISE EXCEPTION 'forbidden_role';
   END IF;
@@ -310,6 +337,7 @@ DECLARE
   z jsonb;
   i integer := 0;
   m boolean;
+  v_blind boolean := false;
 BEGIN
   PERFORM app._calc_require('calc.sell');
   m := app._calc_can_cost();
@@ -319,6 +347,18 @@ BEGIN
   END IF;
   SELECT * INTO cl FROM app._calc_customer_lines(p_id) x;
   v_blockers := app._calc_blockers(e, cl.problems);
+  IF NOT m THEN
+    -- a seller never gets a cost box to open: not priced -> « À chiffrer » (to_price); not priced and no wanted price -> no lines
+    v_blind := NOT app._calc_priced(p_id) AND e.target_ht_centimes IS NULL;
+    IF v_blind OR 'costs_missing' = ANY (v_blockers) OR 'price_missing' = ANY (v_blockers) THEN
+      v_blockers := array_remove(array_remove(v_blockers, 'costs_missing'), 'price_missing') || 'to_price'::text;
+    END IF;
+    IF v_blind THEN
+      RETURN jsonb_build_object('lines', '[]'::jsonb, 'count', 0, 'costCentimes', NULL, 'basePriceCentimes', NULL, 'htCentimes', 0,
+        'vatCentimes', NULL, 'ttcCentimes', NULL, 'exact', false, 'targetHtCentimes', NULL, 'marginBp', NULL, 'markupBp', NULL,
+        'belowMinimumMargin', false, 'belowMinimumPrice', false, 'blockers', to_jsonb(v_blockers), 'checks', '[]'::jsonb);
+    END IF;
+  END IF;
   SELECT x.prices_include_vat INTO v_incl FROM public.companies x WHERE x.id = c;
   v_json := app._calc_quote_json(cl.lines, v_incl);
   -- line maths of the quote (HT mode exact; TTC mode until the dry run)
@@ -359,7 +399,7 @@ BEGIN
   SELECT s.min_job_price_centimes INTO v_minprice FROM public.calc_settings s WHERE s.company_id = c;
   RETURN jsonb_build_object(
     'lines', v_lines, 'count', jsonb_array_length(v_lines), 'costCentimes', CASE WHEN m THEN coalesce(e.cost_centimes, 0) END,
-    'basePriceCentimes', cl.base_price, 'htCentimes', v_ht,
+    'basePriceCentimes', CASE WHEN m THEN cl.base_price END, 'htCentimes', v_ht,
     'vatCentimes', CASE WHEN v_exact AND v_vat IS NOT NULL THEN v_vat END,
     'ttcCentimes', CASE WHEN v_exact AND v_ttc IS NOT NULL THEN v_ttc END,
     'exact', v_exact, 'targetHtCentimes', e.target_ht_centimes,
@@ -367,7 +407,8 @@ BEGIN
     'markupBp', CASE WHEN m AND coalesce(e.cost_centimes, 0) > 0 THEN round((v_ht - e.cost_centimes)::numeric * 10000 / e.cost_centimes)::integer END,
     'belowMinimumMargin', v_min > 0 AND (v_ht <= 0 OR (v_ht - coalesce(e.cost_centimes, 0))::numeric * 10000 < v_min::numeric * v_ht),
     'belowMinimumPrice', v_minprice IS NOT NULL AND v_ht < v_minprice,
-    'blockers', to_jsonb(v_blockers), 'checks', app._calc_checks(p_id));
+    'blockers', to_jsonb(v_blockers), 'checks', (SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM jsonb_array_elements(app._calc_checks(p_id)) x
+                WHERE m OR x ->> 'code' NOT IN ('cost_missing', 'unpriced')));
 END $$;
 
 -- calc_to_quote (from 1403): the quote is a sale act: calc.price + sales.manage, no costs.view needed
@@ -391,6 +432,10 @@ BEGIN
     RETURN v_q;
   END IF;
   e := app._calc_for_write(p_id, p_revision);
+  IF NOT app._calc_can_cost() AND e.target_ht_centimes IS NULL AND NOT app._calc_priced(p_id) THEN
+    -- not priced yet (0 % rate = the cost) and no wanted price: a seller has nothing to quote (« À chiffrer »)
+    RAISE EXCEPTION 'calc_costs_missing';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.calc_quote_links k WHERE k.estimate_id = p_id AND k.detached_at IS NULL) THEN
     RAISE EXCEPTION 'already_decided';
   END IF;
@@ -425,6 +470,10 @@ BEGIN
   PERFORM app._calc_require('calc.sell');
   PERFORM app.require_permission('sales.manage');
   e := app._calc_for_write(p_id, p_revision);
+  IF NOT app._calc_can_cost() AND e.target_ht_centimes IS NULL AND NOT app._calc_priced(p_id) THEN
+    -- not priced yet (0 % rate = the cost) and no wanted price: a seller has nothing to quote (« À chiffrer »)
+    RAISE EXCEPTION 'calc_costs_missing';
+  END IF;
   SELECT k.id INTO v_link FROM public.calc_quote_links k WHERE k.estimate_id = p_id AND k.detached_at IS NULL;
   IF v_link IS NULL THEN
     RAISE EXCEPTION 'not_found';
