@@ -178,7 +178,12 @@ for kind in open closed; do
 done
 # wget (busybox) from a container: -S prints the answer's headers, whatever the status. $1 = container to run
 # from, $2 = front door container, then wget arguments.
-w() { local from="$1" to="$2"; shift 2; docker exec "$from" wget -S -q -O - -T 10 "$@" 2>&1 | tr -d '\r' || true; }
+# Headers (stderr) and body (stdout) are merged INSIDE the container (sh -c ... 2>&1), into one pipe, so they
+# come out in the order wget wrote them. `docker exec ... 2>&1` is NOT safe: Docker carries stdout and stderr as
+# two streams, and the body (no trailing newline) can arrive in the middle of the headers and get glued to the
+# front of a header line ("n8n-stub /webhook/abc xff=...  Content-Security-Policy: ..."), which then no longer
+# starts a line: one random header "missing" (seen in CI on our CSP, and on n8n's own CSP; the answer was fine).
+w() { local from="$1" to="$2"; shift 2; docker exec "$from" sh -c 'exec wget -S -q -O - -T 10 "$@" 2>&1' wget "$@" | tr -d '\r' || true; }
 status() { { grep -o 'HTTP/[0-9.]* [0-9][0-9][0-9]' || true; } | tail -n 1 | awk '{print $2}'; }
 OPEN="http://$NAME-open:$N8N_PORT_CHECK"
 CLOSED="http://$NAME-closed:$N8N_PORT_CHECK"
