@@ -634,6 +634,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/public/inbox-upload/:token',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
+      // 1480 self sign-up: public, no session, no cookie read; answers only { enabled: true } or 404 when the switch is OFF (no-store).
+      '/v1/public/signup/status',
       '/v1/shared-faces/:id',
       '/v1/web/session',
       '/v1/web/shared/faces',

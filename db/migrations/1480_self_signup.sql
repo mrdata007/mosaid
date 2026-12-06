@@ -103,8 +103,7 @@ CREATE INDEX self_signups_status_idx ON auth.self_signups (status, created_at DE
 ALTER TABLE auth.self_signups OWNER TO app_owner;
 REVOKE ALL ON TABLE auth.self_signups FROM PUBLIC, app_user, app_auth, app_staff, app_mailer;
 ALTER TABLE auth.self_signups ENABLE ROW LEVEL SECURITY;
-ALTER TABLE auth.self_signups FORCE ROW LEVEL SECURITY;
-CREATE POLICY self_signups_owner ON auth.self_signups FOR ALL TO app_owner USING (true) WITH CHECK (true);
+-- Auth-schema rule: RLS on, NO policy, owned by app_owner; reached only through SECURITY DEFINER functions.
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Extend lifecycle_event_outbox (1457) for 'signup_verify' and 'self_signup' + scrub VERIFY_URL
@@ -592,7 +591,7 @@ CREATE FUNCTION staff.self_signup_list(p_token_hash text, p_status text DEFAULT 
     company_id uuid, blocked_at timestamptz, blocked_by_name text, blocked_reason text, total bigint
   )
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = staff, auth, public, pg_temp
+  SET search_path = staff, pg_temp
   AS $$
   #variable_conflict use_column
   DECLARE
@@ -621,7 +620,7 @@ GRANT EXECUTE ON FUNCTION staff.self_signup_list(text, text, integer) TO app_sta
 
 CREATE FUNCTION staff.self_signup_block_once(p_token_hash text, p_event uuid, p_id uuid, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = staff, auth, public, pg_temp
+  SET search_path = staff, pg_temp
   AS $$
   DECLARE
     v uuid := staff._require(p_token_hash, 'exploitation');
@@ -670,7 +669,7 @@ CREATE FUNCTION staff.approve_signup_once(
   p_activation_days integer DEFAULT 7
 ) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = staff, auth, app, public, pg_temp
+  SET search_path = staff, pg_temp
   AS $$
   DECLARE
     v uuid := staff._require(p_token_hash, 'exploitation');
@@ -729,7 +728,7 @@ GRANT EXECUTE ON FUNCTION staff.approve_signup_once(text, uuid, uuid, text, text
 -- Staff reject a 'to_review' (or 'pending') sign-up: owner gets nothing more. Same access rules as block.
 CREATE FUNCTION staff.reject_signup_once(p_token_hash text, p_event uuid, p_id uuid, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = staff, auth, public, pg_temp
+  SET search_path = staff, pg_temp
   AS $$
   DECLARE
     v uuid := staff._require(p_token_hash, 'exploitation');
