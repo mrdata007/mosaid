@@ -384,7 +384,8 @@ CREATE FUNCTION auth.submit_self_signup(
        OR EXISTS (SELECT 1 FROM auth.self_signups s
                    WHERE s.ice = v_ice
                      AND (s.company_id IS NOT NULL
-                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL)))) THEN
+                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL))
+                          OR (s.status IN ('blocked', 'rejected') AND s.blocked_at > now() - interval '90 days'))) THEN
       RETURN QUERY SELECT 'duplicate'::text, 'ice_taken'::text, NULL::uuid, NULL::text;
       RETURN;
     END IF;
@@ -396,7 +397,8 @@ CREATE FUNCTION auth.submit_self_signup(
        OR EXISTS (SELECT 1 FROM auth.self_signups s
                    WHERE s.owner_email = v_email
                      AND (s.company_id IS NOT NULL
-                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL)))) THEN
+                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL))
+                          OR (s.status IN ('blocked', 'rejected') AND s.blocked_at > now() - interval '90 days'))) THEN
       RETURN QUERY SELECT 'duplicate'::text, 'email_taken'::text, NULL::uuid, NULL::text;
       RETURN;
     END IF;
@@ -406,7 +408,8 @@ CREATE FUNCTION auth.submit_self_signup(
        OR EXISTS (SELECT 1 FROM auth.self_signups s
                    WHERE s.owner_phone = v_phone
                      AND (s.company_id IS NOT NULL
-                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL)))) THEN
+                          OR (s.status IN ('pending', 'to_review') AND (s.expires_at > now() OR s.verified_at IS NOT NULL))
+                          OR (s.status IN ('blocked', 'rejected') AND s.blocked_at > now() - interval '90 days'))) THEN
       RETURN QUERY SELECT 'duplicate'::text, 'phone_taken'::text, NULL::uuid, NULL::text;
       RETURN;
     END IF;
@@ -765,7 +768,9 @@ REVOKE ALL ON FUNCTION staff.reject_signup_once(text, uuid, uuid, text) FROM PUB
 GRANT EXECUTE ON FUNCTION staff.reject_signup_once(text, uuid, uuid, text) TO app_staff;
 
 -- ---------------------------------------------------------------------------------------------
--- 8. Purge unverified sign-ups older than 7 days (law 09-08; admin / migration login only)
+-- 8. Purge personal data of sign-ups that never became a company (law 09-08; admin / migration login only):
+--    unverified > 7 days, blocked/rejected > 90 days (the 90-day resubmit block ends with it),
+--    verified but never decided (to_review) > 30 days. Audit rows hold only the sign-up id and reason.
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app.purge_pending_self_signups(p_dry_run boolean DEFAULT true, p_now timestamptz DEFAULT now()) RETURNS integer
@@ -774,16 +779,22 @@ CREATE FUNCTION app.purge_pending_self_signups(p_dry_run boolean DEFAULT true, p
   AS $$
   DECLARE
     v_cut timestamptz := coalesce(p_now, now()) - interval '7 days';
+    v_cut_blocked timestamptz := coalesce(p_now, now()) - interval '90 days';
+    v_cut_review timestamptz := coalesce(p_now, now()) - interval '30 days';
     v_n integer;
   BEGIN
     IF coalesce(p_dry_run, true) THEN
       SELECT count(*)::int INTO v_n
         FROM auth.self_signups s
-       WHERE s.status IN ('pending', 'to_review', 'expired') AND s.verified_at IS NULL AND s.created_at < v_cut;
+       WHERE (s.status IN ('pending', 'to_review', 'expired') AND s.verified_at IS NULL AND s.created_at < v_cut)
+          OR (s.status IN ('blocked', 'rejected') AND s.blocked_at < v_cut_blocked)
+          OR (s.status = 'to_review' AND s.verified_at IS NOT NULL AND s.verified_at < v_cut_review);
       RETURN v_n;
     END IF;
     DELETE FROM auth.self_signups s
-     WHERE s.status IN ('pending', 'to_review', 'expired') AND s.verified_at IS NULL AND s.created_at < v_cut;
+     WHERE (s.status IN ('pending', 'to_review', 'expired') AND s.verified_at IS NULL AND s.created_at < v_cut)
+          OR (s.status IN ('blocked', 'rejected') AND s.blocked_at < v_cut_blocked)
+          OR (s.status = 'to_review' AND s.verified_at IS NOT NULL AND s.verified_at < v_cut_review);
     GET DIAGNOSTICS v_n = ROW_COUNT;
     RETURN v_n;
   END

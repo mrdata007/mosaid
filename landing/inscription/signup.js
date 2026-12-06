@@ -32,6 +32,7 @@
       rate: 'Trop de tentatives depuis votre connexion. Réessayez dans une heure.',
       daily: 'Les inscriptions du jour sont complètes. Réessayez demain ou demandez une démo.',
       down: 'Impossible de joindre le serveur pour le moment. Réessayez dans un instant.',
+      retry: 'La confirmation n’a pas abouti. Votre lien reste valable : cliquez de nouveau sur « Confirmer mon e-mail ».',
       readyToVerify: 'Cliquez sur « Confirmer mon e-mail » pour finaliser votre inscription.',
       verifying: 'Confirmation en cours…',
       verified: 'Votre adresse e-mail est confirmée. Si votre dossier est validé, vous allez recevoir votre lien d’activation par e-mail pour choisir votre mot de passe et votre code PIN.',
@@ -51,6 +52,7 @@
       rate: 'عدد كبير من المحاولات. حاول مجدداً بعد ساعة.',
       daily: 'بلغت التسجيلات اليومية حدها الأقصى. حاول غداً أو اطلب عرضاً تجريبياً.',
       down: 'تعذّر الاتصال بالخادم حالياً. حاول بعد لحظات.',
+      retry: 'لم يكتمل التأكيد. رابطك ما زال صالحاً: اضغط من جديد على « تأكيد بريدي الإلكتروني ».',
       readyToVerify: 'اضغط على « تأكيد بريدي الإلكتروني » لإتمام تسجيلك.',
       verifying: 'جارٍ التأكيد…',
       verified: 'تم تأكيد بريدك الإلكتروني. عند اعتماد ملفك، ستتوصّل برابط التفعيل عبر البريد الإلكتروني لاختيار كلمة المرور ورمز PIN.',
@@ -74,11 +76,38 @@
     if (verifyBox) verifyBox.hidden = false;
     if (verifyMsg) {
       verifyMsg.textContent = text;
-      verifyMsg.className = 'signup-status ' + (kind === 'ok' ? 'signup-status--ok' : kind === 'err' ? 'signup-status--err' : '');
+      verifyMsg.className = 'signup-status ' + (kind === 'ok' ? 'signup-status--ok' : (kind === 'err' || kind === 'retry') ? 'signup-status--err' : '');
     }
-    if (verifyConfirmBtn) verifyConfirmBtn.hidden = kind !== 'ready';
+    if (verifyConfirmBtn) verifyConfirmBtn.hidden = kind !== 'ready' && kind !== 'retry';
     if (verifyAppBtn) verifyAppBtn.hidden = kind !== 'ok';
   }
+
+  // The token stays in memory and in sessionStorage (this tab only) until a verify succeeds or the server
+  // refuses it for good, so a network error / 429 / reload does not lose it.
+  const TOKEN_KEY = 'mosaid_signup_v';
+  const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
+  const keepToken = (tok) => {
+    try {
+      window.sessionStorage.setItem(TOKEN_KEY, tok);
+    } catch {
+      // ignore: memory copy still works
+    }
+  };
+  const dropToken = () => {
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  };
+  const storedToken = () => {
+    try {
+      const v = window.sessionStorage.getItem(TOKEN_KEY);
+      return v && TOKEN_RE.test(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
 
   async function runVerify(token) {
     if (verifyConfirmBtn) verifyConfirmBtn.disabled = true;
@@ -91,17 +120,23 @@
         body: new URLSearchParams({ token }).toString(),
       });
       if (res.ok) {
+        dropToken();
         showVerifyState('ok', T.verified);
       } else if (res.status === 410) {
+        dropToken();
         showVerifyState('err', T.expired);
       } else if (res.status === 429) {
+        // Temporary: keep the token and let the user click again.
         const j = await res.json().catch(() => ({}));
-        showVerifyState('err', j.code === 'daily_limit' ? T.daily : T.rate);
+        showVerifyState('retry', (j.code === 'daily_limit' ? T.daily : T.rate) + ' ' + T.retry);
+      } else if (res.status >= 500) {
+        showVerifyState('retry', T.down + ' ' + T.retry);
       } else {
+        dropToken();
         showVerifyState('err', T.invalid);
       }
     } catch {
-      showVerifyState('err', T.down);
+      showVerifyState('retry', T.down + ' ' + T.retry);
     } finally {
       if (verifyConfirmBtn) verifyConfirmBtn.disabled = false;
     }
@@ -109,17 +144,20 @@
 
   // Confirmation link (#v=<token>): wait for explicit user click so mail scanners never trigger creation.
   const hashMatch = /^#v=([A-Za-z0-9_-]{32,128})$/.exec(window.location.hash || '');
-  if (hashMatch) {
-    const token = hashMatch[1];
+  const token = hashMatch ? hashMatch[1] : storedToken();
+  if (token) {
+    if (hashMatch) keepToken(token);
     try {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } catch {
       // ignore
     }
     showVerifyState('ready', T.readyToVerify);
+    // Not once: the button is enabled again after a failure, so the user can retry without reopening the mail.
     verifyConfirmBtn?.addEventListener('click', () => {
+      if (verifyConfirmBtn.disabled) return;
       void runVerify(token);
-    }, { once: true });
+    });
     return;
   }
 

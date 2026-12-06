@@ -35,6 +35,12 @@ function validMod97Ice(n: number): string {
   return `${String(base13).padStart(13, '0')}${String(check).padStart(2, '0')}`;
 }
 
+/** 15-digit ICE that fails mod-97 (valid one with the last digit shifted). */
+function badModIce(n: number): string {
+  const v = validMod97Ice(n);
+  return `${v.slice(0, 14)}${(Number(v[14]) + 1) % 10}`;
+}
+
 let seq = 0;
 function uniqueSignup(over: Partial<{
   company: string; ice: string; trade: string; city: string;
@@ -445,6 +451,60 @@ describe('staff list, block, purge, and RLS isolation', () => {
     expect(ids).not.toContain(rOld.signup_id);
     expect(ids).toContain(rRecent.signup_id);
     expect(ids).toContain(rVer.signup_id);
+  });
+
+  it('blocked and rejected sign-ups block a resubmit of the same ICE / e-mail / phone for 90 days, then stop', async () => {
+    const explTok = await makeStaffSession('exploitation');
+    const blockedS = uniqueSignup();
+    const rb = await submit(blockedS);
+    expect(rb.outcome).toBe('pending');
+    await asRole('app_staff', `SELECT staff.self_signup_block_once($1, $2, $3, $4)`, [explTok, randomUUID(), rb.signup_id, 'Abuse repeated spam']);
+    const rejS = uniqueSignup({ ice: badModIce(9001) });
+    const rr = await submit(rejS);
+    await verify(rejS.tokenHash);
+    await asRole('app_staff', `SELECT staff.reject_signup_once($1, $2, $3, $4)`, [explTok, randomUUID(), rr.signup_id, 'Invalid ICE document']);
+
+    for (const [orig, id] of [[blockedS, rb.signup_id], [rejS, rr.signup_id]] as const) {
+      const byIce = await submit(uniqueSignup({ ice: orig.ice }));
+      expect([byIce.outcome, byIce.reason]).toEqual(['duplicate', 'ice_taken']);
+      const byMail = await submit(uniqueSignup({ email: orig.email }));
+      expect([byMail.outcome, byMail.reason]).toEqual(['duplicate', 'email_taken']);
+      const byPhone = await submit(uniqueSignup({ phone: orig.phone }));
+      expect([byPhone.outcome, byPhone.reason]).toEqual(['duplicate', 'phone_taken']);
+      // after 90 days the block ends
+      await sql(`UPDATE auth.self_signups SET blocked_at = now() - interval '91 days' WHERE id = $1`, [id]);
+      expect((await submit(uniqueSignup({ ice: orig.ice }))).outcome).toBe('pending');
+    }
+  });
+
+  it('purge removes blocked/rejected rows after 90 days and verified-but-undecided to_review rows after 30 days', async () => {
+    const mk = async (over: Parameters<typeof uniqueSignup>[0] = {}) => {
+      const s = uniqueSignup(over);
+      return { s, r: await submit(s) };
+    };
+    const explTok = await makeStaffSession('exploitation');
+    const blockedOld = await mk();
+    const blockedNew = await mk();
+    for (const x of [blockedOld, blockedNew]) {
+      await asRole('app_staff', `SELECT staff.self_signup_block_once($1, $2, $3, $4)`, [explTok, randomUUID(), x.r.signup_id, 'Abuse repeated spam']);
+    }
+    await sql(`UPDATE auth.self_signups SET blocked_at = now() - interval '91 days' WHERE id = $1`, [blockedOld.r.signup_id]);
+    await sql(`UPDATE auth.self_signups SET blocked_at = now() - interval '89 days' WHERE id = $1`, [blockedNew.r.signup_id]);
+
+    const reviewOld = await mk({ ice: badModIce(9002) });
+    await verify(reviewOld.s.tokenHash);
+    await sql(`UPDATE auth.self_signups SET verified_at = now() - interval '31 days' WHERE id = $1`, [reviewOld.r.signup_id]);
+    const reviewNew = await mk({ ice: badModIce(9003) });
+    await verify(reviewNew.s.tokenHash);
+    await sql(`UPDATE auth.self_signups SET verified_at = now() - interval '29 days' WHERE id = $1`, [reviewNew.r.signup_id]);
+
+    const ids = [blockedOld, blockedNew, reviewOld, reviewNew].map((x) => x.r.signup_id);
+    const dry = await sql<{ n: number }>(`SELECT app.purge_pending_self_signups(true, now()) AS n`);
+    expect(dry[0]!.n).toBeGreaterThanOrEqual(2);
+    const purged = await sql<{ n: number }>(`SELECT app.purge_pending_self_signups(false, now()) AS n`);
+    expect(purged[0]!.n).toBe(dry[0]!.n);
+    const left = (await sql<{ id: string }>(`SELECT id::text FROM auth.self_signups WHERE id = ANY($1::uuid[])`, [ids])).map((x) => x.id);
+    expect(left.sort()).toEqual([blockedNew.r.signup_id, reviewNew.r.signup_id].sort());
   });
 
   it('RLS: app_user cannot read or write auth.self_signups or call auth/purge functions', async () => {
