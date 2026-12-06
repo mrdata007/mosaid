@@ -1,0 +1,237 @@
+{
+  "name": "Mosaid 01 — Multi-Channel Auto-Share (LinkedIn + Facebook + X)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1,3,5"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Schedule (Mon/Wed/Fri 09:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://mosaid.ma/feed.json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch",
+      "name": "Fetch mosaid.ma/feed.json",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SEED_EXISTING_ON_FIRST_RUN = false;\nconst MAX_POSTS_PER_RUN = 1;\nconst feed = $input.first().json;\nconst items = Array.isArray(feed.items) ? feed.items : [];\nconst state = $getWorkflowStaticData('global');\nif (!Array.isArray(state.postedUrls)) {\n  if (SEED_EXISTING_ON_FIRST_RUN) {\n    state.postedUrls = items.map((i) => i.url);\n    return [{ json: { hasPost: false, seeded: state.postedUrls.length } }];\n  }\n  state.postedUrls = [];\n}\nconst posted = new Set(state.postedUrls);\nconst unposted = items.filter((i) => i.url && !posted.has(i.url));\nif (!unposted.length) return [{ json: { hasPost: false } }];\nconst pick = unposted.slice(0, MAX_POSTS_PER_RUN);\nfor (const p of pick) state.postedUrls.push(p.url);\nreturn pick.map((p) => {\n  const full = p._mosaid?.linkedin_text || `${p.title}\\n\\n${p.summary}\\n\\n${p.url}`;\n  const shortX = `${p.title.slice(0, 190)}\\n${p.url} #PMEMaroc #Maroc`;\n  return { json: { hasPost: true, url: p.url, title: p.title, description: p.summary, text: full, xText: shortX } };\n});"
+      },
+      "id": "pick",
+      "name": "Pick Next Unposted Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasPost }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-post",
+      "name": "Has Post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "postAs": "organization",
+        "organization": "YOUR_LINKEDIN_ORGANIZATION_ID",
+        "text": "={{ $json.text }}",
+        "shareMediaCategory": "ARTICLE",
+        "additionalFields": {
+          "originalUrl": "={{ $json.url }}",
+          "title": "={{ $json.title }}",
+          "description": "={{ $json.description }}"
+        }
+      },
+      "id": "li",
+      "name": "Publish LinkedIn Page",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        160
+      ],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "REPLACE_LINKEDIN_CRED_ID",
+          "name": "LinkedIn Mosaid Page"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_FACEBOOK_PAGE_ID/feed",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.text, link: $json.url, access_token: \"REPLACE_FB_PAGE_ACCESS_TOKEN\" }) }}"
+      },
+      "id": "fb",
+      "name": "Publish Facebook Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.xText }}"
+      },
+      "id": "x",
+      "name": "Publish X (Twitter)",
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        480
+      ],
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "REPLACE_X_CRED_ID",
+          "name": "X Mosaid"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule (Mon/Wed/Fri 09:00)": {
+      "main": [
+        [
+          {
+            "node": "Fetch mosaid.ma/feed.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Fetch mosaid.ma/feed.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch mosaid.ma/feed.json": {
+      "main": [
+        [
+          {
+            "node": "Pick Next Unposted Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Next Unposted Page": {
+      "main": [
+        [
+          {
+            "node": "Has Post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Post?": {
+      "main": [
+        [
+          {
+            "node": "Publish LinkedIn Page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Publish Facebook Page",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Publish X (Twitter)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
