@@ -75,7 +75,7 @@ const CHROME = {
         ['logiciel-gestion-production-atelier.html', 'Logiciel gestion de production'],
         ['connecteurs.html', 'Imports et connecteurs'],
       ]],
-      ['Ressources et guides', [['outils/index.html', 'Outils et calculateurs gratuits'], ['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
+      ['Ressources et guides', [['outils/index.html', 'Outils et calculateurs gratuits'], ['modeles/index.html', 'Modèles Excel gratuits'], ['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
       ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
