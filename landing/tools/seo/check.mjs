@@ -27,7 +27,7 @@ const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([a-z:-]+)="([^"]*)"
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map((m) => attrs(m[0]));
 
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const files = readdirSync(root).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f)).concat('bot/index.html', folder('articles'), folder('outils'), folder('modeles'), folder('guides'));
+const files = readdirSync(root).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f)).concat('bot/index.html', folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'));
 const pages = new Map();
 for (const file of files) {
   const html = read(join(root, file));
