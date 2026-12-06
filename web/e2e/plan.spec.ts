@@ -6,12 +6,13 @@ import { expect, test } from '@playwright/test';
 import { failure } from '../src/api/transport';
 import { demoPlan } from '../src/apps/fixtures';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
 const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
 
 test('trial home: the gold strip above the navbar with the days left and the offers link', async ({ page }) => {
-  await mockApi(page, { plan: [demoPlan({ daysLeft: 12 })] });
+  await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))] });
   await page.goto('/');
   const strip = page.locator('.o-plan-strip');
   await expect(strip).toHaveText(/Essai gratuit : il vous reste 12 jours\./);
@@ -22,7 +23,10 @@ test('trial home: the gold strip above the navbar with the days left and the off
   await strip.getByRole('link', { name: 'Voir les offres' }).click();
   await expect(page).toHaveURL(/\/abonnement$/);
   await expect(page.locator('.o-offer')).toHaveCount(3);
-  await expect(page.locator('.o-offers')).not.toContainText(/\d/);
+  // 1455: the grid's names and the TTC price first; no "Prix sur demande"
+  await expect(page.locator('.o-offer__name')).toHaveText(['Atelier', 'Pro', 'Marchés']);
+  await expect(page.locator('.o-offer').first()).toContainText('TTC par trimestre');
+  await expect(page.locator('.o-offers')).not.toContainText('Prix sur demande');
   // hidden for the day (12 > 7), stays hidden after a reload
   await page.goto('/');
   await page.getByRole('button', { name: "Masquer pour aujourd'hui" }).click();
