@@ -16,6 +16,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, onPg, poolFor, testConfig, mirrorSessions } from './helpers.js';
+import { expectNoMoney } from './helpers/no-money.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -154,7 +155,7 @@ describe('tasks', () => {
       ['Ferraillage', 3],
     ]);
     expect(list.rows[0]!.assignees).toEqual([{ employeeId: prod.e1, name: 'E1', facePhotoPath: 'test/e1.jpg' }]);
-    expect(JSON.stringify(list.rows)).not.toMatch(/hourly|6000/);
+    expectNoMoney(list.rows, { keys: /hourly/i, amounts: [6000], text: /hourly/i, label: 'tasks.list' });
     await data('tasks.set_stage', pr, { taskId: T.Coffrage, stageId: stages[2]!.id });
     const done = await data<{ state: string; closedAt: string | null }>('tasks.get', pr, { taskId: T.Coffrage });
     expect(done).toMatchObject({ state: 'done' });

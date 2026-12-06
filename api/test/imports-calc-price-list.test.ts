@@ -18,6 +18,7 @@ import { csvFile, setPermission, startHarness, type Harness } from './fixtures/i
 import { rawZip, xlsxEntries } from './fixtures-imports.js';
 import { lineToPatch, makeCalcClient, type CalcClient } from './calc-helpers.js';
 import { bearer } from './helpers.js';
+import { expectNoMoney } from './helpers/no-money.js';
 
 let h: Harness;
 let c: CalcClient;
@@ -328,7 +329,7 @@ describe('rights', () => {
   it('a price never leaves with the document reads: calc.get of a calculation carries no list price', async () => {
     const id = await c.create(owner(), { templateKey: 'libre', title: 'Sans fuite' });
     const e = await c.get(h.tok(h.A, 'production'), id);
-    expect(JSON.stringify(e)).not.toMatch(/pl:|1090|1040/);
+    expectNoMoney(e, { amounts: [1090, 1040, '1090', '1040'], text: /pl:/, label: 'calc.get' });
   });
 });
 
