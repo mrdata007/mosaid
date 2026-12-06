@@ -1,8 +1,10 @@
 # Mosaid CI: every pull request into main, and every push to main, runs the same checks the lead
-# ran by hand on Ali's computer. A pull request can merge only when this is green (branch protection).
-# Minutes: db and api run in 4 parallel parts each (vitest --shard), so the slowest Linux job is ~1/4 of
-# the old single job; total minutes are about the same (free for a public repo). The Windows screen-test job is the expensive one (Windows
-# minutes count double), so it runs on pull requests into main only, not on every branch push.
+# ran by hand on Ali's computer. Merge only when this is green (main has no branch protection on the Free plan).
+# db and api run in 4 parallel parts each (vitest --shard), so the slowest Linux job is ~1/4 of the old single job.
+# Runners: the repo is private, so GitHub-hosted minutes are paid. The repo variables CI_LINUX_RUNNER and
+# CI_WINDOWS_RUNNER (mosaid-linux / mosaid-windows) send jobs to our own one-job AWS spot machines
+# (erp-data/ops/ci/runners); delete a variable and that job type goes back to GitHub-hosted (kill switch).
+# Two Linux jobs (unit db, postgres16 db) keep the checkout credentials: they git-fetch historical commits.
 name: CI
 
 on:
@@ -25,7 +27,7 @@ env:
 jobs:
   backup-restore:
     name: Encrypted backup and restore drill (Docker)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +50,7 @@ jobs:
 
   caddyfile:
     name: Caddyfile validates and site headers
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +65,7 @@ jobs:
 
   release-browser:
     name: ${{ matrix.check }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -75,6 +77,8 @@ jobs:
             specs: trial.spec.ts
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: for p in contract knowledge db api web; do (cd "$p" && npm ci) || exit 1; done
@@ -93,7 +97,7 @@ jobs:
 
   procurement:
     name: Procurement pytest and Fastify integration (PG16)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     services:
       postgres:
@@ -105,6 +109,8 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - uses: actions/setup-node@v4
@@ -144,7 +150,7 @@ jobs:
 
   unit:
     name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite, part ${{ matrix.shard }}/${{ matrix.shards }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -197,7 +203,7 @@ jobs:
 
   postgres16:
     name: Tests on PostgreSQL 16 (${{ matrix.pkg }}, part ${{ matrix.shard }}/4)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -243,10 +249,12 @@ jobs:
     # Also on pushes to main, so a picture that drifted after a merge is seen at once. Nothing waits for this job
     # (the Deploy workflow does not read CI results), so a red run there is a warning, not a stop.
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    runs-on: windows-latest
+    runs-on: ${{ vars.CI_WINDOWS_RUNNER || 'windows-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
