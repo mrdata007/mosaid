@@ -73,6 +73,7 @@
     "selected": "{{count}} sélectionné(s)",
     "selectedRich": "<n>{{count}}</n> sélectionné(s)",
     "clearSelection": "Désélectionner",
+    "printFailed": "Le document n'a pas pu être préparé.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
     "optionalColumns": "Colonnes optionnelles",
     "addCustomField": "Ajouter un champ personnalisé",

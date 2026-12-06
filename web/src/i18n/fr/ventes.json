@@ -1672,6 +1672,10 @@
     "subject": "Objet",
     "attachment": "Pièce jointe",
     "attachmentAfterNumber": "Le PDF du devis (le numéro vient avec l'envoi)",
+    "attachmentLang": {
+      "ar": "Devis en arabe",
+      "fr": "Devis en français"
+    },
     "send": "Envoyer",
     "sending": "Envoi en cours…",
     "cancel": "Annuler",
