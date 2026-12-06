@@ -70,12 +70,13 @@ const CHROME = {
         ['logiciel-erp-maroc.html', 'Logiciel ERP Maroc'],
       ]],
       ['Métiers', [
+        ['secteurs/index.html', 'Tous les secteurs au Maroc'],
         ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics Maroc'],
         ['logiciel-btp-suivi-chantier.html', 'Logiciel gestion de chantier BTP'],
         ['logiciel-gestion-production-atelier.html', 'Logiciel gestion de production'],
         ['connecteurs.html', 'Imports et connecteurs'],
       ]],
-      ['Ressources et guides', [['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
+      ['Ressources et guides', [['outils/index.html', 'Outils et calculateurs gratuits'], ['modeles/index.html', 'Modèles Excel gratuits'], ['guides/index.html', 'Guides PME Maroc 2026'], ['comparatifs/index.html', 'Comparatifs ERP Maroc'], ['maroc/index.html', 'PME par région au Maroc'], ['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
       ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
@@ -265,6 +266,13 @@ function structuredData(page, c, crumbs) {
       offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 249, highPrice: 899, offerCount: 3 },
     },
   ];
+  if (page.webApp) {
+    graph.push({
+      '@type': 'WebApplication', '@id': `${url}#tool`, name: plain(page.h1), description: page.description, url, inLanguage: page.lang,
+      applicationCategory: 'BusinessApplication', operatingSystem: 'Web', isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'MAD' }, publisher: { '@id': `${SITE}/#organization` },
+    });
+  }
   if (page.article) {
     graph.push({
       '@type': 'Article', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
@@ -371,10 +379,10 @@ ${structuredData(page, c, crumbs)}
 ${fonts.map((f) => `<link rel="preload" href="fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="styles.css?v=${stamp('styles.css')}">
 <link rel="stylesheet" href="pages.css?v=${stamp('pages.css')}">
-${JS_FLAG}
+${(page.extraCss ?? []).map((f) => `<link rel="stylesheet" href="${f}?v=${stamp(f)}">\n`).join('')}${JS_FLAG}
 <script src="consent.js?v=${stamp('consent.js')}" defer></script>
 <script src="main.js?v=${stamp('main.js')}" defer></script>
-${dialog ? `<script src="form.js?v=${stamp('form.js')}" defer></script>
+${(page.extraJs ?? []).map((f) => `<script src="${f}?v=${stamp(f)}" defer></script>\n`).join('')}${dialog ? `<script src="form.js?v=${stamp('form.js')}" defer></script>
 ` : ''}</head>
 <body>
 <a class="skip" href="#main">${esc(c.skip)}</a>

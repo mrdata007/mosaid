@@ -11,6 +11,12 @@ import ar from './pages/ar.mjs';
 import en from './pages/en.mjs';
 import { STATIC_PAGES } from './pages/static.mjs';
 import articles from './articles/pages.mjs';
+import outils from './outils/pages.mjs';
+import modeles from './modeles/pages.mjs';
+import guides from './guides/pages.mjs';
+import secteurs from './secteurs/pages.mjs';
+import comparatifs from './comparatifs/pages.mjs';
+import maroc from './maroc/pages.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const lf = (s) => s.replace(/\r\n/g, '\n');
@@ -18,7 +24,7 @@ const read = (f) => lf(readFileSync(join(root, f), 'utf8'));
 // Same stamp as tools/version-assets.mjs.
 const stamp = (f) => createHash('sha256').update(read(f)).digest('hex').slice(0, 8);
 
-export const PAGES = [...fr, ...ar, ...en, ...articles];
+export const PAGES = [...fr, ...ar, ...en, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc];
 
 function sitemap() {
   const all = [...STATIC_PAGES, ...PAGES];
