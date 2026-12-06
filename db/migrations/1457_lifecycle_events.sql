@@ -19,7 +19,7 @@
 --      trial_started         auth.sessions insert: the company's OWNER signs in while the company is on trial (< 14 days old), once
 --      team_invite           auth.events 'credentials_issued' by a member (an access sheet): to the member, when he has a verified e-mail
 --      payment_received      app.subscription_payments insert (a RISMA payment recorded), to the owner
---      plan_changed          public.company_plan_tier_events insert with another tier (not the one a payment makes: its note is « Paiement ... »)
+--      plan_changed          public.company_plan_tier_events insert with another tier (deferred; not the one a recorded payment makes)
 --      plan_chosen_transfer  app.company_subscriptions insert / new choice (chosen_at changed), to the owner
 --      new_device_login      auth.events 'device_enrolled' / 'web_device_by_password': a device that is NOT the person's first one
 --      pin_locked            auth.events 'locked' (the PIN lock), at most one per person and hour
@@ -29,7 +29,7 @@
 --    read-only days 23 and 24 of the trial's read-only window (one catch-up day). The due list is restated from 1455; the job
 --    claims the log row (idempotent), then queues the event with app.lifecycle_enqueue_billing.
 
--- 5. The sender's functions (app_mailer, like the billing job): app.lifecycle_claim / lifecycle_finish / lifecycle_counts.
+-- 5. The sender's functions (app_mailer, like the billing job; delivery is AT-LEAST-ONCE: if the POST succeeded but the 'finish' call failed, the row is sent again after 15 minutes): app.lifecycle_claim / lifecycle_finish / lifecycle_counts.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. The outbox
@@ -325,9 +325,10 @@ CREATE FUNCTION app._lifecycle_on_payment() RETURNS trigger
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_owner uuid := app._lifecycle_owner(NEW.company_id);
+    v_owner uuid;
   BEGIN
     BEGIN
+      v_owner := app._lifecycle_owner(NEW.company_id);
       IF v_owner IS NOT NULL THEN
         PERFORM app._lifecycle_enqueue(NEW.company_id, v_owner, 'payment_received', 'payment_received:' || NEW.id::text,
           jsonb_build_object(
@@ -350,20 +351,24 @@ ALTER FUNCTION app._lifecycle_on_payment() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._lifecycle_on_payment() FROM PUBLIC;
 CREATE TRIGGER lifecycle_on_payment AFTER INSERT ON app.subscription_payments FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_payment();
 
--- plan_changed: another tier. The tier a payment sets (note « Paiement ... ») is told by the payment e-mail.
+-- plan_changed: another tier. The tier a recorded payment sets is told by the payment e-mail.
 CREATE FUNCTION app._lifecycle_on_tier_event() RETURNS trigger
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_owner uuid := app._lifecycle_owner(NEW.company_id);
+    v_owner uuid;
     o public.plan_tiers;
     n public.plan_tiers;
     v_ht bigint;
     v_vat bigint;
   BEGIN
     BEGIN
-      IF v_owner IS NOT NULL AND NEW.from_tier <> NEW.to_tier AND NEW.note NOT LIKE 'Paiement %' THEN
+      v_owner := app._lifecycle_owner(NEW.company_id);
+      -- the tier a RECORDED PAYMENT sets (its note is « Paiement <invoice number> », 1392) is told by the payment e-mail; a
+      -- staff note that merely looks like it is not enough: the payment row must exist (this trigger runs at the commit)
+      IF v_owner IS NOT NULL AND NEW.from_tier <> NEW.to_tier AND NOT EXISTS (
+           SELECT 1 FROM app.subscription_payments p WHERE p.company_id = NEW.company_id AND 'Paiement ' || p.invoice_number = NEW.note) THEN
         SELECT * INTO o FROM public.plan_tiers t WHERE t.code = NEW.from_tier;
         SELECT * INTO n FROM public.plan_tiers t WHERE t.code = NEW.to_tier;
         v_ht := n.price_month_dh::bigint * 100;
@@ -390,8 +395,9 @@ CREATE FUNCTION app._lifecycle_on_tier_event() RETURNS trigger
   $$;
 ALTER FUNCTION app._lifecycle_on_tier_event() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._lifecycle_on_tier_event() FROM PUBLIC;
-CREATE TRIGGER lifecycle_on_tier_event AFTER INSERT ON public.company_plan_tier_events
-  FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_tier_event();
+-- DEFERRED to the commit: the tier event is inserted BEFORE the payment row of the same transaction (1392)
+CREATE CONSTRAINT TRIGGER lifecycle_on_tier_event AFTER INSERT ON public.company_plan_tier_events
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_tier_event();
 
 -- plan_chosen_transfer: a plan choice recorded (the first, or a new one). RISMA's own account is what the client pays to.
 CREATE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
@@ -399,12 +405,13 @@ CREATE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_owner uuid := app._lifecycle_owner(NEW.company_id);
+    v_owner uuid;
     v_lang text;
     v_vat bigint;
     pa app.platform_payment_account;
   BEGIN
     BEGIN
+      v_owner := app._lifecycle_owner(NEW.company_id);
       IF v_owner IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.chosen_at IS DISTINCT FROM OLD.chosen_at) THEN
         v_lang := app._lifecycle_lang(v_owner);
         v_vat := app._vat_centimes(NEW.amount_ht_centimes, app._platform_vat_bp());

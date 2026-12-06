@@ -198,11 +198,6 @@ services:
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
       MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
-      # n8n lifecycle e-mail events (1457): URL of the lifecycle webhook, URL of the demo-lead webhook, and the shared X-Mosaid-Key.
-      # Empty key or empty URLs = nothing is sent. Never printed.
-      N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
-      N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
-      N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}
       # 1380 activation link: this service holds the outbox PRIVATE key (RSA PEM, line breaks written as \n) and SENDS the mails
       # the admin program queued (it has the egress network, the admin program has not). Empty = the sender is off.
       ACTIVATION_OUTBOX_PRIVATE_KEY: ${ACTIVATION_OUTBOX_PRIVATE_KEY:-}
@@ -574,7 +569,8 @@ services:
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
       MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
       # n8n lifecycle e-mail events (1457): URL of the lifecycle webhook, URL of the demo-lead webhook, and the shared X-Mosaid-Key.
-      # Empty key or empty URLs = nothing is sent. Never printed.
+      # Empty key or empty URLs = nothing is sent. Never printed. Only this service (the sender) holds them:
+      # the internet-facing `api` service does not.
       N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
       N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
       N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}

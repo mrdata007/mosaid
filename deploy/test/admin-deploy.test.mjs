@@ -181,7 +181,10 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(file('systemd/mosaid-lifecycle-send.timer'), /^OnCalendar=\*:0\/5$/m);
   assert.match(file('systemd/mosaid-lifecycle-send.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh lifecycle-send$/m);
   assert.match(file('mosaid.sh'), /lifecycle-send\) .*src\/cli\/send-lifecycle-events\.ts/);
-  assert.match(file('docker-compose.prod.yml'), /N8N_LIFECYCLE_KEY: \$\{N8N_LIFECYCLE_KEY:-\}/);
+  // the n8n key lives ONLY in the ops service (the sender), never in the internet-facing api service
+  const compose = file('docker-compose.prod.yml');
+  assert.equal(compose.split('N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}').length - 1, 1);
+  assert.ok(compose.indexOf('N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}') > compose.indexOf('  ops:'));
   assert.match(s, /3 steps by hand/);
   const m = file('mosaid.sh');
   assert.match(m, /SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'/, 'only when the role is missing');

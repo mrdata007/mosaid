@@ -6,7 +6,8 @@
 //   N8N_LIFECYCLE_KEY   sent as the X-Mosaid-Key header. Empty = the whole feature is off. NEVER logged, never in a row, never in an error.
 // A lifecycle event is posted as {event, email, name, lang, params}; a demo lead as {request_id, created_at, company, name, phone, email, city, trade}.
 // One try = one POST with a 10 s timeout. 2xx = done. 408 / 429 / 5xx / no answer = tried again later (10 min, 30 min, 2 h, 6 h, 12 h; 6 tries
-// in all). Any other 4xx = failed at once (the payload is wrong: retrying cannot help). The summary and the errors hold counts and codes only.
+// in all; delivery is AT-LEAST-ONCE: if the POST succeeded but the finish call failed, the row comes back after 15 minutes and is sent again).
+// A batch is 25 rows so every claimed row is posted well inside that 15-minute window. Any other 4xx = failed at once (the payload is wrong: retrying cannot help). The summary and the errors hold counts and codes only.
 import type { Db } from '../../../db/src/db.js';
 import type { Fetcher } from '../auth/recovery-http.js';
 
@@ -130,7 +131,7 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
       ...(config.url !== null ? ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d'] : []),
       ...(config.demoUrl !== null ? [DEMO_LEAD_EVENT] : []),
     ];
-    const rows = await call<OutboxRow>(db, 'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM app.lifecycle_claim($1::int, $2::text[])', [deps.limit ?? 50, events]);
+    const rows = await call<OutboxRow>(db, 'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM app.lifecycle_claim($1::int, $2::text[])', [deps.limit ?? 25, events]);
     s.claimed = rows.length;
     for (const row of rows) {
       const r = await postRow(config, row, deps.fetcher);

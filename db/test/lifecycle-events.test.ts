@@ -281,11 +281,10 @@ describe('payment, plan change, plan chosen', () => {
     expect(Object.keys(r[0]!.params)).not.toContain('INVOICE_URL');
   });
 
-  it('plan_changed: a downgrade carries IS_DOWNGRADE, an upgrade does not; the tier a payment sets is left to the payment e-mail', async () => {
+  it('plan_changed: a downgrade carries IS_DOWNGRADE, an upgrade does not; no change of tier, no e-mail', async () => {
     const c = await company();
     await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'marches', 'atelier', 'staff')`, [c.id]);
     await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'atelier', 'pro', 'staff')`, [c.id]);
-    await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'pro', 'marches', 'Paiement F-1')`, [c.id]);
     await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'pro', 'pro', 'same')`, [c.id]).catch(() => undefined);
     const r = await rows('plan_changed', c.id);
     expect(r).toHaveLength(2);
@@ -293,6 +292,55 @@ describe('payment, plan change, plan chosen', () => {
     expect(r[1]!.params.IS_DOWNGRADE).toBeUndefined();
     expect(r[1]!.params.EFFECTIVE_DATE).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
     expect(Number(r[1]!.params.NEW_MAX_LOGINS)).toBeGreaterThan(0);
+  });
+
+  const payment = (c: { id: string; owner: string }, invoice: string) =>
+    sql(
+      `INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                                              list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+       VALUES ($1, $2, '2026-12-01', $3, 'pro', 'Pro', 'quarterly', '2026-12-01', '2027-02-28', 120000, 120000, 2000, 24000, 144000,
+               $4, '2026-12-01', '{}'::jsonb, '{}'::jsonb)`,
+      [c.id, c.owner, `MOS-${invoice.slice(-4)}-2612`, invoice],
+    );
+
+  it('plan_changed: a staff note that only LOOKS like a payment note is still told; the tier a recorded payment sets is not (payment e-mail only)', async () => {
+    const c = await company();
+    await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'atelier', 'pro', 'Paiement par chèque, passage en Pro')`, [c.id]);
+    expect(await rows('plan_changed', c.id)).toHaveLength(1);
+    // the real path of 1392: the tier event first, the payment row after, in ONE transaction
+    const d = await company();
+    await t.db.exec('BEGIN');
+    try {
+      await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'atelier', 'pro', 'Paiement F-LC-REAL')`, [d.id]);
+      await payment(d, 'F-LC-REAL');
+      await t.db.exec('COMMIT');
+    } catch (e) {
+      await t.db.exec('ROLLBACK');
+      throw e;
+    }
+    expect(await rows('plan_changed', d.id)).toHaveLength(0);
+    expect(await rows('payment_received', d.id)).toHaveLength(1);
+  });
+
+  it('a failure inside the e-mail hooks never rolls back the payment, the tier change or the plan choice', async () => {
+    const def = (await sql<{ d: string }>(`SELECT pg_get_functiondef('app._lifecycle_owner(uuid)'::regprocedure) AS d`))[0]!.d;
+    const c = await company();
+    await sql(`CREATE OR REPLACE FUNCTION app._lifecycle_owner(p_company uuid) RETURNS uuid LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$`);
+    try {
+      await payment(c, 'F-LC-BOOM');
+      await sql(`INSERT INTO public.company_plan_tier_events (company_id, from_tier, to_tier, note) VALUES ($1, 'atelier', 'pro', 'staff')`, [c.id]);
+      await sql(
+        `INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
+         VALUES ($1, 'pro', 'quarterly', 120000, 120000, 'MOS-b00b-2612', 'pending')`,
+        [c.id],
+      );
+    } finally {
+      await sql(def);
+    }
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1 AND invoice_number = 'F-LC-BOOM'`, [c.id])).toHaveLength(1);
+    expect(await sql(`SELECT 1 FROM public.company_plan_tier_events WHERE company_id = $1`, [c.id])).toHaveLength(1);
+    expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [c.id])).toHaveLength(1);
+    expect(await sql(`SELECT 1 FROM app.lifecycle_event_outbox WHERE company_id = $1`, [c.id])).toHaveLength(0);
   });
 });
 

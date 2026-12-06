@@ -75,7 +75,7 @@ export interface BillingDeps {
   /** A connection that may SET ROLE app_mailer (the migration login, or the mailer login). */
   db: Db;
   mailer: TemplateMailer;
-  /** 1457: the lifecycle sender is configured (N8N_LIFECYCLE_URL + key). Without it a trial_lock_7d row is not claimed (counted noTemplate) and goes out once it is on. */
+  /** 1457: the lifecycle sender is configured (N8N_LIFECYCLE_URL + key). Without it a trial_lock_7d row is not claimed (counted noTemplate); it is due only on days 23 and 24 of the read-only window, so if it is still off on both days that e-mail is skipped for good. */
   lifecycleOn?: boolean;
   /** A run for another day (preview only: refused unless dryRun). Default: today, from the database. */
   day?: string;
