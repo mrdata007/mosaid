@@ -255,7 +255,7 @@
     "postHelp": "Valider enregistre les bulletins et l'écriture comptable. Le code PIN est demandé.",
     "postNoRight": "La validation est faite par une personne qui a le droit « Valider la paie » (le gérant en général).",
     "postDone": "Paie validée. Les bulletins de paie sont prêts.",
-    "postedNext": "Étape suivante : payez les salaires : « Fichier de virement » ou « Enregistrer le paiement », juste en dessous."
+    "postedNext": "Étape suivante : payez les salaires. « Fichier de virement » ou « Enregistrer le paiement », juste en dessous."
   },
   "changes": {
     "title": "Changements depuis le mois dernier",

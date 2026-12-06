@@ -464,10 +464,9 @@ function ChangesCard({ changes, hasPrev, prevName, personTo, run }: { changes: C
 
 /** "Valider la paie": the month, the head count and the net as the database sums them (never added up here). The PIN is
  * asked by the API client (pin_required, one PIN per 60 minutes); the same event id is sent again on a retry or a double tap. */
-function PostDialog({ run, row, onClose }: { run: Run; row: RunRow; onClose: () => void }) {
+function PostDialog({ run, row, eventFor, onClose }: { run: Run; row: RunRow; eventFor: (body: object) => string; onClose: () => void }) {
   const { t } = useTranslation('paie');
   const client = useApiClient();
-  const eventFor = useEventFor();
   const write = useWrite();
   const monthName = useMonthName();
   function submit() {
@@ -504,6 +503,7 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
   const canCheck = granted.has('payroll.check');
   const canPost = granted.has('payroll.post');
   const [posting, setPosting] = useState(false);
+  const postEventFor = useEventFor(); // per run (not per dialog opening): a close and reopen after a lost answer sends the same id
   const unverified = run.warnings.find((w) => w.code === 'rate_unverified');
   const peopleBlocked = run.people.filter((p) => p.excludedReason === null && blockingOf(p.warnings).length > 0);
   function check() {
@@ -580,7 +580,7 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
             ) : (
               <p className="o-pa-help">{t('controle.postNoRight')}</p>
             )}
-            {posting && row && <PostDialog run={run} row={row} onClose={() => setPosting(false)} />}
+            {posting && row && <PostDialog run={run} row={row} eventFor={postEventFor} onClose={() => setPosting(false)} />}
           </>
         )}
         {run.status === 'valide' && (

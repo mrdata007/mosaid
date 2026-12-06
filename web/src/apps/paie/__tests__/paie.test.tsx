@@ -502,10 +502,45 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(screen.getByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeInTheDocument();
   });
 
+  it('PIN accepted: the same post is sent again with the same event id; a close and reopen after a lost answer keeps the id', async () => {
+    let done = false;
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : done ? postedRun() : checkedRun()),
+      first: [failure(payrollRunPost, 401, 'pin_required'), fixture(payrollRunPost, () => ((done = true), { id: RUN })), fixture(payrollPayslipsList, SLIPS)],
+      routes: { 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+    const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+    await user.type(within(pin).getByLabelText(/^Code PIN/), '483920');
+    await user.click(within(pin).getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('Paie validée.', {}, T)).toBeInTheDocument();
+    const posts = calls('payroll.run_post');
+    expect(posts.length).toBe(2);
+    expect((posts[1]!.input as { clientEventId: string }).clientEventId).toBe((posts[0]!.input as { clientEventId: string }).clientEventId);
+  });
+
+  it('closing and reopening the dialog after a refusal sends the same event id', async () => {
+    const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, 500, 'internal'), failure(payrollRunPost, 500, 'internal')] });
+    const title = 'Valider la paie de novembre 2026 ?';
+    for (let i = 0; i < 2; i++) {
+      await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+      const dlg = await screen.findByRole('dialog', { name: title });
+      await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+      await within(dlg).findByRole('alert', {}, T);
+      await user.click(within(dlg).getByRole('button', { name: 'Pas maintenant' }));
+    }
+    const ids = calls('payroll.run_post').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
   it.each([
     ['stale', 409, /Des données ont changé depuis le calcul/],
     ['invalid_transition', 409, /Cette paie n'est pas vérifiée/],
     ['rate_unverified', 409, /Taux non validés par le comptable/],
+    ['rule_missing', 409, /Un compte comptable de la paie manque/],
     ['forbidden_role', 403, /Vous n'avez pas le droit de faire cela dans la paie/],
   ] as const)('posting refused (%s) is said in words, in the dialog', async (code, status, text) => {
     const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, status, code)] });
