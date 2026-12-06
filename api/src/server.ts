@@ -1,7 +1,7 @@
 import { registerUbl } from './einvoice/routes.js';
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
-import { createHmac } from 'node:crypto';
+import { createHmac, createPublicKey, type KeyObject } from 'node:crypto';
 import { issueRegisterHealth } from './issue-register-health.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -57,6 +57,7 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -146,6 +147,8 @@ export interface ServerDeps {
   portalMinAuthMs?: number;
   /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
   mailer?: Mailer;
+  /** 1480: RSA public key for sealing self-signup activation tokens into 1380 auth.activation_outbox (default: derived from config.activationSender.key). */
+  activationSealKey?: KeyObject | null;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -207,6 +210,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
           url: typeof req.url === 'string'
             ? req.url
                 .replace(/([?&]name=)[^&]*/g, '$1[masqué]')
+                .replace(/([?&]token=)[^&]*/g, '$1[masqué]')
                 .replace(/(\/v1\/public\/inbox-upload\/)[^/?#]*/g, '$1[masqué]')
             : req.url,
           hostname: req.hostname,
@@ -539,13 +543,35 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and
   // error shapes. No session, no cookie read.
+  const leadAlert = deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log);
   void app.register(async (scope) => {
     registerDemoRequestRoute(scope, {
       pool: deps.db,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
-      alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
+      alert: leadAlert,
       receivedMail: deps.demoReceivedMail ?? makeDemoReceivedSender(config.recovery?.email ? httpTemplateMailer(config.recovery.email) : null, app.log),
+    });
+  });
+
+  // 1480 Self-service sign-up (/v1/public/signup*): OFF by default (SELF_SIGNUP_ENABLED=false -> 404).
+  // Own scope for its body parser, CORS and error shapes. No session, no cookie read; never holds n8n keys.
+  const signupActivationSealKey =
+    deps.activationSealKey !== undefined
+      ? deps.activationSealKey
+      : config.activationSender
+        ? createPublicKey(config.activationSender.key)
+        : null;
+  void app.register(async (scope) => {
+    registerSelfSignupRoutes(scope, {
+      pool: deps.db,
+      enabled: config.selfSignupEnabled === true,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+      dailyMax: config.selfSignupDailyMax ?? 20,
+      pendingMax: config.selfSignupPendingMax ?? 200,
+      alert: leadAlert,
+      activationSealKey: signupActivationSealKey,
     });
   });
 

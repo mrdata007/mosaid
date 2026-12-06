@@ -23,6 +23,15 @@ export async function purgeDemoRequests(db: Db, opts: { dryRun: boolean; now?: D
   return Number(rows[0]?.n ?? 0);
 }
 
+/** 1480: Deletes (or, dry run, counts) unconfirmed self-signups older than 7 days at `now` (law 09-08). */
+export async function purgePendingSelfSignups(db: Db, opts: { dryRun: boolean; now?: Date }): Promise<number> {
+  const rows = await db.query<{ n: number }>('SELECT app.purge_pending_self_signups($1, coalesce($2::timestamptz, now())) AS n', [
+    opts.dryRun,
+    opts.now ? opts.now.toISOString() : null,
+  ]);
+  return Number(rows[0]?.n ?? 0);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let args: { dryRun: boolean };
   try {
@@ -34,7 +43,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
   try {
     const n = await purgeDemoRequests(db, args);
+    const s = await purgePendingSelfSignups(db, args);
     console.log(args.dryRun ? `dry run: ${n} demo request(s) older than 12 months would be deleted` : `purged ${n} demo request(s) older than 12 months`);
+    console.log(args.dryRun ? `dry run: ${s} unconfirmed self-signup(s) older than 7 days would be deleted` : `purged ${s} unconfirmed self-signup(s) older than 7 days`);
   } finally {
     await db.close();
   }
