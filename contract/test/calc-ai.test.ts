@@ -32,7 +32,7 @@ describe('proposals are closed shapes', () => {
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: [{ ...line, qty: '-1' }] }).success).toBe(false);
   });
   it('bordereau: sections of the linked calculation by id, label, group, a guessed quantity; no price, cost, rate, margin, unit or price number key can exist', () => {
-    const b = { task: 'bordereau', tenderId: ev, estimateId: ev, from: 0, groups: [{ title: 'G' }], flags: [], lines: [{ section: ev, group: 0, label: 'Béton', qty: null, qtyGuessed: false }] };
+    const b = { task: 'bordereau', tenderId: ev, estimateId: ev, from: 0, groups: [{ title: 'G' }], flags: [], lines: [{ section: ev, group: 0, label: 'Béton', qty: null, qtyGuessed: false, was: 'Titre' }] };
     expect(CalcAiBordereauPayload.safeParse(b).success).toBe(true);
     expect(CalcAiBordereauPayload.safeParse({ ...b, lines: [{ ...b.lines[0], label: null }] }).success).toBe(true);
     for (const extra of ['unitPriceCentimes', 'costCentimes', 'rateBp', 'marginBp', 'hint', 'unit', 'priceNo'])
@@ -64,9 +64,9 @@ describe('the kept lines as a calc.save patch', () => {
     const sec = (id: string, position: number, title: string, qty: string | null, groupId: string | null = null) => ({ id, groupId, position, title, mode: 'per_unit' as const, priceNo: '1.1', unit: 'm3', qty });
     const base = { groups: [], sections: [sec(U1, 1, 'Lot · Béton', '0.000'), sec(U2, 2, 'Lot · Poteaux', '12.000'), sec(U3, 3, 'Lot · Dalle', '3.000')] };
     const lines = [
-      { section: U1, group: 0, label: 'Béton', qty: '5', qtyGuessed: true },
-      { section: U2, group: 1, label: null, qty: '99', qtyGuessed: true },
-      { section: 'inconnue', group: 0, label: 'Fantôme', qty: null, qtyGuessed: false },
+      { section: U1, group: 0, label: 'Béton', qty: '5', qtyGuessed: true, was: 'Lot · Béton' },
+      { section: U2, group: 1, label: null, qty: '99', qtyGuessed: true, was: 'Lot · Poteaux' },
+      { section: 'inconnue', group: 0, label: 'Fantôme', qty: null, qtyGuessed: false, was: 'x' },
     ];
     const patch = bordereauPatch(base, [{ title: 'Fondations' }, { title: 'Élévation' }], lines, id);
     expect(CalcPatch.safeParse(patch).success).toBe(true);
@@ -81,13 +81,18 @@ describe('the kept lines as a calc.save patch', () => {
   });
   it('bordereau: a calculation that already has its lots keeps them (no new group, the group of each section stays)', () => {
     const base = { groups: [{ id: 'g1' }], sections: [{ id: 's1', groupId: 'g1', position: 1, title: 'T', mode: 'per_unit' as const, priceNo: null, unit: null, qty: '1.000' }] };
-    const patch = bordereauPatch(base, [{ title: 'Autre' }], [{ section: 's1', group: 0, label: 'Nouveau', qty: null, qtyGuessed: false }], id);
+    const patch = bordereauPatch(base, [{ title: 'Autre' }], [{ section: 's1', group: 0, label: 'Nouveau', qty: null, qtyGuessed: false, was: 'T' }], id);
     expect(patch.groups).toBeUndefined();
     expect(patch.sections!.upsert[0]).toMatchObject({ id: 's1', groupId: 'g1', title: 'Nouveau' });
   });
+  it('B5: a title the person changed since the proposal (title != was) is never overwritten', () => {
+    const base = { groups: [], sections: [{ id: U1, groupId: null, position: 1, title: 'Mon titre', mode: 'per_unit' as const, priceNo: null, unit: null, qty: '1.000' }] };
+    const p = bordereauPatch(base, [], [{ section: U1, group: null, label: 'Proposé', qty: null, qtyGuessed: false, was: 'Titre du bordereau' }], id);
+    expect(p.sections!.upsert[0]!.title).toBe('Mon titre');
+  });
   it('long labels are cut to what the save accepts (160), a price number to 20', () => {
     const base = { groups: [], sections: [{ id: 's1', groupId: null, position: 1, title: 'T', mode: 'per_unit' as const, priceNo: '1'.repeat(30), unit: null, qty: null }] };
-    const p = bordereauPatch(base, [], [{ section: 's1', group: null, label: 'x'.repeat(300), qty: null, qtyGuessed: false }], id);
+    const p = bordereauPatch(base, [], [{ section: 's1', group: null, label: 'x'.repeat(300), qty: null, qtyGuessed: false, was: 'T' }], id);
     expect(p.sections!.upsert[0]!.title).toHaveLength(160);
     expect(p.sections!.upsert[0]!.priceNo).toHaveLength(20);
   });

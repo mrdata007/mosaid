@@ -230,6 +230,8 @@ const DETAIL_CODES: readonly string[] = [
   'transfer_exists',
   // 1120: the line number of a refused préétabli ('line N'), nothing else.
   'cnss_preetabli_invalid',
+  // 1443: the price number of the bordereau line that has no printed quantity (cost_from_calc), nothing else.
+  'invalid_quantity',
 ];
 const DETAIL_MAX = 500;
 const CHEQUE_DATE_ERROR = {

@@ -41,6 +41,8 @@ export const CalcAiBordereauLine = z.strictObject({
   /** Only where the tender line printed no quantity: the model's guess, always qtyGuessed (shown « à vérifier »). */
   qty: Qty.nullable(),
   qtyGuessed: z.boolean(),
+  /** The section's title when the proposal was made: a title the person changed since is never overwritten (Fable review B5). */
+  was: Text(160),
 });
 export const CalcAiBordereauPayload = z.strictObject({
   task: z.literal('bordereau'),

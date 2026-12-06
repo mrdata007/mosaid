@@ -8,6 +8,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useBridgeRights } from './bridge-rights';
 import { ErrorState, Loading } from '../../views/states/states';
@@ -223,11 +224,21 @@ export function TenderWriteback({ e, tenderId }: { e: CalcEstimate; tenderId: st
   const { t } = useTranslation('calc');
   const rights = useBridgeRights();
   const [count, setCount] = useState<number | null>(null);
+  const [noQty, setNoQty] = useState<string | null>(null);
   const client = useApiClient();
   const w = useCalcWrite(bridgeQueries);
   if (!rights.owner || !rights.marches || !rights.perms.has('tenders.manage')) return null;
   return <><button type="button" className="o-btn" disabled={w.busy} onClick={async () => {
-    const r = await w.run(() => client.callOp(tenderLinesCostFromCalc, { tenderId, id: e.id, revision: e.revision }));
+    setNoQty(null);
+    const r = await w.run(async () => {
+      try {
+        return await client.callOp(tenderLinesCostFromCalc, { tenderId, id: e.id, revision: e.revision });
+      } catch (err) {
+        // a bordereau line with no printed quantity: say which one (its price number, the only detail the server gives)
+        if (err instanceof ApiFailure && err.code === 'invalid_quantity') setNoQty(err.detail ?? '');
+        throw err;
+      }
+    });
     if (r) setCount(r.count);
-  }}>{t('bridge.writeCosts')}</button>{count !== null && <p role="status">{t('bridge.costCount', { count })}</p>}<Refusal code={w.refusal} /></>;
+  }}>{t('bridge.writeCosts')}</button>{count !== null && <p role="status">{t('bridge.costCount', { count })}</p>}{w.refusal === 'invalid_quantity' && noQty !== null ? <p className="o-calc-note" data-tone="danger" role="alert">{t('bridge.noQty', { no: noQty })}</p> : <Refusal code={w.refusal} />}</>;
 }

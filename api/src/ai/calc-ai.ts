@@ -34,6 +34,8 @@ export interface CalcAiBordereauFact {
   n: number;
   /** The section of the linked calculation (never sent to the model: it maps the answer back). */
   section: string;
+  /** The section's current title (kept in the proposal as `was`; never sent to the model). */
+  title: string;
   priceNo: string | null;
   designation: string;
   unit: string | null;
@@ -63,7 +65,7 @@ export function buildSuggestPrompt(facts: { description: string; templates: Calc
 
 export function buildBordereauPrompt(facts: { hasGroups: boolean; lines: CalcAiBordereauFact[] }) {
   // the section ids stay on our side: the model sees only the number, the price number, the text, the unit, the printed quantity, the lot
-  const shown = facts.lines.map(({ section: _s, ...rest }) => rest);
+  const shown = facts.lines.map(({ section: _s, title: _t, ...rest }) => rest);
   return {
     system:
       'You help a small Moroccan construction company tidy the calculation made from the bordereau of a tender. The lines already exist: ' +
@@ -174,7 +176,7 @@ export function parseBordereau(
     const g = a && typeof a.group === 'number' && Number.isInteger(a.group) && a.group >= 0 && a.group < groups.length ? a.group : null;
     // a printed quantity is never touched; the model's fills only a line that printed none, and is always marked
     const guessed = qtyText(f.quantity) === null && a ? qtyText(a.quantity) : null;
-    return { section: f.section, group: g, label: a ? clean(a.label, 160) : null, qty: guessed, qtyGuessed: guessed !== null };
+    return { section: f.section, group: g, label: a ? clean(a.label, 160) : null, qty: guessed, qtyGuessed: guessed !== null, was: f.title.slice(0, 160) };
   });
   if (lines.length === 0) return null;
   const flags: string[] = [];

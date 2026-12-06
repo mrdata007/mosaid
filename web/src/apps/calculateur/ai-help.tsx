@@ -180,7 +180,14 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
       setFailure(null);
       try {
         // « Lire un bordereau » builds on the calculation linked to the tender: made first, with no model and for free (or found again)
-        if (help === 'bordereau') await client.callOp(tenderLinesToCalc, { tenderId: tender });
+        // Only the owner may make it: anyone else goes on to the run, which answers not_found while no calculation is linked.
+        if (help === 'bordereau') {
+          try {
+            await client.callOp(tenderLinesToCalc, { tenderId: tender });
+          } catch (e) {
+            if (!(e instanceof ApiFailure && e.code === 'forbidden_role')) throw e;
+          }
+        }
         const a = await request(() => transport.post('/v1/ai/calc-run', body(event.current!.id)), CalcAiRunAnswer, false);
         await queries.invalidateQueries({ queryKey: [calcAiDrafts.name] });
         // a finished run (proposal or failure) is never replayed by a retry: the next click is a new run, a new call
@@ -251,7 +258,7 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
       )}
       {error !== null && (
         <p role="alert" className="o-calc-note" data-tone="error">
-          {errorText(error)}
+          {help === 'bordereau' && error instanceof ApiFailure && error.code === 'not_found' ? t('ai.errors.no_calc') : errorText(error)}
         </p>
       )}
       {failure === 'en_cours' && (

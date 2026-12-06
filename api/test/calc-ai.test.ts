@@ -330,7 +330,7 @@ describe('bordereau', () => {
     expect(p.lines[2]).toMatchObject({ group: null, label: 'Dalle', qty: null, qtyGuessed: false });
     // a section the model skipped keeps its title (label null) and group; no money key, no unit, no price number in a line
     expect(p.lines[3]).toMatchObject({ label: null, group: null, qty: null });
-    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'qty', 'qtyGuessed', 'section']);
+    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'qty', 'qtyGuessed', 'section', 'was']);
     expect(await moneyDigest()).toBe(before);
   });
 
@@ -509,7 +509,7 @@ describe('D14: no price, cost, rate or margin on any AI path', () => {
     await expect(bad(base)).resolves.toBeDefined();
     await expect(bad({ ...base, lines: [{ key: 'a', label: 'A', unit: null, qty: '1', unitCostCentimes: 5 }] })).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...base, price: 5 })).rejects.toThrow(/invalid_event/);
-    const b = { task: 'bordereau', tenderId: randomUUID(), estimateId: randomUUID(), from: 0, groups: [], flags: [], lines: [{ section: randomUUID(), group: null, label: 'A', qty: '1', qtyGuessed: false }] };
+    const b = { task: 'bordereau', tenderId: randomUUID(), estimateId: randomUUID(), from: 0, groups: [], flags: [], lines: [{ section: randomUUID(), group: null, label: 'A', qty: '1', qtyGuessed: false, was: 'T' }] };
     await expect(bad(b, 'bordereau')).resolves.toBeDefined();
     await expect(bad({ ...b, lines: [{ ...b.lines[0], marginBp: 5 }] }, 'bordereau')).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...b, lines: Array.from({ length: 201 }, () => b.lines[0]) }, 'bordereau')).rejects.toThrow(/invalid_input/);
@@ -680,6 +680,15 @@ describe('Fable review fixes (M1-M7, S1, C)', () => {
     expect(text).not.toContain('Article avec TVA');
     expect(text).toContain('[masqué]');
     expect(rows.some((r) => r.action === 'update')).toBe(true);
+  });
+
+  it('B2: a bordereau proposal in the OLD shape (#410, no estimateId) is not listed and does not break the list', async () => {
+    const old = { task: 'bordereau', tenderId: tender, from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: null, label: 'Ancien', unit: null, qty: '1', qtyGuessed: false }] };
+    const id = (await admin<{ id: string }>(`INSERT INTO ai_drafts (company_id, kind, payload, created_by) VALUES ($1, 'calc_lines', $2::jsonb, $3) RETURNING id::text AS id`, [A.companyId, JSON.stringify(old), A.userIds.owner]))[0]!.id;
+    const list = await drafts(OWNER(), null);
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.some((x) => x.id === id)).toBe(false);
+    await admin(`DELETE FROM ai_drafts WHERE id = $1`, [id]);
   });
 
   it('M3: a bordereau proposal needs tenders.view + Marchés + pack to be read, decided or rejected (a métreur with calc.use only gets 404)', async () => {

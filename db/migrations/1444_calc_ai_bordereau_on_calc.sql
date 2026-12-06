@@ -5,6 +5,9 @@
 -- accepted lines go through calc.save by section id).
 -- Restated from their latest definitions (1441): app._calc_ai_check_payload (the bordereau key lists: sections by id, no price
 -- number / unit: they stay the tender's) and app.calc_ai_begin (the bordereau branch; the facts are the linked calculation's sections).
+-- app.calc_ai_drafts_list is restated from 1442 with one more line: a bordereau proposal in the OLD shape (#410: no estimateId) is not listed
+-- (it can no longer be applied, and the strict output would fail the whole list). Each proposal line carries `was`, the section's title at the
+-- time of the proposal, so a second apply never overwrites a title the person changed since.
 -- Same wall as before: tenders.view + Marchés plan + pack + calc.use, no money sent, switch calc_lines OFF by default.
 
 CREATE OR REPLACE FUNCTION app._calc_ai_check_payload(p_task text, p jsonb) RETURNS void
@@ -24,7 +27,7 @@ CREATE OR REPLACE FUNCTION app._calc_ai_check_payload(p_task text, p jsonb) RETU
       v_list := 'lines'; v_keys := ARRAY['key', 'label', 'unit', 'qty'];
     ELSIF p_task = 'bordereau' THEN
       PERFORM app._json_keys(p, ARRAY['task', 'tenderId', 'estimateId', 'from', 'groups', 'lines', 'flags']);
-      v_list := 'lines'; v_keys := ARRAY['section', 'group', 'label', 'qty', 'qtyGuessed'];
+      v_list := 'lines'; v_keys := ARRAY['section', 'group', 'label', 'qty', 'qtyGuessed', 'was'];
     ELSIF p_task = 'prices' THEN
       PERFORM app._json_keys(p, ARRAY['task', 'documentId', 'supplier', 'listDate', 'rows', 'flags']);
       v_list := 'rows'; v_keys := ARRAY['ref', 'designation', 'unit', 'unitCostCentimes', 'vatRateBp', 'page', 'box'];
@@ -148,10 +151,10 @@ CREATE OR REPLACE FUNCTION app.calc_ai_begin(p_event uuid, p_task text, p_text t
       -- Explicit columns: the section id (to map the answer back, never shown to the model), price number, designation, unit, the
       -- PRINTED quantity, the lot title. No money column of the tender or of the calculation is read.
       SELECT jsonb_build_object('total', v_n, 'from', v_from, 'estimateId', v_est, 'hasGroups', v_has, 'lines', coalesce(jsonb_agg(
-               jsonb_build_object('n', z.n, 'section', z.section_id, 'priceNo', z.price_no, 'designation', left(z.designation, 300),
+               jsonb_build_object('n', z.n, 'section', z.section_id, 'title', left(z.title, 160), 'priceNo', z.price_no, 'designation', left(z.designation, 300),
                                   'unit', z.unit, 'quantity', z.quantity::text, 'lot', z.lot) ORDER BY z.n), '[]'::jsonb))
         INTO v_facts
-        FROM (SELECT (row_number() OVER (ORDER BY cs.position, cs.id))::integer AS n, cs.id AS section_id, pl.price_no, pl.designation,
+        FROM (SELECT (row_number() OVER (ORDER BY cs.position, cs.id))::integer AS n, cs.id AS section_id, cs.title, pl.price_no, pl.designation,
                      pl.unit, pl.quantity, left(lo.object, 160) AS lot
                 FROM public.calc_tender_sections ts
                 JOIN public.calc_sections cs ON cs.company_id = ts.company_id AND cs.id = ts.section_id
@@ -189,5 +192,40 @@ CREATE OR REPLACE FUNCTION app.calc_ai_begin(p_event uuid, p_task text, p_text t
     VALUES (c, p_event, v_hash, p_task, v_model, v_user)
     RETURNING * INTO v_run;
     RETURN jsonb_build_object('runId', v_run.id, 'replay', false, 'status', 'en_cours', 'draftId', NULL, 'model', v_model, 'facts', v_facts);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.calc_ai_drafts_list(p_status text) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    v_templates boolean;
+    v_tenders boolean;
+  BEGIN
+    PERFORM app._calc_require('calc.use');
+    v_templates := app.has_permission('calc.templates') AND app._calc_can_price();
+    v_tenders := app.has_permission('tenders.view') AND app.company_plan_tier() = 'marches' AND app.construction_pack_on();
+    IF p_status IS NOT NULL AND p_status NOT IN ('proposed', 'accepted', 'rejected') THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    RETURN coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+               'id', d.id, 'kind', d.kind, 'status', d.status, 'payload', d.payload,
+               'createdAtLocal', app.casablanca_local(d.created_at),
+               'createdByName', (SELECT u.display_name FROM public.users u WHERE u.id = d.created_by),
+               'decidedAtLocal', CASE WHEN d.decided_at IS NULL THEN NULL ELSE app.casablanca_local(d.decided_at) END,
+               'resultId', d.result_id, 'rejectReason', d.reject_reason,
+               'documentName', CASE WHEN d.kind = 'calc_prices'
+                                    THEN (SELECT left(x.name, 200) FROM public.drive_documents x
+                                           WHERE x.company_id = c AND x.id = (d.payload ->> 'documentId')::uuid AND app.drive_can_read(x.id)) END)
+             ORDER BY d.created_at DESC, d.id)
+        FROM (SELECT * FROM public.ai_drafts x
+               WHERE x.company_id = c AND x.kind IN ('calc_lines', 'calc_prices') AND (p_status IS NULL OR x.status = p_status)
+                 AND (x.kind = 'calc_lines' OR v_templates)
+                 AND (x.payload ->> 'task' IS DISTINCT FROM 'bordereau' OR v_tenders)
+                 AND (x.payload ->> 'task' IS DISTINCT FROM 'bordereau' OR x.payload ? 'estimateId')
+               ORDER BY x.created_at DESC, x.id LIMIT 50) d), '[]'::jsonb);
   END
   $$;

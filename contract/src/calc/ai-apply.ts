@@ -49,7 +49,8 @@ export function bordereauPatch(
           id: s.id,
           groupId: regroup && l.group !== null ? (groupId.get(l.group) ?? s.groupId) : s.groupId,
           position: s.position,
-          title: (l.label ?? s.title).slice(0, 160),
+          // the label replaces the title only while the title is still the one the proposal saw (never over the person's own edit)
+          title: l.label !== null && s.title === l.was ? l.label.slice(0, 160) : s.title,
           mode: s.mode,
           priceNo: s.priceNo ? s.priceNo.slice(0, 20) : null,
           unit: s.unit,
