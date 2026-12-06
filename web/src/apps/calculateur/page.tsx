@@ -126,7 +126,7 @@ function Home() {
             {home.data.recent.map((r) => (
               <li key={r.id}>
                 <button type="button" className="o-calc-card" onClick={() => navigate(`${CALC_PATH}?id=${r.id}`)}>
-                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture)}aria-hidden="true" />
+                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture)} aria-hidden="true" />
                   <span className="o-calc-card__body">
                     <span className="o-calc-card__title">{r.title}</span>
                     <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
