@@ -1509,8 +1509,11 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
   async function give(c: Co, paper: string, leaf: string) {
     await c.asPin(`SELECT app.instrument_give($1,$2,$3,true,NULL,NULL)`, [randomUUID(), paper, leaf]);
   }
-  async function reject(c: Co, paper: string, dayIso: string) {
-    await c.asPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'signature_non_conforme')`, [randomUUID(), paper, dayIso]);
+  // The outcome day is the database's own app.today(), read in the same statement as the check, never a day
+  // read earlier by the test: a test that straddles the day change (00:00 UTC in PGlite) would otherwise
+  // reject on a day before the handover (given_at is stamped by the database at the give).
+  async function reject(c: Co, paper: string) {
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'rejected',app.today(),NULL,NULL,'signature_non_conforme')`, [randomUUID(), paper]);
   }
   async function linesOf(c: Co, paper: string) {
     const rows = await db.asAdmin((q) =>
@@ -1548,10 +1551,10 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
 
     const cashed = await saveCategory(c, 'salaires', 500_000, 'Salarié Encaissé', todayIso);
     await give(c, cashed, '0020001');
-    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), cashed, todayIso]);
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',app.today(),NULL,NULL)`, [randomUUID(), cashed]);
     const rejected = await saveCategory(c, 'salaires', 200_000, 'Salarié Rejeté', todayIso);
     await give(c, rejected, '0020002');
-    await reject(c, rejected, todayIso);
+    await reject(c, rejected);
 
     // The stored handover rows credit the bank itself (books off), the mirror is the handover row swapped.
     const stored = await db.asAdmin((q) =>
@@ -1598,7 +1601,7 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     await give(c, later, '0020001');
     const during = await saveCategory(c, 'avance_personnel', 100_000, 'Avance Pause', todayIso);
     await give(c, during, '0020002');
-    await reject(c, during, todayIso);
+    await reject(c, during);
 
     await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
     await expectAllZero(c);
@@ -1615,7 +1618,7 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     ]);
 
     // Rejected once the books are back on: the replayed handover entry (found by its source event) is reversed.
-    await reject(c, later, todayIso);
+    await reject(c, later);
     const laterAfter = await linesOf(c, later);
     const laterPay = laterBefore[0]!.entry;
     expect(laterAfter.filter((l) => l.source_event === 'cheque_rejected').map((l) => l.reverses)).toEqual([laterPay, laterPay]);
@@ -1644,7 +1647,7 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     await give(c, kept, '0020002');
     const rejected = await saveCategory(c, 'tva', 60_000, 'DGI Off', todayIso);
     await give(c, rejected, '0020003');
-    await reject(c, rejected, todayIso);
+    await reject(c, rejected);
     await db.asAdmin(async (q) => {
       await q(`ALTER TABLE public.issued_instruments DISABLE TRIGGER USER`);
       await q(
@@ -1670,7 +1673,7 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     expect(await linesOf(c, old)).toEqual([]);
     expect(await balanceOfKey(c, 'cheques_issued')).toBe(0);
 
-    await reject(c, old, todayIso);
+    await reject(c, old);
     const events = await checks(c);
     expect(events.find((r) => r.code === 'events_posted')!.actual_centimes).toBe('0');
     await expectAllZero(c);
@@ -1687,7 +1690,7 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
       { code: '6131', d: 90_000, c: 0 },
       { code: c.target2.account_code, d: 0, c: 90_000 },
     ]);
-    await reject(c, paused, todayIso);
+    await reject(c, paused);
     const pausedAfter = await linesOf(c, paused);
     expect(pausedAfter.filter((l) => l.source_event === 'cheque_rejected').map((l) => l.reverses)).toEqual([
       pausedLines[0]!.entry,
@@ -1711,13 +1714,15 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     expect(await balanceOfKey(c, 'cheques_issued')).toBe(-430_000);
 
     await query(c.co.as('owner'), 'SELECT app.ledger_pause()');
-    const stmt = await stageBalancedStmt(c.asPin, c.bank2, todayIso, todayIso, 1_000_000, [
-      [todayIso, 'CHQ 0020001 BAILLEUR', -150_000],
-      [todayIso, 'CHQ 0020002', -250_000],
+    // Read after the gives: a line day on or after the handover day and not after today, whatever the clock.
+    const lineDay = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    const stmt = await stageBalancedStmt(c.asPin, c.bank2, lineDay, lineDay, 1_000_000, [
+      [lineDay, 'CHQ 0020001 BAILLEUR', -150_000],
+      [lineDay, 'CHQ 0020002', -250_000],
     ]);
     await c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), linked, stmt.lines[0]!.id]);
     await c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), payroll, stmt.lines[1]!.id]);
-    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), manual, todayIso]);
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',app.today(),NULL,NULL)`, [randomUUID(), manual]);
 
     await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
     await expectAllZero(c);
@@ -1761,9 +1766,10 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     await lockPeriodForTest(db, c.co.co.companyId, y, m);
 
     await expect(
-      c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), manual, todayIso]),
+      c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',app.today(),NULL,NULL)`, [randomUUID(), manual]),
     ).rejects.toThrow('period_locked');
-    const stmt = await stageBalancedStmt(c.asPin, c.bank2, todayIso, todayIso, 1_000_000, [[todayIso, 'CHQ 0020002', -80_000]]);
+    const lineDay = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    const stmt = await stageBalancedStmt(c.asPin, c.bank2, lineDay, lineDay, 1_000_000, [[lineDay, 'CHQ 0020002', -80_000]]);
     await expect(
       c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), linked, stmt.lines[0]!.id]),
     ).rejects.toThrow('period_locked');
