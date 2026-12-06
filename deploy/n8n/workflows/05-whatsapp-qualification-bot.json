@@ -1,0 +1,183 @@
+{
+  "name": "Mosaid 05 — WhatsApp Qualification Bot (HMAC Verified)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp-mosaid",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wh-get",
+      "name": "Meta Verify Webhook (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query[\"hub.verify_token\"] === \"REPLACE_WITH_META_VERIFY_TOKEN\" ? $json.query[\"hub.challenge\"] : \"forbidden\" }}",
+        "options": {
+          "responseCode": "={{ $json.query[\"hub.verify_token\"] === \"REPLACE_WITH_META_VERIFY_TOKEN\" ? 200 : 403 }}"
+        }
+      },
+      "id": "wh-get-resp",
+      "name": "Return Meta Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-mosaid",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "wh-post",
+      "name": "WhatsApp Incoming (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst APP_SECRET = 'REPLACE_WITH_META_APP_SECRET';\nconst item = $input.first();\nconst sig = (item.json.headers || {})['x-hub-signature-256'] || '';\nconst raw = item.binary?.data ? Buffer.from(item.binary.data.data, 'base64') : Buffer.from(JSON.stringify(item.json.body || {}));\nconst expected = 'sha256=' + crypto.createHmac('sha256', APP_SECRET).update(raw).digest('hex');\nif (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {\n  return [{ json: { valid: false } }];\n}\nconst msg = item.json.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];\nif (!msg || !msg.from) return [{ json: { valid: false } }];\nconst txt = (msg.text?.body || '').trim().toLowerCase();\nlet reply = 'Bonjour ! Bienvenue chez Mosaid (ERP PME Maroc).\\nQuel est votre métier ? Répondez par un chiffre :\\n1 — BTP / Chantiers\\n2 — Atelier (menuiserie, métallerie)\\n3 — Négoce / Quincaillerie / Stock\\n4 — Marchés publics';\nif (txt === '1' || txt.includes('btp') || txt.includes('chantier')) {\n  reply = 'Parfait pour le BTP ! Découvrez nos écrans chantier, pointage téléphone et décomptes : https://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html\\nOutil gratuit retenue de garantie 7 % : https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\\nSouhaitez-vous un essai gratuit de 30 jours ?';\n} else if (txt === '2' || txt.includes('atelier') || txt.includes('menuis')) {\n  reply = 'Parfait pour votre atelier ! Voir Mosaid Fabrication : https://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html\\nCalculateur devis & chutes gratuit : https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html';\n} else if (txt === '3' || txt.includes('negoce') || txt.includes('stock') || txt.includes('quinc')) {\n  reply = 'Parfait pour le négoce ! Tarifs gros/détail, crédit client, stock et LCN : https://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html';\n} else if (txt === '4' || txt.includes('marche') || txt.includes('public')) {\n  reply = 'Parfait pour les marchés publics ! Simulateur prix de référence gratuit (décret 2-22-431) : https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\\nModule Marchés publics : https://mosaid.ma/logiciel-marches-publics-maroc.html';\n}\nreturn [{ json: { valid: true, to: msg.from, reply } }];"
+      },
+      "id": "route",
+      "name": "Verify HMAC & Route by Trade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-valid",
+      "name": "Valid Signature & Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_WHATSAPP_PHONE_NUMBER_ID/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_WHATSAPP_TOKEN"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: \"whatsapp\", to: $json.to, type: \"text\", text: { body: $json.reply } }) }}"
+      },
+      "id": "wa-send",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Meta Verify Webhook (GET)": {
+      "main": [
+        [
+          {
+            "node": "Return Meta Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Incoming (POST)": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC & Route by Trade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC & Route by Trade": {
+      "main": [
+        [
+          {
+            "node": "Valid Signature & Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Signature & Message?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
