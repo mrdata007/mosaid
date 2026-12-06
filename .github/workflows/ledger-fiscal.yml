@@ -18,7 +18,7 @@ permissions:
   contents: read
 jobs:
   parity:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-latest' }}
     services:
       postgres:
         image: postgres:16.16
@@ -27,6 +27,8 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: a6811a88daffb95cc0cd185fd64bbca5cabf4394
