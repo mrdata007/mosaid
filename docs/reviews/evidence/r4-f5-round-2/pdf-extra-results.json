@@ -1,0 +1,54 @@
+{
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "copy": "mosaid-r4-f5-e63743df",
+  "checks": [
+    {
+      "label": "French email preview for Arabic buyer",
+      "previewLanguage": "fr",
+      "attachmentRow": "Pièce jointe\nDV-2026-0015.pdf",
+      "sent": false
+    },
+    {
+      "label": "Quote list print affordance",
+      "quoteSelected": true,
+      "menuItems": [
+        "Exporter"
+      ],
+      "printControl": 0
+    },
+    {
+      "label": "Quote preview breadcrumb 360",
+      "text": "معاينة",
+      "left": -13.8,
+      "right": 24.3,
+      "controlPanelLeft": 8,
+      "viewport": 360,
+      "scrollWidth": 360
+    },
+    {
+      "label": "Quote preview breadcrumb 390",
+      "text": "معاينة",
+      "left": 16.2,
+      "right": 54.3,
+      "controlPanelLeft": 8,
+      "viewport": 390,
+      "scrollWidth": 390
+    },
+    {
+      "label": "Empty customer quote validation",
+      "status": 400,
+      "created": false
+    },
+    {
+      "label": "Order generated in Arabic session uses French PDF",
+      "status": 200,
+      "pdf": "french-order-control"
+    },
+    {
+      "label": "Delivery note generated in Arabic session uses French PDF",
+      "status": 200,
+      "pdf": "french-delivery-control"
+    }
+  ],
+  "errors": []
+}

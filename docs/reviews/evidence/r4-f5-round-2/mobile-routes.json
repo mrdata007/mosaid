@@ -1,0 +1,322 @@
+[
+  {
+    "path": "/a/accueil/accueil",
+    "actual": "/a/accueil/accueil",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/accueil/accueil",
+    "actual": "/a/accueil/accueil",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/ventes/devis",
+    "actual": "/a/ventes/devis",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/ventes/devis",
+    "actual": "/a/ventes/devis",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/ventes/factures",
+    "actual": "/a/ventes/factures",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/ventes/factures",
+    "actual": "/a/ventes/factures",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/comptabilite/relances",
+    "actual": "/a/comptabilite/relances",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/comptabilite/relances",
+    "actual": "/a/comptabilite/relances",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/achats/commandes",
+    "actual": "/a/achats/commandes",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/achats/commandes",
+    "actual": "/a/achats/commandes",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/inventaire/receptions",
+    "actual": "/a/inventaire/receptions",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/inventaire/receptions",
+    "actual": "/a/inventaire/receptions",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/fabrication/produits",
+    "actual": "/a/fabrication/produits",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/fabrication/produits",
+    "actual": "/a/fabrication/produits",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/chantiers/chantiers",
+    "actual": "/a/chantiers/chantiers",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/chantiers/chantiers",
+    "actual": "/a/chantiers/chantiers",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/projets/projets",
+    "actual": "/a/projets/projets",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/projets/projets",
+    "actual": "/a/projets/projets",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/employes/employes",
+    "actual": "/a/employes/employes",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/employes/employes",
+    "actual": "/a/employes/employes",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/paie/mois",
+    "actual": "/a/paie/mois",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/paie/mois",
+    "actual": "/a/paie/mois",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/pointage/appel",
+    "actual": "/a/pointage/appel",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/pointage/appel",
+    "actual": "/a/pointage/appel",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/parametres/general",
+    "actual": "/a/parametres/general",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/parametres/general",
+    "actual": "/a/parametres/general",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/calculateur/calculs",
+    "actual": "/a/calculateur/calculs",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/calculateur/calculs",
+    "actual": "/a/calculateur/calculs",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/calculateur/tarifs",
+    "actual": "/a/calculateur/tarifs",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/a/calculateur/tarifs",
+    "actual": "/a/calculateur/tarifs",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/abonnement",
+    "actual": "/abonnement",
+    "width": 360,
+    "height": 640,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  },
+  {
+    "path": "/abonnement",
+    "actual": "/abonnement",
+    "width": 390,
+    "height": 844,
+    "status": 200,
+    "lang": "ar",
+    "dir": "rtl",
+    "overflow": 0
+  }
+]

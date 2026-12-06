@@ -1,0 +1,30 @@
+{
+  "comparison": "F4.1 French construction quote and F5 French construction quote, matching line fixtures and totals",
+  "referenceRevision": "407cce62",
+  "f5Revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "size": [
+    951,
+    1345
+  ],
+  "tableAndTotalsPixelRegion": [
+    0,
+    350,
+    951,
+    540
+  ],
+  "differentPixelBoundsWithinRegion": null,
+  "arSessionPdfControls": [
+    {
+      "document": "french-invoice-control",
+      "title": "Facture FA-2026-0001"
+    },
+    {
+      "document": "french-order-control",
+      "title": "Bon de commande BC-2026-0003"
+    },
+    {
+      "document": "french-delivery-control",
+      "title": "Bon de livraison"
+    }
+  ]
+}

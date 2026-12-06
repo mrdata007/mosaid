@@ -1,0 +1,27 @@
+{
+  "copy": "mosaid-r4-f5-e63743df",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "selection": {
+    "left": 686,
+    "right": 839,
+    "top": 301,
+    "bottom": 345
+  },
+  "close": {
+    "left": 801,
+    "right": 838,
+    "top": 301,
+    "bottom": 345
+  },
+  "range": {
+    "left": 806,
+    "right": 859,
+    "top": 313,
+    "bottom": 334
+  },
+  "rangeLabel": "1-17 / 17"
+}

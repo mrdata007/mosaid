@@ -1,0 +1,357 @@
+{
+  "browser": [
+    {
+      "key": "#351",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+      "results": [
+        {
+          "name": "Arabic built-in work lots",
+          "actual": 9,
+          "expected": 9,
+          "ok": true
+        },
+        {
+          "name": "French built-in work lot leaks",
+          "actual": false,
+          "expected": false,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "#352",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "cd678a6a-befe-4bdf-bcd2-3fb2ff2a0cbb",
+      "results": [
+        {
+          "name": "Arabic default warehouse visible",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "French warehouse name absent",
+          "actual": false,
+          "expected": false,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "#366 company phone",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+      "results": [
+        {
+          "name": "One composed Western-digit phone value",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Length of committed phone",
+          "actual": 13,
+          "expected": 13,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F5 accepted quote to invoice / #350 Western digits",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+      "results": [
+        {
+          "name": "Accepted quote opens invoice dialog",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F5 Pointage width",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "cd678a6a-befe-4bdf-bcd2-3fb2ff2a0cbb",
+      "results": [
+        {
+          "name": "Document fits the viewport",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F5 Relances",
+      "profile": "services-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "16370e74-18bb-4488-a742-0026e01cbcf3",
+      "results": [
+        {
+          "name": "Queue erreichbar",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "construction-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "528db7a4-8727-47de-a630-3d7e075de171",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 390,
+          "expected": 390,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "services-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "16370e74-18bb-4488-a742-0026e01cbcf3",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "services-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "4f2371ae-f577-40f2-b0d6-44b6197ef871",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 390,
+          "expected": 390,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "cd678a6a-befe-4bdf-bcd2-3fb2ff2a0cbb",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "workshop-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "a6e15b7e-6549-4b87-8827-2f44f8ffe915",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "wholesaler-zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "449dd318-b54b-4dd8-bb4a-72a09d7b5ab1",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "workshop-zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "9c8704b2-3014-4f02-8d91-a6b374834a14",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "additionalCases": [
+    {
+      "id": "#369 Arabic activity types",
+      "ok": true,
+      "frenchLabels": [],
+      "arabic": true
+    },
+    {
+      "id": "#366 Western-digit IME, customer phone field",
+      "ok": true,
+      "committedLength": 13,
+      "expectedLength": 13
+    },
+    {
+      "id": "#374 Western-digit IME, public sender phone",
+      "ok": true,
+      "postedHttp": 201,
+      "fieldOnce": true,
+      "inboxPhoneRetained": true
+    },
+    {
+      "id": "#350 Western digits in a new Arabic invoice",
+      "ok": true,
+      "quantity": "1.25",
+      "unitPrice": "19.75"
+    }
+  ],
+  "manualPairing": [
+    {
+      "id": "#372 owner can display one-time manual enrolment code",
+      "ok": true,
+      "manualCodePresented": true,
+      "passwordFieldPresented": false
+    }
+  ]
+}

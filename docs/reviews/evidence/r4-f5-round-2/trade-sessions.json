@@ -1,0 +1,758 @@
+{
+  "freeze": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "copy": "mosaid-r4-f5-e63743df",
+  "profiles": [
+    {
+      "profile": "construction",
+      "path": "import",
+      "language": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "528db7a4-8727-47de-a630-3d7e075de171",
+      "syntheticCompany": "R4 BTP 562c7e9d (test construction)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 42,
+      "postedInvoice": "FA-2026-0042",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "b13fd416-8a9f-4dc8-951e-d448f4ddf2fd",
+          "expected": "b13fd416-8a9f-4dc8-951e-d448f4ddf2fd",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Repeat acceptance leaves one linked order",
+          "actual": true,
+          "expected": true,
+          "ok": true,
+          "repeatHttp": 409
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "c3cd7f3d-4e16-4926-9177-b9e072cd55aa",
+          "expected": "c3cd7f3d-4e16-4926-9177-b9e072cd55aa",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "construction",
+      "path": "zero",
+      "language": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+      "syntheticCompany": "R4 BTP 4ef6c6d6 (test construction)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 1,
+      "postedInvoice": "FA-2026-0001",
+      "calculatorChecks": [
+        {
+          "name": "Markup validation -1",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Markup validation 100001",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Markup validation 100000000",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "e7534906-13da-4da4-be34-76fb7cc16e23",
+          "expected": "e7534906-13da-4da4-be34-76fb7cc16e23",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Repeat acceptance leaves one linked order",
+          "actual": true,
+          "expected": true,
+          "ok": true,
+          "repeatHttp": 409
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "cbe36767-0ed2-402a-9266-6897ac10401a",
+          "expected": "cbe36767-0ed2-402a-9266-6897ac10401a",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "services",
+      "path": "import",
+      "language": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "16370e74-18bb-4488-a742-0026e01cbcf3",
+      "syntheticCompany": "R4 Services 387debc9 (test services)",
+      "firstLoginWelcome": false,
+      "invoiceNumber": 42,
+      "postedInvoice": "FA-2026-0042",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "e134f381-0efb-460b-944b-b4e8c032fe2c",
+          "expected": "e134f381-0efb-460b-944b-b4e8c032fe2c",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "060a46e0-f980-4399-87d3-d3db98626c8e",
+          "expected": "060a46e0-f980-4399-87d3-d3db98626c8e",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "services",
+      "path": "zero",
+      "language": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "4f2371ae-f577-40f2-b0d6-44b6197ef871",
+      "syntheticCompany": "R4 Services 8abd488b (test services)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 1,
+      "postedInvoice": "FA-2026-0001",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "24dd9561-9afa-4272-a1ef-e17c0c28e19f",
+          "expected": "24dd9561-9afa-4272-a1ef-e17c0c28e19f",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "a7d695a8-49cb-48d2-a222-b6d2b4ca4f84",
+          "expected": "a7d695a8-49cb-48d2-a222-b6d2b4ca4f84",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "wholesaler",
+      "path": "import",
+      "language": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "cd678a6a-befe-4bdf-bcd2-3fb2ff2a0cbb",
+      "syntheticCompany": "R4 Négoce 6c453a24 (test wholesaler)",
+      "firstLoginWelcome": false,
+      "invoiceNumber": 42,
+      "postedInvoice": "FA-2026-0042",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 14526,
+          "expected": 14526,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "85e46e71-b590-42e3-9821-eb3ef6ff0b33",
+          "expected": "85e46e71-b590-42e3-9821-eb3ef6ff0b33",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "workshop",
+      "path": "import",
+      "language": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "a6e15b7e-6549-4b87-8827-2f44f8ffe915",
+      "syntheticCompany": "R4 Atelier / fabrication 96896898 (test workshop)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 42,
+      "postedInvoice": "FA-2026-0042",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 28742,
+          "expected": 28742,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "853bb5c8-4fcc-4275-9196-eab3cf1555c3",
+          "expected": "853bb5c8-4fcc-4275-9196-eab3cf1555c3",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "wholesaler",
+      "path": "zero",
+      "language": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "449dd318-b54b-4dd8-bb4a-72a09d7b5ab1",
+      "syntheticCompany": "R4 Négoce 1e3af6cd (test wholesaler)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 1,
+      "postedInvoice": "FA-2026-0001",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 14526,
+          "expected": 14526,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "72a2df85-38be-48ad-bb83-70c546e77037",
+          "expected": "72a2df85-38be-48ad-bb83-70c546e77037",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    },
+    {
+      "profile": "workshop",
+      "path": "zero",
+      "language": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "9c8704b2-3014-4f02-8d91-a6b374834a14",
+      "syntheticCompany": "R4 Atelier / fabrication 3f5a5382 (test workshop)",
+      "firstLoginWelcome": true,
+      "invoiceNumber": 1,
+      "postedInvoice": "FA-2026-0001",
+      "calculatorChecks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 28742,
+          "expected": 28742,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "ff96c053-160b-4c8b-a3c8-c15e281d2a3e",
+          "expected": "ff96c053-160b-4c8b-a3c8-c15e281d2a3e",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "calculationErrors": []
+    }
+  ]
+}

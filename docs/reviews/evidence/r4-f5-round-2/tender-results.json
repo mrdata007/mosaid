@@ -1,0 +1,83 @@
+{
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "copy": "mosaid-r4-f5-e63743df",
+  "checks": [
+    {
+      "name": "Quantity mismatch is stale until the corresponding calculator section is updated",
+      "actual": {
+        "status": 409,
+        "code": "stale"
+      },
+      "ok": true
+    },
+    {
+      "name": "Explicit zero refused",
+      "actual": {
+        "status": 400,
+        "code": "invalid_input"
+      },
+      "ok": true
+    },
+    {
+      "name": "Two lots and linked calculation replay",
+      "groups": 2,
+      "oneCalculation": true,
+      "ok": true
+    },
+    {
+      "name": "Missing quantity refuses cost writeback atomically",
+      "actual": {
+        "status": 400,
+        "code": "invalid_quantity"
+      },
+      "costs": [
+        null,
+        null
+      ],
+      "ok": true
+    },
+    {
+      "name": "Cost only on both lots, visible sale prices unchanged",
+      "count": 2,
+      "unitCosts": [
+        250,
+        250
+      ],
+      "salePrices": [
+        1000,
+        2000
+      ],
+      "ok": true
+    },
+    {
+      "name": "Repeat writeback leaves same two lines and costs",
+      "repeat": {
+        "status": 200,
+        "code": null
+      },
+      "ok": true
+    },
+    {
+      "name": "Totals with decimal quantity, 10% and 20% VAT",
+      "actual": [
+        18500,
+        3100,
+        21600
+      ],
+      "expected": [
+        18500,
+        3100,
+        21600
+      ],
+      "ok": true
+    },
+    {
+      "name": "Separate human pricing at 20% margin on 2.50 DH cost",
+      "actual": 313,
+      "expected": 313,
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af"
+}
