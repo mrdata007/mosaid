@@ -1,0 +1,207 @@
+{
+  "copy": "mosaid-r4-f41-407cce62",
+  "freeze": "407cce620ed06fbfd9439d0fd289c6c21e07044c",
+  "company": "R4 BTP 7e1c3e03 (test construction)",
+  "scope": "Normal screen responses. Only categories with confirmed nonzero synthetic amounts are recorded.",
+  "roles": [
+    {
+      "label": "owner",
+      "codes": [
+        "calc.use",
+        "calc.price",
+        "costs.view"
+      ],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [
+        {
+          "screen": "calculator home",
+          "moneyCategories": [
+            "other-money"
+          ],
+          "responses": 3
+        },
+        {
+          "screen": "calculator editor",
+          "moneyCategories": [
+            "cost-or-margin",
+            "other-money"
+          ],
+          "responses": 1,
+          "editor": true
+        },
+        {
+          "screen": "tarifs",
+          "moneyCategories": [],
+          "responses": 1,
+          "overflow": 0
+        },
+        {
+          "screen": "sans-valeur",
+          "moneyCategories": [],
+          "responses": 1,
+          "overflow": 0
+        },
+        {
+          "screen": "listes-prix",
+          "moneyCategories": [],
+          "responses": 1,
+          "overflow": 0
+        },
+        {
+          "screen": "reglages",
+          "moneyCategories": [],
+          "responses": 1,
+          "overflow": 0
+        }
+      ]
+    },
+    {
+      "label": "calc.use only",
+      "codes": [
+        "calc.use"
+      ],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [
+        {
+          "screen": "calculator home",
+          "moneyCategories": [],
+          "responses": 3
+        },
+        {
+          "screen": "calculator editor",
+          "moneyCategories": [],
+          "responses": 1,
+          "editor": true
+        }
+      ]
+    },
+    {
+      "label": "delegated calc.price",
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "stock_value.view"
+      ],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [
+        {
+          "screen": "calculator home",
+          "moneyCategories": [
+            "other-money"
+          ],
+          "responses": 3
+        },
+        {
+          "screen": "calculator editor",
+          "moneyCategories": [
+            "cost-or-margin",
+            "other-money"
+          ],
+          "responses": 1,
+          "editor": true
+        }
+      ]
+    },
+    {
+      "label": "métreur with no stock rights",
+      "codes": [
+        "calc.use",
+        "partners.view"
+      ],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [
+        {
+          "screen": "calculator home",
+          "moneyCategories": [],
+          "responses": 3
+        },
+        {
+          "screen": "calculator editor",
+          "moneyCategories": [],
+          "responses": 1,
+          "editor": true
+        }
+      ]
+    },
+    {
+      "label": "site-scoped calc.price",
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sites.view",
+        "stock_value.view"
+      ],
+      "siteAssigned": true,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [
+        {
+          "screen": "calculator home",
+          "moneyCategories": [],
+          "responses": 3
+        },
+        {
+          "screen": "calculator editor",
+          "moneyCategories": [],
+          "responses": 1,
+          "editor": true
+        }
+      ]
+    },
+    {
+      "label": "read-only",
+      "codes": [
+        "partners.view",
+        "sale_prices.view",
+        "sales.view"
+      ],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [],
+      "access": "home navigation only"
+    },
+    {
+      "label": "Checker",
+      "codes": [],
+      "siteAssigned": false,
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "results": [],
+      "access": "home navigation only"
+    }
+  ]
+}
