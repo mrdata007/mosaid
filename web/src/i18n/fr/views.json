@@ -303,7 +303,8 @@
       "tender": "Appel d'offres",
       "guarantee": "Caution",
       "document": "Document",
-      "opportunity": "Opportunité"
+      "opportunity": "Opportunité",
+      "calc_estimate": "Calcul de devis"
     }
   },
   "kanban": {

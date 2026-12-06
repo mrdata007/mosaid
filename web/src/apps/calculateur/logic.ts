@@ -2,7 +2,7 @@
 // the live preview of quantities with the contract's evaluator (the same code the API runs on save), chunked saves
 // under the 64 KB request limit. Never an amount: money is read from the server only.
 import { applyPatch, quantitiesOf, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
-import { normalizeNumberText } from '../../views/form/parse';
+import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
 export type CalcSection = CalcEstimate['sections'][number];
@@ -192,4 +192,60 @@ export function newLine(e: CalcEstimate, sectionId: string, kind: CalcLinePatch[
 /** The badge of a line's quantity and of its cost (research 2026-12-05 (b)). */
 export function badges(l: CalcLine): { qty: string; cost: string | null } {
   return { qty: l.qtyOrigin, cost: l.costSource };
+}
+
+/**
+ * Units are data (template and stock codes, written in French). In Arabic the usual ones are said in Arabic; anything else
+ * (a stock code the company typed) is shown as it is. Matching ignores case, spaces and a final dot.
+ */
+const UNITS_AR: Record<string, string> = {
+  voyage: 'رحلة', voyages: 'رحلة', forfait: 'جزافي', ff: 'جزافي', pers: 'شخص', personne: 'شخص', personnes: 'شخص',
+  j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
+  u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
+  kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
+  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
+};
+
+/** French unit words that take an « s » (or « x ») from 2 on; abbreviations (kg, m², h, j, pers.) never change. */
+const UNITS_FR_PLURAL: Record<string, string> = {
+  'pièce': 'pièces', piece: 'pièces', voyage: 'voyages', barre: 'barres', sac: 'sacs', jour: 'jours', heure: 'heures', semaine: 'semaines',
+  'unité': 'unités', unite: 'unités', personne: 'personnes', rouleau: 'rouleaux', palette: 'palettes', tonne: 'tonnes', litre: 'litres',
+  plaque: 'plaques', panneau: 'panneaux', poteau: 'poteaux', camion: 'camions', bidon: 'bidons', boite: 'boites', 'boîte': 'boîtes',
+};
+
+/**
+ * A unit as the screen shows it in the active language ('pers.' -> 'شخص' in Arabic). With a quantity, a French word unit
+ * takes its plural from 2 on (« 120 pièces », « 1,5 pièce »). Arabic keeps the singular after a number written in digits.
+ */
+export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar', qty?: string | null): string {
+  const u = (unit ?? '').trim();
+  if (u === '') return u;
+  if (lang === 'ar') return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
+  const n = qty === undefined || qty === null ? NaN : Number(qty);
+  if (!(Math.abs(n) >= 2)) return u;
+  const plural = UNITS_FR_PLURAL[u.toLowerCase()];
+  return plural === undefined ? u : u[0] === u[0]!.toUpperCase() && u[0] !== u[0]!.toLowerCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
+}
+
+/** An ISO day or timestamp from the server -> "16/12/2026" (never the raw ISO on screen); anything else unchanged. */
+export function dayText(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(iso)?.[0] ?? null;
+  return day ? dateText(day) : iso;
+}
+
+/** The margin slider's range in % (margin on price: 0..60; mark-up on cost: 0..150), widened to hold the current rate. */
+export function sliderMax(mode: 'margin' | 'markup', rateBp: number | null): number {
+  const base = mode === 'margin' ? 60 : 150;
+  const cur = rateBp === null ? 0 : Math.ceil(rateBp / 100);
+  return Math.min(mode === 'margin' ? 95 : 1000, Math.max(base, cur));
+}
+
+/** Margin tone for the traffic light: under the company minimum = danger, within 5 points above it = warning, else good. */
+export function marginTone(marginBp: number | null, minBp: number | null): 'danger' | 'warning' | 'success' {
+  if (marginBp === null || marginBp <= 0) return 'danger';
+  const min = minBp !== null && minBp > 0 ? minBp : 0;
+  if (marginBp < min) return 'danger';
+  if (marginBp < min + 500) return 'warning';
+  return 'success';
 }

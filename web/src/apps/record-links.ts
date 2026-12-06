@@ -30,7 +30,8 @@ export type RecordKind =
   | 'opportunity'
   | 'document'
   | 'tender'
-  | 'guarantee';
+  | 'guarantee'
+  | 'calc_estimate';
 
 type Target = readonly [app: string, action: string];
 
@@ -61,12 +62,16 @@ export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   document: [['documents', 'documents']],
   tender: [['marches', 'appels-offres']],
   guarantee: [['marches', 'cautions']],
+  // 1449: « À chiffrer » activities sit on a calculation; it opens in the Calculateur (?id=, like its own links)
+  calc_estimate: [['calculateur', 'calculs']],
 };
 
 const isKind = (type: string): type is RecordKind => Object.hasOwn(RECORD_TARGETS, type);
 function pathOf([app, action]: Target, id: string): string {
   const path = `/a/${app}/${action}`;
-  return app === 'documents' ? path + '?doc=' + encodeURIComponent(id) : path + '/' + encodeURIComponent(id);
+  if (app === 'documents') return path + '?doc=' + encodeURIComponent(id);
+  if (app === 'calculateur') return path + '?id=' + encodeURIComponent(id);
+  return path + '/' + encodeURIComponent(id);
 }
 
 /** Where a record opens, without looking at rights (null: no screen for that type). */
