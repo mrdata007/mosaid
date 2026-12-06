@@ -153,3 +153,30 @@ test('desktop: the form on the reading-start side, what Mosaid is and who publis
   const boxAr = (await page.getByRole('complementary').boundingBox())!;
   expect(boxAr.x + boxAr.width).toBeLessThanOrEqual(formAr.x);
 });
+
+// The live state: the installable app is on, so the 12-digit code is offered, closed, as the second way in (SaaSFrame
+// polish 2026-12-06). Phone and desktop, French open and closed, Arabic closed.
+test('code à 12 chiffres: closed under the form, opens in place, French and Arabic', async ({ page }) => {
+  await mockApi(page, {
+    routes: {
+      'GET /v1/web/session': { status: 200, body: { state: 'no_device', pwa: 'on' } },
+      'POST /v1/web/password/reset/available': { status: 200, body: { available: true } },
+    },
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Connexion à Mosaid' })).toBeVisible();
+  const toggle = page.getByRole('button', { name: 'J’ai un code à 12 chiffres' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByLabel('Code à 12 chiffres')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('login-code-closed.png', { fullPage: true });
+  await toggle.click();
+  await expect(page.getByLabel('Code à 12 chiffres')).toBeFocused();
+  await expect(page).toHaveScreenshot('login-code-open.png', { fullPage: true });
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('button', { name: 'عندي رمز من 12 رقماً' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page).toHaveScreenshot('login-code-ar.png', { fullPage: true });
+});
