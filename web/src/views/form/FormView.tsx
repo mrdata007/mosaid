@@ -25,6 +25,7 @@ import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { Chatter } from '../chatter/Chatter';
 import { EmailPreview } from '../preview/EmailPreview';
 import { documentPdfUrl, openBlankTab } from '../preview/pdf';
+import './sticky-action.css';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
@@ -305,7 +306,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
+    <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined}>
       <ControlPanel
         start={
           <>
@@ -392,7 +393,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         }
         end={
           pagerIds && index >= 0 ? (
-            <nav className="o-pager" aria-label={t('form.record', { index: index + 1, count: pagerIds.length })}>
+            <nav className="o-pager" data-single={pagerIds.length <= 1 || undefined} aria-label={t('form.record', { index: index + 1, count: pagerIds.length })}>
               <span className="o-pager__value" dir="ltr">
                 {t('form.record', { index: index + 1, count: pagerIds.length })}
               </span>
