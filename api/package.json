@@ -32,6 +32,7 @@
     "notice-reader-switch": "tsx src/cli/notice-reader-switch.ts",
     "notice-reader-eval": "tsx src/cli/notice-reader-eval.ts",
     "send-billing-mails": "tsx src/cli/send-billing-mails.ts",
+    "send-lifecycle-events": "tsx src/cli/send-lifecycle-events.ts",
     "send-notifications": "tsx src/cli/send-notifications.ts",
     "probe-notices": "tsx src/cli/probe-notices.ts",
     "staff": "tsx src/cli/staff.ts",

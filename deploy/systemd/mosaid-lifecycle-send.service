@@ -1,0 +1,17 @@
+# The lifecycle e-mail events (migration 1457): posts the events waiting in app.lifecycle_event_outbox (welcome, trial tips, team invite,
+# payment, plan change, plan chosen by transfer, new device, PIN locked, trial lock in 7 days, and every new demo request) to the n8n
+# workflows, with the header X-Mosaid-Key. Empty N8N_LIFECYCLE_KEY or empty URLs in the env file = nothing is posted.
+# Started by mosaid-lifecycle-send.timer (every 5 minutes). By hand: deploy/mosaid.sh lifecycle-send [--dry-run]
+# A row that fails for good makes the job exit 2: the phone is alerted through mosaid-alert@ (same as the backup).
+[Unit]
+Description=Mosaid lifecycle e-mail events to n8n
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh lifecycle-send
+TimeoutStartSec=10min

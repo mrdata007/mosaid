@@ -1,0 +1,12 @@
+# Every 5 minutes. A run missed while the server was off happens at boot (Persistent); a row is never sent twice by two runs
+# (the database hands each row to one run only).
+[Unit]
+Description=Mosaid lifecycle e-mail events to n8n
+
+[Timer]
+OnCalendar=*:0/5
+RandomizedDelaySec=20s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

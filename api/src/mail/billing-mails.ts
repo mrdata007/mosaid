@@ -15,7 +15,7 @@
 import type { Db } from '../../../db/src/db.js';
 import type { MailLang, TemplateMailer } from './template-send.js';
 
-export const BILLING_KINDS = ['trial_7d', 'trial_1d', 'trial_readonly', 'renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const;
+export const BILLING_KINDS = ['trial_7d', 'trial_1d', 'trial_readonly', 'trial_lock_7d', 'renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const;
 export type BillingKind = (typeof BILLING_KINDS)[number];
 
 /** The Brevo template (file name without .html) of each kind. */
@@ -23,6 +23,8 @@ export const BILLING_TEMPLATE: Record<BillingKind, string> = {
   trial_7d: 'trial-ends-7d',
   trial_1d: 'trial-ends-1d',
   trial_readonly: 'trial-readonly',
+  // 1457: not sent by this job's mailer: queued as a lifecycle event (n8n picks this template), see lifecycleOn
+  trial_lock_7d: 'trial-lock-7d',
   renewal_10: 'renewal-reminder',
   renewal_3: 'renewal-reminder',
   overdue_3: 'payment-overdue',
@@ -73,6 +75,8 @@ export interface BillingDeps {
   /** A connection that may SET ROLE app_mailer (the migration login, or the mailer login). */
   db: Db;
   mailer: TemplateMailer;
+  /** 1457: the lifecycle sender is configured (N8N_LIFECYCLE_URL + key). Without it a trial_lock_7d row is not claimed (counted noTemplate); it is due only on days 23 and 24 of the read-only window, so if it is still off on both days that e-mail is skipped for good. */
+  lifecycleOn?: boolean;
   /** A run for another day (preview only: refused unless dryRun). Default: today, from the database. */
   day?: string;
 }
@@ -126,6 +130,7 @@ export function billingParams(row: DueRow, day: string): Record<string, string |
     case 'trial_1d':
       return { ...base, READONLY_FROM: frDay(tend) };
     case 'trial_readonly':
+    case 'trial_lock_7d':
       return { ...base, READONLY_LAST_DAY: frDay(addDays(tend, 29)), LOCK_DATE: frDay(addDays(tend, 30)) };
     default: {
       const money: Record<string, string | number> = {
@@ -165,11 +170,13 @@ export async function runBillingMails(deps: BillingDeps, opts: { dryRun: boolean
     s.byKind[row.kind] = (s.byKind[row.kind] ?? 0) + 1;
     const lang: MailLang = row.lang === 'ar' ? 'ar' : 'fr';
     const template = BILLING_TEMPLATE[row.kind];
-    if (!live) {
+    // trial_lock_7d leaves through the lifecycle outbox (n8n), not through this job's mailer
+    const viaOutbox = row.kind === 'trial_lock_7d';
+    if (viaOutbox ? opts.dryRun : !live) {
       s.preview += 1;
       continue;
     }
-    if (!mailer.hasTemplate(template, lang)) {
+    if (viaOutbox ? deps.lifecycleOn !== true : !mailer.hasTemplate(template, lang)) {
       s.noTemplate += 1;
       continue;
     }
@@ -180,20 +187,34 @@ export async function runBillingMails(deps: BillingDeps, opts: { dryRun: boolean
     }
     let state: 'sent' | 'failed' | 'unknown' = 'sent';
     let error: string | null = null;
-    try {
-      const r = await mailer.send({ to: row.owner_email, name: row.owner_name, template, lang, params: billingParams(row, day) });
-      if (r === 'no_template') {
+    if (viaOutbox) {
+      // a database error here queued nothing: 'failed' (tried again by a later run), never 'unknown'
+      try {
+        const q = await call<{ ok: boolean }>(db, 'SELECT app.lifecycle_enqueue_billing($1, $2, $3::date, $4::jsonb) AS ok', [row.company_id, row.kind, row.anchor, JSON.stringify(billingParams(row, day))]);
+        if (q[0]?.ok !== true) {
+          state = 'failed';
+          error = 'not_queued';
+        }
+      } catch {
         state = 'failed';
-        error = 'no_template';
+        error = 'enqueue_failed';
       }
-    } catch (err) {
-      const m = err instanceof Error ? err.message : '';
-      if (/^mail_send_status:\d{3}$/.test(m)) {
-        state = 'failed';
-        error = m;
-      } else {
-        state = 'unknown';
-        error = m === 'mail_send_unknown' ? m : 'send_failed';
+    } else {
+      try {
+        const r = await mailer.send({ to: row.owner_email, name: row.owner_name, template, lang, params: billingParams(row, day) });
+        if (r === 'no_template') {
+          state = 'failed';
+          error = 'no_template';
+        }
+      } catch (err) {
+        const m = err instanceof Error ? err.message : '';
+        if (/^mail_send_status:\d{3}$/.test(m)) {
+          state = 'failed';
+          error = m;
+        } else {
+          state = 'unknown';
+          error = m === 'mail_send_unknown' ? m : 'send_failed';
+        }
       }
     }
     await call(db, 'SELECT app.billing_mail_finish($1, $2, $3::date, $4, $5)', [row.company_id, row.kind, row.anchor, state, error]);

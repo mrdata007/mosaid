@@ -568,6 +568,12 @@ services:
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
       MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
+      # n8n lifecycle e-mail events (1457): URL of the lifecycle webhook, URL of the demo-lead webhook, and the shared X-Mosaid-Key.
+      # Empty key or empty URLs = nothing is sent. Never printed. Only this service (the sender) holds them:
+      # the internet-facing `api` service does not.
+      N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
+      N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
+      N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).

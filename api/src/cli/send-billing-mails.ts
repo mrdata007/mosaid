@@ -14,6 +14,7 @@
 import { pathToFileURL } from 'node:url';
 import { providerFromEnv } from '../auth/recovery-http.js';
 import { runBillingMails } from '../mail/billing-mails.js';
+import { lifecycleConfigFromEnv } from '../mail/lifecycle-send.js';
 import { httpTemplateMailer } from '../mail/template-send.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
@@ -36,9 +37,11 @@ export function parseBillingArgs(argv: string[]): { dryRun: boolean; day?: strin
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let args: { dryRun: boolean; day?: string };
   let mailer;
+  let lifecycleOn = false;
   try {
     args = parseBillingArgs(process.argv.slice(2));
     mailer = httpTemplateMailer(providerFromEnv('RECOVERY_EMAIL', process.env, false));
+    lifecycleOn = lifecycleConfigFromEnv(process.env)?.url != null;
   } catch (err) {
     console.error(`config_invalid: ${err instanceof Error ? err.message : 'unknown'}`);
     console.error('usage: send-billing-mails [--dry-run [--day YYYY-MM-DD]]');
@@ -46,7 +49,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
   try {
-    const s = await runBillingMails({ db, mailer, ...(args.day !== undefined ? { day: args.day } : {}) }, { dryRun: args.dryRun });
+    const s = await runBillingMails({ db, mailer, lifecycleOn, ...(args.day !== undefined ? { day: args.day } : {}) }, { dryRun: args.dryRun });
     console.log(JSON.stringify(s));
     if (s.stuck > 0) console.error(`send-billing-mails: ${s.stuck} e-mail(s) claimed more than a day ago and never closed (see app.billing_mail_log)`);
     if (!s.live) console.error('send-billing-mails: preview only (no provider, or --dry-run)');
