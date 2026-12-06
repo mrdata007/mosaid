@@ -1,7 +1,7 @@
-// 1451 — send a quote or a confirmed invoice by e-mail from Ventes (POST /v1/sales/send-document[/prepare]).
+// 1452 — send a quote or a confirmed invoice by e-mail from Ventes (POST /v1/sales/send-document[/prepare]).
 // - From "<company> via Mosaid", Reply-To the company's own e-mail, To the customer's, the PDF attached
 // - a draft quote is marked sent by the send (numbered); nothing changes when the send is refused
-// - refused without a company e-mail or without a customer e-mail, before anything is marked or written
+// - refused without a company e-mail, before anything is marked or written; a customer card without e-mail: the typed address is used (and kept on the card when asked)
 // - a double tap sends one e-mail (two requests at once: one answer 200, one 409 send_in_progress)
 // - sales.manage only; a draft invoice is refused; the daily cap; the provider's refusal leaves a failed row
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,17 +129,38 @@ describe('POST /v1/sales/send-document', () => {
     expect(mailer.sent.length - before).toBe(1);
   });
 
-  it('refuses without the customer e-mail: nothing sent, the draft quote stays a draft', async () => {
+  const customerEmail = async () => (await admin<{ e: string | null }>('SELECT email AS e FROM customers WHERE id = $1', [C.p.customer]))[0]!.e;
+
+  it('a customer card without e-mail: the typed address is used, and kept on the card when asked', async () => {
     await age();
-    const id = await newQuote();
     await setCustomerMail(null);
+    const id = await newQuote();
     const before = mailer.sent.length;
-    const res = await send('office', body('quote', id));
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toEqual({ code: 'customer_email_missing' });
+    const res = await send('office', body('quote', id, { to: 'Tape@Exemple.ma', saveToCustomer: true }));
+    expect(res.statusCode).toBe(200);
+    expect(mailer.sent.length - before).toBe(1);
+    expect(mailer.sent[mailer.sent.length - 1]!.to).toBe('Tape@Exemple.ma');
+    expect(await quoteStatus(id)).toBe('sent');
+    expect(await customerEmail()).toBe('tape@exemple.ma');
+  });
+
+  it('not kept when not asked, and never overwrites an address already on the card; no address = refused', async () => {
+    await age();
+    await setCustomerMail(null);
+    const id = await newQuote();
+    expect((await send('office', body('quote', id, { to: 'jetable@exemple.ma' }))).statusCode).toBe(200);
+    expect(await customerEmail()).toBeNull();
+    await age();
+    await setCustomerMail('carte@exemple.ma');
+    const id2 = await newQuote();
+    expect((await send('office', body('quote', id2, { to: 'autre@exemple.ma', saveToCustomer: true }))).statusCode).toBe(200);
+    expect(await customerEmail()).toBe('carte@exemple.ma');
+    await age();
+    const id3 = await newQuote();
+    const before = mailer.sent.length;
+    expect((await send('office', body('quote', id3, { to: '' }))).statusCode).toBe(400);
     expect(mailer.sent.length).toBe(before);
-    expect(await quoteStatus(id)).toBe('draft');
-    expect(await admin(`SELECT 1 FROM record_notes WHERE record_id = $1`, [id])).toHaveLength(0);
+    expect(await quoteStatus(id3)).toBe('draft');
     await setCustomerMail('client@example.ma');
   });
 

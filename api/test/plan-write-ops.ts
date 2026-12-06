@@ -400,7 +400,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'roles.rename',
   'roles.set_active',
   'roles.set_permissions',
-  // 1451: POST /v1/sales/send-document (prepare, claim, finish)
+  // 1452: POST /v1/sales/send-document (prepare, claim, finish)
   'sales._send_claim',
   'sales._send_finish',
   'sales._send_prepare',

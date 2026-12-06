@@ -1,17 +1,18 @@
--- 1451: send a quote or a posted invoice by e-mail from Ventes (flow gap #2, 2026-12-06).
+-- 1452: send a quote or a posted invoice by e-mail from Ventes (flow gap #2, 2026-12-06).
 -- REVIEW STOP: outgoing e-mail with a customer's personal data (address). No ledger posting, no stock.
 --
 -- The e-mail itself leaves from the API (POST /v1/sales/send-document: Brevo, From "<company> via Mosaid",
 -- Reply-To the company's own e-mail, the document's PDF attached). The database holds the rules:
 --   app.sales_send_prepare(kind, id)      sales.manage. What the preview shows (company name and e-mail, customer e-mail
 --                                         and language, when it was last sent). Read only.
---   app.sales_send_claim(kind, id, to)    sales.manage. Refuses when the company has no e-mail or the customer has
---                                         none; one send at a time per document (a second tap while the first is
+--   app.sales_send_claim(kind, id, to)    sales.manage. Refuses when the company has no e-mail (no Reply-To); the
+--                                         customer's address may be typed when the card has none. One send at a time per document (a second tap while the first is
 --                                         running, or just after it left, is refused); the company's daily e-mail cap
 --                                         (mail_settings.daily_cap, shared with the other e-mails) -> quota_exceeded.
 --                                         Writes the outbox row ('sending') and returns its id.
 --   app.sales_send_finish(outbox, status) sales.manage. Closes the row; on 'sent' writes one line in the record's
---                                         history (chatter note "E-mail envoyé à ...", written by the sender).
+--                                         history (chatter note "E-mail envoyé à ...", written by the sender)
+--                                         and, when asked (p_save) and the card has no e-mail yet, keeps the typed address.
 -- Marking a draft quote as sent is the existing quotes.send op, called by the route before it renders the PDF.
 --
 -- APPLIED LAST source restated: mail_outbox_kind_check <- 1203_collection_c1_handover.sql (the only later change
@@ -143,9 +144,6 @@ CREATE FUNCTION app.sales_send_claim(p_kind text, p_id uuid, p_to text) RETURNS 
     IF (v_prep ->> 'companyEmail') IS NULL THEN
       RETURN jsonb_build_object('refusal', 'company_email_missing');
     END IF;
-    IF (v_prep ->> 'customerEmail') IS NULL THEN
-      RETURN jsonb_build_object('refusal', 'customer_email_missing');
-    END IF;
 
     -- the company's daily cap, shared with the other e-mails (default 200)
     v_as_of := app.today();
@@ -169,7 +167,7 @@ CREATE FUNCTION app.sales_send_claim(p_kind text, p_id uuid, p_to text) RETURNS 
   END
   $$;
 
-CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, p_to text, p_status text, p_error text DEFAULT NULL)
+CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, p_to text, p_status text, p_error text DEFAULT NULL, p_save boolean DEFAULT false)
   RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -178,6 +176,7 @@ CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, 
     v_company uuid;
     v_to      text := lower(btrim(coalesce(p_to, '')));
     v_prefix  text;
+    v_customer uuid;
   BEGIN
     PERFORM app.require_permission('sales.manage');
     v_company := app.current_company_id();
@@ -206,6 +205,12 @@ CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, 
       VALUES (v_company, p_kind::app.chatter_record_type, p_id, 'note', app.current_user_id(),
               'E-mail envoyé à ' || v_to || ' (PDF joint).', p_outbox_id)
       ON CONFLICT (company_id, client_event_id) DO NOTHING;
+      -- the typed address stays on the card, only when the card has none (never overwrites one)
+      IF coalesce(p_save, false) THEN
+        SELECT d.customer_id INTO v_customer FROM app._sales_send_doc(p_kind, p_id) d;
+        UPDATE public.customers c SET email = v_to
+         WHERE c.company_id = v_company AND c.id = v_customer AND c.email IS NULL;
+      END IF;
     END IF;
   END
   $$;
@@ -213,18 +218,18 @@ CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, 
 ALTER FUNCTION app._sales_send_doc(text, uuid) OWNER TO app_owner;
 ALTER FUNCTION app.sales_send_prepare(text, uuid) OWNER TO app_owner;
 ALTER FUNCTION app.sales_send_claim(text, uuid, text) OWNER TO app_owner;
-ALTER FUNCTION app.sales_send_finish(uuid, text, uuid, text, text, text) OWNER TO app_owner;
+ALTER FUNCTION app.sales_send_finish(uuid, text, uuid, text, text, text, boolean) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION
   app._sales_send_doc(text, uuid),
   app.sales_send_prepare(text, uuid),
   app.sales_send_claim(text, uuid, text),
-  app.sales_send_finish(uuid, text, uuid, text, text, text)
+  app.sales_send_finish(uuid, text, uuid, text, text, text, boolean)
   FROM PUBLIC;
 
 -- app._sales_send_doc is only called by the three below (all SECURITY DEFINER, owned by app_owner): no grant.
 GRANT EXECUTE ON FUNCTION
   app.sales_send_prepare(text, uuid),
   app.sales_send_claim(text, uuid, text),
-  app.sales_send_finish(uuid, text, uuid, text, text, text)
+  app.sales_send_finish(uuid, text, uuid, text, text, text, boolean)
   TO app_user;

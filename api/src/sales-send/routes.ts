@@ -1,7 +1,7 @@
-// POST /v1/sales/send-document[/prepare] (migration 1451, flow gap #2): send a quote or a confirmed invoice by
+// POST /v1/sales/send-document[/prepare] (migration 1452, flow gap #2): send a quote or a confirmed invoice by
 // e-mail from Ventes, only on the person's click (sales.manage, as "Marquer comme envoyé").
 //   prepare  nothing is sent: what the preview shows (From name, Reply-To, To, language, number, last send).
-//   send     claim (refuses without company / customer e-mail, one send at a time per document, the company's
+//   send     claim (refuses without a company e-mail (the customer's address may be typed), one send at a time per document, the company's
 //            daily e-mail cap) -> a draft quote is marked sent (quotes.send: numbered, dated) -> the same PDF as
 //            "Télécharger" (salesPdfDoc + renderPdf) -> Brevo through the one Mailer (From "<company> via Mosaid",
 //            Reply-To the company's own e-mail, the PDF attached) -> the outbox row is closed and one line goes
@@ -37,7 +37,7 @@ type Claimed = {
   companyName: string;
   companyEmail: string | null;
   customerEmail: string | null;
-  refusal?: 'send_in_progress' | 'company_email_missing' | 'customer_email_missing';
+  refusal?: 'send_in_progress' | 'company_email_missing';
 };
 type Prepared = Omit<Claimed, 'outboxId' | 'refusal'> & Record<string, unknown>;
 
@@ -84,7 +84,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const parsed = SalesSendInput.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
-    const { kind, id, to, language, message } = parsed.data;
+    const { kind, id, to, language, message, saveToCustomer } = parsed.data;
 
     // nothing configured to send with: before any row or any change
     if (!deps.mailer.live) throw new ApiError(503, 'mail_unavailable');
@@ -93,7 +93,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     if (claimed.refusal) throw new ApiError(409, claimed.refusal);
 
     const finish = (status: 'sent' | 'failed' | 'unknown', error: string | null) =>
-      runOp(exec, ops.finish, token, { outboxId: claimed.outboxId, kind, id, to, status, error });
+      runOp(exec, ops.finish, token, { outboxId: claimed.outboxId, kind, id, to, status, error, save: saveToCustomer });
 
     let markedSent = false;
     let header: Header | null;

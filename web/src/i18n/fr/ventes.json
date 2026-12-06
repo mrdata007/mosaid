@@ -1676,11 +1676,11 @@
     "sending": "Envoi en cours…",
     "cancel": "Annuler",
     "close": "Fermer",
-    "openCustomer": "Ouvrir la fiche du client",
+    "noCardEmail": "Ce client n'a pas d'e-mail sur sa fiche. Tapez son adresse ci-dessous.",
+    "saveToCustomer": "Enregistrer cette adresse sur la fiche client",
     "sent": "E-mail envoyé à {{to}}.",
     "errors": {
       "noCompanyEmail": "Votre société n'a pas d'e-mail. Ajoutez-le dans Paramètres › Société, puis réessayez. Rien n'a été envoyé.",
-      "noCustomerEmail": "Ce client n'a pas d'e-mail. Ajoutez-le dans sa fiche (onglet E-mails), puis réessayez. Rien n'a été envoyé.",
       "badAddress": "Cette adresse e-mail n'est pas valide.",
       "emptyMessage": "Écrivez un petit message.",
       "inProgress": "Un envoi de ce document est déjà en cours ou vient de partir. Ne cliquez pas une deuxième fois.",

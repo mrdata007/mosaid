@@ -522,7 +522,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(config.mailPublicUrl ? { mailPublicUrl: config.mailPublicUrl } : {}),
       ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
     });
-    // 1451: send a quote / confirmed invoice by e-mail from Ventes (on the person's click, PDF attached).
+    // 1452: send a quote / confirmed invoice by e-mail from Ventes (on the person's click, PDF attached).
     registerSalesSendRoutes(scope, {
       pool: deps.db,
       sessions,

@@ -9,14 +9,12 @@ import { SalesSendOutput, SalesSendPrepared, salesMailSubject, salesPdfName } fr
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
-import { useOpenable } from '../links';
 import { defaultSendMessage, type SendKind, type SendLang } from './send-document.messages';
 import './send-document.css';
 
@@ -25,7 +23,7 @@ export const SEND_URL = '/v1/sales/send-document';
 
 const ADDRESS = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
-type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'badAddress' | 'noCompanyEmail' | 'noCustomerEmail' | 'forbidden' | 'changed' | 'generic';
+type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
 
 function errorKeyOf(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'generic';
@@ -42,8 +40,6 @@ function errorKeyOf(e: unknown): ErrorKey {
       return 'badAddress';
     case 'company_email_missing':
       return 'noCompanyEmail';
-    case 'customer_email_missing':
-      return 'noCustomerEmail';
     case 'forbidden_role':
       return 'forbidden';
     case 'invalid_transition':
@@ -60,7 +56,6 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   const { transport } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
-  const open = useOpenable();
   const prep = useQuery({
     queryKey: ['sales-send-prepare', kind, id],
     queryFn: () => client.route(() => transport.post(SEND_PREPARE_URL, { kind, id }), SalesSendPrepared),
@@ -74,6 +69,7 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [touched, setTouched] = useState(false);
+  const [save, setSave] = useState(true);
   const sending = useRef(false);
   const title = t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
 
@@ -93,21 +89,14 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   }
 
   const p = prep.data;
-  // refused before any form: nothing can leave, and the sentence says what to do
-  const blocked = p.companyEmail === null ? 'noCompanyEmail' : p.customerEmail === null ? 'noCustomerEmail' : null;
-  if (blocked) {
-    const customerPath = blocked === 'noCustomerEmail' ? open(`/a/ventes/clients/${encodeURIComponent(p.customerId)}`) : null;
+  // refused before any form: no company e-mail = no Reply-To, nothing can leave, and the sentence says what to do
+  if (p.companyEmail === null) {
     return (
       <Dialog title={title} onClose={onClose} buttons={[{ label: t('send.close'), primary: true, onClick: onClose }]} centered>
         <div className="o-send">
           <p className="o-send__alert" role="alert">
-            {t(`send.errors.${blocked}`)}
+            {t('send.errors.noCompanyEmail')}
           </p>
-          {customerPath && (
-            <Link className="o-btn o-btn--secondary" to={customerPath} onClick={onClose}>
-              {t('send.openCustomer')}
-            </Link>
-          )}
         </div>
       </Dialog>
     );
@@ -115,6 +104,7 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
 
   const language = lang ?? p.language;
   const address = (to ?? p.customerEmail ?? '').trim();
+  const noCardEmail = p.customerEmail === null;
   const text = message ?? defaultSendMessage(kind, language, { customer: p.customerName, company: p.companyName, number: p.displayNumber });
   const subject = salesMailSubject(kind, language, p.displayNumber, p.companyName);
   const addressOk = ADDRESS.test(address);
@@ -130,7 +120,7 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
     setBusy(true);
     setError(null);
     try {
-      await client.route(() => transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim() }), SalesSendOutput);
+      await client.route(() => transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: noCardEmail && save }), SalesSendOutput);
       await qc.invalidateQueries();
       toast.success(t('send.sent', { to: address }));
       onClose();
@@ -161,6 +151,7 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
       <div className="o-send">
         <p className="o-send__note">{t('send.intro')}</p>
         {draftQuote && <p className="o-send__note">{t('send.draftNote')}</p>}
+        {noCardEmail && <p className="o-send__note">{t('send.noCardEmail')}</p>}
         {p.lastSentAt && (
           <p className="o-send__note" data-tone="warn">
             {t('send.lastSent', { date: formatDateValue(p.lastSentAt.slice(0, 10)) })}
@@ -187,6 +178,11 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
             <span id="send-to-err" className="o-send__alert" role="alert">
               {t('send.errors.badAddress')}
             </span>
+          )}
+          {noCardEmail && (
+            <label className="o-send__check">
+              <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> {t('send.saveToCustomer')}
+            </label>
           )}
         </div>
         <div className="o-send__field" role="group" aria-labelledby="send-lang-label">

@@ -98,7 +98,7 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(sends()).toHaveLength(0);
     await user.click(sendButton(dialog));
     await waitFor(() => expect(sends()).toHaveLength(1));
-    expect(sends()[0]!.input).toEqual({ kind: 'quote', id: DRAFT, to: 'client@exemple.ma', language: 'fr', message: defaultSendMessage('quote', 'fr', { customer: 'Menuiserie Atlas', company: 'Atelier Démo', number: null }) });
+    expect(sends()[0]!.input).toEqual({ kind: 'quote', id: DRAFT, to: 'client@exemple.ma', language: 'fr', message: defaultSendMessage('quote', 'fr', { customer: 'Menuiserie Atlas', company: 'Atelier Démo', number: null }), saveToCustomer: false });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Envoyer le devis par e-mail' })).toBeNull());
     expect(await screen.findByText('E-mail envoyé à client@exemple.ma.')).toBeInTheDocument();
   });
@@ -113,13 +113,37 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(sends()).toHaveLength(1);
   });
 
-  it('refuses without the customer e-mail: the sentence and the way to the customer card, no Envoyer, nothing sent', async () => {
-    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+  it('a card without e-mail: the person types the address; "Enregistrer cette adresse" is ticked by default and sent', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
     const dialog = await openSend(user);
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Ce client n'a pas d'e-mail");
-    expect(within(dialog).queryByRole('button', { name: 'Envoyer' })).toBeNull();
-    expect(within(dialog).getByRole('link', { name: 'Ouvrir la fiche du client' })).toHaveAttribute('href', `/a/ventes/clients/${CUSTOMER}`);
+    expect(await within(dialog).findByText("Ce client n'a pas d'e-mail sur sa fiche. Tapez son adresse ci-dessous.")).toBeInTheDocument();
+    const box = within(dialog).getByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' });
+    expect(box).toBeChecked();
+    // empty address: refused on the screen, nothing sent
+    await user.click(sendButton(dialog));
+    expect(await within(dialog).findByText("Cette adresse e-mail n'est pas valide.")).toBeInTheDocument();
     expect(sends()).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText('E-mail du client'), 'nouveau@exemple.ma');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ to: 'nouveau@exemple.ma', saveToCustomer: true });
+  });
+
+  it('unticked: the address is used once and not kept; a card that has an e-mail shows no such box', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const dialog = await openSend(user);
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' }));
+    await user.type(within(dialog).getByLabelText('E-mail du client'), 'une-fois@exemple.ma');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ saveToCustomer: false });
+  });
+
+  it('a card with an e-mail has no "Enregistrer cette adresse" box and sends saveToCustomer false', async () => {
+    const { user } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared() }, [SEND]: ok } });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
   });
 
   it("refuses without the company's e-mail: the sentence, no Envoyer, nothing sent", async () => {

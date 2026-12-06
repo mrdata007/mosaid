@@ -67,6 +67,14 @@
   border-color: var(--o-color-badge-danger);
 }
 
+.o-send__check {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: 2.75rem;
+  font-size: var(--mo-text-lg);
+}
+
 .o-send__langs {
   display: flex;
   flex-wrap: wrap;

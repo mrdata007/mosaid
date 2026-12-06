@@ -157,7 +157,7 @@ export * from './ops/cash-forecast.js';
 import { COLLECTION_OPS } from './ops/collection.js';
 export * from './ops/collection.js';
 export * from './collection-template.js';
-// 1451: send a quote or a confirmed invoice by e-mail (routes, not ops)
+// 1452: send a quote or a confirmed invoice by e-mail (routes, not ops)
 export * from './ops/sales-send.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
 import { TERMS_OPS } from './ops/terms.js';

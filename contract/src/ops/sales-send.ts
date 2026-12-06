@@ -1,4 +1,4 @@
-// Send a quote or a confirmed invoice by e-mail from Ventes (migration 1451, flow gap #2).
+// Send a quote or a confirmed invoice by e-mail from Ventes (migration 1452, flow gap #2).
 // Routes, not ops: they make the PDF and call the mailer on the server (api/src/sales-send/routes.ts).
 //   POST /v1/sales/send-document/prepare  what the preview shows (nothing is sent)
 //   POST /v1/sales/send-document          sends: marks a draft quote as sent first, attaches the same PDF as
@@ -38,6 +38,8 @@ export const SalesSendInput = z.strictObject({
   language: MailLanguage,
   /** The short message, plain text, edited by the person. */
   message: z.string().trim().min(1).max(2000),
+  /** The card has no e-mail: keep the typed address on the customer (only filled when the card is empty). */
+  saveToCustomer: z.boolean().default(false),
 });
 
 export const SalesSendOutput = z.strictObject({
