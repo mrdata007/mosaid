@@ -7,6 +7,7 @@ import { CRM_ROLE_CODES, crmServer, crmStageId, oppId } from '../src/apps/crm/fi
 import { demoQuote } from '../src/apps/ventes/fixtures';
 import { dragCardAfter, waitForBoardOp } from './drag-board';
 import { formServer, mockApi, signedIn, type SeenRequest } from './mock-api';
+import { pickView } from './view-switch';
 
 function crm(page: Page): Promise<SeenRequest[]> {
   const codes = [...CRM_ROLE_CODES.owner];
@@ -107,7 +108,7 @@ test.describe('CR-02 list', () => {
     const seen = await crm(page);
     await page.goto('/a/crm/pipeline');
     await expect(page.getByRole('region', { name: 'Nouveau' })).toBeVisible();
-    await page.getByRole('button', { name: 'Liste' }).click();
+    await pickView(page, 'Liste');
     await expect(page.getByRole('row').filter({ hasText: 'Cuisine sur mesure' })).toBeVisible();
     await expect(page.getByText('Comptoir magasin')).toHaveCount(0);
     await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();

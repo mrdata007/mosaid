@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { demoQuotes, quotesFixture } from '../src/apps/ventes/fixtures';
 import { defaultOps, FORM_QUOTES, mockApi } from './mock-api';
+import { pickView } from './view-switch';
 
 test.use({ reducedMotion: 'no-preference' });
 
@@ -31,10 +32,10 @@ test('sales screens enter once on navigation and keep the list filters on return
   await search.fill('Atlas');
   await expect(search).toBeFocused();
   await search.fill('');
-  await page.getByRole('button', { name: 'Kanban', exact: true }).click();
+  await pickView(page, 'Kanban');
   await expect(page.locator('.o-kanban__card').first()).toBeVisible();
   await expect.poll(async () => (await screens()).at(-1)).toBe('o-view o-kanban-view');
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await pickView(page, 'Liste');
   await page.locator('.o-list__row').first().click();
   await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
   await expect(page.locator('.o-preview-view')).toBeVisible();

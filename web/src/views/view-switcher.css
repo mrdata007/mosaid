@@ -1,0 +1,24 @@
+/* Phone view switcher: one labelled button + menu (the desktop group lives in list.css). */
+.o-switcher__current {
+  inline-size: auto;
+  gap: var(--mo-s-2);
+  padding-inline: var(--mo-s-3);
+}
+
+.o-switcher__current svg,
+.o-switcher__item svg {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+  flex: none;
+}
+
+.o-switcher__item[aria-checked="true"] {
+  color: var(--o-color-text-strong);
+  background: var(--o-color-action-bg);
+}
+
+/* the menu must not be clipped by the scrolling switcher box of customer.css */
+.o-cp__end .o-switcher.o-switcher--menu,
+[data-customer] .o-cp__end .o-switcher.o-switcher--menu {
+  overflow: visible;
+}

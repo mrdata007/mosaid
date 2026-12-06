@@ -5,6 +5,7 @@ import { expect, test, type Page } from './settled';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';
+import { pickView } from './view-switch';
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -119,7 +120,7 @@ test('Commandes calendar keeps the filter and the search: each orders.calendar r
   const box = page.locator('.o-searchview__box');
   await expect(box).toContainText('À facturer');
   await expect(box).toContainText('Zitoune');
-  await page.getByRole('button', { name: 'Calendrier', exact: true }).click();
+  await pickView(page, 'Calendrier');
   await settle(page);
   await expect(box).toContainText('À facturer');
   await expect(box).toContainText('Zitoune');
@@ -127,7 +128,7 @@ test('Commandes calendar keeps the filter and the search: each orders.calendar r
   const cal = () => seen.filter((r) => r.path === '/v1/op/orders.calendar');
   await expect.poll(() => cal().length).toBeGreaterThan(0);
   for (const r of cal()) expect(r.body).toMatchObject({ filters: ['to_invoice'], search: { field: 'customer', text: 'Zitoune' } });
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await pickView(page, 'Liste');
   await settle(page);
   await expect(box).toContainText('Zitoune');
 });
