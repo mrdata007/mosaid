@@ -1,0 +1,281 @@
+// 2026 Moroccan regulatory & business pillar guides under /guides/ (French).
+// Honest scope rules per docs/seo/README.md; cross-linked to /outils/, /modeles/, and Mosaid modules.
+const updated = '2026-12-06';
+const extraCss = ['outils.css'];
+
+const GUIDES = [
+  {
+    file: 'guides/facturation-electronique-maroc-2026-2027.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Facturation électronique 2026–2027',
+    article: true,
+    title: 'Facturation électronique Maroc 2026–2027 : guide DGI | Mosaid',
+    description: 'Facturation électronique au Maroc en 2026–2027 : ce qui est obligatoire (article 145 CGI), ce qui attend les textes d’application et comment préparer votre PME.',
+    h1: 'Facturation électronique au Maroc (2026–2027) : ce qui est obligatoire et comment se préparer',
+    lead: 'Entre rumeurs de dates limites et vrais articles du Code général des impôts, voici l’état clair de la facturation électronique au Maroc en 2026–2027 pour les TPE et PME.',
+    card: ['Facturation électronique 2026–2027', 'Ce qui est obligatoire, ce qui attend le décret et comment préparer votre PME.'],
+    related: ['comptabilite-facturation-maroc.html', 'modeles/modele-facture-devis-maroc-excel.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    sections: [
+      {
+        id: 'obligatoire',
+        h2: 'Ce qui est déjà obligatoire aujourd’hui (article 145 du CGI)',
+        toc: 'Obligations actuelles',
+        body: `<p>En 2026, toutes les entreprises soumises à l’IS ou à l’IR (régime RNR/RNS) doivent émettre des factures conformes à l’article 145 du Code général des impôts : numérotation chronologique continue sans trou, ICE à 15 chiffres du vendeur et de l’acheteur B2B, IF, RC, patente, taux de TVA 20 % ou 10 %, mode de règlement et archivage sur 10 ans.</p>
+<p>De nombreuses dates de généralisation circulent en ligne autour de la facturation électronique Maroc 2026 obligatoire. En pratique, l’obligation de télétransmission structurée (format UBL / plateforme nationale DGI) dépend des décrets et calendriers officiels publiés au Bulletin officiel.</p>`,
+      },
+      {
+        id: 'preparer',
+        h2: 'Quatre actions concrètes pour préparer votre PME dès 2026',
+        toc: 'Se préparer',
+        body: `<ol><li><strong>Nettoyer les fiches clients et fournisseurs :</strong> contrôlez chaque ICE à 15 chiffres avec notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">vérificateur d’ICE</a> et vérifiez l’identité sur ice.gov.ma.</li><li><strong>Quitter Word et Excel :</strong> un tableur ne verrouille ni la séquence numérique ni la liaison entre avoirs et factures d’origine.</li><li><strong>Appliquer les taux de TVA 2026 :</strong> 20 %, 10 % et 0 %.</li><li><strong>Suivre les annonces officielles de la DGI</strong> avec votre expert-comptable.</li></ol>
+<p class="doc__note">Transparence Mosaid : Mosaid assure une numérotation continue, imprime vos mentions légales (ICE, IF, RC, patente) et relie devis, BL, factures et avoirs, mais n’est pas connecté à ce jour à une plateforme de facturation électronique de la DGI.</p>`,
+      },
+    ],
+    faq: [
+      ['La facturation électronique DGI est-elle déjà obligatoire pour toutes les PME en 2026 ?', 'Non : l’obligation de facturation conforme (article 145 CGI, ICE, numérotation continue) est déjà en vigueur, mais le calendrier de télétransmission électronique structurée dépend des textes réglementaires publiés officiellement par la DGI.'],
+      ['Un PDF envoyé par e-mail est-il une facture électronique structurée ?', 'Non. Un simple PDF est une facture dématérialisée ; une facture électronique structurée repose sur un format de données normé (type UBL 2.1) lisible automatiquement.'],
+    ],
+  },
+  {
+    file: 'guides/loi-69-21-delais-paiement-simpl-maroc.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Loi 69-21 et SIMPL',
+    article: true,
+    title: 'Loi 69-21 délais de paiement Maroc et déclaration SIMPL | Mosaid',
+    description: 'Guide 2026 de la loi 69-21 au Maroc : seuil de 2 MDH, déclaration trimestrielle SIMPL, calcul des amendes (BAM + 0,85 %/mois) et pièges à éviter.',
+    h1: 'Loi 69-21 sur les délais de paiement : déclaration SIMPL (>2 MDH) et amendes',
+    lead: 'Toutes les entreprises marocaines dépassant 2 millions de dirhams de chiffre d’affaires HT doivent déposer une déclaration trimestrielle sur SIMPL et acquitter les amendes de retard au Trésor.',
+    card: ['Guide loi 69-21 & SIMPL', 'Délais 60/120 jours, déclaration trimestrielle SIMPL et calcul des amendes.'],
+    related: ['outils/calculateur-amendes-loi-69-21.html', 'comptabilite-facturation-maroc.html', 'articles/delais-paiement-relance-impayes.html'],
+    sections: [
+      {
+        id: 'perimetre',
+        h2: 'Qui est concerné et quels délais respecter ?',
+        toc: 'Périmètre et délais',
+        body: `<p>La loi 69-21 délais de paiement Maroc impose deux plafonds : <strong>60 jours</strong> par défaut à compter de la date d’émission de la facture, ou <strong>120 jours maximum</strong> si un accord écrit préalable existe entre les parties.</p>
+<p>Toute personne physique ou morale dépassant <strong>2 MDH de CA HT annuel</strong> est tenue de souscrire une déclaration trimestrielle sur SIMPL avant la fin du mois suivant chaque trimestre (30 avril, 31 juillet, 31 octobre, 31 janvier), y compris lorsqu’aucune facture n’est en retard.</p>`,
+      },
+      {
+        id: 'amendes',
+        h2: 'Calcul des amendes et pièges courants à éviter',
+        toc: 'Amendes et pièges',
+        body: `<ul><li><strong>Base de calcul :</strong> le montant TTC de chaque facture fournisseur payée ou échue hors délai.</li><li><strong>Taux :</strong> taux directeur de Bank Al-Maghrib pour le 1er mois de retard + 0,85 % par mois ou fraction de mois supplémentaire (tout mois commencé est dû en entier). Estimez votre exposition avec notre <a href="outils/calculateur-amendes-loi-69-21.html">calculateur d’amendes loi 69-21</a>.</li><li><strong>Piège n° 1 :</strong> oublier de déclarer un trimestre « néant » expose à une amende forfaitaire de 5 000 DH à 250 000 DH selon votre chiffre d’affaires.</li><li><strong>Piège n° 2 :</strong> une facture contestée non documentée par écrit reste comptabilisée comme échue.</li></ul>
+<p class="doc__note">Mosaid dresse la liste de vos factures fournisseurs dépassant les délais pour votre comptable, mais ne dépose pas la déclaration SIMPL à votre place.</p>`,
+      },
+    ],
+    faq: [
+      ['Faut-il déclarer sur SIMPL même si toutes les factures ont été payées à temps ?', 'Oui. Les entreprises au-dessus de 2 MDH de CA HT doivent déposer la déclaration trimestrielle même à néant pour éviter l’amende forfaitaire de défaut de déclaration.'],
+      ['Les factures d’un montant inférieur à 10 000 DH TTC sont-elles concernées ?', 'Les seuils d’exclusion transitoires ont évolué entre 2024 et 2026 : vérifiez le périmètre exact applicable à votre exercice avec votre expert-comptable ou commissaire aux comptes.'],
+    ],
+  },
+  {
+    file: 'guides/tva-maroc-2026-retenue-source-timbre.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'TVA 2026, RAS et timbre',
+    article: true,
+    title: 'TVA Maroc 2026 (20 % / 10 %), RAS TVA et droit de timbre | Mosaid',
+    description: 'Taux de TVA au Maroc en 2026 (fin du 7 % et 14 %), retenue à la source sur la TVA (RAS/TVA) et droit de timbre de 0,25 % sur les règlements en espèces.',
+    h1: 'TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %',
+    lead: 'Tour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.',
+    card: ['Guide TVA Maroc 2026', 'Taux 20 % et 10 %, retenue à la source TVA et droit de timbre 0,25 %.'],
+    related: ['comptabilite-facturation-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
+    sections: [
+      {
+        id: 'taux-2026',
+        h2: 'Les taux de TVA au Maroc en 2026 : convergence vers 20 % et 10 %',
+        toc: 'Taux TVA 2026',
+        body: `<p>La réforme progressive engagée par la loi de finances 2024 aboutit en 2026 à la généralisation de deux grands taux de TVA Maroc 2026 : le <strong>taux normal de 20 %</strong> et le <strong>taux réduit de 10 %</strong>, les anciens taux intermédiaires de 7 % et 14 % étant supprimés ou reclassés. Pour convertir rapidement un montant, utilisez notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">calculateur TVA Maroc HT ↔ TTC</a>.</p>`,
+      },
+      {
+        id: 'ras-timbre',
+        h2: 'Retenue à la source sur la TVA (RAS/TVA) et droit de timbre 0,25 %',
+        toc: 'RAS TVA et timbre',
+        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> tout règlement en espèces d’une facture commerciale supporte un droit de timbre proportionnel de 0,25 % (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
+<p class="doc__note">Mosaid affiche un résumé mensuel de TVA collectée et déductible par taux (20 %, 10 %, 0 %) pour votre comptable, mais ne dépose pas vos déclarations sur SIMPL-TVA et ne calcule pas automatiquement la retenue à la source.</p>`,
+      },
+    ],
+    faq: [
+      ['Quels sont les taux de TVA en vigueur au Maroc en 2026 ?', 'Les deux taux principaux en 2026 sont 20 % (taux normal) et 10 % (taux réduit), en plus des opérations exonérées (0 %).'],
+      ['Comment éviter la retenue à la source de 100 % sur la TVA ?', 'En présentant à votre client une attestation de régularité fiscale valide (de moins de 6 mois) délivrée par la DGI lorsque votre opération entre dans le champ de la RAS/TVA.'],
+    ],
+  },
+  {
+    file: 'guides/marches-publics-tpme-offre-basse-enregistrement.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Marchés publics TPME 2026',
+    article: true,
+    title: 'Marchés réservés TPME 30 %, offre basse et 0,1 % | Mosaid',
+    description: 'Décret 2-22-431 au Maroc : quota de 30 % réservé aux TPME, seuil d’offre anormalement basse (-20 % / -25 %) et droit d’enregistrement des marchés publics.',
+    h1: 'Marchés publics (décret 2-22-431) : marchés réservés TPME, offre basse et enregistrement',
+    lead: 'Trois règles clés à maîtriser pour soumissionner efficacement en 2026 : le quota de 30 % réservé aux TPME, la règle de l’offre anormalement basse et les frais d’enregistrement du marché.',
+    card: ['Marchés réservés TPME & 2-22-431', 'Quota 30 % TPME, offre anormalement basse et enregistrement à 0,1 %.'],
+    related: ['logiciel-marches-publics-maroc.html', 'outils/simulateur-prix-reference-marches-publics.html', 'modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html'],
+    sections: [
+      {
+        id: 'quota-tpme',
+        h2: 'Marchés réservés TPE PME Maroc : le quota de 30 %',
+        toc: 'Quota TPME 30 %',
+        body: `<p>L’article 148 du décret n° 2-22-431 prévoit que les maîtres d’ouvrage réservent <strong>30 % du montant prévisionnel</strong> de leurs marchés de l’exercice aux très petites, petites et moyennes entreprises (TPME), aux coopératives, aux unions de coopératives et aux auto-entrepreneurs installés au Maroc.</p>
+<p>Sur le portail marchespublics.gov.ma, repérez la mention « marché réservé » dans l’avis d’appel d’offres et vérifiez dans le règlement de consultation les pièces justificatives exigées.</p>`,
+      },
+      {
+        id: 'offre-basse',
+        h2: 'Offre anormalement basse et droit d’enregistrement à 0,1 %',
+        toc: 'Offre basse & 0,1 %',
+        body: `<ul><li><strong>Offre anormalement basse :</strong> toute offre inférieure de plus de <strong>20 %</strong> à l’estimation (travaux) ou de plus de <strong>25 %</strong> (fournitures et services) est écartée d’office avant le calcul du prix de référence. Testez vos scénarios avec notre <a href="outils/simulateur-prix-reference-marches-publics.html">simulateur de prix de référence</a>.</li><li><strong>Enregistrement marché public 0,1 % :</strong> la loi de finances 2026 révise le régime d’enregistrement des actes et marchés publics (droit proportionnel de 0,1 % selon les dispositions fiscales applicables) : confirmez le montant exact auprès de votre comptable avant la signature du marché.</li></ul>
+<p>Centralisez vos dossiers d’appel d’offres, cautions et décomptes dans le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics Mosaid</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Comment savoir si mon entreprise est éligible aux marchés réservés TPME ?', 'L’éligibilité repose sur la définition réglementaire de la TPME au Maroc (seuils de chiffre d’affaires et d’effectif) ; vérifiez les justificatifs demandés dans le règlement de consultation.'],
+      ['Une offre de travaux à -21 % sous l’estimation peut-elle être retenue ?', 'Non : sous le décret 2-22-431, toute offre de travaux inférieure de plus de 20 % à l’estimation du maître d’ouvrage est écartée comme anormalement basse.'],
+    ],
+  },
+  {
+    file: 'guides/revision-prix-marches-btp-index-bat6.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Révision des prix BTP (BAT6)',
+    article: true,
+    title: 'Révision des prix marchés publics Maroc (index BAT6) | Mosaid',
+    description: 'Guide chiffré de la révision des prix des marchés BTP au Maroc (arrêté 3-302-15) : formule P/P0, index BAT6, BAT1 et TP, et impact sur vos décomptes.',
+    h1: 'Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)',
+    lead: 'Comment appliquer la formule de révision des prix prévue dans votre CPS sur un marché de travaux pluriannuel au Maroc, avec un exemple chiffré sur l’index BAT6.',
+    card: ['Révision des prix BTP & BAT6', 'Arrêté 3-302-15, formule P/P0, index BAT6/BAT1/TP et exemple chiffré.'],
+    related: ['logiciel-btp-suivi-chantier.html', 'outils/calculateur-retenue-garantie-btp.html', 'articles/revision-prix-marches-publics-travaux.html'],
+    sections: [
+      {
+        id: 'formule',
+        h2: 'La formule réglementaire P / P0 (arrêté n° 3-302-15)',
+        toc: 'Formule P/P0',
+        body: `<p>Pour les marchés publics de travaux à prix révisables, la révision des prix marchés publics Maroc s’appuie sur l’arrêté du Chef du gouvernement n° 3-302-15 et les index mensuels publiés par le ministère de l’Équipement (tels que <strong>BAT6</strong> pour le bâtiment tous corps d’état, <strong>BAT1</strong> ou les index <strong>TP</strong>).</p>
+<p>La formule type est : <strong>P / P0 = k + a × (BAT6 / BAT6₀)</strong>, où <em>k</em> est la partie fixe (souvent 0,15) et <em>a</em> le coefficient pondérateur (souvent 0,85, avec k + a = 1). BAT6₀ correspond à l’index du mois de la date limite de remise des offres, et BAT6 à celui du mois d’exécution des travaux.</p>`,
+      },
+      {
+        id: 'exemple',
+        h2: 'Exemple chiffré sur l’index BAT6',
+        toc: 'Exemple chiffré',
+        body: `<p>Supposons un décompte de travaux HT de <strong>500 000 DH</strong>, avec la formule <code>0,15 + 0,85 × (BAT6 / BAT6₀)</code>, un index de base BAT6₀ = 180,0 et un index du mois d’exécution BAT6 = 189,0 :</p>
+<ul><li>Coefficient : <code>0,15 + 0,85 × (189,0 / 180,0) = 0,15 + 0,8925 = 1,0425</code> (soit +4,25 %).</li><li>Montant HT révisé : <code>500 000 × 1,0425 = 521 250 DH HT</code> (+21 250 DH de révision).</li></ul>
+<p>Pensez ensuite à intégrer la TVA et la retenue de garantie (7 % CCAG-T) avec notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie BTP</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Où trouver les valeurs officielles des index BAT6, BAT1 et TP ?', 'Les index globaux mensuels sont publiés officiellement par le ministère de l’Équipement et de l’Eau au Maroc.'],
+      ['Un marché à prix ferme peut-il faire l’objet d’une révision des prix ?', 'Non, sauf dispositions exceptionnelles prévues par la réglementation (variation du taux de TVA par exemple). Seuls les marchés stipulés à prix révisables dans le CPS appliquent la formule d’indexation.'],
+    ],
+  },
+  {
+    file: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Guide LCN et chèques Maroc',
+    article: true,
+    title: 'LCN et chèques au Maroc : aval, escompte et impayés | Mosaid',
+    description: 'Guide complet de la lettre de change normalisée (LCN) et du chèque au Maroc : mentions obligatoires, aval, escompte, prorogation et incidents Bank Al-Maghrib.',
+    h1: 'Gestion des LCN (lettres de change normalisées) et chèques au Maroc',
+    lead: 'Maîtrisez le cycle complet de vos effets de commerce et chèques au Maroc : mentions obligatoires, aval, escompte, prorogation d’échéance et gestion des incidents Bank Al-Maghrib.',
+    card: ['Guide LCN & chèques Maroc', 'Mentions obligatoires, aval, escompte, prorogation et impayés BAM.'],
+    related: ['logiciel-cheques-lcn-maroc.html', 'modeles/modele-echeancier-cheques-lcn-excel.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    sections: [
+      {
+        id: 'regles-lcn',
+        h2: 'Chèque vs LCN Maroc (lettre de change normalisée)',
+        toc: 'Chèque vs LCN',
+        body: `<p>Au Maroc, le chèque est un instrument de paiement payable à vue (il ne sert pas légalement d’instrument de crédit), tandis que la <strong>LCN Maroc (lettre de change normalisée)</strong> permet d’accorder un délai de paiement à une date d’échéance précise.</p>
+<ul><li><strong>Aval :</strong> garantie donnée par un tiers (ou une banque) qui s’engage solidairement au paiement de la LCN à l’échéance.</li><li><strong>Escompte :</strong> cession de la LCN à votre banque avant échéance pour obtenir de la trésorerie immédiate moyennant agios.</li><li><strong>Prorogation :</strong> report exceptionnel de l’échéance demandé par écrit avant la présentation en banque afin d’éviter un incident de paiement.</li></ul>`,
+      },
+      {
+        id: 'incidents',
+        h2: 'Incidents de paiement Bank Al-Maghrib et suivi effets de commerce',
+        toc: 'Incidents & suivi',
+        body: `<p>Un chèque ou une LCN revenu impayé pour défaut ou insuffisance de provision entraîne une déclaration au Service central des incidents de paiement (SCIP) de Bank Al-Maghrib et peut conduire à une interdiction bancaire.</p>
+<p>Un suivi effets de commerce rigoureux est donc vital. Commencez avec notre <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a> ou passez au <a href="logiciel-cheques-lcn-maroc.html">module Chèques et LCN de Mosaid</a> (portefeuille reçu/émis, remises, impayés et impression calibrée ; notez que l’escompte et l’endossement ne font pas partie de l’offre actuelle).</p>`,
+      },
+    ],
+    faq: [
+      ['Quelle est la principale différence entre un chèque et une LCN au Maroc ?', 'Le chèque est payable à vue dès sa présentation en banque, alors que la LCN comporte une date d’échéance future permettant un crédit fournisseur encadré.'],
+      ['Comment éviter les rejets matériels sur les chèques et LCN émis ?', 'En veillant à la concordance exacte entre le montant en chiffres et en lettres (en français ou en arabe) et en utilisant une impression calibrée sur vos formules bancaires.'],
+    ],
+  },
+  {
+    file: 'guides/paie-marocaine-2026-cnss-amo-damancom.html',
+    lang: 'fr',
+    updated,
+    parent: 'guides/index.html',
+    crumb: 'Guide paie marocaine 2026',
+    article: true,
+    title: 'Paie marocaine 2026 : CNSS, AMO, ancienneté et Damancom | Mosaid',
+    description: 'Guide 2026 de la paie au Maroc : taux CNSS/AMO, barème IR 2026, prime d’ancienneté du Code du travail, solde de tout compte et télédéclaration Damancom.',
+    h1: 'Paie marocaine 2026 : calcul CNSS/AMO, prime d’ancienneté et Damancom',
+    lead: 'Tout ce qu’un gérant ou responsable RH de PME doit savoir en 2026 pour préparer des bulletins de paie conformes au Code du travail marocain et au portail Damancom.',
+    card: ['Guide paie marocaine 2026', 'CNSS, AMO, IR 2026, prime d’ancienneté, STC et télédéclaration Damancom.'],
+    related: ['logiciel-paie-maroc.html', 'outils/simulateur-salaire-net-brut-maroc.html', 'modeles/modele-feuille-pointage-ouvriers-excel.html'],
+    sections: [
+      {
+        id: 'cotisations',
+        h2: 'Cotisations CNSS, AMO, IR 2026 et prime d’ancienneté',
+        toc: 'CNSS, AMO & IR 2026',
+        body: `<p>En 2026, le calcul d’un bulletin de paie marocain repose sur des taux précis : CNSS plafonnée à 6 000 DH/mois (4,48 % salarié / 8,98 % employeur), AMO sans plafond (2,26 % salarié / 4,11 % employeur), allocations familiales (6,40 %) et TFP (1,60 %), puis barème progressif de l’IR 2026 de 0 % (jusqu’à 40 000 DH/an) à 37 %.</p>
+<p>La <strong>prime d’ancienneté code du travail</strong> (article 350) est obligatoire : 5 % après 2 ans, 10 % après 5 ans, 15 % après 12 ans, 20 % après 20 ans et 25 % après 25 ans de service. Simulez vos bulletins en ligne avec notre <a href="outils/simulateur-salaire-net-brut-maroc.html">simulateur de salaire net / brut Maroc 2026</a>.</p>`,
+      },
+      {
+        id: 'damancom',
+        h2: 'Télédéclaration CNSS Damancom et solde de tout compte',
+        toc: 'Damancom & STC',
+        body: `<ul><li><strong>Déclaration CNSS Damancom :</strong> chaque mois, l’employeur télécharge le fichier préétabli sur Damancom, déclare les jours travaillés (maximum 26 jours/mois) et les salaires plafonnés/déplafonnés, puis dépose le fichier BDS et règle les cotisations avant le 10 du mois suivant.</li><li><strong>Solde de tout compte (STC) :</strong> en fin de contrat, le STC récapitule le salaire du dernier mois, l’indemnité de congés payés non pris et les éventuelles indemnités légales de licenciement ou préavis.</li></ul>
+<p class="doc__note">Le <a href="logiciel-paie-maroc.html">module Paie de Mosaid</a> (Pro et Marchés) calcule vos bulletins, la prime d’ancienneté et prépare les fichiers BDS (Damancom) et état 9421 (Simpl-IR). Les soldes de tout compte et indemnités de fin de contrat ne sont pas encore couverts par le module actuel.</p>`,
+      },
+    ],
+    faq: [
+      ['Quelle est la date limite de déclaration CNSS sur Damancom ?', 'La déclaration mensuelle des salaires et le paiement des cotisations CNSS/AMO doivent être effectués au plus tard le 10 du mois suivant.'],
+      ['Mosaid dépose-t-il automatiquement la déclaration sur Damancom ?', 'Non. Mosaid importe le préétabli Damancom, contrôle les écarts et génère votre fichier BDS prêt à être vérifié et déposé par vous ou votre comptable sur Damancom.'],
+    ],
+  },
+];
+
+const HUB = {
+  file: 'guides/index.html',
+  lang: 'fr',
+  updated,
+  crumb: 'Guides 2026 Maroc',
+  extraCss,
+  title: 'Guides réglementaires et gestion PME Maroc 2026 | Mosaid',
+  description: '7 guides pratiques 2026 pour PME au Maroc : facturation électronique, loi 69-21 et SIMPL, TVA 20 % / 10 %, marchés publics TPME, index BAT6, LCN et paie CNSS.',
+  h1: 'Guides réglementaires et gestion pour les PME au Maroc (2026)',
+  lead: 'Sept dossiers de référence pour les gérants, comptables et conducteurs de travaux au Maroc : fiscalité 2026, délais de paiement, marchés publics, trésorerie et paie.',
+  card: ['Guides PME Maroc 2026', '7 guides complets : e-facture, loi 69-21, TVA 2026, marchés publics, BAT6, LCN, paie.'],
+  related: ['outils/index.html', 'modeles/index.html', 'articles/index.html'],
+  sections: [
+    {
+      id: 'dossiers',
+      h2: 'Nos 7 guides de référence 2026',
+      toc: 'Guides 2026',
+      body: `<p>Chaque guide sépare les règles en vigueur des idées reçues et renvoie vers les calculateurs et modèles Excel correspondants.</p>
+<ul class="outils-grid">
+  <li><a class="outils-card" href="guides/facturation-electronique-maroc-2026-2027.html"><span class="outils-card__tag">CGI &amp; DGI</span><strong>Facturation électronique au Maroc (2026–2027)</strong><span>Ce qui est obligatoire aujourd’hui, ce qui attend le décret et comment préparer votre PME.</span></a></li>
+  <li><a class="outils-card" href="guides/loi-69-21-delais-paiement-simpl-maroc.html"><span class="outils-card__tag">Délais de paiement</span><strong>Loi 69-21 et déclaration trimestrielle SIMPL</strong><span>Seuil de 2 MDH, calcul des amendes BAM + 0,85 %/mois et pièges à éviter.</span></a></li>
+  <li><a class="outils-card" href="guides/tva-maroc-2026-retenue-source-timbre.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>TVA 2026 (20 % / 10 %), RAS TVA et timbre 0,25 %</strong><span>Fin du 7 % et 14 %, retenue à la source et paiement en espèces.</span></a></li>
+  <li><a class="outils-card" href="guides/marches-publics-tpme-offre-basse-enregistrement.html"><span class="outils-card__tag">Décret 2-22-431</span><strong>Marchés réservés TPME (30 %) et offre basse</strong><span>Quota TPME, seuils 20 % / 25 % et enregistrement à 0,1 %.</span></a></li>
+  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Révision des prix BTP (arrêté 3-302-15 &amp; BAT6)</strong><span>Formule P/P0, index BAT6 / BAT1 / TP et exemple chiffré.</span></a></li>
+  <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Gestion des LCN et chèques au Maroc</strong><span>Aval, escompte, prorogation et incidents Bank Al-Maghrib.</span></a></li>
+  <li><a class="outils-card" href="guides/paie-marocaine-2026-cnss-amo-damancom.html"><span class="outils-card__tag">Paie &amp; Social</span><strong>Paie marocaine 2026 : CNSS, AMO et Damancom</strong><span>Barème IR 2026, prime d’ancienneté, STC et fichier BDS.</span></a></li>
+</ul>`,
+    },
+  ],
+  faq: [
+    ['Ces guides remplacent-ils l’avis d’un expert-comptable ?', 'Non. Ils donnent un repère clair sur les textes marocains en vigueur en 2026 ; pour une décision fiscale ou sociale propre à votre entreprise, validez toujours avec votre comptable.'],
+  ],
+};
+
+export default [HUB, ...GUIDES];
