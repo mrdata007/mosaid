@@ -407,7 +407,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     );
 
   return (
-    <div className="o-list-view o-list-view--std">
+    <div className="o-list-view" data-std="">
       <ControlPanel
         start={
           <>
