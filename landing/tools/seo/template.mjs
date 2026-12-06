@@ -70,6 +70,7 @@ const CHROME = {
         ['logiciel-erp-maroc.html', 'Logiciel ERP Maroc'],
       ]],
       ['Métiers', [
+        ['secteurs/index.html', 'Tous les secteurs au Maroc'],
         ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics Maroc'],
         ['logiciel-btp-suivi-chantier.html', 'Logiciel gestion de chantier BTP'],
         ['logiciel-gestion-production-atelier.html', 'Logiciel gestion de production'],
