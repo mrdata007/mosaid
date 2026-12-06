@@ -1303,6 +1303,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc.whatif': async () => ({ id: await calcEstimate(), changes: [{ category: 'material', pctBp: 1000 }] }),
   'calc.whatif_version': async () => ({ clientEventId: randomUUID(), id: await calcEstimate(), changes: [{ category: 'material', pctBp: 1000 }] }),
   'calc.abandon': async () => ({ id: await calcEstimate(), revision: 1 }),
+  'calc.ask_price': async () => ({ clientEventId: randomUUID(), id: await calcEstimate(), lang: 'fr' }),
   'calc.items': async () => ({}),
   'calc.purchase_prices': async () => ({}),
   'calc.unvalued_items': async () => ({}),

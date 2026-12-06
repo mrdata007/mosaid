@@ -11,6 +11,7 @@ import {
   applyPatch,
   calcAbandon,
   calcApplyRates,
+  calcAskPrice,
   calcAttach,
   calcAttachments,
   calcCompare,
@@ -165,6 +166,13 @@ export const CALC_ENTRIES: readonly RegistryEntry[] = [
     params: (i) => [i.clientEventId, i.id, JSON.stringify(i.changes), i.reason ?? null],
     guard: price,
     map: idOf,
+  }),
+  // 1449: « À chiffrer » (the métreur's send to the owner): an activity, no figure; replay-safe in the database
+  registerOp(calcAskPrice, {
+    sql: 'SELECT app.calc_ask_price($1, $2, $3) AS v',
+    params: (i) => [i.id, i.lang, i.clientEventId],
+    guard: use,
+    map: one('v'),
   }),
   registerOp(calcAbandon, { sql: 'SELECT app.calc_abandon($1, $2) AS done', params: (i) => [i.id, i.revision], guard: use, map: ok }),
   registerOp(calcItems, { sql: 'SELECT app.calc_items($1, $2) AS v', params: (i) => [i.search, i.limit], guard: use, map: one('v') }),
