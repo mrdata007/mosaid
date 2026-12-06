@@ -65,6 +65,8 @@ export interface BillingSummary {
   /** Not claimed: the database checked again and it was no longer due (switch off, paid in between, already taken). */
   skipped: number;
   byKind: Partial<Record<BillingKind, number>>;
+  /** Rows claimed more than a day ago and never closed (a crash between the claim and the answer): an operator should look. */
+  stuck: number;
 }
 
 export interface BillingDeps {
@@ -152,7 +154,8 @@ export async function runBillingMails(deps: BillingDeps, opts: { dryRun: boolean
   const today = (await call<{ iso: string }>(db, 'SELECT iso FROM app.mail_day(now())'))[0]!.iso;
   const day = deps.day ?? today;
   const live = mailer.live && !opts.dryRun;
-  const s: BillingSummary = { day, live, due: 0, sent: 0, preview: 0, failed: 0, unknown: 0, noTemplate: 0, skipped: 0, byKind: {} };
+  const s: BillingSummary = { day, live, due: 0, sent: 0, preview: 0, failed: 0, unknown: 0, noTemplate: 0, skipped: 0, byKind: {}, stuck: 0 };
+  s.stuck = Number((await call<{ n: string }>(db, 'SELECT app.billing_mail_stuck() AS n'))[0]?.n ?? 0);
   const rows = await call<DueRow>(db, `SELECT company_id, kind, anchor::text AS anchor, company_name, owner_name, owner_email, lang, plan_label,
             trial_ends_on::text AS trial_ends_on, paid_until::text AS paid_until, grace_until::text AS grace_until,
             ht_centimes, vat_centimes, ttc_centimes, payment_ref, rib, holder, bank

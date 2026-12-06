@@ -39,6 +39,10 @@ CREATE TABLE app.billing_mail_log (
 );
 ALTER TABLE app.billing_mail_log OWNER TO app_owner;
 REVOKE ALL ON TABLE app.billing_mail_log FROM PUBLIC, app_user, app_auth, app_staff, app_mailer;
+-- Row security on and forced; only the owner role (the definer functions below) has a policy, like public.demo_requests (0190).
+ALTER TABLE app.billing_mail_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.billing_mail_log FORCE ROW LEVEL SECURITY;
+CREATE POLICY billing_mail_log_owner ON app.billing_mail_log FOR ALL TO app_owner USING (true) WITH CHECK (true);
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. What is due
@@ -158,6 +162,17 @@ CREATE FUNCTION app.billing_mail_finish(p_company uuid, p_kind text, p_anchor da
      WHERE company_id = p_company AND kind = p_kind AND anchor = p_anchor AND state = 'claimed';
   END
   $$;
+
+-- Rows claimed more than a day ago and never closed: the job prints the count so an operator can see them.
+CREATE FUNCTION app.billing_mail_stuck() RETURNS integer
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT count(*)::integer FROM app.billing_mail_log WHERE state = 'claimed' AND updated_at < now() - interval '1 day'
+  $$;
+ALTER FUNCTION app.billing_mail_stuck() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.billing_mail_stuck() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.billing_mail_stuck() TO app_mailer;
 
 ALTER FUNCTION app.billing_mail_due(date) OWNER TO app_owner;
 ALTER FUNCTION app.billing_mail_claim(uuid, text, date, date) OWNER TO app_owner;

@@ -48,6 +48,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const s = await runBillingMails({ db, mailer, ...(args.day !== undefined ? { day: args.day } : {}) }, { dryRun: args.dryRun });
     console.log(JSON.stringify(s));
+    if (s.stuck > 0) console.error(`send-billing-mails: ${s.stuck} e-mail(s) claimed more than a day ago and never closed (see app.billing_mail_log)`);
     if (!s.live) console.error('send-billing-mails: preview only (no provider, or --dry-run)');
     process.exitCode = s.failed + s.unknown > 0 ? 2 : 0;
   } finally {

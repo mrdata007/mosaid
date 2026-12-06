@@ -224,6 +224,18 @@ describe('the job', () => {
   });
 });
 
+describe('stuck claims', () => {
+  it('the summary counts claimed rows older than a day', async () => {
+    const d = await today();
+    const co = await company({ trialEnd: addDays(d, 20) });
+    await sql(`INSERT INTO app.billing_mail_log (company_id, kind, anchor, state, updated_at) VALUES ($1, 'trial_7d', $2::date, 'claimed', now() - interval '2 days')`, [co.companyId, addDays(d, 20)]);
+    const before = (await runBillingMails({ db: t.db, mailer: recordingTemplateMailer() }, { dryRun: true })).stuck;
+    expect(before).toBeGreaterThanOrEqual(1);
+    await sql(`UPDATE app.billing_mail_log SET updated_at = now() WHERE company_id = $1`, [co.companyId]);
+    expect((await runBillingMails({ db: t.db, mailer: recordingTemplateMailer() }, { dryRun: true })).stuck).toBe(before - 1);
+  });
+});
+
 describe('pure pieces', () => {
   it('amounts and dates: Western digits, TTC text with non-breaking spaces, RIB in groups', () => {
     expect(madText(179640)).toBe('1 796,40 MAD');
