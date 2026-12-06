@@ -389,7 +389,7 @@ export const ACCOUNTING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
-                                      'itemId', l.item_id, 'receiptLineId', l.receipt_line_id,
+                                      'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id,
                                       'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
                                                                   THEN app._doc_display_number('purchase_order', po.year, po.number)
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL

@@ -31,6 +31,7 @@ export const PO_STATUS: Record<string, Badge> = {
 /** Statut de la réception / de facturation (A-02: Rien à facturer grey; À facturer info; Entièrement facturé success). */
 export const RECEIPT_STATUS: Record<string, Badge> = {
   nothing: { tone: 'neutral', s: 'draft', labelKey: k('receiptStatus.nothing') },
+  not_required: { tone: 'neutral', s: 'draft', labelKey: k('receiptStatus.notRequired') },
   partial: { tone: 'warning', s: 'warn', labelKey: k('receiptStatus.partial') },
   full: { tone: 'success', s: 'ok', labelKey: k('receiptStatus.full') },
 };
