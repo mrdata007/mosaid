@@ -4,6 +4,7 @@
 // customer & invoice pauses/resume, automatic step firing once per invoice/step (UNIQUE index),
 // opt-out handling, C1 handover (mail_c1_due silent when enabled), customer_late_status (sales.view-only,
 // no invoice list leak, bounced cheque red alert), and cross-company isolation.
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
@@ -129,6 +130,8 @@ describe('W5-3a settings, steps validation, permissions & live switch', () => {
     await expect(t.asUser(A.as('checker'), (q) => q('SELECT app.collection_settings_get()'))).rejects.toThrow('forbidden_role');
     await expect(t.asUser(A.as('checker'), (q) => q('SELECT * FROM app.collection_queue()'))).rejects.toThrow('forbidden_role');
 
+    // Relances is on by default (1451): switch it off first, the guards below are about the off state
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"enabled":false}'::jsonb)`));
     // S3: While collection is disabled, collection_log and collection_manual_email_claim raise not_ready
     const custDisabled = await createCustomer(A, 'Client Off Guard', { email: 'off@example.ma', lang: 'fr' });
     const today0 = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
@@ -318,6 +321,8 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
       ]),
     );
 
+    // Relances is on by default (1451): switch B off so the legacy C1 check below sees the old behaviour
+    await t.asUser(B.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"enabled":false}'::jsonb)`));
     // Before enabling W5-3 collection on B: legacy C1 mail_c1_due returns custAuto + custCredit (not opted out)
     const c1Before = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_mailer');
@@ -554,4 +559,59 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     expect(outbox.status).toBe('sent');
     expect(outbox.sent_at).not.toBeNull();
   });
+});
+
+describe('1451 Relances on by default: suggestions only, nothing sent', () => {
+  const outboxCount = async (companyId: string) =>
+    Number((await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM public.mail_outbox WHERE company_id = $1', [companyId])))[0]!.n);
+
+  it('a company with no settings row is ON, creates no outbox row, keeps legacy C1 silenced; the migration UPDATE flips prepare rows only', async () => {
+    const C = await seedInvoicing(t, 'Societe Relance C', { live: true });
+    const D = await seedInvoicing(t, 'Societe Relance D', { live: true });
+    const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+
+    // No row in collection_settings: counts as ON, mode prepare
+    const rows = await t.asAdmin((q) => q('SELECT 1 FROM public.collection_settings WHERE company_id = $1', [C.co.companyId]));
+    expect(rows).toHaveLength(0);
+    const on = (await t.asUser(C.as('owner'), (q) => q<{ v: boolean }>('SELECT app.collection_enabled() AS v')))[0]!.v;
+    expect(on).toBe(true);
+    const got = (await t.asUser(C.as('owner'), (q) => q<{ v: Record<string, unknown> }>('SELECT app.collection_settings_get() AS v')))[0]!.v;
+    expect(got).toMatchObject({ enabled: true, mode: 'prepare' });
+
+    // A late invoice, mail master switch on: still no automatic e-mail
+    const cust = await createCustomer(C, 'Client Defaut', { email: 'defaut@example.ma', lang: 'fr' });
+    await postInvoice(C, cust, 40_000, addDaysIso(today, -40), addDaysIso(today, -8));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"masterOn":true}'::jsonb)`));
+    const due = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_mailer');
+      return q('SELECT * FROM app.collection_due($1::date) WHERE company_id = $2::uuid', [today, C.co.companyId]);
+    });
+    expect(due).toEqual([]);
+    const c1 = async () =>
+      t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_mailer');
+        return q<{ customer_id: string }>(`SELECT customer_id::text FROM app.mail_c1_due($1::uuid, '2026-W48', $2::date)`, [C.co.companyId, today]);
+      });
+    expect(await c1()).toEqual([]); // enabled (in prepare mode): C1 stays silenced
+    expect(await outboxCount(C.co.companyId)).toBe(0);
+
+    // Owner switches it off: C1 is back (control that the check above really tests the silence)
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"enabled":false}'::jsonb)`));
+    expect((await c1()).map((r) => r.customer_id)).toContain(cust);
+
+    // The migration UPDATE: prepare rows that are off switch on, auto_email rows are untouched, no outbox row
+    await t.asAdmin((q) =>
+      q(`INSERT INTO public.collection_settings (company_id, enabled, mode) VALUES ($1, false, 'auto_email')`, [D.co.companyId]),
+    );
+    const sql = readFileSync(new URL('../migrations/1451_collection_on_by_default.sql', import.meta.url), 'utf8');
+    const update = /UPDATE public\.collection_settings[^;]*;/.exec(sql)![0];
+    await t.asAdmin((q) => q(update));
+    const cRow = (await t.asAdmin((q) => q<{ enabled: boolean; mode: string }>('SELECT enabled, mode FROM public.collection_settings WHERE company_id = $1', [C.co.companyId])))[0]!;
+    expect(cRow).toEqual({ enabled: true, mode: 'prepare' });
+    const dRow = (await t.asAdmin((q) => q<{ enabled: boolean; mode: string }>('SELECT enabled, mode FROM public.collection_settings WHERE company_id = $1', [D.co.companyId])))[0]!;
+    expect(dRow).toEqual({ enabled: false, mode: 'auto_email' });
+    expect(await outboxCount(C.co.companyId)).toBe(0);
+    expect(await outboxCount(D.co.companyId)).toBe(0);
+    expect(await c1()).toEqual([]); // back on in prepare mode: C1 silenced again, nothing sent
+  }, 240_000);
 });

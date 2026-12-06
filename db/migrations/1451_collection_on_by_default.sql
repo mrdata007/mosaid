@@ -8,9 +8,8 @@
 --    restated from 1200 (applied last: no later migration redefines them).
 -- 3. Existing rows still OFF in mode 'prepare' are switched ON. Rows in mode 'auto_email' are not touched
 --    (flipping them could start automatic e-mails).
--- 4. app.mail_c1_due restated from 1203 (applied last): the old weekly C1 reminder is silenced only when
---    the company chose automatic collection e-mails (mode 'auto_email'). Otherwise a company that opted in
---    to C1 would lose its automatic weekly reminders just because Relances is now on by default.
+-- 4. app.mail_c1_due is NOT touched (1203 behaviour kept): the old weekly C1 e-mail stays silenced whenever Relances
+--    is enabled, in any mode. Turning Relances on never starts an automatic e-mail and creates no outbox row.
 
 ALTER TABLE public.collection_settings ALTER COLUMN enabled SET DEFAULT true;
 
@@ -54,59 +53,6 @@ CREATE OR REPLACE FUNCTION app.collection_settings_get() RETURNS jsonb
     );
   END
   $$;
-
-  RETURNS TABLE (customer_id uuid, customer_name text, address text, level integer, invoices jsonb, preferred_language text)
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  #variable_conflict use_column
-  BEGIN
-    IF p_as_of IS NULL OR p_week IS NULL THEN
-      RAISE EXCEPTION 'invalid_input';
-    END IF;
-    -- 1451: silence legacy C1 only when automatic W5-3 collection e-mails are chosen for this company.
-    IF app._collection_enabled_for(p_company)
-       AND coalesce((SELECT cs.mode FROM public.collection_settings cs WHERE cs.company_id = p_company), 'prepare') = 'auto_email' THEN
-      RETURN;
-    END IF;
-    PERFORM app._mail_act_as_owner(p_company);
-    RETURN QUERY
-      WITH o AS MATERIALIZED (
-        SELECT d.document_id, d.partner_id, d.due_date, d.open_centimes, d.overdue_days
-          FROM app.document_open('in', NULL, p_as_of) d
-         WHERE d.open_centimes > 0 AND d.overdue_days > 0
-      ),
-      lines AS (
-        SELECT o.partner_id,
-               min(o.due_date) AS oldest_due,
-               jsonb_agg(jsonb_build_object('number', coalesce(i.display_number, 'Solde antérieur'), 'due', to_char(o.due_date, 'YYYY-MM-DD'),
-                                            'openCentimes', o.open_centimes::text, 'overdueDays', o.overdue_days)
-                         ORDER BY o.due_date, coalesce(i.display_number, ''), o.document_id) AS invoices
-          FROM o
-          JOIN public.invoices i ON i.company_id = p_company AND i.id = o.document_id
-         GROUP BY o.partner_id
-      ),
-      sent AS (
-        SELECT x.recipient_id, x.sent_at
-          FROM public.mail_outbox x
-         WHERE x.company_id = p_company AND x.kind = 'c1_reminder' AND x.status = 'sent'
-      )
-      SELECT c.id, c.name, c.email,
-             (1 + (SELECT count(*) FROM sent s WHERE s.recipient_id = c.id AND app._casablanca_day(s.sent_at) >= l.oldest_due))::int,
-             l.invoices, c.preferred_language
-        FROM lines l
-        JOIN public.customers c ON c.company_id = p_company AND c.id = l.partner_id
-       WHERE c.email IS NOT NULL AND c.email_optout_at IS NULL AND c.active
-         AND NOT EXISTS (SELECT 1 FROM sent s WHERE s.recipient_id = c.id AND p_as_of - app._casablanca_day(s.sent_at) < 7)
-       ORDER BY c.name, c.id;
-    PERFORM app._mail_act_end();
-  END
-  $$;
-
-
-ALTER FUNCTION app.mail_c1_due(uuid, text, date) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app.mail_c1_due(uuid, text, date) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.mail_c1_due(uuid, text, date) TO app_mailer;
 
 -- 5. app.collection_queue restated from 1202 (applied last): + customer_phone (customers.phone) so the
 --    Relances card can offer Appeler / WhatsApp. Return type changes, so it is dropped and recreated.

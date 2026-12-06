@@ -47,6 +47,8 @@ beforeAll(async () => {
     ]),
   );
   await setCustomer('client@exemple.ma');
+  // Relances is on by default (1451) and silences C1: these tests are about the legacy C1, so switch it off for L.
+  await admin(`INSERT INTO public.collection_settings (company_id, enabled) VALUES ($1, false) ON CONFLICT (company_id) DO UPDATE SET enabled = false`, [L.co.companyId]);
 });
 afterAll(async () => {
   await t.db.close();

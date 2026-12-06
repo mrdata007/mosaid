@@ -17,6 +17,17 @@ describe('Relances quick links', () => {
     expect(telHref('+212 661 123 456')).toBe('tel:+212661123456');
   });
 
+  it('handles +212 (0)..., 9 digits without the 0, and Arabic-Indic digits', () => {
+    expect(whatsappNumber('+212 (0)661 123 456')).toBe('212661123456');
+    expect(telHref('+212 (0)661 123 456')).toBe('tel:+212661123456');
+    expect(whatsappNumber('00212 (0)661123456')).toBe('212661123456');
+    expect(whatsappNumber('661123456')).toBe('212661123456');
+    expect(whatsappNumber('522123456')).toBe('212522123456');
+    expect(whatsappNumber('٠٦٦١١٢٣٤٥٦')).toBe('212661123456');
+    expect(telHref('٠٦٦١-١٢٣-٤٥٦')).toBe('tel:0661123456');
+    expect(whatsappHref('+٢١٢ ٦٦١١٢٣٤٥٦', 'x')).toBe('https://wa.me/212661123456?text=x');
+  });
+
   it('writes a short FR reminder with number and amount TTC, Western digits', () => {
     const t = whatsappText({ customerName: 'Atlas', lines: [{ number: 'FA-2026-0011', openCentimes: 450_000 }], language: 'fr' });
     expect(t).toContain('FA-2026-0011');
