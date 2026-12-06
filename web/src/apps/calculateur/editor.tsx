@@ -32,15 +32,18 @@ import {
 } from '@erp/contract';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FactoryCost, WonJob, TenderWriteback } from './connections';
 import { useApiClient, useOp } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
+import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
-import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
+import { PriceListPicker } from './pricelists';
+import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
 type Lang = 'fr' | 'ar';
@@ -91,6 +94,7 @@ function Panel({ id, title, children }: { id: string; title: string; children: R
 export function CalcEditor({ id }: { id: string }) {
   const { t, i18n } = useTranslation('calc');
   const q = useOp(calcGet, { id });
+  const [params] = useSearchParams();
   const phone = useIsPhone();
   const [step, setStep] = useState<Step>('mesures');
   if (q.isPending) return <Loading rows={6} />;
@@ -108,6 +112,8 @@ export function CalcEditor({ id }: { id: string }) {
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
       <Header e={e} />
+      {e.status === 'won' && <WonJob id={e.id} />}
+      {params.get('tender') && <TenderWriteback e={e} tenderId={params.get('tender')!} />}
       {phone ? (
         <>
           <nav className="o-calc-steps" aria-label={t('editor.steps')}>
@@ -525,6 +531,7 @@ function LineRow({ e, l, lang }: { e: CalcEstimate; l: CalcLine; lang: Lang }) {
           </button>
         )}
       </span>
+      {e.canPrice && !ro && l.kind === 'material' && <FactoryCost e={e} line={l} />}
       {e.canPrice && !ro && l.itemId && <OwnLineHint e={e} l={l} />}
       {open === 'item' && <ItemPicker e={e} l={l} onDone={() => setOpen(null)} />}
       {open === 'purchase' && <PurchasePicker e={e} l={l} onDone={() => setOpen(null)} />}
@@ -645,7 +652,7 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
                     <span>{p.supplierName ?? '—'}</span>
                     <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {p.docDate ?? ''}</bdi>
                     <span className="o-calc-help">{p.description}</span>
-                    <bdi dir="ltr">{t('editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
                   </button>
                 </li>
               ))}
@@ -653,6 +660,7 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
           )}
         </>
       )}
+      <PriceListPicker e={e} l={l} onDone={onDone} />
       <BasePicker e={e} l={l} onDone={onDone} />
       <button type="button" className="o-btn" onClick={onDone}>{t('editor.close')}</button>
       <Refusal code={s.refusal} />
@@ -667,6 +675,7 @@ function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
   const s = useSave(e);
   const [text, setText] = useState(l.label.slice(0, 40));
   const [estimates, setEstimates] = useState(false);
+  const ttcStock = useStockValuedTtc();
   const q = useOp(calcPriceBase, { search: text.trim().slice(0, 64), rateKeys: null, includeEstimates: estimates }, { enabled: text.trim().length >= 2 });
   const norm = (u: string | null) => ({ unité: 'u', unite: 'u', pièce: 'u', piece: 'u', m3: 'm³', m2: 'm²' } as Record<string, string>)[(u ?? '').trim().toLowerCase()] ?? (u ?? '').trim().toLowerCase();
   return (
@@ -680,7 +689,7 @@ function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: ()
       {q.isError && <ErrorState error={q.error} message={t('errors.load')} />}
       {(q.data ?? []).map((r) => (
         <BaseHint key={r.key} row={r}
-          onUse={r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
+          onUse={!ttcStock && r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
       ))}
       {(q.data ?? []).some((r) => norm(r.unit) !== norm(l.unit)) && <p className="o-calc-help">{t('base.unitHelp', { unit: l.unit ?? '' })}</p>}
     </div>
@@ -717,6 +726,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const s = useSave(e);
   const amounts = useOp(calcRatesAmounts, {});
   const names = useOp(calcRatesList, {});
+  const ttcStock = useStockValuedTtc();
   const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
@@ -733,7 +743,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
           return (
             <li key={key} className="o-calc-rate">
               {(base.data ?? []).filter((x) => x.rateKey === key).map((x) => (
-                <BaseHint key={x.key} row={x} onUse={x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
+                <BaseHint key={x.key} row={x} onUse={!ttcStock && x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
               ))}
               <label className="o-field__label">
                 {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit })}</span>
@@ -947,6 +957,7 @@ function QuoteStep({ e }: { e: CalcEstimate }) {
           <Link to={`${QUOTE_PATH}/${e.quoteId}`} className="o-btn">{t('editor.openQuote', { number: e.quoteNumber ?? t('editor.draftQuote') })}</Link>
         </p>
       )}
+      <CalcPdfActions estimateId={e.id} hasQuote={e.quoteId !== null} canPrice={e.canPrice} />
       {canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
         <>
           {!e.quoteId && e.openQuoteIds.length > 0 && (

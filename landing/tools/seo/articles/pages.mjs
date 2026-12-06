@@ -43,7 +43,7 @@ const pages = ['fr', 'ar'].flatMap((lang) =>
     const other = lang === 'fr' ? 'ar' : 'fr';
     return {
       ...a,
-      file: fileOf(a.slug, lang), lang, updated, article: true, group: topic[1], parent: indexOf[lang],
+      file: fileOf(a.slug, lang), lang, updated: topic[5] ?? updated, article: true, group: topic[1], parent: indexOf[lang],
       alternates: has(other, a.slug) ? { [other]: fileOf(a.slug, other) } : undefined,
       related: [...a.related.filter((s) => has(lang, s)).map((s) => fileOf(s, lang)), solution],
     };
@@ -67,7 +67,7 @@ const LIST = {
 
 const lists = ['fr', 'ar'].filter((lang) => sources[lang].length).map((lang) => ({
   ...LIST[lang],
-  file: indexOf[lang], lang, updated,
+  file: indexOf[lang], lang, updated: pages.filter((p) => p.lang === lang).map((p) => p.updated).sort().at(-1),
   alternates: sources[lang === 'fr' ? 'ar' : 'fr'].length ? { [lang === 'fr' ? 'ar' : 'fr']: indexOf[lang === 'fr' ? 'ar' : 'fr'] } : undefined,
   sections: Object.entries(GROUPS)
     .map(([id, name]) => [id, name[lang], pages.filter((p) => p.lang === lang && p.group === id)])

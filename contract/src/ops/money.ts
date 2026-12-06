@@ -243,6 +243,7 @@ const BillLine = z.strictObject({
   vatRateBp: z.number().int().min(0).max(10000).optional(),
   /** Item line matched to a posted receipt line (purchase_orders.get / receipts.get). */
   receiptLineId: Id.optional(),
+  poServiceLineId: Id.optional(),
   /** Credit note item line: quantity sent back to the supplier (stock out at confirmation). */
   returnQty: PositiveQty.optional(),
   /** Line without an item: a job cost of this project. */
