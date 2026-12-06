@@ -145,30 +145,41 @@ describe('Aperçu (V9, J12)', () => {
 });
 
 describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
-  it('pilot build: no "Envoyer par e-mail" button at all', async () => {
-    renderAt(`/a/ventes/devis/${SENT}`);
+  // flow gap #2: the QUOTE's "Envoyer par e-mail" is live (send-and-next.test.tsx covers the send). It never opens the
+  // inert composer below; that composer remains on the order form (still a stub, replica build only).
+  it('quote, pilot build: "Envoyer par e-mail" opens the real send dialog, not the composer; nothing leaves before the click', async () => {
+    const { user, calls } = renderAt(`/a/ventes/devis/${SENT}`);
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
+    expect(await screen.findByRole('dialog', { name: 'Envoyer le devis par e-mail' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Mosaid' })).toBeNull();
+    expect(screen.queryByTestId('email-subject')).toBeNull();
+    expect(calls.some((c) => c.name === 'POST /v1/sales/send-document')).toBe(false);
+  });
+
+  it('order, pilot build: no "Envoyer par e-mail" button at all (still a stub)', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     expect(screen.queryByRole('button', { name: 'Envoyer par e-mail' })).toBeNull();
   });
 
-  it('replica build: the composer filled from the record; Envoyer inert; the attachment is the server PDF', async () => {
+  it('order, replica build: the composer filled from the record; Envoyer inert; the attachment is the server PDF', async () => {
     vi.stubEnv('VITE_REPLICA', '1');
     const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
-    const { user, posts, calls } = renderAt(`/a/ventes/devis/${SENT}`, { [`POST /v1/documents/quote/${SENT}/pdf`]: { status: 200, body: { fileId: FILE, bytes: 900 } } });
-    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    const { user, posts, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { [`POST /v1/documents/order/${FORM_ORDERS.open}/pdf`]: { status: 200, body: { fileId: FILE, bytes: 900 } } });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
-    await waitFor(() => expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Atelier Démo Devis (Réf. DV-2026-1042)'));
-    expect(within(dialog).getByTestId('email-body')).toHaveTextContent(`Votre devis DV-2026-1042 d'un montant de ${money(demoQuote('sent').ttcCentimes)} attend votre validation.`);
+    await waitFor(() => expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Atelier Démo Bon de commande (Réf. BC-2026-0087)'));
+    expect(within(dialog).getByTestId('email-body')).toHaveTextContent(/Votre commande BC-2026-0087 d'un montant de .+ a été confirmée\./);
     expect(within(dialog).getByTestId('email-body')).toHaveTextContent('Samir Démo');
     const writes = calls.length;
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer' }));
     expect(calls.length).toBe(writes);
-    await user.click(within(dialog).getByRole('button', { name: new RegExp(pdfFileName('Devis', 'DV-2026-1042', 'brouillon')) }));
+    await user.click(within(dialog).getByRole('button', { name: new RegExp(pdfFileName('Bon de commande', 'BC-2026-0087', 'brouillon')) }));
     await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${FILE}`));
     expect(posts()).toHaveLength(1);
-    expect(calls.some((c) => /mail|send/i.test(c.name) && c.name !== 'quotes.send')).toBe(false);
-    expect(calls.some((c) => c.name === 'quotes.send')).toBe(false);
+    expect(calls.some((c) => /mail|send/i.test(c.name))).toBe(false);
   });
 });

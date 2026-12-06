@@ -186,6 +186,24 @@
   }
 }
 
+/* N1: official invoicing is not active: said on the sheet itself, before Confirmer, in the place of the promised number. */
+.o-post-confirm__notlive {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin-block-end: var(--mo-s-3);
+  padding: var(--mo-s-4);
+  border: 1px solid var(--o-color-border);
+  border-inline-start: 4px solid var(--o-color-badge-warning);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font-size: var(--mo-text-lg);
+}
+
+.o-post-confirm__notlive .o-dialog__text {
+  margin: 0;
+}
+
 /* FW1 (MOS-UX-004): the confirmation sheet before Confirmer: number, customer, totals, then what it means. */
 .o-post-confirm {
   display: grid;

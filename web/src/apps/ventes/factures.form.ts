@@ -39,7 +39,9 @@ import { NotLiveDetail, PostConfirmDetail } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
-import { InvoicePaymentDialog, InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
+import { InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
+import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
+import { InvoiceSendDialog } from './send-document';
 import { InvoiceDueStrip } from './factures.due';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
@@ -268,7 +270,12 @@ export const postAction: FormAction<Invoice> = a('post', {
     invalid_date: k('errors.invalid_date'),
     over_invoiced: k('errors.over_invoiced'),
   },
-  run: (c, r) => c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null }),
+  run: async (c, r) => {
+    const done = await c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null });
+    // « Fait — et ensuite ? »: the panel above the confirmed invoice (next-step.tsx)
+    markDone('invoice-posted', r.id);
+    return done;
+  },
 });
 
 /** One event id per credit note while the page lives (credit_notes.post replays: the same id -> nothing posted twice). */
@@ -308,7 +315,10 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
  * allocation to this invoice, PIN, one event id per dialog. Without payments.view the open amount is null and
  * the button is not drawn (nothing owed or not visible: no button, as Odoo hides it "En paiement").
  */
-export const paymentAction: FormAction<Invoice> = a('payment', { primary: true, needs: ['payments.record'], dialog: InvoicePaymentDialog });
+export const paymentAction: FormAction<Invoice> = a('payment', { primary: true, needs: ['payments.record'], dialog: InvoicePaymentWithNext });
+
+/** « Envoyer par e-mail » on a confirmed invoice (flow gap #2): the dialog shows what leaves; one click sends the PDF. */
+const sendAction: FormAction<Invoice> = a('send', { needs: MANAGE, dialog: InvoiceSendDialog });
 
 /** W3 "Annuler le lettrage" (C-11 payment popover; here in the gear): payments.release_allocation, PIN. */
 export const releaseAction: FormAction<Invoice> = { id: 'release', labelKey: k('gear.release'), needs: ['payments.record'], dialog: InvoiceReleaseDialog };
@@ -418,7 +428,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // + VAT 2026: a draft dated from 2026 still carrying 7 % / 14 % (refused when posted)
   // + W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks)
   notice: withVatNotice<Invoice>(
-    ({ rec }) => createElement('div', null, createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
+    ({ rec }) => createElement('div', null, createElement(InvoiceNextStep, { rec }), createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
     salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
   ),
   ribbon: ribbonOf,
@@ -437,7 +447,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
-      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, ublDownloadAction, creditNoteAction];
+      return [sendAction, ...(owed ? [paymentAction] : []), preview, ublDownloadAction, creditNoteAction];
     }
     return [preview];
   },

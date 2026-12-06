@@ -155,7 +155,7 @@
       "confirm": "Confirmer",
       "preview": "Aperçu",
       "cancel": "Annuler",
-      "invoice": "Créer une facture"
+      "invoice": "Créer la facture"
     },
     "cancelConfirm": {
       "title": "Annuler le devis",
@@ -979,6 +979,7 @@
       "cancel": "Annuler",
       "scan": "Numériser le document",
       "sendPrint": "Envoyer & Imprimer",
+      "send": "Envoyer par e-mail",
       "payment": "Enregistrer un paiement",
       "ubl": "Télécharger XML (UBL 2.1)",
       "creditNote": "Avoir",
@@ -1074,6 +1075,8 @@
     "correctsOf": "{{number}} du {{date}}"
   },
   "postConfirm": {
+    "notLiveTitle": "La facturation officielle n'est pas active",
+    "notLiveBody": "Si vous confirmez maintenant, cette facture reste un brouillon, sans numéro. Rien n'est envoyé au client. Le propriétaire active la facturation officielle d'abord.",
     "title": "Confirmer cette facture ?",
     "body": "Elle devient une facture officielle pour {{customer}}.",
     "number": "Numéro qu'elle recevra",
@@ -1647,5 +1650,62 @@
     "amountSeparator": "— montant en retard :",
     "bouncedOnly": "Attention : ce client a un chèque ou une LCN impayé non régularisé.",
     "bouncedExtra": "Chèque ou LCN impayé non régularisé."
+  },
+  "send": {
+    "titleQuote": "Envoyer le devis par e-mail",
+    "titleInvoice": "Envoyer la facture par e-mail",
+    "intro": "Le client reçoit un e-mail avec le PDF du document en pièce jointe. Rien ne part avant votre clic sur « Envoyer ».",
+    "draftNote": "En envoyant, le devis reçoit son numéro et passe à l'état « Envoyé ».",
+    "lastSent": "Ce document a déjà été envoyé le {{date}}.",
+    "to": "E-mail du client",
+    "language": "Langue du message",
+    "lang": {
+      "fr": "Français",
+      "ar": "العربية"
+    },
+    "message": "Message",
+    "preview": "Aperçu de l'e-mail",
+    "from": "De",
+    "fromValue": "{{company}} via Mosaid",
+    "replyTo": "Réponse à",
+    "toShort": "À",
+    "subject": "Objet",
+    "attachment": "Pièce jointe",
+    "attachmentAfterNumber": "Le PDF du devis (le numéro vient avec l'envoi)",
+    "send": "Envoyer",
+    "sending": "Envoi en cours…",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "noCardEmail": "Ce client n'a pas d'e-mail sur sa fiche. Tapez son adresse ci-dessous.",
+    "saveToCustomer": "Enregistrer cette adresse sur la fiche client",
+    "sent": "E-mail envoyé à {{to}}.",
+    "errors": {
+      "noCompanyEmail": "Votre société n'a pas d'e-mail. Ajoutez-le dans Paramètres › Société, puis réessayez. Rien n'a été envoyé.",
+      "badAddress": "Cette adresse e-mail n'est pas valide.",
+      "emptyMessage": "Écrivez un petit message.",
+      "inProgress": "Un envoi de ce document est déjà en cours ou vient de partir. Ne cliquez pas une deuxième fois.",
+      "quota": "Le nombre d'e-mails du jour est atteint. Réessayez demain. Rien n'a été envoyé.",
+      "unavailable": "L'envoi d'e-mails n'est pas disponible pour le moment. Rien n'a été envoyé.",
+      "failed": "Le message n'est pas parti. Réessayez dans un instant.",
+      "failedMarked": "L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.",
+      "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
+      "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
+      "generic": "L'envoi n'a pas abouti. Réessayez."
+    }
+  },
+  "next": {
+    "title": "Fait — et ensuite ?",
+    "said": {
+      "quote-confirmed": "Le devis est accepté : il est devenu un bon de commande.",
+      "invoice-posted": "La facture est confirmée : elle a son numéro officiel.",
+      "payment-recorded": "Le paiement est enregistré."
+    },
+    "createInvoice": "Créer la facture",
+    "send": "Envoyer par e-mail",
+    "pay": "Enregistrer un paiement",
+    "payAgain": "Enregistrer un autre paiement",
+    "backQuotes": "Retour aux devis",
+    "backInvoices": "Retour aux factures",
+    "close": "Fermer"
   }
 }

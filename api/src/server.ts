@@ -76,6 +76,7 @@ import { renderPortalInvite, type MailLang } from './mail/templates.js';
 import type { Mailer } from './mail/types.js';
 import { registerPortalRoutes } from './portal/routes.js';
 import { registerCollectionRoutes } from './collection/routes.js';
+import { registerSalesSendRoutes } from './sales-send/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -520,6 +521,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
       ...(config.mailPublicUrl ? { mailPublicUrl: config.mailPublicUrl } : {}),
       ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
+    });
+    // 1452: send a quote / confirmed invoice by e-mail from Ventes (on the person's click, PDF attached).
+    registerSalesSendRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.opIpMax,
+      mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
     });
   });
 

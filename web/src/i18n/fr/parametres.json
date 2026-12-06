@@ -756,6 +756,7 @@
     "kinds": {
       "c1_reminder": "Rappels de paiement (le lundi)",
       "collection_reminder": "Relances clients",
+      "document_send": "Devis et factures envoyés",
       "c2_quote": "Relances de devis (le lundi)",
       "c3_statement": "Relevés de compte (le 1er du mois)",
       "i1_owner": "Résumé quotidien du propriétaire",

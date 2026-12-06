@@ -1,0 +1,142 @@
+// POST /v1/sales/send-document[/prepare] (migration 1452, flow gap #2): send a quote or a confirmed invoice by
+// e-mail from Ventes, only on the person's click (sales.manage, as "Marquer comme envoyé").
+//   prepare  nothing is sent: what the preview shows (From name, Reply-To, To, language, number, last send).
+//   send     claim (refuses without a company e-mail (the customer's address may be typed), one send at a time per document, the company's
+//            daily e-mail cap) -> a draft quote is marked sent (quotes.send: numbered, dated) -> the same PDF as
+//            "Télécharger" (salesPdfDoc + renderPdf) -> Brevo through the one Mailer (From "<company> via Mosaid",
+//            Reply-To the company's own e-mail, the PDF attached) -> the outbox row is closed and one line goes
+//            into the record's history.
+// No address, text or PDF is logged. The mail text is the person's message, plain (no HTML template).
+import { SalesSendInput, SalesSendPrepareInput, salesMailSubject, salesPdfName } from '@erp/contract';
+import type { FastifyInstance } from 'fastify';
+import type { DbPool } from '../db.js';
+import { ApiError } from '../errors.js';
+import { runOp, type SessionResolver } from '../executor.js';
+import { sessionToken, type WebCookies } from '../http.js';
+import type { MailAttachment, Mailer } from '../mail/types.js';
+import { renderPdf } from '../pdf/render.js';
+import { salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
+
+export interface SalesSendRouteDeps {
+  pool: DbPool;
+  sessions: SessionResolver;
+  now: () => Date;
+  cookies: WebCookies;
+  ipMax: number;
+  mailer: Mailer;
+}
+
+/** One PDF, 5 MB at most (Brevo's attachment limit is far higher; a quote or invoice is a few tens of KB). */
+export const MAX_SALES_PDF_BYTES = 5 * 1024 * 1024;
+
+type Lang = 'fr' | 'ar';
+type Kind = 'quote' | 'invoice';
+type Claimed = {
+  outboxId: string;
+  companyName: string;
+  companyEmail: string | null;
+  customerEmail: string | null;
+  refusal?: 'send_in_progress' | 'company_email_missing';
+};
+type Prepared = Omit<Claimed, 'outboxId' | 'refusal'> & Record<string, unknown>;
+
+const FOOTER: Record<Lang, (company: string) => string> = {
+  fr: (c) => `\n\n--\n${c}. Pour répondre, répondez simplement à ce message.`,
+  ar: (c) => `\n\n--\n${c}. للرد، يكفي الرد على هذه الرسالة.`,
+};
+
+export { salesMailSubject, salesPdfName };
+
+export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRouteDeps): void {
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const get = (name: string) => {
+    const e = REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name);
+    if (!e) throw new Error(`${name} missing`);
+    return e;
+  };
+  const ops = {
+    prepare: get('sales._send_prepare'),
+    claim: get('sales._send_claim'),
+    finish: get('sales._send_finish'),
+    quoteGet: get('quotes.get'),
+    quoteSend: get('quotes.send'),
+    invoiceGet: get('invoices.get'),
+    legal: get('documents.legal'),
+  };
+  const headerOf = async (token: string, kind: Kind, id: string): Promise<Header | null> =>
+    (await runOp(exec, kind === 'quote' ? ops.quoteGet : ops.invoiceGet, token, kind === 'quote' ? { quoteId: id } : { invoiceId: id })) as Header | null;
+
+  app.post('/v1/sales/send-document/prepare', { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, async (req, reply) => {
+    const token = sessionToken(req, deps.cookies);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const parsed = SalesSendPrepareInput.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
+    const { kind, id } = parsed.data;
+    const p = (await runOp(exec, ops.prepare, token, { kind, id })) as Prepared;
+    const h = await headerOf(token, kind, id);
+    if (!h) throw new ApiError(404, 'not_found');
+    return { ...p, kind, id, displayNumber: h.status === 'draft' ? null : (h.displayNumber ?? null) };
+  });
+
+  app.post('/v1/sales/send-document', { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, async (req, reply) => {
+    const token = sessionToken(req, deps.cookies);
+    if (!token) return reply.code(401).send({ code: 'no_session' });
+    const parsed = SalesSendInput.safeParse(req.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
+    const { kind, id, to, language, message, saveToCustomer } = parsed.data;
+
+    // nothing configured to send with: before any row or any change
+    if (!deps.mailer.live) throw new ApiError(503, 'mail_unavailable');
+
+    const claimed = (await runOp(exec, ops.claim, token, { kind, id, to })) as Claimed;
+    if (claimed.refusal) throw new ApiError(409, claimed.refusal);
+
+    const finish = (status: 'sent' | 'failed' | 'unknown', error: string | null) =>
+      runOp(exec, ops.finish, token, { outboxId: claimed.outboxId, kind, id, to, status, error, save: saveToCustomer });
+
+    let markedSent = false;
+    let header: Header | null;
+    let attachment: MailAttachment;
+    try {
+      header = await headerOf(token, kind, id);
+      if (!header) throw new ApiError(404, 'not_found');
+      // a draft quote is marked sent first (numbered and dated by the database): the PDF is the sent one, never "BROUILLON"
+      if (kind === 'quote' && header.status === 'draft') {
+        await runOp(exec, ops.quoteSend, token, { quoteId: id });
+        markedSent = true;
+        header = await headerOf(token, kind, id);
+        if (!header) throw new ApiError(404, 'not_found');
+      }
+      const legal = (await runOp(exec, ops.legal, token, { customerId: header.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
+      const { doc } = salesPdfDoc(kind, header, legal, deps.now());
+      const bytes = await renderPdf(doc);
+      if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');
+      attachment = { name: salesPdfName(kind, header.displayNumber ?? null), content: bytes.toString('base64') };
+    } catch (err) {
+      await finish('failed', 'prepare_failed').catch(() => undefined);
+      throw err;
+    }
+
+    try {
+      await deps.mailer.send({
+        to,
+        subject: salesMailSubject(kind, language, header.displayNumber ?? null, claimed.companyName),
+        text: `${message}${FOOTER[language](claimed.companyName)}`,
+        fromName: `${claimed.companyName} via Mosaid`,
+        ...(claimed.companyEmail ? { replyTo: claimed.companyEmail } : {}),
+        attachments: [attachment],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      const isStatus = /^mail_send_status:\d{3}$/.test(msg);
+      await finish(isStatus ? 'failed' : 'unknown', isStatus ? msg : 'mail_send_unknown').catch(() => undefined);
+      throw new ApiError(502, 'mail_send_failed');
+    }
+
+    // the e-mail has left: a failure to write the history line must not tell the person it did not
+    await finish('sent', null).catch(() => undefined);
+    return { outboxId: claimed.outboxId, markedSent };
+  });
+}
+

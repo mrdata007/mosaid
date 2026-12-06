@@ -86,6 +86,8 @@ import { INSTALL_APP_ENTRIES } from './install-app.js';
 import { PORTAL_ENTRIES } from './portal.js';
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js';
+// 1452: send a quote / invoice by e-mail (POST /v1/sales/send-document)
+import { SALES_SEND_INTERNAL_ENTRIES } from './sales-send.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals)
 import { AI_DRAFTS_ENTRIES } from './ai-drafts.js';
 
@@ -201,6 +203,8 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...PAYROLL_DTS_INTERNAL_ENTRIES,
   // W5-3: manual collection email claim + finish (POST /v1/collection/send-email)
   ...COLLECTION_INTERNAL_ENTRIES,
+  // 1452: POST /v1/sales/send-document (prepare, claim, finish)
+  ...SALES_SEND_INTERNAL_ENTRIES,
   // 1130: POST /v1/terms/accept
   ...TERMS_INTERNAL_ENTRIES,
   // 1441: POST /v1/ai/calc-run
