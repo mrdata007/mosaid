@@ -1,0 +1,1811 @@
+{
+  "freeze": "407cce620ed06fbfd9439d0fd289c6c21e07044c",
+  "copy": "mosaid-r4-f41-407cce62",
+  "sessions": [
+    {
+      "profile": "construction",
+      "start": "import",
+      "language": "fr",
+      "width": 1280,
+      "height": 800,
+      "companyId": "7f9576d1-6c98-4aa8-be9f-3d1a309ddc53",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 42
+    },
+    {
+      "profile": "construction",
+      "start": "zero",
+      "language": "ar",
+      "width": 390,
+      "height": 844,
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 1
+    },
+    {
+      "profile": "services",
+      "start": "import",
+      "language": "fr",
+      "width": 1280,
+      "height": 800,
+      "companyId": "b110f896-1dfa-491b-a2b8-eac406cafbcd",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 42
+    },
+    {
+      "profile": "services",
+      "start": "zero",
+      "language": "ar",
+      "width": 390,
+      "height": 844,
+      "companyId": "02f57454-4f73-4f20-9f9c-70840c6578f0",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 1
+    },
+    {
+      "profile": "wholesaler",
+      "start": "import",
+      "language": "ar",
+      "width": 360,
+      "height": 640,
+      "companyId": "42c28553-0623-4d23-8c45-4e36fd193607",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 42
+    },
+    {
+      "profile": "wholesaler",
+      "start": "zero",
+      "language": "fr",
+      "width": 1280,
+      "height": 800,
+      "companyId": "3763c0cf-1ae4-47e9-afb1-380f9b26d189",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 1
+    },
+    {
+      "profile": "workshop",
+      "start": "import",
+      "language": "ar",
+      "width": 360,
+      "height": 640,
+      "companyId": "5f96bfe6-69e3-4a2e-b193-991868e40336",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 42
+    },
+    {
+      "profile": "workshop",
+      "start": "zero",
+      "language": "fr",
+      "width": 1280,
+      "height": 800,
+      "companyId": "1e7e7bcb-8e5c-488c-99dd-3b2eab1bf491",
+      "guideOpenedVia": "welcome",
+      "firstPostedInvoice": 1
+    }
+  ],
+  "calculator": [
+    {
+      "profile": "construction",
+      "path": "import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "7f9576d1-6c98-4aa8-be9f-3d1a309ddc53",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "884a2531-3856-4a94-83fd-505a6b30de99",
+          "expected": "884a2531-3856-4a94-83fd-505a6b30de99",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Repeat acceptance leaves one linked order",
+          "actual": true,
+          "expected": true,
+          "ok": true,
+          "repeatHttp": 409
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "c20ce72a-14a3-44cc-9890-0079a1af4d32",
+          "expected": "c20ce72a-14a3-44cc-9890-0079a1af4d32",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 BTP 16630142 (test construction)",
+      "marginRows": 1
+    },
+    {
+      "profile": "construction",
+      "path": "zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "checks": [
+        {
+          "name": "Markup validation -1",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Markup validation 100001",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Markup validation 100000000",
+          "actual": 400,
+          "expected": 400,
+          "ok": true
+        },
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "dca200de-8005-4447-b6c8-29a4b2748879",
+          "expected": "dca200de-8005-4447-b6c8-29a4b2748879",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            38167,
+            7289,
+            45456
+          ],
+          "expected": [
+            38167,
+            7289,
+            45456
+          ],
+          "ok": true
+        },
+        {
+          "name": "Repeat acceptance leaves one linked order",
+          "actual": true,
+          "expected": true,
+          "ok": true,
+          "repeatHttp": 409
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "e189a81c-7018-4480-af35-e5ca9d4405c7",
+          "expected": "e189a81c-7018-4480-af35-e5ca9d4405c7",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 33926,
+          "expected": 33926,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 390,
+          "scroll": 390,
+          "dir": "rtl"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 390,
+          "scroll": 390,
+          "dir": "rtl",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 BTP 7e1c3e03 (test construction)",
+      "marginRows": 1
+    },
+    {
+      "profile": "services",
+      "path": "import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "b110f896-1dfa-491b-a2b8-eac406cafbcd",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "6d93f7c0-cb9c-4f8e-bcd9-e43c3ce07a04",
+          "expected": "6d93f7c0-cb9c-4f8e-bcd9-e43c3ce07a04",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "357eac3b-5a6b-436a-8696-0dc8d57db3d5",
+          "expected": "357eac3b-5a6b-436a-8696-0dc8d57db3d5",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Services 3af0d60b (test services)",
+      "marginRows": 1
+    },
+    {
+      "profile": "services",
+      "path": "zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "02f57454-4f73-4f20-9f9c-70840c6578f0",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "307c5dbc-d51b-4d30-8db1-5ce8c184088c",
+          "expected": "307c5dbc-d51b-4d30-8db1-5ce8c184088c",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            96137,
+            18439,
+            114576
+          ],
+          "expected": [
+            96137,
+            18439,
+            114576
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        },
+        {
+          "name": "Project seed replay",
+          "actual": "62cfe4df-2716-4f49-865c-8a23f9c25e57",
+          "expected": "62cfe4df-2716-4f49-865c-8a23f9c25e57",
+          "ok": true
+        },
+        {
+          "name": "Project planned cost follows frozen calc",
+          "actual": 85455,
+          "expected": 85455,
+          "ok": true
+        },
+        {
+          "name": "Actuals start empty",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 390,
+          "scroll": 390,
+          "dir": "rtl"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 390,
+          "scroll": 390,
+          "dir": "rtl",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Services 778c5627 (test services)",
+      "marginRows": 1
+    },
+    {
+      "profile": "wholesaler",
+      "path": "import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "42c28553-0623-4d23-8c45-4e36fd193607",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 14526,
+          "expected": 14526,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "67669fd9-aff9-4daa-970f-d57614f98584",
+          "expected": "67669fd9-aff9-4daa-970f-d57614f98584",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 360,
+          "scroll": 360,
+          "dir": "rtl"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 360,
+          "scroll": 360,
+          "dir": "rtl",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Négoce 21102874 (test wholesaler)"
+    },
+    {
+      "profile": "wholesaler",
+      "path": "zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "3763c0cf-1ae4-47e9-afb1-380f9b26d189",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 14526,
+          "expected": 14526,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "b06af93d-52b9-4d40-8cba-03f7ece1d2bf",
+          "expected": "b06af93d-52b9-4d40-8cba-03f7ece1d2bf",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            16343,
+            2816,
+            19159
+          ],
+          "expected": [
+            16343,
+            2816,
+            19159
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Négoce 5edf3e04 (test wholesaler)"
+    },
+    {
+      "profile": "workshop",
+      "path": "import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "5f96bfe6-69e3-4a2e-b193-991868e40336",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 28742,
+          "expected": 28742,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "ar",
+          "expected": "ar",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "cc3928f6-2320-42aa-a822-4cd81f419130",
+          "expected": "cc3928f6-2320-42aa-a822-4cd81f419130",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 360,
+          "scroll": 360,
+          "dir": "rtl"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 360,
+          "scroll": 360,
+          "dir": "rtl",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Atelier / fabrication 6b551954 (test workshop)"
+    },
+    {
+      "profile": "workshop",
+      "path": "zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "1e7e7bcb-8e5c-488c-99dd-3b2eab1bf491",
+      "checks": [
+        {
+          "name": "Estimated cost in centimes",
+          "actual": 28742,
+          "expected": 28742,
+          "ok": true
+        },
+        {
+          "name": "Two VAT rates, discount and centime rounding",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Calculation editor language",
+          "actual": "fr",
+          "expected": "fr",
+          "ok": true
+        },
+        {
+          "name": "Calc help requests with default switch OFF",
+          "actual": 0,
+          "expected": 0,
+          "ok": true
+        },
+        {
+          "name": "Replay creating quote",
+          "actual": "753d8b1d-ffe1-4665-9e3b-212f8882bfff",
+          "expected": "753d8b1d-ffe1-4665-9e3b-212f8882bfff",
+          "ok": true
+        },
+        {
+          "name": "Quote reconciles with calculator",
+          "actual": [
+            32334,
+            4821,
+            37155
+          ],
+          "expected": [
+            32334,
+            4821,
+            37155
+          ],
+          "ok": true
+        },
+        {
+          "name": "Accepted calculation frozen",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Frozen edit status",
+          "actual": 409,
+          "expected": 409,
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "screens": [
+        {
+          "type": "calculation-editor",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr"
+        },
+        {
+          "type": "accepted-quote",
+          "width": 1280,
+          "scroll": 1280,
+          "dir": "ltr",
+          "nextInvoice": 1
+        }
+      ],
+      "company": "R4 Atelier / fabrication 35b9acc4 (test workshop)"
+    }
+  ],
+  "arabicAndF41": [
+    {
+      "key": "#351",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "results": [
+        {
+          "name": "Arabic built-in work lots",
+          "actual": 9,
+          "expected": 9,
+          "ok": true
+        },
+        {
+          "name": "French built-in work lot leaks",
+          "actual": false,
+          "expected": false,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "#352",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "42c28553-0623-4d23-8c45-4e36fd193607",
+      "results": [
+        {
+          "name": "Arabic default warehouse visible",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "French warehouse name absent",
+          "actual": false,
+          "expected": false,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "#366 company phone",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "results": [
+        {
+          "name": "One composed Western-digit phone value",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Length of committed phone",
+          "actual": 13,
+          "expected": 13,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F4.1 accepted quote to invoice / #350 Western digits",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "results": [
+        {
+          "name": "Accepted quote opens invoice dialog",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F4.1 Pointage width",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "42c28553-0623-4d23-8c45-4e36fd193607",
+      "results": [
+        {
+          "name": "Document fits the viewport",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F4.1 Pointage width",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "results": [
+        {
+          "name": "Document fits the viewport",
+          "actual": 390,
+          "expected": 390,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "F4.1 Relances",
+      "profile": "services-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "b110f896-1dfa-491b-a2b8-eac406cafbcd",
+      "results": [
+        {
+          "name": "Queue erreichbar",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "construction-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "7f9576d1-6c98-4aa8-be9f-3d1a309ddc53",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "construction-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 390,
+          "expected": 390,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "services-import",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "b110f896-1dfa-491b-a2b8-eac406cafbcd",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "services-zero",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "companyId": "02f57454-4f73-4f20-9f9c-70840c6578f0",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 390,
+          "expected": 390,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "wholesaler-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "42c28553-0623-4d23-8c45-4e36fd193607",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "wholesaler-zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "3763c0cf-1ae4-47e9-afb1-380f9b26d189",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "workshop-import",
+      "lang": "ar",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "companyId": "5f96bfe6-69e3-4a2e-b193-991868e40336",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 360,
+          "expected": 360,
+          "ok": true
+        }
+      ]
+    },
+    {
+      "key": "Calculator editor",
+      "profile": "workshop-zero",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "companyId": "1e7e7bcb-8e5c-488c-99dd-3b2eab1bf491",
+      "results": [
+        {
+          "name": "Opened the created calculation",
+          "actual": true,
+          "expected": true,
+          "ok": true
+        },
+        {
+          "name": "Document scroll width",
+          "actual": 1280,
+          "expected": 1280,
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "additionalRegressions": {
+    "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+    "profile": "BTP from zero",
+    "viewport": "390x844",
+    "result": [
+      {
+        "id": "#369 Arabic activity types",
+        "ok": true,
+        "frenchLabels": [],
+        "arabic": true
+      },
+      {
+        "id": "#366 Western-digit IME, customer phone field",
+        "ok": true,
+        "committedLength": 13,
+        "expectedLength": 13
+      },
+      {
+        "id": "#374 Western-digit IME, public sender phone",
+        "ok": true,
+        "postedHttp": 201,
+        "fieldOnce": true,
+        "inboxPhoneRetained": true
+      },
+      {
+        "id": "#350 Western digits in a new Arabic invoice",
+        "ok": true,
+        "quantity": "1.25",
+        "unitPrice": "19.75"
+      }
+    ]
+  },
+  "pairing": {
+    "companyId": "9f792d3e-d5e8-47b4-aeb0-341e24d3a232",
+    "profile": "BTP from zero",
+    "viewport": "390x844",
+    "result": [
+      {
+        "id": "#372 owner can display one-time manual enrolment code",
+        "ok": true,
+        "manualCodePresented": true,
+        "passwordFieldPresented": false
+      }
+    ]
+  },
+  "mailAndPlan": {
+    "companyId": "1e7e7bcb-8e5c-488c-99dd-3b2eab1bf491",
+    "lang": "fr",
+    "viewport": "1280x800",
+    "checks": [
+      {
+        "name": "quote preview lists Reply-To and sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote no provider request while previewing",
+        "actual": 2,
+        "expected": 2,
+        "ok": true
+      },
+      {
+        "name": "quote send HTTP",
+        "actual": 200,
+        "expected": 200,
+        "ok": true
+      },
+      {
+        "name": "quote double tap delivered once",
+        "actual": 1,
+        "expected": 1,
+        "ok": true
+      },
+      {
+        "name": "quote company Reply-To and via Mosaid sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote recipient matches the preview",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote attachment contains a PDF",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Quote with empty customer card offers save",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote preview lists Reply-To and sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote no provider request while previewing",
+        "actual": 3,
+        "expected": 3,
+        "ok": true
+      },
+      {
+        "name": "quote send HTTP",
+        "actual": 200,
+        "expected": 200,
+        "ok": true
+      },
+      {
+        "name": "quote double tap delivered once",
+        "actual": 1,
+        "expected": 1,
+        "ok": true
+      },
+      {
+        "name": "quote company Reply-To and via Mosaid sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote recipient matches the preview",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "quote attachment contains a PDF",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Quote with saved customer card has no save option",
+        "actual": false,
+        "expected": false,
+        "ok": true
+      },
+      {
+        "name": "Customer card kept its original filled address",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "invoice preview lists Reply-To and sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "invoice no provider request while previewing",
+        "actual": 4,
+        "expected": 4,
+        "ok": true
+      },
+      {
+        "name": "invoice send HTTP",
+        "actual": 200,
+        "expected": 200,
+        "ok": true
+      },
+      {
+        "name": "invoice double tap delivered once",
+        "actual": 1,
+        "expected": 1,
+        "ok": true
+      },
+      {
+        "name": "invoice company Reply-To and via Mosaid sender",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "invoice recipient matches the preview",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "invoice attachment contains a PDF",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      }
+    ],
+    "errors": [],
+    "plan": {
+      "showsTtc": true,
+      "priceLines": [
+        "⁦896,40 DH⁩ TTC par trimestre",
+        "soit ⁦747,00 DH⁩ HT + TVA ⁦20 %⁩",
+        "Ou ⁦2 988,00 DH⁩ TTC par an (⁦2 490,00 DH⁩ HT) : 12 mois pour le prix de 10.",
+        "⁦1 796,40 DH⁩ TTC par trimestre",
+        "soit ⁦1 497,00 DH⁩ HT + TVA ⁦20 %⁩",
+        "Ou ⁦5 988,00 DH⁩ TTC par an (⁦4 990,00 DH⁩ HT) : 12 mois pour le prix de 10.",
+        "⁦3 236,40 DH⁩ TTC par trimestre",
+        "soit ⁦2 697,00 DH⁩ HT + TVA ⁦20 %⁩",
+        "Ou ⁦10 788,00 DH⁩ TTC par an (⁦8 990,00 DH⁩ HT) : 12 mois pour le prix de 10."
+      ]
+    }
+  },
+  "mobileRouteSmoke": [
+    {
+      "path": "/a/accueil/accueil",
+      "actual": "/a/accueil/accueil",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/accueil/accueil",
+      "actual": "/a/accueil/accueil",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/ventes/devis",
+      "actual": "/a/ventes/devis",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/ventes/devis",
+      "actual": "/a/ventes/devis",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/ventes/factures",
+      "actual": "/a/ventes/factures",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/ventes/factures",
+      "actual": "/a/ventes/factures",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/comptabilite/relances",
+      "actual": "/a/comptabilite/relances",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/comptabilite/relances",
+      "actual": "/a/comptabilite/relances",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/achats/commandes",
+      "actual": "/a/achats/commandes",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/achats/commandes",
+      "actual": "/a/achats/commandes",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/inventaire/receptions",
+      "actual": "/a/inventaire/receptions",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/inventaire/receptions",
+      "actual": "/a/inventaire/receptions",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/fabrication/produits",
+      "actual": "/a/fabrication/produits",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/fabrication/produits",
+      "actual": "/a/fabrication/produits",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/chantiers/chantiers",
+      "actual": "/a/chantiers/chantiers",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/chantiers/chantiers",
+      "actual": "/a/chantiers/chantiers",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/projets/projets",
+      "actual": "/a/projets/projets",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/projets/projets",
+      "actual": "/a/projets/projets",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/employes/employes",
+      "actual": "/a/employes/employes",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/employes/employes",
+      "actual": "/a/employes/employes",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/paie/mois",
+      "actual": "/a/paie/mois",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/paie/mois",
+      "actual": "/a/paie/mois",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/pointage/appel",
+      "actual": "/a/pointage/appel",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/pointage/appel",
+      "actual": "/a/pointage/appel",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/parametres/general",
+      "actual": "/a/parametres/general",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/parametres/general",
+      "actual": "/a/parametres/general",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/calculateur/calculs",
+      "actual": "/a/calculateur/calculs",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/calculateur/calculs",
+      "actual": "/a/calculateur/calculs",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/calculateur/tarifs",
+      "actual": "/a/calculateur/tarifs",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/a/calculateur/tarifs",
+      "actual": "/a/calculateur/tarifs",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/abonnement",
+      "actual": "/abonnement",
+      "width": 360,
+      "height": 640,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    },
+    {
+      "path": "/abonnement",
+      "actual": "/abonnement",
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "lang": "ar",
+      "dir": "rtl",
+      "overflow": 0
+    }
+  ]
+}

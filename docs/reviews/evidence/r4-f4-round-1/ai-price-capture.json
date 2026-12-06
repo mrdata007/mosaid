@@ -1,0 +1,7 @@
+{
+  "kind": "supplier price-list help",
+  "fixture": "one-page synthetic supplier document",
+  "fakeProviderReceivedOriginalPdf": true,
+  "syntheticPriceInCapturedPdf": true,
+  "sample": "123.45 MAD"
+}
