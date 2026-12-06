@@ -105,10 +105,10 @@ afterAll(async () => {
 });
 
 describe('W5-3a settings, steps validation, permissions & live switch', () => {
-  it('defaults to disabled / prepare / {7,30,60} / attachPdf=true / warnAfterDays=7; owner-only writes', async () => {
+  it('defaults to enabled / prepare / {7,30,60} / attachPdf=true / warnAfterDays=7; owner-only writes', async () => {
     const def = (await t.asUser(A.as('owner'), (q) => q<{ v: Record<string, unknown> }>('SELECT app.collection_settings_get() AS v')))[0]!.v;
     expect(def).toEqual({
-      enabled: false,
+      enabled: true,
       mode: 'prepare',
       steps: [7, 30, 60],
       attachPdf: true,
@@ -116,7 +116,7 @@ describe('W5-3a settings, steps validation, permissions & live switch', () => {
       isOwner: true,
     });
     const enabled = (await t.asUser(A.as('owner'), (q) => q<{ v: boolean }>('SELECT app.collection_enabled() AS v')))[0]!.v;
-    expect(enabled).toBe(false);
+    expect(enabled).toBe(true);
 
     // Non-owner with collection.view (finance/office) can read settings, cannot write them
     const fin = (await t.asUser(A.as('finance'), (q) => q<{ v: Record<string, unknown> }>('SELECT app.collection_settings_get() AS v')))[0]!.v;

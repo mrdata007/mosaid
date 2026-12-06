@@ -518,7 +518,9 @@ export function AccueilPage() {
               </ErrorBoundary>
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
-                const to = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null;
+                // Owner daily check: the red strip opens Relances (the collections queue); without the right to it, the plain overdue list.
+                const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
+                const to = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
                 if (urgent) {
                   const text = (
                     <span>
@@ -530,7 +532,7 @@ export function AccueilPage() {
                   return (
                     <div className="design-strip" data-urgent="">
                       {text}
-                      {to && <Link className="o-btn o-btn--primary" to={to}>{t('reviewOverdue')}</Link>}
+                      {to && <Link className="o-btn o-btn--primary" to={to}>{chase ? t('chaseOverdue') : t('reviewOverdue')}</Link>}
                     </div>
                   );
                 }

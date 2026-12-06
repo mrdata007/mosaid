@@ -921,7 +921,6 @@
     "save": "Enregistrer",
     "noBooks": "Aucun chéquier actif.",
     "saved": "Chèque enregistré.",
-
     "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence.",
     "category": "Catégorie (hors fournisseur)",
     "categoryNone": "Aucune (bénéficiaire libre)",
@@ -1704,6 +1703,14 @@
       "mailSendFailed": "L’envoi de l’e-mail a échoué. Réessayez plus tard.",
       "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
       "generic": "Action impossible. Réessayez."
-    }
+    },
+    "quick": {
+      "call": "Appeler",
+      "whatsapp": "WhatsApp",
+      "mark": "Marquer comme relancé",
+      "noPhone": "Pas de numéro de téléphone",
+      "next": "Fait — suivant"
+    },
+    "marked": "Relance enregistrée."
   }
 }

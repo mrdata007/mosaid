@@ -308,3 +308,18 @@
   background: #e6f4f4;
   font-weight: 600;
 }
+
+/* Quick actions: big targets for the phone. */
+.mo-rel-quick__btn {
+  min-height: 48px;
+  min-width: 140px;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.mo-rel-next {
+  display: flex;
+}

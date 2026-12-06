@@ -31,6 +31,7 @@ export const ACCUEIL_NOW = '2026-11-18T09:00:00.000Z';
 export const OWNER = [
   'sales.view',
   'payments.view',
+  'collection.view',
   'purchases.view',
   'supplier_payments.view',
   'cash.view',
