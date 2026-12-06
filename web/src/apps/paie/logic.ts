@@ -539,6 +539,8 @@ export const REFUSAL_CODES = [
   'parameter_missing', 'parameter_invalid', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported',
   'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision', 'immutable_row',
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
+  // posting (0960/0973): the run is not in the checked state; the ledger rule of the payroll entry is missing
+  'invalid_transition', 'rule_missing',
   // 0973 (C7): a later regularisation payslip (December or a leaving month) must be reversed first
   'later_regularisation_posted',
   // C7 (0976): a payslip mention missing at the first print
@@ -568,7 +570,7 @@ export function refusalDetailOf(e: unknown): string | undefined {
 }
 
 /** After these refusals what is on screen is out of date: read the run again. */
-export const RELOAD_AFTER: readonly RefusalCode[] = ['stale', 'run_blocked', 'already_decided', 'immutable_row', 'not_found', 'other'];
+export const RELOAD_AFTER: readonly RefusalCode[] = ['stale', 'run_blocked', 'already_decided', 'invalid_transition', 'immutable_row', 'not_found', 'other'];
 
 // ---- Paramètres paie: the CIMR contract (0974) ----------------------------------------------------------------
 
