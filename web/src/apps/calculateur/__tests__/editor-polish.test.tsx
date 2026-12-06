@@ -108,6 +108,8 @@ describe('desktop (owner)', () => {
     expect(within(weld).queryByText('Fabriqué')).toBeNull();
     expect(within(weld).getByText('Prix manquant')).toBeTruthy();
     expect(screen.getByText('Calcul incomplet : 1 prix manquant.')).toBeTruthy();
+    // where the figures come from, in plain words (no « Formule / Tarif » pill)
+    expect(within(steel).getByText('quantité tapée')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\(s\)/);
   });
 
@@ -121,6 +123,10 @@ describe('desktop (owner)', () => {
     expect(more.open).toBe(false);
     expect(within(more).getByText('Remise au client (%)')).toBeTruthy();
     expect(within(more).getByText('Coefficient (sur le coût)')).toBeTruthy();
+    // per-section options stacked: the « Le client voit » select under its label, the rate box with its « % »
+    const sec = more.querySelector('.o-calc-secopts li') as HTMLElement;
+    expect(within(sec).getByRole('combobox', { name: 'Le client voit' })).toBeTruthy();
+    expect(within(sec).getByRole('textbox', { name: 'Marge (%)' }).closest('.o-calc-suffix')!.textContent).toContain('%');
     await userEvent.click(screen.getByRole('button', { name: '30 %' }));
     expect(callOp).toHaveBeenCalledWith(calcPriceSet, expect.objectContaining({ id: 'e1', revision: 4, rateBp: 3000 }));
   });

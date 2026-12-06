@@ -206,11 +206,25 @@ const UNITS_AR: Record<string, string> = {
   km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
 };
 
-/** A unit as the screen shows it in the active language ('pers.' -> 'شخص' in Arabic; French unchanged). */
-export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar'): string {
+/** French unit words that take an « s » (or « x ») from 2 on; abbreviations (kg, m², h, j, pers.) never change. */
+const UNITS_FR_PLURAL: Record<string, string> = {
+  'pièce': 'pièces', piece: 'pièces', voyage: 'voyages', barre: 'barres', sac: 'sacs', jour: 'jours', heure: 'heures', semaine: 'semaines',
+  'unité': 'unités', unite: 'unités', personne: 'personnes', rouleau: 'rouleaux', palette: 'palettes', tonne: 'tonnes', litre: 'litres',
+  plaque: 'plaques', panneau: 'panneaux', poteau: 'poteaux', camion: 'camions', bidon: 'bidons', boite: 'boites', 'boîte': 'boîtes',
+};
+
+/**
+ * A unit as the screen shows it in the active language ('pers.' -> 'شخص' in Arabic). With a quantity, a French word unit
+ * takes its plural from 2 on (« 120 pièces », « 1,5 pièce »). Arabic keeps the singular after a number written in digits.
+ */
+export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar', qty?: string | null): string {
   const u = (unit ?? '').trim();
-  if (lang !== 'ar' || u === '') return u;
-  return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
+  if (u === '') return u;
+  if (lang === 'ar') return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
+  const n = qty === undefined || qty === null ? NaN : Number(qty);
+  if (!(Math.abs(n) >= 2)) return u;
+  const plural = UNITS_FR_PLURAL[u.toLowerCase()];
+  return plural === undefined ? u : u[0] === u[0]!.toUpperCase() && u[0] !== u[0]!.toLowerCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
 }
 
 /** An ISO day or timestamp from the server -> "16/12/2026" (never the raw ISO on screen); anything else unchanged. */

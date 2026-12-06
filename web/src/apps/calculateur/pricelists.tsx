@@ -15,7 +15,7 @@ import { canImport } from '../../views/import/access';
 import { importHref, loadImportRoute } from '../../views/import/route';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { dayText, type CalcLine } from './logic';
-import { cat, money, Refusal, SP, useCalcWrite } from './ui';
+import { cat, money, PartError, Refusal, SP, useCalcWrite } from './ui';
 import './calc.css';
 
 type Row = z.infer<typeof CalcPriceListRow>;
@@ -54,7 +54,7 @@ function ListRows({ listId }: { listId: string }) {
   return (
     <div className="o-calc-base-picker">
       <input className="o-field__input" type="search" aria-label={t('lists.search')} placeholder={t('lists.search')} value={text} onChange={(x) => setText(x.target.value)} />
-      {q.isPending ? <Loading rows={2} /> : q.isError ? <ErrorState error={q.error} message={t('errors.load')} /> : q.data.length === 0 ? <p>{t('lists.noRow')}</p> : (
+      {q.isPending ? <Loading rows={2} /> : q.isError ? <PartError /> : q.data.length === 0 ? <p>{t('lists.noRow')}</p> : (
         <ul className="o-calc-options">
           {q.data.map((r) => (
             <li key={r.id} className="o-calc-hint"><RowFigures r={r} /></li>
@@ -79,7 +79,7 @@ export function PriceListsPage() {
 
   let body;
   if (lists.isPending) body = <Loading rows={4} />;
-  else if (lists.isError) body = <ErrorState error={lists.error} onRetry={() => void lists.refetch()} message={t('errors.load')} />;
+  else if (lists.isError) body = <ErrorState error={lists.error} onRetry={() => void lists.refetch()} message={t('errors.loadPart')} />;
   else
     body = (
       <section className="o-calc-panel" aria-labelledby="calc-price-lists">
@@ -141,7 +141,7 @@ export function PriceListPicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine
   const chosen = (lists.data ?? []).find((x) => x.selected) ?? null;
   const rows = useOp(calcPriceListRows, { listId: chosen?.id ?? '', search: text.trim().slice(0, 64), limit: 30 }, { enabled: chosen !== null });
   if (lists.isPending) return <Loading rows={1} />;
-  if (lists.isError) return <ErrorState error={lists.error} message={t('errors.load')} />;
+  if (lists.isError) return <PartError />;
   const pick = (listId: string) => void write.run(() => client.callOp(calcPriceListSelect, { id: e.id, listId: listId === '' ? null : listId }));
   return (
     <div className="o-calc-base-picker" data-testid="price-list-picker">
@@ -164,7 +164,7 @@ export function PriceListPicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine
             <>
               <input className="o-field__input" type="search" aria-label={t('lists.search')} placeholder={t('lists.search')} value={text} onChange={(x) => setText(x.target.value)} />
               <p className="o-calc-help">{t('lists.picker.help')}</p>
-              {rows.isError && <ErrorState error={rows.error} message={t('errors.load')} />}
+              {rows.isError && <PartError />}
               {rows.data && rows.data.length === 0 && <p>{t('lists.noRow')}</p>}
               {(rows.data ?? []).map((r) => {
                 const fits = unitFits(r.unit, l.unit);

@@ -454,3 +454,15 @@
   .o-calc-newprices li { grid-template-columns: 1fr; }
 }
 .o-calc-others .mo-mirror { display: inline-block; }
+
+/* QA #413 round 2 */
+.o-calc-source { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-secopts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.o-calc-secopts li { display: flex; flex-direction: column; gap: 6px; padding-block-end: 10px; border-block-end: 1px solid var(--o-color-border); }
+.o-calc-secopts__title { font-weight: 700; }
+.o-calc-secopts select { inline-size: 100%; }
+.o-calc-suffix { display: flex; align-items: center; gap: 6px; }
+.o-calc-suffix .o-field__input { flex: 1; min-inline-size: 0; }
+.o-calc-change { min-block-size: var(--o-calc-touch); margin-inline-start: 8px; }
+.o-calc-base-head { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--o-color-muted); }
+.o-calc-more__tools { display: flex; flex-direction: column; gap: var(--o-calc-gap); margin-block-start: 12px; }

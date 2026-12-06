@@ -386,7 +386,8 @@
     "generic": "Cela n'a pas marché. Réessayez.",
     "load": "Le calcul n'a pas pu être chargé.",
     "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
-    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût."
+    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
+    "loadPart": "Cette partie n'a pas pu être chargée. Réessayez plus tard."
   },
   "rates": {
     "card": "Mes tarifs",
@@ -450,7 +451,8 @@
     "showEstimates": "Afficher les estimations",
     "estimatesWarning": "Une estimation n’est pas un prix relevé : vérifiez-la avant de l’utiliser.",
     "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
-    "ttc": "TTC"
+    "ttc": "TTC",
+    "hintsHead": "Base de prix Mosaid : prix indicatifs, à vérifier."
   },
   "bridge": {
     "itemWithUnit": "{{name}} ({{unit}})",
@@ -633,6 +635,28 @@
       "help": "Le prix choisi est copié sur la ligne avec sa date : si la liste change plus tard, la ligne garde son prix.",
       "unitHelp": "Seuls les articles dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
       "use": "Utiliser ce prix"
+    }
+  },
+  "sources": {
+    "qty": {
+      "typed": "quantité tapée",
+      "formula": "quantité calculée",
+      "paste": "quantité collée",
+      "ai": "quantité proposée par Mosaid IA",
+      "quote_copy": "quantité copiée du devis",
+      "template": "quantité du modèle"
+    },
+    "cost": {
+      "factory": "coût de fabrication",
+      "typed": "prix tapé",
+      "cmup": "prix du stock",
+      "last_purchase": "dernier achat",
+      "purchase_line": "prix d'un achat",
+      "best_price": "meilleur achat",
+      "supplier_price": "prix fournisseur",
+      "library": "prix de la liste",
+      "rate": "prix de vos tarifs",
+      "market": "Base de prix Mosaid"
     }
   }
 }

@@ -135,4 +135,14 @@ describe('screen polish helpers', () => {
     expect(marginTone(null, null)).toBe('danger');
     expect(marginTone(0, 0)).toBe('danger');
   });
+  it('French unit plurals from 2 on (« 120 pièces », « 1,5 pièce »); abbreviations and Arabic unchanged', () => {
+    expect(unitText('pièce', 'fr', '120')).toBe('pièces');
+    expect(unitText('pièce', 'fr', '1.5')).toBe('pièce');
+    expect(unitText('voyage', 'fr', '6')).toBe('voyages');
+    expect(unitText('Rouleau', 'fr', '3')).toBe('Rouleaux');
+    expect(unitText('kg', 'fr', '120')).toBe('kg');
+    expect(unitText('pers.', 'fr', '6')).toBe('pers.');
+    expect(unitText('pièce', 'ar', '120')).toBe('قطعة');
+    expect(unitText('pièce', 'fr')).toBe('pièce');
+  });
 });

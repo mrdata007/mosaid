@@ -50,7 +50,7 @@ import {
 import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
-import { cat, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
+import { cat, money, NO, OK, PartError, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
 type Lang = 'fr' | 'ar';
@@ -129,7 +129,7 @@ export function CalcEditor({ id }: { id: string }) {
     s === 'mesures' ? <Measures key={s} e={e} lang={lang} only={phone ? shownQuestion : undefined} />
     : s === 'lignes' ? <Lines key={s} e={e} lang={lang} phone={phone} />
     : s === 'tarifs' ? <RatesStep key={s} e={e} lang={lang} />
-    : s === 'resultat' ? <Fragment key={s}><Result e={e} lang={lang} /><ResultTools e={e} /></Fragment>
+    : s === 'resultat' ? (phone ? <Result key={s} e={e} lang={lang} tools={<ResultTools e={e} />} /> : <Fragment key={s}><Result e={e} lang={lang} /><ResultTools e={e} /></Fragment>)
     : <QuoteStep key={s} e={e} lang={lang} phone={phone} />;
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
@@ -211,7 +211,7 @@ function CustomerBox({ e }: { e: CalcEstimate }) {
         <p>
           {t('editor.customer')} <strong>{e.customerName}</strong>{SP}
           {!e.frozen && !e.quoteId && (
-            <button type="button" className="o-btn o-btn--link" onClick={() => void s.save({ customerId: null })}>
+            <button type="button" className="o-btn o-btn--secondary o-calc-change" onClick={() => void s.save({ customerId: null })}>
               {t('editor.changeCustomer')}
             </button>
           )}
@@ -583,7 +583,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       {l.state === 'inactive' && <span className="o-calc-muted">{t('editor.unused')}</span>}
       {l.state === 'active' && (
         <span className="o-calc-qty">
-          <bdi dir="ltr">{qtyShow(l.qty)}</bdi> {unit}
+          <bdi dir="ltr">{qtyShow(l.qty)}</bdi> {unitText(l.unit, lang, l.qty)}
           {l.qtyNet !== l.qty && <span className="o-calc-help"> {t('editor.net', { qty: qtyShow(l.qtyNet) })}</span>}
         </span>
       )}
@@ -594,10 +594,11 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
   );
   const chips = (
     <span className="o-calc-tags">
-      <span className="o-calc-badge" data-badge={l.qtyOrigin}>{t(`badges.qty.${l.qtyOrigin}`)}</span>
-      {e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') && (
-        <span className="o-calc-badge" data-badge={l.costSource}>{t(`badges.cost.${l.costSource}`)}</span>
-      )}
+      {/* where the figures come from, in plain words (no jargon pill): « quantité calculée · prix de vos tarifs » */}
+      <span className="o-calc-source" data-badge={l.qtyOrigin}>
+        {t(`sources.qty.${l.qtyOrigin}`)}
+        {e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') && cat(' · ', t(`sources.cost.${l.costSource}`))}
+      </span>
       {l.manufactured && <span className="o-calc-badge" data-badge="manufactured">{t('editor.manufactured')}</span>}
     </span>
   );
@@ -781,7 +782,7 @@ function ItemPicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; lang
     <div className="o-calc-picker" role="dialog" aria-labelledby={id}>
       <h4 id={id}>{t('editor.pickItem')}</h4>
       <input className="o-field__input" type="search" aria-label={t('editor.searchItem')} placeholder={t('editor.searchItem')} value={text} onChange={(x) => setText(x.target.value)} />
-      {items.isPending ? <Loading rows={2} /> : items.isError ? <ErrorState error={items.error} message={t('errors.load')} /> : items.data.length === 0 ? <p>{t('editor.noItem')}</p> : (
+      {items.isPending ? <Loading rows={2} /> : items.isError ? <PartError /> : items.data.length === 0 ? <p>{t('editor.noItem')}</p> : (
         <ul className="o-calc-options">
           {items.data.map((it) => (
             <li key={it.id}>
@@ -817,7 +818,7 @@ function PurchasePicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; 
     <div className="o-calc-picker" role="dialog" aria-labelledby={id}>
       <h4 id={id}>{t('editor.fromPurchases')}</h4>
       {!l.itemId && <input className="o-field__input" type="search" aria-label={t('editor.searchPurchases')} placeholder={t('editor.searchPurchases')} value={text} onChange={(x) => setText(x.target.value)} />}
-      {pp.isPending ? <Loading rows={2} /> : pp.isError ? <ErrorState error={pp.error} message={t('errors.load')} /> : (
+      {pp.isPending ? <Loading rows={2} /> : pp.isError ? <PartError /> : (
         <>
           <div className="o-calc-quick">
             {pp.data.lastPricePer100Centimes !== null && (
@@ -881,9 +882,9 @@ function BasePicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; lang
         <input type="checkbox" checked={estimates} onChange={(x) => setEstimates(x.target.checked)} /> {t('base.showEstimates')}
       </label>
       {estimates && <p className="o-calc-note" data-tone="warning">{t('base.estimatesWarning')}</p>}
-      {q.isError && <ErrorState error={q.error} message={t('errors.load')} />}
+      {q.isError && <PartError />}
       {(q.data ?? []).map((r) => (
-        <BaseHint key={r.key} row={r}
+        <BaseHint key={r.key} row={r} named={false}
           onUse={!ttcStock && r.tax !== 'ttc' && norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
       ))}
       {(q.data ?? []).some((r) => norm(r.unit) !== norm(l.unit)) && <p className="o-calc-help">{t('base.unitHelp', { unit: unitText(l.unit, lang) })}</p>}
@@ -892,13 +893,13 @@ function BasePicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; lang
 }
 
 /** A figure of the « Base de prix Mosaid »: range, unit, level (Données clients / Référence / Estimation), date; one tap to use. */
-export function BaseHint({ row, onUse, useLabel }: { row: CalcPriceBaseRowT; onUse?: () => void; useLabel?: string }) {
+export function BaseHint({ row, onUse, useLabel, named = true }: { row: CalcPriceBaseRowT; onUse?: () => void; useLabel?: string; named?: boolean }) {
   const { t, i18n } = useTranslation('calc');
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
   const range = row.minCentimes !== null && row.maxCentimes !== null ? cat(money(row.minCentimes), ' – ', money(row.medianCentimes), ' – ', money(row.maxCentimes)) : money(row.medianCentimes);
   return (
     <p className="o-calc-hint o-calc-base" data-level={row.level}>
-      {t('base.name')}{SP}
+      {named && <>{t('base.name')}{SP}</>}
       <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { n: row.nOwners ?? 0 })}</span>{SP}
       {lang === 'ar' && row.labelAr ? row.labelAr : row.label}{SP}
       <bdi dir="ltr">{range}</bdi>{SP}
@@ -926,10 +927,11 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
-  if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.load')} />;
+  if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.loadPart')} />;
   const missingOnLines = e.lines.some((l) => l.rateKey && l.costMissing);
   return (
     <Panel id="calc-tarifs" title={t('steps.tarifs')}>
+      {(base.data ?? []).length > 0 && <p className="o-calc-base-head">{t('base.hintsHead')}</p>}
       <ul className="o-calc-rates">
         {e.rateKeys.map((key) => {
           const a = amounts.data.find((r) => r.key === key);
@@ -939,7 +941,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
           return (
             <li key={key} className="o-calc-rate">
               {(base.data ?? []).filter((x) => x.rateKey === key).map((x) => (
-                <BaseHint key={x.key} row={x} onUse={!ttcStock && x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
+                <BaseHint key={x.key} row={x} named={false} onUse={!ttcStock && x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
               ))}
               <label className="o-field__label">
                 {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit: unitText(unit, lang) })}</span>
@@ -986,7 +988,7 @@ function useIncomplete(e: CalcEstimate): string | null {
  * chips (10 / 20 / 30 % and the company's usual margin). Mode, exact rate, discount, wanted price, rounding and the
  * per-section table sit behind « Plus d'options ». Every figure comes from the server (the slider sends the rate on release).
  */
-function Result({ e, lang }: { e: CalcEstimate; lang: Lang }) {
+function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: ReactNode }) {
   const { t } = useTranslation('calc');
   const s = useSave(e);
   const sliderId = useId();
@@ -1085,11 +1087,11 @@ function Result({ e, lang }: { e: CalcEstimate; lang: Lang }) {
               </fieldset>
               <label className="o-field__label">
                 {t(e.pricingMode === 'margin' ? 'editor.marginRate' : 'editor.markupRate')}
-                <CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); if (bp !== null) void s.price({ rateBp: bp }); }} />
+                <span className="o-calc-suffix"><CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); if (bp !== null) void s.price({ rateBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
               </label>
               <label className="o-field__label">
                 {t('editor.discount')}
-                <CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); if (bp !== null) void s.price({ discountBp: bp }); }} />
+                <span className="o-calc-suffix"><CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); if (bp !== null) void s.price({ discountBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
               </label>
               <label className="o-field__label">
                 {t('editor.target')}
@@ -1101,27 +1103,31 @@ function Result({ e, lang }: { e: CalcEstimate; lang: Lang }) {
                   {[0, 100, 1000, 10000].map((r) => <option key={r} value={r}>{r === 0 ? t('editor.noRounding') : t('editor.roundTo', { dh: r / 100 })}</option>)}
                 </select>
               </label>
-              <div className="o-calc-scroll">
-                <table className="o-calc-sections">
-                  <thead><tr><th>{t('cols.section')}</th><th>{t('cols.rate')}</th><th>{t('cols.customerView')}</th></tr></thead>
-                  <tbody>
-                    {e.sections.map((sec) => (
-                      <tr key={sec.id}>
-                        <td>{sec.title}</td>
-                        <td><CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); if (bp !== undefined && (bp !== null || v.trim() === '')) void s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} /></td>
-                        <td>
-                          <select className="o-field__input" aria-label={t('cols.customerView')} value={sec.customerMode} onChange={(x) => void s.price({ sections: [{ sectionId: sec.id, customerMode: x.target.value as 'detail' | 'one_line' | 'merged' }] })}>
-                            {(['detail', 'one_line', 'merged'] as const).map((m) => <option key={m} value={m}>{t(`customerModes.${m}`)}</option>)}
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="o-calc-secopts">
+                {e.sections.map((sec) => (
+                  <li key={sec.id}>
+                    <span className="o-calc-secopts__title">{sec.title}</span>
+                    <label className="o-field__label">
+                      {t('cols.rate')}
+                      <span className="o-calc-suffix">
+                        <CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); if (bp !== undefined && (bp !== null || v.trim() === '')) void s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} />
+                        <span aria-hidden="true">{PCT}</span>
+                      </span>
+                    </label>
+                    <label className="o-field__label">
+                      {t('cols.customerView')}
+                      <select className="o-field__input" value={sec.customerMode} onChange={(x) => void s.price({ sections: [{ sectionId: sec.id, customerMode: x.target.value as 'detail' | 'one_line' | 'merged' }] })}>
+                        {(['detail', 'one_line', 'merged'] as const).map((m) => <option key={m} value={m}>{t(`customerModes.${m}`)}</option>)}
+                      </select>
+                    </label>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
         </div>
+        {/* phone: Aléas / risque, « Et si… » and the versions are options too (the step stays short) */}
+        {tools && <div className="o-calc-more__tools">{tools}</div>}
       </details>
       <Refusal code={s.refusal} />
     </Panel>
@@ -1194,7 +1200,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
       {phone && <CustomerBox e={e} />}
       {!e.canPrice && <AskPrice e={e} />}
       {e.canPrice && preview.isPending && <Loading rows={2} />}
-      {e.canPrice && preview.isError && <ErrorState error={preview.error} message={t('errors.load')} />}
+      {e.canPrice && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
       {p && (
         <>
           <ul className="o-calc-quote-lines">
@@ -1202,7 +1208,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
               <li key={x.position}>
                 <span>{x.description}</span>
                 <span className="o-calc-quote-lines__qty">
-                  <bdi dir="ltr">{qtyShow(x.qty)}</bdi>{x.unitCode ? cat(' ', unitText(x.unitCode, lang)) : ''}{TIMES}
+                  <bdi dir="ltr">{qtyShow(x.qty)}</bdi>{x.unitCode ? cat(' ', unitText(x.unitCode, lang, x.qty)) : ''}{TIMES}
                   <bdi dir="ltr">{cat(money(x.listUnitPriceCentimes), x.discountBp > 0 ? cat(' −', x.discountBp / 100, ' %') : '')}</bdi>
                 </span>
                 <bdi dir="ltr" className="o-calc-quote-lines__ht">{money(x.htCentimes)}</bdi>
