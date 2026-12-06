@@ -331,8 +331,8 @@ export function pointageServer(opts: PointageOptions = {}) {
           }
         : null,
       days: s ? s.days.map((d) => dayRow(s, d)) : [],
-      roster: workers.map((w) => ({ employeeId: w.id, displayName: w.name, facePhotoPath: FACE_PATH, trade: w.trade, workerKind: w.kind, noCnss: w.cnss === null })),
-      proposals: proposals.filter((p) => p.projectId === projectId && p.status === 'propose').map((p) => ({ proposalId: p.id, displayName: p.name, facePhotoPath: FACE_PATH, trade: p.trade })),
+      roster: workers.map((w, i) => ({ employeeId: w.id, displayName: w.name, facePhotoPath: i === 0 ? FACE_PATH : '', trade: w.trade, workerKind: w.kind, noCnss: w.cnss === null })),
+      proposals: proposals.filter((p) => p.projectId === projectId && p.status === 'propose').map((p, i) => ({ proposalId: p.id, displayName: p.name, facePhotoPath: i === 0 ? FACE_PATH : '', trade: p.trade })),
     };
   };
 

@@ -14,6 +14,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CalcEditor } from './editor';
 import { money, Refusal, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
+import './chips.css';
 
 /**
  * What Ventes « Calculer avec le Calculateur de devis » and the CRM card's « Calculer » hand over (navigation state).
@@ -25,6 +26,10 @@ export interface CalcNewState {
 
 export const CALC_PATH = '/a/calculateur/calculs';
 export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
+
+/** The picture keys calc.css draws. An unknown or empty key gives no slot (the text then starts at the edge). */
+const PICTURES = new Set(['libre', 'btp', 'negoce', 'atelier', 'services', 'charpente', 'second_oeuvre', 'peinture', 'menuiserie', 'transport']);
+export const picKey = (k: string | null | undefined): string | undefined => (k && PICTURES.has(k) ? k : undefined);
 
 function Home() {
   const { t, i18n } = useTranslation('calc');
@@ -81,7 +86,7 @@ function Home() {
             {first.map((x) => (
               <li key={x.id}>
                 <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                  <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                  <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
                   <span className="o-calc-tile__name">{name(x)}</span>
                   {x.description && <span className="o-calc-tile__help">{x.description[lang]}</span>}
                 </button>
@@ -98,7 +103,7 @@ function Home() {
                   {rest.map((x) => (
                     <li key={x.id}>
                       <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                        <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                        <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
                         <span className="o-calc-tile__name">{name(x)}</span>
                       </button>
                     </li>
@@ -121,18 +126,18 @@ function Home() {
             {home.data.recent.map((r) => (
               <li key={r.id}>
                 <button type="button" className="o-calc-card" onClick={() => navigate(`${CALC_PATH}?id=${r.id}`)}>
-                  <span className="o-calc-tile__pic" data-picture={r.picture ?? 'libre'} aria-hidden="true" />
+                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture)} aria-hidden="true" />
                   <span className="o-calc-card__body">
                     <span className="o-calc-card__title">{r.title}</span>
                     <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
                     {r.version > 1 && <span className="o-calc-card__version">{t('home.version', { n: r.version })}</span>}
                   </span>
-                  {r.priceCentimes !== null && (
+                  <span className="o-calc-card__side">
                     <bdi className="o-calc-card__price" dir="ltr">
                       {money(r.priceCentimes)}
                     </bdi>
-                  )}
-                  <StatusChip status={r.status} />
+                    <StatusChip status={r.status} />
+                  </span>
                 </button>
               </li>
             ))}
