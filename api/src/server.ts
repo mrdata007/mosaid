@@ -59,8 +59,6 @@ import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { httpActivationMailer, type ActivationMailer } from './auth/activation-mail.js';
-import { kickSignupVerifySend, lifecycleConfigFromEnv, type LifecycleConfig } from './mail/lifecycle-send.js';
-import type { Fetcher } from './auth/recovery-http.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -152,12 +150,6 @@ export interface ServerDeps {
   mailer?: Mailer;
   /** 1480: activation-link mailer for verified self-signups (default: httpActivationMailer from config.recovery.email). Tests pass a fake. */
   activationMailer?: ActivationMailer;
-  /** 1480: n8n lifecycle config for best-effort immediate 'signup_verify' kick (default: from process.env). */
-  lifecycleConfig?: LifecycleConfig | null;
-  /** 1480: HTTP fetcher override for the immediate 'signup_verify' kick (tests). */
-  lifecycleFetcher?: Fetcher;
-  /** 1480: override for immediate 'signup_verify' sender kick (tests). */
-  kickSignupVerify?: (dedupeKey: string) => Promise<boolean>;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -564,15 +556,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   });
 
   // 1480 Self-service sign-up (/v1/public/signup*): OFF by default (SELF_SIGNUP_ENABLED=false -> 404).
-  // Own scope for its body parser, CORS and error shapes. No session, no cookie read.
-  const signupLifecycleCfg = (() => {
-    if (deps.lifecycleConfig !== undefined) return deps.lifecycleConfig;
-    try {
-      return lifecycleConfigFromEnv(process.env);
-    } catch {
-      return null;
-    }
-  })();
+  // Own scope for its body parser, CORS and error shapes. No session, no cookie read; never holds n8n keys.
   const signupActivationMailer =
     deps.activationMailer ??
     httpActivationMailer(
@@ -590,9 +574,6 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       dailyMax: config.selfSignupDailyMax ?? 20,
       alert: leadAlert,
       activationMailer: signupActivationMailer,
-      kickSignupVerify:
-        deps.kickSignupVerify ??
-        ((dedupeKey) => kickSignupVerifySend(deps.db, signupLifecycleCfg, dedupeKey, deps.lifecycleFetcher, app.log)),
     });
   });
 

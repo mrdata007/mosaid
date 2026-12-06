@@ -78,8 +78,6 @@ export interface SelfSignupRouteDeps {
   alert?: LeadAlert;
   /** Existing activation-link mailer (Brevo template or plain-text fallback). */
   activationMailer?: ActivationMailer;
-  /** Best-effort immediate sender kick for 'signup_verify' outbox row (never blocks HTTP answer). */
-  kickSignupVerify?: (dedupeKey: string) => Promise<boolean>;
 }
 
 const wantsJson = (req: FastifyRequest): boolean => /application\/json/i.test(String(req.headers.accept ?? ''));
@@ -220,11 +218,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
       return reply.code(200).send({ ok: true, status: 'pending' });
     }
 
-    // Best-effort immediate sender kick for 'signup_verify' (never blocks the HTTP answer; 5-min timer is fallback).
-    if (row?.dedupe_key && deps.kickSignupVerify) {
-      void deps.kickSignupVerify(row.dedupe_key).catch(() => undefined);
-    }
-
+    // 'signup_verify' is already queued in app.lifecycle_event_outbox; the ops sender (1-min timer) posts it to n8n.
     return reply.code(200).send({ ok: true, status: 'pending' });
   });
 

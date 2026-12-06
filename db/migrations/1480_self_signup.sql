@@ -14,10 +14,9 @@
 -- 5. auth.verify_self_signup (app_auth): consumes token once (within 24 h, pending only), creates company + owner
 --    through app.admin_create_company_one_seat (1380, NULL pw_hash -> 30-day trial, link mode), sets trade sector,
 --    language, verified e-mail, mints an auth.activation_links row (7 days), and enqueues 'self_signup'.
--- 6. auth.signup_verify_claim / auth.signup_verify_finish (app_auth): lets the API kick one best-effort immediate
---    sender run for 'signup_verify' rows ONLY; the 5-minute app_mailer timer remains the fallback.
--- 7. staff.self_signup_list (lecture) and staff.self_signup_block_once (exploitation): staff visibility & blocking.
--- 8. app.purge_pending_self_signups (admin login only): purges unverified sign-ups older than 7 days (law 09-08).
+-- 6. staff.self_signup_list (lecture) and staff.self_signup_block_once (exploitation): staff visibility & blocking.
+-- 7. app.purge_pending_self_signups (admin login only): purges unverified sign-ups older than 7 days (law 09-08),
+--    run by the existing nightly purge-demo-requests job.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. ICE checksum hook + app.is_valid_ice (restated from 0774)
@@ -212,53 +211,6 @@ CREATE FUNCTION app._lifecycle_enqueue(
   $$;
 ALTER FUNCTION app._lifecycle_enqueue(uuid, uuid, text, text, jsonb, text, text, text) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._lifecycle_enqueue(uuid, uuid, text, text, jsonb, text, text, text) FROM PUBLIC;
-
--- Narrow app_auth functions so the API can kick one best-effort immediate send for a freshly queued 'signup_verify'
--- row without granting app_auth access to any other lifecycle event.
-CREATE FUNCTION auth.signup_verify_claim(p_dedupe text) RETURNS TABLE (
-    id uuid, event text, recipient text, recipient_name text, lang text, params jsonb, attempts integer)
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, auth, public, pg_temp
-  AS $$
-  BEGIN
-    IF p_dedupe IS NULL OR p_dedupe NOT LIKE 'signup_verify:%' THEN
-      RAISE EXCEPTION 'invalid_input';
-    END IF;
-    RETURN QUERY
-      WITH due AS (
-        SELECT x.id FROM app.lifecycle_event_outbox x
-         WHERE x.dedupe_key = p_dedupe
-           AND x.event = 'signup_verify'
-           AND x.status = 'pending'
-           AND x.next_attempt_at <= clock_timestamp()
-           AND x.attempts < 6
-         LIMIT 1
-         FOR UPDATE SKIP LOCKED)
-      UPDATE app.lifecycle_event_outbox o
-         SET status = 'sending', attempts = o.attempts + 1, updated_at = clock_timestamp()
-        FROM due
-       WHERE o.id = due.id
-      RETURNING o.id, o.event, o.recipient, o.recipient_name, o.lang, o.params, o.attempts;
-  END
-  $$;
-ALTER FUNCTION auth.signup_verify_claim(text) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION auth.signup_verify_claim(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION auth.signup_verify_claim(text) TO app_auth;
-
-CREATE FUNCTION auth.signup_verify_finish(p_id uuid, p_ok boolean, p_error text DEFAULT NULL, p_retry boolean DEFAULT true) RETURNS text
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, auth, public, pg_temp
-  AS $$
-  BEGIN
-    IF NOT EXISTS (SELECT 1 FROM app.lifecycle_event_outbox o WHERE o.id = p_id AND o.event = 'signup_verify') THEN
-      RETURN NULL;
-    END IF;
-    RETURN app.lifecycle_finish(p_id, p_ok, p_error, p_retry);
-  END
-  $$;
-ALTER FUNCTION auth.signup_verify_finish(uuid, boolean, text, boolean) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION auth.signup_verify_finish(uuid, boolean, text, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION auth.signup_verify_finish(uuid, boolean, text, boolean) TO app_auth;
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. Public submission: auth.submit_self_signup (app_auth only)

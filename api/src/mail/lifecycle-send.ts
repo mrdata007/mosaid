@@ -9,8 +9,6 @@
 // in all; delivery is AT-LEAST-ONCE: if the POST succeeded but the finish call failed, the row comes back after 15 minutes and is sent again).
 // A batch is 25 rows so every claimed row is posted well inside that 15-minute window. Any other 4xx = failed at once (the payload is wrong: retrying cannot help). The summary and the errors hold counts and codes only.
 import type { Db } from '../../../db/src/db.js';
-import type { DbPool } from '../db.js';
-import { inTransaction } from '../executor.js';
 import type { Fetcher } from '../auth/recovery-http.js';
 
 export const DEMO_LEAD_EVENT = 'demo_lead';
@@ -161,42 +159,4 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
     s.due += Number(c.due);
   }
   return s;
-}
-
-/**
- * 1480: Best-effort immediate send for ONE freshly queued 'signup_verify' outbox row, run from the API
- * as app_auth (auth.signup_verify_claim / auth.signup_verify_finish). Never throws and never blocks the
- * HTTP answer; if config is absent or n8n is unreachable, the 5-minute app_mailer timer is the fallback.
- */
-export async function kickSignupVerifySend(
-  pool: DbPool,
-  config: LifecycleConfig | null,
-  dedupeKey: string,
-  fetcher?: Fetcher,
-  log?: { warn: (o: object, msg: string) => void },
-): Promise<boolean> {
-  if (!config || config.url === null) return false;
-  try {
-    const rows = await inTransaction(pool, async (conn) => {
-      await conn.query('SET LOCAL ROLE app_auth');
-      return conn.query<OutboxRow>(
-        'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM auth.signup_verify_claim($1)',
-        [dedupeKey],
-      );
-    });
-    const row = rows[0];
-    if (!row) return false;
-    const r = await postRow(config, row, fetcher);
-    await inTransaction(pool, async (conn) => {
-      await conn.query('SET LOCAL ROLE app_auth');
-      await conn.query(
-        'SELECT auth.signup_verify_finish($1::uuid, $2::boolean, $3, $4::boolean)',
-        [row.id, r.ok, r.ok ? null : r.error, r.ok ? true : r.retry],
-      );
-    });
-    return r.ok;
-  } catch (err) {
-    log?.warn({ errCode: typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : 'unknown' }, 'signup_verify_kick_failed');
-    return false;
-  }
 }

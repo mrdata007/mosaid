@@ -9,6 +9,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { recordingActivationMailer } from '../src/auth/activation-mail.js';
+import { purgePendingSelfSignups } from '../src/cli/purge-demo-requests.js';
 import type { DbPool } from '../src/db.js';
 import { runLifecycleSend, type LifecycleConfig } from '../src/mail/lifecycle-send.js';
 import { SELF_SIGNUP_ROUTE, SELF_SIGNUP_STATUS_ROUTE, SELF_SIGNUP_VERIFY_ROUTE } from '../src/public/self-signup.js';
@@ -143,7 +144,6 @@ describe('bot/honeypot, validation, neutral duplicate answers, and rate limits',
       }),
       sessions: fakeSessions({}),
       leadAlert: (msg) => { alerts.push(msg); },
-      lifecycleConfig: null,
     });
     await app.ready();
   });
@@ -246,7 +246,6 @@ describe('bot/honeypot, validation, neutral duplicate answers, and rate limits',
       }),
       sessions: fakeSessions({}),
       leadAlert: (m) => { capAlerts.push(m); },
-      lifecycleConfig: null,
     });
     await tight.ready();
     try {
@@ -274,7 +273,6 @@ describe('bot/honeypot, validation, neutral duplicate answers, and rate limits',
 describe('full path: submit -> signup_verify to fake n8n -> verify -> company in trial -> activation link -> self_signup to fake n8n', () => {
   it('completes the full self-signup flow end to end with real fake n8n HTTP server on 127.0.0.1', async () => {
     const fakeActivationMailer = recordingActivationMailer(true);
-    let kickPromise: Promise<boolean> | null = null;
     const cfg = n8nCfg();
 
     const app = buildServer({
@@ -288,12 +286,6 @@ describe('full path: submit -> signup_verify to fake n8n -> verify -> company in
       }),
       sessions: fakeSessions({}),
       activationMailer: fakeActivationMailer,
-      lifecycleConfig: cfg,
-      kickSignupVerify: async (dedupeKey) => {
-        const { kickSignupVerifySend } = await import('../src/mail/lifecycle-send.js');
-        kickPromise = kickSignupVerifySend(pool, cfg, dedupeKey);
-        return kickPromise;
-      },
     });
     await app.ready();
     try {
@@ -317,9 +309,9 @@ describe('full path: submit -> signup_verify to fake n8n -> verify -> company in
       expect(sub.statusCode).toBe(200);
       expect(sub.json()).toEqual({ ok: true, status: 'pending' });
 
-      // Wait for best-effort kick to finish posting 'signup_verify' to fake n8n
-      expect(kickPromise).not.toBeNull();
-      expect(await kickPromise).toBe(true);
+      // Ops lifecycle sender (1-minute timer, app_mailer) posts 'signup_verify' to fake n8n (API holds no n8n key)
+      const verifySend = await runLifecycleSend({ db: t.db, config: cfg }, { dryRun: false });
+      expect(verifySend.done).toBe(1);
 
       // Verify fake n8n received 'signup_verify' at /webhook/mosaid-lifecycle with X-Mosaid-Key
       expect(n8nHits).toHaveLength(1);
@@ -392,6 +384,19 @@ describe('full path: submit -> signup_verify to fake n8n -> verify -> company in
       expect(Object.keys(ssHit.body).sort()).toEqual([
         'city', 'company', 'company_id', 'created_at', 'email', 'ice', 'name', 'phone', 'request_id', 'source', 'trade', 'verified',
       ]);
+
+      // 4. Nightly purge helper (wired into purge-demo-requests CLI) removes unconfirmed sign-ups older than 7 days
+      const stale = signupForm();
+      await app.inject({
+        method: 'POST',
+        url: SELF_SIGNUP_ROUTE,
+        headers: { origin: SITE, accept: 'application/json' },
+        payload: stale,
+      });
+      await sql(`UPDATE auth.self_signups SET created_at = now() - interval '8 days', expires_at = now() - interval '7 days' WHERE owner_email = $1`, [stale.email]);
+      expect(await purgePendingSelfSignups(t.db, { dryRun: true })).toBeGreaterThanOrEqual(1);
+      expect(await purgePendingSelfSignups(t.db, { dryRun: false })).toBeGreaterThanOrEqual(1);
+      expect(await purgePendingSelfSignups(t.db, { dryRun: true })).toBe(0);
     } finally {
       await app.close();
     }
