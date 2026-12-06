@@ -62,7 +62,8 @@
       "tender": "Appel d'offres",
       "from": "À partir de la ligne",
       "run": "Lire le bordereau",
-      "none": "Aucun appel d'offres ouvert."
+      "none": "Aucun appel d'offres ouvert.",
+      "help": "Le calcul du bordereau est d'abord fait sans IA ; Mosaid IA propose ensuite seulement des libellés et des groupes."
     },
     "prices": {
       "doc": "Liste de prix (PDF ou photo)",
@@ -97,7 +98,11 @@
       "stale": "Quelqu'un a modifié ce calcul, réessayez.",
       "calc_frozen": "Ce calcul est figé.",
       "generic": "Ça n'a pas marché, réessayez.",
-      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT."
+      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT.",
+      "empty_document": "Ce bordereau n'a aucune ligne de prix.",
+      "too_many": "Plus de 500 lignes ou de 60 lots : le bordereau est trop gros pour un calcul.",
+      "invalid_quantity": "Une unité du bordereau dépasse 20 caractères.",
+      "no_calc": "Le gérant doit d'abord ouvrir le calcul de cet appel d'offres (bouton « Calculer » de l'appel d'offres)."
     },
     "proposals": "Propositions de Mosaid IA",
     "noProposals": "Aucune proposition en attente.",
@@ -134,7 +139,8 @@
       "label": "Les prix de cette liste sont imprimés",
       "ht": "Prix imprimés HT",
       "ttc": "Prix imprimés TTC"
-    }
+    },
+    "titleKept": "(titre inchangé)"
   },
   "editor": {
     "crumb": "Calcul",
@@ -387,7 +393,8 @@
     "load": "Le calcul n'a pas pu être chargé.",
     "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
     "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
-    "loadPart": "Cette partie n'a pas pu être chargée. Réessayez plus tard."
+    "loadPart": "Cette partie n'a pas pu être chargée. Réessayez plus tard.",
+    "invalid_quantity": "Une quantité ou une unité du bordereau est invalide."
   },
   "rates": {
     "card": "Mes tarifs",
@@ -523,7 +530,8 @@
       "other": "Autres coûts"
     },
     "factoryOverhead": "Ce coût contient déjà vos frais généraux : ne les ajoutez pas une deuxième fois en pourcentage.",
-    "subcontractBill": "Sous-traitance : une seule facture par ligne, pour la quantité commandée. Une deuxième facture (situation, solde) se rattache au projet à la main."
+    "subcontractBill": "Sous-traitance : une seule facture par ligne, pour la quantité commandée. Une deuxième facture (situation, solde) se rattache au projet à la main.",
+    "noQty": "La ligne N° {{no}} n'a pas de quantité dans le bordereau : saisissez-la dans l'appel d'offres, puis recalculez."
   },
   "categories": {
     "material": "Matières",

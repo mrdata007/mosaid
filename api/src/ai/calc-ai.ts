@@ -32,11 +32,17 @@ export interface CalcAiTemplateFact {
 }
 export interface CalcAiBordereauFact {
   n: number;
-  kind: 'section' | 'prix';
+  /** The section of the linked calculation (never sent to the model: it maps the answer back). */
+  section: string;
+  /** The section's current title (kept in the proposal as `was`; never sent to the model). */
+  title: string;
   priceNo: string | null;
   designation: string;
   unit: string | null;
+  /** The quantity PRINTED on the tender line, or null. */
   quantity: string | null;
+  /** The lot title, or null. */
+  lot: string | null;
 }
 
 // ---- prompts -------------------------------------------------------------------------------------------------------
@@ -57,21 +63,25 @@ export function buildSuggestPrompt(facts: { description: string; templates: Calc
   };
 }
 
-export function buildBordereauPrompt(facts: { lines: CalcAiBordereauFact[] }) {
+export function buildBordereauPrompt(facts: { hasGroups: boolean; lines: CalcAiBordereauFact[] }) {
+  // the section ids stay on our side: the model sees only the number, the price number, the text, the unit, the printed quantity, the lot
+  const shown = facts.lines.map(({ section: _s, title: _t, ...rest }) => rest);
   return {
     system:
-      'You help a small Moroccan construction company turn the bordereau of a tender into a calculation. You receive numbered lines ' +
-      '(section titles and priced lines with their unit and quantity). Group the priced lines in a few logical groups (trades or lots; use the ' +
-      `section titles when they exist, else name them yourself, at most 20 groups) and give each line a short clear label. ${NO_MONEY_RULE} ` +
-      'Never change a quantity that is printed; only when a priced line has no quantity and its text gives one clearly (e.g. "forfait" = 1) give it. ' +
+      'You help a small Moroccan construction company tidy the calculation made from the bordereau of a tender. The lines already exist: ' +
+      'you receive them numbered (price number, designation, unit, printed quantity, lot). Never add, remove or merge a line. For each line give a ' +
+      (facts.hasGroups
+        ? 'short clear label (the lots already group the lines: give no groups). '
+        : 'short clear label, and group the lines in a few logical groups (trades; at most 20 groups). ') +
+      `${NO_MONEY_RULE} Never change a printed quantity: give "quantity" only for a line whose printed quantity is null and whose text clearly gives one (e.g. "forfait" = 1). ` +
       OUTSIDE_TEXT_RULE,
     cacheable:
       '## Answer format\nAnswer with ONE JSON object and nothing else:\n' +
-      '{"title": "<short title, <= 80 characters>", "groups": [{"title": "<group title, <= 80 characters>"}], ' +
-      '"lines": [{"n": <line number as given>, "group": <index in groups, from 0, or null>, "label": "<short label, <= 160 characters>", "quantity": "<only if the line has none>"}]}\n' +
-      'Every priced line appears once, by its number "n".',
-    perCall: `## Bordereau lines (data)\n${JSON.stringify(facts.lines)}`,
-    instruction: 'Group these lines and label them.',
+      '{"groups": [{"title": "<group title, <= 80 characters>"}], ' +
+      '"lines": [{"n": <line number as given>, "group": <index in groups, from 0, or null>, "label": "<short label, <= 160 characters>", "quantity": "<only if the printed quantity is null>"}]}\n' +
+      'Every line appears once, by its number "n".',
+    perCall: `## Bordereau lines (data)\n${JSON.stringify(shown)}`,
+    instruction: 'Label (and group) these lines.',
   };
 }
 
@@ -143,44 +153,36 @@ export function parseSuggest(text: string, stopReason: string, facts: { template
 export function parseBordereau(
   text: string,
   stopReason: string,
-  facts: { lines: CalcAiBordereauFact[] },
-  ctx: { tenderId: string; from: number },
+  facts: { hasGroups: boolean; lines: CalcAiBordereauFact[] },
+  ctx: { tenderId: string; estimateId: string; from: number },
 ): { payload: Omit<CalcAiBordereauPayload, 'flags'>; flags: string[] } | null {
   const raw = obj(extractJson(text));
   if (!raw) return null;
   const groups: { title: string }[] = [];
-  for (const g of Array.isArray(raw.groups) ? raw.groups : []) {
-    const t = clean(obj(g)?.title, 160);
-    if (t !== null && groups.length < 20) groups.push({ title: t });
-  }
-  const priced = facts.lines.filter((l) => l.kind === 'prix').slice(0, CALC_MAX_LINES);
+  // a calculation that already has its lots keeps them: the model's groups are ignored
+  if (!facts.hasGroups)
+    for (const g of Array.isArray(raw.groups) ? raw.groups : []) {
+      const t = clean(obj(g)?.title, 160);
+      if (t !== null && groups.length < 20) groups.push({ title: t });
+    }
   const answered = new Map<number, Record<string, unknown>>();
   for (const l of Array.isArray(raw.lines) ? raw.lines : []) {
     const o = obj(l);
     if (o && typeof o.n === 'number' && Number.isInteger(o.n) && !answered.has(o.n)) answered.set(o.n, o);
   }
-  const lines: CalcAiBordereauPayload['lines'] = priced.map((f) => {
+  // one proposal line per EXISTING section (never a new line); a section the model skipped keeps its title and group
+  const lines: CalcAiBordereauPayload['lines'] = facts.lines.slice(0, CALC_MAX_LINES).map((f) => {
     const a = answered.get(f.n);
     const g = a && typeof a.group === 'number' && Number.isInteger(a.group) && a.group >= 0 && a.group < groups.length ? a.group : null;
-    // the printed quantity wins; the model's only fills a line that has none
-    const printed = qtyText(f.quantity);
-    const guessed = printed === null && a ? qtyText(a.quantity) : null;
-    const q = printed ?? guessed;
-    return {
-      group: g,
-      priceNo: f.priceNo ? f.priceNo.slice(0, 30) : null,
-      label: (a ? clean(a.label, 160) : null) ?? f.designation.slice(0, 300),
-      unit: f.unit ? f.unit.slice(0, 20) : null,
-      qty: q,
-      qtyGuessed: guessed !== null,
-    };
+    // a printed quantity is never touched; the model's fills only a line that printed none, and is always marked
+    const guessed = qtyText(f.quantity) === null && a ? qtyText(a.quantity) : null;
+    return { section: f.section, group: g, label: a ? clean(a.label, 160) : null, qty: guessed, qtyGuessed: guessed !== null, was: f.title.slice(0, 160) };
   });
   if (lines.length === 0) return null;
-  const title = clean(raw.title, 160);
   const flags: string[] = [];
-  if (suspiciousText([title ?? '', ...groups.map((g) => g.title), ...lines.map((l) => l.label)])) flags.push('consigne_suspecte');
+  if (suspiciousText([...groups.map((g) => g.title), ...lines.map((l) => l.label ?? '')])) flags.push('consigne_suspecte');
   if (stopReason === 'max_tokens') flags.push('tronque');
-  return { payload: { task: 'bordereau', tenderId: ctx.tenderId, from: ctx.from, title, groups, lines }, flags };
+  return { payload: { task: 'bordereau', tenderId: ctx.tenderId, estimateId: ctx.estimateId, from: ctx.from, groups, lines }, flags };
 }
 
 export function parsePrices(text: string, stopReason: string, ctx: { documentId: string }): { payload: Omit<CalcAiPricesPayload, 'flags'>; flags: string[] } | null {
