@@ -146,6 +146,22 @@
 }
 
 /* M-CW-11 create dialog */
+.o-cw-next__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-cw-next__steps li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 .o-cw-create {
   display: flex;
   flex-direction: column;

@@ -547,6 +547,10 @@
   text-transform: capitalize;
 }
 
+.o-pt-month__next {
+  margin-block-start: 12px;
+}
+
 .o-pt-month__foot {
   margin-block-start: 12px;
 }

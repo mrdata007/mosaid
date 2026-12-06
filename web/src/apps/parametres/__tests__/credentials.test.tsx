@@ -18,7 +18,7 @@ import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
 import { companyServer } from '../../fixtures';
 import { adminServer, demoPeople, GOOD_PIN, PERSON, type AdminOptions } from '../fixtures';
-import { accessState, canIssueCredentials } from '../logic';
+import { accessState, canIssueCredentials, inviteState, pendingInvites } from '../logic';
 import { accessBadge, personActions } from '../users';
 
 const VIEWS: ViewRenderers = {
@@ -73,7 +73,7 @@ describe('0193 access sheets', () => {
 
   it('the list shows the badges', async () => {
     renderAt('/a/parametres/utilisateurs');
-    const hind = (await screen.findByText('Hind Nouvelle')).closest('tr')!;
+    const hind = within(await screen.findByRole('table')).getByText('Hind Nouvelle').closest('tr')!;
     expect(within(hind).getByText(/^Invité · expire le 25\/11\/2026/)).toBeInTheDocument();
     expect(within(screen.getByText('Karim Exemple').closest('tr')!).getAllByText('Actif').length).toBe(2);
   });
@@ -191,5 +191,70 @@ describe('0193 access sheet: QA fixes', () => {
     const again = within(screen.getByRole('dialog')).getByLabelText('Code PIN (6 chiffres)');
     expect(again).toHaveValue('');
     expect(again).toHaveFocus();
+  });
+});
+
+describe('next step after adding a person, and the pending invites', () => {
+  const person = (id: string) => demoPeople().find((p) => p.userId === id)!;
+  const ROLE_CHEF = demoPeople().find((p) => p.userId === PERSON.karim)!.roleId;
+
+  it('the sheet is the one primary choice for someone with no access yet (the device code stays, secondary)', () => {
+    const fresh = { ...person(PERSON.nadia), hasPin: false };
+    const actions = personActions(fresh);
+    expect(actions.find((a) => a.id === 'credentials')?.primary).toBe(true);
+    expect(actions.find((a) => a.id === 'enrol')?.primary).toBe(false);
+    expect(personActions(person(PERSON.karim)).find((a) => a.id === 'credentials')?.primary).toBe(false);
+  });
+
+  it("after Enregistrer: Donner l'accès shows the access sheet, closing it opens the form of the person", async () => {
+    const { user, router, admin } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
+    await user.type(await screen.findByLabelText('Nom'), 'Salma Comptable');
+    await user.type(screen.getByLabelText('Téléphone'), '06 22 33 44 55');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Rôle' }), ROLE_CHEF);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(await screen.findByRole('button', { name: "Donner l'accès" }));
+    const ask = await screen.findByRole('dialog', { name: 'Générer des identifiants' });
+    await user.click(within(ask).getByRole('button', { name: 'Générer la fiche' }));
+    const sheet = await screen.findByRole('dialog', { name: "Fiche d'accès" });
+    expect(within(sheet).getByText(admin.state.sheets[0]!)).toBeInTheDocument();
+    await user.click(within(sheet).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/parametres\/utilisateurs\/.+/));
+  });
+
+  it('rules: pending = sheet not used yet (even over) or nothing given; never an owner, a shop phone, an archived or a signed-in person', () => {
+    const all = demoPeople();
+    expect(pendingInvites(all).map((p) => p.displayName)).toEqual(['Hind Nouvelle']);
+    expect(pendingInvites([{ ...person(PERSON.nadia), hasPin: false }]).map((p) => p.displayName)).toEqual(['Nadia Fictive']);
+    expect(pendingInvites([{ ...person(PERSON.karim), hasPassword: true, invitedUntil: null }])).toEqual([]);
+    expect(inviteState({ invitedUntil: '2026-11-25T10:00:00Z' }, new Date('2026-11-20T00:00:00Z'))).toBe('valid');
+    expect(inviteState({ invitedUntil: '2026-11-25T10:00:00Z' }, new Date('2026-12-01T00:00:00Z'))).toBe('expired');
+    expect(inviteState({ invitedUntil: null }, new Date())).toBe('none');
+  });
+
+  it('the list has "Invitations en attente" with Renvoyer la fiche (same sheet dialog), and never a password', async () => {
+    const { user, admin, calls } = renderAt('/a/parametres/utilisateurs');
+    const panel = await screen.findByRole('region', { name: 'Invitations en attente (1)' });
+    expect(within(panel).getByText('Hind Nouvelle')).toBeInTheDocument();
+    expect(within(panel).getByText(/^Fiche expirée le 25\/11\/2026/)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Renvoyer le code' })).toBeInTheDocument();
+    expect(within(panel).queryByText(/[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}/)).toBeNull();
+    await user.click(within(panel).getByRole('button', { name: 'Renvoyer la fiche' }));
+    const ask = await screen.findByRole('dialog', { name: 'Générer des identifiants' });
+    await user.click(within(ask).getByRole('button', { name: 'Générer la fiche' }));
+    await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+    const sheet = await screen.findByRole('dialog', { name: "Fiche d'accès" });
+    const password = admin.state.sheets[0]!;
+    expect(within(sheet).getByText(password)).toBeInTheDocument();
+    expect(calls('POST /v1/auth/credentials').at(-1)!.input).toEqual({ userId: PERSON.noPin });
+    await user.click(within(sheet).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.body.textContent).not.toContain(password);
+  });
+
+  it('without users.manage nothing is drawn', async () => {
+    renderAt('/a/parametres/utilisateurs', { permissions: ['company.edit'] });
+    await screen.findByRole('heading').catch(() => undefined);
+    expect(screen.queryByRole('region', { name: /Invitations en attente/ })).toBeNull();
   });
 });

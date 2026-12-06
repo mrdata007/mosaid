@@ -205,6 +205,7 @@
     "nextShort": "›",
     "allSites": "Tous les chantiers",
     "export": "Exporter (CSV)",
+    "toPayroll": "Préparer la paie de ce mois",
     "empty": "Aucun jour validé ce mois",
     "emptyHelp": "Seules les feuilles validées par le bureau comptent.",
     "noCnss": "Sans n° CNSS",

@@ -19,6 +19,7 @@ import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
 import { accessState, canIssueCredentials, maskedPhone, roleLabel, peoplePage, personState, type Person } from './logic';
 import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
 import { FaceDialog, RenameDialog } from './person-edit';
+import { PendingInvites } from './pending-invites';
 import { PersonRights } from './rights';
 
 const k = (s: string) => `parametres:users.${s}` as LabelKey;
@@ -80,6 +81,7 @@ export const USERS_LIST = defineLocalList({
   createStub: false,
   createNeeds: MANAGE,
   newPath: '/a/parametres/nouvel-utilisateur',
+  banner: PendingInvites,
 });
 
 export const USERS_KANBAN = defineKanban({
@@ -124,9 +126,9 @@ const readOnly = (id: string, get: (p: Person) => string | null): F => ({ id, la
 /** The header buttons of a person, by what the caller may do and the person's state. */
 export function personActions(p: Person | null): FormAction<Person>[] {
   if (!p || !p.manageable || !p.active) return [];
-  const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin }];
+  const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin && !canIssueCredentials(p) }];
   // 0193: an access sheet (identifier + one-time password), never for an owner or a shop account
-  if (canIssueCredentials(p)) out.push({ id: 'credentials', labelKey: k('actions.credentials'), needs: MANAGE, dialog: AccessSheetDialog });
+  if (canIssueCredentials(p)) out.push({ id: 'credentials', labelKey: k('actions.credentials'), needs: MANAGE, dialog: AccessSheetDialog, primary: !p.hasPin && accessState(p) === null });
   if (!p.isShopAccount) {
     // 0156: a worker's timed lock ends by itself; "Débloquer maintenant" ends it early, the PIN is kept.
     if (p.locked && p.lockMinutesLeft !== null)

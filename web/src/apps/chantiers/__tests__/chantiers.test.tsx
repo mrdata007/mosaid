@@ -22,7 +22,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
-import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
+import { cardSubtitle, chantierDraft, chantierFields, createInput, nextSteps, type Chantier } from '../chantiers';
 import { SiteEvent, siteCode, withSiteEvent } from '../events';
 import { chantiersServer, itemId, locId, lotId, moveId, OWNER_CODES, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
 import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, transferQtyFor } from '../logic';
@@ -238,7 +238,28 @@ describe('chantiers kanban, list and create', () => {
     expect(sent.lots).toHaveLength(8);
     expect(sent.lots).not.toContain('VRD');
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
+    // the dialog now says what to do next; "Ouvrir le chantier" opens the form
+    const next = await screen.findByRole('dialog', { name: 'Fait — et ensuite ?' });
+    await user.click(within(next).getByRole('button', { name: 'Ouvrir le chantier' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
+  });
+
+  it('after Créer: the panel offers budget, team and pointage, each opening its screen', async () => {
+    const { user, router } = renderAt('/a/chantiers/chantiers?new=1', { server: { codes: [...OWNER_CODES, 'attendance.draft'] } });
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    await user.type(within(dialog).getByLabelText('Nom du chantier'), 'Villa Dar Bouazza');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    const next = await screen.findByRole('dialog', { name: 'Fait — et ensuite ?' });
+    expect(within(next).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['1. Fixer le budget', "2. Ajouter l'équipe", '3. Démarrer le pointage', 'Ouvrir le chantier']);
+    await user.click(within(next).getByRole('button', { name: '3. Démarrer le pointage' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/pointage/appel'));
+  });
+
+  it('the next steps follow the rights: no pointage step without attendance.draft, no budget without projects.manage', () => {
+    const ids = (codes: string[]) => nextSteps('x', new Set(codes)).map((st) => st.id);
+    expect(ids(['sites.manage', 'projects.manage', 'attendance.draft'])).toEqual(['budget', 'team', 'pointage']);
+    expect(ids(['sites.manage'])).toEqual(['team']);
+    expect(nextSteps('abc', new Set(['projects.manage']))[0]!.to).toBe('/a/projet/projets/abc');
   });
 
   // G10 (Ali's live test 2026-11-30): the name turned red with no message in view (the reason sat at the dialog's foot)

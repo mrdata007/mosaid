@@ -83,6 +83,17 @@
     "lots": "Lots",
     "missing": "Choisissez un projet ou saisissez un nom."
   },
+  "next": {
+    "title": "Fait — et ensuite ?",
+    "intro": "Le chantier est créé. Trois choses à faire pour bien démarrer :",
+    "budget": "1. Fixer le budget",
+    "budgetHelp": "Dans Projet : le prix de vente et les coûts prévus.",
+    "team": "2. Ajouter l'équipe",
+    "teamHelp": "Dans l'onglet Équipe du chantier : qui voit ce chantier.",
+    "pointage": "3. Démarrer le pointage",
+    "pointageHelp": "L'appel du jour : présent, demi-journée, absent.",
+    "open": "Ouvrir le chantier"
+  },
   "form": {
     "titleLabel": "Chantier"
   },

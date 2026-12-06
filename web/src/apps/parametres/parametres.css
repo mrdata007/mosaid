@@ -507,3 +507,40 @@ html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block
   font-weight: var(--mo-weight-bold);
   text-decoration: underline;
 }
+
+.o-pending {
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--mo-line);
+  border-radius: 8px;
+}
+
+.o-pending__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.o-pending__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-pending__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.o-pending__who {
+  flex: 1 1 200px;
+}
+
+.o-pending__role,
+.o-pending__state {
+  color: var(--mo-muted);
+}
