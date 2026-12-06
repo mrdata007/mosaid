@@ -102,7 +102,7 @@ const MAIN = join(SRC, 'main.tsx');
 const EAGER = closure([MAIN], false);
 const isLabelSource = (f: string) => /^apps\/(registry|[^/]+\/app)\.ts$/.test(rel(f));
 // These are independently lazy, including when linked from another lazy screen. Each registers its own catalogue.
-const ISOLATED = ['onboarding/GuideHint.tsx', 'views/import/ImportRoute.tsx'].map((f) => join(SRC, f));
+const ISOLATED = ['onboarding/GuideHint.tsx', 'views/import/ImportRoute.tsx', 'apps/calculateur/connections.tsx'].map((f) => join(SRC, f));
 
 const APP_TSX = join(SRC, 'App.tsx');
 /** The screens entry of each app: the import() of its loadScreens. */

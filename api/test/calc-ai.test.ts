@@ -165,7 +165,10 @@ beforeAll(async () => {
   await admin(`INSERT INTO calc_price_list_rows (company_id, list_id, ref_key, designation, unit_cost_centimes) VALUES ($1, $2, 'sent', 'Article témoin', $3)`, [A.companyId, pl, SENTINELS.listPrice]);
   const cat = await seedCatalog(t, A.companyId);
   await t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId }, (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, $3, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse, SENTINELS.cmup]));
+    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, $3, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse, SENTINELS.cmup]));
+  // proof that the planted number IS the cost the calculator reads (value / quantity, 1402 / 1445): quantity 1, so CMUP = value
+  const cost = (await admin<{ v: string; q: string }>(`SELECT total_value_centimes::text AS v, total_qty_base::text AS q FROM item_costs WHERE company_id = $1 AND item_id = $2`, [A.companyId, cat.wood]))[0]!;
+  expect([cost.v, Number(cost.q)]).toEqual([String(SENTINELS.cmup), 1]);
   // a delegated pricer (the ventes role): calc.use + calc.price (+ what it requires) + calc.templates, and tenders.view / manage by template
   await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code)
                SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'calc.templates']) x

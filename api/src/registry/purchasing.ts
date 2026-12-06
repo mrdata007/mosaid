@@ -123,16 +123,20 @@ export const PURCHASING_ENTRIES = [
   ),
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
-           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
+           coalesce(r.qty, 0) AS received, coalesce(sb.billed, b.qty, 0) AS billed,
+           (l.service_label IS NOT NULL AND sb.po_service_line_id IS NULL) AS service_to_bill,
            coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
+      LEFT JOIN app.po_service_billing() sb ON sb.po_service_line_id = l.id
      WHERE l.company_id = app.current_company_id()
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(item_id IS NULL OR received - reopened >= ordered) AS all_rcv,
+           bool_and(item_id IS NULL) AS services_only, bool_or(item_id IS NULL AND billed > 0) AS service_billed,
+           bool_or(service_to_bill) AS service_to_bill,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -140,8 +144,11 @@ export const PURCHASING_ENTRIES = [
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
-           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+           CASE WHEN p.services_only THEN 'not_required'
+                WHEN p.all_rcv AND p.any_rcv THEN 'full'
+                WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' ELSE 'partial' END AS receipt_status,
+           CASE WHEN p.any_bill OR (p.service_to_bill AND o.status IN ('sent','closed')) THEN 'to_bill'
+                WHEN p.any_rcv OR p.service_billed THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -153,10 +160,10 @@ export const PURCHASING_ENTRIES = [
             SELECT b.* FROM pos b
              WHERE (NOT ('mine' = ANY ($1::text[])) OR b.created_by = app.current_user_id())
   AND (CASE WHEN $1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($1::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
-  AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($1::text[])) OR b.billing_status = 'to_bill')
-  AND (NOT ('waiting' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
-  AND (NOT ('late' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
+  AND (NOT ('waiting' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($3::text IS NULL
        OR ($3::text = 'supplier' AND strpos(lower(b.supplier_name), lower($4::text)) > 0)
        OR ($3::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $4::text)))
@@ -216,11 +223,12 @@ export const PURCHASING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
           o AS (SELECT o.* FROM public.purchase_orders o WHERE o.company_id = app.current_company_id() AND o.id = $1),
           pol AS (
-            SELECT l.*, it.name AS item_name,
+            SELECT l.*, coalesce(it.name,l.service_label) AS item_name,
+                   (l.service_label IS NOT NULL AND sb.po_service_line_id IS NULL) AS service_to_bill,
                    coalesce((SELECT sum(rl.qty_base) FROM public.receipt_lines rl
                                JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
                               WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS received,
-                   coalesce((SELECT sum(coalesce(il.matched_qty_base, rl.qty_base)) FROM public.supplier_invoice_lines il
+                   coalesce(sb.billed, (SELECT sum(coalesce(il.matched_qty_base, rl.qty_base)) FROM public.supplier_invoice_lines il
                                JOIN public.supplier_invoices si ON si.company_id = il.company_id AND si.id = il.supplier_invoice_id
                                JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
                               WHERE il.company_id = l.company_id AND rl.po_line_id = l.id AND si.status = 'confirmed'), 0) AS billed,
@@ -240,7 +248,8 @@ export const PURCHASING_ENTRIES = [
                               WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS reopened
               FROM public.purchase_order_lines l
               JOIN o ON o.id = l.purchase_order_id
-              JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
+              LEFT JOIN app.po_service_billing() sb ON sb.po_service_line_id = l.id
+              LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
              WHERE l.company_id = app.current_company_id()
           ),
           rcs AS (
@@ -253,14 +262,18 @@ export const PURCHASING_ENTRIES = [
           bls AS (
             SELECT si.* FROM public.supplier_invoices si
              WHERE si.company_id = app.current_company_id()
-               AND EXISTS (SELECT 1 FROM public.supplier_invoice_lines il
+               AND (EXISTS (SELECT 1 FROM public.supplier_invoice_lines il JOIN pol ON pol.id = il.po_service_line_id
+                             WHERE il.company_id=si.company_id AND il.supplier_invoice_id=si.id)
+                    OR EXISTS (SELECT 1 FROM public.supplier_invoice_lines il
                              JOIN public.receipt_lines rl ON rl.company_id = il.company_id AND rl.id = il.receipt_line_id
                              JOIN rcs ON rcs.id = rl.receipt_id
-                            WHERE il.company_id = si.company_id AND il.supplier_invoice_id = si.id)
+                            WHERE il.company_id = si.company_id AND il.supplier_invoice_id = si.id))
           ),
           agg AS (
             SELECT coalesce(sum(line_total_centimes), 0)::bigint AS total, coalesce(sum(vat_centimes), 0)::bigint AS vat,
-                   bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= qty_base) AS all_rcv,
+                   bool_or(received - reopened > 0) AS any_rcv, bool_and(item_id IS NULL OR received - reopened >= qty_base) AS all_rcv,
+                   bool_and(item_id IS NULL) AS services_only, bool_or(item_id IS NULL AND billed > 0) AS service_billed,
+           bool_or(service_to_bill) AS service_to_bill,
                    bool_or(received - returned > billed - credited) AS any_bill
               FROM pol
           )
@@ -269,11 +282,14 @@ export const PURCHASING_ENTRIES = [
                            'id', o.id, 'number', o.number, 'year', o.year,
                            'displayNumber', app._doc_display_number('purchase_order', o.year, o.number), 'status', o.status,
                            'orderDate', o.order_date, 'expectedDate', o.expected_date, 'supplierId', o.supplier_id, 'supplierName', s.name,
-                           'supplierRef', o.supplier_ref, 'note', o.note, 'createdAt', o.created_at, 'pricesIncludeVat', o.prices_include_vat,
+                           'supplierRef', o.supplier_ref, 'note', o.note, 'projectId', o.project_id, 'createdAt', o.created_at, 'pricesIncludeVat', o.prices_include_vat,
                            'totalCentimes', a.total, 'vatCentimes', a.vat, 'htCentimes', a.total - a.vat,
                            'buyerName', u.display_name, 'createdByName', u.display_name,
-                           'receiptStatus', CASE WHEN NOT coalesce(a.any_rcv, false) THEN 'nothing' WHEN a.all_rcv THEN 'full' ELSE 'partial' END,
-                           'billingStatus', CASE WHEN coalesce(a.any_bill, false) THEN 'to_bill' WHEN coalesce(a.any_rcv, false) THEN 'fully_billed'
+                           'receiptStatus', CASE WHEN a.services_only THEN 'not_required'
+                WHEN a.all_rcv AND a.any_rcv THEN 'full'
+                                                 WHEN NOT coalesce(a.any_rcv, false) THEN 'nothing' ELSE 'partial' END,
+                           'billingStatus', CASE WHEN a.any_bill OR (a.service_to_bill AND o.status IN ('sent','closed')) THEN 'to_bill'
+                                                 WHEN a.any_rcv OR a.service_billed THEN 'fully_billed'
                                                  ELSE 'nothing_to_bill' END,
                            'receipts', coalesce((SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year,
                                                                                    'displayNumber', app._doc_display_number('receipt', r.year, r.number),
@@ -287,14 +303,14 @@ export const PURCHASING_ENTRIES = [
                                                 FROM bls b), '[]'::json),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object('poLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'itemName', l.item_name,
-                                                               'unitId', l.unit_id, 'qty', l.qty::text, 'priceSource', l.price_source,
+                                                               'unitId', l.unit_id, 'serviceUnit', l.service_unit, 'qty', l.qty::text, 'priceSource', l.price_source,
                                                                'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                                                'htCentimes', l.line_total_centimes - l.vat_centimes,
                                                                'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
                                                                'orderedQtyBase', l.qty_base::text, 'receivedQty', (l.received - l.reopened)::numeric(14,3)::text,
                                                                'billedQty', l.billed::numeric(14,3)::text,
                                                                -- 0732 (GA-03): left never below 0, the excess said apart
-                                                               'remainingQtyBase', greatest(l.qty_base - (l.received - l.reopened), 0)::numeric(14,3)::text,
+                                                               'remainingQtyBase', (CASE WHEN l.item_id IS NULL THEN 0 ELSE greatest(l.qty_base - (l.received - l.reopened), 0) END)::numeric(14,3)::text,
                                                                'overQtyBase', greatest((l.received - l.reopened) - l.qty_base, 0)::numeric(14,3)::text)
                                              ORDER BY l.position)
                                FROM pol l), '[]'::json))
@@ -490,16 +506,20 @@ export const PURCHASING_ENTRIES = [
   ),
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
-           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
+           coalesce(r.qty, 0) AS received, coalesce(sb.billed, b.qty, 0) AS billed,
+           (l.service_label IS NOT NULL AND sb.po_service_line_id IS NULL) AS service_to_bill,
            coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
+      LEFT JOIN app.po_service_billing() sb ON sb.po_service_line_id = l.id
      WHERE l.company_id = app.current_company_id()
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(item_id IS NULL OR received - reopened >= ordered) AS all_rcv,
+           bool_and(item_id IS NULL) AS services_only, bool_or(item_id IS NULL AND billed > 0) AS service_billed,
+           bool_or(service_to_bill) AS service_to_bill,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -507,8 +527,11 @@ export const PURCHASING_ENTRIES = [
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
-           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+           CASE WHEN p.services_only THEN 'not_required'
+                WHEN p.all_rcv AND p.any_rcv THEN 'full'
+                WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' ELSE 'partial' END AS receipt_status,
+           CASE WHEN p.any_bill OR (p.service_to_bill AND o.status IN ('sent','closed')) THEN 'to_bill'
+                WHEN p.any_rcv OR p.service_billed THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -518,7 +541,7 @@ export const PURCHASING_ENTRIES = [
   ),
           k AS (
             SELECT b.*, b.created_by = app.current_user_id() AS mine,
-                   b.status = 'sent' AND b.receipt_status <> 'full' AS open_rcv,
+                   b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AS open_rcv,
                    b.status IN ('sent', 'closed') AND b.order_date BETWEEN app.today() - 6 AND app.today() AS last7
               FROM pos b
           )
@@ -566,16 +589,20 @@ export const PURCHASING_ENTRIES = [
   ),
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
-           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
+           coalesce(r.qty, 0) AS received, coalesce(sb.billed, b.qty, 0) AS billed,
+           (l.service_label IS NOT NULL AND sb.po_service_line_id IS NULL) AS service_to_bill,
            coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
+      LEFT JOIN app.po_service_billing() sb ON sb.po_service_line_id = l.id
      WHERE l.company_id = app.current_company_id()
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(item_id IS NULL OR received - reopened >= ordered) AS all_rcv,
+           bool_and(item_id IS NULL) AS services_only, bool_or(item_id IS NULL AND billed > 0) AS service_billed,
+           bool_or(service_to_bill) AS service_to_bill,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -583,8 +610,11 @@ export const PURCHASING_ENTRIES = [
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
-           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+           CASE WHEN p.services_only THEN 'not_required'
+                WHEN p.all_rcv AND p.any_rcv THEN 'full'
+                WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' ELSE 'partial' END AS receipt_status,
+           CASE WHEN p.any_bill OR (p.service_to_bill AND o.status IN ('sent','closed')) THEN 'to_bill'
+                WHEN p.any_rcv OR p.service_billed THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -596,10 +626,10 @@ export const PURCHASING_ENTRIES = [
             SELECT b.* FROM pos b
              WHERE (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND true::boolean) END)
-  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
-  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
-  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
+  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($6::text IS NULL
        OR ($6::text = 'supplier' AND strpos(lower(b.supplier_name), lower($7::text)) > 0)
        OR ($6::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $7::text)))
@@ -677,16 +707,20 @@ export const PURCHASING_ENTRIES = [
   ),
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
-           coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
+           coalesce(r.qty, 0) AS received, coalesce(sb.billed, b.qty, 0) AS billed,
+           (l.service_label IS NOT NULL AND sb.po_service_line_id IS NULL) AS service_to_bill,
            coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
+      LEFT JOIN app.po_service_billing() sb ON sb.po_service_line_id = l.id
      WHERE l.company_id = app.current_company_id()
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(item_id IS NULL OR received - reopened >= ordered) AS all_rcv,
+           bool_and(item_id IS NULL) AS services_only, bool_or(item_id IS NULL AND billed > 0) AS service_billed,
+           bool_or(service_to_bill) AS service_to_bill,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -694,8 +728,11 @@ export const PURCHASING_ENTRIES = [
     SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
-           CASE WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' WHEN p.all_rcv THEN 'full' ELSE 'partial' END AS receipt_status,
-           CASE WHEN coalesce(p.any_bill, false) THEN 'to_bill' WHEN coalesce(p.any_rcv, false) THEN 'fully_billed'
+           CASE WHEN p.services_only THEN 'not_required'
+                WHEN p.all_rcv AND p.any_rcv THEN 'full'
+                WHEN NOT coalesce(p.any_rcv, false) THEN 'nothing' ELSE 'partial' END AS receipt_status,
+           CASE WHEN p.any_bill OR (p.service_to_bill AND o.status IN ('sent','closed')) THEN 'to_bill'
+                WHEN p.any_rcv OR p.service_billed THEN 'fully_billed'
                 ELSE 'nothing_to_bill' END AS billing_status
       FROM public.purchase_orders o
       JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
@@ -707,10 +744,10 @@ export const PURCHASING_ENTRIES = [
             SELECT b.* FROM pos b
              WHERE b.d BETWEEN $1::date AND $2::date AND (NOT ('mine' = ANY ($3::text[])) OR b.created_by = app.current_user_id())
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
-  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full'))
+  AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
-  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
-  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status <> 'full' AND b.expected_date < app.today()))
+  AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
+  AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($4::text IS NULL
        OR ($4::text = 'supplier' AND strpos(lower(b.supplier_name), lower($5::text)) > 0)
        OR ($4::text = 'number' AND app._doc_number_matches('purchase_order', b.year, b.number, $5::text)))

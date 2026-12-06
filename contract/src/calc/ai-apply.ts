@@ -38,7 +38,7 @@ export function bordereauPatch(
         position: i + 1,
         title: l.label.slice(0, 160),
         mode: 'per_unit' as const,
-        priceNo: l.priceNo,
+        priceNo: l.priceNo ? l.priceNo.slice(0, 20) : null,
         unit: l.unit,
         qty: l.qty,
       })),

@@ -82,3 +82,10 @@ describe('the kept lines as a calc.save patch', () => {
     expect(p.sections!.upsert[0]!.title).toHaveLength(160);
   });
 });
+
+describe('R3: the save accepts a price number of 20 characters at most', () => {
+  it('a longer price number (the tender allows 30) is cut to 20', () => {
+    const p = bordereauPatch([], [{ group: null, priceNo: '1'.repeat(30), label: 'x', unit: null, qty: null, qtyGuessed: false }], [], () => '00000000-0000-4000-8000-000000000001');
+    expect(p.sections!.upsert[0]!.priceNo).toHaveLength(20);
+  });
+});

@@ -168,6 +168,8 @@ import { CALC_OPS } from './ops/calc.js';
 import { CALC_ANNEX_OPS } from './ops/calc-annex.js';
 export * from './ops/calc-annex.js';
 export * from './ops/calc.js';
+import { CALC_CONNECTION_OPS } from './ops/calc-connections.js';
+export * from './ops/calc-connections.js';
 import { CALC_PRICE_LIST_OPS } from './ops/calc-price-lists.js';
 export * from './ops/calc-price-lists.js';
 import { CALC_AI_OPS } from './ops/calc-ai.js';
@@ -231,6 +233,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...AI_DRAFTS_OPS,
   // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
   ...CALC_OPS,
+  ...CALC_CONNECTION_OPS,
   // Calculateur de devis phase 2b (1417): calc.annex_map
   ...CALC_ANNEX_OPS,
   // Calculateur de devis, phase 2c (1419-1420): supplier price lists

@@ -536,4 +536,12 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc_ai.decide',
   'calc_ai.reject',
   'calc_ai.accept_prices',
+  'projects.budget_from_calc',
+  'project_lots.seed_from_calc',
+  'purchase_orders.create_from_calc',
+  'products.apply_calc_cost',
+  'runs.create_from_calc',
+  'tender_lines.to_calc',
+  'tender_lines.cost_from_calc',
+  'tender_lines.price_from_calc',
 ];

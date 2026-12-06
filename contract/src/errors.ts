@@ -409,6 +409,12 @@ export const DB_CODES = [
   'calc_basis_ttc',
   'calc_list_vat_missing',
   'calc_customer_changed',
+  'calc_budget_not_empty',
+  'calc_group_sections',
+  'calc_project_required',
+  'calc_purchase_incomplete',
+  'calc_unit_unknown',
+  'calc_unallocated_cost',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
