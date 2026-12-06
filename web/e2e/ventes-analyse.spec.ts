@@ -5,6 +5,7 @@
 import { expect, test, type Page } from './settled';
 import { demoOrders } from '../src/apps/ventes/commandes.fixtures';
 import { mockApi, type SeenRequest } from './mock-api';
+import { pickView } from './view-switch';
 
 const ORDERS = demoOrders();
 /** Orders of the last 365 days (2025-11-18 .. 2026-11-18), cancelled left out (0058), as the database sums them. */
@@ -52,7 +53,7 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await page.getByRole('menuitemcheckbox', { name: 'À facturer' }).click();
   await page.keyboard.press('Escape');
   await expect.poll(async () => plain(await total.textContent())).toBe(fr(sql(true).ht));
-  await page.getByRole('button', { name: 'Graphique', exact: true }).click();
+  await pickView(page, 'Graphique');
   await expect(page.locator('.o-facet').filter({ hasText: 'À facturer' })).toBeVisible();
   await page.getByRole('button', { name: 'Tableau croisé dynamique' }).click();
   await expect.poll(async () => plain(await page.locator('.o-pivot tbody tr').first().locator('td').textContent())).toBe(fr(sql(true).ht));
