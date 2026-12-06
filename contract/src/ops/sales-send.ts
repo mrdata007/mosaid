@@ -23,6 +23,7 @@ export const SalesSendPrepared = z.strictObject({
   companyName: z.string(),
   /** Reply-To: the company's own e-mail (Paramètres). */
   companyEmail: z.string().nullable(),
+  customerId: Id,
   customerName: z.string(),
   customerEmail: z.string().nullable(),
   language: MailLanguage,

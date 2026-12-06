@@ -5,6 +5,9 @@
 // changed, and how a mistake is put right afterwards (an invoice by an "Avoir", a credit note by a new invoice).
 // Enter confirms (the confirm button is the default one): one key more, no PIN added; the posting op, its PIN and its
 // refusals are unchanged.
+// N1 (flow gaps 2026-12-06): when official invoicing is not active, the sheet says so BEFORE the confirmation, in
+// the place of the promised number (it would not be given: the invoice stays a draft). The owner gets the link to the
+// switch here already.
 // MOS-UX-018: when Confirmer is refused because official invoicing is off (not_live), the owner gets a direct link
 // to the switch (Comptabilité › Configuration › Paramètres), where MOS-UX-003's confirmation and PIN follow.
 import { invoicesNextNumber, meCompany, type invoicesGet, type OpOutput } from '@erp/contract';
@@ -21,16 +24,34 @@ type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean }) {
   const { t } = useTranslation('ventes');
   const credit = rec.kind === 'credit_note';
-  const n = useOp(invoicesNextNumber, { invoiceId: rec.id });
+  const company = useOp(meCompany, {});
+  // N1: only a company known NOT to be live is told so; while it loads (or if it cannot be read) the sheet is as before
+  const notLive = company.data?.invoicingLive === false;
+  const n = useOp(invoicesNextNumber, { invoiceId: rec.id }, { enabled: !notLive });
+  const open = useOpenable();
+  const switchTo = notLive && company.data?.isOwner ? open(INVOICING_SWITCH_PATH) : null;
   const p = (key: string) => `${credit ? 'creditPostConfirm' : 'postConfirm'}.${key}` as 'postConfirm.locked';
   const number = n.isPending ? t('postConfirm.numberLoading') : (n.data?.displayNumber ?? null);
   return (
     <div className="o-post-confirm" data-testid="post-confirm">
-      <dl className="o-post-confirm__facts">
-        <div className="o-post-confirm__row" data-big>
-          <dt>{t(p('number'))}</dt>
-          <dd>{number !== null ? <bdi dir="ltr">{number}</bdi> : t('postConfirm.numberUnknown')}</dd>
+      {notLive && (
+        <div className="o-post-confirm__notlive" role="alert" data-testid="post-confirm-not-live">
+          <strong>{t('postConfirm.notLiveTitle')}</strong>
+          <p className="o-dialog__text">{t('postConfirm.notLiveBody')}</p>
+          {switchTo && (
+            <Link className="o-btn o-btn--secondary" to={switchTo}>
+              {t('notLiveLink.open')}
+            </Link>
+          )}
         </div>
+      )}
+      <dl className="o-post-confirm__facts">
+        {!notLive && (
+          <div className="o-post-confirm__row" data-big>
+            <dt>{t(p('number'))}</dt>
+            <dd>{number !== null ? <bdi dir="ltr">{number}</bdi> : t('postConfirm.numberUnknown')}</dd>
+          </div>
+        )}
         <div className="o-post-confirm__row">
           <dt>{t('postConfirm.customer')}</dt>
           <dd>{rec.customerName}</dd>
@@ -54,7 +75,7 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
           </dd>
         </div>
       </dl>
-      {number !== null && !n.isPending && <p className="o-dialog__text o-post-confirm__note">{t('postConfirm.numberNote')}</p>}
+      {!notLive && number !== null && !n.isPending && <p className="o-dialog__text o-post-confirm__note">{t('postConfirm.numberNote')}</p>}
       <ul className="o-post-confirm__consequences">
         <li>{t(p('locked'))}</li>
         <li>{t(p('correct'))}</li>

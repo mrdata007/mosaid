@@ -142,6 +142,11 @@ export function OrderInvoiceDialog({ rec, onClose }: { rec: { id: string }; onCl
   return <CreateInvoicesDialog kind="orders" ids={[rec.id]} onClose={onClose} />;
 }
 
+/** The accepted quote's « Créer la facture »: the dialog on the order the quote became (quotes.get orderId). */
+export function QuoteInvoiceDialog({ rec, onClose }: { rec: { orderId: string | null }; onClose: () => void }) {
+  return rec.orderId ? <CreateInvoicesDialog kind="orders" ids={[rec.orderId]} onClose={onClose} /> : null;
+}
+
 /** A posted delivery note's form: "Créer une facture" on this one note (N2, REVIEW STOP: money; the draft is made by the database). */
 export function DeliveryInvoiceDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
   return <CreateInvoicesDialog kind="deliveries" ids={[rec.id]} onClose={onClose} />;

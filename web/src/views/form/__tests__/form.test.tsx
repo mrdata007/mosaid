@@ -66,11 +66,12 @@ describe('form: read and states', () => {
   });
 
   it.each([
-    // pilot build: stubs (Envoyer par e-mail, PRO FORMA, Créer une facture) are not drawn
-    ['sent', 'Envoyé', ['Confirmer', 'Aperçu']],
+    // pilot build: stubs (PRO FORMA, Annuler of an order) are not drawn; Envoyer par e-mail is live (flow gap #2)
+    ['sent', 'Envoyé', ['Envoyer par e-mail', 'Confirmer', 'Aperçu']],
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
-    ['accepted', 'Bon de commande', ['Aperçu']],
+    // accepted: « Créer la facture » (the quote's order, flow gap #3)
+    ['accepted', 'Bon de commande', ['Créer la facture', 'Aperçu']],
     ['refused', 'Refusé', ['Aperçu']],
   ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
     renderForm(path(), [demoQuote(status)]);
@@ -263,15 +264,13 @@ describe('form: actions', () => {
       await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Envoyer la facture pro forma', 'Confirmer', 'Aperçu', 'Annuler']);
-      // V9: the stub opens the composer as a preview; its Envoyer is inert, nothing is sent or written
+      // flow gap #2: « Envoyer par e-mail » is live on a quote: it opens the real send dialog (the inert composer
+      // preview stays on the order form, preview.test.tsx); nothing is sent or marked without the click on Envoyer
       await user.click(within(bar).getByRole('button', { name: 'Envoyer par e-mail' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
-      const send = within(dialog).getByRole('button', { name: 'Envoyer' });
-      expect(send).toHaveAttribute('aria-disabled', 'true');
-      await user.click(send);
-      expect(within(dialog).getByText('Devis - brouillon.pdf')).toBeInTheDocument();
-      expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Devis');
-      await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Envoyer le devis par e-mail' });
+      expect(screen.queryByRole('dialog', { name: 'Mosaid' })).toBeNull();
+      await user.keyboard('{Escape}');
+      expect(dialog).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(calls('quotes.send')).toHaveLength(0);
     } finally {
@@ -284,7 +283,7 @@ describe('form: actions', () => {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
-      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Confirmer', 'Aperçu']);
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Confirmer', 'Aperçu']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
       expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');

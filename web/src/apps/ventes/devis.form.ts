@@ -1,7 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import {
   customersList,
@@ -17,6 +17,9 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { QuoteGuideHint } from './QuoteGuideHint';
+import { QuoteInvoiceDialog } from './factures.dialog';
+import { markDone, QuoteNextStep } from './next-step';
+import { QuoteSendDialog } from './send-document';
 import { QuoteCalcLink } from './calc-link';
 import { itemPickSource, useItemName } from '../items-pick';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
@@ -306,6 +309,13 @@ function QuoteDraftNotices(props: { draft: QuoteDraft; rec: Quote | null }) {
   return createElement(Fragment, null, createElement(QuoteLatePayerNotice, props), createElement(QuoteCalcLink, props));
 }
 
+/** The quote's own notices with the next-step panel (« Fait — et ensuite ? ») on top. */
+function withNextStep(Own: ComponentType<{ rec: Quote }>): ComponentType<{ rec: Quote }> {
+  return function QuoteNotices({ rec }: { rec: Quote }) {
+    return createElement(Fragment, null, createElement(QuoteNextStep, { rec }), createElement(Own, { rec }));
+  };
+}
+
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
@@ -318,7 +328,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   // + W5-3d: late-payer warning banner on new and open quotes (warns, never blocks)
   // + 1400: the Calculateur de devis entry points (calc.use): start a calculation, open the linked one, detach, copy
   draftNotice: QuoteDraftNotices,
-  notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
+  notice: withVatNotice<Quote>(withNextStep(QuoteCreditAlert), salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
@@ -388,10 +398,14 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   actions(r) {
     const a = (id: string, extra: Partial<FormAction<Quote>> = {}): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.actions.${id}` as FormAction<Quote>['labelKey'], ...extra });
     // V9: Aperçu = the document as the customer would see it (in the app, no public link). "Envoyer par
-    // email" stays a stub (no e-mail before Ali's OK and a mail service): in the replica build it opens the
-    // composer as a preview (its Envoyer inert); the pilot build does not draw it.
+    // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
-    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesConfirm, { quoteId: q.id }) });
+    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: async (c, q) => {
+      const done = await c.callOp(quotesConfirm, { quoteId: q.id });
+      // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
+      markDone('quote-confirmed', q.id);
+      return done;
+    } });
     const cancel = a('cancel', {
       destructive: true,
       confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
@@ -399,7 +413,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       needs: MANAGE,
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
     });
-    const email = (primary: boolean) => a('email', { primary, stub: true, opens: 'email' });
+    const email = (primary: boolean) => a('email', { primary, needs: MANAGE, dialog: QuoteSendDialog });
     const proforma = (primary: boolean) => a('proforma', { primary, stub: true });
     if (!r) return [a('email', { primary: true, stub: true }), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
     switch (r.status) {
@@ -408,8 +422,9 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       case 'sent':
         return [email(false), confirm(true), preview, cancel];
       case 'accepted':
+        // « Créer la facture »: the accepted quote's order, through the existing order -> invoice dialog (no accounting here).
         // cancelling an order is not quotes.cancel: stub
-        return [a('invoice', { primary: true, stub: true }), proforma(false), email(false), preview, a('cancel', { stub: true })];
+        return [...(r.orderId ? [a('invoice', { primary: true, needs: MANAGE, dialog: QuoteInvoiceDialog })] : []), proforma(false), preview, a('cancel', { stub: true })];
       case 'cancelled':
         // read-only; no "Mettre en devis" (Fable ruling, task D)
         return [proforma(false), preview];

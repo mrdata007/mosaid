@@ -1,0 +1,57 @@
+/* « Fait — et ensuite ? »: a calm panel above the sheet, the next step in big buttons (44 px at least). */
+.o-next {
+  display: grid;
+  gap: var(--mo-s-3);
+  margin-block: var(--mo-s-3);
+  padding: var(--mo-s-4) var(--mo-s-5);
+  border: 1px solid var(--o-color-border);
+  border-inline-start: 4px solid var(--o-color-badge-success);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-next__title {
+  margin: 0;
+  font-size: var(--mo-text-xl);
+  line-height: 1.2;
+}
+
+.o-next__said {
+  margin: 0;
+  font-size: var(--mo-text-lg);
+  line-height: 1.45;
+}
+
+.o-next__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+}
+
+.o-next__btn {
+  min-block-size: 2.75rem;
+  padding-inline: var(--mo-s-5);
+  font-size: var(--mo-text-lg);
+}
+
+.o-next__close {
+  margin-inline-start: auto;
+  min-block-size: 2.75rem;
+  padding-inline: var(--mo-s-3);
+  color: inherit;
+  font-size: var(--mo-text-md);
+  text-decoration: underline;
+}
+
+@media (max-width: 40em) {
+  .o-next__buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .o-next__close {
+    margin-inline-start: 0;
+  }
+}
