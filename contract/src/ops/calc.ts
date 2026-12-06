@@ -36,7 +36,7 @@ export const CalcPricingMode = z.enum(['margin', 'markup']);
 export const CalcEstimateState = z.enum(['draft', 'abandoned']);
 /** Computed from the linked quote at read time (5): never stored twice. */
 export const CalcStatus = z.enum(['draft', 'quoted', 'sent', 'won', 'lost', 'expired', 'cancelled', 'abandoned']);
-export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'market']);
+export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'market', 'factory']);
 export const CalcLineError = z.string().max(40);
 export const CalcOrigin = z.enum(['calculateur', 'ventes', 'quote_copy']);
 

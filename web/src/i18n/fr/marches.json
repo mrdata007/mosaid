@@ -424,6 +424,7 @@
     "product": "Produit (pour l'estimation)",
     "ownerOnly": "Réservé au propriétaire : coûts et estimation",
     "marginPct": "Marge (%)",
+    "fromCalcCost": "Appliquer la marge au coût unitaire",
     "fromEstimate": "Prix depuis l'estimation",
     "invalid": "Indiquez une désignation ; la quantité, le prix et le coût doivent être des nombres."
   },

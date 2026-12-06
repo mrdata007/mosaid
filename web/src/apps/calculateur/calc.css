@@ -249,6 +249,19 @@
   .o-calc-whatif__input { inline-size: 88px; }
 }
 
+.o-calc-connections,
+.o-calc-connections section,
+.o-calc-connections fieldset { display: grid; min-inline-size: 0; gap: 8px; }
+.o-calc-connections { margin-block: 12px; }
+.o-calc-connections fieldset { border: 1px solid var(--o-color-border); padding: 10px; }
+.o-calc-connections button { justify-self: start; }
+.o-calc-connections h3,
+.o-calc-connections p { margin-block: 4px; }
+.o-calc-table-wrap { overflow-x: auto; }
+.o-calc-compare { inline-size: 100%; border-collapse: collapse; }
+.o-calc-compare th,
+.o-calc-compare td { padding: 6px 8px; border-block-end: 1px solid var(--o-color-border); text-align: end; }
+.o-calc-compare th:first-child { text-align: start; }
 /* Tile pictures (data-picture of a template): one inline outline icon per template, drawn with a mask in the primary colour
    so they follow the theme and dark mode; no external asset. A template with no entry here shows the plain box. */
 .o-calc-tile__pic {

@@ -164,6 +164,8 @@ function expression(table: string, c: Column): string {
   if (name === 'face_photo_path') return "(SELECT 'file:'||id FROM copy_silhouette)";
   if (name === 'file_id' || name === 'logo_file_id')
     return `CASE WHEN ${value} IN (SELECT id FROM copy_faces) THEN (SELECT id FROM copy_silhouette) ELSE pg_temp.copy_id(${value}) END`;
+  // The copied budget survives without its excluded commercial calculation.
+  if (table === 'project_budget_lines' && name === 'calc_line_id') return 'NULL::uuid';
   if (name === 'notice_id') return value; // Shared public Marchés publication.
   if (name === 'source_event' && table.startsWith('ledger_')) {
     return `CASE WHEN s.source_type='payment' AND ${value} ~ '^status:[0-9]+$' THEN
