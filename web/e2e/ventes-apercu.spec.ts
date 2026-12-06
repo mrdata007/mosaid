@@ -43,10 +43,14 @@ test('sent quote: number, no mark; Imprimer opens the server PDF in a new tab', 
   const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('button', { name: 'Imprimer' }).click()]);
   await tab.waitForURL(`**/v1/files/${FILE}`);
   expect(seen.filter((r) => r.path === `/v1/documents/quote/${FORM_QUOTES.sent}/pdf`)).toHaveLength(1);
-  // pilot build: no e-mail button on the form
+  // flow gap #2: the quote's e-mail button is live: it opens the real send dialog (never the inert composer) and
+  // nothing leaves before the click on Envoyer
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.sent}`);
   await expect(page.getByRole('heading', { level: 1, name: 'DV-2026-1042' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Envoyer par e-mail' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Envoyer par e-mail' }).click();
+  await expect(page.getByRole('dialog', { name: 'Envoyer le devis par e-mail' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Mosaid' })).toHaveCount(0);
+  expect(seen.filter((r) => r.path === '/v1/sales/send-document')).toHaveLength(0);
 });
 
 test('order: Aperçu -> Bon de commande with its number', async ({ page }) => {
