@@ -111,6 +111,8 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   const textOk = text.trim() !== '';
   const draftQuote = kind === 'quote' && p.status === 'draft';
   const dir = language === 'ar' ? 'rtl' : 'ltr';
+  // the quote PDF rule: a customer who prefers Arabic always gets the Arabic PDF, else it follows the message language
+  const attachmentLang: SendLang = kind === 'quote' && p.language === 'ar' ? 'ar' : language;
 
   async function send() {
     if (sending.current) return;
@@ -239,6 +241,12 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
             <dt>{t('send.attachment')}</dt>
             <dd dir="ltr">{p.displayNumber ? salesPdfName(kind, p.displayNumber) : t('send.attachmentAfterNumber')}</dd>
           </div>
+          {attachmentLang !== language && (
+            <div className="o-send__row" data-testid="send-attachment-lang">
+              <dt>{t('send.attachment')}</dt>
+              <dd>{t(`send.attachmentLang.${attachmentLang}`)}</dd>
+            </div>
+          )}
           <dd className="o-send__body" dir={dir} lang={language} data-testid="send-preview-body">
             {text}
           </dd>

@@ -2,11 +2,11 @@
 // leaves; one send; refused without the company's or the customer's e-mail), « Créer la facture » on an accepted quote,
 // « Fait — et ensuite ? » after Confirmer (quote, invoice) and a recorded payment, and N1 (the confirm sheet says
 // before the click that official invoicing is not active).
-import { mePermissions } from '@erp/contract';
+import { mePermissions, planStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -17,10 +17,10 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { comptaServer, ledgerInvoiceId } from '../../comptabilite/fixtures';
-import { companyServer } from '../../fixtures';
+import { companyServer, demoPlan } from '../../fixtures';
 import { ordersServer, ordersState } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
-import { demoQuote, salesServer } from '../fixtures';
+import { demoQuote, demoQuotes, quotesFixture, salesServer } from '../fixtures';
 import { resetNextSteps } from '../next-step';
 import { defaultSendMessage } from '../send-document.messages';
 
@@ -351,5 +351,70 @@ describe('N1 — the confirm sheet says before the click that official invoicing
     const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
     expect(await within(sheet).findByText('FA-2026-0012')).toBeInTheDocument();
     expect(within(sheet).queryByTestId('post-confirm-not-live')).toBeNull();
+  });
+});
+
+describe('Envoyer par e-mail — the language of the attached PDF (#459)', () => {
+  // the PDF rule: a customer who prefers Arabic always gets the Arabic quote; otherwise it follows the message language
+  const cases = [
+    { buyer: 'ar', message: 'fr', line: 'Devis en arabe' },
+    { buyer: 'ar', message: 'ar', line: null },
+    { buyer: 'fr', message: 'fr', line: null },
+    { buyer: 'fr', message: 'ar', line: null },
+  ] as const;
+  for (const c of cases) {
+    it(`customer ${c.buyer}, message ${c.message}: ${c.line ?? 'no extra attachment line'}`, async () => {
+      const { user } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ language: c.buyer }) }, [SEND]: ok } });
+      const dialog = await openSend(user);
+      if (c.message !== c.buyer) await user.click(await within(dialog).findByRole('button', { name: c.message === 'ar' ? 'العربية' : 'Français' }));
+      const preview = await within(dialog).findByTestId('send-preview');
+      if (c.line) {
+        const row = within(preview).getByTestId('send-attachment-lang');
+        expect(row).toHaveTextContent(`Pièce jointe${c.line}`);
+      } else expect(within(preview).queryByTestId('send-attachment-lang')).toBeNull();
+    });
+  }
+});
+
+describe('Devis list — Imprimer for the selected quote (#460)', () => {
+  const ROW = demoQuotes().find((r) => r.displayNumber !== null)!;
+  const stubTab = () => {
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    vi.spyOn(window, 'open').mockImplementation(() => tab as unknown as Window);
+    return tab;
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('one selected quote: Imprimer asks the server for that quote PDF (same path as the detail print) and opens it', async () => {
+    const tab = stubTab();
+    const FILE = '00000000-0000-4000-8000-00000000f9e2';
+    const { user, calls } = renderAt('/a/ventes/devis', { first: [fixture(planStatus, demoPlan({ isOwner: true })), quotesFixture([ROW])], routes: { [`POST /v1/documents/quote/${ROW.id}/pdf`]: { status: 200, body: { fileId: FILE, bytes: 900 } } } });
+    const row = (await screen.findAllByRole('row')).find((r) => r.classList.contains('o-list__row')) as HTMLElement;
+    expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull();
+    await user.click(within(row).getByRole('checkbox'));
+    await user.click(await screen.findByRole('button', { name: 'Imprimer' }));
+    await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${FILE}`));
+    const made = calls(`POST /v1/documents/quote/${ROW.id}/pdf`);
+    expect(made).toHaveLength(1);
+    expect(made[0]!.input).toEqual({ lang: 'fr' });
+  });
+
+  it('two selected quotes: no Imprimer (one tab per click, never a burst)', async () => {
+    stubTab();
+    const { user } = renderAt('/a/ventes/devis', { first: [fixture(planStatus, demoPlan({ isOwner: true })), quotesFixture()] });
+    const boxes = await screen.findAllByRole('checkbox', { name: 'Sélectionner la ligne' });
+    await user.click(boxes[0]!);
+    await user.click(boxes[1]!);
+    await screen.findByRole('region', { name: '2 sélectionné(s)' });
+    expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull();
+  });
+
+  it('a refusal closes the tab', async () => {
+    const tab = stubTab();
+    const { user } = renderAt('/a/ventes/devis', { first: [fixture(planStatus, demoPlan({ isOwner: true })), quotesFixture([ROW])], routes: { [`POST /v1/documents/quote/${ROW.id}/pdf`]: { status: 500, body: { code: 'internal' } } } });
+    const row = (await screen.findAllByRole('row')).find((r) => r.classList.contains('o-list__row')) as HTMLElement;
+    await user.click(within(row).getByRole('checkbox'));
+    await user.click(await screen.findByRole('button', { name: 'Imprimer' }));
+    await waitFor(() => expect(tab.close).toHaveBeenCalled());
   });
 });

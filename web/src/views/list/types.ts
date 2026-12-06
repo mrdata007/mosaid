@@ -6,6 +6,7 @@ import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { Priority } from './fit';
+import type { PdfKind } from '../form/types';
 import type { ListQueryLike, SearchDef } from '../search/model';
 
 /** Fill of the reference's status pill (W-D4b: solid, measured colours in brand-map.css). */
@@ -140,6 +141,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; link?: { labelKey: LabelKey; to: string } };
   /** No "Nouveau" at all, not even as a stub (catalogue V-08 Commandes à facturer has none). */
   noCreate?: boolean;
+  /** A real "Imprimer" in the selection bar for exactly one selected row: the same PDF path as the form's print (openPdf). */
+  printPdf?: PdfKind;
   /** false: a row opens nothing (no form screen for these records yet). Default true. */
   rowOpens?: boolean;
   /**

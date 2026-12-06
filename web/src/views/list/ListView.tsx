@@ -7,6 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
 import { isStringArray, readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useOpenable } from '../../apps/links';
@@ -22,7 +23,8 @@ import './phone-header.css';
 import { showStubs } from '../replica';
 import { activeFilters, toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
-import { Empty, ErrorState, Loading } from '../states/states';
+import { openPdf } from '../preview/pdf';
+import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import { ViewSwitcher } from '../ViewSwitcher';
 import { canImport } from '../import/access';
 import { importHref, loadImportRoute } from '../import/route';
@@ -226,6 +228,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </>}
     </Dropdown>
   ) : showStubs() && <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}><GearIcon /></button>;
+  const session = useSession();
+  const toast = useToast();
+  const printOne = () => {
+    const id = rows.map(def.rowId).find((r) => selected.has(r));
+    if (!def.printPdf || !id) return;
+    // the tab opens inside the click (openPdf); the language is the session's, like the form's print
+    openPdf(session.transport, def.printPdf, id).catch(() => toast.warning(t('list.printFailed')));
+  };
   const selectionBar = selected.size > 0 && (
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
@@ -254,13 +264,19 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             {label(s.labelKey)}
           </button>
         ))}
+      {def.printPdf && selected.size === 1 && (
+        <button type="button" className="o-btn o-btn--secondary" onClick={printOne}>
+          <PrintIcon className="o-btn__icon" />
+          {t('print')}
+        </button>
+      )}
       {showStubs() && (
         <>
           {/* V-01-select: icon + label buttons, icons before the first menu group (our own drawings) */}
-          <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
+          {!def.printPdf && <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
             <PrintIcon className="o-btn__icon" />
             {t('print')}
-          </button>
+          </button>}
           <div className="o-actions-menu">
             <Dropdown
               button={
