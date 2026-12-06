@@ -1,7 +1,7 @@
 // Calculateur › Mosaid IA (phase 4a): the three helps, the proposal review line by line, the price list review (old price ->
 // printed price, the price typed by the person), the words of every refusal in French and Arabic, and the brand rule
 // (« Mosaid IA » stays in Latin letters in the Arabic text, never transliterated; never « Said »).
-import { calcAiAcceptPrices, calcAiDecide, calcAiDrafts, calcAiState, calcAiOldPrices, calcAiReject, calcCreate, calcGet, calcHome, calcSave, driveDocumentsGet, type CalcAiDraft } from '@erp/contract';
+import { tendersList, tenderLinesToCalc, calcAiAcceptPrices, calcAiDecide, calcAiDrafts, calcAiState, calcAiOldPrices, calcAiReject, calcCreate, calcGet, calcHome, calcSave, driveDocumentsGet, type CalcAiDraft } from '@erp/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -157,8 +157,78 @@ describe('a proposal, line by line', () => {
     expect(callOp.mock.calls.some((c) => c[0] === calcSave)).toBe(false);
   });
 
-  it('S4: a quantity the model gave for a tender line that printed none is marked « à vérifier »', () => {
-    const b = draft({ task: 'bordereau', tenderId: '44444444-4444-4444-8444-444444444444', from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: '1', label: 'Poste', unit: 'm3', qty: '5', qtyGuessed: true }, { group: null, priceNo: '2', label: 'Autre', unit: 'm3', qty: '7', qtyGuessed: false }] });
+  it('bordereau: the proposal is about the sections of the linked calculation; kept lines go through calc.save by section id, then it closes', async () => {
+    const S1 = '55555555-5555-4555-8555-555555555551';
+    const S2 = '55555555-5555-4555-8555-555555555552';
+    const EST = '66666666-6666-4666-8666-666666666666';
+    const b = draft({ task: 'bordereau', tenderId: '44444444-4444-4444-8444-444444444444', estimateId: EST, from: 0, groups: [{ title: 'Fondations' }], flags: [],
+      lines: [{ section: S1, group: 0, label: 'Béton', qty: '5', qtyGuessed: true, was: 'Lot · Béton de fondation' }, { section: S2, group: 0, label: null, qty: null, qtyGuessed: false, was: 'Lot · Semelles' }] });
+    reads.set(calcAiDrafts.name, [b]);
+    const sec = (id: string, title: string, position: number, qty: string) => ({ id, groupId: null, position, title, mode: 'per_unit', priceNo: '1', unit: 'm3', qty });
+    const est = { id: EST, revision: 4, groups: [], sections: [sec(S1, 'Lot · Béton de fondation', 1, '0.000'), sec(S2, 'Lot · Semelles', 2, '8.000')] };
+    reads.set(`${calcGet.name}:${JSON.stringify({ id: EST })}`, est);
+    callOp.mockImplementation(async (op: { name: string }) => (op === calcGet ? est : { revision: 5, ok: true }));
+    show();
+    expect(screen.getAllByText('à vérifier')).toHaveLength(1);
+    expect(screen.getByText('Lot · Béton de fondation')).toBeTruthy();
+    expect(screen.getByText('(titre inchangé)')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer les lignes cochées' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiDecide, { id: b.id, resultId: EST, accepted: 2 }));
+    expect(callOp.mock.calls.some((c) => c[0] === calcCreate)).toBe(false); // no new calculation: the linked one is used
+    const save = callOp.mock.calls.find((c) => c[0] === calcSave)![1] as { id: string; revision: number; patch: { groups: { upsert: unknown[] }; sections: { upsert: { id: string; title: string; qty: string | null; groupId: string | null }[]; remove: string[] } } };
+    expect([save.id, save.revision]).toEqual([EST, 4]);
+    expect(save.patch.sections.remove).toEqual([]);
+    expect(save.patch.sections.upsert.map((x) => [x.id, x.title, x.qty])).toEqual([[S1, 'Béton', '5'], [S2, 'Lot · Semelles', '8.000']]);
+    expect(save.patch.groups.upsert).toHaveLength(1);
+  });
+
+  it('bordereau: « Lire un bordereau » first makes (or finds) the calculation linked to the tender, then runs the help', async () => {
+    reads.set(tendersList.name, { rows: [{ id: '77777777-7777-4777-8777-777777777777', reference: 'AO 1', object: 'Ecole' }] });
+    post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'propose', draftId: '11111111-1111-4111-8111-111111111111', errorCode: null, replay: false } });
+    callOp.mockResolvedValue({ id: 'e1' });
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Lire un bordereau' }));
+    await userEvent.selectOptions(screen.getByRole('combobox'), '77777777-7777-4777-8777-777777777777');
+    await userEvent.click(screen.getByRole('button', { name: 'Lire le bordereau' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    expect(callOp).toHaveBeenCalledWith(tenderLinesToCalc, { tenderId: '77777777-7777-4777-8777-777777777777' });
+    expect(callOp.mock.invocationCallOrder[0]!).toBeLessThan(post.mock.invocationCallOrder[0]!);
+  });
+
+  it('B3: a person who may not make the base (forbidden_role from tender_lines.to_calc) still goes on to the run; not_found has its own sentence', async () => {
+    reads.set(tendersList.name, { rows: [{ id: '77777777-7777-4777-8777-777777777777', reference: 'AO 1', object: 'Ecole' }] });
+    const { ApiFailure } = await import('../../../api/errors');
+    callOp.mockRejectedValue(new ApiFailure(403, 'forbidden_role'));
+    post.mockResolvedValue({ status: 404, body: { code: 'not_found' } });
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Lire un bordereau' }));
+    await userEvent.selectOptions(screen.getByRole('combobox'), '77777777-7777-4777-8777-777777777777');
+    await userEvent.click(screen.getByRole('button', { name: 'Lire le bordereau' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Le gérant doit d'abord ouvrir le calcul/);
+    expect(post).toHaveBeenCalledTimes(1); // the run was reached
+  });
+
+  it('B5: a title the person changed since the proposal is never overwritten; one still equal to the one the proposal saw (was) takes the label', async () => {
+    const S1 = '55555555-5555-4555-8555-555555555551';
+    const S2 = '55555555-5555-4555-8555-555555555552';
+    const EST = '66666666-6666-4666-8666-666666666666';
+    const b = draft({ task: 'bordereau', tenderId: '44444444-4444-4444-8444-444444444444', estimateId: EST, from: 0, groups: [], flags: [],
+      lines: [{ section: S1, group: null, label: 'Nouveau 1', qty: null, qtyGuessed: false, was: 'Titre 1' }, { section: S2, group: null, label: 'Nouveau 2', qty: null, qtyGuessed: false, was: 'Titre 2' }] });
+    reads.set(calcAiDrafts.name, [b]);
+    const sec = (id: string, title: string, position: number) => ({ id, groupId: null, position, title, mode: 'per_unit', priceNo: null, unit: null, qty: '1.000' });
+    const est = { id: EST, revision: 9, groups: [], sections: [sec(S1, 'Titre 1', 1), sec(S2, 'Mon propre titre', 2)] };
+    reads.set(`${calcGet.name}:${JSON.stringify({ id: EST })}`, est);
+    callOp.mockImplementation(async (op: { name: string }) => (op === calcGet ? est : { revision: 10, ok: true }));
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer les lignes cochées' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiDecide, expect.anything()));
+    const save = callOp.mock.calls.find((c) => c[0] === calcSave)![1] as { patch: { sections: { upsert: { id: string; title: string }[] } } };
+    expect(save.patch.sections.upsert.map((x) => [x.id, x.title])).toEqual([[S1, 'Nouveau 1'], [S2, 'Mon propre titre']]);
+  });
+
+  it('S4: a guessed quantity is marked « à vérifier »', () => {
+    reads.set(calcGet.name, { id: 'x', revision: 1, groups: [], sections: [] });
+    const b = draft({ task: 'bordereau', tenderId: '44444444-4444-4444-8444-444444444444', estimateId: '66666666-6666-4666-8666-666666666666', from: 0, groups: [], flags: [], lines: [{ section: '55555555-5555-4555-8555-555555555551', group: null, label: 'Poste', qty: '5', qtyGuessed: true, was: 'Poste' }, { section: '55555555-5555-4555-8555-555555555552', group: null, label: 'Autre', qty: null, qtyGuessed: false, was: 'Autre' }] });
     reads.set(calcAiDrafts.name, [b]);
     show();
     expect(screen.getAllByText('à vérifier')).toHaveLength(1);

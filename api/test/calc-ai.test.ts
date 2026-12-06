@@ -104,6 +104,8 @@ function moneyKeys(x: unknown, out: string[] = []): string[] {
   return out;
 }
 
+const sectionMoney = async (est: string) => (await admin<{ d: string }>(`SELECT md5(string_agg(concat_ws('|', id, rate_bp, unit_cost_centimes, cost_centimes, unit_price_centimes, price_centimes), ',' ORDER BY id)) AS d FROM calc_sections WHERE estimate_id = $1`, [est]))[0]!.d;
+
 const bytes = (...s: number[]) => Buffer.from(s);
 const PNG = Buffer.concat([bytes(0x89), Buffer.from('PNG\r\n\x1a\n'), randomBytes(64)]);
 async function upload(token: string, data: Buffer): Promise<string> {
@@ -281,12 +283,28 @@ describe('suggest', () => {
   });
 });
 
+let linked = '';
 describe('bordereau', () => {
-  it('reads 200 lines at most; prices, costs and items of the tender lines never reach the model; the printed quantity wins', async () => {
+  it('no calculation linked to the tender yet -> not_found, nothing sent; the free base (no model) is made by tender_lines.to_calc, quantity-less lines included', async () => {
+    const n0 = seen.length;
+    const r = await run(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
+    expect([r.statusCode, (r.json() as { code?: string }).code]).toEqual([404, 'not_found']);
+    expect(seen).toHaveLength(n0);
+    // 1443: half of the 250 lines printed no quantity: the bordereau is no longer refused (their sections start at 0)
+    linked = (await c.data<{ id: string }>('tender_lines.to_calc', OWNER(), { tenderId: tender })).id;
+    expect((await c.data<{ id: string }>('tender_lines.to_calc', OWNER(), { tenderId: tender })).id).toBe(linked); // reused
+    const e = await c.get(OWNER(), linked);
+    expect(e.sections).toHaveLength(250);
+    expect(e.sections.filter((x) => Number(x.qty) === 0)).toHaveLength(125);
+    expect(seen).toHaveLength(n0); // no model call for the base
+    expect((await admin<{ n: number }>(`SELECT count(*)::int AS n FROM calc_tender_sections WHERE estimate_id = $1`, [linked]))[0]!.n).toBe(250);
+  });
+
+  it('proposes labels and groups on the linked calculation, never new lines; prices, costs and section ids never reach the model; the printed quantity wins', async () => {
     const before = await moneyDigest();
     answers.push(
       answer({
-        title: 'Gros oeuvre', groups: [{ title: 'Fondations' }, { title: 'Élévation' }],
+        groups: [{ title: 'Fondations' }, { title: 'Élévation' }],
         lines: [{ n: 1, group: 0, label: 'Béton de fondation', quantity: '999' }, { n: 2, group: 1, label: 'Poteaux', quantity: '5' }, { n: 3, group: 7, label: 'Dalle' }, { n: 9999, group: 0, label: 'Fantôme' }],
       }),
     );
@@ -295,29 +313,33 @@ describe('bordereau', () => {
     const sent = JSON.stringify(seen.at(-1));
     for (const forbidden of ['unit_price', 'unitPrice', 'estimated', 'ht_centimes', 'vat_rate', 'ttc']) expect(sent).not.toContain(forbidden);
     expect(sent).toContain('Poste 1 béton');
+    const sections = (await admin<{ id: string }>(`SELECT id::text FROM calc_sections WHERE estimate_id = $1`, [linked])).map((x) => x.id);
+    for (const sid of sections) expect(sent).not.toContain(sid); // the section ids stay on our side
+    expect(sent).not.toContain(linked);
     const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
     const p = d.payload;
     if (p.task !== 'bordereau') throw new Error('kind');
+    expect(p.estimateId).toBe(linked);
     expect(p.lines).toHaveLength(200);
+    expect(p.lines.every((l) => sections.includes(l.section))).toBe(true); // every line is an EXISTING section
+    expect(new Set(p.lines.map((l) => l.section)).size).toBe(200);
     expect(p.groups).toEqual([{ title: 'Fondations' }, { title: 'Élévation' }]);
-    // line 1 has a printed quantity (10): the model's 999 is ignored. Line 2 has none: the model's 5 fills it. Line 3: unknown group -> none.
-    expect(p.lines[0]).toMatchObject({ group: 0, priceNo: '1.1', label: 'Béton de fondation', unit: 'm3', qty: '10', qtyGuessed: false });
-    // the model's quantity on a line with none is kept but marked « à vérifier » (qtyGuessed)
-    expect(p.lines[1]).toMatchObject({ group: 1, qty: '5', qtyGuessed: true });
-    expect(p.lines[2]).toMatchObject({ group: null, label: 'Dalle', qty: '10' });
-    // a line the model skipped keeps its own designation; no money key anywhere in a line
-    expect(p.lines[3]).toMatchObject({ label: 'Poste 4 béton', qty: null });
-    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'priceNo', 'qty', 'qtyGuessed', 'unit']);
+    // line 1 has a printed quantity (10): the model's 999 is ignored (no quantity proposed). Line 2 has none: the model's 5 is kept, marked.
+    expect(p.lines[0]).toMatchObject({ group: 0, label: 'Béton de fondation', qty: null, qtyGuessed: false });
+    expect(p.lines[1]).toMatchObject({ group: 1, label: 'Poteaux', qty: '5', qtyGuessed: true });
+    expect(p.lines[2]).toMatchObject({ group: null, label: 'Dalle', qty: null, qtyGuessed: false });
+    // a section the model skipped keeps its title (label null) and group; no money key, no unit, no price number in a line
+    expect(p.lines[3]).toMatchObject({ label: null, group: null, qty: null });
+    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'qty', 'qtyGuessed', 'section', 'was']);
     expect(await moneyDigest()).toBe(before);
   });
 
   it('a long bordereau comes as several proposals: from = 200 gives the next 50; past the end -> invalid_input', async () => {
-    answers.push(answer({ title: 'Suite', groups: [], lines: [] }));
+    answers.push(answer({ groups: [], lines: [] }));
     const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 200 });
     const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
     if (d.payload.task !== 'bordereau') throw new Error('kind');
     expect(d.payload.lines).toHaveLength(50);
-    expect(d.payload.lines[0]!.label).toBe('Poste 201 béton');
     expect(d.payload.from).toBe(200);
     const r = await run(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 250 });
     expect([r.statusCode, (r.json() as { code?: string }).code]).toEqual([400, 'invalid_input']);
@@ -462,16 +484,18 @@ describe('quota and budget: the existing caps', () => {
 
 describe('D14: no price, cost, rate or margin on any AI path', () => {
   it('the only tables the begin / finish functions write are ai_drafts, calc_ai_runs and ai_usage; none carries money', () => {
-    const sql = readFileSync(fileURLToPath(new URL('../../db/migrations/1441_calc_ai_run.sql', import.meta.url)), 'utf8');
-    const targets = [...sql.matchAll(/(?:INSERT INTO|UPDATE|DELETE FROM)\s+public\.(\w+)/g)].map((m) => m[1]);
+    const read = (f: string) => readFileSync(fileURLToPath(new URL(`../../db/migrations/${f}`, import.meta.url)), 'utf8');
+    const sql1441 = read('1441_calc_ai_run.sql');
+    const sql1444 = read('1444_calc_ai_bordereau_on_calc.sql');
+    const targets = [...(sql1441 + sql1444).matchAll(/(?:INSERT INTO|UPDATE|DELETE FROM)\s+public\.(\w+)/g)].map((m) => m[1]);
     expect([...new Set(targets)].sort()).toEqual(['ai_drafts', 'ai_usage', 'calc_ai_runs']);
-    // the begin reads tender lines by explicit columns: never the money ones
-    const begin = sql.slice(sql.indexOf('FUNCTION app.calc_ai_begin'), sql.indexOf('FUNCTION app.calc_ai_finish'));
-    for (const col of ['unit_price_centimes', 'vat_rate_bp', 'ht_centimes', 'vat_centimes', 'ttc_centimes', 'estimated', 'amount_centimes', 'unit_cost_centimes', 'item_id', 'product_id', 'rate_bp', 'cost_centimes', 'price_centimes'])
+    // the LATEST begin (1444: the bordereau reads the linked calculation) names its columns: never the money ones
+    const begin = sql1444.slice(sql1444.indexOf('FUNCTION app.calc_ai_begin'));
+    for (const col of ['unit_price_centimes', 'vat_rate_bp', 'ht_centimes', 'vat_centimes', 'ttc_centimes', 'estimated', 'amount_centimes', 'unit_cost_centimes', 'item_id', 'product_id', 'rate_bp', 'cost_centimes', 'price_centimes', 'cost_basis', 'percent_bp'])
       expect([col, begin.includes(col)]).toEqual([col, false]);
     const tenderBranch = begin.slice(begin.indexOf("ELSIF p_task = 'bordereau'"), begin.indexOf('IF p_document IS NULL'));
     expect(tenderBranch).not.toMatch(/SELECT\s+\*/i);
-    expect(tenderBranch).not.toMatch(/l\.\*|row_to_json|to_jsonb\(l\)/i);
+    expect(tenderBranch).not.toMatch(/(cs|pl|ts|lo)\.\*|row_to_json|to_jsonb\(/i);
     // the routes and parsers never name a money column of the calculator either
     const ts = ['../src/ai/calc-ai.ts', '../src/ai/calc-routes.ts'].map((f) => readFileSync(fileURLToPath(new URL(f, import.meta.url)), 'utf8')).join('\n');
     for (const bad of ['calc_rates', 'calc_sections', 'calc_estimates', 'calc_price_list_rows', 'calc.costs_set', 'calc.price_set']) expect([bad, ts.includes(bad)]).toEqual([bad, false]);
@@ -485,7 +509,7 @@ describe('D14: no price, cost, rate or margin on any AI path', () => {
     await expect(bad(base)).resolves.toBeDefined();
     await expect(bad({ ...base, lines: [{ key: 'a', label: 'A', unit: null, qty: '1', unitCostCentimes: 5 }] })).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...base, price: 5 })).rejects.toThrow(/invalid_event/);
-    const b = { task: 'bordereau', tenderId: randomUUID(), from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: null, label: 'A', unit: null, qty: '1', qtyGuessed: false }] };
+    const b = { task: 'bordereau', tenderId: randomUUID(), estimateId: randomUUID(), from: 0, groups: [], flags: [], lines: [{ section: randomUUID(), group: null, label: 'A', qty: '1', qtyGuessed: false, was: 'T' }] };
     await expect(bad(b, 'bordereau')).resolves.toBeDefined();
     await expect(bad({ ...b, lines: [{ ...b.lines[0], marginBp: 5 }] }, 'bordereau')).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...b, lines: Array.from({ length: 201 }, () => b.lines[0]) }, 'bordereau')).rejects.toThrow(/invalid_input/);
@@ -551,23 +575,32 @@ describe('a person accepts line by line, through the ordinary writers', () => {
     expect((await c.op('calc_ai.decide', OWNER(), { id: d.id, resultId: id, accepted: 1 })).status).toBe(409);
   });
 
-  it('bordereau: the kept lines become one per-unit section each, grouped; money untouched; a refused line leaves the rest', async () => {
-    answers.push(answer({ title: 'Mon bordereau', groups: [{ title: 'Fondations' }], lines: [{ n: 1, group: 0, label: 'Béton' }, { n: 3, group: 0, label: 'Semelles' }] }));
+  it('bordereau: the kept lines relabel the sections of the calculation linked to the tender (still linked, no new section), a blank quantity takes the guess; money untouched', async () => {
+    answers.push(answer({ groups: [{ title: 'Fondations' }], lines: [{ n: 1, group: 0, label: 'Béton' }, { n: 2, group: 0, label: 'Semelles', quantity: '7' }, { n: 3, group: 0, label: 'Dalle' }] }));
     const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
     const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
     if (d.payload.task !== 'bordereau') throw new Error('kind');
-    const id = await c.create(OWNER(), { templateKey: 'libre', title: d.payload.title ?? undefined, customerId: null, lang: 'fr' });
-    const e0 = await c.get(OWNER(), id);
-    expect(e0.revision).toBe(1); // same from « libre »
+    const moneyBefore = await sectionMoney(d.payload.estimateId);
+    const e0 = await c.get(OWNER(), d.payload.estimateId);
+    const base = { groups: e0.groups, sections: e0.sections.map((s) => ({ id: s.id, groupId: s.groupId, position: s.position, title: s.title, mode: s.mode, priceNo: s.priceNo, unit: s.unit, qty: s.qty })) };
     const kept = d.payload.lines.slice(0, 3);
-    const patch = bordereauPatch(d.payload.groups, kept, e0.sections.map((s) => s.id), () => randomUUID());
+    const patch = bordereauPatch(base, d.payload.groups, kept, () => randomUUID());
     expect(moneyKeys(patch)).toEqual([]);
     expect(patch.sections!.upsert).toHaveLength(3);
     await c.save(OWNER(), e0, patch);
-    const e1 = await c.get(OWNER(), id);
-    expect(e1.sections.map((s) => [s.title, s.mode, s.unit])).toEqual([['Béton', 'per_unit', 'm3'], ['Poste 2 béton', 'per_unit', 'm3'], ['Semelles', 'per_unit', 'm3']]);
+    const e1 = await c.get(OWNER(), d.payload.estimateId);
+    expect(e1.sections).toHaveLength(250); // no new section
+    const by = (id: string) => e1.sections.find((x) => x.id === id)!;
+    expect([by(kept[0]!.section).title, by(kept[1]!.section).title, by(kept[2]!.section).title]).toEqual(['Béton', 'Semelles', 'Dalle']);
+    expect(Number(by(kept[0]!.section).qty)).toBe(10); // printed, untouched
+    expect(Number(by(kept[1]!.section).qty)).toBe(7); // blank (the tender line printed none): the guess, « à vérifier »
     expect(e1.groups.map((g) => g.title)).toEqual(['Fondations']);
-    expect(await c.data('calc_ai.decide', OWNER(), { id: d.id, resultId: id, accepted: 3 })).toEqual({ ok: true });
+    // still linked to the tender and to its lines
+    expect((await admin<{ n: number }>(`SELECT count(*)::int AS n FROM calc_tender_sections WHERE estimate_id = $1`, [d.payload.estimateId]))[0]!.n).toBe(250);
+    expect((await admin<{ e: string }>(`SELECT estimate_id::text AS e FROM calc_tender_links WHERE tender_id = $1`, [tender]))[0]!.e).toBe(d.payload.estimateId);
+    // nothing was priced: every section money column is what it was before the save (the guessed quantity of a section without lines prices nothing)
+    expect(await sectionMoney(d.payload.estimateId)).toBe(moneyBefore);
+    expect(await c.data('calc_ai.decide', OWNER(), { id: d.id, resultId: d.payload.estimateId, accepted: 3 })).toEqual({ ok: true });
   });
 
   it('reject closes a proposal with a reason; again changes nothing', async () => {
@@ -649,8 +682,17 @@ describe('Fable review fixes (M1-M7, S1, C)', () => {
     expect(rows.some((r) => r.action === 'update')).toBe(true);
   });
 
+  it('B2: a bordereau proposal in the OLD shape (#410, no estimateId) is not listed and does not break the list', async () => {
+    const old = { task: 'bordereau', tenderId: tender, from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: null, label: 'Ancien', unit: null, qty: '1', qtyGuessed: false }] };
+    const id = (await admin<{ id: string }>(`INSERT INTO ai_drafts (company_id, kind, payload, created_by) VALUES ($1, 'calc_lines', $2::jsonb, $3) RETURNING id::text AS id`, [A.companyId, JSON.stringify(old), A.userIds.owner]))[0]!.id;
+    const list = await drafts(OWNER(), null);
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.some((x) => x.id === id)).toBe(false);
+    await admin(`DELETE FROM ai_drafts WHERE id = $1`, [id]);
+  });
+
   it('M3: a bordereau proposal needs tenders.view + Marchés + pack to be read, decided or rejected (a métreur with calc.use only gets 404)', async () => {
-    answers.push(answer({ title: 'Bordereau', groups: [], lines: [] }));
+    answers.push(answer({ groups: [], lines: [] }));
     const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
     const P = key(A, 'production');
     expect((await c.data<CalcAiDraft[]>('calc_ai.drafts', P, { status: null })).some((x) => x.payload.task === 'bordereau')).toBe(false);
@@ -671,6 +713,29 @@ describe('Fable review fixes (M1-M7, S1, C)', () => {
     expect(ok.created).toBe(2);
     const stored = await admin<{ ref: string; c: string }>(`SELECT ref, unit_cost_centimes::text AS c FROM calc_price_list_rows WHERE list_id = $1 ORDER BY ref`, [ok.listId]);
     expect(stored).toEqual([{ ref: 'A1', c: '10000' }, { ref: 'A3', c: '6850' }]);
+  });
+
+  it('a section title typed by the person never reaches the model (only the tender designation does); it comes back as `was` on our side', async () => {
+    const MARK = 'MARQUEUR-TITRE-PERSONNEL-93817';
+    let e = await c.get(OWNER(), linked);
+    const s3 = e.sections[2]!;
+    const rename = async (title: string) => {
+      e = await c.get(OWNER(), linked);
+      await c.save(OWNER(), e, { sections: { upsert: [{ id: s3.id, groupId: s3.groupId, position: s3.position, title, mode: 'per_unit', priceNo: s3.priceNo, unit: s3.unit, qty: s3.qty }], remove: [] } });
+    };
+    await rename(MARK);
+    try {
+      answers.push(answer({ groups: [], lines: [] }));
+      const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
+      const sent = JSON.stringify(seen.at(-1));
+      expect(sent).not.toContain(MARK);
+      const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
+      if (d.payload.task !== 'bordereau') throw new Error('kind');
+      expect(d.payload.lines.find((l) => l.section === s3.id)!.was).toBe(MARK);
+      await c.data('calc_ai.reject', OWNER(), { id: out.draftId, reason: null });
+    } finally {
+      await rename(s3.title);
+    }
   });
 
   it('S1: calc_ai.state says which helps are on for this person (a company with every switch off: none)', async () => {

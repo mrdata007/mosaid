@@ -13,6 +13,8 @@ import type { LabelKey } from '../../apps/registry';
 import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell, cellText } from './widgets';
+import { keepsPhoneLabel, phoneLine } from './phone-label';
+import './phone-cards.css';
 
 export interface ListGroupData {
   key: string | null;
@@ -250,8 +252,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
-        {columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+        {columns.map((c, ci) => (
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button

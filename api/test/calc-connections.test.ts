@@ -205,6 +205,34 @@ it('imports tender structure, writes unit cost only, and prices the bordereau in
   expect(await call('tender_lines.price_from_calc',{lineId:priceLine.id,marginBp:2000})).toEqual({unitPriceCentimes:313});
 });
 
+it('B1/B4: a bordereau line with no printed quantity refuses the cost writeback (invalid_quantity, naming the line), before and after a quantity is typed on its section; no line gets a cost',async()=>{
+  const fields={reference:'MP-35',buyer_name:'Commune',object:'Pose mixte',nature:'fournitures'};
+  const tenderId=String((await sql('SELECT app.tender_create_once($1,$2::jsonb) AS id',[randomUUID(),JSON.stringify(fields)]))[0]!.id);
+  const withQty=await call<{id:string}>('tender_lines.save',{tenderId,fields:{kind:'prix',priceNo:'Q1',designation:'Avec quantité',unit:'m',quantity:10,unitPriceCentimes:1000,vatRateBp:2000}});
+  const noQty=await call<{id:string}>('tender_lines.save',{tenderId,fields:{kind:'prix',priceNo:'Q2',designation:'Sans quantité',unit:'m',unitPriceCentimes:1000,vatRateBp:2000}});
+  const {id}=await call<{id:string}>('tender_lines.to_calc',{tenderId});
+  let e=await client.get(owner,id);
+  expect(e.sections).toHaveLength(2);
+  // both sections are costed (a line each)
+  await client.save(owner,e,{lines:{upsert:e.sections.map((s,i)=>labourLine(s.id,'Pose',i+1)),remove:[]}});
+  e=await client.get(owner,id);
+  await client.costs(owner,e,e.lines.map(l=>({lineId:l.id,unitCostCentimes:125})));
+  e=await client.get(owner,id);
+  const written=()=>db.asAdmin(q=>q<{estimated_unit_cost_centimes:number|null}>('SELECT id::text,estimated_unit_cost_centimes FROM tender_price_lines WHERE id=ANY($1::uuid[])',[[withQty.id,noQty.id]]));
+  const refuse=async()=>{
+    const r=await client.op('tender_lines.cost_from_calc',owner,{tenderId,id,revision:e.revision});
+    expect([r.status,r.body.code]).toEqual([400,'invalid_quantity']);
+    expect((await written()).every(x=>x.estimated_unit_cost_centimes===null)).toBe(true); // nothing half-written
+  };
+  await refuse();
+  // the owner types 7 on the blank section (or a model guessed it): still refused, the tender line itself still has no quantity
+  const blank=e.sections.find(s=>Number(s.qty)===0)!;
+  await client.save(owner,e,{sections:{upsert:[{id:blank.id,groupId:blank.groupId,position:blank.position,title:blank.title,mode:'per_unit',priceNo:blank.priceNo,unit:blank.unit,qty:'7'}],remove:[]}});
+  e=await client.get(owner,id);
+  expect(Number(e.sections.find(s=>s.id===blank.id)!.qty)).toBe(7);
+  await refuse();
+});
+
 const labourLine=(sectionId:string,label:string,position=1)=>({id:randomUUID(),sectionId,position,kind:'labour' as const,costCategory:'labour' as const,label,unit:'h',qtyTyped:'2',itemId:null,rateId:null,libraryRowId:null,inputs:{},qtyFormula:null,wasteBp:0,step:null,publishes:null,publishesBasis:'net' as const,percentBase:null});
 
 it('refuses the tender cost writeback while a section outside the bordereau carries cost, never dropping it',async()=>{
