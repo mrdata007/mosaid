@@ -5,6 +5,7 @@
 import { expect, test, type Page } from './settled';
 import { CANCELLED_DOCS, DOCS, FOLDERS, ROLES, TAGS } from '../src/apps/documents/fixtures';
 import { mockApi } from './mock-api';
+import { pickView } from './view-switch';
 
 const OWNER = ['drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view', 'sales.view'];
 const VENTES = ['sales.view', 'partners.view', 'drive.view', 'drive.upload'];
@@ -31,7 +32,7 @@ test.describe('DO-01 / DO-02 Documents', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('documents-kanban.png');
     expect(seen.filter((r) => r.method === 'GET' && r.path.startsWith('/v1/files'))).toHaveLength(0);
-    await page.getByRole('button', { name: 'Liste', exact: true }).click();
+    await pickView(page, 'Liste');
     await expect(page.getByRole('row', { name: /Budget 2027\.xlsx/ })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('documents-list.png');

@@ -4,6 +4,7 @@
 import { expect, test } from './settled';
 import { demoCustomers } from '../src/apps/ventes/clients.fixtures';
 import { mockApi } from './mock-api';
+import { pickView } from './view-switch';
 
 const all = demoCustomers();
 const active = all.filter((c) => c.active);
@@ -24,7 +25,7 @@ test('Clients: open from the menu, filter Sociétés, list view, open a customer
   const companies = active.filter((c) => c.isCompany).length;
   await expect(page.getByText(`1-${companies} / ${companies}`)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Liste' }).click();
+  await pickView(page, 'Liste');
   await expect(page.locator('tr.o-list__row')).toHaveCount(companies);
   await page.getByRole('cell', { name: 'Atelier Atlas', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/clients\/0{8}-/);

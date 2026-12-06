@@ -8,6 +8,7 @@ import { chatterServer } from '../src/apps/chatter-fixtures';
 import { demoFixtures } from '../src/apps/fixtures';
 import { demoProducts, productsServer } from '../src/apps/ventes/produits.fixtures';
 import { formServer, mockApi, withoutItems } from './mock-api';
+import { pickView } from './view-switch';
 
 const all = demoProducts();
 const active = all.filter((p) => p.active);
@@ -40,7 +41,7 @@ test('Produits: open from the menu, Archivé filter, list view, search a referen
   await expect(page.getByText(`1-${archived} / ${archived}`)).toBeVisible();
   await page.getByRole('menuitemcheckbox', { name: 'Archivé' }).click();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Liste' }).click();
+  await pickView(page, 'Liste');
   await expect(page.locator('tr.o-list__row')).toHaveCount(active.length);
   await expect(page.getByRole('columnheader', { name: 'Coût' })).toBeVisible();
   // search by internal reference

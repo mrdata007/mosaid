@@ -2,6 +2,7 @@
 // keeps the search, and has its gate 3 baselines (desktop and phone; RTL for the generic components).
 import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
+import { pickView } from './view-switch';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-10-20T10:00:00Z'));
@@ -16,7 +17,7 @@ async function settle(page: Page) {
 
 test('kanban: switched from the list with the search kept; a card opens its quote', async ({ page }) => {
   await page.goto('/a/ventes/devis?f=mine,draft');
-  await page.getByRole('button', { name: 'Kanban' }).click();
+  await pickView(page, 'Kanban');
   await expect(page.locator('.o-kanban__card')).toHaveCount(19);
   await expect(page.getByText('Mes devis')).toBeVisible();
   await page.locator('.o-kanban__card').first().click();
@@ -95,7 +96,7 @@ test('search + filter kept across six views: list -> kanban -> calendar -> pivot
     expect(sent(op).length, op).toBeGreaterThan(0);
     for (const r of sent(op)) expect(r.body, op).toMatchObject({ filters: ['mine', 'accepted'], search });
   }
-  await page.getByRole('button', { name: 'Liste', exact: true }).click();
+  await pickView(page, 'Liste');
   view = 'list';
   await settle(page);
   await facetsKept();
