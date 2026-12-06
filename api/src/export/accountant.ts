@@ -225,8 +225,8 @@ export async function accountantSheets(
       pick(lang, [fr, ar]),
       [
         c('name', 'Nom', 'الاسم'),
-        c('ice', 'ICE', 'المعرف الموحد للمقاولة', 'code'),
-        c('taxId', 'IF', 'المعرف الضريبي', 'code'),
+        c('ice', 'ICE', 'التعريف الموحد للمقاولة (ICE)', 'code'),
+        c('taxId', 'IF', 'التعريف الضريبي (IF)', 'code'),
       ],
       partners(),
     );

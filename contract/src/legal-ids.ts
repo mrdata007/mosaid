@@ -156,10 +156,10 @@ export function legalIdSchema(kind: LegalIdKind) {
 
 /** Column headers recognised for each id (and the RC's court city). Compared folded (foldHeader). */
 export const LEGAL_ID_HEADER_SYNONYMS: Readonly<Record<LegalIdKind | 'tradeRegisterCity', readonly string[]>> = {
-  ice: ['ICE', 'N° ICE', 'Num ICE', 'Numéro ICE', 'Identifiant commun de l’entreprise', "Identifiant commun de l'entreprise", 'المعرف الموحد للمقاولة', 'التعريف الموحد للمقاولة'],
-  taxId: ['IF', 'N° IF', 'Num IF', 'Numéro IF', 'Identifiant fiscal', 'Id fiscal', 'التعريف الضريبي', 'رقم التعريف الضريبي', 'المعرف الضريبي'],
-  tradeRegister: ['RC', 'N° RC', 'Num RC', 'Numéro RC', 'Registre de commerce', 'Registre du commerce', 'N° registre de commerce', 'السجل التجاري', 'رقم السجل التجاري'],
-  professionalTax: ['Patente', 'N° Patente', 'Num Patente', 'TP', 'N° TP', 'Taxe professionnelle', 'N° taxe professionnelle', 'الضريبة المهنية', 'رقم الضريبة المهنية', 'الباتانتا'],
+  ice: ['ICE', 'N° ICE', 'Num ICE', 'Numéro ICE', 'Identifiant commun de l’entreprise', "Identifiant commun de l'entreprise", 'التعريف الموحد للمقاولة (ICE)', 'التعريف الموحد للمقاولة', 'المعرف الموحد للمقاولة', 'المعرف الموحد للمقاولة (ICE)', 'التعريف الجبائي الموحد'],
+  taxId: ['IF', 'N° IF', 'Num IF', 'Numéro IF', 'Identifiant fiscal', 'Id fiscal', 'التعريف الضريبي (IF)', 'التعريف الضريبي', 'رقم التعريف الضريبي', 'المعرف الضريبي', 'المعرف الجبائي', 'التعريف الجبائي', 'رقم التعريف الجبائي'],
+  tradeRegister: ['RC', 'N° RC', 'Num RC', 'Numéro RC', 'Registre de commerce', 'Registre du commerce', 'N° registre de commerce', 'السجل التجاري (RC)', 'السجل التجاري', 'رقم السجل التجاري'],
+  professionalTax: ['Patente', 'N° Patente', 'Num Patente', 'TP', 'N° TP', 'Taxe professionnelle', 'N° taxe professionnelle', 'الرسم المهني (TP)', 'الرسم المهني', 'رقم الرسم المهني', 'الضريبة المهنية', 'رقم الضريبة المهنية', 'الباتانتا'],
   tradeRegisterCity: ['Ville RC', 'Ville du RC', 'Tribunal', 'Tribunal RC', 'Tribunal de commerce', 'Lieu RC', 'محكمة السجل التجاري'],
 };
 

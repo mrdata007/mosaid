@@ -17,7 +17,7 @@ export const PDF_WORDS = {
   ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
 } as const;
 /** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
-const LEGAL_AR = { capital: 'رأس المال', ice: 'المعرف الموحد للمقاولة (ICE)', if: 'المعرف الجبائي (IF)', rc: 'السجل التجاري (RC)', patente: 'الضريبة المهنية', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
+const LEGAL_AR = { capital: 'رأس المال', ice: 'التعريف الموحد للمقاولة (ICE)', if: 'التعريف الضريبي (IF)', rc: 'السجل التجاري (RC)', patente: 'الرسم المهني (TP)', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
 /** Left-to-right isolate around a value (arabic.ts draws nothing for the marks): "100 000 DH" keeps its order in an Arabic line. */
 const LRI = '\u2066';
 const PDI = '\u2069';

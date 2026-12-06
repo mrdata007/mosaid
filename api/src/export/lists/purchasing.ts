@@ -6,7 +6,7 @@ export const purchasing: Record<string, Column[]> = {
   'suppliers.list': [
     column('name', 'Nom', 'الاسم'),
     column('phone', 'Téléphone', 'الهاتف', 'code'),
-    column('ice', 'ICE', 'المعرف الموحد للمقاولة', 'code'),
+    column('ice', 'ICE', 'التعريف الموحد للمقاولة (ICE)', 'code'),
     column('city', 'Ville', 'المدينة'),
     column('legalName', 'Raison sociale', 'الاسم القانوني'),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),

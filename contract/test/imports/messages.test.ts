@@ -89,7 +89,8 @@ it('translates every field of every target into Arabic', () => {
     for (const { labelFr, labelAr } of target.fields) {
       expect(labelAr).toMatch(/\p{Script=Arabic}/u);
       const message = importMessage('required_missing', { field: labelFr }, 'ar');
-      expect(message).not.toContain(labelFr);
+      // Ali's official wording carries the acronym in brackets, e.g. التعريف الضريبي (IF): that one is allowed.
+      if (!labelAr.includes(`(${labelFr})`)) expect(message).not.toContain(labelFr);
       expect(message).toMatch(/^.+ مطلوب\.$/u);
     }
   }

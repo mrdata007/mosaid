@@ -174,7 +174,7 @@ describe('Arabic legal lines and continuation pages (#457, #458)', () => {
   };
   it('Arabic quote: capital, ICE, IF, RC, professional tax and CNSS use Arabic labels, values unchanged, no French label', async () => {
     const text = pdfTextLayer(await renderPdf(salesPdfDoc('quote', header, full, NOW, 'ar').doc));
-    for (const w of ['رأس المال', 'المعرف الموحد للمقاولة', 'المعرف الجبائي', 'السجل التجاري', 'الضريبة المهنية', 'الوطني للضمان الاجتماعي']) expect([w, hasWords(text, w)]).toEqual([w, true]);
+    for (const w of ['رأس المال', 'التعريف الموحد للمقاولة (ICE)', 'التعريف الضريبي (IF)', 'السجل التجاري (RC)', 'الرسم المهني (TP)', 'الوطني للضمان الاجتماعي']) expect([w, hasWords(text, w)]).toEqual([w, true]);
     for (const w of ['001234567000089', '100 000 DH', '12345678', '98765 Casablanca', '31000123', '5566778', '009876543000012']) expect([w, hasWords(text, w)]).toEqual([w, true]);
     for (const w of ['capital', 'Patente', 'CNSS :', 'ICE :', 'IF :', 'RC :']) expect([w, text.includes(w)]).toEqual([w, false]);
     expect(text).not.toMatch(/[٠-٩۰-۹]/);

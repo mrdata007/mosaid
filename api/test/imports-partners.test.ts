@@ -146,7 +146,7 @@ describe('headers and templates', () => {
         }
       }
       // a few Arabic ones by hand
-      expect(suggestMapping(meta, ['الاسم', 'السجل التجاري', 'التعريف الضريبي', 'الضريبة المهنية', 'المدينة']).suggested).toEqual({
+      expect(suggestMapping(meta, ['الاسم', 'السجل التجاري (RC)', 'التعريف الضريبي (IF)', 'الرسم المهني (TP)', 'المدينة']).suggested).toEqual({
         name: 0,
         tradeRegister: 1,
         taxId: 2,
