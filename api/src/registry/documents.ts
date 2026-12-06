@@ -11,7 +11,7 @@ const Legal = z.record(z.string(), z.unknown()).nullable();
 export const documentsLegal = defineOp({
   name: 'documents.legal',
   input: z.strictObject({ customerId: z.uuid(), invoiceId: z.uuid().nullable() }),
-  output: z.strictObject({ companyName: z.string(), seller: Legal, buyer: Legal, sellerSnapshot: Legal, buyerSnapshot: Legal }),
+  output: z.strictObject({ companyName: z.string(), seller: Legal, buyer: Legal, sellerSnapshot: Legal, buyerSnapshot: Legal, buyerLanguage: z.enum(['fr', 'ar']).nullable() }),
 });
 
 /**
@@ -139,6 +139,7 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
                                             'patente', x.professional_tax,
                                             'address', x.address, 'city', x.city, 'phone', x.phone)
                     FROM public.customers x WHERE x.company_id = app.current_company_id() AND x.id = $1) AS buyer,
+                 (SELECT x.preferred_language FROM public.customers x WHERE x.company_id = app.current_company_id() AND x.id = $1) AS buyer_language,
                  (SELECT i.seller_legal FROM public.invoices i WHERE i.company_id = app.current_company_id() AND i.id = $2) AS seller_snapshot,
                  (SELECT i.buyer_legal FROM public.invoices i WHERE i.company_id = app.current_company_id() AND i.id = $2) AS buyer_snapshot
             FROM g`,
@@ -152,6 +153,7 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
         buyer: (r.buyer ?? null) as never,
         sellerSnapshot: (r.seller_snapshot ?? null) as never,
         buyerSnapshot: (r.buyer_snapshot ?? null) as never,
+        buyerLanguage: (r.buyer_language === 'ar' ? 'ar' : r.buyer_language === 'fr' ? 'fr' : null) as 'fr' | 'ar' | null,
       };
     },
   }),

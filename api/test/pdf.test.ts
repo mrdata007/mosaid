@@ -13,6 +13,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { money, qtyFr } from '../src/pdf/render.js';
 import { postedInvoiceFileId } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
+import { pdfTextLayer } from './pdf-text.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
@@ -38,8 +39,8 @@ async function op<T>(name: string, token: string, payload: object = {}): Promise
   if (res.statusCode !== 200) throw new Error(`${name} ${res.statusCode} ${res.body}`);
   return (res.json() as { data: T }).data;
 }
-const pdf = (token: string | null, kind: string, id: string) =>
-  app.inject({ method: 'POST', url: `/v1/documents/${kind}/${id}/pdf`, headers: token ? bearer(token) : {} });
+const pdf = (token: string | null, kind: string, id: string, body?: object) =>
+  app.inject({ method: 'POST', url: `/v1/documents/${kind}/${id}/pdf`, headers: token ? bearer(token) : {}, ...(body ? { payload: body } : {}) });
 const download = (token: string, id: string) => app.inject({ method: 'GET', url: `/v1/files/${id}`, headers: bearer(token) });
 
 const WIN = new Map([[0x97, '—'], [0x96, '–'], [0x92, '’'], [0x80, '€']]);
@@ -330,5 +331,74 @@ describe('PDFs: a read-only accountant prints but does not upload (#143)', () =>
     });
     expect(up.statusCode).toBe(403);
     expect((up.json() as { code: string }).code).toBe('forbidden_role');
+  });
+});
+
+// #444: which language the regular quote prints in. Customer Arabic wins; else the session's `lang`; else French.
+describe('quote PDF language (#444)', () => {
+  const layer = async (token: string, id: string, body?: object) => {
+    const r = await pdf(token, 'quote', id, body);
+    expect(r.statusCode).toBe(200);
+    return pdfTextLayer((await download(token, (r.json() as { fileId: string }).fileId)).rawPayload);
+  };
+  const setLanguage = (token: string, language: 'fr' | 'ar') => op('customers.set_mail', token, { customerId: A.p.customer, email: null, language, optedOut: false });
+  // A multi-word Arabic label is drawn word by word: it is on the page when each of its words is.
+  const hasLabel = (text: string, label: string) => label.split(/\s+/).every((w) => text.includes(w));
+  const AR_WORDS = ['عرض أثمان', 'البيان', 'الكمية', 'ثمن الوحدة', 'المبلغ دون ضريبة (HT)', 'المجموع شامل الضريبة (TTC)'];
+  const FR_WORDS = ['Devis', 'Désignation', 'Qté', 'Prix unitaire', 'Montant HT', 'Total TTC'];
+
+  it('no body, French customer: French and left to right, as before', async () => {
+    const owner = tok(A, 'owner');
+    const { id } = await op<{ id: string }>('quotes.create', owner, { customerId: A.p.customer, lines: [line(2, 12345)] });
+    const text = await layer(owner, id);
+    for (const w of FR_WORDS) expect(text).toContain(w);
+    expect(text).toContain('296,28 DH');
+    expect(text).toContain('246,90 DH');
+    expect(text).toContain('49,38 DH');
+    expect(text).not.toContain('عرض أثمان');
+  });
+
+  it('Arabic session, French customer: Arabic labels, Western digits, money in the existing format', async () => {
+    const owner = tok(A, 'owner');
+    const { id } = await op<{ id: string }>('quotes.create', owner, { customerId: A.p.customer, lines: [line(2, 12345)] });
+    const text = await layer(owner, id, { lang: 'ar' });
+    for (const w of AR_WORDS) expect([w, hasLabel(text, w)]).toEqual([w, true]);
+    for (const w of ['Désignation', 'Total HT', 'Total TTC', 'Prix unitaire']) expect(text).not.toContain(w);
+    expect(text).toContain('246,90 DH');
+    expect(text).toContain('49,38 DH');
+    expect(text).toContain('296,28 DH');
+    expect(text).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+  });
+
+  it('French session, Arabic customer: the customer wins, Arabic', async () => {
+    const owner = tok(A, 'owner');
+    await setLanguage(owner, 'ar');
+    try {
+      const { id } = await op<{ id: string }>('quotes.create', owner, { customerId: A.p.customer, lines: [line(2, 12345)] });
+      for (const body of [undefined, { lang: 'fr' as const }]) {
+        const text = await layer(owner, id, body);
+        for (const w of AR_WORDS) expect([w, hasLabel(text, w)]).toEqual([w, true]);
+        expect(text).not.toContain('Désignation');
+      }
+    } finally {
+      await setLanguage(owner, 'fr');
+    }
+  });
+
+  it('French session and French customer with lang fr: French; a bad lang is refused', async () => {
+    const owner = tok(A, 'owner');
+    const { id } = await op<{ id: string }>('quotes.create', owner, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    expect(await layer(owner, id, { lang: 'fr' })).toContain('Désignation');
+    expect((await pdf(owner, 'quote', id, { lang: 'en' })).statusCode).toBe(400);
+    expect((await pdf(owner, 'quote', id, { other: 1 })).statusCode).toBe(400);
+  });
+
+  it('only the quote follows the language: an order stays French in an Arabic session', async () => {
+    const owner = tok(A, 'owner');
+    const { id: q } = await op<{ id: string }>('quotes.create', owner, { customerId: A.p.customer, lines: [line(1, 1000)] });
+    const { orderId } = await op<{ orderId: string }>('quotes.confirm', owner, { quoteId: q });
+    const r = await pdf(owner, 'order', orderId, { lang: 'ar' });
+    expect(r.statusCode).toBe(200);
+    expect(pdfTextLayer((await download(owner, (r.json() as { fileId: string }).fileId)).rawPayload)).toContain('Désignation');
   });
 });
