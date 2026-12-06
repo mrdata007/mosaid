@@ -63,6 +63,11 @@ export interface ActionDef {
    * adds planLockedToken(tier) to the granted set; without it, e.g. in a test, the screen shows).
    */
   plan?: 'pro' | 'marches';
+  /**
+   * Hidden from a site-scoped person (site codes, no sites.view_all: the server's app.stock_site_scoped, 0171), who never
+   * sees money there whatever the role ticks (e.g. Calculateur money pages, 1446). The server refuses them anyway.
+   */
+  notSiteScoped?: true;
   /** Views this action offers, first = default. Empty = not built yet (empty state). */
   views: ViewType[];
   /** The reference's view buttons in its order (default: list, kanban, calendar, pivot, graph, activity). */
@@ -294,12 +299,18 @@ export function grantsApp(granted: ReadonlySet<string>, a: Pick<AppDef, 'needs' 
   return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
 }
 
+/** A site person (same codes as the server's app.stock_site_scoped, 0171; an owner holds sites.view_all). */
+export function siteScoped(granted: ReadonlySet<string>): boolean {
+  return !granted.has('sites.view_all') && (granted.has('sites.view') || granted.has('site_requests.draft') || granted.has('attendance.draft'));
+}
+
 /** Put in the granted set by the shell when the company's plan does not include `tier` (never a permission code). */
 export const planLockedToken = (tier: 'pro' | 'marches'): string => `plan-locked:${tier}`;
 
 /** The action's `needs` and, when it has one, at least one of `anyOf`; not when its plan is locked. */
-export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'plan'>): boolean {
+export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'plan' | 'notSiteScoped'>): boolean {
   if (a.plan && granted.has(planLockedToken(a.plan))) return false;
+  if (a.notSiteScoped && siteScoped(granted)) return false;
   return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
 }
 

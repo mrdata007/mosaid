@@ -4,7 +4,7 @@ import type { CalcPriceBaseRow, z } from '@erp/contract';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { BaseHint } from '../editor';
 
 type Row = z.infer<typeof CalcPriceBaseRow>;
@@ -27,7 +27,10 @@ const row = (o: Partial<Row> = {}): Row => ({
   ...o,
 });
 
-afterEach(() => cleanup());
+afterEach(async () => {
+  cleanup();
+  await setLanguage('fr', document, '');
+});
 
 describe('BaseHint', () => {
   it('seed row: base name, Référence, unit, date, no source, no button', () => {
@@ -35,7 +38,9 @@ describe('BaseHint', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('Base de prix Mosaid');
     expect(text).toContain('Référence');
-    expect(text).toContain('2026-10-31');
+    // the date in local format (dd/mm/yyyy), never the raw ISO (shots review 2026-12-05)
+    expect(text).toContain('31/10/2026');
+    expect(text).not.toContain('2026-10-31');
     expect(text).toContain('unité');
     expect(text).not.toMatch(/citurbarea|CC BY/i);
     expect(screen.queryByRole('button')).toBeNull();
@@ -58,5 +63,15 @@ describe('BaseHint', () => {
     expect(screen.getByText('Estimation')).toBeTruthy();
     await userEvent.click(screen.getByRole('button'));
     expect(onUse).toHaveBeenCalledOnce();
+  });
+
+  it('Arabic: the Arabic label of the row and the unit in Arabic (no French on an Arabic screen)', async () => {
+    await setLanguage('ar', document, '');
+    const { container } = render(<BaseHint row={row({ label: 'Ciment CPJ 45', labelAr: 'إسمنت CPJ 45', unit: 'sac' })} />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('إسمنت CPJ 45');
+    expect(text).not.toContain('Ciment');
+    expect(text).toContain('كيس');
+    expect(text).toContain('31/10/2026');
   });
 });

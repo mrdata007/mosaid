@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluateFormula, formatDec, FormulaError, parseDec, type CalcEstimate } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
-import { bpOf, centimesOf, chunkPatch, keyUnitValue, marginFigures, previewQuantities, qtyShow, qtyText, signedBpOf, signedPctText } from '../logic';
+import { bpOf, centimesOf, chunkPatch, dayText, keyUnitValue, marginFigures, marginTone, previewQuantities, qtyShow, qtyText, signedBpOf, signedPctText, sliderMax, unitText } from '../logic';
 
 const V = JSON.parse(readFileSync(join(process.cwd(), '..', 'contract', 'test', 'calc-formula-vectors.json'), 'utf8')) as {
   env: Record<string, string>;
@@ -104,5 +104,45 @@ describe('saves and figures', () => {
         inputs: { longueur: '6', nombre: '4' }, refValues: { kg_m: '22.4' }, wasteBp: 500, step: null, publishes: null, publishesBasis: 'net', libraryRowId: 'r' }],
     } as unknown as CalcEstimate;
     expect(previewQuantities(e, {}).get('l')).toMatchObject({ qtyNet: '537.600', qty: '564.480', state: 'active' });
+  });
+});
+
+describe('screen polish helpers', () => {
+  it('units: Arabic words for the usual French units, French unchanged, unknown codes kept', () => {
+    expect(['voyage', 'forfait', 'pers.', 'j', 'h', 'u', 'kg', 'm²', 'M2', 'Unité'].map((u) => unitText(u, 'ar'))).toEqual(['رحلة', 'جزافي', 'شخص', 'يوم', 'ساعة', 'وحدة', 'كلغ', 'م²', 'م²', 'وحدة']);
+    expect(unitText('pers.', 'fr')).toBe('pers.');
+    expect(unitText('BOB-12', 'ar')).toBe('BOB-12');
+    expect(unitText(null, 'ar')).toBe('');
+  });
+  it('dates: an ISO day or timestamp shows as dd/mm/yyyy, never raw', () => {
+    expect(dayText('2026-11-02')).toBe('02/11/2026');
+    expect(dayText('2026-11-02T09:30:00Z')).toBe('02/11/2026');
+    expect(dayText(null)).toBe('');
+    expect(dayText('hier')).toBe('hier');
+  });
+  it('slider range: 0..60 % on price, 0..150 % on cost, widened to the current rate, capped by the server limits', () => {
+    expect(sliderMax('margin', 2000)).toBe(60);
+    expect(sliderMax('markup', 2000)).toBe(150);
+    expect(sliderMax('margin', 7250)).toBe(73);
+    expect(sliderMax('margin', 9900)).toBe(95);
+    expect(sliderMax('markup', null)).toBe(150);
+  });
+  it('margin light: under the minimum red, within 5 points orange, else green; no margin red', () => {
+    expect(marginTone(1500, 2000)).toBe('danger');
+    expect(marginTone(2200, 2000)).toBe('warning');
+    expect(marginTone(2600, 2000)).toBe('success');
+    expect(marginTone(400, null)).toBe('warning');
+    expect(marginTone(null, null)).toBe('danger');
+    expect(marginTone(0, 0)).toBe('danger');
+  });
+  it('French unit plurals from 2 on (« 120 pièces », « 1,5 pièce »); abbreviations and Arabic unchanged', () => {
+    expect(unitText('pièce', 'fr', '120')).toBe('pièces');
+    expect(unitText('pièce', 'fr', '1.5')).toBe('pièce');
+    expect(unitText('voyage', 'fr', '6')).toBe('voyages');
+    expect(unitText('Rouleau', 'fr', '3')).toBe('Rouleaux');
+    expect(unitText('kg', 'fr', '120')).toBe('kg');
+    expect(unitText('pers.', 'fr', '6')).toBe('pers.');
+    expect(unitText('pièce', 'ar', '120')).toBe('قطعة');
+    expect(unitText('pièce', 'fr')).toBe('pièce');
   });
 });

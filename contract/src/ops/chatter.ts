@@ -12,6 +12,11 @@ export const RecordType = z.enum([
   'supplier_invoice', 'payment', 'expense', 'product', 'item', 'production_run', 'project', 'employee',
   'project_task', 'tender', 'guarantee', 'opportunity',
 ]);
+/**
+ * The record types an activity of the caller's systray can sit on: RecordType plus a Calculateur calculation (1448-1449:
+ * « À chiffrer », planned by calc.ask_price only; no chatter input op takes it).
+ */
+export const ActivityRecordType = z.enum([...RecordType.options, 'calc_estimate']);
 const Ref = { recordType: RecordType, recordId: Id };
 export const DueState = z.enum(['overdue', 'today', 'planned']);
 const Body = z.string().trim().min(1).max(4000);
@@ -117,7 +122,7 @@ export const activitiesReschedule = defineOp({
 
 export const MyActivity = z.strictObject({
   id: Id,
-  recordType: RecordType,
+  recordType: ActivityRecordType,
   recordId: Id,
   recordLabel: z.string().nullable(),
   activityTypeId: Id,
@@ -143,7 +148,7 @@ export const activitiesMySummary = defineOp({
   name: 'activities.my_summary',
   input: z.strictObject({}),
   output: z.array(
-    z.strictObject({ recordType: RecordType, overdue: z.number().int(), today: z.number().int(), planned: z.number().int() }),
+    z.strictObject({ recordType: ActivityRecordType, overdue: z.number().int(), today: z.number().int(), planned: z.number().int() }),
   ),
 });
 

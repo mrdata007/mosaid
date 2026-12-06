@@ -525,6 +525,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.whatif',
   'calc.whatif_version',
   'calc.abandon',
+  'calc.ask_price',
   'calc.attach',
   'calc.detach_file',
   'calc_rates.save',

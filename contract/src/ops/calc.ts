@@ -147,6 +147,8 @@ export const CalcLine = z.strictObject({
   rateBp: z.number().int().nullable(),
   costCentimes: z.number().int().nullable(),
   priceCentimes: z.number().int().nullable(),
+  /** 1449: the line is costed from a manufactured product (factory_product_id, 1429). A flag, not a figure: shown to everyone. */
+  manufactured: z.boolean(),
 });
 
 export const CalcSection = z.strictObject({
@@ -215,6 +217,8 @@ export const CalcEstimate = z.strictObject({
   linesToFix: z.number().int(),
   costsMissing: z.number().int(),
   canPrice: z.boolean(),
+  /** 1449: « À chiffrer » was sent and the owner's activity is still planned. No figure. */
+  priceAsked: z.boolean(),
   // ---- money: null without calc.price ----
   rateBp: z.number().int().nullable(),
   targetHtCentimes: z.number().int().nullable(),
@@ -604,6 +608,16 @@ export const calcApplyRates = defineOp({
   output: z.strictObject({ revision: z.number().int() }),
 });
 
+/**
+ * calc.use (the métreur). « À chiffrer »: one « À faire » activity for the company's owner on this calculation, in the
+ * sender's language; replay-safe; while one is still planned the same one is answered (alreadyAsked). No figure (1449).
+ */
+export const calcAskPrice = defineOp({
+  name: 'calc.ask_price',
+  input: z.strictObject({ clientEventId: Id, id: Id, lang: z.enum(['fr', 'ar']) }),
+  output: z.strictObject({ activityId: Id, alreadyAsked: z.boolean() }),
+});
+
 /** calc.use. Abandon a draft calculation (not frozen). */
 export const calcAbandon = defineOp({ name: 'calc.abandon', input: z.strictObject({ id: Id, revision: Revision }), output: Ok });
 
@@ -876,6 +890,7 @@ export const CALC_OPS = [
   calcWhatif,
   calcWhatifVersion,
   calcAbandon,
+  calcAskPrice,
   calcItems,
   calcPurchasePrices,
   calcUnvaluedItems,
