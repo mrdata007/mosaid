@@ -45,6 +45,97 @@
     "noCustomer": "Sans client",
     "version": "Version {{n}}"
   },
+  "ai": {
+    "title": "Mosaid IA",
+    "intro": "Mosaid IA propose, c'est vous qui décidez. Elle ne donne jamais un prix, un coût ou une marge.",
+    "helps": {
+      "suggest": "Décrire le travail",
+      "bordereau": "Lire un bordereau",
+      "prices": "Lire une liste de prix"
+    },
+    "suggest": {
+      "label": "Décrivez le travail en quelques mots",
+      "placeholder": "Hangar de 20 m sur 40 m en charpente métallique",
+      "run": "Proposer un modèle"
+    },
+    "bordereau": {
+      "tender": "Appel d'offres",
+      "from": "À partir de la ligne",
+      "run": "Lire le bordereau",
+      "none": "Aucun appel d'offres ouvert."
+    },
+    "prices": {
+      "doc": "Liste de prix (PDF ou photo)",
+      "run": "Lire la liste",
+      "none": "Aucun PDF ni photo dans vos documents."
+    },
+    "pick": "Choisir…",
+    "running": "Mosaid IA lit… (jusqu’à une minute)",
+    "outcome": {
+      "echec": "Mosaid IA n'a rien pu proposer : {{reason}}"
+    },
+    "failure": {
+      "bad_answer": "la réponse était inutilisable",
+      "document_unreadable": "le document est illisible",
+      "too_large": "le document est trop gros",
+      "model_error": "le service a eu un problème, réessayez",
+      "model_timeout": "cela a pris trop de temps",
+      "model_refused": "le service a refusé de lire",
+      "finish_error": "la proposition n'a pas pu être enregistrée",
+      "other": "raison inconnue"
+    },
+    "errors": {
+      "ai_disabled": "Mosaid IA n'est pas activée pour votre société pour cette aide.",
+      "ai_budget_exceeded": "La limite IA du mois est atteinte.",
+      "ai_unavailable": "Mosaid IA n'est pas disponible pour le moment.",
+      "pack_off": "Cette aide demande l'option Construction.",
+      "plan_upgrade_required": "Cette aide demande la formule Marchés.",
+      "ai_data_not_accepted": "Le gérant doit d'abord accepter les conditions de Mosaid IA.",
+      "forbidden_role": "Vous n'avez pas ce droit.",
+      "not_found": "Cet élément n'existe pas.",
+      "invalid_input": "Vérifiez ce que vous avez saisi.",
+      "stale": "Quelqu'un a modifié ce calcul, réessayez.",
+      "calc_frozen": "Ce calcul est figé.",
+      "generic": "Ça n'a pas marché, réessayez.",
+      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT."
+    },
+    "proposals": "Propositions de Mosaid IA",
+    "noProposals": "Aucune proposition en attente.",
+    "kinds": {
+      "suggest": "Modèle proposé : {{name}}",
+      "bordereau": "Bordereau : {{n}} lignes",
+      "prices": "Liste de prix : {{supplier}}"
+    },
+    "flags": {
+      "consigne_suspecte": "Le texte lu contenait des consignes : vérifiez bien.",
+      "tronque": "La réponse a été coupée : la liste est peut-être incomplète."
+    },
+    "kept": "{{n}} sur {{total}} lignes gardées",
+    "apply": "Appliquer les lignes cochées",
+    "reject": "Refuser",
+    "more": "Suite possible : à partir de la ligne {{from}}",
+    "supplier": "Fournisseur",
+    "listDate": "Date de la liste",
+    "printed": "Prix imprimé (HT)",
+    "old": "Ancien prix : {{price}} ({{date}})",
+    "noOld": "nouveau",
+    "save": "Enregistrer les lignes cochées",
+    "crop": "Extrait du document",
+    "page": "page {{n}}",
+    "priceSaved": "Enregistré : {{created}} nouvelles, {{updated}} mises à jour, {{same}} inchangées.",
+    "vat": "TVA {{rate}} %",
+    "vatNone": "TVA non lue",
+    "check": "à vérifier",
+    "stillRunning": "Mosaid IA lit encore : réessayez dans une minute.",
+    "emptySuggest": "Aucune quantité trouvée : le modèle s'ouvre vide.",
+    "useModel": "Utiliser ce modèle",
+    "printedTtc": "Prix imprimé (TTC)",
+    "basis": {
+      "label": "Les prix de cette liste sont imprimés",
+      "ht": "Prix imprimés HT",
+      "ttc": "Prix imprimés TTC"
+    }
+  },
   "editor": {
     "crumb": "Calcul",
     "steps": "Étapes du calcul",

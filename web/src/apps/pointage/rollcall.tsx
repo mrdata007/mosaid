@@ -17,6 +17,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withEvent } from './events';
 import { adoptQueued, enqueue, remove as outboxRemove, flushOutbox, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
+import { PlusIcon } from '../../views/icons';
 import { AddWorkerDialog } from './journalier';
 import {
   addDays,
@@ -247,7 +248,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
         </div>
         {editable && (
           <button type="button" className="o-btn o-btn--secondary o-pt-big" onClick={() => setAdding(true)}>
-            <span aria-hidden="true" className="o-pt-plus" />
+            <PlusIcon className="o-pt-plus" />
             {t('roll.addWorker')}
           </button>
         )}
