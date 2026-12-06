@@ -172,11 +172,12 @@
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=792a618d">
 <link rel="stylesheet" href="../pages.css?v=69189e18">
-<link rel="stylesheet" href="../outils.css?v=6c28d101">
+<link rel="stylesheet" href="../outils.css?v=feb3c6c9">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=1305d1b5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
-<script src="../outils.js?v=8b995ec2" defer></script>
+<script src="../words.js?v=feaf46d6" defer></script>
+<script src="../outils.js?v=99ec4b4d" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -288,9 +289,11 @@
     <div class="calc__field">
       <label for="rg-tva">Taux de TVA (%)</label>
       <select id="rg-tva">
-        <option value="20">20 % (travaux immobiliers)</option>
+        <option value="20">20 % (taux le plus courant)</option>
+        <option value="14">14 %</option>
         <option value="10">10 %</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
     <div class="calc__field calc__field--full">
@@ -304,6 +307,7 @@
     </div>
   </div>
   <div class="calc__results" id="rg-out" aria-live="polite"></div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 </div>
     </section>
     <section class="doc__sec" id="explication" aria-labelledby="h-explication">

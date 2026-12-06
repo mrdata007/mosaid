@@ -158,10 +158,10 @@
     },
     {
      "@type": "Question",
-     "name": "Quels taux de TVA s’appliquent aux travaux au Maroc en 2026 ?",
+     "name": "Quels taux de TVA utiliser pour un devis au Maroc ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Le taux normal de 20 % s’applique à la grande majorité des travaux immobiliers et fabrications ; le taux de 10 % ou l’exonération (0 %) concernent des cas spécifiques prévus par le CGI."
+      "text": "Les taux les plus courants sont 20 % (taux normal), 14 %, 10 % et 7 %, ainsi que l’absence de TVA pour les opérations exonérées. Le taux applicable dépend de l’opération : vérifiez-le dans le CGI ou avec votre comptable."
      }
     }
    ]
@@ -172,11 +172,12 @@
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=792a618d">
 <link rel="stylesheet" href="../pages.css?v=69189e18">
-<link rel="stylesheet" href="../outils.css?v=6c28d101">
+<link rel="stylesheet" href="../outils.css?v=feb3c6c9">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=1305d1b5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
-<script src="../outils.js?v=8b995ec2" defer></script>
+<script src="../words.js?v=feaf46d6" defer></script>
+<script src="../outils.js?v=99ec4b4d" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -303,12 +304,15 @@
       <label for="dv-tva">Taux de TVA Maroc</label>
       <select id="dv-tva">
         <option value="20">20 % (taux normal)</option>
-        <option value="10">10 % (taux réduit)</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
   </div>
   <div class="calc__results" id="dv-out" aria-live="polite"></div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 </div>
     </section>
     <section class="doc__sec" id="methode" aria-labelledby="h-methode">
@@ -317,7 +321,7 @@
 <ul><li><strong>Déboursé sec :</strong> matières premières majorées des chutes + main-d’œuvre chargée + frais directs de chantier ou sous-traitance.</li><li><strong>Prix de revient complet :</strong> déboursé sec + quote-part de frais généraux (loyer, électricité, bureau, véhicule).</li><li><strong>Taux de marge vs taux de marque :</strong> le taux de marge rapporte le bénéfice au prix de revient (Bénéfice / Prix de revient), tandis que le taux de marque rapporte le bénéfice au prix de vente HT (Bénéfice / Prix de vente HT).</li></ul>
 <p>Pour suivre vos ordres de fabrication, vos consommations réelles de matière et vos prix de revient dans un seul outil, découvrez le <a href="../logiciel-gestion-production-atelier.html">logiciel de gestion de production et d’atelier Mosaid</a>.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelle est la différence entre taux de marge et taux de marque ?</summary><p>Le taux de marge divise votre bénéfice par votre prix de revient (ex. +20 % au-dessus du coût). Le taux de marque divise ce même bénéfice par le prix de vente HT (soit 16,67 % dans cet exemple).</p></details><details><summary>Pourquoi intégrer un pourcentage de chutes dans un devis ?</summary><p>En menuiserie, métallerie, carrelage ou peinture, les découpes et pertes représentent couramment 5 % à 15 % de la matière achetée. Les intégrer dès le déboursé sec évite d’éroder votre marge nette.</p></details><details><summary>Quels taux de TVA s’appliquent aux travaux au Maroc en 2026 ?</summary><p>Le taux normal de 20 % s’applique à la grande majorité des travaux immobiliers et fabrications ; le taux de 10 % ou l’exonération (0 %) concernent des cas spécifiques prévus par le CGI.</p></details></section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelle est la différence entre taux de marge et taux de marque ?</summary><p>Le taux de marge divise votre bénéfice par votre prix de revient (ex. +20 % au-dessus du coût). Le taux de marque divise ce même bénéfice par le prix de vente HT (soit 16,67 % dans cet exemple).</p></details><details><summary>Pourquoi intégrer un pourcentage de chutes dans un devis ?</summary><p>En menuiserie, métallerie, carrelage ou peinture, les découpes et pertes représentent couramment 5 % à 15 % de la matière achetée. Les intégrer dès le déboursé sec évite d’éroder votre marge nette.</p></details><details><summary>Quels taux de TVA utiliser pour un devis au Maroc ?</summary><p>Les taux les plus courants sont 20 % (taux normal), 14 %, 10 % et 7 %, ainsi que l’absence de TVA pour les opérations exonérées. Le taux applicable dépend de l’opération : vérifiez-le dans le CGI ou avec votre comptable.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../logiciel-gestion-production-atelier.html"><strong>Fabrication et atelier</strong><span>Étapes, matières consommées, coût de revient et écran d’atelier.</span></a></li><li><a href="../logiciel-btp-suivi-chantier.html"><strong>Chantiers et BTP</strong><span>Pointage sur téléphone, matériaux, stock de chantier et situations.</span></a></li><li><a href="../articles/calcul-marge-commerciale.html"><strong>Calculer sa marge commerciale</strong><span>Coût par unité, prix plancher et effet d’une remise sur une vente de gros.</span></a></li></ul></section>
