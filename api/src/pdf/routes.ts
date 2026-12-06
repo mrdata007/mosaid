@@ -151,8 +151,8 @@ export function quoteLanguage(customer: PdfLang | null | undefined, session: Pdf
 }
 
 const QUOTE_WORDS = {
-  fr: { title: 'Devis', date: 'Date', validUntil: "Valable jusqu'au" },
-  ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية' },
+  fr: { title: 'Devis', date: 'Date', validUntil: "Valable jusqu'au", due: 'Échéance' },
+  ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية', due: 'تاريخ الاستحقاق' },
 } as const;
 
 export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice';
@@ -196,7 +196,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
   }
   add(qw.validUntil, h.validUntil);
-  add('Échéance', h.dueDate);
+  add(qw.due, h.dueDate);
   // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
   if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
 

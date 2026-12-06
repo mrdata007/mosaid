@@ -14,7 +14,7 @@ export type PdfLang = 'fr' | 'ar';
 export const PDF_WORDS = {
   fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC' },
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
-  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ دون ضريبة (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
 } as const;
 const MARKS = { fr: { draft: DRAFT_MARK, cancelled: CANCELLED_MARK }, ar: { draft: 'مسودة — بدون قيمة', cancelled: 'ملغى' } } as const;
 
@@ -167,11 +167,13 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     const rtl = d.lang === 'ar';
     // Every box is placed for a left-to-right page; on an Arabic page its x is mirrored and its alignment swapped.
     const X = (x: number, bw: number) => (rtl ? W - x - bw : x);
+    /** Alignment for a box the French page leaves at pdfkit's default (left): nothing is passed on the French page, so its bytes stay. */
+    const START = rtl ? ({ align: 'right' } as const) : {};
     const A = (a: 'left' | 'right'): 'left' | 'right' => (rtl ? (a === 'left' ? 'right' : 'left') : a);
     doc.font('Helvetica-Bold').fontSize(12);
-    arText(doc, d.seller.name, X(40, 260), 40, { width: 260, align: A('left') });
+    arText(doc, d.seller.name, X(40, 260), 40, { width: 260, ...START });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.seller.lines) arText(doc, l, undefined, undefined, { width: 260, align: A('left') });
+    for (const l of d.seller.lines) arText(doc, l, undefined, undefined, { width: 260, ...START });
 
     // Title on one line: 16 pt, smaller (down to 12) when it would wrap ("Bon de commande BC-…").
     const title = d.number ? `${d.title} ${d.number}` : d.title;
@@ -186,9 +188,9 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     // lines); otherwise they stay at 140 / 230 as before.
     const buyerTop = d.legacyLayout ? 140 : Math.max(140, doc.y + 8);
     doc.font('Helvetica-Bold').fontSize(10);
-    arText(doc, d.buyer.name, X(320, W - 360), buyerTop, { width: W - 360, align: A('right') });
+    arText(doc, d.buyer.name, X(320, W - 360), buyerTop, { width: W - 360, ...START });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360, align: A('right') });
+    for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360, ...START });
 
     // Lines
     let y = d.legacyLayout ? 230 : Math.max(230, doc.y + 12);
@@ -238,7 +240,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: colAlign(i) }));
       y += rowHeight;
       if (l.vatEvidence) {
-        arText(doc, l.vatEvidence, 40, y, { width: proofWidth, align: A('left') });
+        arText(doc, l.vatEvidence, X(40, proofWidth), y, { width: proofWidth, ...START });
         y += proofHeight;
       }
     }
