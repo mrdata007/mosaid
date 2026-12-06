@@ -395,7 +395,7 @@ export const MATRIX: readonly Probe[] = [
   { code: 'collection.send', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.collection_pause('customer', $1::uuid, 'Probe', NULL)`, [f.customer]) },
   // 1400 Calculateur de devis: open the app; the money reads; a formula beyond the three shapes
   { code: 'calc.use', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.calc_home()') },
-  { code: 'calc.price', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.calc_rates_amounts()') },
+  { code: 'calc.price', alsoNeeds: 'costs.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.calc_rates_amounts()') },
   {
     code: 'calc.templates',
     deny: 'forbidden_role',
