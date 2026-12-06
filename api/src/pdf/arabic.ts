@@ -26,6 +26,8 @@ const ARABIC = new RegExp(`[${AR}]`);
 /** Logical-order pieces: a stretch of Arabic, or a stretch of anything else. */
 const PIECES = new RegExp(`[${AR}]+|[^${AR}]+`, 'g');
 const isArabic = (ch: string) => ARABIC.test(ch);
+/** LRI / RLI / FSI / PDI: a caller wraps a number-and-unit value in LRI...PDI so its words keep their order inside an Arabic line. */
+const ISOLATE = /[\u2066-\u2069]/;
 
 export function hasArabic(s: string | null | undefined): boolean {
   return typeof s === 'string' && ARABIC.test(s);
@@ -72,6 +74,7 @@ export function visualRuns(line: string): Run[] {
     cur = null;
   };
   for (const i of order) {
+    if (ISOLATE.test(line[i]!)) continue; // direction marks steer the reordering only; nothing is drawn for them
     const ar = isArabic(line[i]!);
     // An Arabic run is one stretch of logically consecutive letters (a word): the font shapes it whole.
     const prev = cur?.idx[cur.idx.length - 1];
@@ -104,7 +107,7 @@ function arabicFontFor(doc: Doc, latin: string): string {
 /** Width of a piece of text in logical order, Arabic stretches measured with the Arabic font. */
 function widthOf(doc: Doc, latin: string, arabic: string, s: string): number {
   let w = 0;
-  for (const m of s.matchAll(PIECES)) {
+  for (const m of s.replace(/[\u2066-\u2069]/g, '').matchAll(PIECES)) {
     const seg = m[0];
     if (isArabic(seg[0]!)) {
       doc.font(arabic);

@@ -16,6 +16,11 @@ export const PDF_WORDS = {
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
   ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
 } as const;
+/** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
+const LEGAL_AR = { capital: 'رأس المال', ice: 'المعرف الموحد للمقاولة (ICE)', if: 'المعرف الجبائي (IF)', rc: 'السجل التجاري (RC)', patente: 'الضريبة المهنية', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
+/** Left-to-right isolate around a value (arabic.ts draws nothing for the marks): "100 000 DH" keeps its order in an Arabic line. */
+const LRI = '\u2066';
+const PDI = '\u2069';
 const MARKS = { fr: { draft: DRAFT_MARK, cancelled: CANCELLED_MARK }, ar: { draft: 'مسودة — بدون قيمة', cancelled: 'ملغى' } } as const;
 
 export interface PdfParty {
@@ -97,7 +102,7 @@ export function nameIncludesForm(name: string, form: string): boolean {
 /** Legal lines in the Moroccan order of the design: identity, address, then ICE / IF / RC / Patente / CNSS when present. */
 export function legalLines(
   l: Record<string, unknown> | null,
-  opts?: { printedName?: string | null; legacy?: boolean },
+  opts?: { printedName?: string | null; legacy?: boolean; lang?: PdfLang },
 ): string[] {
   if (!l) return [];
   const get = (...keys: string[]): string | null => {
@@ -108,6 +113,7 @@ export function legalLines(
     return null;
   };
   const out: string[] = [];
+  const ar = opts?.lang === 'ar' && !opts?.legacy;
   if (opts?.legacy) {
     const identity = [get('legal_name'), get('legal_form'), get('capital', 'capital_text') ? `capital ${get('capital', 'capital_text')}` : null].filter(Boolean);
     if (identity.length) out.push(identity.join(' — '));
@@ -118,7 +124,7 @@ export function legalLines(
     const cap = get('capital', 'capital_text');
     const nameForCheck = printed ?? legalName ?? '';
     const showForm = form && !nameIncludesForm(nameForCheck, form) ? form : null;
-    const identity = [printed ? null : legalName, showForm, cap ? `capital ${cap}` : null].filter(Boolean);
+    const identity = [printed ? null : legalName, showForm, cap ? (ar ? `${LEGAL_AR.capital} : ${LRI}${cap}${PDI}` : `capital ${cap}`) : null].filter(Boolean);
     if (identity.length) out.push(identity.join(' — '));
   }
   const place = [get('address'), get('city')].filter(Boolean);
@@ -131,22 +137,22 @@ export function legalLines(
       : rcNum
     : null;
   const ids: [string, string | null][] = [
-    ['ICE', get('ice')],
-    ['IF', get('if', 'tax_id')],
-    ['RC', rc],
-    ['Patente', get('patente', 'professional_tax')],
-    ['CNSS', get('cnss', 'cnss_number')],
+    [ar ? LEGAL_AR.ice : 'ICE', get('ice')],
+    [ar ? LEGAL_AR.if : 'IF', get('if', 'tax_id')],
+    [ar ? LEGAL_AR.rc : 'RC', rc],
+    [ar ? LEGAL_AR.patente : 'Patente', get('patente', 'professional_tax')],
+    [ar ? LEGAL_AR.cnss : 'CNSS', get('cnss', 'cnss_number')],
   ];
-  for (const [k, v] of ids) if (v) out.push(`${k} : ${v}`);
+  for (const [k, v] of ids) if (v) out.push(ar ? `${k} : ${LRI}${v}${PDI}` : `${k} : ${v}`);
   const contact = [get('phone'), get('email')].filter(Boolean);
   if (contact.length) out.push(contact.join(' — '));
   return out;
 }
 
 /** Build a PDF party header: prints the name once in bold and passes it to legalLines so name and legal form are never duplicated. */
-export function partyOf(legal: Record<string, unknown> | null, fallbackName: string): PdfParty {
+export function partyOf(legal: Record<string, unknown> | null, fallbackName: string, lang?: PdfLang): PdfParty {
   const raw = typeof legal?.legal_name === 'string' && legal.legal_name.trim() !== '' ? legal.legal_name.trim() : fallbackName;
-  return { name: raw, lines: legalLines(legal, { printedName: raw }) };
+  return { name: raw, lines: legalLines(legal, { printedName: raw, ...(lang === 'ar' ? { lang } : {}) }) };
 }
 
 export function renderPdf(d: PdfDoc): Promise<Buffer> {
@@ -204,11 +210,15 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     const ws = prices ? (hasDiscount ? [215, 40, 75, 50, 45, W - 530] : [255, 45, 85, 45, W - 530]) : [400, W - 490];
     const xs = (prices ? (hasDiscount ? [40, 260, 305, 385, 440, 490] : [40, 300, 350, 440, 490]) : [40, 450]).map((x, i) => X(x, ws[i]!));
     const colAlign = (i: number) => A(i === 0 ? 'left' : 'right');
-    doc.font('Helvetica-Bold').fontSize(9);
-    head.forEach((h, i) => arText(doc, h, xs[i], y, { width: ws[i], align: colAlign(i) }));
-    y += 16;
-    doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
-    doc.font('Helvetica').fontSize(9);
+    // The heading row; repeated at the top of each continuation page on an Arabic page only (#458: the French page keeps its bytes).
+    const drawHead = () => {
+      doc.font('Helvetica-Bold').fontSize(9);
+      head.forEach((h, i) => arText(doc, h, xs[i], y, { width: ws[i], align: colAlign(i) }));
+      y += 16;
+      doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
+      doc.font('Helvetica').fontSize(9);
+    };
+    drawHead();
     for (const l of d.lines) {
       const discounted = (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined;
       const shownPrice = discounted ? l.listPriceCentimes : l.unitPriceCentimes;
@@ -236,6 +246,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       if (y + rowHeight + proofHeight > doc.page.height - doc.page.margins.bottom) {
         doc.addPage();
         y = doc.page.margins.top;
+        if (rtl) drawHead();
       }
       cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: colAlign(i) }));
       y += rowHeight;

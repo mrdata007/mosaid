@@ -2,7 +2,7 @@
 // the language rule and the page are tested on plain data (the route half is in pdf.test.ts).
 import { describe, expect, it } from 'vitest';
 import PDFDocument from 'pdfkit';
-import { heightOf } from '../src/pdf/arabic.js';
+import { heightOf, visualRuns } from '../src/pdf/arabic.js';
 import { PDF_WORDS, renderPdf, type PdfDoc } from '../src/pdf/render.js';
 import { renderPdf as renderPdfBefore } from './fixtures/render-main.js';
 import { quoteLanguage, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
@@ -163,6 +163,74 @@ describe('French page is byte-identical to the renderer before #444', () => {
   it('a credit note with the VAT per rate', async () => {
     const { doc } = salesPdfDoc('invoice', { ...rich, kind: 'credit_note', status: 'posted', displayNumber: 'AV-1', corrects: { displayNumber: 'FA-1', invoiceDate: '2026-11-01' } }, addressed, NOW);
     expect(Buffer.compare(await renderPdf(doc), await renderPdfBefore(doc))).toBe(0);
+  });
+});
+
+describe('Arabic legal lines and continuation pages (#457, #458)', () => {
+  const full: LegalAnswer = {
+    ...legal,
+    seller: { legal_name: 'R4 BTP SARL', capital: '100 000 DH', ice: '001234567000089', if: '12345678', rc: '98765', rc_city: 'Casablanca', patente: '31000123', cnss: '5566778' },
+    buyer: { legal_name: 'عميل تجريبي R4', ice: '009876543000012' },
+  };
+  it('Arabic quote: capital, ICE, IF, RC, professional tax and CNSS use Arabic labels, values unchanged, no French label', async () => {
+    const text = pdfTextLayer(await renderPdf(salesPdfDoc('quote', header, full, NOW, 'ar').doc));
+    for (const w of ['رأس المال', 'المعرف الموحد للمقاولة', 'المعرف الجبائي', 'السجل التجاري', 'الضريبة المهنية', 'الوطني للضمان الاجتماعي']) expect([w, hasWords(text, w)]).toEqual([w, true]);
+    for (const w of ['001234567000089', '100 000 DH', '12345678', '98765 Casablanca', '31000123', '5566778', '009876543000012']) expect([w, hasWords(text, w)]).toEqual([w, true]);
+    for (const w of ['capital', 'Patente', 'CNSS :', 'ICE :', 'IF :', 'RC :']) expect([w, text.includes(w)]).toEqual([w, false]);
+    expect(text).not.toMatch(/[٠-٩۰-۹]/);
+  });
+  it('French quote keeps its French legal labels', async () => {
+    const text = pdfTextLayer(await renderPdf(salesPdfDoc('quote', header, full, NOW).doc));
+    for (const w of ['capital 100 000 DH', 'Patente : 31000123', 'ICE : 001234567000089', 'IF : 12345678', 'RC : 98765 Casablanca', 'CNSS : 5566778']) expect([w, text.includes(w)]).toEqual([w, true]);
+  });
+
+  it('a number-and-unit value keeps its order inside an Arabic line (isolate marks draw nothing)', () => {
+    const runs = visualRuns('رأس المال : ⁦100 000 DH⁩');
+    expect(runs.filter((r) => !r.arabic).map((r) => r.text).join('')).toContain('100 000 DH');
+    expect(runs.some((r) => /[⁦-⁩]/.test(r.text))).toBe(false);
+  });
+
+  const lines37 = Array.from({ length: 37 }, (_, i) => ({
+    description: `Ligne ${i + 1}`,
+    qty: '2.000',
+    unitPriceCentimes: 11111,
+    listPriceCentimes: 12345,
+    discountBp: 1000,
+    vatRateBp: i % 2 ? 1000 : 2000,
+    htCentimes: 22222,
+  }));
+  const big = (lang?: 'ar'): PdfDoc => salesPdfDoc('quote', { ...header, lines: lines37 }, full, NOW, lang).doc;
+  /** The content stream of each page (those that draw text), as latin1. */
+  const pages = (bytes: Buffer) => bytes.toString('latin1').split('endstream').filter((c) => / Tm/.test(c));
+  const tmXs = (c: string) => [...c.matchAll(/1 0 0 1 ([\d.]+) [\d.]+ Tm/g)].map((m) => Number(m[1]));
+
+  it('Arabic 37-line quote: the heading row is repeated at the top of page 2, mirrored like page 1', async () => {
+    const bytes = await renderPdf(big('ar'));
+    const pg = pages(bytes);
+    expect(pg.length).toBe(2);
+    const head = (c: string) => c.slice(0, c.search(/\n40 \d+ m\n/));
+    // Page 2: the rule under the heading sits right under the top margin (40 + 16 - 3), page 1 has its own further down.
+    expect(pg[1]).toMatch(/\n40 53 m\n/);
+    const h2 = tmXs(head(pg[1]!));
+    expect(h2.length).toBeGreaterThanOrEqual(6); // one piece per heading word
+    // Same x positions as the last pieces drawn before the rule of page 1.
+    const h1 = tmXs(head(pg[0]!)).slice(-h2.length);
+    expect(h2).toEqual(h1);
+    // Mirrored: the designation heading is the right-most piece, the amount heading the left-most.
+    expect(Math.max(...h2)).toBeGreaterThan(400);
+    expect(Math.min(...h2)).toBeLessThan(100);
+    // The text layer carries each heading word twice (once per page), and the totals stay below the last line.
+    const text = pdfTextLayer(bytes);
+    for (const w of ['البيان', 'الكمية', 'الوحدة', 'تخفيض', 'الضريبة', 'المبلغ']) expect([w, text.split(w).length - 1 >= 2]).toEqual([w, true]);
+    expect(text).toContain('Ligne 37');
+    expect(text.indexOf('المجموع')).toBeGreaterThan(text.lastIndexOf('Ligne 37'));
+  });
+  it('French 37-line quote is not changed by this fix (still no repeated heading: follow-up)', async () => {
+    const { doc } = { doc: big() };
+    const [now, before] = await Promise.all([renderPdf(doc), renderPdfBefore(doc)]);
+    expect(Buffer.compare(now, before)).toBe(0);
+    expect(pages(now).length).toBe(2);
+    expect(pages(now)[1]).not.toMatch(/\n40 53 m\n/);
   });
 });
 
