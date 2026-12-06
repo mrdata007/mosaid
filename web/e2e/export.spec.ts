@@ -23,12 +23,12 @@ for (const lang of ['fr', 'ar'] as const) {
     const actions = page.getByRole('button', { name: lang === 'ar' ? 'إجراءات' : 'Actions', exact: true }).first();
     await expect(actions).toBeVisible();
     if (info.project.name === 'phone') {
-      // Phone: the pager is under the rows; the overflow target sits on the control row beside the search box.
+      // Phone: the pager is under the rows; the overflow target ends the title line, above the search box.
       const button = (await actions.boundingBox())!;
       const search = (await page.locator('.o-searchview').first().boundingBox())!;
       expect(button.height).toBeGreaterThanOrEqual(44);
       expect(button.width).toBeGreaterThanOrEqual(44);
-      expect(Math.abs(button.y + button.height / 2 - search.y - search.height / 2)).toBeLessThan(2);
+      expect(button.y + button.height).toBeLessThanOrEqual(search.y + 1);
     }
     await actions.click();
     await page.getByRole('menuitem', { name: lang === 'ar' ? 'تصدير' : 'Exporter', exact: true }).click();
