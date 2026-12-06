@@ -51,6 +51,8 @@ async function company(o: { cap?: number; i1?: boolean; master?: boolean; custom
     o.customerName ?? null,
   ]);
   await admin(`UPDATE company_legal_details SET legal_name = $2, email = $3 WHERE company_id = $1`, [L.co.companyId, `Société ${n} SARL`, `contact${n}@societe.example`]);
+  // Relances is on by default (1451) and silences the legacy C1: these tests are about C1, so switch it off.
+  await admin(`INSERT INTO collection_settings (company_id, enabled) VALUES ($1, false) ON CONFLICT (company_id) DO UPDATE SET enabled = false`, [L.co.companyId]);
   await admin(`INSERT INTO mail_settings (company_id, master_on, c1_on, i1_on, daily_cap) VALUES ($1, $2, true, $3, $4)`, [
     L.co.companyId,
     o.master ?? true,
