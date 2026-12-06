@@ -835,3 +835,8 @@ html:not(.js) .demo .x { display: none; }
   .chat__step > * { animation: chat-in .25s ease-out both; }
 }
 @keyframes chat-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* LinkedIn mark in the footer: the unaltered "in" logo in brand blue, with clear space around it. */
+.foot__li { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; border-radius: 6px; }
+.foot__li:hover { background: var(--ground); text-decoration: none !important; }
+.foot__li .li-ico { display: block; width: 18px; height: 18px; }

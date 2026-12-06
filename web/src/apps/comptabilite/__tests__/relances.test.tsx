@@ -19,7 +19,7 @@ import {
   ordersGet,
   type OpOutput,
 } from '@erp/contract';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +78,7 @@ const QUEUE_ROWS: OpOutput<typeof collectionQueue> = [
     customerId: CUST_1,
     customerName: 'Atlas Grossiste',
     customerEmail: 'atlas@example.ma',
+    customerPhone: '06 61 12 34 56',
     emailOptedOut: false,
     preferredLanguage: 'fr',
     totalOpenCentimes: 450_000,
@@ -115,6 +116,7 @@ const QUEUE_ROWS: OpOutput<typeof collectionQueue> = [
     customerId: CUST_2,
     customerName: 'BTP Souss',
     customerEmail: null,
+    customerPhone: null,
     emailOptedOut: false,
     preferredLanguage: 'ar',
     totalOpenCentimes: 120_000,
@@ -279,6 +281,51 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     // Resume paused customer
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }));
     await waitFor(() => expect(calls('collection.resume')).toHaveLength(1));
+  }, 20_000);
+
+  it('quick actions: Appeler and WhatsApp links, Marquer comme relancé logs, Fait — suivant moves on; nothing is sent by itself', async () => {
+    const OTHER = '00000000-0000-4000-8000-000000009003';
+    const second = { ...QUEUE_ROWS[0]!, customerId: OTHER, customerName: 'Zenith Bois', customerPhone: null, invoices: [{ ...QUEUE_ROWS[0]!.invoices[0]!, invoiceId: '00000000-0000-4000-8000-000000009103', number: 'FA-2026-0012' }] };
+    const { calls, transport } = renderRoute(
+      '/a/comptabilite/relances',
+      [
+        fixture(collectionSettingsGet, SETTINGS_ON),
+        fixture(collectionQueue, [QUEUE_ROWS[0]!, second]),
+        fixture(collectionLogShare, { id: REM_1 }),
+      ],
+    );
+    await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy(), { timeout: 15_000 });
+    const card1 = screen.getByTestId(`relance-card-${CUST_1}`);
+    const call = within(card1).getByRole('link', { name: 'Appeler' });
+    expect(call.getAttribute('href')).toBe('tel:0661123456');
+    const wa = within(card1).getByRole('link', { name: 'WhatsApp' });
+    const href = wa.getAttribute('href')!;
+    expect(href.startsWith('https://wa.me/212661123456?text=')).toBe(true);
+    const text = decodeURIComponent(href.split('?text=')[1]!);
+    expect(text).toContain('FA-2026-0011');
+    expect(text).toContain('TTC');
+    expect(text).toMatch(/4\s?500,00/);
+
+    // No phone: no Appeler, no WhatsApp on that card (Marquer stays)
+    const card2 = screen.getByTestId(`relance-card-${OTHER}`);
+    expect(within(card2).queryByRole('link', { name: 'Appeler' })).toBeNull();
+    expect(within(card2).queryByRole('link', { name: 'WhatsApp' })).toBeNull();
+    expect(within(card2).getByRole('button', { name: 'Marquer comme relancé' })).toBeTruthy();
+
+    // Marquer comme relancé logs one manual reminder, then « Fait — suivant »
+    expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
+    fireEvent.click(within(card1).getByRole('button', { name: 'Marquer comme relancé' }));
+    await waitFor(() => expect(calls('collection.log_share')).toHaveLength(1));
+    expect(calls('collection.log_share')[0]!.input).toMatchObject({ customerId: CUST_1, invoiceIds: [INV_1] });
+    const next = await within(card1).findByRole('button', { name: 'Fait — suivant' });
+    fireEvent.click(next);
+    expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
+    expect(document.activeElement).toBe(card2);
+
+    // Nothing was ever sent automatically
+    expect(transport.calls.filter((c) => /send-email|mail/i.test(String(c.name)))).toHaveLength(0);
+    expect(calls('collection.queue').length).toBeGreaterThan(0);
+    expect(calls('collection.prepare')).toHaveLength(0);
   }, 20_000);
 
   it('renders cleanly in Arabic RTL with <bdi dir="ltr"> around numbers and dates', async () => {

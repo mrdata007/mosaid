@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { renderPage, urlOf } from './template.mjs';
+import { plain, renderPage, urlOf } from './template.mjs';
 import fr from './pages/fr.mjs';
 import ar from './pages/ar.mjs';
 import en from './pages/en.mjs';
@@ -39,6 +39,54 @@ function sitemap() {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${all.map(entry).join('\n')}\n</urlset>\n`;
 }
 
+const FEED_HASHTAGS = {
+  outils: '#OutilsGratuits #PMEMaroc #Maroc #Mosaid',
+  modeles: '#ModelesExcel #PMEMaroc #GestionPME #Mosaid',
+  guides: '#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid',
+  secteurs: '#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid',
+  comparatifs: '#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid',
+  maroc: '#Maroc #PMEMaroc #ERPMaroc #Mosaid',
+  articles: '#GestionPME #Maroc #ERPMaroc #Mosaid',
+};
+
+function feedJson() {
+  const items = PAGES
+    .filter((p) => p.lang === 'fr' && p.file.includes('/') && !p.file.endsWith('/index.html'))
+    .map((p) => {
+      const section = p.file.split('/')[0];
+      const url = urlOf(p.file);
+      const title = plain(p.h1);
+      const summary = plain(p.description);
+      const lead = plain(p.lead);
+      const tags = FEED_HASHTAGS[section] ?? '#PMEMaroc #Maroc #Mosaid';
+      return {
+        id: url,
+        url,
+        title,
+        summary,
+        date_published: p.updated,
+        tags: [section],
+        _mosaid: {
+          section,
+          linkedin_text: `${title}\n\n${lead}\n\nÀ découvrir sur mosaid.ma :\n${url}\n\n${tags}`,
+        },
+      };
+    })
+    .sort((a, b) => b.date_published.localeCompare(a.date_published) || a.url.localeCompare(b.url));
+  return JSON.stringify(
+    {
+      version: 'https://jsonfeed.org/version/1.1',
+      title: 'Mosaid — Ressources, outils et guides PME au Maroc',
+      home_page_url: 'https://mosaid.ma/',
+      feed_url: 'https://mosaid.ma/feed.json',
+      language: 'fr',
+      items,
+    },
+    null,
+    2,
+  ) + '\n';
+}
+
 const dialogOf = (file) => {
   const found = /<dialog class="demo" id="demo"[\s\S]*?<\/dialog>/.exec(read(file));
   if (!found) throw new Error(`${file}: request dialog not found`);
@@ -46,7 +94,7 @@ const dialogOf = (file) => {
   return found[0];
 };
 const dialogs = { fr: dialogOf('index.html'), ar: dialogOf('ar.html') };
-const outputs = [...PAGES.map((p) => [p.file, renderPage(p, PAGES, stamp, dialogs)]), ['sitemap.xml', sitemap()]];
+const outputs = [...PAGES.map((p) => [p.file, renderPage(p, PAGES, stamp, dialogs)]), ['sitemap.xml', sitemap()], ['feed.json', feedJson()]];
 const check = process.argv.includes('--check');
 let stale = 0;
 for (const [file, content] of outputs) {
