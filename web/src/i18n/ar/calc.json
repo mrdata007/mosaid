@@ -165,7 +165,7 @@
     "setPrice": "أدخل الثمن",
     "salePrice": "ثمن البيع (دون احتساب الضريبة)",
     "moreOptions": "خيارات أخرى",
-    "usualChip": "المعتاد {{pct}}",
+    "usualChip": "المعتاد",
     "light": {
       "success": "هامش جيد",
       "warning": "هامش ضعيف",

@@ -332,10 +332,11 @@
 .o-calc-tile__pic[data-picture='transport'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6h12v10H2zM14 9h4l4 3v4h-8'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E"); }
 
 /* ---- screen polish (shots review 2026-12-05) ---- */
-.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) var(--o-calc-touch); }
+.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(7.5rem, 1fr) var(--o-calc-touch); }
 .o-calc-line .o-field__input { inline-size: 100%; min-inline-size: 0; }
-.o-calc-line__money { overflow-wrap: anywhere; font-weight: 600; }
+.o-calc-line__money { font-weight: 600; white-space: nowrap; text-align: end; }
 .o-calc-line__actions { align-items: flex-end; }
+.o-calc-line__menu svg { inline-size: 20px; block-size: 20px; }
 .o-calc-line__menu { inline-size: var(--o-calc-touch); min-block-size: var(--o-calc-touch); padding: 0; display: grid; place-items: center; }
 .o-calc-line--head { font-size: 0.8125rem; text-transform: none; font-weight: 600; }
 
@@ -378,7 +379,7 @@
 .o-calc-lc__label { font-weight: 600; overflow-wrap: anywhere; }
 .o-calc-lc__figs { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .o-calc-lc__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.o-calc-lc__edit { align-self: flex-start; min-block-size: var(--o-calc-touch); }
+.o-calc-lc__edit { margin-inline-start: auto; min-block-size: var(--o-calc-touch); }
 .o-calc-lc__boxes { display: flex; flex-direction: column; gap: 10px; padding-block-start: 8px; border-block-start: 1px solid var(--o-color-border); }
 .o-calc-lc__box { display: flex; flex-direction: column; gap: 4px; }
 .o-calc-fig { display: inline-flex; flex-direction: column; }

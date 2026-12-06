@@ -161,7 +161,7 @@
     "setPrice": "Mettre le prix",
     "salePrice": "Prix de vente (HT)",
     "moreOptions": "Plus d'options",
-    "usualChip": "Habituelle {{pct}}",
+    "usualChip": "Habituelle",
     "light": {
       "success": "Bonne marge",
       "warning": "Marge juste",

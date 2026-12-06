@@ -670,12 +670,12 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
         <div className="o-calc-lc__tags">
           {chips}
           {missing}
+          {!ro && (
+            <button type="button" className="o-btn o-btn--secondary o-calc-lc__edit" aria-expanded={boxesOpen} onClick={() => setEditing(!boxesOpen)}>
+              {t(boxesOpen ? 'editor.close' : l.costMissing && e.canPrice ? 'editor.setPrice' : 'editor.edit')}
+            </button>
+          )}
         </div>
-        {!ro && (
-          <button type="button" className="o-btn o-btn--secondary o-calc-lc__edit" aria-expanded={boxesOpen} onClick={() => setEditing(!boxesOpen)}>
-            {t(boxesOpen ? 'editor.close' : l.costMissing && e.canPrice ? 'editor.setPrice' : 'editor.edit')}
-          </button>
-        )}
         {boxesOpen && (
           <div className="o-calc-lc__boxes">
             <div className="o-calc-lc__box">{labelEditor}</div>
@@ -1054,7 +1054,7 @@ function Result({ e, lang }: { e: CalcEstimate; lang: Lang }) {
           <div className="o-calc-chips">
             {chips.map((c) => (
               <button key={c.bp} type="button" className="o-btn o-btn--secondary o-calc-chipbtn" aria-pressed={e.rateBp === c.bp} onClick={() => void s.price({ rateBp: c.bp })}>
-                {c.usual ? t('editor.usualChip', { pct: pctText(c.bp), count: own.data?.usualMarginCount ?? 0 }) : <bdi dir="ltr">{cat(c.bp / 100, ' %')}</bdi>}
+                {c.usual ? <>{t('editor.usualChip')}{SP}<bdi dir="ltr">{pctText(c.bp)}</bdi></> : <bdi dir="ltr">{cat(c.bp / 100, ' %')}</bdi>}
               </button>
             ))}
           </div>
