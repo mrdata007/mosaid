@@ -1,0 +1,1251 @@
+{
+  "screens": [
+    {
+      "path": "/outils/",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/ar.html",
+      "width": 360,
+      "height": 640,
+      "lang": "ar",
+      "dir": "rtl",
+      "clientWidth": 360,
+      "scroll": 360
+    },
+    {
+      "path": "/modeles/",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/ar.html",
+      "width": 360,
+      "height": 640,
+      "lang": "ar",
+      "dir": "rtl",
+      "clientWidth": 360,
+      "scroll": 360
+    },
+    {
+      "path": "/outils/simulateur-prix-reference-marches-publics.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/calculateur-retenue-garantie-btp.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/simulateur-salaire-net-brut-maroc.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/calculateur-amendes-loi-69-21.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/calculateur-devis-marge-btp-atelier.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/convertisseur-montant-lettres-ice-tva.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "width": 360,
+      "height": 640,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 360,
+      "scroll": 378
+    },
+    {
+      "path": "/outils/",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/ar.html",
+      "width": 390,
+      "height": 844,
+      "lang": "ar",
+      "dir": "rtl",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/ar.html",
+      "width": 390,
+      "height": 844,
+      "lang": "ar",
+      "dir": "rtl",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/simulateur-prix-reference-marches-publics.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/calculateur-retenue-garantie-btp.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/simulateur-salaire-net-brut-maroc.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/calculateur-amendes-loi-69-21.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/calculateur-devis-marge-btp-atelier.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/outils/convertisseur-montant-lettres-ice-tva.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "width": 390,
+      "height": 844,
+      "lang": "fr",
+      "dir": "ltr",
+      "clientWidth": 390,
+      "scroll": 390
+    }
+  ],
+  "thirdParty": [],
+  "numbers": [
+    {
+      "where": "Tender works / decimal point / 360",
+      "actual": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "expected": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Tender works / one decimal-comma bid per line / 360",
+      "actual": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,33 DH",
+        "99.166,67 DH"
+      ],
+      "expected": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "Guarantee retention / 20% / 360",
+      "actual": [
+        "700,00 DH",
+        "14.400,00 DH",
+        "700,00 DH",
+        "13.700,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "14.400,00 DH",
+        "700,00 DH",
+        "13.700,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 14% / 360",
+      "actual": [
+        "700,00 DH",
+        "13.680,00 DH",
+        "700,00 DH",
+        "12.980,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "13.680,00 DH",
+        "700,00 DH",
+        "12.980,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 10% / 360",
+      "actual": [
+        "700,00 DH",
+        "13.200,00 DH",
+        "700,00 DH",
+        "12.500,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "13.200,00 DH",
+        "700,00 DH",
+        "12.500,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 7% / 360",
+      "actual": [
+        "700,00 DH",
+        "12.840,00 DH",
+        "700,00 DH",
+        "12.140,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "12.840,00 DH",
+        "700,00 DH",
+        "12.140,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 0% / 360",
+      "actual": [
+        "700,00 DH",
+        "12.000,00 DH",
+        "700,00 DH",
+        "11.300,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "12.000,00 DH",
+        "700,00 DH",
+        "11.300,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Salary gross to net / 360",
+      "actual": [
+        "8.000,00 DH",
+        "7.273,65 DH",
+        "726,35 DH",
+        "9.507,60 DH"
+      ],
+      "expected": [
+        "8.000,00 DH",
+        "7.273,65 DH",
+        "726,35 DH",
+        "9.507,60 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Salary net to gross / 360",
+      "actual": [
+        "8.000,00 DH",
+        "7.273,65 DH"
+      ],
+      "expected": [
+        "8.000,00 DH",
+        "7.273,65 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Late payment / 31 days / 360",
+      "actual": "310,00 DH",
+      "expected": "310,00 DH",
+      "ok": true
+    },
+    {
+      "where": "Late payment / on due date / 360",
+      "actual": "0,00 DH",
+      "expected": "0,00 DH",
+      "ok": true
+    },
+    {
+      "where": "Late payment / date removed / 360",
+      "actual": "310,00 DH",
+      "expected": null,
+      "ok": false
+    },
+    {
+      "where": "Quote and margin / 20% / 360",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.138,40 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.138,40 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 14% / 360",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.031,48 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.031,48 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 10% / 360",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.960,20 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.960,20 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 7% / 360",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.906,74 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.906,74 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 0% / 360",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.782,00 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.782,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Amount in French words / 360",
+      "actual": "Un dirham et un centime",
+      "expected": "un dirham et un centime",
+      "ok": true,
+      "comparison": "case-insensitive"
+    },
+    {
+      "where": "Amount in Arabic words / 360",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "where": "Synthetic valid ICE / 360",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "where": "Synthetic invalid ICE checksum / 360",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 20% / 360",
+      "actual": [
+        "100,05 DH",
+        "20,01 DH",
+        "120,06 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "20,01 DH",
+        "120,06 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 20% / 360",
+      "actual": [
+        "83,38 DH",
+        "16,68 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "83,38 DH",
+        "16,67 DH",
+        "100,05 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "VAT HT to TTC / 14% / 360",
+      "actual": [
+        "100,05 DH",
+        "14,01 DH",
+        "114,06 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "14,01 DH",
+        "114,06 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 14% / 360",
+      "actual": [
+        "87,76 DH",
+        "12,29 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "87,76 DH",
+        "12,29 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 10% / 360",
+      "actual": [
+        "100,05 DH",
+        "10,01 DH",
+        "110,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "10,01 DH",
+        "110,06 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "VAT TTC to HT / 10% / 360",
+      "actual": [
+        "90,95 DH",
+        "9,10 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "90,95 DH",
+        "9,10 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 7% / 360",
+      "actual": [
+        "100,05 DH",
+        "7,00 DH",
+        "107,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "7,00 DH",
+        "107,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 7% / 360",
+      "actual": [
+        "93,50 DH",
+        "6,55 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "93,50 DH",
+        "6,55 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 0% / 360",
+      "actual": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 0% / 360",
+      "actual": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Tender works / decimal point / 390",
+      "actual": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "expected": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Tender works / one decimal-comma bid per line / 390",
+      "actual": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,33 DH",
+        "99.166,67 DH"
+      ],
+      "expected": [
+        "80.000,00 DH",
+        "120.000,00 DH",
+        "98.333,67 DH",
+        "99.166,83 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "Guarantee retention / 20% / 390",
+      "actual": [
+        "700,00 DH",
+        "14.400,00 DH",
+        "700,00 DH",
+        "13.700,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "14.400,00 DH",
+        "700,00 DH",
+        "13.700,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 14% / 390",
+      "actual": [
+        "700,00 DH",
+        "13.680,00 DH",
+        "700,00 DH",
+        "12.980,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "13.680,00 DH",
+        "700,00 DH",
+        "12.980,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 10% / 390",
+      "actual": [
+        "700,00 DH",
+        "13.200,00 DH",
+        "700,00 DH",
+        "12.500,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "13.200,00 DH",
+        "700,00 DH",
+        "12.500,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 7% / 390",
+      "actual": [
+        "700,00 DH",
+        "12.840,00 DH",
+        "700,00 DH",
+        "12.140,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "12.840,00 DH",
+        "700,00 DH",
+        "12.140,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Guarantee retention / 0% / 390",
+      "actual": [
+        "700,00 DH",
+        "12.000,00 DH",
+        "700,00 DH",
+        "11.300,00 DH"
+      ],
+      "expected": [
+        "700,00 DH",
+        "12.000,00 DH",
+        "700,00 DH",
+        "11.300,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Salary gross to net / 390",
+      "actual": [
+        "8.000,00 DH",
+        "7.273,65 DH",
+        "726,35 DH",
+        "9.507,60 DH"
+      ],
+      "expected": [
+        "8.000,00 DH",
+        "7.273,65 DH",
+        "726,35 DH",
+        "9.507,60 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Salary net to gross / 390",
+      "actual": [
+        "8.000,00 DH",
+        "7.273,65 DH"
+      ],
+      "expected": [
+        "8.000,00 DH",
+        "7.273,65 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Late payment / 31 days / 390",
+      "actual": "310,00 DH",
+      "expected": "310,00 DH",
+      "ok": true
+    },
+    {
+      "where": "Late payment / on due date / 390",
+      "actual": "0,00 DH",
+      "expected": "0,00 DH",
+      "ok": true
+    },
+    {
+      "where": "Late payment / date removed / 390",
+      "actual": "310,00 DH",
+      "expected": null,
+      "ok": false
+    },
+    {
+      "where": "Quote and margin / 20% / 390",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.138,40 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.138,40 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 14% / 390",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.031,48 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "2.031,48 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 10% / 390",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.960,20 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.960,20 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 7% / 390",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.906,74 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.906,74 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Quote and margin / 0% / 390",
+      "actual": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.782,00 DH"
+      ],
+      "expected": [
+        "1.350,00 DH",
+        "1.485,00 DH",
+        "1.782,00 DH",
+        "1.782,00 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "Amount in French words / 390",
+      "actual": "Un dirham et un centime",
+      "expected": "un dirham et un centime",
+      "ok": true,
+      "comparison": "case-insensitive"
+    },
+    {
+      "where": "Amount in Arabic words / 390",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "where": "Synthetic valid ICE / 390",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "where": "Synthetic invalid ICE checksum / 390",
+      "actual": 1,
+      "expected": 1,
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 20% / 390",
+      "actual": [
+        "100,05 DH",
+        "20,01 DH",
+        "120,06 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "20,01 DH",
+        "120,06 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 20% / 390",
+      "actual": [
+        "83,38 DH",
+        "16,68 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "83,38 DH",
+        "16,67 DH",
+        "100,05 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "VAT HT to TTC / 14% / 390",
+      "actual": [
+        "100,05 DH",
+        "14,01 DH",
+        "114,06 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "14,01 DH",
+        "114,06 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 14% / 390",
+      "actual": [
+        "87,76 DH",
+        "12,29 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "87,76 DH",
+        "12,29 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 10% / 390",
+      "actual": [
+        "100,05 DH",
+        "10,01 DH",
+        "110,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "10,01 DH",
+        "110,06 DH"
+      ],
+      "ok": false
+    },
+    {
+      "where": "VAT TTC to HT / 10% / 390",
+      "actual": [
+        "90,95 DH",
+        "9,10 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "90,95 DH",
+        "9,10 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 7% / 390",
+      "actual": [
+        "100,05 DH",
+        "7,00 DH",
+        "107,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "7,00 DH",
+        "107,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 7% / 390",
+      "actual": [
+        "93,50 DH",
+        "6,55 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "93,50 DH",
+        "6,55 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT HT to TTC / 0% / 390",
+      "actual": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    },
+    {
+      "where": "VAT TTC to HT / 0% / 390",
+      "actual": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "expected": [
+        "100,05 DH",
+        "0,00 DH",
+        "100,05 DH"
+      ],
+      "ok": true
+    }
+  ],
+  "defects": [
+    "Tender works / one decimal-comma bid per line / 360",
+    "Late payment / date removed / 360",
+    "VAT TTC to HT / 20% / 360",
+    "VAT HT to TTC / 10% / 360",
+    "Tender works / one decimal-comma bid per line / 390",
+    "Late payment / date removed / 390",
+    "VAT TTC to HT / 20% / 390",
+    "VAT HT to TTC / 10% / 390"
+  ],
+  "language": [
+    {
+      "hub": "/outils/",
+      "width": 360,
+      "target": "/ar.html",
+      "lang": "ar",
+      "dir": "rtl",
+      "featureLinks": 0
+    },
+    {
+      "hub": "/modeles/",
+      "width": 360,
+      "target": "/ar.html",
+      "lang": "ar",
+      "dir": "rtl",
+      "featureLinks": 0
+    },
+    {
+      "hub": "/outils/",
+      "width": 390,
+      "target": "/ar.html",
+      "lang": "ar",
+      "dir": "rtl",
+      "featureLinks": 0
+    },
+    {
+      "hub": "/modeles/",
+      "width": 390,
+      "target": "/ar.html",
+      "lang": "ar",
+      "dir": "rtl",
+      "featureLinks": 0
+    }
+  ],
+  "workbookDownloads": [
+    {
+      "card": "/modeles/modele-facture-devis-maroc-excel.html",
+      "file": "/modeles/files/modele-facture-devis-maroc-2026.xlsx",
+      "status": 200,
+      "bytes": 4342,
+      "excel": true
+    },
+    {
+      "card": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "file": "/modeles/files/modele-situation-travaux-decompte-btp.xlsx",
+      "status": 200,
+      "bytes": 3454,
+      "excel": true
+    },
+    {
+      "card": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "file": "/modeles/files/modele-feuille-pointage-ouvriers.xlsx",
+      "status": 200,
+      "bytes": 3261,
+      "excel": true
+    },
+    {
+      "card": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "file": "/modeles/files/modele-bpde-dossier-marches-publics.xlsx",
+      "status": 200,
+      "bytes": 4192,
+      "excel": true
+    },
+    {
+      "card": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "file": "/modeles/files/modele-echeancier-cheques-lcn.xlsx",
+      "status": 200,
+      "bytes": 3069,
+      "excel": true
+    },
+    {
+      "card": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "file": "/modeles/files/pack-bl-bc-fiche-stock-maroc.xlsx",
+      "status": 200,
+      "bytes": 4754,
+      "excel": true
+    }
+  ],
+  "brokenLinks": [
+    {
+      "path": "/outils/legal.html",
+      "status": 404
+    }
+  ],
+  "freeze": "407cce620ed06fbfd9439d0fd289c6c21e07044c",
+  "copy": "mosaid-r4-f41-407cce62"
+}

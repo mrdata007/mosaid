@@ -1,0 +1,130 @@
+{
+  "books": [
+    {
+      "file": "modele-bpde-dossier-marches-publics.xlsx",
+      "sheets": 2,
+      "opened": true,
+      "baselineFormulaErrors": []
+    },
+    {
+      "file": "modele-echeancier-cheques-lcn.xlsx",
+      "sheets": 1,
+      "opened": true,
+      "baselineFormulaErrors": []
+    },
+    {
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "sheets": 2,
+      "opened": true,
+      "baselineFormulaErrors": []
+    },
+    {
+      "file": "modele-feuille-pointage-ouvriers.xlsx",
+      "sheets": 1,
+      "opened": true,
+      "baselineFormulaErrors": []
+    },
+    {
+      "file": "modele-situation-travaux-decompte-btp.xlsx",
+      "sheets": 1,
+      "opened": true,
+      "baselineFormulaErrors": []
+    },
+    {
+      "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+      "sheets": 3,
+      "opened": true,
+      "baselineFormulaErrors": []
+    }
+  ],
+  "cases": [
+    {
+      "file": "modele-bpde-dossier-marches-publics.xlsx",
+      "sheet": "BPDE",
+      "result": "F5",
+      "actual": 57.75,
+      "expected": 57.75,
+      "ok": true
+    },
+    {
+      "file": "modele-echeancier-cheques-lcn.xlsx",
+      "sheet": "Échéancier Chèques & LCN",
+      "result": "G10",
+      "actual": 123.45,
+      "expected": 123.45,
+      "ok": true
+    },
+    {
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "sheet": "Facture Maroc 2026",
+      "result": "G8",
+      "actual": 287.4,
+      "expected": 287.4,
+      "ok": true
+    },
+    {
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "sheet": "Facture Maroc 2026",
+      "result": "F8",
+      "actual": 239.5,
+      "expected": 239.5,
+      "ok": true
+    },
+    {
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "sheet": "Devis Maroc 2026",
+      "result": "F6",
+      "actual": 239.5,
+      "expected": 239.5,
+      "ok": true
+    },
+    {
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "sheet": "Devis Maroc 2026",
+      "result": "G6",
+      "actual": 263.45000000000005,
+      "expected": 263.45,
+      "ok": true
+    },
+    {
+      "file": "modele-feuille-pointage-ouvriers.xlsx",
+      "sheet": "Pointage Mensuel",
+      "result": "I5",
+      "actual": 960.0,
+      "expected": 960.0,
+      "ok": true
+    },
+    {
+      "file": "modele-situation-travaux-decompte-btp.xlsx",
+      "sheet": "Décompte Provisoire BTP",
+      "result": "H6",
+      "actual": 702.5,
+      "expected": 702.5,
+      "ok": true
+    },
+    {
+      "file": "modele-situation-travaux-decompte-btp.xlsx",
+      "sheet": "Décompte Provisoire BTP",
+      "result": "I6",
+      "actual": 281.0,
+      "expected": 281.0,
+      "ok": true
+    },
+    {
+      "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+      "sheet": "Bon de Commande",
+      "result": "E5",
+      "actual": 57.75,
+      "expected": 57.75,
+      "ok": true
+    },
+    {
+      "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+      "sheet": "Fiche de Stock",
+      "result": "F5",
+      "actual": 7.0,
+      "expected": 7.0,
+      "ok": true
+    }
+  ]
+}

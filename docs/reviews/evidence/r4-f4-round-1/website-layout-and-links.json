@@ -1,0 +1,41 @@
+{
+  "legalPath": "/outils/legal.html",
+  "legalStatus": 404,
+  "mobile": {
+    "left": 360,
+    "extent": 378,
+    "scrollX": 0,
+    "offenders": [
+      {
+        "tag": "DIV",
+        "klass": "announce",
+        "right": 370
+      },
+      {
+        "tag": "DIV",
+        "klass": "",
+        "right": 370
+      },
+      {
+        "tag": "A",
+        "klass": "",
+        "right": 370
+      },
+      {
+        "tag": "DIV",
+        "klass": "nav__row",
+        "right": 370
+      },
+      {
+        "tag": "BUTTON",
+        "klass": "nav__box nav__burger",
+        "right": 370
+      },
+      {
+        "tag": "A",
+        "klass": "btn btn--wa btn--wa-dark btn--lg",
+        "right": 368
+      }
+    ]
+  }
+}
