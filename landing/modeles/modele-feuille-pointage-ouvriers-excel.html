@@ -123,7 +123,7 @@
      "name": "Quelles majorations d’heures supplémentaires sont intégrées ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Le modèle prévoit les majorations usuelles du Code du travail marocain : +25 % pour les heures supplémentaires de jour et +50 % pour les heures de nuit ou de repos."
+      "text": "Le modèle prévoit deux colonnes : +25 % pour les heures supplémentaires de jour et +50 % pour celles de nuit. Les majorations pour jours de repos ou fériés ne sont pas calculées : vérifiez-les dans le Code du travail ou avec votre comptable. Les coefficients sont des cellules modifiables."
      }
     },
     {
@@ -142,7 +142,7 @@
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=e36e9a3b">
 <link rel="stylesheet" href="../pages.css?v=69189e18">
-<link rel="stylesheet" href="../outils.css?v=6c28d101">
+<link rel="stylesheet" href="../outils.css?v=feb3c6c9">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=1305d1b5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
@@ -240,6 +240,7 @@
       <h2 id="h-telecharger">Télécharger la feuille de pointage mensuelle Excel</h2>
       <div class="calc">
   <p><strong>modele-feuille-pointage-ouvriers.xlsx</strong> — Suivi mensuel par ouvrier : jours, demi-journées, heures sup +25 % / +50 % et total brut estimé.</p>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable. Ce modèle est un point de départ à adapter à votre situation.</p>
   <div class="calc__actions">
     <a class="btn btn--primary btn--lg" href="../modeles/files/modele-feuille-pointage-ouvriers.xlsx" download>Télécharger le fichier Excel (.xlsx)</a>
     <a class="btn btn--ghost btn--lg" href="../demo.html" data-demo data-cta="trial">Essayer Mosaid 30 jours</a>
@@ -251,7 +252,7 @@
       <h2 id="h-terrain">Passer de la feuille papier au pointage sur téléphone</h2>
       <p>Sur un chantier, les feuilles papier arrivent souvent en retard ou incomplètes en fin de quinzaine. Dans Mosaid, le chef de chantier fait l’appel sur son téléphone avec son code PIN, puis le bureau valide les journées pour préparer les bulletins dans le <a href="../logiciel-paie-maroc.html">module Paie</a> (inclus dans Pro et Marchés, sans reconnaissance faciale ni badgeuse).</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelles majorations d’heures supplémentaires sont intégrées ?</summary><p>Le modèle prévoit les majorations usuelles du Code du travail marocain : +25 % pour les heures supplémentaires de jour et +50 % pour les heures de nuit ou de repos.</p></details><details><summary>Ce fichier calcule-t-il les cotisations CNSS et l’IR ?</summary><p>Il calcule le brut estimé à partir des journées et heures pointées. Pour la CNSS, l’AMO et l’IR, utilisez le simulateur de salaire 2026 ou le module Paie de Mosaid.</p></details></section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelles majorations d’heures supplémentaires sont intégrées ?</summary><p>Le modèle prévoit deux colonnes : +25 % pour les heures supplémentaires de jour et +50 % pour celles de nuit. Les majorations pour jours de repos ou fériés ne sont pas calculées : vérifiez-les dans le Code du travail ou avec votre comptable. Les coefficients sont des cellules modifiables.</p></details><details><summary>Ce fichier calcule-t-il les cotisations CNSS et l’IR ?</summary><p>Il calcule le brut estimé à partir des journées et heures pointées. Pour la CNSS, l’AMO et l’IR, utilisez le simulateur de salaire 2026 ou le module Paie de Mosaid.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../logiciel-btp-suivi-chantier.html"><strong>Chantiers et BTP</strong><span>Pointage sur téléphone, matériaux, stock de chantier et situations.</span></a></li><li><a href="../logiciel-paie-maroc.html"><strong>Paie</strong><span>Bulletins de salaire, CNSS, AMO, IR, acomptes et fichiers bancaires.</span></a></li><li><a href="../outils/simulateur-salaire-net-brut-maroc.html"><strong>Simulateur salaire Maroc 2026</strong><span>Calcul brut/net, CNSS, AMO, IR 2026 et coût total employeur.</span></a></li></ul></section>

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Calculateur amende loi 69-21 délais de paiement Maroc | Mosaid</title>
-<meta name="description" content="Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.">
+<meta name="description" content="Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).">
 <meta name="theme-color" content="#F1EEFF">
 <link rel="canonical" href="https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html">
 <link rel="alternate" hreflang="fr" href="https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html">
 <link rel="icon" href="../img/mosaid_favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../img/favicon_180.png">
 <meta property="og:title" content="Calculateur amende loi 69-21 délais de paiement Maroc | Mosaid">
-<meta property="og:description" content="Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.">
+<meta property="og:description" content="Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mosaid">
 <meta property="og:locale" content="fr_MA">
@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Calculateur amende loi 69-21 délais de paiement Maroc | Mosaid">
-<meta name="twitter:description" content="Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.">
+<meta name="twitter:description" content="Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).">
 <meta name="twitter:image" content="https://mosaid.ma/img/og/mosaid-fr.png">
 <meta name="twitter:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
 <script type="application/ld+json">
@@ -57,7 +57,7 @@
    "@id": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html#webpage",
    "url": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
    "name": "Calculateur amende loi 69-21 délais de paiement Maroc | Mosaid",
-   "description": "Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.",
+   "description": "Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).",
    "inLanguage": "fr",
    "isPartOf": {
     "@id": "https://mosaid.ma/#website"
@@ -116,8 +116,8 @@
   {
    "@type": "WebApplication",
    "@id": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html#tool",
-   "name": "Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL",
-   "description": "Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.",
+   "name": "Calculateur d’amendes loi 69-21 (délais de paiement)",
+   "description": "Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).",
    "url": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
    "inLanguage": "fr",
    "applicationCategory": "BusinessApplication",
@@ -139,26 +139,26 @@
    "mainEntity": [
     {
      "@type": "Question",
-     "name": "Qui doit déposer la déclaration trimestrielle loi 69-21 sur SIMPL ?",
+     "name": "Quelles entreprises sont concernées par la loi 69-21 ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Toutes les entreprises soumises à l’IS ou à l’IR (régime RNR/RNS) dont le chiffre d’affaires annuel hors taxes dépasse 2 millions de dirhams doivent déclarer chaque trimestre leurs factures fournisseurs payées ou échues hors délai."
+      "text": "Le champ d’application (seuil de chiffre d’affaires, obligations de déclaration) doit être vérifié dans le texte en vigueur et dans les notes de la DGI sur tax.gov.ma. Ce calculateur ne les applique pas à votre place."
      }
     },
     {
      "@type": "Question",
-     "name": "À qui est versée l’amende de la loi 69-21 ?",
+     "name": "Ce calcul est-il une base de déclaration ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "L’amende pécuniaire est versée au Trésor public lors de la déclaration sur le portail SIMPL de la DGI, et non au fournisseur. Elle n’est pas déductible fiscalement."
+      "text": "Non. C’est une estimation indicative à vérifier avec votre comptable et avec le texte en vigueur : les taux saisis sont des hypothèses modifiables."
      }
     },
     {
      "@type": "Question",
-     "name": "Que se passe-t-il si une facture a 10 jours de retard ?",
+     "name": "Comment le calculateur traite-t-il 10 jours de retard ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Tout mois de retard entamé compte pour un mois entier : 10 jours de retard déclenchent le taux du 1er mois (taux directeur de Bank Al-Maghrib appliqué sur le montant TTC impayé hors délai)."
+      "text": "Dans ce modèle, toute tranche de 30 jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC."
      }
     }
    ]
@@ -169,11 +169,12 @@
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=e36e9a3b">
 <link rel="stylesheet" href="../pages.css?v=69189e18">
-<link rel="stylesheet" href="../outils.css?v=6c28d101">
+<link rel="stylesheet" href="../outils.css?v=feb3c6c9">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=1305d1b5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
-<script src="../outils.js?v=8b995ec2" defer></script>
+<script src="../words.js?v=885a25c0" defer></script>
+<script src="../outils.js?v=99ec4b4d" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -256,14 +257,14 @@
   <div class="doc__head">
     <div class="wrap doc__wrap">
       <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="../">Accueil</a></li><li><a href="../outils/index.html">Outils gratuits</a></li><li aria-current="page">Amendes Loi 69-21</li></ol></nav>
-      <h1>Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL</h1>
-      <p class="doc__lead">Estimez l’amende de retard de paiement au Maroc due au Trésor en cas de facture fournisseur payée hors délai (loi 69-21) et vérifiez la date limite de votre déclaration trimestrielle SIMPL.</p>
+      <h1>Calculateur d’amendes loi 69-21 (délais de paiement)</h1>
+      <p class="doc__lead">Estimez l’amende de retard de paiement au Maroc en cas de facture fournisseur payée hors délai (loi 69-21), à partir de taux que vous pouvez modifier. Vérifiez le texte en vigueur avant toute décision.</p>
       
       <p class="doc__actions"><a class="btn btn--primary btn--lg" href="../demo.html" data-demo data-cta="trial">Demander une démo</a> <a class="btn btn--wa btn--lg" href="https://wa.me/212660904166?text=Bonjour%2C%20je%20souhaite%20une%20d%C3%A9mo%20de%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>Demander une démo sur WhatsApp</a> <a class="btn btn--ghost btn--lg" href="../tarifs.html">Tarifs</a></p>
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#calculateur">Calculateur</a></li><li><a href="#regles-69-21">Règles et SIMPL</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#calculateur">Calculateur</a></li><li><a href="#regles-69-21">Hypothèses</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="calculateur" aria-labelledby="h-calculateur">
       <h2 id="h-calculateur">Estimer l’amende de retard de paiement (loi 69-21)</h2>
       <div class="calc" id="calc-loi6921">
@@ -289,21 +290,28 @@
       <input id="l69-pay" type="date" value="2026-12-06">
     </div>
     <div class="calc__field">
-      <label for="l69-bam">Taux directeur Bank Al-Maghrib (%)</label>
+      <label for="l69-bam">Taux directeur Bank Al-Maghrib (%) : hypothèse modifiable</label>
       <input id="l69-bam" type="number" min="0" max="15" step="0.05" value="2.25">
-      <span class="calc__hint">Appliqué au 1er mois de retard (modifiable si BAM révise son taux).</span>
+      <span class="calc__hint">Hypothèse de départ appliquée au 1er mois de retard : saisissez le taux en vigueur (bkam.ma). Vérifiez le texte en vigueur.</span>
+    </div>
+    <div class="calc__field">
+      <label for="l69-maj">Majoration par mois de retard supplémentaire (%) : hypothèse modifiable</label>
+      <input id="l69-maj" type="number" min="0" max="15" step="0.05" value="0.85">
+      <span class="calc__hint">Hypothèse de départ, à vérifier dans la loi 69-21 en vigueur.</span>
     </div>
   </div>
   <div class="calc__results" id="l69-out" aria-live="polite"></div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 </div>
     </section>
     <section class="doc__sec" id="regles-69-21" aria-labelledby="h-regles-69-21">
-      <h2 id="h-regles-69-21">Règles de la loi 69-21 et déclaration trimestrielle SIMPL</h2>
-      <p>La <strong>loi n° 69-21</strong> encadre les délais de paiement interentreprises au Maroc pour les entreprises réalisant un chiffre d’affaires annuel hors taxes supérieur à <strong>2 millions de dirhams</strong> :</p>
-<ul><li><strong>Délai autorisé :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou jusqu’à 120 jours maximum si un accord écrit existe entre les parties.</li><li><strong>Calcul de l’amende :</strong> appliquée sur le <strong>montant TTC</strong> payé hors délai, au taux directeur de Bank Al-Maghrib pour le 1er mois de retard, majoré de <strong>0,85 % par mois ou fraction de mois supplémentaire</strong>. Tout mois commencé est dû en entier.</li><li><strong>Déclaration trimestrielle SIMPL :</strong> à déposer avant la fin du mois suivant chaque trimestre civil (30 avril, 31 juillet, 31 octobre, 31 janvier), même en l’absence de factures en retard.</li></ul>
+      <h2 id="h-regles-69-21">Hypothèses de calcul de la loi 69-21 (à vérifier)</h2>
+      <p class="doc__note"><strong>Vérifiez le texte en vigueur</strong> (loi 69-21 au Bulletin officiel, notes de la DGI sur tax.gov.ma) : les points ci-dessous sont les hypothèses de départ du calculateur, pas une lecture juridique de la loi.</p>
+<p>La <strong>loi n° 69-21</strong> encadre les délais de paiement entre entreprises au Maroc :</p>
+<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de 30 jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
 <p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="../comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Qui doit déposer la déclaration trimestrielle loi 69-21 sur SIMPL ?</summary><p>Toutes les entreprises soumises à l’IS ou à l’IR (régime RNR/RNS) dont le chiffre d’affaires annuel hors taxes dépasse 2 millions de dirhams doivent déclarer chaque trimestre leurs factures fournisseurs payées ou échues hors délai.</p></details><details><summary>À qui est versée l’amende de la loi 69-21 ?</summary><p>L’amende pécuniaire est versée au Trésor public lors de la déclaration sur le portail SIMPL de la DGI, et non au fournisseur. Elle n’est pas déductible fiscalement.</p></details><details><summary>Que se passe-t-il si une facture a 10 jours de retard ?</summary><p>Tout mois de retard entamé compte pour un mois entier : 10 jours de retard déclenchent le taux du 1er mois (taux directeur de Bank Al-Maghrib appliqué sur le montant TTC impayé hors délai).</p></details></section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelles entreprises sont concernées par la loi 69-21 ?</summary><p>Le champ d’application (seuil de chiffre d’affaires, obligations de déclaration) doit être vérifié dans le texte en vigueur et dans les notes de la DGI sur tax.gov.ma. Ce calculateur ne les applique pas à votre place.</p></details><details><summary>Ce calcul est-il une base de déclaration ?</summary><p>Non. C’est une estimation indicative à vérifier avec votre comptable et avec le texte en vigueur : les taux saisis sont des hypothèses modifiables.</p></details><details><summary>Comment le calculateur traite-t-il 10 jours de retard ?</summary><p>Dans ce modèle, toute tranche de 30 jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../comptabilite-facturation-maroc.html"><strong>Facturation et comptabilité</strong><span>Factures, TVA du mois, règlements et rapprochement bancaire.</span></a></li><li><a href="../articles/delais-paiement-relance-impayes.html"><strong>Délais de paiement et impayés</strong><span>La loi 69-21 expliquée, la déclaration et un calendrier de relance prêt à adapter.</span></a></li><li><a href="../outils/convertisseur-montant-lettres-ice-tva.html"><strong>Montant en lettres, ICE & TVA</strong><span>Conversion FR/AR pour chèques et factures, contrôle ICE 15 chiffres et TVA.</span></a></li></ul></section>

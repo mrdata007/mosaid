@@ -5,6 +5,7 @@ const extraCss = ['outils.css'];
 
 const dlBox = (file, label, details) => `<div class="calc">
   <p><strong>${label}</strong> — ${details}</p>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable. Ce modèle est un point de départ à adapter à votre situation.</p>
   <div class="calc__actions">
     <a class="btn btn--primary btn--lg" href="modeles/files/${file}" download>Télécharger le fichier Excel (.xlsx)</a>
     <a class="btn btn--ghost btn--lg" href="demo.html" data-demo data-cta="trial">Essayer Mosaid 30 jours</a>
@@ -20,10 +21,10 @@ const MODELES = [
     crumb: 'Modèle facture et devis Maroc',
     extraCss,
     title: 'Modèle facture et devis Maroc 2026 Excel gratuit | Mosaid',
-    description: 'Téléchargez gratuitement notre modèle de facture et devis conforme Maroc 2026 sur Excel : ICE, IF, RC, patente, numérotation continue et TVA 20 % / 10 %.',
-    h1: 'Modèles de facture et devis conformes Maroc 2026 (Excel)',
-    lead: 'Un classeur Excel prêt à l’emploi avec deux onglets (Facture et Devis) intégrant les mentions obligatoires de l’article 145 du CGI : ICE, IF, RC, patente, numérotation continue et taux de TVA 20 % / 10 %.',
-    card: ['Modèle facture et devis Maroc', 'Classeur Excel 2026 avec ICE, IF, RC, TVA 20 % / 10 % et totaux automatiques.'],
+    description: 'Téléchargez gratuitement notre modèle de facture et devis Maroc 2026 sur Excel : il reprend les mentions de l’article 145 du CGI (ICE, IF, RC, patente).',
+    h1: 'Modèles de facture et devis Maroc 2026 (Excel)',
+    lead: 'Un classeur Excel prêt à l’emploi avec deux onglets (Facture et Devis) qui reprend les mentions de l’article 145 du CGI : ICE, IF, RC, patente, numérotation continue et taux de TVA modifiable ligne par ligne.',
+    card: ['Modèle facture et devis Maroc', 'Classeur Excel 2026 avec ICE, IF, RC, taux de TVA modifiable et totaux automatiques.'],
     related: ['comptabilite-facturation-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/mentions-facture-maroc.html'],
     sections: [
       {
@@ -31,19 +32,19 @@ const MODELES = [
         h2: 'Télécharger le modèle Excel facture et devis 2026',
         toc: 'Télécharger',
         body: `${dlBox('modele-facture-devis-maroc-2026.xlsx', 'modele-facture-devis-maroc-2026.xlsx', '2 onglets (Facture + Devis), formules automatiques HT / TVA / TTC, prêt à imprimer en A4.')}
-<p>Ce modèle facture Maroc Excel gratuit calcule automatiquement chaque ligne HT, la ventilation de TVA (20 %, 10 % ou 0 %) et le total TTC en dirhams. Pour convertir le total en toutes lettres en français ou en arabe, utilisez notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">convertisseur montant en lettres et vérificateur ICE</a>.</p>`,
+<p>Ce modèle facture Maroc Excel gratuit calcule automatiquement chaque ligne HT, la ventilation de TVA (taux modifiable ligne par ligne) et le total TTC en dirhams. Pour convertir le total en toutes lettres en français ou en arabe, utilisez notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">convertisseur montant en lettres et vérificateur ICE</a>.</p>`,
       },
       {
         id: 'mentions',
         h2: 'Mentions obligatoires d’une facture au Maroc (article 145 du CGI)',
         toc: 'Mentions obligatoires',
-        body: `<ul><li><strong>Identifiants de votre entreprise :</strong> raison sociale, adresse, ICE (15 chiffres), identifiant fiscal (IF), registre du commerce (RC) et taxe professionnelle (patente).</li><li><strong>Identifiants du client :</strong> raison sociale, adresse et ICE client (obligatoire en B2B).</li><li><strong>Numérotation continue :</strong> série chronologique sans rupture ni doublon (ex. FA-2026-0001).</li><li><strong>Détail fiscal :</strong> date, désignation, quantité, prix unitaire HT, taux de TVA (20 %, 10 % ou 0 %), montant de TVA, total TTC et mode de règlement (avec droit de timbre de 0,25 % en cas de paiement en espèces).</li></ul>
+        body: `<ul><li><strong>Identifiants de votre entreprise :</strong> raison sociale, adresse, ICE (15 chiffres), identifiant fiscal (IF), registre du commerce (RC) et taxe professionnelle (patente).</li><li><strong>Identifiants du client :</strong> raison sociale, adresse et ICE client (obligatoire en B2B).</li><li><strong>Numérotation continue :</strong> série chronologique sans rupture ni doublon (ex. FA-2026-0001).</li><li><strong>Détail fiscal :</strong> date, désignation, quantité, prix unitaire HT, taux de TVA, montant de TVA, total TTC et mode de règlement (avec droit de timbre de 0,25 % en cas de paiement en espèces).</li></ul>
 <p>Dès que votre volume dépasse quelques factures par mois, Excel ne protège plus la numérotation continue ni le suivi des impayés. Le <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc Mosaid</a> transforme vos devis en commandes, bons de livraison et factures PDF sans ressaisie.</p>`,
       },
     ],
     faq: [
       ['Ce modèle Excel de facture est-il gratuit et sans inscription ?', 'Oui. Vous pouvez télécharger le fichier .xlsx directement, sans créer de compte ni laisser votre adresse e-mail.'],
-      ['Quels taux de TVA figurent dans le modèle 2026 ?', 'Le classeur est prêt pour les taux de TVA en vigueur au Maroc en 2026 (20 %, 10 % et 0 %). Vous pouvez adapter le taux ligne par ligne.'],
+      ['Quels taux de TVA figurent dans le modèle 2026 ?', 'Le classeur propose les taux les plus courants (20 %, 14 %, 10 %, 7 %, 0 %) et vous pouvez adapter le taux ligne par ligne. Le taux applicable dépend de l’opération : vérifiez-le avec votre comptable.'],
       ['Pourquoi passer d’un modèle Excel à un logiciel de facturation ?', 'Un tableur ne bloque pas les doublons de numéros, ne suit pas automatiquement les relances d’impayés et oblige à ressaisir les devis en bons de livraison puis en factures.'],
     ],
   },
@@ -65,7 +66,7 @@ const MODELES = [
         id: 'telecharger',
         h2: 'Télécharger le modèle Excel de décompte provisoire BTP',
         toc: 'Télécharger',
-        body: `${dlBox('modele-situation-travaux-decompte-btp.xlsx', 'modele-situation-travaux-decompte-btp.xlsx', 'Formules automatiques cumul HT, période HT, TVA 20 %, retenue de garantie 10 % plafonnée à 7 % et net à payer.')}
+        body: `${dlBox('modele-situation-travaux-decompte-btp.xlsx', 'modele-situation-travaux-decompte-btp.xlsx', 'Formules automatiques cumul HT, période HT, TVA, retenue de garantie 10 % plafonnée à 7 % (taux dans des cellules modifiables) et net à payer.')}
 <p>Ce modèle décompte provisoire BTP et situation de travaux Excel au Maroc vous permet d’aligner les quantités du chantier avec les montants facturés au maître d’ouvrage. Pour simuler plusieurs décomptes successifs en ligne, essayez aussi notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a>.</p>`,
       },
       {
@@ -110,7 +111,7 @@ const MODELES = [
       },
     ],
     faq: [
-      ['Quelles majorations d’heures supplémentaires sont intégrées ?', 'Le modèle prévoit les majorations usuelles du Code du travail marocain : +25 % pour les heures supplémentaires de jour et +50 % pour les heures de nuit ou de repos.'],
+      ['Quelles majorations d’heures supplémentaires sont intégrées ?', 'Le modèle prévoit deux colonnes : +25 % pour les heures supplémentaires de jour et +50 % pour celles de nuit. Les majorations pour jours de repos ou fériés ne sont pas calculées : vérifiez-les dans le Code du travail ou avec votre comptable. Les coefficients sont des cellules modifiables.'],
       ['Ce fichier calcule-t-il les cotisations CNSS et l’IR ?', 'Il calcule le brut estimé à partir des journées et heures pointées. Pour la CNSS, l’AMO et l’IR, utilisez le simulateur de salaire 2026 ou le module Paie de Mosaid.'],
     ],
   },
@@ -235,7 +236,7 @@ const HUB = {
       toc: 'Modèles Excel',
       body: `<p>Chaque fichier s’ouvre directement dans Microsoft Excel, LibreOffice Calc ou Google Sheets, sans macro ni inscription.</p>
 <ul class="outils-grid">
-  <li><a class="outils-card" href="modeles/modele-facture-devis-maroc-excel.html"><span class="outils-card__tag">Facturation 2026</span><strong>Modèle facture et devis conformes Maroc</strong><span>ICE, IF, RC, patente, numérotation continue et TVA 20 % / 10 %.</span></a></li>
+  <li><a class="outils-card" href="modeles/modele-facture-devis-maroc-excel.html"><span class="outils-card__tag">Facturation 2026</span><strong>Modèle facture et devis Maroc</strong><span>Reprend les mentions de l’article 145 du CGI : ICE, IF, RC, patente, numérotation, TVA modifiable.</span></a></li>
   <li><a class="outils-card" href="modeles/modele-situation-travaux-decompte-btp-excel.html"><span class="outils-card__tag">BTP &amp; CCAG-T</span><strong>Situation de travaux et décompte provisoire</strong><span>Quantités cumulées, période, TVA 20 % et plafond RG 7 %.</span></a></li>
   <li><a class="outils-card" href="modeles/modele-feuille-pointage-ouvriers-excel.html"><span class="outils-card__tag">Chantier &amp; Atelier</span><strong>Feuille de pointage ouvriers et heures sup</strong><span>Jours normaux, demi-journées, HS +25 % / +50 % et brut estimé.</span></a></li>
   <li><a class="outils-card" href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html"><span class="outils-card__tag">Marchés publics</span><strong>Bordereau des prix (BPDE) &amp; checklist admin</strong><span>Détail estimatif calculé + liste de contrôle arrêté 1689-23.</span></a></li>

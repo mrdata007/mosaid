@@ -2,7 +2,8 @@
 // Built by landing/tools/seo/build.mjs via template.mjs (uses ../outils.css and ../outils.js).
 const updated = '2026-12-06';
 const extraCss = ['outils.css'];
-const extraJs = ['outils.js'];
+const extraJs = ['words.js', 'outils.js'];
+const EST = '<p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>';
 
 const TOOLS = [
   {
@@ -15,7 +16,7 @@ const TOOLS = [
     extraJs,
     webApp: true,
     title: 'Simulateur prix de référence marchés publics Maroc | Mosaid',
-    description: 'Calculez le prix de référence (décret 2-22-431), les seuils d’exclusion 20 % / 25 % et votre fenêtre gagnante sur les marchés publics au Maroc.',
+    description: 'Simulez le prix de référence des marchés de travaux (décret 2-22-431), les seuils 20 % / 25 % et votre fenêtre gagnante sur les marchés publics au Maroc.',
     h1: 'Simulateur de prix de référence (décret 2-22-431) et fenêtre gagnante',
     lead: 'Ce calculateur de prix de référence pour les marchés publics au Maroc vous permet de saisir l’estimation du maître d’ouvrage et les offres attendues des concurrents afin d’écarter les offres excessives ou anormalement basses et situer votre offre.',
     card: ['Simulateur prix de référence', 'Décret 2-22-431, seuils 20 % / 25 % et fenêtre gagnante.'],
@@ -31,7 +32,7 @@ const TOOLS = [
       <label for="pr-type">Type de marché</label>
       <select id="pr-type">
         <option value="travaux">Travaux (seuil bas -20 % / haut +20 %)</option>
-        <option value="fournitures">Fournitures ou services (seuil bas -25 % / haut +20 %)</option>
+        <option value="fournitures">Fournitures ou services (seuil bas -25 % / haut +20 %, comparaison simple)</option>
       </select>
     </div>
     <div class="calc__field">
@@ -53,21 +54,23 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="pr-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
         id: 'regles',
-        h2: 'Formule du décret n° 2-22-431 (articles 43 et 44)',
+        h2: 'Formule du décret n° 2-22-431 (marchés de travaux)',
         toc: 'Formule réglementaire',
         body: `<p>Pour attribuer un marché public au Maroc selon le décret n° 2-22-431, la commission d’appel d’offres procède en trois étapes :</p>
 <ol><li><strong>Écartement des offres hors seuils :</strong> toute offre supérieure de plus de <strong>20 %</strong> à l’estimation est écartée comme excessive. Toute offre inférieure de plus de <strong>20 %</strong> (marchés de travaux) ou de <strong>25 %</strong> (fournitures et services) est écartée comme anormalement basse.</li><li><strong>Calcul du prix de référence P :</strong> moyenne arithmétique entre l’estimation du maître d’ouvrage (E) et la moyenne des offres financièrement recevables (M), soit <strong>P = (E + M) / 2</strong>.</li><li><strong>Classement :</strong> l’offre retenue est la plus proche du prix de référence <strong>par le dessous</strong>. Si aucune offre recevable n’est inférieure ou égale à P, la commission retient l’offre la plus proche par le dessus.</li></ol>
+<p class="doc__note">Ce calcul du prix de référence et ce classement ne sont appliqués par le simulateur qu’aux marchés de <strong>travaux</strong>. Pour les fournitures et les services, l’outil montre seulement la comparaison de chaque offre avec l’estimation (seuils -25 % / +20 %) : règle à vérifier selon le décret 2-22-431 et le règlement de consultation.</p>
 <p>Pour préparer vos dossiers sur le portail marocain des marchés publics, suivre vos cautions, votre bordereau des prix et vos contrats après attribution, découvrez le <a href="logiciel-marches-publics-maroc.html">module Marchés publics de Mosaid</a>.</p>`,
       },
     ],
     faq: [
-      ['Quelle est la différence entre les seuils de 20 % et 25 % ?', 'Le seuil d’offre anormalement basse est fixé à -20 % par rapport à l’estimation pour les marchés de travaux, et à -25 % pour les marchés de fournitures et de services (autres que les études). Le plafond d’offre excessive est de +20 % dans les deux cas.'],
-      ['Comment fonctionne la fenêtre gagnante dans ce simulateur ?', 'À partir de l’estimation et des offres recevables des concurrents saisis, le simulateur calcule la borne haute maximale qui reste inférieure ou égale au prix de référence recalculé avec votre propre offre, tout en restant au-dessus de l’offre concurrente immédiatement inférieure.'],
-      ['Ce simulateur remplace-t-il l’étude de prix réelle ?', 'Non. Il sert à tester des scénarios de positionnement. Avant de remettre une offre, vérifiez toujours votre déboursé sec et vos marges réelles sur chaque ligne du bordereau des prix.'],
+      ['Quelle est la différence entre les seuils de 20 % et 25 % ?', 'Le simulateur retient -20 % par rapport à l’estimation pour les marchés de travaux et -25 % pour les fournitures et services, avec un plafond d’offre excessive de +20 % dans les deux cas. Vérifiez ces seuils dans le décret 2-22-431.'],
+      ['Comment fonctionne la fenêtre gagnante dans ce simulateur ?', 'Pour un marché de travaux, à partir de l’estimation et des offres recevables des concurrents saisis, le simulateur calcule la borne haute maximale qui reste inférieure ou égale au prix de référence recalculé avec votre propre offre, tout en restant au-dessus de l’offre concurrente immédiatement inférieure.'],
+      ['Ce simulateur remplace-t-il l’étude de prix réelle ?', 'Non. Il s’agit d’une estimation indicative, à vérifier avec votre comptable. Il sert à tester des scénarios de positionnement. Avant de remettre une offre, vérifiez toujours votre déboursé sec et vos marges réelles sur chaque ligne du bordereau des prix.'],
     ],
   },
   {
@@ -109,9 +112,11 @@ const TOOLS = [
     <div class="calc__field">
       <label for="rg-tva">Taux de TVA (%)</label>
       <select id="rg-tva">
-        <option value="20">20 % (travaux immobiliers)</option>
+        <option value="20">20 % (taux le plus courant)</option>
+        <option value="14">14 %</option>
         <option value="10">10 %</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
     <div class="calc__field calc__field--full">
@@ -125,6 +130,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="rg-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
@@ -197,7 +203,7 @@ const TOOLS = [
       <span class="calc__hint">50 DH/mois par personne (600 DH/an, plafond 3 600 DH/an en 2026).</span>
     </div>
     <div class="calc__field">
-      <label for="sal-cimr">CIMR (part salariale, optionnel)</label>
+      <label for="sal-cimr">CIMR (part salariale que vous saisissez, optionnel)</label>
       <select id="sal-cimr">
         <option value="0">Non affilié (0 %)</option>
         <option value="3">3 %</option>
@@ -207,6 +213,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="sal-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
@@ -235,10 +242,10 @@ const TOOLS = [
     extraJs,
     webApp: true,
     title: 'Calculateur amende loi 69-21 délais de paiement Maroc | Mosaid',
-    description: 'Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.',
-    h1: 'Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL',
-    lead: 'Estimez l’amende de retard de paiement au Maroc due au Trésor en cas de facture fournisseur payée hors délai (loi 69-21) et vérifiez la date limite de votre déclaration trimestrielle SIMPL.',
-    card: ['Amendes loi 69-21', 'Calcul du taux BAM + 0,85 %/mois et échéancier trimestriel SIMPL.'],
+    description: 'Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).',
+    h1: 'Calculateur d’amendes loi 69-21 (délais de paiement)',
+    lead: 'Estimez l’amende de retard de paiement au Maroc en cas de facture fournisseur payée hors délai (loi 69-21), à partir de taux que vous pouvez modifier. Vérifiez le texte en vigueur avant toute décision.',
+    card: ['Amendes loi 69-21', 'Estimation avec taux BAM et majoration mensuelle modifiables.'],
     related: ['comptabilite-facturation-maroc.html', 'articles/delais-paiement-relance-impayes.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
     sections: [
       {
@@ -268,27 +275,34 @@ const TOOLS = [
       <input id="l69-pay" type="date" value="2026-12-06">
     </div>
     <div class="calc__field">
-      <label for="l69-bam">Taux directeur Bank Al-Maghrib (%)</label>
+      <label for="l69-bam">Taux directeur Bank Al-Maghrib (%) : hypothèse modifiable</label>
       <input id="l69-bam" type="number" min="0" max="15" step="0.05" value="2.25">
-      <span class="calc__hint">Appliqué au 1er mois de retard (modifiable si BAM révise son taux).</span>
+      <span class="calc__hint">Hypothèse de départ appliquée au 1er mois de retard : saisissez le taux en vigueur (bkam.ma). Vérifiez le texte en vigueur.</span>
+    </div>
+    <div class="calc__field">
+      <label for="l69-maj">Majoration par mois de retard supplémentaire (%) : hypothèse modifiable</label>
+      <input id="l69-maj" type="number" min="0" max="15" step="0.05" value="0.85">
+      <span class="calc__hint">Hypothèse de départ, à vérifier dans la loi 69-21 en vigueur.</span>
     </div>
   </div>
   <div class="calc__results" id="l69-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
         id: 'regles-69-21',
-        h2: 'Règles de la loi 69-21 et déclaration trimestrielle SIMPL',
-        toc: 'Règles et SIMPL',
-        body: `<p>La <strong>loi n° 69-21</strong> encadre les délais de paiement interentreprises au Maroc pour les entreprises réalisant un chiffre d’affaires annuel hors taxes supérieur à <strong>2 millions de dirhams</strong> :</p>
-<ul><li><strong>Délai autorisé :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou jusqu’à 120 jours maximum si un accord écrit existe entre les parties.</li><li><strong>Calcul de l’amende :</strong> appliquée sur le <strong>montant TTC</strong> payé hors délai, au taux directeur de Bank Al-Maghrib pour le 1er mois de retard, majoré de <strong>0,85 % par mois ou fraction de mois supplémentaire</strong>. Tout mois commencé est dû en entier.</li><li><strong>Déclaration trimestrielle SIMPL :</strong> à déposer avant la fin du mois suivant chaque trimestre civil (30 avril, 31 juillet, 31 octobre, 31 janvier), même en l’absence de factures en retard.</li></ul>
+        h2: 'Hypothèses de calcul de la loi 69-21 (à vérifier)',
+        toc: 'Hypothèses',
+        body: `<p class="doc__note"><strong>Vérifiez le texte en vigueur</strong> (loi 69-21 au Bulletin officiel, notes de la DGI sur tax.gov.ma) : les points ci-dessous sont les hypothèses de départ du calculateur, pas une lecture juridique de la loi.</p>
+<p>La <strong>loi n° 69-21</strong> encadre les délais de paiement entre entreprises au Maroc :</p>
+<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de 30 jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
 <p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>`,
       },
     ],
     faq: [
-      ['Qui doit déposer la déclaration trimestrielle loi 69-21 sur SIMPL ?', 'Toutes les entreprises soumises à l’IS ou à l’IR (régime RNR/RNS) dont le chiffre d’affaires annuel hors taxes dépasse 2 millions de dirhams doivent déclarer chaque trimestre leurs factures fournisseurs payées ou échues hors délai.'],
-      ['À qui est versée l’amende de la loi 69-21 ?', 'L’amende pécuniaire est versée au Trésor public lors de la déclaration sur le portail SIMPL de la DGI, et non au fournisseur. Elle n’est pas déductible fiscalement.'],
-      ['Que se passe-t-il si une facture a 10 jours de retard ?', 'Tout mois de retard entamé compte pour un mois entier : 10 jours de retard déclenchent le taux du 1er mois (taux directeur de Bank Al-Maghrib appliqué sur le montant TTC impayé hors délai).'],
+      ['Quelles entreprises sont concernées par la loi 69-21 ?', 'Le champ d’application (seuil de chiffre d’affaires, obligations de déclaration) doit être vérifié dans le texte en vigueur et dans les notes de la DGI sur tax.gov.ma. Ce calculateur ne les applique pas à votre place.'],
+      ['Ce calcul est-il une base de déclaration ?', 'Non. C’est une estimation indicative à vérifier avec votre comptable et avec le texte en vigueur : les taux saisis sont des hypothèses modifiables.'],
+      ['Comment le calculateur traite-t-il 10 jours de retard ?', 'Dans ce modèle, toute tranche de 30 jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.'],
     ],
   },
   {
@@ -345,12 +359,15 @@ const TOOLS = [
       <label for="dv-tva">Taux de TVA Maroc</label>
       <select id="dv-tva">
         <option value="20">20 % (taux normal)</option>
-        <option value="10">10 % (taux réduit)</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
   </div>
   <div class="calc__results" id="dv-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
@@ -365,7 +382,7 @@ const TOOLS = [
     faq: [
       ['Quelle est la différence entre taux de marge et taux de marque ?', 'Le taux de marge divise votre bénéfice par votre prix de revient (ex. +20 % au-dessus du coût). Le taux de marque divise ce même bénéfice par le prix de vente HT (soit 16,67 % dans cet exemple).'],
       ['Pourquoi intégrer un pourcentage de chutes dans un devis ?', 'En menuiserie, métallerie, carrelage ou peinture, les découpes et pertes représentent couramment 5 % à 15 % de la matière achetée. Les intégrer dès le déboursé sec évite d’éroder votre marge nette.'],
-      ['Quels taux de TVA s’appliquent aux travaux au Maroc en 2026 ?', 'Le taux normal de 20 % s’applique à la grande majorité des travaux immobiliers et fabrications ; le taux de 10 % ou l’exonération (0 %) concernent des cas spécifiques prévus par le CGI.'],
+      ['Quels taux de TVA utiliser pour un devis au Maroc ?', 'Les taux les plus courants sont 20 % (taux normal), 14 %, 10 % et 7 %, ainsi que l’absence de TVA pour les opérations exonérées. Le taux applicable dépend de l’opération : vérifiez-le dans le CGI ou avec votre comptable.'],
     ],
   },
   {
@@ -403,15 +420,17 @@ const TOOLS = [
     <div class="calc__box-head"><span class="calc__box-title">بالعربية (Arabe)</span><button type="button" class="calc__btn" data-copy="kit-ar">Copier</button></div>
     <p id="kit-ar" lang="ar" dir="rtl"></p>
   </div>
+  ${EST}
 
   <h3 id="verificateur-ice">2. Vérificateur d’ICE marocain (15 chiffres — clé Modulo 97)</h3>
   <div class="calc__grid">
     <div class="calc__field calc__field--full">
       <label for="kit-ice">Numéro ICE à vérifier</label>
-      <input id="kit-ice" type="text" inputmode="numeric" maxlength="20" value="003976749000084" placeholder="Ex. 003976749000084">
+      <input id="kit-ice" type="text" inputmode="numeric" maxlength="20" value="123456789000014" placeholder="Ex. 123456789000014 (numéro fictif)">
     </div>
   </div>
   <div id="kit-ice-out" aria-live="polite"></div>
+  ${EST}
 
   <h3 id="calculateur-tva">3. Calculateur TVA Maroc (HT ↔ TTC)</h3>
   <div class="calc__grid">
@@ -430,12 +449,15 @@ const TOOLS = [
       <label for="kit-tva-rate">Taux de TVA</label>
       <select id="kit-tva-rate">
         <option value="20">20 % (taux normal)</option>
-        <option value="10">10 % (taux réduit)</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
   </div>
   <div class="calc__results" id="kit-tva-out" aria-live="polite"></div>
+  ${EST}
 </div>`,
       },
       {
@@ -476,7 +498,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/simulateur-prix-reference-marches-publics.html"><span class="outils-card__tag">Marchés publics</span><strong>Simulateur de prix de référence (décret 2-22-431)</strong><span>Calculez les seuils 20 % / 25 %, le prix de référence P et votre fenêtre gagnante.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-retenue-garantie-btp.html"><span class="outils-card__tag">BTP &amp; Chantiers</span><strong>Calculateur de retenue de garantie 7 % (CCAG-T)</strong><span>Suivez le prélèvement de 10 % par décompte, le plafond de 7 % et le net à payer.</span></a></li>
   <li><a class="outils-card" href="outils/simulateur-salaire-net-brut-maroc.html"><span class="outils-card__tag">Paie Maroc 2026</span><strong>Simulateur salaire net / brut, CNSS, AMO et IR 2026</strong><span>Conversion brut ↔ net, ancienneté, charges de famille et coût total employeur.</span></a></li>
-  <li><a class="outils-card" href="outils/calculateur-amendes-loi-69-21.html"><span class="outils-card__tag">Facturation &amp; DGI</span><strong>Calculateur d’amendes loi 69-21 et SIMPL</strong><span>Estimez l’amende de retard (taux BAM + 0,85 %/mois) et l’échéance trimestrielle SIMPL.</span></a></li>
+  <li><a class="outils-card" href="outils/calculateur-amendes-loi-69-21.html"><span class="outils-card__tag">Facturation &amp; DGI</span><strong>Calculateur d’amendes loi 69-21 (délais de paiement)</strong><span>Estimez l’amende de retard avec des taux modifiables (hypothèses à vérifier).</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
 </ul>`,
