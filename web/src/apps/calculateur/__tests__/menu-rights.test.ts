@@ -7,8 +7,11 @@ import { CALCULATEUR } from '../app';
 const shown = (codes: string[]) => Object.entries(CALCULATEUR.actions).filter(([, a]) => grantsAction(new Set(codes), a)).map(([id]) => id);
 
 describe('Calculateur menu by rights', () => {
-  it('owner-like office (calc.price, purchase prices, all sites): every page', () => {
-    expect(shown(['calc.use', 'calc.price', 'purchase_prices.view', 'sites.view', 'sites.view_all'])).toEqual(['calculs', 'tarifs', 'sans-valeur', 'listes-prix', 'reglages']);
+  it('owner-like office (calc.price, costs.view, purchase prices, all sites): every page', () => {
+    expect(shown(['calc.use', 'calc.price', 'costs.view', 'purchase_prices.view', 'sites.view', 'sites.view_all'])).toEqual(['calculs', 'tarifs', 'sans-valeur', 'listes-prix', 'reglages']);
+  });
+  it('#443 pricer without costs.view: Calculs only (no money page)', () => {
+    expect(shown(['calc.use', 'calc.price', 'purchase_prices.view', 'sites.view_all'])).toEqual(['calculs']);
   });
   it('métreur (calc.use only): Calculs only', () => {
     expect(shown(['calc.use'])).toEqual(['calculs']);

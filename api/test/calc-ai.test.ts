@@ -173,7 +173,7 @@ beforeAll(async () => {
   expect([cost.v, Number(cost.q)]).toEqual([String(SENTINELS.cmup), 1]);
   // a delegated pricer (the ventes role): calc.use + calc.price (+ what it requires) + calc.templates, and tenders.view / manage by template
   await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code)
-               SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'calc.templates']) x
+               SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'calc.templates', 'costs.view']) x
                ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]);
 }, 400_000);
 
