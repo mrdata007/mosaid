@@ -41,6 +41,7 @@ export const COLLECTION_ENTRIES = [
         customerId: str(r.customer_id),
         customerName: str(r.customer_name),
         customerEmail: strOrNull(r.customer_email),
+        customerPhone: strOrNull(r.customer_phone),
         emailOptedOut: bool(r.email_opted_out),
         preferredLanguage: (r.preferred_language === 'ar' ? 'ar' : 'fr') as QueueRow['preferredLanguage'],
         totalOpenCentimes: int(r.total_open_centimes),

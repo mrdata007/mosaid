@@ -45,6 +45,8 @@ async function company(): Promise<{ L: InvoicingCo; client: string; owner: strin
   const owner = `coupure-patron${n}@exemple.ma`;
   await admin(`UPDATE customers SET email = $2 WHERE id = $1`, [L.p.customer, client]);
   await admin(`UPDATE company_legal_details SET legal_name = $2, email = $3 WHERE company_id = $1`, [L.co.companyId, `Coupure ${n} SARL`, `contact${n}@societe.example`]);
+  // Relances is on by default (1451) and silences the legacy C1: this test is about C1, so switch it off.
+  await admin(`INSERT INTO collection_settings (company_id, enabled) VALUES ($1, false) ON CONFLICT (company_id) DO UPDATE SET enabled = false`, [L.co.companyId]);
   await admin(`INSERT INTO mail_settings (company_id, master_on, c1_on, i1_on, daily_cap) VALUES ($1, true, true, true, 200)`, [L.co.companyId]);
   await admin(
     `INSERT INTO auth.credentials (user_id, email, email_verified_at) VALUES ($1, $2, now())

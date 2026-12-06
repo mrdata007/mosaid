@@ -70,6 +70,7 @@ export const CollectionQueueRow = z.strictObject({
   customerId: Id,
   customerName: z.string(),
   customerEmail: z.string().nullable(),
+  customerPhone: z.string().nullable(),
   emailOptedOut: z.boolean(),
   preferredLanguage: MailLanguage,
   totalOpenCentimes: MoneyCentimes,
