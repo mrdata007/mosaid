@@ -52,3 +52,8 @@
 .mo-lang__link:hover {
   text-decoration: underline;
 }
+
+/* the globe is drawn on the split sign-in screens only (auth.css) */
+.mo-lang__globe {
+  display: none;
+}

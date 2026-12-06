@@ -103,10 +103,30 @@ describe('session states', () => {
 describe('typed 12-digit enrolment code (#372)', () => {
   const noDeviceApp = (pwa: string): Answer => ({ status: 200, body: { state: 'no_device', pwa } });
   const shortCalls = (t: { calls: { name: string; input?: unknown }[] }) => t.calls.filter((c) => c.name === 'POST /v1/web/enrol/short');
+  // the code is a second way in, closed until the person asks for it
+  const openCode = async (user: { click: (el: Element) => Promise<void> }) => {
+    await user.click(await screen.findByRole('button', { name: 'J’ai un code à 12 chiffres' }));
+    return screen.getByLabelText('Code à 12 chiffres');
+  };
+
+  it('closed by default: one choice opens the form in place with the cursor in the field, and closes it again', async () => {
+    const { user } = setup({ 'GET /v1/web/session': noDeviceApp('on') });
+    const toggle = await screen.findByRole('button', { name: 'J’ai un code à 12 chiffres' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Code à 12 chiffres')).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAccessibleName('Fermer');
+    expect(screen.getByLabelText('Code à 12 chiffres')).toHaveFocus();
+    await user.click(toggle);
+    expect(screen.queryByLabelText('Code à 12 chiffres')).toBeNull();
+    // the password form stays the main way in
+    expect(screen.getByLabelText('Identifiant')).toBeInTheDocument();
+  });
 
   it('shown when the installable app is on; Western digits with spaces are sent as 12 digits, then the PIN is chosen', async () => {
     const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
-    const field = await screen.findByLabelText('Code à 12 chiffres');
+    const field = await openCode(user);
     const submit = screen.getByRole('button', { name: 'Valider le code' });
     expect(submit).toBeDisabled();
     await user.type(field, '1234 5678 9012');
@@ -117,7 +137,7 @@ describe('typed 12-digit enrolment code (#372)', () => {
 
   it('the typed value is not rewritten while typing; fewer than 12 digits cannot be sent', async () => {
     const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
-    const field = (await screen.findByLabelText('Code à 12 chiffres')) as HTMLInputElement;
+    const field = (await openCode(user)) as HTMLInputElement;
     await user.type(field, '1234-5678');
     expect(field.value).toBe('1234-5678');
     expect(screen.getByRole('button', { name: 'Valider le code' })).toBeDisabled();
@@ -130,7 +150,7 @@ describe('typed 12-digit enrolment code (#372)', () => {
 
   it('a refused code says so and the field is emptied (nothing kept)', async () => {
     const { user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': fail(401, 'invalid_code') });
-    const field = (await screen.findByLabelText('Code à 12 chiffres')) as HTMLInputElement;
+    const field = (await openCode(user)) as HTMLInputElement;
     await user.type(field, '123456789012');
     await user.click(screen.getByRole('button', { name: 'Valider le code' }));
     expect(await screen.findByText(/Ce code n'est pas valable/)).toBeInTheDocument();
@@ -139,7 +159,7 @@ describe('typed 12-digit enrolment code (#372)', () => {
 
   it('the server pause (too many wrong codes) is explained', async () => {
     const { user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': fail(429, 'short_code_paused') });
-    await user.type(await screen.findByLabelText('Code à 12 chiffres'), '123456789012');
+    await user.type(await openCode(user), '123456789012');
     await user.click(screen.getByRole('button', { name: 'Valider le code' }));
     expect(await screen.findByText(/en pause quelques minutes/)).toBeInTheDocument();
   });
