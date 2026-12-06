@@ -1,0 +1,294 @@
+{
+  "name": "Mosaid 10 — 30-Day Trial Onboarding & Day-21 NPS Drip (Brevo)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mosaid-trial-started",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wh",
+      "name": "Webhook (POST /webhook/mosaid-trial-started)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const EXPECTED = 'REPLACE_WITH_SHARED_WEBHOOK_SECRET';\nconst h = $input.first().json.headers || {};\nif (h['x-webhook-secret'] !== EXPECTED) return [{ json: { ok: false } }];\nconst b = $input.first().json.body || {};\nreturn [{ json: { ok: Boolean(b.email), email: b.email, name: b.name || 'Bonjour', company: b.company || '' } }];"
+      },
+      "id": "auth",
+      "name": "Verify Secret & Extract Trial",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-ok",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        620,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "days"
+      },
+      "id": "w1",
+      "name": "Wait 1 Day",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        840,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid\", email: \"contact@mosaid.ma\" }, to: [{ email: $json.email, name: $json.name }], subject: \"Jour 1 : importez vos clients et articles Excel\", textContent: \"Bonjour \" + $json.name + \",\\n\\nPour démarrer rapidement sur Mosaid, importez vos clients et articles depuis Excel en 2 minutes : https://app.mosaid.ma/\\n\\nBesoin d’un coup de main ? Écrivez-nous sur WhatsApp : https://wa.me/212660904166\" }) }}"
+      },
+      "id": "e1",
+      "name": "Day 1 — Import Excel Tip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 6,
+        "unit": "days"
+      },
+      "id": "w7",
+      "name": "Wait to Day 7",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid\", email: \"contact@mosaid.ma\" }, to: [{ email: $json.email, name: $json.name }], subject: \"Jour 7 : créez votre premier devis et bon de livraison\", textContent: \"Bonjour \" + $json.name + \",\\n\\nAvez-vous pu tester la transformation d’un devis en bon de livraison et facture sur https://app.mosaid.ma/ ? Répondez à cet e-mail ou sur WhatsApp (+212 6 60 90 41 66) si vous souhaitez un point de 10 minutes.\" }) }}"
+      },
+      "id": "e7",
+      "name": "Day 7 — First Invoice Tip",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 14,
+        "unit": "days"
+      },
+      "id": "w21",
+      "name": "Wait to Day 21",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1720,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid\", email: \"contact@mosaid.ma\" }, to: [{ email: $json.email, name: $json.name }], subject: \"Une question rapide sur votre essai Mosaid\", textContent: \"Bonjour \" + $json.name + \",\\n\\nVotre essai de 30 jours arrive bientôt à sa fin. Qu’est-ce qui vous plaît ou vous manque encore dans Mosaid ? Répondez simplement à cet e-mail.\" }) }}"
+      },
+      "id": "e21",
+      "name": "Day 21 — 1-Question NPS Check-In",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1940,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (POST /webhook/mosaid-trial-started)": {
+      "main": [
+        [
+          {
+            "node": "Verify Secret & Extract Trial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Secret & Extract Trial": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Day",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait 1 Day": {
+      "main": [
+        [
+          {
+            "node": "Day 1 — Import Excel Tip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day 1 — Import Excel Tip": {
+      "main": [
+        [
+          {
+            "node": "Wait to Day 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to Day 7": {
+      "main": [
+        [
+          {
+            "node": "Day 7 — First Invoice Tip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Day 7 — First Invoice Tip": {
+      "main": [
+        [
+          {
+            "node": "Wait to Day 21",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to Day 21": {
+      "main": [
+        [
+          {
+            "node": "Day 21 — 1-Question NPS Check-In",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

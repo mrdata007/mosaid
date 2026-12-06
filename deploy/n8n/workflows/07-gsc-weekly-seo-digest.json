@@ -1,0 +1,159 @@
+{
+  "name": "Mosaid 07 — Weekly Google Search Console SEO Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const end = new Date(Date.now() - 2 * 86400000);\nconst start = new Date(end.getTime() - 7 * 86400000);\nreturn [{ json: { startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) } }];"
+      },
+      "id": "dates",
+      "name": "Compute Last 7 Days",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/webmasters/v3/sites/sc-domain%3Amosaid.ma/searchAnalytics/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ startDate: $json.startDate, endDate: $json.endDate, dimensions: [\"query\", \"page\"], rowLimit: 50 }) }}"
+      },
+      "id": "gsc",
+      "name": "Query Search Console API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        260
+      ],
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "REPLACE_GSC_OAUTH_CRED_ID",
+          "name": "Google Search Console"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.first().json.rows || [];\nconst top = rows.slice(0, 15).map((r) => `• ${r.keys[0]} — ${r.clicks} clics / ${r.impressions} imp. (pos ${r.position.toFixed(1)})`);\nconst striking = rows.filter((r) => r.position >= 8 && r.position <= 20 && r.impressions >= 10).slice(0, 15).map((r) => `• ${r.keys[0]} (pos ${r.position.toFixed(1)}, ${r.impressions} imp.) → ${r.keys[1]}`);\nconst text = `Rapport SEO hebdomadaire mosaid.ma\\n\\nTOP REQUÊTES :\\n${top.join('\\n') || '(aucune donnée)'}\\n\\nOPPORTUNITÉS (POSITIONS 8–20) :\\n${striking.join('\\n') || '(aucune)'}`;\nreturn [{ json: { text } }];"
+      },
+      "id": "fmt",
+      "name": "Format SEO Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid SEO\", email: \"contact@mosaid.ma\" }, to: [{ email: \"contact@mosaid.ma\" }], subject: \"Rapport SEO Google Search Console — mosaid.ma\", textContent: $json.text }) }}"
+      },
+      "id": "send",
+      "name": "Email Weekly SEO Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Compute Last 7 Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Last 7 Days": {
+      "main": [
+        [
+          {
+            "node": "Query Search Console API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Search Console API": {
+      "main": [
+        [
+          {
+            "node": "Format SEO Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format SEO Digest": {
+      "main": [
+        [
+          {
+            "node": "Email Weekly SEO Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

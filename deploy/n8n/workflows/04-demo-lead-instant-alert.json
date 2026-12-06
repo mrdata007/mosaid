@@ -1,0 +1,137 @@
+{
+  "name": "Mosaid 04 — Instant Demo Lead Alert + 1-Click WhatsApp Link",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mosaid-demo-lead",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wh",
+      "name": "Webhook (POST /webhook/mosaid-demo-lead)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const EXPECTED_SECRET = 'REPLACE_WITH_SHARED_WEBHOOK_SECRET';\nconst headers = $input.first().json.headers || {};\nif (headers['x-webhook-secret'] !== EXPECTED_SECRET) {\n  return [{ json: { authorized: false } }];\n}\nconst b = $input.first().json.body || {};\nconst phoneClean = String(b.phone || '').replace(/[^0-9]/g, '').replace(/^0/, '212');\nconst greeting = encodeURIComponent(`Bonjour ${b.name || ''}, merci pour votre demande de démo Mosaid pour ${b.company || 'votre entreprise'}. Quand souhaitez-vous qu'on ouvre votre essai gratuit de 30 jours ?`);\nconst waLink = phoneClean ? `https://wa.me/${phoneClean}?text=${greeting}` : 'https://wa.me/212660904166';\nconst msg = `Nouvelle demande de démo Mosaid\\n• Société : ${b.company || '—'}\\n• Contact : ${b.name || '—'}\\n• ICE : ${b.ice || '—'}\\n• Métier : ${b.trade || '—'}\\n• Ville : ${b.city || '—'}\\n• Tél : ${b.phone || '—'}\\n• Répondre sur WhatsApp : ${waLink}`;\nreturn [{ json: { authorized: true, msg, waLink, ...b } }];"
+      },
+      "id": "format",
+      "name": "Verify Secret & Format Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.authorized }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-auth",
+      "name": "Authorized?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        700,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid Alerts\", email: \"contact@mosaid.ma\" }, to: [{ email: \"contact@mosaid.ma\" }], subject: \"Nouvelle démo Mosaid : \" + ($json.company || \"Prospect\"), textContent: $json.msg }) }}"
+      },
+      "id": "email-alert",
+      "name": "Send Instant Email Alert (Brevo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (POST /webhook/mosaid-demo-lead)": {
+      "main": [
+        [
+          {
+            "node": "Verify Secret & Format Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Secret & Format Lead": {
+      "main": [
+        [
+          {
+            "node": "Authorized?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorized?": {
+      "main": [
+        [
+          {
+            "node": "Send Instant Email Alert (Brevo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

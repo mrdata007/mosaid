@@ -1,0 +1,197 @@
+{
+  "name": "Mosaid 11 — Daily Public Site, Tools & Excel Health Check",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Daily 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { name: 'Homepage', url: 'https://mosaid.ma/' } },\n  { json: { name: 'Feed JSON', url: 'https://mosaid.ma/feed.json' } },\n  { json: { name: 'Sitemap XML', url: 'https://mosaid.ma/sitemap.xml' } },\n  { json: { name: 'Outils Hub', url: 'https://mosaid.ma/outils/' } },\n  { json: { name: 'Excel Template', url: 'https://mosaid.ma/modeles/files/modele-facture-devis-maroc-2026.xlsx' } },\n];"
+      },
+      "id": "targets",
+      "name": "Public Endpoints",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "ping",
+      "name": "HTTP GET Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const bad = [];\nfor (const item of $input.all()) {\n  const code = item.json.statusCode || 0;\n  if (code !== 200) bad.push(`• ${item.json.request?.uri?.href || 'URL'} → HTTP ${code}`);\n}\nif (!bad.length) return [{ json: { hasError: false } }];\nreturn [{ json: { hasError: true, text: 'Alerte disponibilité mosaid.ma :\\n\\n' + bad.join('\\n') } }];"
+      },
+      "id": "eval",
+      "name": "Check All Returned 200",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasError }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-err",
+      "name": "Any Endpoint Down?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid Monitor\", email: \"contact@mosaid.ma\" }, to: [{ email: \"contact@mosaid.ma\" }], subject: \"[ALERTE] Vérification mosaid.ma en échec\", textContent: $json.text }) }}"
+      },
+      "id": "alert",
+      "name": "Send Outage Alert (Brevo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 07:30": {
+      "main": [
+        [
+          {
+            "node": "Public Endpoints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Public Endpoints": {
+      "main": [
+        [
+          {
+            "node": "HTTP GET Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP GET Check": {
+      "main": [
+        [
+          {
+            "node": "Check All Returned 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check All Returned 200": {
+      "main": [
+        [
+          {
+            "node": "Any Endpoint Down?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Endpoint Down?": {
+      "main": [
+        [
+          {
+            "node": "Send Outage Alert (Brevo)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

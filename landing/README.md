@@ -48,6 +48,7 @@ node landing/tools/serve.mjs 4322      # gzip + cache headers like production, h
 | `tools/check.mjs <url> <outDir> [fr\|ar]` | menus, tabs, sliders, dialog, phone menu, RTL, basic accessibility |
 | `tools/seo/build.mjs [--check]` | writes the topic pages and the sitemap |
 | `tools/seo/check.mjs [--report]` | titles, descriptions, canonical, languages, links, sitemap, structured data, keywords (no browser) |
+| `node --test tools/seo/outils/words.test.mjs` | amount in words (French and Arabic, `words.js`): 40 cases, expected spellings in `tools/seo/outils/words.cases.mjs` |
 | `tools/seo/og-image.mjs` | draws the share pictures `img/og/mosaid-{fr,ar}.png` |
 | `tools/perf.mjs <url>` | rough phone load under slow-4G + 4x CPU |
 | `tools/chat-e2e.mjs [shotsDir]` | the demo chat, FR + AR, phone + desktop, keyboard, dialog, no-JS, production CSP, mock API, screenshots |

@@ -33,6 +33,8 @@
 
     const run = () => {
       const E = num(estEl);
+      // The "closest below the reference price" ranking is only applied to works (travaux).
+      const works = typeEl.value === 'travaux';
       const lowPct = typeEl.value === 'travaux' ? 0.2 : 0.25;
       const highPct = 0.2;
       if (E <= 0) {
@@ -66,13 +68,13 @@
       // Rank admissible bids: closest below P first, then closest above P
       const below = ok.filter((b) => b.val <= P).sort((a, b) => b.val - a.val);
       const above = ok.filter((b) => b.val > P).sort((a, b) => a.val - b.val);
-      const ranked = [...below, ...above];
-      const winner = ranked[0] || null;
+      const ranked = works ? [...below, ...above] : [];
+      const winner = works ? ranked[0] || null : null;
 
       // Optimal bid estimate if user entered competitor bids (ignoring own bid)
       const compOk = competitors.filter((b) => b.val >= minOk && b.val <= maxOk);
       let idealHint = '';
-      if (compOk.length > 0) {
+      if (works && compOk.length > 0) {
         // Solve for x <= P(x): x <= (E + (sumComp + x)/(n+1)) / 2  =>  x*(2n+1)/(2n+2) <= (E + sumComp/(n+1))/2
         const n = compOk.length;
         const sumComp = compOk.reduce((s, b) => s + b.val, 0);
@@ -86,8 +88,8 @@
       const rows = classified
         .map((b) => {
           const rankIdx = ranked.indexOf(b);
-          const rankLabel = rankIdx === 0 ? '1er (attributaire)' : rankIdx > 0 ? `${rankIdx + 1}e` : 'Écartée';
-          const badgeCls = rankIdx === 0 ? 'calc__badge--ok' : b.status === 'ok' ? 'calc__badge--warn' : 'calc__badge--bad';
+          const rankLabel = !works ? 'Recevable' : rankIdx === 0 ? '1er (attributaire)' : rankIdx > 0 ? `${rankIdx + 1}e` : 'Écartée';
+          const badgeCls = !works ? (b.status === 'ok' ? 'calc__badge--ok' : 'calc__badge--bad') : rankIdx === 0 ? 'calc__badge--ok' : b.status === 'ok' ? 'calc__badge--warn' : 'calc__badge--bad';
           return `<tr>
             <td>${b.isMine ? '<strong>Votre offre</strong>' : esc(b.label)}</td>
             <td class="num">${fmt(b.val)}</td>
@@ -101,12 +103,12 @@
         <div class="calc__kpis">
           <div class="calc__kpi"><span class="calc__kpi-label">Plancher recevable (-${Math.round(lowPct * 100)} %)</span><span class="calc__kpi-val">${fmt(minOk)}</span></div>
           <div class="calc__kpi"><span class="calc__kpi-label">Plafond recevable (+20 %)</span><span class="calc__kpi-val">${fmt(maxOk)}</span></div>
-          <div class="calc__kpi"><span class="calc__kpi-label">Moyenne offres retenues (M)</span><span class="calc__kpi-val">${ok.length ? fmt(M) : '—'}</span></div>
-          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Prix de référence (P)</span><span class="calc__kpi-val">${ok.length ? fmt(P) : '—'}</span></div>
+          ${works ? `<div class="calc__kpi"><span class="calc__kpi-label">Moyenne offres retenues (M)</span><span class="calc__kpi-val">${ok.length ? fmt(M) : '—'}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Prix de référence (P)</span><span class="calc__kpi-val">${ok.length ? fmt(P) : '—'}</span></div>` : ''}
         </div>
-        ${winner ? `<p class="calc__status calc__status--ok"><strong>Offre mieux-disante :</strong> ${esc(winner.label)} à <strong>${fmt(winner.val)}</strong> (${winner.val <= P ? 'la plus proche sous P' : 'la plus proche au-dessus de P'}).</p>` : '<p class="calc__status calc__status--warn">Aucune offre recevable dans la fourchette réglementaire.</p>'}
+        ${!works ? '<p class="calc__status calc__status--warn">Pour les fournitures et services, ce simulateur compare seulement chaque offre à l’estimation, sans classement : règle à vérifier selon le décret 2-22-431.</p>' : winner ? `<p class="calc__status calc__status--ok"><strong>Offre mieux-disante :</strong> ${esc(winner.label)} à <strong>${fmt(winner.val)}</strong> (${winner.val <= P ? 'la plus proche sous P' : 'la plus proche au-dessus de P'}).</p>` : '<p class="calc__status calc__status--warn">Aucune offre recevable dans la fourchette indiquée.</p>'}
         ${idealHint}
-        ${rows ? `<div class="calc__table-wrap"><table class="calc__table"><thead><tr><th>Concurrent</th><th class="num">Offre TTC</th><th class="num">Écart / Estimation</th><th>Statut / Rang</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+        ${rows ? `<div class="calc__table-wrap"><table class="calc__table"><thead><tr><th>Concurrent</th><th class="num">Offre TTC</th><th class="num">Écart / Estimation</th><th>${works ? 'Statut / Rang' : 'Statut'}</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
       `;
     };
 
@@ -266,14 +268,14 @@
       const afPat = sbi * 0.064;
       const tfpPat = sbi * 0.016;
       const amoPat = sbi * 0.0411; // 2.26 % + 1.85 % solidarité
-      const cimrPat = sbi * (cimrPct * 1.3); // Part patronale usuelle (1.3x part salariale)
-      const totalPat = cnssPat + afPat + tfpPat + amoPat + cimrPat;
+      // No CIMR employer share: it depends on the scheme and the contract, so it is not guessed here.
+      const totalPat = cnssPat + afPat + tfpPat + amoPat;
       const coutEmployeur = brutGlobal + totalPat;
 
       return {
         salaireBase, primeAnc, primesImp, indExo, brutGlobal, sbi,
         cnssSal, amoSal, cimrSal, fp, sni, irNet, net,
-        cnssPat, afPat, tfpPat, amoPat, cimrPat, totalPat, coutEmployeur,
+        cnssPat, afPat, tfpPat, amoPat, totalPat, coutEmployeur,
       };
     };
 
@@ -305,7 +307,7 @@
           <div class="calc__kpi"><span class="calc__kpi-label">Salaire brut global</span><span class="calc__kpi-val">${fmt(r.brutGlobal)}</span></div>
           <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Salaire net à payer</span><span class="calc__kpi-val">${fmt(r.net)}</span></div>
           <div class="calc__kpi"><span class="calc__kpi-label">Retenues salariales + IR</span><span class="calc__kpi-val">${fmt(r.cnssSal + r.amoSal + r.cimrSal + r.irNet)}</span></div>
-          <div class="calc__kpi"><span class="calc__kpi-label">Coût total employeur</span><span class="calc__kpi-val">${fmt(r.coutEmployeur)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Coût total employeur (hors CIMR patronale)</span><span class="calc__kpi-val">${fmt(r.coutEmployeur)}</span></div>
         </div>
         <div class="calc__table-wrap">
           <table class="calc__table">
@@ -317,10 +319,10 @@
               <tr><td>CNSS plafonnée (6 000 DH — 4,48 % / 8,98 %)</td><td class="num">-${fmt(r.cnssSal)}</td><td class="num">${fmt(r.cnssPat)}</td></tr>
               <tr><td>Allocations familiales (6,40 %) + TFP (1,60 %)</td><td class="num">—</td><td class="num">${fmt(r.afPat + r.tfpPat)}</td></tr>
               <tr><td>AMO (2,26 % sal. / 4,11 % pat. dont solidarité)</td><td class="num">-${fmt(r.amoSal)}</td><td class="num">${fmt(r.amoPat)}</td></tr>
-              ${cimrPct > 0 ? `<tr><td>CIMR (${nf.format(cimrPct * 100)} % sal. / ${nf.format(cimrPct * 130)} % pat.)</td><td class="num">-${fmt(r.cimrSal)}</td><td class="num">${fmt(r.cimrPat)}</td></tr>` : ''}
+              ${cimrPct > 0 ? `<tr><td>CIMR (${nf.format(cimrPct * 100)} % part salariale saisie ; part patronale non calculée)</td><td class="num">-${fmt(r.cimrSal)}</td><td class="num">—</td></tr>` : ''}
               <tr><td>Frais professionnels déduits (IR)</td><td class="num">${fmt(r.fp)}</td><td class="num">—</td></tr>
               <tr><td>Impôt sur le revenu (IR 2026, ${dependants} pers. à charge)</td><td class="num">-${fmt(r.irNet)}</td><td class="num">—</td></tr>
-              <tr><td><strong>Total net / Coût total employeur</strong></td><td class="num"><strong>${fmt(r.net)}</strong></td><td class="num"><strong>${fmt(r.coutEmployeur)}</strong></td></tr>
+              <tr><td><strong>Total net / Coût employeur (hors CIMR patronale)</strong></td><td class="num"><strong>${fmt(r.net)}</strong></td><td class="num"><strong>${fmt(r.coutEmployeur)}</strong></td></tr>
             </tbody>
           </table>
         </div>
@@ -341,7 +343,7 @@
   }
 
   // =========================================================================
-  // 4. CALCULATEUR D'AMENDES LOI 69-21 (DÉLAIS DE PAIEMENT) & SIMPL
+  // 4. CALCULATEUR D'AMENDES LOI 69-21 (DÉLAIS DE PAIEMENT), hypothèses modifiables
   // =========================================================================
   const elLoi = document.getElementById('calc-loi6921');
   if (elLoi) {
@@ -350,16 +352,8 @@
     const delaiEl = document.getElementById('l69-delai');
     const payEl = document.getElementById('l69-pay');
     const bamEl = document.getElementById('l69-bam');
+    const majEl = document.getElementById('l69-maj');
     const outEl = document.getElementById('l69-out');
-
-    const nextSimplDate = (d) => {
-      const y = d.getUTCFullYear();
-      const m = d.getUTCMonth(); // 0..11
-      if (m <= 2) return `30 avril ${y} (T1 ${y})`;
-      if (m <= 5) return `31 juillet ${y} (T2 ${y})`;
-      if (m <= 8) return `31 octobre ${y} (T3 ${y})`;
-      return `31 janvier ${y + 1} (T4 ${y})`;
-    };
 
     const fmtDate = (d) =>
       new Intl.DateTimeFormat('fr-MA', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(d);
@@ -368,6 +362,7 @@
       const ttc = Math.max(0, num(ttcEl));
       const delai = Math.min(120, Math.max(1, Math.floor(num(delaiEl))));
       const bam = Math.max(0, num(bamEl));
+      const maj = Math.max(0, num(majEl));
       if (!emitEl.value || !payEl.value) return;
 
       const emit = new Date(`${emitEl.value}T00:00:00Z`);
@@ -381,14 +376,14 @@
             <div class="calc__kpi"><span class="calc__kpi-label">Date d’échéance</span><span class="calc__kpi-val">${fmtDate(due)}</span></div>
             <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Amende Loi 69-21</span><span class="calc__kpi-val">0,00 DH</span></div>
           </div>
-          <p class="calc__status calc__status--ok">Facture réglée dans le délai autorisé (${delai} jours). Aucune amende pécuniaire n’est due.</p>
+          <p class="calc__status calc__status--ok">Facture réglée dans le délai autorisé (${delai} jours). Aucune amende n’est calculée dans ce modèle.</p>
         `;
         return;
       }
 
       // Tout mois de retard entamé compte pour un mois entier
       const monthsStarted = Math.ceil(diffDays / 30);
-      const totalRatePct = bam + (monthsStarted - 1) * 0.85;
+      const totalRatePct = bam + (monthsStarted - 1) * maj;
       const fine = (ttc * totalRatePct) / 100;
 
       outEl.innerHTML = `
@@ -396,13 +391,13 @@
           <div class="calc__kpi"><span class="calc__kpi-label">Date d’échéance (${delai} j)</span><span class="calc__kpi-val">${fmtDate(due)}</span></div>
           <div class="calc__kpi"><span class="calc__kpi-label">Retard constaté</span><span class="calc__kpi-val">${nf0.format(diffDays)} j (${monthsStarted} mois)</span></div>
           <div class="calc__kpi"><span class="calc__kpi-label">Taux cumulé</span><span class="calc__kpi-val">${pct(totalRatePct)}</span></div>
-          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Amende due au Trésor</span><span class="calc__kpi-val">${fmt(fine)}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Amende estimée</span><span class="calc__kpi-val">${fmt(fine)}</span></div>
         </div>
-        <p class="calc__status calc__status--warn"><strong>Déclaration SIMPL :</strong> à déclarer au plus tard le <strong>${nextSimplDate(pay)}</strong> (entreprises réalisant plus de 2 MDH de CA HT). Taux appliqué : ${pct(bam)} pour le 1er mois + ${monthsStarted - 1} × 0,85 %.</p>
+        <p class="calc__status calc__status--warn">Hypothèses saisies : ${pct(bam)} pour le 1er mois + ${monthsStarted - 1} × ${pct(maj)}. Vérifiez le texte en vigueur avant toute déclaration ou paiement.</p>
       `;
     };
 
-    [ttcEl, emitEl, delaiEl, payEl, bamEl].forEach((el) => el.addEventListener('input', run));
+    [ttcEl, emitEl, delaiEl, payEl, bamEl, majEl].forEach((el) => el.addEventListener('input', run));
     run();
   }
 
@@ -476,113 +471,8 @@
   // =========================================================================
   const elKit = document.getElementById('calc-kit');
   if (elKit) {
-    // --- 6a. French number to words ---
-    const FR_U = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
-    const FR_T = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante', 'quatre-vingt', 'quatre-vingt'];
-
-    const frUnder100 = (n) => {
-      if (n < 20) return FR_U[n];
-      const t = Math.floor(n / 10);
-      const u = n % 10;
-      if (t === 7 || t === 9) {
-        const rem = 10 + u;
-        return `${FR_T[t]}${t === 7 && u === 1 ? ' et ' : '-'}${FR_U[rem]}`;
-      }
-      if (t === 8) return u === 0 ? 'quatre-vingts' : `quatre-vingt-${FR_U[u]}`;
-      if (u === 0) return FR_T[t];
-      if (u === 1) return `${FR_T[t]} et un`;
-      return `${FR_T[t]}-${FR_U[u]}`;
-    };
-
-    const frUnder1000 = (n) => {
-      if (n < 100) return frUnder100(n);
-      const h = Math.floor(n / 100);
-      const r = n % 100;
-      const head = h === 1 ? 'cent' : `${FR_U[h]} cent${r === 0 ? 's' : ''}`;
-      return r === 0 ? head : `${head} ${frUnder100(r)}`;
-    };
-
-    const frInt = (n) => {
-      if (n === 0) return 'zéro';
-      const parts = [];
-      const bil = Math.floor(n / 1e9);
-      const mil = Math.floor((n % 1e9) / 1e6);
-      const tho = Math.floor((n % 1e6) / 1e3);
-      const rem = n % 1e3;
-      if (bil) parts.push(`${frUnder1000(bil)} milliard${bil > 1 ? 's' : ''}`);
-      if (mil) parts.push(`${frUnder1000(mil)} million${mil > 1 ? 's' : ''}`);
-      if (tho) parts.push(tho === 1 ? 'mille' : `${frUnder1000(tho).replace(/s$/, '')} mille`);
-      if (rem) parts.push(frUnder1000(rem));
-      return parts.join(' ');
-    };
-
-    const toFrenchDirhams = (amount) => {
-      const whole = Math.floor(amount);
-      const cents = Math.round((amount - whole) * 100);
-      const dWord = whole > 1 ? 'dirhams' : 'dirham';
-      let res = `${frInt(whole)} ${dWord}`;
-      if (cents > 0) res += ` et ${frInt(cents)} centime${cents > 1 ? 's' : ''}`;
-      return res.charAt(0).toUpperCase() + res.slice(1);
-    };
-
-    // --- 6b. Arabic number to words (Moroccan cheque/invoice style) ---
-    const AR_U = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
-    const AR_T = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
-    const AR_H = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
-
-    const arUnder100 = (n) => {
-      if (n < 20) return AR_U[n];
-      const u = n % 10;
-      const t = Math.floor(n / 10);
-      return u === 0 ? AR_T[t] : `${AR_U[u]} و${AR_T[t]}`;
-    };
-
-    const arUnder1000 = (n) => {
-      if (n < 100) return arUnder100(n);
-      const h = Math.floor(n / 100);
-      const r = n % 100;
-      return r === 0 ? AR_H[h] : `${AR_H[h]} و${arUnder100(r)}`;
-    };
-
-    const arScale = (n, sing, dual, plur, acc) => {
-      if (n === 1) return sing;
-      if (n === 2) return dual;
-      if (n >= 3 && n <= 10) return `${arUnder1000(n)} ${plur}`;
-      return `${arUnder1000(n)} ${acc}`;
-    };
-
-    const arInt = (n) => {
-      if (n === 0) return 'صفر';
-      const parts = [];
-      const bil = Math.floor(n / 1e9);
-      const mil = Math.floor((n % 1e9) / 1e6);
-      const tho = Math.floor((n % 1e6) / 1e3);
-      const rem = n % 1e3;
-      if (bil) parts.push(arScale(bil, 'مليار', 'ملياران', 'مليارات', 'مليار'));
-      if (mil) parts.push(arScale(mil, 'مليون', 'مليونان', 'ملايين', 'مليون'));
-      if (tho) parts.push(arScale(tho, 'ألف', 'ألفان', 'آلاف', 'ألف'));
-      if (rem) parts.push(arUnder1000(rem));
-      return parts.join(' و');
-    };
-
-    const arUnit = (n, sing, dual, plur, acc) => {
-      if (n === 0) return plur;
-      if (n === 1) return sing;
-      if (n === 2) return dual;
-      const m100 = n % 100;
-      if (m100 >= 3 && m100 <= 10) return plur;
-      return acc;
-    };
-
-    const toArabicDirhams = (amount) => {
-      const whole = Math.floor(amount);
-      const cents = Math.round((amount - whole) * 100);
-      let res = `${arInt(whole)} ${arUnit(whole, 'درهم', 'درهمان', 'دراهم', 'درهماً')}`;
-      if (cents > 0) {
-        res += ` و${arInt(cents)} ${arUnit(cents, 'سنتيم', 'سنتيمان', 'سنتيمات', 'سنتيماً')}`;
-      }
-      return res;
-    };
+    // --- 6a/6b. Amount in words (French / Arabic): see words.js ---
+    const { toFrenchDirhams, toArabicDirhams } = window.MosaidWords;
 
     const amtEl = document.getElementById('kit-amt');
     const frOut = document.getElementById('kit-fr');

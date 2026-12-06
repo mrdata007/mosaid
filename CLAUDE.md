@@ -1,5 +1,7 @@
 # Mosaid — project rules
 
+UI work (web, landing, emails): read [DESIGN.md](DESIGN.md) first.
+
 ## Construction pack (migration 0175)
 
 A company switch hides Chantiers, Pointage, site stores / requests and Marchés. Every new construction or Marchés feature must join it:
