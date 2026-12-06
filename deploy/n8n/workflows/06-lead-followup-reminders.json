@@ -1,0 +1,177 @@
+{
+  "name": "Mosaid 06 — Demo Lead Follow-Up Reminders (Day +2 & Day +5)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Weekdays 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "value": "REPLACE_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "value": "Leads"
+        }
+      },
+      "id": "sheet",
+      "name": "Read Leads Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_GSHEETS_CRED_ID",
+          "name": "Google Sheets Mosaid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = Date.now();\nconst due = [];\nfor (const item of $input.all()) {\n  const r = item.json;\n  if (String(r.status || '').toLowerCase() !== 'nouveau' && String(r.status || '').toLowerCase() !== 'contacté') continue;\n  const created = Date.parse(r.created_at || '');\n  if (!Number.isFinite(created)) continue;\n  const days = Math.floor((now - created) / 86400000);\n  if (days === 2 || days === 5) {\n    const phone = String(r.phone || '').replace(/[^0-9]/g, '').replace(/^0/, '212');\n    due.push(`• J+${days} — ${r.company || 'Société'} (${r.name || ''}) · https://wa.me/${phone}`);\n  }\n}\nif (!due.length) return [{ json: { hasDue: false } }];\nreturn [{ json: { hasDue: true, count: due.length, body: 'Relances démo du jour :\\n\\n' + due.join('\\n') } }];"
+      },
+      "id": "filter",
+      "name": "Find Day +2 / +5 Follow-Ups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasDue }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-due",
+      "name": "Any Follow-Ups Due?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        900,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid CRM\", email: \"contact@mosaid.ma\" }, to: [{ email: \"contact@mosaid.ma\" }], subject: \"Relances démo Mosaid (\" + $json.count + \")\", textContent: $json.body }) }}"
+      },
+      "id": "mail",
+      "name": "Email Daily Follow-Up List",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Weekdays 10:00": {
+      "main": [
+        [
+          {
+            "node": "Read Leads Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Leads Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Find Day +2 / +5 Follow-Ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Day +2 / +5 Follow-Ups": {
+      "main": [
+        [
+          {
+            "node": "Any Follow-Ups Due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Follow-Ups Due?": {
+      "main": [
+        [
+          {
+            "node": "Email Daily Follow-Up List",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

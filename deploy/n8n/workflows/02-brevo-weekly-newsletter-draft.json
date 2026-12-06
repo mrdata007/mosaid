@@ -1,0 +1,130 @@
+{
+  "name": "Mosaid 02 — Weekly French Newsletter Draft (Brevo)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Every Monday 08:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://mosaid.ma/feed.json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch",
+      "name": "Fetch mosaid.ma/feed.json",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = ($input.first().json.items || []).slice(0, 3);\nconst rows = items.map((i) => `<tr><td style=\"padding:14px 16px;background:#F3F3F8;border:1px solid #DADBE6;border-radius:10px;\"><strong style=\"color:#0E0E14;font-size:16px;\">${i.title}</strong><p style=\"margin:6px 0 10px;color:#5A5C70;font-size:14px;line-height:1.5;\">${i.summary}</p><a href=\"${i.url}\" style=\"color:#3B2BF5;font-weight:600;text-decoration:underline;\">Lire sur mosaid.ma</a></td></tr><tr><td style=\"height:10px;\"></td></tr>`).join('');\nconst html = `<!doctype html><html lang=\"fr\"><body style=\"margin:0;padding:24px;background:#F3F3F8;font-family:'Segoe UI',Arial,sans-serif;color:#0E0E14;\"><table width=\"100%\" style=\"max-width:600px;margin:0 auto;background:#FFFFFF;border-top:4px solid #3B2BF5;border-radius:12px;\"><tr><td style=\"padding:24px;\"><img src=\"https://mosaid.ma/img/email/mosaid-logo-color.png\" alt=\"Mosaid\" width=\"128\"><h1 style=\"font-family:'Outfit','Segoe UI',Arial,sans-serif;font-size:22px;margin:18px 0 8px;\">Les ressources PME Maroc de la semaine</h1><p style=\"font-size:15px;color:#5A5C70;margin:0 0 18px;\">Trois outils, modèles ou guides pratiques publiés sur mosaid.ma :</p><table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">${rows}</table><p style=\"margin:18px 0 0;font-size:14px;color:#5A5C70;\">Besoin d’un essai gratuit de 30 jours ? Répondez à cet e-mail ou écrivez sur WhatsApp au +212 6 60 90 41 66.</p><p style=\"margin:14px 0 0;font-size:12px;color:#5A5C70;\">© 2026 Mosaid (RISMA Technologies SASU) · <a href=\"{{ unsubscribe }}\">Se désinscrire</a></p></td></tr></table></body></html>`;\nconst today = new Date().toISOString().slice(0, 10);\nreturn [{ json: { name: `Newsletter Mosaid ${today}`, subject: 'Outils et guides PME Maroc de la semaine', htmlContent: html } }];"
+      },
+      "id": "build-html",
+      "name": "Build SaaSFrame Email HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/emailCampaigns",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.name, subject: $json.subject, sender: { name: \"Mosaid\", email: \"contact@mosaid.ma\" }, type: \"classic\", htmlContent: $json.htmlContent, recipients: { listIds: [2] } }) }}"
+      },
+      "id": "brevo-draft",
+      "name": "Create Brevo Draft Campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 08:30": {
+      "main": [
+        [
+          {
+            "node": "Fetch mosaid.ma/feed.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch mosaid.ma/feed.json": {
+      "main": [
+        [
+          {
+            "node": "Build SaaSFrame Email HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build SaaSFrame Email HTML": {
+      "main": [
+        [
+          {
+            "node": "Create Brevo Draft Campaign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
