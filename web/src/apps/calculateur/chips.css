@@ -1,0 +1,23 @@
+/* Calculateur home: status chip (Ventes' .o-badge, see ui.tsx), price + chip in one fixed-width column so prices line
+   up across cards, and « Nouveau calcul » as wide as its words on desktop. Logical properties only. */
+.o-calc-status { flex: none; }
+
+.o-calc-card__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+  inline-size: 8.5rem;
+  margin-inline-start: auto;
+}
+.o-calc-card__side .o-calc-card__price { text-align: end; font-variant-numeric: tabular-nums; }
+
+/* the model tiles and cards keep the picture, body and side on one line; the body gives way first */
+.o-calc-card { flex-wrap: nowrap; }
+.o-calc-card__body { min-inline-size: 0; }
+
+.o-calc-home > .o-calc-big { inline-size: 100%; max-inline-size: none; }
+@media (min-width: 48em) {
+  .o-calc-home > .o-calc-big { inline-size: auto; align-self: flex-start; padding-inline: 32px; }
+}
