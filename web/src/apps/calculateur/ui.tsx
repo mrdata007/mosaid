@@ -7,6 +7,7 @@ import { ApiFailure } from '../../api/errors';
 import { meCompany } from '@erp/contract';
 import { refreshAfterWrite, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
+import { Shape, type Status } from '../../mosaid/Shape';
 
 /** Is the company's stock valued TTC? Then the Base de prix (HT) is shown but its « Utiliser » buttons are hidden (M6). */
 export function useStockValuedTtc(): boolean {
@@ -90,13 +91,25 @@ export const cat = (...parts: (string | number)[]): string => parts.join('');
 
 export const money = (c: number | null | undefined): string => (c === null || c === undefined ? '—' : formatMoney(c));
 
-/** The status of a calculation: a word with its icon (never colour alone). */
+/** The status of a calculation: Ventes' chip (.o-badge: light tint + shape + word, never colour alone). */
+const CHIP: Record<string, { s: Status; tone?: string }> = {
+  draft: { s: 'draft' },
+  quoted: { s: 'info', tone: 'info' },
+  sent: { s: 'info', tone: 'info' },
+  won: { s: 'ok', tone: 'success' },
+  lost: { s: 'danger', tone: 'danger' },
+  expired: { s: 'warn', tone: 'warning' },
+  cancelled: { s: 'draft' },
+  abandoned: { s: 'draft' },
+};
+
 export function StatusChip({ status }: { status: string }) {
   const { t } = useTranslation('calc');
-  const icon: Record<string, string> = { draft: '✎', quoted: '📄', sent: '✉', won: '✔', lost: '✖', expired: '⌛', cancelled: '⊘', abandoned: '⊘' };
+  const c = CHIP[status] ?? { s: 'draft' as Status };
   return (
-    <span className="o-calc-chip" data-status={status}>
-      <span aria-hidden="true">{icon[status] ?? '•'}</span>{SP}{t(`status.${status}` as 'status.draft')}
+    <span className="o-badge o-calc-status" data-s={c.s} data-tone={c.tone}>
+      <Shape s={c.s} />
+      {t(`status.${status}` as 'status.draft')}
     </span>
   );
 }
