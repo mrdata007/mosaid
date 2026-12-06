@@ -49,7 +49,7 @@ beforeAll(async () => {
     await q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [A.companyId]);
     // a delegated pricer (ventes role): calc.price and what it requires
     await q(`INSERT INTO role_permissions (company_id, role_id, permission_code)
-             SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view']) x
+             SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'costs.view']) x
              ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]);
   });
   // SCREW: 100 pieces at 0,10 = CMUP 10 c a piece; 1 box = 100 pieces (seedCatalog)
