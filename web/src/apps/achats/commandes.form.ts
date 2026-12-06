@@ -45,6 +45,7 @@ const MANAGE = ['purchases.manage'] as const;
 const DEFAULT_RATE = '2000';
 
 export interface PoLineDraft {
+  service?: { label: string; unit: string | null };
   key: string;
   item: Option | null;
   qty: string;
@@ -88,7 +89,8 @@ export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => cr
     expectedDate: rec.expectedDate,
     lines: rec.lines.map((l) => ({
       key: l.poLineId,
-      item: { value: l.itemId, label: l.itemName },
+      item: l.itemId ? { value: l.itemId, label: l.itemName } : null,
+      ...(l.itemId ? {} : { service: { label: l.itemName, unit: l.serviceUnit ?? null } }),
       qty: qtyInput(l.qty),
       unitId: l.unitId,
       price: l.unitPriceCentimes === null ? '' : moneyInput(l.unitPriceCentimes),
@@ -108,6 +110,7 @@ export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => cr
  */
 export function poLinesInput(lines: PoLineDraft[]) {
   return lines.map((l) => {
+    if (l.service && !l.item) return { serviceLabel: l.service.label, serviceUnit: l.service.unit, qty: parseQty(l.qty)!, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
     const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)! };
     return l.typed ? { ...base, ...l.typed } : { ...base, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
   });
@@ -167,7 +170,7 @@ export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumb
   if (!d.supplier) e.supplier = 'required';
   const priced = d.lines.filter((l) => !l.typed);
   if (d.lines.length === 0) e.lines = 'noLines';
-  else if (d.lines.some((l) => !l.item || !l.unitId) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
+  else if (d.lines.some((l) => !l.service && (!l.item || !l.unitId)) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
   else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (priced.some((l) => { const p = parseMoney(l.price); return p === null || p < 0; })) e.lines = 'invalidAmount';
   return e;
@@ -259,7 +262,7 @@ export function poActions(r: PurchaseOrder | null): FormAction<PurchaseOrder>[] 
     case 'draft':
       return [stub('email', true), printRfqAction(true), sendAction(false), previewAction, cancelAction];
     case 'sent': {
-      const toReceive = r.receiptStatus !== 'full';
+      const toReceive = r.receiptStatus !== 'full' && r.lines.some(l => l.itemId !== null);
       const toBill = r.billingStatus === 'to_bill';
       return [
         ...(toReceive ? [receiveAction(true)] : []),
@@ -302,7 +305,7 @@ const stubField = (id: string): FieldDef<PoDraft, PurchaseOrder> => ({ id, label
 
 /** Description of a line: the item's name; an older typed line says it is kept as printed (read only). */
 export function lineDescription(l: PoLineDraft): string {
-  const name = l.item?.label ?? '';
+  const name = l.item?.label ?? l.service?.label ?? '';
   return l.typed ? `${name} — ${i18n.t('form.line.typedNote', { ns: 'achats' })}` : name;
 }
 
@@ -406,8 +409,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     columns: [
       { id: 'product', labelKey: k('line.product'), widget: 'many2one', width: 180, get: (l) => l.item, set: (l, v) => {
         const item = v as Option | null;
-        return edited(l, { item, unitId: item?.baseUnitId ?? null });
-      }, source: items, useDisplay: (l) => l.item?.label ?? '' },
+        return edited(l, { item, service: undefined, unitId: item?.baseUnitId ?? null });
+      }, source: items, useDisplay: (l) => l.item?.label ?? l.service?.label ?? '' },
       { id: 'description', labelKey: k('line.description'), widget: 'char', get: lineDescription },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', positive: true, width: 90, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }) },
       // 0732 (GA-03): a line received beyond its order says so: "999 · Reçu en trop +939" (orange), never a negative remainder

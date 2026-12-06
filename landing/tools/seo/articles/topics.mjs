@@ -1,4 +1,4 @@
-// The articles of the site: one topic = one French article (articles/<slug>.html) and one Arabic article
+// The articles of the site: each topic has a French article (articles/<slug>.html). Translated topics also have an Arabic article
 // (articles/ar-<slug>.html). Texts are in articles/fr/*.mjs and articles/ar/*.mjs.
 export const GROUPS = {
   marches: { fr: 'Marchés publics', ar: 'الصفقات العمومية' },
@@ -8,7 +8,7 @@ export const GROUPS = {
   ia: { fr: 'Intelligence artificielle', ar: 'الذكاء الاصطناعي' },
 };
 
-// [slug, group, solution page (French), solution page (Arabic), working subject]
+// [slug, group, solution page (French), solution page (Arabic, null for French-only topics), working subject, optional publication date]
 export const TOPICS = [
   ['repondre-appel-offres-maroc', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Comment répondre à un appel d’offres au Maroc, étape par étape'],
   ['cautionnement-provisoire', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer'],
@@ -30,4 +30,19 @@ export const TOPICS = [
   ['situation-travaux-suivi-chantier', 'terrain', 'logiciel-btp-suivi-chantier.html', 'ar-safaqat-oumoumia.html', 'La situation de travaux : suivre l’avancement et facturer'],
   ['cout-de-revient-atelier', 'terrain', 'logiciel-gestion-production-atelier.html', 'ar-erp.html', 'Calculer le coût de revient dans un atelier, avec un exemple'],
   ['ia-pme-donnees-personnelles', 'ia', 'ia-pour-les-entreprises.html', 'ar-erp.html', 'IA dans une PME : usages utiles et protection des données (loi 09-08)'],
+  ['devis-travaux-maroc', 'terrain', 'logiciel-btp-suivi-chantier.html', 'ar-awrach-btp.html', 'Devis de travaux privés', '2026-12-05'],
+  ['calcul-marge-commerciale', 'gestion', 'logiciel-gestion-commerciale-negoce.html', 'ar-mabiate-tijara.html', 'Marge commerciale et remises', '2026-12-05'],
+  ['plan-tresorerie-pme', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Plan de trésorerie prévisionnel', '2026-12-05'],
+  ['fiche-stock-par-depot', 'terrain', 'logiciel-gestion-stock-achats.html', 'ar-moushtarayat-makhzoun.html', 'Fiche de stock par dépôt et transferts', '2026-12-05'],
+  ['suivi-commandes-fournisseurs', 'terrain', 'logiciel-gestion-stock-achats.html', 'ar-moushtarayat-makhzoun.html', 'Suivi des commandes fournisseurs', '2026-12-05'],
+  ['cloture-caisse-journaliere', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Clôture de caisse au comptoir', '2026-12-05'],
+  ['prix-transport-marchandises', 'gestion', 'logiciel-gestion-commerciale-negoce.html', 'ar-mabiate-tijara.html', 'Prix du transport routier de marchandises', '2026-12-05'],
+  ['bon-livraison-client', 'gestion', 'logiciel-gestion-commerciale-negoce.html', 'ar-mabiate-tijara.html', 'Bon de livraison et livraisons partielles', '2026-12-05'],
+  ['facture-avoir-retour-client', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Facture d’avoir après un retour client', '2026-12-05'],
+  ['avenant-marche-public-travaux', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Avenant d’un marché de travaux publics', '2026-12-05'],
+  ['retenue-source-prestations-services-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Retenue à la source sur les prestations de services en 2027', '2026-12-05'],
+  ['revision-prix-marches-publics-travaux', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Révision des prix d’un marché public de travaux', '2026-12-05'],
+  ['frais-tpe-rapprochement-carte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Frais TPE et rapprochement des versements par carte', '2026-12-05'],
+  ['cout-importation-rendu-depot-maroc', 'terrain', 'logiciel-gestion-stock-achats.html', null, 'Coût rendu au dépôt d’une importation', '2026-12-05'],
+  ['planifier-ordres-fabrication-atelier', 'terrain', 'logiciel-gestion-production-atelier.html', null, 'Planifier les ordres de fabrication et les besoins en matières', '2026-12-05'],
 ];
