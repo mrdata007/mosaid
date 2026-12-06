@@ -110,7 +110,6 @@
     "lowMargin": "sous le minimum",
     "markup": "Coefficient (sur le coût)",
     "keyUnit": "Prix par {{unit}}",
-    "incomplete": "Calcul incomplet : {{missing}} prix manquant(s), {{fix}} ligne(s) à corriger.",
     "mode": "Marge calculée",
     "mode_margin": "Sur le prix de vente",
     "mode_markup": "Sur le coût",
@@ -154,7 +153,29 @@
     "reasonHelp": "Facultatif : la raison reste visible dans la liste des versions.",
     "createVersion": "Créer la version",
     "cancel": "Annuler",
-    "reasonOf": "Raison de cette version : {{reason}}"
+    "reasonOf": "Raison de cette version : {{reason}}",
+    "question": "Question {{n}} sur {{total}}",
+    "lineActions": "Actions de la ligne « {{label}} »",
+    "manufactured": "Fabriqué",
+    "edit": "Modifier",
+    "setPrice": "Mettre le prix",
+    "salePrice": "Prix de vente (HT)",
+    "moreOptions": "Plus d'options",
+    "usualChip": "Habituelle {{pct}}",
+    "light": {
+      "success": "Bonne marge",
+      "warning": "Marge juste",
+      "danger": "Marge trop basse"
+    },
+    "incomplete": "Calcul incomplet : {{list}}.",
+    "listSep": ", ",
+    "incompleteMissing_one": "{{count}} prix manquant",
+    "incompleteMissing_other": "{{count}} prix manquants",
+    "incompleteFix_one": "{{count}} ligne à corriger",
+    "incompleteFix_other": "{{count}} lignes à corriger",
+    "askPrice": "À chiffrer : envoyer au responsable",
+    "asked": "Envoyé au responsable : il le voit dans ses activités.",
+    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités."
   },
   "cols": {
     "line": "Ligne",
@@ -235,7 +256,7 @@
   },
   "checks": {
     "unpriced": "Ligne sans prix",
-    "cost_missing": "Article sans coût (0 DH)",
+    "cost_missing": "Prix manquant (article sans coût)",
     "negative_qty": "Quantité négative",
     "line_to_fix": "Ligne à corriger",
     "unit_mismatch": "Unité différente de l'article",
@@ -407,7 +428,9 @@
       "overhead": "Frais généraux",
       "risk": "Aléas / risque",
       "other": "Autres coûts"
-    }
+    },
+    "factoryOverhead": "Ce coût contient déjà vos frais généraux : ne les ajoutez pas une deuxième fois en pourcentage.",
+    "subcontractBill": "Sous-traitance : une seule facture par ligne, pour la quantité commandée. Une deuxième facture (situation, solde) se rattache au projet à la main."
   },
   "categories": {
     "material": "Matières",

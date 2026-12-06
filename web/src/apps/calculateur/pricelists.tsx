@@ -14,7 +14,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { canImport } from '../../views/import/access';
 import { importHref, loadImportRoute } from '../../views/import/route';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import type { CalcLine } from './logic';
+import { dayText, type CalcLine } from './logic';
 import { cat, money, Refusal, SP, useCalcWrite } from './ui';
 import './calc.css';
 
@@ -41,7 +41,7 @@ function RowFigures({ r }: { r: Row }) {
       <bdi dir="ltr">{r.unit ? t('lists.price', { price, unit: r.unit }) : t('lists.priceAnyUnit', { price })}</bdi>
       {r.vatRateBp !== null && <>{SP}<bdi dir="ltr" className="o-calc-help">{t('lists.vat', { rate: cat(r.vatRateBp / 100) })}</bdi></>}
       {r.supplier && <>{SP}<span className="o-calc-help">{t('lists.supplierRow', { supplier: r.supplier })}</span></>}
-      {r.priceDate && <>{SP}<bdi dir="ltr" className="o-calc-help">{t('lists.priceDate', { date: r.priceDate })}</bdi></>}
+      {r.priceDate && <>{SP}<bdi dir="ltr" className="o-calc-help">{t('lists.priceDate', { date: dayText(r.priceDate) })}</bdi></>}
     </>
   );
 }

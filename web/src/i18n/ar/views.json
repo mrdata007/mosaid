@@ -301,7 +301,8 @@
       "tender": "طلب عروض",
       "guarantee": "كفالة",
       "document": "مستند",
-      "opportunity": "فرصة"
+      "opportunity": "فرصة",
+      "calc_estimate": "حساب تكلفة"
     }
   },
   "kanban": {
