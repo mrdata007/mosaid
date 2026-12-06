@@ -206,8 +206,8 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     dates,
     draft,
     cancelled,
-    seller: partyOf(seller, legal.companyName),
-    buyer: partyOf(buyer, h.customerName),
+    seller: partyOf(seller, legal.companyName, kind === 'quote' ? lang : undefined),
+    buyer: partyOf(buyer, h.customerName, kind === 'quote' ? lang : undefined),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
     legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
     // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
