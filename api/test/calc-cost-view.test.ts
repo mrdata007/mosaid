@@ -1,4 +1,5 @@
-// #443 (S1, migration 1456): costs and margins are visible only with calc.price AND costs.view (never site-scoped).
+// #443 (S1, migration 1456) + #456 (S2, migration 1458): COST figures (costs, margins, rates) need calc.price AND costs.view;
+// SALE figures (sale prices, quote lines and totals, to_quote / update_quote) need calc.price only. Never site-scoped.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CalcEstimate } from '@erp/contract';
@@ -78,7 +79,8 @@ describe('#443 costs and margins need calc.price AND costs.view', () => {
     const T = tok('ventes'); // calc.use + calc.price, no costs.view, not site-scoped
     const g = await c.get(T, e.id);
     expect(g.canPrice).toBe(false);
-    expect(money(g)).toEqual([]);
+    // #456: the SALE figures (discount, sale prices) are the seller's; every cost, margin and rate figure stays hidden
+    expect(money(g).filter((x) => !/\.(discountBp|priceCentimes|unitPriceCentimes)=/.test(x))).toEqual([]);
     expect(money(await c.data('calc.versions', T, { id: e.id }))).toEqual([]);
     const refused = async (name: string, input: object) => expect([name, (await c.op(name, T, input)).body.code]).toEqual([name, 'forbidden_role']);
     await refused('calc.purchase_prices', { lineId: g.lines[0]!.id });
@@ -86,7 +88,6 @@ describe('#443 costs and margins need calc.price AND costs.view', () => {
     await refused('calc.compare', { a: e.id, b: e2.id });
     await refused('calc.whatif', { id: e.id, changes: [{ category: 'material', pctBp: 0 }] });
     await refused('calc.whatif_version', { clientEventId: randomUUID(), id: e.id, changes: [{ category: 'material', pctBp: 0 }] });
-    await refused('calc.quote_preview', { id: e.id });
     await refused('calc.costs_set', { id: e.id, revision: g.revision, lines: [{ lineId: g.lines[0]!.id, unitCostCentimes: 1 }] });
     await refused('calc.price_set', { id: e.id, revision: g.revision, rateBp: 1000 });
     const sheet = await app.inject({ method: 'POST', url: `/v1/calc/${e.id}/sheet`, headers: { authorization: `Bearer ${T}` }, payload: {} });
@@ -114,8 +115,6 @@ describe('#443 the same rule on price lists, tiles, the quote bridge, the audit 
       ['calc.unvalued_items', {}],
       ['calc_rates.amounts', {}],
       ['calc_settings.get', {}],
-      ['calc.to_quote', { clientEventId: randomUUID(), id: e.id, revision: e.revision }],
-      ['calc.update_quote', { id: e.id, revision: e.revision }],
     ] as [string, object][]) expect(await status(name, input)).toEqual([name, 403]);
     // the Accueil tiles and the CRM numbers: no money figure
     const money = (v: unknown, path = ''): string[] => {
@@ -124,7 +123,9 @@ describe('#443 the same rule on price lists, tiles, the quote bridge, the audit 
       return typeof v === 'number' && /(amount|cost|price|margin|ht|ttc)/i.test(path) ? [`${path}=${v}`] : [];
     };
     expect(money(await c.data('calc.stats', T, {}))).toEqual([]);
-    expect(money(await c.data('calc.home', T, {}))).toEqual([]);
+    // calc.home carries the recent cards: their sale price (the quote's HT) is a SALE figure (#456), nothing else is money
+    const homeMoney = money(await c.data('calc.home', T, {})).filter((x) => !/\.recent\[\d+\]\.priceCentimes=/.test(x));
+    expect(homeMoney).toEqual([]);
     // the AI prices task: refused before anything else
     const begin = (ctx: { userId: string; companyId: string; deviceId: string }) => t.asUser(ctx, (q) => q(`SELECT app.calc_ai_begin($1, 'prices', NULL, NULL, NULL, $2)`, [randomUUID(), randomUUID()]));
     await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.templates') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
@@ -136,5 +137,133 @@ describe('#443 the same rule on price lists, tiles, the quote bridge, the audit 
     expect(await audited()).toEqual([]);
     await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'costs.view') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
     expect((await audited()).map((r) => r.table_name)).toContain('calc_estimates');
+  });
+});
+
+describe('#456 a seller (calc.price, no costs.view) prices and quotes; costs, margins and rates never reach them', () => {
+  // every cost / margin / rate figure that must be null for a seller, wherever it sits in an answer
+  const COST_KEY = /^(unitCostCentimes|costCentimes|costBasis|costSource|costSourceAt|costSourceRef|percentBp|rateBp|marginBp|markupBp|minMarginBp|minJobPriceCentimes|oldUnitCostCentimes|newUnitCostCentimes)$/;
+  const costLeaks = (v: unknown, path = ''): string[] => {
+    if (Array.isArray(v)) return v.flatMap((x, i) => costLeaks(x, `${path}[${i}]`));
+    if (v && typeof v === 'object') {
+      return Object.entries(v).flatMap(([k, x]) => (COST_KEY.test(k) && x !== null ? [`${path}.${k}=${JSON.stringify(x)}`] : costLeaks(x, `${path}.${k}`)));
+    }
+    return [];
+  };
+  const grant = (code: string) => t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes, code]));
+  const revoke = (code: string) => t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = $3`, [A.companyId, A.roleIds.ventes, code]));
+  const rawJson = async (name: string, token: string, input: object) => {
+    const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: { authorization: `Bearer ${token}` }, payload: input });
+    expect(res.statusCode).toBe(200);
+    return { text: res.body, json: res.json() as { data: unknown } };
+  };
+
+  it('sets the wanted price and the discount, sees sale figures, makes and updates the quote; raw answers hold no cost, margin or rate', async () => {
+    await revoke('costs.view');
+    await grant('sales.manage');
+    const e = await priced();
+    const T = tok('ventes');
+    // owner reference: the costs exist
+    const ownerView = await rawJson('calc.get', owner(), { id: e.id });
+    expect(costLeaks(ownerView.json.data).length).toBeGreaterThan(0);
+    // the seller: sale figures present, cost figures null in the RAW json
+    const sellerView = await rawJson('calc.get', T, { id: e.id });
+    const g = sellerView.json.data as CalcEstimate;
+    expect(g.canSell).toBe(true);
+    expect(g.canPrice).toBe(false);
+    expect(g.priceCentimes ?? 0).toBeGreaterThan(0);
+    expect(g.lines.some((l) => (l.priceCentimes ?? 0) > 0)).toBe(true);
+    expect(costLeaks(sellerView.json.data)).toEqual([]);
+    expect(sellerView.text).not.toContain(String(ownerView.json.data && (ownerView.json.data as CalcEstimate).costCentimes) + ',"priceCentimes"');
+    // sets the sale price (wanted price HT, discount) with calc.price_set; the margin/mode/rate writes stay refused
+    const rev = await c.price(T, g, { targetHtCentimes: 500000, discountBp: 500 });
+    const after = await c.get(T, e.id);
+    expect(after.revision).toBe(rev);
+    expect(after.targetHtCentimes).toBe(500000);
+    expect(after.discountBp).toBe(500);
+    for (const input of [{ rateBp: 1000 }, { pricingMode: 'markup' }, { sections: [{ sectionId: g.sections[0]!.id, rateBp: 1000 }] }, { lines: [{ lineId: g.lines[0]!.id, rateBp: 1000 }] }]) {
+      expect((await c.op('calc.price_set', T, { id: e.id, revision: after.revision, ...input })).body.code).toBe('forbidden_role');
+    }
+    // the preview: lines, HT / VAT / TTC, never cost or margin
+    const pv = await rawJson('calc.quote_preview', T, { id: e.id });
+    const p = pv.json.data as { htCentimes: number; lines: { htCentimes: number }[]; costCentimes: number | null; marginBp: number | null; markupBp: number | null };
+    expect(p.htCentimes).toBeGreaterThan(0);
+    expect(p.lines.length).toBeGreaterThan(0);
+    expect(p.costCentimes).toBeNull();
+    expect(p.marginBp).toBeNull();
+    expect(p.markupBp).toBeNull();
+    expect(costLeaks(pv.json.data)).toEqual([]);
+    // makes the quote, then updates it
+    const cur = await c.get(T, e.id);
+    const made = await rawJson('calc.to_quote', T, { clientEventId: randomUUID(), id: e.id, revision: cur.revision });
+    const quoteId = (made.json.data as { quoteId: string }).quoteId;
+    expect(quoteId).toBeTruthy();
+    const linked = await c.get(T, e.id);
+    expect(linked.quoteId).toBe(quoteId);
+    expect(linked.quoteHtCentimes ?? 0).toBeGreaterThan(0);
+    expect(costLeaks(linked)).toEqual([]);
+    await c.price(T, linked, { discountBp: 0 });
+    const again = await c.get(T, e.id);
+    expect((await rawJson('calc.update_quote', T, { id: e.id, revision: again.revision })).json.data).toMatchObject({ quoteId });
+    // the calculation cards of the list carry the sale price and no cost
+    const list = await rawJson('calc.list', T, { allVersions: false, limit: 50 });
+    expect((list.json.data as { priceCentimes: number | null }[]).some((x) => (x.priceCentimes ?? 0) > 0)).toBe(true);
+    expect(costLeaks(list.json.data)).toEqual([]);
+    // every cost op stays refused for the seller
+    for (const [name, input] of [
+      ['calc.costs_set', { id: e.id, revision: again.revision, lines: [{ lineId: g.lines[0]!.id, unitCostCentimes: 1 }] }],
+      ['calc_rates.amounts', {}], ['calc.price_lists', { estimateId: null }], ['calc.price_base', { search: '' }], ['calc.unvalued_items', {}],
+      ['calc_settings.get', {}], ['calc.refresh_costs', { id: e.id }],
+    ] as [string, object][]) expect([name, (await c.op(name, T, input)).status]).toEqual([name, 403]);
+  });
+
+  it('with costs.view the same seller sees every field again; the AI prices task and the cost audit rows stay hidden without it', async () => {
+    const e = await priced();
+    await grant('costs.view');
+    const full = await rawJson('calc.get', tok('ventes'), { id: e.id });
+    const f = full.json.data as CalcEstimate;
+    expect(f.canPrice).toBe(true);
+    expect(f.canSell).toBe(true);
+    expect(f.costCentimes ?? 0).toBeGreaterThan(0);
+    expect(f.rateBp).not.toBeNull();
+    expect(f.lines[0]!.unitCostCentimes).not.toBeNull();
+    const pv = (await rawJson('calc.quote_preview', tok('ventes'), { id: e.id })).json.data as { costCentimes: number | null; marginBp: number | null };
+    expect(pv.costCentimes ?? 0).toBeGreaterThan(0);
+    expect(pv.marginBp).not.toBeNull();
+    expect((await c.op('calc.price_set', tok('ventes'), { id: e.id, revision: f.revision, rateBp: 1500 })).status).toBe(200);
+    // without costs.view again: the AI prices task is refused, the audit rows of the money tables are hidden (audit.view held)
+    await revoke('costs.view');
+    await grant('calc.templates');
+    await grant('audit.view');
+    const begin = () => t.asUser({ userId: A.userIds.ventes, companyId: A.companyId, deviceId: A.deviceId }, (q) => q(`SELECT app.calc_ai_begin($1, 'prices', NULL, NULL, NULL, $2)`, [randomUUID(), randomUUID()]));
+    await expect(begin()).rejects.toThrow(/forbidden_role/);
+    const audited = () => t.asUser({ userId: A.userIds.ventes, companyId: A.companyId, deviceId: A.deviceId },
+      (q) => q<{ table_name: string }>(`SELECT DISTINCT table_name FROM audit_log WHERE table_name IN ('calc_estimates', 'calc_rates', 'calc_library_rows', 'calc_settings')`));
+    expect(await audited()).toEqual([]);
+    await grant('costs.view');
+    expect((await audited()).map((r) => r.table_name)).toContain('calc_estimates');
+  });
+
+  it('a site-scoped person is refused every op, sale ones included (sites.view makes the ventes role site-scoped)', async () => {
+    await revoke('costs.view');
+    await grant('sites.view');
+    try {
+      const e = await priced();
+      const T = tok('ventes');
+      const g = await c.get(T, e.id);
+      expect(g.canSell).toBe(false);
+      expect(g.canPrice).toBe(false);
+      expect(g.priceCentimes).toBeNull();
+      expect(g.quoteHtCentimes).toBeNull();
+      expect(g.discountBp).toBeNull();
+      for (const [name, input] of [
+        ['calc.quote_preview', { id: e.id }],
+        ['calc.price_set', { id: e.id, revision: g.revision, discountBp: 100 }],
+        ['calc.to_quote', { clientEventId: randomUUID(), id: e.id, revision: g.revision }],
+        ['calc.update_quote', { id: e.id, revision: g.revision }],
+      ] as [string, object][]) expect([name, (await c.op(name, T, input)).body.code]).toEqual([name, 'forbidden_role']);
+    } finally {
+      await revoke('sites.view');
+    }
   });
 });

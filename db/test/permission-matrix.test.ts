@@ -661,3 +661,32 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     );
   });
 });
+
+// #456 (migration 1458): calc.price alone is the SALE right (sale prices and the quote); the COST right is calc.price AND
+// costs.view (the matrix probe above for calc.price, calc_rates_amounts, keeps alsoNeeds costs.view: never loosened).
+describe('calc.price: sale right alone, cost right needs costs.view', () => {
+  it('a role with calc.price only passes the sale gates and is refused every cost gate; with costs.view the cost gates open', async () => {
+    const owner = ctx(A, 'owner');
+    const role = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('Vendeur')::text AS id`)))[0]!.id;
+    await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [A.userIds.rep, role]));
+    const user = ctx(A, 'rep');
+    const gate = async (sql: string): Promise<string> => {
+      try {
+        await t.asUser(user, (q) => q(`DO $$ BEGIN PERFORM ${sql}; EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`));
+        return 'allow';
+      } catch (err) {
+        return err instanceof Error && err.message.includes('forbidden_role') ? 'forbidden_role' : `error: ${String(err)}`;
+      }
+    };
+    const sale = [`app.calc_quote_preview(gen_random_uuid())`, `app.calc_list(NULL, false, 10)`];
+    const cost = [`app.calc_rates_amounts()`, `app.calc_price_lists(NULL)`, `app.calc_unvalued_items()`];
+    const set = (codes: string[]) => t.asUser(owner, (q) => q('SELECT app.set_role_permissions($1, $2::text[])', [role, codes]));
+    await set(['calc.price']);
+    for (const s of sale) expect([s, await gate(s)]).toEqual([s, 'allow']);
+    for (const s of cost) expect([s, await gate(s)]).toEqual([s, 'forbidden_role']);
+    await set(['calc.price', 'costs.view']);
+    for (const s of [...sale, ...cost]) expect([s, await gate(s)]).toEqual([s, 'allow']);
+    await set(['calc.use']);
+    expect([sale[0], await gate(sale[0]!)]).toEqual([sale[0], 'forbidden_role']);
+  });
+});

@@ -216,7 +216,10 @@ export const CalcEstimate = z.strictObject({
   published: z.record(z.string(), Decimal),
   linesToFix: z.number().int(),
   costsMissing: z.number().int(),
+  /** The COST right (calc.price AND costs.view): costs, margins, rates. */
   canPrice: z.boolean(),
+  /** 1458 (#456): the SALE right (calc.price): sale prices and the quote. A seller has canSell and not canPrice. */
+  canSell: z.boolean(),
   /** 1449: « À chiffrer » was sent and the owner's activity is still planned. No figure. */
   priceAsked: z.boolean(),
   // ---- money: null without calc.price ----
@@ -407,7 +410,8 @@ export const CalcCustomerLine = z.strictObject({
   discountBp: z.number().int(),
   vatRateBp: z.number().int(),
   htCentimes: z.number().int(),
-  costCentimes: z.number().int(),
+  /** null without costs.view (1458). */
+  costCentimes: z.number().int().nullable(),
   sectionId: Id.nullable(),
   lineId: Id.nullable(),
 });
@@ -419,7 +423,8 @@ export const calcQuotePreview = defineOp({
   output: z.strictObject({
     lines: z.array(CalcCustomerLine),
     count: z.number().int(),
-    costCentimes: z.number().int(),
+    /** null without costs.view (1458): a seller sees the sale figures only. */
+    costCentimes: z.number().int().nullable(),
     /** The price before target / rounding (sum of the section prices). */
     basePriceCentimes: z.number().int(),
     /** What the quote will say (HT, VAT, TTC): exact dry run when a customer is chosen, line sum otherwise. */
