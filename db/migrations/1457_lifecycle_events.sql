@@ -13,7 +13,8 @@
 --    inactive people, people without a VERIFIED e-mail. The language is the person's own (users.preferred_language, else fr).
 --    The params are cut to the allowlist of the event (app._lifecycle_params_allowed): nothing else can enter the row,
 --    whatever a caller passes (never a password, PIN, code, token, phone, ICE or customer bank data).
--- 3. The hooks are TRIGGERS on the tables where the events already happen (no function of an older migration is restated;
+-- 3. The hooks are TRIGGERS on the tables where the events already happen (no function of an older migration is restated; the
+--    login-path hooks (session, auth.events) only note a candidate row and read nothing, so a login never waits: see app.lifecycle_promote;
 --    each trigger body catches every error, so an e-mail problem can NEVER fail a login, a payment or a plan change):
 --      welcome_first_login   auth.sessions insert: the person's first session ever (not shop accounts)
 --      trial_started         auth.sessions insert: the company's OWNER signs in while the company is on trial (< 14 days old), once
@@ -177,8 +178,78 @@ REVOKE ALL ON FUNCTION app._lifecycle_enqueue(uuid, uuid, text, text, jsonb) FRO
 -- 3. The hooks (triggers; every body catches every error)
 -- ---------------------------------------------------------------------------------------------
 
--- welcome_first_login + trial_started, on a new session.
-CREATE FUNCTION app._lifecycle_on_session() RETURNS trigger
+-- LOGIN-SAFE HOOKS (session, auth events). A login or a PIN attempt must NEVER wait for e-mail work, and PostgreSQL (not PGlite)
+-- makes a trigger wait for any lock another transaction holds on a table it reads (users, companies, company_roles,
+-- auth.credentials, auth.welcome_reservations, ...; the onboarding tests lock exactly those). So these two triggers read NOTHING:
+-- they only write one row from NEW into app.lifecycle_candidates (no foreign key, no unique key to wait on, a 50 ms lock timeout,
+-- every error swallowed). The checks (first session ever, verified e-mail, test company, trial window, language, device, lock
+-- minutes) run later in app.lifecycle_promote, called by the sender (app_mailer, its own transaction, nobody waits for it).
+-- Lost when the candidate row cannot be written (a lock on that table for 50 ms: nobody holds one): that one e-mail only.
+
+CREATE TABLE app.lifecycle_candidates (
+  id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind       text NOT NULL CHECK (kind IN ('session', 'locked', 'device_enrolled', 'web_device_by_password', 'credentials_issued')),
+  company_id uuid NOT NULL,
+  user_id    uuid NOT NULL,
+  device_id  uuid,
+  by_user_id uuid,
+  source_id  text NOT NULL,
+  at         timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE app.lifecycle_candidates OWNER TO app_owner;
+REVOKE ALL ON TABLE app.lifecycle_candidates FROM PUBLIC, app_user, app_auth, app_staff, app_mailer;
+ALTER TABLE app.lifecycle_candidates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.lifecycle_candidates FORCE ROW LEVEL SECURITY;
+CREATE POLICY lifecycle_candidates_owner ON app.lifecycle_candidates FOR ALL TO app_owner USING (true) WITH CHECK (true);
+
+CREATE FUNCTION app._lifecycle_note_session() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, pg_temp
+  SET lock_timeout = '50ms'
+  AS $$
+  BEGIN
+    BEGIN
+      INSERT INTO app.lifecycle_candidates (kind, company_id, user_id, device_id, source_id, at)
+      VALUES ('session', NEW.company_id, NEW.user_id, NEW.device_id, NEW.id::text, NEW.created_at);
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
+    RETURN NULL;
+  END
+  $$;
+ALTER FUNCTION app._lifecycle_note_session() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lifecycle_note_session() FROM PUBLIC;
+CREATE TRIGGER lifecycle_note_session AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION app._lifecycle_note_session();
+
+CREATE FUNCTION app._lifecycle_note_event() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, pg_temp
+  SET lock_timeout = '50ms'
+  AS $$
+  BEGIN
+    BEGIN
+      IF NEW.user_id IS NOT NULL AND NEW.company_id IS NOT NULL THEN
+        INSERT INTO app.lifecycle_candidates (kind, company_id, user_id, device_id, by_user_id, source_id, at)
+        VALUES (NEW.kind, NEW.company_id, NEW.user_id, NEW.device_id, NEW.by_user_id, NEW.id::text, NEW.at);
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
+    RETURN NULL;
+  END
+  $$;
+ALTER FUNCTION app._lifecycle_note_event() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lifecycle_note_event() FROM PUBLIC;
+CREATE TRIGGER lifecycle_note_event AFTER INSERT ON auth.events FOR EACH ROW
+  WHEN (NEW.kind IN ('locked', 'device_enrolled', 'web_device_by_password', 'credentials_issued'))
+  EXECUTE FUNCTION app._lifecycle_note_event();
+
+-- One candidate -> its event(s), with every check. Runs in the sender's transaction.
+--   welcome_first_login   the candidate session is the person's EARLIEST session (none before it, none before 1457)
+--   trial_started         the person is the company's owner, the company is on trial and was made less than 14 days before that session
+--   team_invite / new_device_login / pin_locked   as described in the header
+CREATE FUNCTION app._lifecycle_promote_one(c app.lifecycle_candidates) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -186,30 +257,36 @@ CREATE FUNCTION app._lifecycle_on_session() RETURNS trigger
     v_name text;
     v_company text;
     v_lang text;
-    c public.companies;
+    v_by text;
+    v_role text;
+    v_until timestamptz;
+    v_minutes integer;
+    v_session uuid;
+    v_session_at timestamptz;
+    co public.companies;
   BEGIN
-    BEGIN
-      SELECT u.display_name INTO v_name FROM public.users u WHERE u.id = NEW.user_id AND NOT u.is_shop_account AND u.active;
-      IF NOT FOUND THEN
-        RETURN NULL;
-      END IF;
-      SELECT * INTO c FROM public.companies x WHERE x.id = NEW.company_id;
-      IF NOT FOUND THEN
-        RETURN NULL;
-      END IF;
-      v_company := c.name;
-      -- the first session of this person ever (a person who had one before 1457 never gets a welcome)
-      IF NOT EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = NEW.user_id AND s.id <> NEW.id)
-         AND NOT EXISTS (SELECT 1 FROM auth.welcome_reservations r WHERE r.user_id = NEW.user_id AND r.first_session_id IS NULL) THEN
-        PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'welcome_first_login', 'welcome_first_login:' || NEW.user_id::text,
+    SELECT u.display_name INTO v_name FROM public.users u WHERE u.id = c.user_id AND NOT u.is_shop_account AND u.active;
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
+    SELECT * INTO co FROM public.companies x WHERE x.id = c.company_id;
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
+    v_company := co.name;
+    v_lang := app._lifecycle_lang(c.user_id);
+
+    IF c.kind = 'session' THEN
+      v_session := c.source_id::uuid;
+      IF NOT EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = c.user_id AND s.id <> v_session AND (s.created_at, s.id) < (c.at, v_session))
+         AND NOT EXISTS (SELECT 1 FROM auth.welcome_reservations r WHERE r.user_id = c.user_id AND r.first_session_id IS NULL) THEN
+        PERFORM app._lifecycle_enqueue(c.company_id, c.user_id, 'welcome_first_login', 'welcome_first_login:' || c.user_id::text,
                                        jsonb_build_object('NOM', v_name, 'ENTREPRISE', v_company));
       END IF;
-      -- the owner of a company that is still in its first days of trial
-      IF c.plan_state = 'trial' AND c.created_at > now() - interval '14 days' AND EXISTS (
+      IF co.plan_state = 'trial' AND co.created_at > c.at - interval '14 days' AND EXISTS (
            SELECT 1 FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
-            WHERE m.company_id = NEW.company_id AND m.user_id = NEW.user_id AND r.is_owner) THEN
-        v_lang := app._lifecycle_lang(NEW.user_id);
-        PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'trial_started', 'trial_started:' || NEW.company_id::text,
+            WHERE m.company_id = c.company_id AND m.user_id = c.user_id AND r.is_owner) THEN
+        PERFORM app._lifecycle_enqueue(c.company_id, c.user_id, 'trial_started', 'trial_started:' || c.company_id::text,
           jsonb_build_object(
             'NOM', v_name, 'ENTREPRISE', v_company, 'GUIDE_URL', 'https://app.mosaid.ma',
             'TIP1_TITLE', CASE WHEN v_lang = 'ar' THEN 'أكملوا بطاقة شركتكم' ELSE 'Complétez la fiche de votre entreprise' END,
@@ -222,102 +299,93 @@ CREATE FUNCTION app._lifecycle_on_session() RETURNS trigger
             'TIP3_TEXT', CASE WHEN v_lang = 'ar' THEN 'اختاروا زبونًا وأضيفوا السطور وأرسلوا ملف PDF.'
                               ELSE 'Choisissez un client, ajoutez vos lignes, envoyez le PDF.' END));
       END IF;
-    EXCEPTION WHEN OTHERS THEN
-      NULL; -- an e-mail problem never fails a login
-    END;
-    RETURN NULL;
+
+    ELSIF c.kind = 'locked' THEN
+      -- one e-mail per lock and at most one an hour per person
+      IF EXISTS (SELECT 1 FROM app.lifecycle_event_outbox o WHERE o.user_id = c.user_id AND o.event = 'pin_locked'
+                  AND o.created_at > now() - interval '1 hour') THEN
+        RETURN;
+      END IF;
+      SELECT cr.locked_until INTO v_until FROM auth.credentials cr WHERE cr.user_id = c.user_id AND cr.locked_at IS NOT NULL;
+      IF NOT FOUND THEN
+        RETURN; -- unlocked again before this run
+      END IF;
+      -- an owner or admin is locked until someone unlocks him: the minutes are empty
+      v_minutes := CASE WHEN v_until IS NULL THEN NULL ELSE greatest(1, round(extract(epoch FROM v_until - c.at) / 60))::integer END;
+      PERFORM app._lifecycle_enqueue(c.company_id, c.user_id, 'pin_locked', 'pin_locked:' || c.source_id,
+                                     jsonb_build_object('NOM', v_name, 'LOCK_MINUTES', coalesce(v_minutes::text, '')));
+
+    ELSIF c.kind IN ('device_enrolled', 'web_device_by_password') THEN
+      -- not the person's first device, and not the browser of his own activation
+      IF NOT EXISTS (SELECT 1 FROM auth.events e WHERE e.user_id = c.user_id AND e.id < c.source_id::bigint
+                      AND e.kind IN ('device_enrolled', 'web_device_by_password')) THEN
+        RETURN;
+      END IF;
+      IF EXISTS (SELECT 1 FROM auth.events e WHERE e.user_id = c.user_id AND e.device_id IS NOT DISTINCT FROM c.device_id
+                  AND e.kind IN ('account_activated', 'recovered')) THEN
+        RETURN;
+      END IF;
+      PERFORM app._lifecycle_enqueue(c.company_id, c.user_id, 'new_device_login',
+        'new_device_login:' || coalesce(c.device_id::text, c.source_id),
+        jsonb_build_object(
+          'NOM', v_name, 'ENTREPRISE', v_company,
+          'QUAND', app._lifecycle_day((c.at AT TIME ZONE 'Africa/Casablanca')::date)
+                   || CASE WHEN v_lang = 'ar' THEN '، ' ELSE ' à ' END || to_char(c.at AT TIME ZONE 'Africa/Casablanca', 'HH24:MI'),
+          'APPAREIL', CASE WHEN c.kind = 'web_device_by_password' THEN CASE WHEN v_lang = 'ar' THEN 'متصفح الويب' ELSE 'navigateur web' END
+                              ELSE CASE WHEN v_lang = 'ar' THEN 'هاتف' ELSE 'téléphone' END END));
+
+    ELSIF c.kind = 'credentials_issued' THEN
+      -- an access sheet handed over by a member (a sheet of Mosaid staff has no inviter: nothing)
+      IF c.by_user_id IS NULL OR c.by_user_id = c.user_id THEN
+        RETURN;
+      END IF;
+      SELECT u.display_name INTO v_by FROM public.users u WHERE u.id = c.by_user_id;
+      SELECT r.name INTO v_role FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+       WHERE m.company_id = c.company_id AND m.user_id = c.user_id;
+      IF v_by IS NULL OR v_role IS NULL THEN
+        RETURN;
+      END IF;
+      PERFORM app._lifecycle_enqueue(c.company_id, c.user_id, 'team_invite', 'team_invite:' || c.company_id::text || ':' || c.user_id::text,
+        jsonb_build_object('COMPANY_NAME', v_company, 'INVITER_NAME', v_by, 'MEMBER_NAME', v_name, 'ROLE_NAME', v_role));
+    END IF;
   END
   $$;
-ALTER FUNCTION app._lifecycle_on_session() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._lifecycle_on_session() FROM PUBLIC;
-CREATE TRIGGER lifecycle_on_session AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_session();
+ALTER FUNCTION app._lifecycle_promote_one(app.lifecycle_candidates) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lifecycle_promote_one(app.lifecycle_candidates) FROM PUBLIC;
 
--- team_invite, new_device_login, pin_locked: on the auth events. DEFERRED to the commit, so the credentials row (the lock)
--- and the events of the same login (account_activated next to web_device_by_password) are all there.
-CREATE FUNCTION app._lifecycle_on_auth_event() RETURNS trigger
+-- The sender calls this before claiming: takes up to p_limit candidates (each once: deleted), drops those older than 3 days,
+-- turns the others into outbox rows. One bad candidate never stops the others. Returns the number taken.
+CREATE FUNCTION app.lifecycle_promote(p_limit integer DEFAULT 200) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_name text;
-    v_company text;
-    v_lang text;
-    v_by text;
-    v_role text;
-    v_until timestamptz;
-    v_minutes integer;
+    c app.lifecycle_candidates;
+    n integer := 0;
   BEGIN
-    BEGIN
-      IF NEW.user_id IS NULL OR NEW.company_id IS NULL THEN
-        RETURN NULL;
+    IF p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    FOR c IN
+      WITH due AS (SELECT x.id FROM app.lifecycle_candidates x ORDER BY x.id LIMIT p_limit FOR UPDATE SKIP LOCKED)
+      DELETE FROM app.lifecycle_candidates d USING due WHERE d.id = due.id RETURNING d.*
+    LOOP
+      n := n + 1;
+      IF c.created_at < now() - interval '3 days' THEN
+        CONTINUE;
       END IF;
-      SELECT u.display_name INTO v_name FROM public.users u WHERE u.id = NEW.user_id AND NOT u.is_shop_account AND u.active;
-      IF NOT FOUND THEN
-        RETURN NULL;
-      END IF;
-      SELECT c.name INTO v_company FROM public.companies c WHERE c.id = NEW.company_id;
-      v_lang := app._lifecycle_lang(NEW.user_id);
-
-      IF NEW.kind = 'locked' THEN
-        -- one e-mail per lock and at most one an hour per person
-        IF EXISTS (SELECT 1 FROM app.lifecycle_event_outbox o WHERE o.user_id = NEW.user_id AND o.event = 'pin_locked'
-                    AND o.created_at > now() - interval '1 hour') THEN
-          RETURN NULL;
-        END IF;
-        SELECT cr.locked_until INTO v_until FROM auth.credentials cr WHERE cr.user_id = NEW.user_id AND cr.locked_at IS NOT NULL;
-        IF NOT FOUND THEN
-          RETURN NULL; -- unlocked again before the commit
-        END IF;
-        -- an owner or admin is locked until someone unlocks him: the minutes are empty
-        v_minutes := CASE WHEN v_until IS NULL THEN NULL ELSE greatest(1, round(extract(epoch FROM v_until - NEW.at) / 60))::integer END;
-        PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'pin_locked', 'pin_locked:' || NEW.id::text,
-                                       jsonb_build_object('NOM', v_name, 'LOCK_MINUTES', coalesce(v_minutes::text, '')));
-
-      ELSIF NEW.kind IN ('device_enrolled', 'web_device_by_password') THEN
-        -- not the person's first device, and not the browser of his own activation
-        IF NOT EXISTS (SELECT 1 FROM auth.events e WHERE e.user_id = NEW.user_id AND e.id < NEW.id
-                        AND e.kind IN ('device_enrolled', 'web_device_by_password')) THEN
-          RETURN NULL;
-        END IF;
-        IF EXISTS (SELECT 1 FROM auth.events e WHERE e.user_id = NEW.user_id AND e.device_id IS NOT DISTINCT FROM NEW.device_id
-                    AND e.kind IN ('account_activated', 'recovered')) THEN
-          RETURN NULL;
-        END IF;
-        PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'new_device_login',
-          'new_device_login:' || coalesce(NEW.device_id::text, NEW.id::text),
-          jsonb_build_object(
-            'NOM', v_name, 'ENTREPRISE', v_company,
-            'QUAND', app._lifecycle_day((NEW.at AT TIME ZONE 'Africa/Casablanca')::date)
-                     || CASE WHEN v_lang = 'ar' THEN '، ' ELSE ' à ' END || to_char(NEW.at AT TIME ZONE 'Africa/Casablanca', 'HH24:MI'),
-            'APPAREIL', CASE WHEN NEW.kind = 'web_device_by_password' THEN CASE WHEN v_lang = 'ar' THEN 'متصفح الويب' ELSE 'navigateur web' END
-                                ELSE CASE WHEN v_lang = 'ar' THEN 'هاتف' ELSE 'téléphone' END END));
-
-      ELSIF NEW.kind = 'credentials_issued' THEN
-        -- an access sheet handed over by a member (a sheet of Mosaid staff has no inviter: nothing)
-        IF NEW.by_user_id IS NULL OR NEW.by_user_id = NEW.user_id THEN
-          RETURN NULL;
-        END IF;
-        SELECT u.display_name INTO v_by FROM public.users u WHERE u.id = NEW.by_user_id;
-        SELECT r.name INTO v_role FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
-         WHERE m.company_id = NEW.company_id AND m.user_id = NEW.user_id;
-        IF v_by IS NULL OR v_role IS NULL THEN
-          RETURN NULL;
-        END IF;
-        PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'team_invite', 'team_invite:' || NEW.company_id::text || ':' || NEW.user_id::text,
-          jsonb_build_object('COMPANY_NAME', v_company, 'INVITER_NAME', v_by, 'MEMBER_NAME', v_name, 'ROLE_NAME', v_role));
-      END IF;
-    EXCEPTION WHEN OTHERS THEN
-      NULL;
-    END;
-    RETURN NULL;
+      BEGIN
+        PERFORM app._lifecycle_promote_one(c);
+      EXCEPTION WHEN OTHERS THEN
+        NULL;
+      END;
+    END LOOP;
+    RETURN n;
   END
   $$;
-ALTER FUNCTION app._lifecycle_on_auth_event() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._lifecycle_on_auth_event() FROM PUBLIC;
-CREATE CONSTRAINT TRIGGER lifecycle_on_auth_event AFTER INSERT ON auth.events
-  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
-  WHEN (NEW.kind IN ('locked', 'device_enrolled', 'web_device_by_password', 'credentials_issued'))
-  EXECUTE FUNCTION app._lifecycle_on_auth_event();
+ALTER FUNCTION app.lifecycle_promote(integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.lifecycle_promote(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.lifecycle_promote(integer) TO app_mailer;
 
 -- payment_received: a RISMA payment recorded.
 CREATE FUNCTION app._lifecycle_on_payment() RETURNS trigger

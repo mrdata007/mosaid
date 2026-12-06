@@ -213,6 +213,21 @@ describe('the run', () => {
   });
 });
 
+describe('login-path candidates', () => {
+  it('a new session only notes a candidate; the sender run promotes it and posts the welcome (also an off run promotes, a dry run does not)', async () => {
+    const c = await ownerCompany();
+    const dev = (await sql<{ id: string }>(`INSERT INTO public.enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'Navigateur', $2, $2) RETURNING id::text AS id`, [c.companyId, c.userIds.owner]))[0]!.id;
+    await sql(`INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at) VALUES (encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), $1, $2, $3, now() + interval '1 hour')`, [c.userIds.owner, c.companyId, dev]);
+    expect(await outbox('welcome_first_login')).toHaveLength(0); // nothing read or queued in the login itself
+    await runLifecycleSend({ db: t.db, config: cfg() }, { dryRun: true });
+    expect(await sql(`SELECT 1 FROM app.lifecycle_candidates WHERE user_id = $1`, [c.userIds.owner])).toHaveLength(1);
+    const s = await runLifecycleSend({ db: t.db, config: cfg() }, { dryRun: false });
+    expect(s.done).toBeGreaterThanOrEqual(1);
+    expect(hits.some((h) => h.body.event === 'welcome_first_login' && h.headers['x-mosaid-key'] === KEY)).toBe(true);
+    expect(await sql(`SELECT 1 FROM app.lifecycle_candidates WHERE user_id = $1`, [c.userIds.owner])).toHaveLength(0);
+  });
+});
+
 describe('demo lead through the public form', () => {
   let n = 0;
   const form = (over: Record<string, string> = {}) => {

@@ -87,6 +87,7 @@ export const skippedTables = {
     'demo_requests',
     // 1457: e-mail events waiting for n8n (welcome, payment, new device, demo lead ...): one person's and one company's mail trail; never copied
     'app.lifecycle_event_outbox',
+    'app.lifecycle_candidates',
   ],
   'Reset for the test company': [
     'ai_budgets',

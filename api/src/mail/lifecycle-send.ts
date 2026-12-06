@@ -125,6 +125,14 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
   const { db, config } = deps;
   const live = config !== null && !opts.dryRun;
   const s: LifecycleSummary = { live, claimed: 0, done: 0, retry: 0, failed: 0, counts: {}, due: 0 };
+  // The login-path hooks (new session, device, PIN lock, access sheet) only note a candidate; their checks run HERE, outside any login
+  // (app.lifecycle_promote). Done on every real run, also with the feature off (the rows then wait and expire, like every other event).
+  if (!opts.dryRun) {
+    for (let i = 0; i < 20; i += 1) {
+      const n = Number((await call<{ n: number }>(db, 'SELECT app.lifecycle_promote(200) AS n'))[0]?.n ?? 0);
+      if (n < 200) break;
+    }
+  }
   if (live) {
     // the events whose webhook is configured
     const events = [

@@ -34,8 +34,12 @@ interface Row {
   attempts: number;
   dedupe_key: string;
 }
-const rows = (event: string, company?: string) =>
-  sql<Row>(`SELECT * FROM app.lifecycle_event_outbox WHERE event = $1 AND ($2::uuid IS NULL OR company_id = $2) ORDER BY created_at, id`, [event, company ?? null]);
+// The login-path hooks only note a candidate; the sender's app.lifecycle_promote turns candidates into outbox rows.
+const settle = () => asMailer(`SELECT app.lifecycle_promote(1000)`);
+const rows = async (event: string, company?: string) => {
+  await settle();
+  return sql<Row>(`SELECT * FROM app.lifecycle_event_outbox WHERE event = $1 AND ($2::uuid IS NULL OR company_id = $2) ORDER BY created_at, id`, [event, company ?? null]);
+};
 
 let seq = 0;
 async function company(opts: { test?: boolean; email?: boolean; verified?: boolean; lang?: 'fr' | 'ar' } = {}) {
@@ -123,6 +127,7 @@ describe('welcome_first_login and trial_started (first session)', () => {
   it('a person with an earlier session never gets a welcome', async () => {
     const c = await company();
     await session(c.id, c.owner);
+    await settle();
     await sql(`DELETE FROM app.lifecycle_event_outbox WHERE company_id = $1`, [c.id]);
     await session(c.id, c.owner);
     expect(await rows('welcome_first_login', c.id)).toHaveLength(0);
@@ -134,6 +139,7 @@ describe('the gate', () => {
     for (const o of [{ email: false }, { verified: false }, { test: true }]) {
       const c = await company(o);
       await session(c.id, c.owner);
+      await settle();
       expect(await sql(`SELECT 1 FROM app.lifecycle_event_outbox WHERE company_id = $1`, [c.id])).toHaveLength(0);
     }
   });
@@ -232,6 +238,7 @@ describe('team_invite', () => {
     const c = await company();
     const member = Object.entries(c.userIds).find(([k]) => k !== 'owner')![1];
     await authEvent(c.id, member, null, 'credentials_issued', c.owner);
+    await settle(); // no verified e-mail yet: nothing
     await sql(`INSERT INTO auth.credentials (user_id, email, email_verified_at) VALUES ($1, $2, now())`, [member, `m2${seq}@mosaid.test`]);
     await authEvent(c.id, member, null, 'credentials_issued', null);
     expect(await rows('team_invite', c.id)).toHaveLength(0);
@@ -340,6 +347,33 @@ describe('payment, plan change, plan chosen', () => {
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1 AND invoice_number = 'F-LC-BOOM'`, [c.id])).toHaveLength(1);
     expect(await sql(`SELECT 1 FROM public.company_plan_tier_events WHERE company_id = $1`, [c.id])).toHaveLength(1);
     expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [c.id])).toHaveLength(1);
+    await settle();
+    expect(await sql(`SELECT 1 FROM app.lifecycle_event_outbox WHERE company_id = $1`, [c.id])).toHaveLength(0);
+  });
+});
+
+describe('login-safe hooks', () => {
+  it('the session and auth-event triggers read no table but their own candidate table (a login can never wait on another lock)', async () => {
+    for (const fn of ['app._lifecycle_note_session()', 'app._lifecycle_note_event()']) {
+      const def = (await sql<{ d: string }>(`SELECT pg_get_functiondef('${fn}'::regprocedure) AS d`))[0]!.d;
+            const body = def.slice(def.indexOf('$function$'));
+      expect(body, fn).toContain('INSERT INTO app.lifecycle_candidates');
+      expect(body, fn).not.toMatch(/(FROM|JOIN|UPDATE|SELECT|PERFORM)/);
+      expect(def, fn).toMatch(/lock_timeout/);
+    }
+    // and no trigger of this migration on those two tables is a constraint (deferred) one that reads
+    const trg = await sql<{ tgname: string }>(
+      `SELECT tgname FROM pg_trigger WHERE tgname LIKE 'lifecycle_%' AND tgrelid IN ('auth.sessions'::regclass, 'auth.events'::regclass) AND NOT tgisinternal ORDER BY 1`);
+    expect(trg.map((r) => r.tgname)).toEqual(['lifecycle_note_event', 'lifecycle_note_session']);
+  });
+
+  it('a candidate is taken once; one older than 3 days is dropped; the table is empty after a promote', async () => {
+    const c = await company();
+    await session(c.id, c.owner);
+    expect(Number((await sql<{ n: string }>(`SELECT count(*) AS n FROM app.lifecycle_candidates WHERE user_id = $1`, [c.owner]))[0]!.n)).toBe(1);
+    await sql(`UPDATE app.lifecycle_candidates SET created_at = now() - interval '4 days' WHERE user_id = $1`, [c.owner]);
+    await settle();
+    expect(await sql(`SELECT 1 FROM app.lifecycle_candidates WHERE user_id = $1`, [c.owner])).toHaveLength(0);
     expect(await sql(`SELECT 1 FROM app.lifecycle_event_outbox WHERE company_id = $1`, [c.id])).toHaveLength(0);
   });
 });
