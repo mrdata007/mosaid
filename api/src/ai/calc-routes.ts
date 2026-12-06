@@ -169,7 +169,7 @@ export function registerCalcAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     if (b.task === 'suggest') {
       prompt = buildSuggestPrompt(facts as { description: string; templates: CalcAiTemplateFact[] });
     } else if (b.task === 'bordereau') {
-      prompt = buildBordereauPrompt(facts as { lines: CalcAiBordereauFact[] });
+      prompt = buildBordereauPrompt(facts as unknown as { hasGroups: boolean; lines: CalcAiBordereauFact[] });
     } else {
       prompt = buildPricesPrompt();
       try {
@@ -202,7 +202,7 @@ export function registerCalcAiRoutes(app: FastifyInstance, deps: AiDeps): void {
         b.task === 'suggest'
           ? parseSuggest(answer.text, answer.stopReason, facts as { templates: CalcAiTemplateFact[] })
           : b.task === 'bordereau'
-            ? parseBordereau(answer.text, answer.stopReason, facts as { lines: CalcAiBordereauFact[] }, { tenderId: b.tenderId, from: b.from })
+            ? parseBordereau(answer.text, answer.stopReason, facts as unknown as { hasGroups: boolean; lines: CalcAiBordereauFact[] }, { tenderId: b.tenderId, estimateId: String(facts.estimateId), from: b.from })
             : parsePrices(answer.text, answer.stopReason, { documentId: b.documentId });
       if (!parsed) return await fail('bad_answer', answer.usage, answer.model);
       const f = await finish(token, b0.runId, true, parsed.payload, parsed.flags, null, answer.model, answer.usage, b0.model);

@@ -27,22 +27,28 @@ export const CalcAiSuggestPayload = z.strictObject({
   lines: z.array(CalcAiSuggestLine).min(0).max(CALC_AI_MAX_LINES),
   flags: z.array(z.string()).max(10),
 });
+/**
+ * « Lire un bordereau » works on the calculation already linked to the tender (tender_lines.to_calc, no model): a line is one of its
+ * SECTIONS, by id. The model never makes a line, a quantity that is printed, or a price: it proposes a short label and a group.
+ */
 export const CalcAiBordereauLine = z.strictObject({
-  /** Index in `groups`, or null (no group). */
+  /** The section of the linked calculation this line is about. */
+  section: Id,
+  /** Index in `groups` (only when the calculation has no lots), or null. */
   group: z.number().int().min(0).max(59).nullable(),
-  priceNo: Text(30).nullable(),
-  label: Text(300),
-  unit: Text(20).nullable(),
+  /** A short clear label, or null = keep the section's title. */
+  label: Text(160).nullable(),
+  /** Only where the tender line printed no quantity: the model's guess, always qtyGuessed (shown « à vérifier »). */
   qty: Qty.nullable(),
-  /** true = the tender line printed no quantity and the model gave one: shown « à vérifier » (Fable review S4). */
   qtyGuessed: z.boolean(),
 });
 export const CalcAiBordereauPayload = z.strictObject({
   task: z.literal('bordereau'),
   tenderId: Id,
-  /** The first bordereau line of this proposal (0-based): the next proposal of a long bordereau starts at from + 200. */
+  /** The linked calculation the lines belong to. */
+  estimateId: Id,
+  /** The first section of this proposal (0-based): the next proposal of a long bordereau starts at from + 200. */
   from: z.number().int().min(0),
-  title: Text(160).nullable(),
   groups: z.array(z.strictObject({ title: Text(160) })).max(60),
   lines: z.array(CalcAiBordereauLine).min(1).max(CALC_AI_MAX_LINES),
   flags: z.array(z.string()).max(10),

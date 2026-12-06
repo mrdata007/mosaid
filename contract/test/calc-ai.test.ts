@@ -5,6 +5,9 @@ import { bordereauPatch, CalcAiBordereauPayload, CalcAiPricesPayload, CalcAiRunB
 
 const ev = '11111111-1111-4111-8111-111111111111';
 let n = 0;
+const U1 = '10000000-0000-4000-8000-000000000001';
+const U2 = '10000000-0000-4000-8000-000000000002';
+const U3 = '10000000-0000-4000-8000-000000000003';
 const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const moneyKeys = (x: unknown, out: string[] = []): string[] => {
   if (Array.isArray(x)) x.forEach((v) => moneyKeys(v, out));
@@ -28,10 +31,11 @@ describe('proposals are closed shapes', () => {
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: Array.from({ length: 200 }, () => line) }).success).toBe(true);
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: [{ ...line, qty: '-1' }] }).success).toBe(false);
   });
-  it('bordereau: label, unit, quantity, group, price NUMBER; no price, cost, rate or margin key can exist', () => {
-    const b = { task: 'bordereau', tenderId: ev, from: 0, title: null, groups: [{ title: 'G' }], flags: [], lines: [{ group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10', qtyGuessed: false }] };
+  it('bordereau: sections of the linked calculation by id, label, group, a guessed quantity; no price, cost, rate, margin, unit or price number key can exist', () => {
+    const b = { task: 'bordereau', tenderId: ev, estimateId: ev, from: 0, groups: [{ title: 'G' }], flags: [], lines: [{ section: ev, group: 0, label: 'Béton', qty: null, qtyGuessed: false }] };
     expect(CalcAiBordereauPayload.safeParse(b).success).toBe(true);
-    for (const extra of ['unitPriceCentimes', 'costCentimes', 'rateBp', 'marginBp', 'hint'])
+    expect(CalcAiBordereauPayload.safeParse({ ...b, lines: [{ ...b.lines[0], label: null }] }).success).toBe(true);
+    for (const extra of ['unitPriceCentimes', 'costCentimes', 'rateBp', 'marginBp', 'hint', 'unit', 'priceNo'])
       expect([extra, CalcAiBordereauPayload.safeParse({ ...b, lines: [{ ...b.lines[0], [extra]: 1 }] }).success]).toEqual([extra, false]);
   });
   it('prices: the supplier\'s PRINTED price is the one money field, with its page and box', () => {
@@ -56,36 +60,35 @@ describe('the kept lines as a calc.save patch', () => {
     expect(patch).toEqual({ title: 'Hangar', variables: [{ key: 'longueur', value: '40' }] });
     expect(moneyKeys(patch)).toEqual([]);
   });
-  it('bordereau: one per-unit section per kept line, only the groups that keep a line, replacing the blank sections', () => {
-    const groups = [{ title: 'Fondations' }, { title: 'Élévation' }, { title: 'Vide' }];
-    const kept = [
-      { group: 1, priceNo: '2.1', label: 'Poteaux', unit: 'm3', qty: '5', qtyGuessed: false },
-      { group: null, priceNo: null, label: 'Divers', unit: null, qty: null, qtyGuessed: false },
-      { group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10.5', qtyGuessed: false },
+  it('bordereau: the kept lines relabel / regroup the EXISTING sections (same ids, never a new one); a blank quantity takes the guess, a filled one never', () => {
+    const sec = (id: string, position: number, title: string, qty: string | null, groupId: string | null = null) => ({ id, groupId, position, title, mode: 'per_unit' as const, priceNo: '1.1', unit: 'm3', qty });
+    const base = { groups: [], sections: [sec(U1, 1, 'Lot · Béton', '0.000'), sec(U2, 2, 'Lot · Poteaux', '12.000'), sec(U3, 3, 'Lot · Dalle', '3.000')] };
+    const lines = [
+      { section: U1, group: 0, label: 'Béton', qty: '5', qtyGuessed: true },
+      { section: U2, group: 1, label: null, qty: '99', qtyGuessed: true },
+      { section: 'inconnue', group: 0, label: 'Fantôme', qty: null, qtyGuessed: false },
     ];
-    const patch = bordereauPatch(groups, kept, ['old1', 'old2'], id);
-    expect(CalcPatch.safeParse({ ...patch, sections: { ...patch.sections!, remove: [] } }).success).toBe(true);
-    expect(patch.groups!.upsert.map((g) => [g.position, g.title])).toEqual([[1, 'Fondations'], [2, 'Élévation']]);
+    const patch = bordereauPatch(base, [{ title: 'Fondations' }, { title: 'Élévation' }], lines, id);
+    expect(CalcPatch.safeParse(patch).success).toBe(true);
     const s = patch.sections!.upsert;
-    expect(s.map((x) => [x.position, x.title, x.mode, x.priceNo, x.unit, x.qty])).toEqual([
-      [1, 'Poteaux', 'per_unit', '2.1', 'm3', '5'],
-      [2, 'Divers', 'per_unit', null, null, null],
-      [3, 'Béton', 'per_unit', '1.1', 'm3', '10.5'],
+    expect(s.map((x) => [x.id, x.title, x.qty, x.position, x.mode, x.priceNo, x.unit])).toEqual([
+      [U1, 'Béton', '5', 1, 'per_unit', '1.1', 'm3'],
+      [U2, 'Lot · Poteaux', '12.000', 2, 'per_unit', '1.1', 'm3'], // a quantity already there is never replaced, the title is kept (label null)
     ]);
-    const gid = Object.fromEntries(patch.groups!.upsert.map((g) => [g.title, g.id]));
-    expect([s[0]!.groupId, s[1]!.groupId, s[2]!.groupId]).toEqual([gid['Élévation'], null, gid['Fondations']]);
-    expect(patch.sections!.remove).toEqual(['old1', 'old2']);
+    expect(patch.groups!.upsert.map((g) => g.title)).toEqual(['Fondations', 'Élévation']);
+    expect(patch.sections!.remove).toEqual([]);
     expect(moneyKeys(patch)).toEqual([]);
   });
-  it('long labels are cut to what the save accepts (160)', () => {
-    const p = bordereauPatch([], [{ group: null, priceNo: null, label: 'x'.repeat(300), unit: null, qty: null, qtyGuessed: false }], [], id);
-    expect(p.sections!.upsert[0]!.title).toHaveLength(160);
+  it('bordereau: a calculation that already has its lots keeps them (no new group, the group of each section stays)', () => {
+    const base = { groups: [{ id: 'g1' }], sections: [{ id: 's1', groupId: 'g1', position: 1, title: 'T', mode: 'per_unit' as const, priceNo: null, unit: null, qty: '1.000' }] };
+    const patch = bordereauPatch(base, [{ title: 'Autre' }], [{ section: 's1', group: 0, label: 'Nouveau', qty: null, qtyGuessed: false }], id);
+    expect(patch.groups).toBeUndefined();
+    expect(patch.sections!.upsert[0]).toMatchObject({ id: 's1', groupId: 'g1', title: 'Nouveau' });
   });
-});
-
-describe('R3: the save accepts a price number of 20 characters at most', () => {
-  it('a longer price number (the tender allows 30) is cut to 20', () => {
-    const p = bordereauPatch([], [{ group: null, priceNo: '1'.repeat(30), label: 'x', unit: null, qty: null, qtyGuessed: false }], [], () => '00000000-0000-4000-8000-000000000001');
+  it('long labels are cut to what the save accepts (160), a price number to 20', () => {
+    const base = { groups: [], sections: [{ id: 's1', groupId: null, position: 1, title: 'T', mode: 'per_unit' as const, priceNo: '1'.repeat(30), unit: null, qty: null }] };
+    const p = bordereauPatch(base, [], [{ section: 's1', group: null, label: 'x'.repeat(300), qty: null, qtyGuessed: false }], id);
+    expect(p.sections!.upsert[0]!.title).toHaveLength(160);
     expect(p.sections!.upsert[0]!.priceNo).toHaveLength(20);
   });
 });

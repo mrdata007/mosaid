@@ -62,7 +62,8 @@
       "tender": "Appel d'offres",
       "from": "À partir de la ligne",
       "run": "Lire le bordereau",
-      "none": "Aucun appel d'offres ouvert."
+      "none": "Aucun appel d'offres ouvert.",
+      "help": "Le calcul du bordereau est d'abord fait sans IA ; Mosaid IA propose ensuite seulement des libellés et des groupes."
     },
     "prices": {
       "doc": "Liste de prix (PDF ou photo)",
@@ -97,7 +98,10 @@
       "stale": "Quelqu'un a modifié ce calcul, réessayez.",
       "calc_frozen": "Ce calcul est figé.",
       "generic": "Ça n'a pas marché, réessayez.",
-      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT."
+      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT.",
+      "empty_document": "Ce bordereau n'a aucune ligne de prix.",
+      "too_many": "Plus de 500 lignes ou de 60 lots : le bordereau est trop gros pour un calcul.",
+      "invalid_quantity": "Une unité du bordereau dépasse 20 caractères."
     },
     "proposals": "Propositions de Mosaid IA",
     "noProposals": "Aucune proposition en attente.",
@@ -134,7 +138,8 @@
       "label": "Les prix de cette liste sont imprimés",
       "ht": "Prix imprimés HT",
       "ttc": "Prix imprimés TTC"
-    }
+    },
+    "titleKept": "(titre inchangé)"
   },
   "editor": {
     "crumb": "Calcul",
