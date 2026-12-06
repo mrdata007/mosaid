@@ -1687,7 +1687,7 @@
       "quota": "Le nombre d'e-mails du jour est atteint. Réessayez demain. Rien n'a été envoyé.",
       "unavailable": "L'envoi d'e-mails n'est pas disponible pour le moment. Rien n'a été envoyé.",
       "failed": "Le message n'est pas parti. Réessayez dans un instant.",
-      "failedMarked": "Le message n'est pas parti. Le devis est déjà numéroté et « Envoyé » : cliquez à nouveau sur « Envoyer ».",
+      "failedMarked": "L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.",
       "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
       "generic": "L'envoi n'a pas abouti. Réessayez."

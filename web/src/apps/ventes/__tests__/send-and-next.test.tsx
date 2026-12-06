@@ -209,7 +209,7 @@ describe('Envoyer par e-mail — a quote', () => {
     const dialog = await openSend(user);
     await within(dialog).findByTestId('send-preview');
     await user.click(sendButton(dialog));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('déjà numéroté et « Envoyé »');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.");
   });
 
   it('without sales.manage the button is not drawn; a sent quote has it, an accepted one does not', async () => {

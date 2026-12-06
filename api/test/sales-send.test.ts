@@ -237,6 +237,49 @@ describe('POST /v1/sales/send-document', () => {
     await app2.close();
   });
 
+  it("another company's quote or invoice is not found (404), a missing session is 401", async () => {
+    await age();
+    const D = await seedInvoicing(t, 'Autre Atelier', { live: true });
+    const foreign = (await t.asUser(D.as('office'), (q) => q<{ v: string }>('SELECT app.create_quote($1, $2::jsonb)::text AS v', [D.p.customer, JSON.stringify([serviceLine(5_000)])])))[0]!.v;
+    const before = mailer.sent.length;
+    const res = await send('office', body('quote', foreign));
+    expect(res.statusCode).toBe(404);
+    expect((await send('office', body('invoice', foreign))).statusCode).toBe(404);
+    const prep = await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', headers: bearer(tok('office')), payload: { kind: 'quote', id: foreign } });
+    expect(prep.statusCode).toBe(404);
+    expect(mailer.sent.length).toBe(before);
+    expect((await app.inject({ method: 'POST', url: '/v1/sales/send-document', payload: body('quote', foreign) })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', payload: { kind: 'quote', id: foreign } })).statusCode).toBe(401);
+  });
+
+  it('a typed address with a line break or a comma is refused (400): nothing sent, the draft quote stays a draft', async () => {
+    await age();
+    const id = await newQuote();
+    const before = mailer.sent.length;
+    for (const to of ['a@b.ma\r\nBcc: x@y.ma', 'a@b.ma,c@d.ma', 'a@b.ma;c@d.ma', '<a@b.ma>']) {
+      expect([to, (await send('office', body('quote', id, { to }))).statusCode]).toEqual([to, 400]);
+    }
+    expect(mailer.sent.length).toBe(before);
+    expect(await quoteStatus(id)).toBe('draft');
+  });
+
+  it('finish does not raise when the quote moved on meanwhile: the row is closed, the history line written, the address kept', async () => {
+    await age();
+    await setCustomerMail(null);
+    const id = await newQuote();
+    const claimed = (await t.asUser(C.as('office'), (q) => q<{ v: { outboxId: string } }>(`SELECT app.sales_send_claim('quote', $1, 'late@exemple.ma') AS v`, [id])))[0]!.v;
+    expect(claimed.outboxId).toBeTruthy();
+    // the quote is confirmed (-> order) by someone else between the claim and the end of the send
+    await t.asUser(C.as('office'), (q) => q('SELECT app.confirm_quote($1)', [id]));
+    expect(await quoteStatus(id)).toBe('accepted');
+    await t.asUser(C.as('office'), (q) => q(`SELECT app.sales_send_finish($1, 'quote', $2, 'late@exemple.ma', 'sent', NULL, true)`, [claimed.outboxId, id]));
+    const row = await admin<{ status: string }>('SELECT status FROM mail_outbox WHERE id = $1', [claimed.outboxId]);
+    expect(row[0]!.status).toBe('sent');
+    expect(await admin(`SELECT 1 FROM record_notes WHERE record_type = 'quote' AND record_id = $1`, [id])).toHaveLength(1);
+    expect((await admin<{ e: string | null }>('SELECT email AS e FROM customers WHERE id = $1', [C.p.customer]))[0]!.e).toBe('late@exemple.ma');
+    await setCustomerMail('client@example.ma');
+  });
+
   it("respects the company's daily e-mail cap", async () => {
     await age();
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"dailyCap":1}'::jsonb)`));

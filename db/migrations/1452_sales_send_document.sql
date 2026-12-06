@@ -140,6 +140,9 @@ CREATE FUNCTION app.sales_send_claim(p_kind text, p_id uuid, p_to text) RETURNS 
       RETURN jsonb_build_object('refusal', 'send_in_progress');
     END IF;
 
+    -- the daily cap is exact: one send of the company at a time past this point (released at the end of the statement)
+    PERFORM pg_advisory_xact_lock(hashtextextended('sales_send_cap:' || v_company::text, 0));
+
     v_prep := app.sales_send_prepare(p_kind, p_id);
     IF (v_prep ->> 'companyEmail') IS NULL THEN
       RETURN jsonb_build_object('refusal', 'company_email_missing');
@@ -207,7 +210,12 @@ CREATE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, 
       ON CONFLICT (company_id, client_event_id) DO NOTHING;
       -- the typed address stays on the card, only when the card has none (never overwrites one)
       IF coalesce(p_save, false) THEN
-        SELECT d.customer_id INTO v_customer FROM app._sales_send_doc(p_kind, p_id) d;
+        -- no state check here: the e-mail has left, a quote accepted meanwhile must not undo the log or the row
+        IF p_kind = 'quote' THEN
+          SELECT q.customer_id INTO v_customer FROM public.quotes q WHERE q.company_id = v_company AND q.id = p_id;
+        ELSE
+          SELECT i.customer_id INTO v_customer FROM public.invoices i WHERE i.company_id = v_company AND i.id = p_id;
+        END IF;
         UPDATE public.customers c SET email = v_to
          WHERE c.company_id = v_company AND c.id = v_customer AND c.email IS NULL;
       END IF;
