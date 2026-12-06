@@ -715,6 +715,29 @@ describe('Fable review fixes (M1-M7, S1, C)', () => {
     expect(stored).toEqual([{ ref: 'A1', c: '10000' }, { ref: 'A3', c: '6850' }]);
   });
 
+  it('a section title typed by the person never reaches the model (only the tender designation does); it comes back as `was` on our side', async () => {
+    const MARK = 'MARQUEUR-TITRE-PERSONNEL-93817';
+    let e = await c.get(OWNER(), linked);
+    const s3 = e.sections[2]!;
+    const rename = async (title: string) => {
+      e = await c.get(OWNER(), linked);
+      await c.save(OWNER(), e, { sections: { upsert: [{ id: s3.id, groupId: s3.groupId, position: s3.position, title, mode: 'per_unit', priceNo: s3.priceNo, unit: s3.unit, qty: s3.qty }], remove: [] } });
+    };
+    await rename(MARK);
+    try {
+      answers.push(answer({ groups: [], lines: [] }));
+      const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
+      const sent = JSON.stringify(seen.at(-1));
+      expect(sent).not.toContain(MARK);
+      const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
+      if (d.payload.task !== 'bordereau') throw new Error('kind');
+      expect(d.payload.lines.find((l) => l.section === s3.id)!.was).toBe(MARK);
+      await c.data('calc_ai.reject', OWNER(), { id: out.draftId, reason: null });
+    } finally {
+      await rename(s3.title);
+    }
+  });
+
   it('S1: calc_ai.state says which helps are on for this person (a company with every switch off: none)', async () => {
     expect(await c.data('calc_ai.state', OWNER(), {})).toEqual({ suggest: true, bordereau: true, prices: true });
     expect(await c.data('calc_ai.state', key(B, 'owner'), {})).toEqual({ suggest: false, bordereau: false, prices: false });
