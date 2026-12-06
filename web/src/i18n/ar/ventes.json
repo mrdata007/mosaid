@@ -413,9 +413,9 @@
     "address": "العنوان",
     "city": "المدينة",
     "phone": "الهاتف",
-    "ice": "ICE",
+    "ice": "التعريف الموحد للمقاولة (ICE)",
     "taxId": "التعريف الضريبي (IF)",
-    "tradeRegister": "RC",
+    "tradeRegister": "السجل التجاري (RC)",
     "tradeRegisterCity": "مدينة السجل التجاري (المحكمة)",
     "professionalTax": "الرسم المهني (TP)",
     "paymentTerms": "أجل الأداء (بالأيام)",
@@ -1535,11 +1535,11 @@
       "capital_text": "رأس المال",
       "address": "العنوان",
       "city": "المدينة",
-      "ice": "ICE",
+      "ice": "التعريف الموحد للمقاولة (ICE)",
       "tax_id": "التعريف الضريبي (IF)",
       "trade_register": "السجل التجاري (RC)",
-      "professional_tax": "الضريبة المهنية",
-      "cnss_number": "CNSS",
+      "professional_tax": "الرسم المهني (TP)",
+      "cnss_number": "رقم الانخراط بالصندوق الوطني للضمان الاجتماعي (CNSS)",
       "due_date": "تاريخ الاستحقاق"
     }
   },
@@ -1672,6 +1672,10 @@
     "subject": "الموضوع",
     "attachment": "المرفق",
     "attachmentAfterNumber": "ملف PDF لعرض الأثمان (يُمنح الرقم عند الإرسال)",
+    "attachmentLang": {
+      "ar": "عرض الأثمان بالعربية",
+      "fr": "عرض الأثمان بالفرنسية"
+    },
     "send": "إرسال",
     "sending": "جارٍ الإرسال…",
     "cancel": "إلغاء",

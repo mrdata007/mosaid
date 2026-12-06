@@ -375,7 +375,8 @@
 /* ---------- control panel, breadcrumbs (G-08) ---------- */
 .o-cp {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* the end column never shrinks under its pager + view buttons (#462: they used to spill under the selection bar) */
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
   flex: none;
   gap: var(--o-cp-gap);
@@ -438,6 +439,8 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* a long trail wraps instead of running past the screen edge (#461, Arabic preview at 360 px) */
+  flex-wrap: wrap;
   font-size: var(--o-breadcrumb-font);
   line-height: var(--o-breadcrumb-line);
   color: var(--o-color-text);

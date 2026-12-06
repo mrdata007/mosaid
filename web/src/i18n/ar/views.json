@@ -73,6 +73,7 @@
     "selected": "{{count}} محدد",
     "selectedRich": "<n>{{count}}</n> محدد",
     "clearSelection": "إلغاء التحديد",
+    "printFailed": "تعذّر إعداد الوثيقة.",
     "selectAllTotal": "تحديد الكل {{total}}",
     "optionalColumns": "أعمدة اختيارية",
     "addCustomField": "إضافة حقل مخصص",
