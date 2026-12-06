@@ -127,14 +127,14 @@
   // Number + counted noun:
   //  1 -> "درهم واحد", 2 -> "درهمان", 3-10 -> plural, 11-99 -> singular accusative ("درهماً"),
   //  100, 200, 1 000 ... -> singular genitive ("مائة درهم", "مائتا درهم", "ألف درهم"),
-  //  101, 102 -> "مائة ودرهم واحد", "مائة ودرهمان".
+  //  101, 102, 1 001 -> cheque style, "مائة وواحد درهم", "مائة واثنان درهم", "ألف وواحد درهم".
   const arCounted = (n, f) => {
     if (n === 0) return `صفر ${f.gen}`;
     if (n === 1) return `${f.sing} واحد`;
     if (n === 2) return f.dual;
     const m = n % 100;
-    if (m === 1) return `${arInt(n - 1)} و${f.sing} واحد`;
-    if (m === 2) return `${arInt(n - 2)} و${f.dual}`;
+    if (m === 1) return `${arInt(n)} ${f.gen}`;
+    if (m === 2) return `${arInt(n)} ${f.gen}`;
     if (m >= 3 && m <= 10) return `${arInt(n)} ${f.plur}`;
     if (m === 0) return `${arInt(n, true)} ${f.gen}`;
     return `${arInt(n)} ${f.acc}`;
