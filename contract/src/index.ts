@@ -172,6 +172,9 @@ import { CALC_CONNECTION_OPS } from './ops/calc-connections.js';
 export * from './ops/calc-connections.js';
 import { CALC_PRICE_LIST_OPS } from './ops/calc-price-lists.js';
 export * from './ops/calc-price-lists.js';
+import { CALC_AI_OPS } from './ops/calc-ai.js';
+export * from './ops/calc-ai.js';
+export * from './calc/ai-apply.js';
 export * from './calc/price-list.js';
 // Calculateur phase 2d (1421): CRM link + Accueil tiles
 import { CALC_CRM_OPS } from './ops/calc-crm.js';
@@ -235,6 +238,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CALC_ANNEX_OPS,
   // Calculateur de devis, phase 2c (1419-1420): supplier price lists
   ...CALC_PRICE_LIST_OPS,
+  ...CALC_AI_OPS,
   // Calculateur phase 2d (1421): opportunities.calcs / opportunities.create_calc / calc.stats
   ...CALC_CRM_OPS,
 ];

@@ -531,6 +531,12 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc_rates.save',
   'calc_settings.save',
   'company.set_industry',
+  // 1440-1442 Mosaid IA of the calculator (the two internal ops are the begin / finish of POST /v1/ai/calc-run)
+  'calc_ai.begin',
+  'calc_ai.finish',
+  'calc_ai.decide',
+  'calc_ai.reject',
+  'calc_ai.accept_prices',
   'projects.budget_from_calc',
   'project_lots.seed_from_calc',
   'purchase_orders.create_from_calc',

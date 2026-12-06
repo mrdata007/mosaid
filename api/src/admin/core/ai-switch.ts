@@ -22,8 +22,8 @@ export interface DocSwitch {
 
 export const isCompanySector = (s: unknown): boolean => typeof s === 'string' && (COMPANY_SECTORS as readonly string[]).includes(s);
 
-/** A Marches document type (0141) runs only with a model the database can price (app._ai_price). */
-export const needsPricedModel = (docType: string): boolean => docType.startsWith('marches_');
+/** A Marches (0141) or calculator (1440, calc_lines / calc_prices) document type runs only with a model the database can price (app._ai_price). */
+export const needsPricedModel = (docType: string): boolean => docType.startsWith('marches_') || docType.startsWith('calc_');
 export const isPricedModel = (m: string): boolean => (PRICED_MODELS as readonly string[]).includes(m);
 
 /** Shape of one switch change. A model given for a marches_* type must be priced. */

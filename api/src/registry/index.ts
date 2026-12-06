@@ -6,6 +6,7 @@ import { CALC_ENTRIES } from './calc.js';
 import { CALC_CONNECTION_ENTRIES } from './calc-connections.js';
 import { CALC_ANNEX_ENTRIES } from './calc-annex.js';
 import { CALC_PRICE_LIST_ENTRIES } from './calc-price-lists.js';
+import { CALC_AI_ENTRIES, CALC_AI_INTERNAL_ENTRIES } from './calc-ai.js';
 import { CALC_CRM_ENTRIES } from './calc-crm.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
@@ -175,6 +176,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CALC_ANNEX_ENTRIES,
   // 1419-1420: supplier price lists
   ...CALC_PRICE_LIST_ENTRIES,
+  // 1440-1442: Mosaid IA proposals of the calculator
+  ...CALC_AI_ENTRIES,
   ...CALC_CRM_ENTRIES,
 ]);
 
@@ -200,4 +203,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...COLLECTION_INTERNAL_ENTRIES,
   // 1130: POST /v1/terms/accept
   ...TERMS_INTERNAL_ENTRIES,
+  // 1441: POST /v1/ai/calc-run
+  ...CALC_AI_INTERNAL_ENTRIES,
 ]);

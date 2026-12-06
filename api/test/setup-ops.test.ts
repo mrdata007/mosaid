@@ -1331,6 +1331,13 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc_rates.save': async () => ({ key: 'probe_h', kind: 'labour', labelFr: 'Probe', labelAr: 'Probe', unit: 'h', amountCentimes: 10000 }),
   'calc_settings.get': async () => ({}),
   'calc_settings.save': async () => ({ defaultMode: 'margin', defaultRateBp: 1000, minMarginBp: 1000, minJobPriceCentimes: null, priceRounding: 0 }),
+  // 1440-1442 Mosaid IA of the calculator (the run itself is POST /v1/ai/calc-run, probed in calc-ai.test.ts)
+  'calc_ai.state': async () => ({}),
+  'calc_ai.drafts': async () => ({}),
+  'calc_ai.decide': async () => ({ id: randomUUID(), resultId: null, accepted: 0 }),
+  'calc_ai.reject': async () => ({ id: randomUUID(), reason: null }),
+  'calc_ai.old_prices': async () => ({ supplier: 'Probe', rows: [{ ref: null, designation: 'Probe' }] }),
+  'calc_ai.accept_prices': async () => ({ id: randomUUID(), supplier: 'Probe', listDate: '2026-12-05', basis: 'ht', rows: [{ idx: 0, ref: null, designation: 'Probe', unit: null, unitCostCentimes: 100, vatRateBp: null }] }),
   'ai.budget': async () => ({}),
   'ai.usage_summary': async () => ({}),
   // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found
