@@ -1,0 +1,28 @@
+/* Calculateur › Mosaid IA (ai-help.tsx). Logical properties only (FR / AR), 44 px targets, words and icons, never colour alone. */
+.o-calc-ai { display: grid; gap: 0.75rem; padding-block: 0.5rem; }
+.o-calc-ai__intro, .o-calc-ai__none, .o-calc-ai__count { margin: 0; color: var(--o-text-muted, #555); }
+.o-calc-ai__helps { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.o-calc-ai__helps .o-btn { min-block-size: 44px; }
+.o-calc-ai__helps .o-btn[aria-pressed='true'] { outline: 2px solid currentColor; }
+.o-calc-ai__sub { margin: 0.5rem 0 0; font-size: 1rem; }
+.o-calc-ai__run, .o-calc-ai__card { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--o-border, #d0d0d0); border-radius: 8px; }
+.o-calc-ai__field { display: grid; gap: 0.25rem; }
+.o-calc-ai__field textarea, .o-calc-ai__field select, .o-calc-ai__field input { min-block-size: 44px; inline-size: 100%; box-sizing: border-box; }
+.o-calc-ai__head { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.o-calc-ai__list, .o-calc-ai__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.o-calc-ai__lines li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-block-size: 44px; border-block-end: 1px solid var(--o-border, #e5e5e5); padding-block-end: 0.35rem; }
+.o-calc-ai__lines label { display: flex; align-items: center; gap: 0.5rem; flex: 1 1 14rem; }
+.o-calc-ai__lines input[type='checkbox'] { inline-size: 24px; block-size: 24px; flex: none; }
+.o-calc-ai__label em { display: block; font-size: 0.8em; color: var(--o-text-muted, #555); font-style: normal; }
+.o-calc-ai__qty { white-space: nowrap; }
+.o-calc-ai__price { inline-size: 7rem; min-block-size: 44px; text-align: end; }
+.o-calc-ai__old { color: var(--o-text-muted, #555); font-size: 0.85em; min-inline-size: 8rem; }
+.o-calc-ai__crop { display: inline-block; inline-size: 9rem; max-block-size: 3rem; border: 1px solid var(--o-border, #ccc); background-repeat: no-repeat; background-color: #f5f5f5; }
+.o-calc-ai__page { font-size: 0.85em; color: var(--o-text-muted, #555); }
+.o-calc-ai__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.o-calc-ai__actions .o-btn { min-block-size: 44px; }
+.o-calc-ai__vat { color: var(--o-text-muted, #555); font-size: 0.85em; min-inline-size: 5rem; }
+.o-calc-ai__check { color: var(--o-warn, #8a5300); font-size: 0.85em; }
+.o-calc-ai__basis { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; border: 0; padding: 0; margin: 0; }
+.o-calc-ai__basis legend { font-weight: 600; }
+.o-calc-ai__basis label { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 44px; }
