@@ -316,15 +316,15 @@
     {
       "id": "https://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html",
       "url": "https://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html",
-      "title": "Modèles de facture et devis conformes Maroc 2026 (Excel)",
-      "summary": "Téléchargez gratuitement notre modèle de facture et devis conforme Maroc 2026 sur Excel : ICE, IF, RC, patente, numérotation continue et TVA 20 % / 10 %.",
+      "title": "Modèles de facture et devis Maroc 2026 (Excel)",
+      "summary": "Téléchargez gratuitement notre modèle de facture et devis Maroc 2026 sur Excel : il reprend les mentions de l’article 145 du CGI (ICE, IF, RC, patente).",
       "date_published": "2026-12-06",
       "tags": [
         "modeles"
       ],
       "_mosaid": {
         "section": "modeles",
-        "linkedin_text": "Modèles de facture et devis conformes Maroc 2026 (Excel)\n\nUn classeur Excel prêt à l’emploi avec deux onglets (Facture et Devis) intégrant les mentions obligatoires de l’article 145 du CGI : ICE, IF, RC, patente, numérotation continue et taux de TVA 20 % / 10 %.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+        "linkedin_text": "Modèles de facture et devis Maroc 2026 (Excel)\n\nUn classeur Excel prêt à l’emploi avec deux onglets (Facture et Devis) qui reprend les mentions de l’article 145 du CGI : ICE, IF, RC, patente, numérotation continue et taux de TVA modifiable ligne par ligne.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
       }
     },
     {
@@ -372,15 +372,15 @@
     {
       "id": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
       "url": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
-      "title": "Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL",
-      "summary": "Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.",
+      "title": "Calculateur d’amendes loi 69-21 (délais de paiement)",
+      "summary": "Estimez l’amende de retard de paiement de la loi 69-21 au Maroc avec des hypothèses de taux modifiables (taux directeur Bank Al-Maghrib et majoration mensuelle).",
       "date_published": "2026-12-06",
       "tags": [
         "outils"
       ],
       "_mosaid": {
         "section": "outils",
-        "linkedin_text": "Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL\n\nEstimez l’amende de retard de paiement au Maroc due au Trésor en cas de facture fournisseur payée hors délai (loi 69-21) et vérifiez la date limite de votre déclaration trimestrielle SIMPL.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/calculateur-amendes-loi-69-21.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+        "linkedin_text": "Calculateur d’amendes loi 69-21 (délais de paiement)\n\nEstimez l’amende de retard de paiement au Maroc en cas de facture fournisseur payée hors délai (loi 69-21), à partir de taux que vous pouvez modifier. Vérifiez le texte en vigueur avant toute décision.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/calculateur-amendes-loi-69-21.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
       }
     },
     {
@@ -429,7 +429,7 @@
       "id": "https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html",
       "url": "https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html",
       "title": "Simulateur de prix de référence (décret 2-22-431) et fenêtre gagnante",
-      "summary": "Calculez le prix de référence (décret 2-22-431), les seuils d’exclusion 20 % / 25 % et votre fenêtre gagnante sur les marchés publics au Maroc.",
+      "summary": "Simulez le prix de référence des marchés de travaux (décret 2-22-431), les seuils 20 % / 25 % et votre fenêtre gagnante sur les marchés publics au Maroc.",
       "date_published": "2026-12-06",
       "tags": [
         "outils"

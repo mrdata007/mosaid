@@ -3,13 +3,14 @@
 (function () {
   'use strict';
 
+  const W = window.MosaidWords;
   const nf = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nf0 = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 });
   const fmt = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} DH`;
   const pct = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} %`;
   const num = (el) => {
     if (!el) return 0;
-    const v = parseFloat(String(el.value).replace(/\s+/g, '').replace(',', '.'));
+    const v = W.parseFrNumber(el.value);
     return Number.isFinite(v) ? v : 0;
   };
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -25,11 +26,7 @@
     const bidsEl = document.getElementById('pr-bids');
     const outEl = document.getElementById('pr-out');
 
-    const parseBids = (raw) =>
-      String(raw)
-        .split(/[\n,;]+/)
-        .map((s) => parseFloat(s.replace(/\s+/g, '').replace(',', '.')))
-        .filter((v) => Number.isFinite(v) && v > 0);
+    const parseBids = W.parseBids;
 
     const run = () => {
       const E = num(estEl);
@@ -363,7 +360,11 @@
       const delai = Math.min(120, Math.max(1, Math.floor(num(delaiEl))));
       const bam = Math.max(0, num(bamEl));
       const maj = Math.max(0, num(majEl));
-      if (!emitEl.value || !payEl.value) return;
+      if (!emitEl.value || !payEl.value) {
+        // A cleared date must not leave the previous estimate on screen.
+        outEl.innerHTML = '<p class="calc__status calc__status--warn">Renseignez la date d’émission de la facture et la date de paiement pour obtenir l’estimation.</p>';
+        return;
+      }
 
       const emit = new Date(`${emitEl.value}T00:00:00Z`);
       const pay = new Date(`${payEl.value}T00:00:00Z`);
@@ -531,9 +532,7 @@
     const runTva = () => {
       const v = Math.max(0, num(tvaAmtEl));
       const r = Math.max(0, num(tvaRateEl)) / 100;
-      const ht = tvaModeEl.value === 'ht' ? v : v / (1 + r);
-      const tva = ht * r;
-      const ttc = ht + tva;
+      const { ht, tva, ttc } = W.vatSplit(v, r * 100, tvaModeEl.value);
       tvaOut.innerHTML = `
         <div class="calc__kpis">
           <div class="calc__kpi"><span class="calc__kpi-label">Montant HT</span><span class="calc__kpi-val">${fmt(ht)}</span></div>

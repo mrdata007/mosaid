@@ -147,5 +147,57 @@
     return res;
   };
 
-  return { splitAmount, toFrenchDirhams, toArabicDirhams };
+  // ---- Shared number helpers for the calculators (outils.js) ----
+
+  // French number typing: spaces, no-break and narrow no-break spaces as thousands separators, comma as decimal
+  // ("1 234,56", "1\u202f234,56" with a narrow no-break space, "1234.56", "1.234,56"). Anything unreadable gives NaN.
+  const parseFrNumber = (raw) => {
+    let t = String(raw ?? '').replace(/[\s\u00a0\u202f\u2009']/g, '');
+    if (!/^[+-]?[\d.,]+$/.test(t)) return NaN;
+    const lastComma = t.lastIndexOf(',');
+    const lastDot = t.lastIndexOf('.');
+    if (lastComma >= 0 && lastDot >= 0) {
+      // Both present: the one that comes last is the decimal mark, the other groups thousands.
+      const dec = lastComma > lastDot ? ',' : '.';
+      const grp = dec === ',' ? '.' : ',';
+      t = t.split(grp).join('').replace(dec, '.');
+    } else if (lastComma >= 0) {
+      t = lastComma === t.indexOf(',') ? t.replace(',', '.') : t.split(',').join('');
+    } else if (lastDot >= 0 && lastDot !== t.indexOf('.')) {
+      t = t.split('.').join('');
+    }
+    const v = Number(t);
+    return Number.isFinite(v) ? v : NaN;
+  };
+
+  // One bid per line (or separated by ";" or by a comma followed by a space). A comma glued to digits is a decimal
+  // comma: "90000,75" is one bid.
+  const parseBids = (raw) =>
+    String(raw ?? '')
+      .split(/[\n;]+|,(?=\s)/)
+      .map(parseFrNumber)
+      .filter((v) => Number.isFinite(v) && v > 0);
+
+  // VAT in integer centimes, rounded once (half up), so that HT + TVA = TTC exactly in both directions.
+  // mode 'ht': the amount is HT and the VAT is rounded; mode 'ttc': the amount is TTC and HT is rounded, VAT = TTC - HT.
+  const vatSplit = (amount, ratePct, mode) => {
+    const cents = BigInt(Math.round(Math.min(999999999999.99, Math.max(0, Number(amount) || 0)) * 100));
+    const bp = BigInt(Math.round(Math.max(0, Number(ratePct) || 0) * 100)); // rate in basis points
+    const div = (a, b) => (2n * a + b) / (2n * b); // round half up
+    let ht;
+    let tva;
+    let ttc;
+    if (mode === 'ttc') {
+      ttc = cents;
+      ht = div(ttc * 10000n, 10000n + bp);
+      tva = ttc - ht;
+    } else {
+      ht = cents;
+      tva = div(ht * bp, 10000n);
+      ttc = ht + tva;
+    }
+    return { ht: Number(ht) / 100, tva: Number(tva) / 100, ttc: Number(ttc) / 100, htCents: Number(ht), tvaCents: Number(tva), ttcCents: Number(ttc) };
+  };
+
+  return { splitAmount, toFrenchDirhams, toArabicDirhams, parseFrNumber, parseBids, vatSplit };
 });

@@ -20,8 +20,9 @@
     ar: { text: 'نستعمل ملفات تعريف الارتباط الخاصة بالقياس لتحسين إعلاناتنا.', yes: 'قبول', no: 'رفض', label: 'ملفات تعريف الارتباط', manage: 'إدارة ملفات تعريف الارتباط', more: 'المزيد' },
     en: { text: 'We use measurement cookies to improve our ads.', yes: 'Accept', no: 'Decline', label: 'Cookies', manage: 'Manage cookies', more: 'Learn more' },
   }[lang];
-  // legal.html is in the site root; the articles live in articles/.
-  const LEGAL = (location.pathname.includes('/articles/') ? '../' : '') + 'legal.html#cookies';
+  // legal.html sits next to this file, whatever the folder of the page (articles/, outils/, modeles/...).
+  const SELF = document.currentScript && document.currentScript.src;
+  const LEGAL = SELF ? new URL('legal.html#cookies', SELF).pathname + '#cookies' : '/legal.html#cookies';
 
   window.dataLayer = window.dataLayer || [];
 
