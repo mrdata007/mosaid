@@ -64,7 +64,10 @@ const SELF_SIGNUP_FIELDS = [...DEMO_FIELDS, 'source', 'ice', 'verified', 'compan
 /** The JSON body n8n receives for a row. Exported for the tests. */
 export function bodyFor(row: OutboxRow): Record<string, unknown> {
   if (row.event === DEMO_LEAD_EVENT) return Object.fromEntries(DEMO_FIELDS.map((k) => [k, row.params[k] ?? null]));
-  if (row.event === SELF_SIGNUP_EVENT) return Object.fromEntries(SELF_SIGNUP_FIELDS.map((k) => [k, row.params[k] ?? null]));
+  if (row.event === SELF_SIGNUP_EVENT) {
+    const base = Object.fromEntries(SELF_SIGNUP_FIELDS.map((k) => [k, row.params[k] ?? null]));
+    return row.params.review === true ? { ...base, review: true } : base;
+  }
   return { event: row.event, email: row.recipient, name: row.recipient_name, lang: row.lang === 'ar' ? 'ar' : 'fr', params: row.params };
 }
 

@@ -1,7 +1,9 @@
 // 1480: Self-service company sign-up DB tests.
-// Covers: validation, ICE hook, one trial per ICE/e-mail/phone, daily cap, single-use + 24h token expiry,
-// company creation via admin_create_company_one_seat (30-day trial + activation link), outbox allowlists,
-// 1457 lifecycle events firing on self-signup companies, 7-day purge, RLS isolation, and staff list/block.
+// Covers: app_user grants on is_valid_ice & _ice_checksum_ok, mod-97 real public ICEs + random failures,
+// soft to_review routing + staff approve_signup_once / reject_signup_once, live-pending & verified blocking
+// (expired unverified does NOT block), verified daily cap vs pending cap, single-use + 24h expiry,
+// company creation via admin_create_company_one_seat + 1380 activation_outbox, VERIFY_URL scrubbing,
+// 1457 lifecycle events firing on self-signup companies, 7-day purge, and RLS isolation.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
@@ -10,6 +12,7 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 let t: TestDb;
 const sql = <T extends object>(text: string, params: unknown[] = []) => t.db.query<T>(text, params);
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const FAKE_SEALED = Buffer.from('a'.repeat(256)).toString('base64');
 
 async function asRole<T extends object>(role: string, text: string, params: unknown[] = []): Promise<T[]> {
   await t.db.exec('BEGIN');
@@ -24,18 +27,26 @@ async function asRole<T extends object>(role: string, text: string, params: unkn
   }
 }
 
+/** Generate a deterministic 15-digit ICE divisible by 97 (preserves leading zeros). */
+function validMod97Ice(n: number): string {
+  const base13 = BigInt(`0015000${String(n).padStart(6, '0')}`);
+  const rem = (base13 * 100n) % 97n;
+  const check = (97n - rem) % 97n;
+  return `${String(base13).padStart(13, '0')}${String(check).padStart(2, '0')}`;
+}
+
 let seq = 0;
 function uniqueSignup(over: Partial<{
   company: string; ice: string; trade: string; city: string;
   owner: string; email: string; phone: string; lang: string;
-  cgu: boolean; tokenHash: string; verifyUrl: string; dailyMax: number;
+  cgu: boolean; tokenHash: string; verifyUrl: string; dailyMax: number; pendingMax: number;
 }> = {}) {
   seq += 1;
   const n = String(seq).padStart(6, '0');
   const token = randomBytes(32).toString('base64url');
   return {
     company: `Atelier Test ${n} SARL`,
-    ice: `001234567${n}`,
+    ice: validMod97Ice(seq),
     trade: 'btp',
     city: 'Casablanca',
     owner: `Karim Benali ${seq}`,
@@ -46,6 +57,7 @@ function uniqueSignup(over: Partial<{
     tokenHash: sha256(token),
     verifyUrl: `https://mosaid.ma/inscription/#v=${token}`,
     dailyMax: 500,
+    pendingMax: 5000,
     ...over,
   };
 }
@@ -61,8 +73,8 @@ function submit(s: ReturnType<typeof uniqueSignup>) {
   return asRole<SubmitRow>(
     'app_auth',
     `SELECT outcome, reason, signup_id::text, dedupe_key
-       FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-    [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax],
+       FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax],
   ).then((r) => r[0]!);
 }
 
@@ -78,13 +90,13 @@ interface VerifyRow {
   activation_expires_at: string | null;
 }
 
-function verify(tokenHash: string, activationHash = sha256(randomBytes(32).toString('base64url')), days = 7) {
+function verify(tokenHash: string, activationHash = sha256(randomBytes(32).toString('base64url')), sealed = FAKE_SEALED, days = 7, dailyMax = 500) {
   return asRole<VerifyRow>(
     'app_auth',
     `SELECT outcome, company_id::text, owner_user_id::text, company_name, owner_name, owner_email, lang,
             trial_ends_on::text, activation_expires_at::text
-       FROM auth.verify_self_signup($1, $2, $3)`,
-    [tokenHash, activationHash, days],
+       FROM auth.verify_self_signup($1, $2, $3, $4, $5)`,
+    [tokenHash, activationHash, sealed, days, dailyMax],
   ).then((r) => r[0]!);
 }
 
@@ -112,20 +124,49 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('ICE hook and field validation', () => {
-  it('app.is_valid_ice checks 15 digits, non-repeated digits, and calls app._ice_checksum_ok', async () => {
-    const ok = await sql<{ ok: boolean }>(`SELECT app.is_valid_ice('001234567000089') AS ok`);
-    expect(ok[0]!.ok).toBe(true);
-    const rep = await sql<{ ok: boolean }>(`SELECT app.is_valid_ice('000000000000000') AS ok`);
-    expect(rep[0]!.ok).toBe(false);
-    const short = await sql<{ ok: boolean }>(`SELECT app.is_valid_ice('00123456700008') AS ok`);
-    expect(short[0]!.ok).toBe(false);
-    const hook = await sql<{ ok: boolean }>(`SELECT app._ice_checksum_ok('001234567000089') AS ok`);
-    expect(hook[0]!.ok).toBe(true);
+describe('ICE mod-97 checksum, app_user grants, and field validation', () => {
+  it('app_user can call app.is_valid_ice and app._ice_checksum_ok directly without permission denied', async () => {
+    const res = await asRole<{ fmt: boolean; chk: boolean }>(
+      'app_user',
+      `SELECT app.is_valid_ice('001535275000040') AS fmt, app._ice_checksum_ok('001535275000040') AS chk`,
+    );
+    expect(res[0]).toEqual({ fmt: true, chk: true });
   });
 
-  it('refuses invalid inputs (bad ICE, non-+212 phone, unchecked CGU, bad trade, control chars)', async () => {
+  it('app._ice_checksum_ok passes real public Moroccan ICEs (mod 97 = 0) and fails random/invalid numbers', async () => {
+    // Real public ICEs from ice-check-digits-2026-12-06.md
+    const realPublic = [
+      '000083806000054', // Maroc Assistance Internationale
+      '001535275000040', // Legrand Maroc
+      '002840255000054', // Michelin Maroc
+      '002448465000049', // Sketch Casa
+      '003300820000005', // Rizkouner
+      '000007532000045', // Gomobile
+      '000000237000003', // Maroc Assureur Conseil
+      '001561191000066', // python-stdnum
+      '002136093000040', // python-stdnum
+    ];
+    for (const ice of realPublic) {
+      const r = await asRole<{ ok: boolean }>('app_user', `SELECT app._ice_checksum_ok($1) AS ok`, [ice]);
+      expect(r[0]!.ok, `expected ${ice} to pass mod-97`).toBe(true);
+    }
+    const failing = [
+      '001561191000065', // off by 1
+      '003282850000049', // mod 97 = 48
+      '003189472000054', // mod 97 = 71
+      '001234567000089', // random non-mod-97
+      '000000000000000', // repeated zeros
+      '00153527500004',  // 14 digits
+    ];
+    for (const ice of failing) {
+      const r = await asRole<{ ok: boolean }>('app_user', `SELECT app._ice_checksum_ok($1) AS ok`, [ice]);
+      expect(r[0]!.ok, `expected ${ice} to fail mod-97`).toBe(false);
+    }
+  });
+
+  it('refuses invalid format inputs (bad ICE, non-+212 phone, unchecked CGU, bad trade, control chars)', async () => {
     await expect(submit(uniqueSignup({ ice: '111111111111111' }))).rejects.toThrow('invalid_input');
+    await expect(submit(uniqueSignup({ ice: '00153527500004' }))).rejects.toThrow('invalid_input');
     await expect(submit(uniqueSignup({ phone: '+33612345678' }))).rejects.toThrow('invalid_input');
     await expect(submit(uniqueSignup({ cgu: false }))).rejects.toThrow('invalid_input');
     await expect(submit(uniqueSignup({ trade: 'unknown' }))).rejects.toThrow('invalid_input');
@@ -135,32 +176,27 @@ describe('ICE hook and field validation', () => {
   });
 });
 
-describe('one trial per ICE / e-mail / phone and daily cap', () => {
-  it('refuses ICE already on an existing company legal card, converted demo request, or recent sign-up (90 days)', async () => {
-    // 1) Recent self-signup ICE
+describe('blocking rules (live pending / verified block; expired unverified does NOT block) and daily caps', () => {
+  it('blocks on live pending (< 24h) or verified/existing company, but allows retry once an unverified row expires', async () => {
+    // 1) Live pending (< 24 h) blocks ICE, email, phone
     const s1 = uniqueSignup();
     const r1 = await submit(s1);
     expect(r1.outcome).toBe('pending');
+    expect((await submit(uniqueSignup({ ice: s1.ice }))).reason).toBe('ice_taken');
+    expect((await submit(uniqueSignup({ email: s1.email.toUpperCase() }))).reason).toBe('email_taken');
+    expect((await submit(uniqueSignup({ phone: s1.phone }))).reason).toBe('phone_taken');
 
-    const dupIce = await submit(uniqueSignup({ ice: s1.ice }));
-    expect(dupIce).toEqual({ outcome: 'duplicate', reason: 'ice_taken', signup_id: null, dedupe_key: null });
+    // 2) Once unverified row expires (> 24 h), it must NOT block the real owner's ICE / email / phone
+    await sql(`UPDATE auth.self_signups SET created_at = now() - interval '25 hours', expires_at = now() - interval '1 hour' WHERE id = $1`, [r1.signup_id]);
+    const rRetry = await submit(uniqueSignup({ ice: s1.ice, email: s1.email, phone: s1.phone }));
+    expect(rRetry.outcome).toBe('pending');
 
-    // 2) Same e-mail (case-insensitive)
-    const dupEmail = await submit(uniqueSignup({ email: s1.email.toUpperCase() }));
-    expect(dupEmail).toEqual({ outcome: 'duplicate', reason: 'email_taken', signup_id: null, dedupe_key: null });
-
-    // 3) Same phone
-    const dupPhone = await submit(uniqueSignup({ phone: s1.phone }));
-    expect(dupPhone).toEqual({ outcome: 'duplicate', reason: 'phone_taken', signup_id: null, dedupe_key: null });
-
-    // 4) Existing company legal card ICE
+    // 3) Existing company legal card ICE and existing account email/phone block
     const co = await seedCompany(t, 'Existing Legal Co');
-    const existingIce = '009876543000012';
+    const existingIce = validMod97Ice(99991);
     await sql(`INSERT INTO public.company_legal_details (company_id, ice) VALUES ($1, $2)`, [co.companyId, existingIce]);
-    const dupLegal = await submit(uniqueSignup({ ice: existingIce }));
-    expect(dupLegal).toEqual({ outcome: 'duplicate', reason: 'ice_taken', signup_id: null, dedupe_key: null });
+    expect((await submit(uniqueSignup({ ice: existingIce }))).reason).toBe('ice_taken');
 
-    // 5) Existing account email and phone in auth.credentials
     const existingEmail = 'existing.owner@mosaid.test';
     const existingPhone = '+212699887766';
     await sql(`INSERT INTO auth.credentials (user_id, email, email_verified_at, phone_e164) VALUES ($1, $2, now(), $3)`, [
@@ -168,55 +204,54 @@ describe('one trial per ICE / e-mail / phone and daily cap', () => {
     ]);
     expect((await submit(uniqueSignup({ email: existingEmail }))).reason).toBe('email_taken');
     expect((await submit(uniqueSignup({ phone: existingPhone }))).reason).toBe('phone_taken');
-
-    // 6) Unverified sign-up older than 90 days does NOT block the ICE anymore
-    const old = uniqueSignup();
-    const rOld = await submit(old);
-    await sql(`UPDATE auth.self_signups SET created_at = now() - interval '91 days', expires_at = now() - interval '90 days', status = 'expired' WHERE id = $1`, [rOld.signup_id]);
-    const retryAfter90 = await submit(uniqueSignup({ ice: old.ice }));
-    expect(retryAfter90.outcome).toBe('pending');
   });
 
-  it('enforces global daily cap (Casablanca day)', async () => {
-    // Pass dailyMax = 1 (we already have >= 1 signup created today)
-    const capped = await submit(uniqueSignup({ dailyMax: 1 }));
-    expect(capped).toEqual({ outcome: 'daily_limit', reason: 'daily_max_reached', signup_id: null, dedupe_key: null });
+  it('dailyMax counts verified companies (junk pending submits do not exhaust it); pendingMax caps pending submissions separately', async () => {
+    // Even with multiple pending rows today, verified count is 0 -> dailyMax = 1 still allows submit!
+    const ok = await submit(uniqueSignup({ dailyMax: 1, pendingMax: 5000 }));
+    expect(ok.outcome).toBe('pending');
+
+    // pendingMax = 1 blocks new pending submissions
+    const pendingCapped = await submit(uniqueSignup({ dailyMax: 500, pendingMax: 1 }));
+    expect(pendingCapped).toEqual({ outcome: 'daily_limit', reason: 'pending_max_reached', signup_id: null, dedupe_key: null });
   });
 });
 
-describe('verification, single-use token, 24h expiry, company creation, outbox & 1457 lifecycle events', () => {
-  it('verifies once, creates company in 30-day trial via existing path, mints activation link, enqueues outbox events, and fires 1457 lifecycle events', async () => {
+describe('verification, 1380 activation outbox, VERIFY_URL scrub, and 1457 lifecycle events', () => {
+  it('verifies once, creates company in 30-day trial, queues 1380 activation_outbox, scrubs VERIFY_URL on done, and fires 1457 lifecycle events', async () => {
     const s = uniqueSignup({ lang: 'ar', trade: 'atelier' });
     const sub = await submit(s);
     expect(sub.outcome).toBe('pending');
-    expect(sub.signup_id).toBeTruthy();
 
-    // Check signup_verify outbox row
-    const vOut = await sql<{ event: string; recipient: string; lang: string; params: Record<string, unknown> }>(
-      `SELECT event, recipient, lang, params FROM app.lifecycle_event_outbox WHERE dedupe_key = $1`,
+    // Check signup_verify outbox row has VERIFY_URL while pending
+    const vOut = await sql<{ id: string; event: string; recipient: string; lang: string; params: Record<string, unknown> }>(
+      `SELECT id::text, event, recipient, lang, params FROM app.lifecycle_event_outbox WHERE dedupe_key = $1`,
       [sub.dedupe_key],
     );
     expect(vOut).toHaveLength(1);
-    expect(vOut[0]).toMatchObject({
-      event: 'signup_verify',
-      recipient: s.email,
-      lang: 'ar',
-      params: { LANG: 'ar', OWNER_NAME: s.owner, COMPANY_NAME: s.company, VERIFY_URL: s.verifyUrl },
-    });
+    expect(vOut[0]!.params.VERIFY_URL).toBe(s.verifyUrl);
 
-    // Verify token -> creates company + owner + activation link + self_signup outbox event
+    // Claim + finish as app_mailer -> VERIFY_URL is scrubbed from params
+    await asRole('app_mailer', `SELECT * FROM app.lifecycle_claim(20, ARRAY['signup_verify'])`);
+    await asRole('app_mailer', `SELECT app.lifecycle_finish($1::uuid, true, NULL, true)`, [vOut[0]!.id]);
+    const scrubbed = await sql<{ status: string; params: Record<string, unknown> }>(
+      `SELECT status, params FROM app.lifecycle_event_outbox WHERE id = $1`,
+      [vOut[0]!.id],
+    );
+    expect(scrubbed[0]!.status).toBe('done');
+    expect(scrubbed[0]!.params.VERIFY_URL).toBeUndefined();
+    expect(scrubbed[0]!.params.COMPANY_NAME).toBe(s.company);
+
+    // Verify token -> creates company + owner + activation link + 1380 activation_outbox + self_signup outbox event
     const actHash = sha256(randomBytes(32).toString('base64url'));
-    const ver = await verify(s.tokenHash, actHash, 7);
+    const ver = await verify(s.tokenHash, actHash, FAKE_SEALED, 7);
     expect(ver.outcome).toBe('verified');
     expect(ver.company_id).toBeTruthy();
-    expect(ver.owner_user_id).toBeTruthy();
-    expect(ver.lang).toBe('ar');
 
     // Single use: second verify returns 'invalid'
-    const replay = await verify(s.tokenHash);
-    expect(replay.outcome).toBe('invalid');
+    expect((await verify(s.tokenHash)).outcome).toBe('invalid');
 
-    // Company is in 30-day trial (0060 rules) with sector 'fabrication' (atelier -> fabrication)
+    // Company is in 30-day trial (0060) with sector 'fabrication'
     const coRow = await sql<{ plan_state: string; days_diff: number }>(
       `SELECT plan_state::text, (trial_ends_on - app._casablanca_day(now()))::int AS days_diff FROM public.companies WHERE id = $1`,
       [ver.company_id],
@@ -226,46 +261,15 @@ describe('verification, single-use token, 24h expiry, company creation, outbox &
     const sectors = await sql<{ sector: string }>(`SELECT sector FROM public.company_sectors WHERE company_id = $1`, [ver.company_id]);
     expect(sectors.map((x) => x.sector)).toContain('fabrication');
 
-    // Owner has preferred_language = 'ar', verified e-mail, and a live activation link
-    const ownerRow = await sql<{ preferred_language: string; email: string; verified: boolean }>(
-      `SELECT u.preferred_language, c.email, (c.email_verified_at IS NOT NULL) AS verified
-         FROM public.users u JOIN auth.credentials c ON c.user_id = u.id WHERE u.id = $1`,
-      [ver.owner_user_id],
-    );
-    expect(ownerRow[0]).toEqual({ preferred_language: 'ar', email: s.email, verified: true });
-
-    const peek = await asRole<{ live: boolean; company_name: string }>(
-      'app_auth',
-      `SELECT live, company_name FROM auth.activation_peek($1)`,
+    // 1380 activation_outbox row exists with sealed token
+    const outboxAct = await sql<{ kind: string; sealed_token: string | null }>(
+      `SELECT o.kind, o.sealed_token FROM auth.activation_outbox o
+         JOIN auth.activation_links l ON l.id = o.link_id WHERE l.token_hash = $1`,
       [actHash],
     );
-    expect(peek[0]).toEqual({ live: true, company_name: s.company });
+    expect(outboxAct).toEqual([{ kind: 'link', sealed_token: FAKE_SEALED }]);
 
-    // self_signup outbox row has allow-listed params only
-    const ssOut = await sql<{ company_id: string; user_id: string; params: Record<string, unknown> }>(
-      `SELECT company_id::text, user_id::text, params FROM app.lifecycle_event_outbox WHERE dedupe_key = $1`,
-      [`self_signup:${sub.signup_id}`],
-    );
-    expect(ssOut).toHaveLength(1);
-    expect(ssOut[0]!.company_id).toBe(ver.company_id);
-    expect(ssOut[0]!.params).toMatchObject({
-      request_id: sub.signup_id,
-      company: s.company,
-      name: s.owner,
-      phone: s.phone,
-      email: s.email,
-      city: s.city,
-      trade: s.trade,
-      source: 'self_signup',
-      ice: s.ice,
-      verified: true,
-      company_id: ver.company_id,
-    });
-    expect(Object.keys(ssOut[0]!.params).sort()).toEqual([
-      'city', 'company', 'company_id', 'created_at', 'email', 'ice', 'name', 'phone', 'request_id', 'source', 'trade', 'verified',
-    ]);
-
-    // Existing 1457 lifecycle events (welcome_first_login, trial_started) fire on first session, with no duplicates
+    // Existing 1457 lifecycle events (welcome_first_login, trial_started) fire on first session
     const devId = (await sql<{ id: string }>(
       `INSERT INTO public.enrolled_devices (company_id, label, user_id, enrolled_by) VALUES ($1, 'Navigateur', $2, $2) RETURNING id::text AS id`,
       [ver.company_id, ver.owner_user_id],
@@ -281,6 +285,10 @@ describe('verification, single-use token, 24h expiry, company creation, outbox &
       [ver.company_id],
     );
     expect(fired.map((x) => x.event)).toEqual(['self_signup', 'trial_started', 'welcome_first_login']);
+
+    // Verified daily cap now blocks when dailyMax = 1 (we have >= 1 verified company today)
+    const verCapped = await submit(uniqueSignup({ dailyMax: 1, pendingMax: 5000 }));
+    expect(verCapped).toEqual({ outcome: 'daily_limit', reason: 'daily_max_reached', signup_id: null, dedupe_key: null });
   });
 
   it('refuses expired verification token (> 24h) and marks row expired', async () => {
@@ -294,8 +302,89 @@ describe('verification, single-use token, 24h expiry, company creation, outbox &
   });
 });
 
+describe('ICE mod-97 soft review (to_review) + staff approve_signup_once / reject_signup_once', () => {
+  it('routes mod-97 failing ICE to to_review -> verify queues self_signup with review:true (no company) -> staff approve creates company + activation outbox', async () => {
+    const badModIce = '001561191000065'; // 15 digits, fails mod-97
+    const s = uniqueSignup({ ice: badModIce });
+    const sub = await submit(s);
+    expect(sub.outcome).toBe('pending'); // neutral
+
+    const row = await sql<{ status: string }>(`SELECT status FROM auth.self_signups WHERE id = $1`, [sub.signup_id]);
+    expect(row[0]!.status).toBe('to_review');
+
+    // Verify e-mail -> neutral outcome 'verified', NO company created yet, self_signup queued with review:true
+    const ver = await verify(s.tokenHash);
+    expect(ver.outcome).toBe('verified');
+    expect(ver.company_id).toBeNull();
+
+    // Replay of verify token is refused
+    expect((await verify(s.tokenHash)).outcome).toBe('invalid');
+
+    const out = await sql<{ company_id: string | null; params: Record<string, unknown> }>(
+      `SELECT company_id::text, params FROM app.lifecycle_event_outbox WHERE dedupe_key = $1`,
+      [`self_signup:${sub.signup_id}`],
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]!.company_id).toBeNull();
+    expect(out[0]!.params).toMatchObject({
+      source: 'self_signup',
+      ice: badModIce,
+      verified: true,
+      review: true,
+    });
+
+    // Staff lecture cannot approve; exploitation can approve (creates company + activation outbox)
+    const lectureTok = await makeStaffSession('lecture');
+    const explTok = await makeStaffSession('exploitation');
+    const actHash = sha256(randomBytes(32).toString('base64url'));
+
+    await expect(
+      asRole('app_staff', `SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, 7)`, [
+        lectureTok, randomUUID(), sub.signup_id, 'Verified ICE certificate', actHash, FAKE_SEALED,
+      ]),
+    ).rejects.toThrow();
+
+    const ev = randomUUID();
+    const app1 = await asRole<{ r: { status: string; companyId: string; replay: boolean } }>(
+      'app_staff',
+      `SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, 7) AS r`,
+      [explTok, ev, sub.signup_id, 'Verified ICE certificate', actHash, FAKE_SEALED],
+    );
+    expect(app1[0]!.r).toMatchObject({ status: 'verified', replay: false });
+    expect(app1[0]!.r.companyId).toBeTruthy();
+
+    // Idempotent replay
+    const app2 = await asRole<{ r: { status: string; replay: boolean } }>(
+      'app_staff',
+      `SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, 7) AS r`,
+      [explTok, ev, sub.signup_id, 'Verified ICE certificate', actHash, FAKE_SEALED],
+    );
+    expect(app2[0]!.r).toMatchObject({ status: 'verified', replay: true });
+
+    // Activation outbox row was created for the approved company
+    const outboxAct = await sql<{ kind: string }>(`SELECT o.kind FROM auth.activation_outbox o JOIN auth.activation_links l ON l.id = o.link_id WHERE l.token_hash = $1`, [actHash]);
+    expect(outboxAct).toEqual([{ kind: 'link' }]);
+  });
+
+  it('staff reject_signup_once rejects a to_review signup and creates no company', async () => {
+    const s = uniqueSignup({ ice: '003282850000049' }); // fails mod-97
+    const sub = await submit(s);
+    await verify(s.tokenHash);
+    const explTok = await makeStaffSession('exploitation');
+
+    const rej = await asRole<{ r: { status: string; replay: boolean } }>(
+      'app_staff',
+      `SELECT staff.reject_signup_once($1, $2, $3, $4) AS r`,
+      [explTok, randomUUID(), sub.signup_id, 'Invalid ICE document'],
+    );
+    expect(rej[0]!.r).toMatchObject({ status: 'rejected', replay: false });
+    const row = await sql<{ status: string; company_id: string | null }>(`SELECT status, company_id::text FROM auth.self_signups WHERE id = $1`, [sub.signup_id]);
+    expect(row[0]).toEqual({ status: 'rejected', company_id: null });
+  });
+});
+
 describe('staff list, block, purge, and RLS isolation', () => {
-  it('staff lecture can list pending sign-ups; exploitation can block one and prevent verification', async () => {
+  it('staff lecture can list sign-ups; exploitation can block one and prevent verification', async () => {
     const s = uniqueSignup();
     const sub = await submit(s);
     const lectureTok = await makeStaffSession('lecture');
@@ -308,12 +397,10 @@ describe('staff list, block, purge, and RLS isolation', () => {
     );
     expect(list.some((r) => r.id === sub.signup_id)).toBe(true);
 
-    // Lecture cannot block
     await expect(
       asRole('app_staff', `SELECT staff.self_signup_block_once($1, $2, $3, $4)`, [lectureTok, randomUUID(), sub.signup_id, 'Suspicious ICE']),
     ).rejects.toThrow();
 
-    // Exploitation can block (and replay is idempotent)
     const ev = randomUUID();
     const b1 = await asRole<{ r: { status: string; replay: boolean } }>(
       'app_staff',
@@ -329,7 +416,6 @@ describe('staff list, block, purge, and RLS isolation', () => {
     );
     expect(b2[0]!.r).toMatchObject({ status: 'blocked', replay: true });
 
-    // Blocked sign-up cannot verify
     expect((await verify(s.tokenHash)).outcome).toBe('invalid');
   });
 

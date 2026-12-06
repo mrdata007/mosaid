@@ -1,7 +1,7 @@
 import { registerUbl } from './einvoice/routes.js';
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
-import { createHmac } from 'node:crypto';
+import { createHmac, createPublicKey, type KeyObject } from 'node:crypto';
 import { issueRegisterHealth } from './issue-register-health.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -58,7 +58,6 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
-import { httpActivationMailer, type ActivationMailer } from './auth/activation-mail.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -148,8 +147,8 @@ export interface ServerDeps {
   portalMinAuthMs?: number;
   /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
   mailer?: Mailer;
-  /** 1480: activation-link mailer for verified self-signups (default: httpActivationMailer from config.recovery.email). Tests pass a fake. */
-  activationMailer?: ActivationMailer;
+  /** 1480: RSA public key for sealing self-signup activation tokens into 1380 auth.activation_outbox (default: derived from config.activationSender.key). */
+  activationSealKey?: KeyObject | null;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -557,23 +556,22 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // 1480 Self-service sign-up (/v1/public/signup*): OFF by default (SELF_SIGNUP_ENABLED=false -> 404).
   // Own scope for its body parser, CORS and error shapes. No session, no cookie read; never holds n8n keys.
-  const signupActivationMailer =
-    deps.activationMailer ??
-    httpActivationMailer(
-      config.recovery?.email
-        ? { provider: config.recovery.email, ...(config.activationSender?.replyTo ? { replyTo: config.activationSender.replyTo } : {}) }
-        : null,
-    );
+  const signupActivationSealKey =
+    deps.activationSealKey !== undefined
+      ? deps.activationSealKey
+      : config.activationSender
+        ? createPublicKey(config.activationSender.key)
+        : null;
   void app.register(async (scope) => {
     registerSelfSignupRoutes(scope, {
       pool: deps.db,
       enabled: config.selfSignupEnabled === true,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
-      appUrl: config.webOrigins[0] ?? 'https://app.mosaid.ma',
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
       dailyMax: config.selfSignupDailyMax ?? 20,
+      pendingMax: config.selfSignupPendingMax ?? 200,
       alert: leadAlert,
-      activationMailer: signupActivationMailer,
+      activationSealKey: signupActivationSealKey,
     });
   });
 

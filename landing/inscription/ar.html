@@ -49,11 +49,12 @@
     </div>
   </section>
 
-  <!-- Verification state (#v=token or ?statut=...) -->
+  <!-- Verification state (#v=token): requires explicit button click (no auto-POST on load) -->
   <section id="signup-verify" class="signup-box" hidden aria-labelledby="verify-title">
-    <h1 id="verify-title" class="h2 u-fs32">تأكيد البريد الإلكتروني</h1>
-    <div id="verify-msg" class="signup-status" role="status" aria-live="polite">جارٍ التحقق…</div>
+    <h1 id="verify-title" class="h2 u-fs32">تأكيد بريدك الإلكتروني</h1>
+    <div id="verify-msg" class="signup-status" role="status" aria-live="polite">اضغط على الزر أدناه لتأكيد بريدك الإلكتروني وتفعيل طلب التجربة المجانية لمدة 30 يوماً.</div>
     <div class="actions actions--wrap">
+      <button type="button" class="btn btn--primary btn--lg" id="verify-confirm-btn">تأكيد بريدي الإلكتروني</button>
       <a class="btn btn--primary btn--lg" href="https://app.mosaid.ma" id="verify-app-btn" hidden>فتح Mosaid</a>
       <a class="btn btn--ghost" href="../ar-demo.html">التواصل مع الفريق</a>
     </div>
@@ -138,6 +139,7 @@
       </div>
 
       <p class="form__msg" id="signup-msg" role="status" aria-live="polite"></p>
+      <p class="note">لديك حساب بالفعل؟ <a href="https://app.mosaid.ma">تسجيل الدخول</a>.</p>
       <div class="actions actions--wrap">
         <button class="btn btn--primary btn--lg" type="submit" id="signup-submit">إنشاء حساب التجربة</button>
         <a class="btn btn--ghost" href="../ar-demo.html">أو طلب عرض تجريبي</a>

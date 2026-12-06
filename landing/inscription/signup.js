@@ -1,5 +1,6 @@
 // Self-service sign-up page script (FR + AR, Western digits).
-// 1) If URL has #v=<token> or ?statut=..., runs verification flow.
+// 1) If URL has #v=<token>, shows the explicit "Confirmer mon e-mail" button; clicking it sends a
+//    simple CORS POST (application/x-www-form-urlencoded) to /v1/public/signup/verify.
 // 2) Otherwise checks GET /v1/public/signup/status: 200 { enabled: true } reveals the form;
 //    404 (SELF_SIGNUP_ENABLED=false) keeps the demo-form fallback visible.
 (() => {
@@ -11,6 +12,7 @@
   const offBox = document.getElementById('signup-off');
   const verifyBox = document.getElementById('signup-verify');
   const verifyMsg = document.getElementById('verify-msg');
+  const verifyConfirmBtn = document.getElementById('verify-confirm-btn');
   const verifyAppBtn = document.getElementById('verify-app-btn');
   const form = document.getElementById('signup-form');
   const msgEl = document.getElementById('signup-msg');
@@ -26,12 +28,13 @@
       cgu: 'Vous devez accepter les conditions d’utilisation.',
       fix: 'Merci de corriger les champs indiqués.',
       sending: 'Envoi en cours…',
-      pending: 'Si ces coordonnées sont éligibles, vous allez recevoir un e-mail de confirmation valable 24 heures. Vérifiez aussi vos courriers indésirables.',
+      pending: 'Si ces coordonnées sont éligibles, vous allez recevoir un e-mail de confirmation valable 24 heures (vérifiez aussi vos courriers indésirables). Vous avez déjà un compte ? Connectez-vous sur app.mosaid.ma.',
       rate: 'Trop de tentatives depuis votre connexion. Réessayez dans une heure.',
       daily: 'Les inscriptions du jour sont complètes. Réessayez demain ou demandez une démo.',
       down: 'Impossible de joindre le serveur pour le moment. Réessayez dans un instant.',
-      verifying: 'Vérification de votre lien en cours…',
-      verified: 'Votre compte d’essai de 30 jours est créé. Vérifiez votre boîte e-mail : nous venons de vous envoyer votre lien d’activation pour choisir votre mot de passe et votre code PIN.',
+      readyToVerify: 'Cliquez sur « Confirmer mon e-mail » pour finaliser votre inscription.',
+      verifying: 'Confirmation en cours…',
+      verified: 'Votre adresse e-mail est confirmée. Si votre dossier est validé, vous allez recevoir votre lien d’activation par e-mail pour choisir votre mot de passe et votre code PIN.',
       expired: 'Ce lien de confirmation a expiré (valable 24 heures). Vous pouvez recommencer ou contacter notre équipe.',
       invalid: 'Ce lien de confirmation est invalide ou a déjà été utilisé.',
     },
@@ -44,12 +47,13 @@
       cgu: 'يجب الموافقة على شروط الاستخدام.',
       fix: 'يرجى تصحيح الحقول المشار إليها.',
       sending: 'جارٍ الإرسال…',
-      pending: 'إذا كانت المعطيات مؤهلة، ستتوصّل ببريد إلكتروني للتأكيد صالح لمدة 24 ساعة. تفقد أيضاً مجلد الرسائل غير المرغوب فيها.',
+      pending: 'إذا كانت المعطيات مؤهلة، ستتوصّل ببريد إلكتروني للتأكيد صالح لمدة 24 ساعة (تفقد أيضاً مجلد الرسائل غير المرغوب فيها). لديك حساب بالفعل؟ سجّل الدخول عبر app.mosaid.ma.',
       rate: 'عدد كبير من المحاولات. حاول مجدداً بعد ساعة.',
       daily: 'بلغت التسجيلات اليومية حدها الأقصى. حاول غداً أو اطلب عرضاً تجريبياً.',
       down: 'تعذّر الاتصال بالخادم حالياً. حاول بعد لحظات.',
-      verifying: 'جارٍ التحقق من رابط التأكيد…',
-      verified: 'تم إنشاء حساب التجربة المجانية لمدة 30 يوماً. تفقد بريدك الإلكتروني: أرسلنا لك رابط التفعيل لاختيار كلمة المرور ورمز PIN.',
+      readyToVerify: 'اضغط على « تأكيد بريدي الإلكتروني » لإتمام تسجيلك.',
+      verifying: 'جارٍ التأكيد…',
+      verified: 'تم تأكيد بريدك الإلكتروني. عند اعتماد ملفك، ستتوصّل برابط التفعيل عبر البريد الإلكتروني لاختيار كلمة المرور ورمز PIN.',
       expired: 'انتهت صلاحية رابط التأكيد (24 ساعة). يمكنك المحاولة من جديد أو التواصل مع فريقنا.',
       invalid: 'رابط التأكيد غير صالح أو سبق استعماله.',
     },
@@ -72,32 +76,39 @@
       verifyMsg.textContent = text;
       verifyMsg.className = 'signup-status ' + (kind === 'ok' ? 'signup-status--ok' : kind === 'err' ? 'signup-status--err' : '');
     }
+    if (verifyConfirmBtn) verifyConfirmBtn.hidden = kind !== 'ready';
     if (verifyAppBtn) verifyAppBtn.hidden = kind !== 'ok';
   }
 
   async function runVerify(token) {
+    if (verifyConfirmBtn) verifyConfirmBtn.disabled = true;
     showVerifyState('loading', T.verifying);
     try {
+      // Simple CORS POST (application/x-www-form-urlencoded): no preflight required.
       const res = await fetch(`${apiBase}/v1/public/signup/verify`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ token }),
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({ token }).toString(),
       });
       if (res.ok) {
         showVerifyState('ok', T.verified);
       } else if (res.status === 410) {
         showVerifyState('err', T.expired);
+      } else if (res.status === 429) {
+        const j = await res.json().catch(() => ({}));
+        showVerifyState('err', j.code === 'daily_limit' ? T.daily : T.rate);
       } else {
         showVerifyState('err', T.invalid);
       }
     } catch {
       showVerifyState('err', T.down);
+    } finally {
+      if (verifyConfirmBtn) verifyConfirmBtn.disabled = false;
     }
   }
 
-  // Check if returning from verification link (#v=<token> or ?statut=...)
+  // Confirmation link (#v=<token>): wait for explicit user click so mail scanners never trigger creation.
   const hashMatch = /^#v=([A-Za-z0-9_-]{32,128})$/.exec(window.location.hash || '');
-  const queryStatus = new URLSearchParams(window.location.search).get('statut');
   if (hashMatch) {
     const token = hashMatch[1];
     try {
@@ -105,19 +116,10 @@
     } catch {
       // ignore
     }
-    void runVerify(token);
-    return;
-  }
-  if (queryStatus === 'ok') {
-    showVerifyState('ok', T.verified);
-    return;
-  }
-  if (queryStatus === 'expire') {
-    showVerifyState('err', T.expired);
-    return;
-  }
-  if (queryStatus === 'invalide') {
-    showVerifyState('err', T.invalid);
+    showVerifyState('ready', T.readyToVerify);
+    verifyConfirmBtn?.addEventListener('click', () => {
+      void runVerify(token);
+    }, { once: true });
     return;
   }
 

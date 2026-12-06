@@ -1,11 +1,14 @@
 // Admin staff routes for self-service sign-ups (1480), same access rules as demo requests:
-//   GET  /admin/v1/self-signups?status=&page=   lecture       list pending/verified/blocked/expired sign-ups
-//   POST /admin/v1/self-signups/:id/block       exploitation  { clientEventId, reason } -> block a pending sign-up
+//   GET  /admin/v1/self-signups?status=&page=   lecture       list pending/to_review/verified/blocked/rejected/expired sign-ups
+//   POST /admin/v1/self-signups/:id/block       exploitation  { clientEventId, reason } -> block a pending/to_review sign-up
+//   POST /admin/v1/self-signups/:id/approve     exploitation  { clientEventId, reason } -> approve a verified to_review sign-up (creates company + 1380 activation outbox)
+//   POST /admin/v1/self-signups/:id/reject      exploitation  { clientEventId, reason } -> reject a pending/to_review sign-up (owner gets nothing more)
 import { ADMIN_COOKIE, AdminWriteAnswer, AdminWriteBase, z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';
+import { mintSealedToken } from './activation.js';
 import type { AdminConfig } from './config.js';
 import { AdminError, staffCall } from './tx.js';
 
@@ -15,13 +18,14 @@ export interface AdminSelfSignupDeps {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTIVATION_DAYS = 7;
 
 const ListQuery = z.strictObject({
-  status: z.enum(['pending', 'verified', 'blocked', 'expired']).optional(),
+  status: z.enum(['pending', 'to_review', 'verified', 'blocked', 'rejected', 'expired']).optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 
-const BlockBody = AdminWriteBase;
+const ActionBody = AdminWriteBase;
 
 function parse<S extends z.ZodType>(schema: S, v: unknown): z.output<S> {
   const r = schema.safeParse(v ?? {});
@@ -82,11 +86,39 @@ export function registerAdminSelfSignupRoutes(app: FastifyInstance, deps: AdminS
 
   app.post<{ Params: { id: string } }>('/admin/v1/self-signups/:id/block', { config: limit }, async (req) => {
     const th = tokenHashOf(req);
-    const b = parse(BlockBody, req.body);
+    const b = parse(ActionBody, req.body);
     if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
     const rows = await staffCall(pool, th, (c) =>
       c.query<{ r: Record<string, unknown> }>(
         'SELECT staff.self_signup_block_once($1, $2, $3, $4) AS r',
+        [th, b.clientEventId, req.params.id, b.reason],
+      ),
+    );
+    return AdminWriteAnswer.parse({ data: rows[0]?.r ?? {} });
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/self-signups/:id/approve', { config: limit }, async (req) => {
+    const th = tokenHashOf(req);
+    const b = parse(ActionBody, req.body);
+    if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
+    if (!config.activationSeal) throw new AdminError(409, 'mail_unavailable');
+    const minted = mintSealedToken(config.activationSeal);
+    const rows = await staffCall(pool, th, (c) =>
+      c.query<{ r: Record<string, unknown> }>(
+        'SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, $7) AS r',
+        [th, b.clientEventId, req.params.id, b.reason, minted.hash, minted.sealed, ACTIVATION_DAYS],
+      ),
+    );
+    return AdminWriteAnswer.parse({ data: rows[0]?.r ?? {} });
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/v1/self-signups/:id/reject', { config: limit }, async (req) => {
+    const th = tokenHashOf(req);
+    const b = parse(ActionBody, req.body);
+    if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
+    const rows = await staffCall(pool, th, (c) =>
+      c.query<{ r: Record<string, unknown> }>(
+        'SELECT staff.reject_signup_once($1, $2, $3, $4) AS r',
         [th, b.clientEventId, req.params.id, b.reason],
       ),
     );

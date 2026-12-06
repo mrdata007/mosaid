@@ -134,8 +134,10 @@ const EnvSchema = z.object({
   DEMO_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(10),
   // 1480 Self-service sign-up: OFF by default (Ali's release bar; lead flips it on at go-live).
   SELF_SIGNUP_ENABLED: z.enum(['true', 'false']).default('false'),
-  // Global daily cap on self-signups (Casablanca calendar day). Above it: polite refusal + alert.
+  // Global daily cap on verified self-signup companies (Casablanca calendar day). Above it: polite refusal + alert.
   SELF_SIGNUP_DAILY_MAX: z.coerce.number().int().min(1).max(10000).default(20),
+  // Separate, higher daily cap on pending sign-up submissions so junk submits cannot exhaust SELF_SIGNUP_DAILY_MAX.
+  SELF_SIGNUP_PENDING_MAX: z.coerce.number().int().min(1).max(100000).default(200),
   // Phone alert for a new demo request: an ntfy topic URL (the same ALERT_NTFY_URL as the ops alerts).
   // Empty = no alert. The topic name is the only secret: never logged.
   ALERT_NTFY_URL: z.string().optional(),
@@ -287,8 +289,10 @@ export interface Config {
   demoIpMaxPerHour?: number;
   /** 1480 Self-service sign-up switch (SELF_SIGNUP_ENABLED); default false (API returns 404). */
   selfSignupEnabled?: boolean;
-  /** 1480 Global daily cap on self-signups (SELF_SIGNUP_DAILY_MAX); default 20. */
+  /** 1480 Global daily cap on verified self-signup companies (SELF_SIGNUP_DAILY_MAX); default 20. */
   selfSignupDailyMax?: number;
+  /** 1480 Separate daily cap on pending self-signup submissions (SELF_SIGNUP_PENDING_MAX); default 200. */
+  selfSignupPendingMax?: number;
   /** ntfy topic URL for lead alerts; absent = no alert. */
   alertNtfyUrl?: string;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
@@ -542,6 +546,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
     selfSignupEnabled: e.SELF_SIGNUP_ENABLED === 'true',
     selfSignupDailyMax: e.SELF_SIGNUP_DAILY_MAX,
+    selfSignupPendingMax: e.SELF_SIGNUP_PENDING_MAX,
     ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
     voiceChat: e.VOICE_CHAT,
     voiceChatSessionSeconds: e.VOICE_CHAT_SESSION_SECONDS,

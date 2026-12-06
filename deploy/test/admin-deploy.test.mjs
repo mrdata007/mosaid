@@ -178,7 +178,7 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(s, /mosaid-lifecycle-send\.service mosaid-lifecycle-send\.timer/);
   assert.match(s, /systemctl enable [^\n]*mosaid-lifecycle-send\.timer/);
   assert.match(s, /systemctl start [^\n]*mosaid-lifecycle-send\.timer/);
-  assert.match(file('systemd/mosaid-lifecycle-send.timer'), /^OnCalendar=\*:0\/5$/m);
+  assert.match(file('systemd/mosaid-lifecycle-send.timer'), /^OnCalendar=\*:0\/1$/m);
   assert.match(file('systemd/mosaid-lifecycle-send.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh lifecycle-send$/m);
   assert.match(file('mosaid.sh'), /lifecycle-send\) .*src\/cli\/send-lifecycle-events\.ts/);
   // the n8n key lives ONLY in the ops service (the sender), never in the internet-facing api service

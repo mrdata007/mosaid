@@ -1,14 +1,16 @@
 // Public self-service company sign-up (1480):
 //   GET  /v1/public/signup/status  -> 200 { enabled: true } when SELF_SIGNUP_ENABLED=true, else 404
-//   POST /v1/public/signup         -> validates, stores PENDING sign-up (24 h, hashed single-use token), queues 'signup_verify'
-//   GET|POST /v1/public/signup/verify -> consumes token once, creates company via app.admin_create_company_one_seat (30-day trial),
-//                                        sends existing activation link, queues 'self_signup' alert to n8n
+//   POST /v1/public/signup         -> validates, stores PENDING (or TO_REVIEW if mod-97 fails) sign-up (24 h, hashed
+//                                     single-use token), queues 'signup_verify' for the ops lifecycle sender
+//   POST /v1/public/signup/verify  -> consumes token once, creates company via app.admin_create_company_one_seat
+//                                     (30-day trial) + queues 1380 sealed activation outbox (retried by sender),
+//                                     or routes 'to_review' to 'self_signup' with review:true (identical public answer).
+//   (No GET /verify: mail scanners prefetch links; creation requires an explicit POST from the confirm button.)
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08), company creation.
+import type { KeyObject } from 'node:crypto';
 import { adminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { activationUrl } from '../admin/activation.js';
-import type { ActivationMailer } from '../auth/activation-mail.js';
-import { sendErrorCode } from '../auth/activation-sender.js';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { mintSealedToken } from '../admin/activation.js';
 import { newToken, sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
@@ -66,21 +68,19 @@ export interface SelfSignupRouteDeps {
   enabled: boolean;
   /** Exact origins of the public site, e.g. ['https://mosaid.ma']. */
   origins: readonly string[];
-  /** Customer web app origin (for building the activation link URL). */
-  appUrl: string;
   /** Tries per IP address and hour (same default as demo form: 10). */
   ipMaxPerHour: number;
   /** Tries per e-mail address and hour (same default as demo form: 10). */
   emailMaxPerHour?: number;
-  /** Global daily cap on self-signups (SELF_SIGNUP_DAILY_MAX, default 20). */
+  /** Global daily cap on verified self-signup companies (SELF_SIGNUP_DAILY_MAX, default 20). */
   dailyMax: number;
+  /** Separate higher daily cap on pending submissions (SELF_SIGNUP_PENDING_MAX, default 200). */
+  pendingMax?: number;
   /** Phone alert to Ali (ntfy) for daily cap or duplicate reasons (never shown to public). */
   alert?: LeadAlert;
-  /** Existing activation-link mailer (Brevo template or plain-text fallback). */
-  activationMailer?: ActivationMailer;
+  /** RSA public key for sealing tokens into the 1380 auth.activation_outbox (derived from ACTIVATION_OUTBOX_PRIVATE_KEY). */
+  activationSealKey: KeyObject | null;
 }
-
-const wantsJson = (req: FastifyRequest): boolean => /application\/json/i.test(String(req.headers.accept ?? ''));
 
 function parseForm(body: string): Record<string, unknown> {
   const out: Record<string, unknown> = Object.create(null);
@@ -97,7 +97,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     const o = req.headers.origin;
     return typeof o === 'string' && allowed.has(o) ? o : null;
   };
-  const fallbackOrigin = deps.origins[0] ?? 'https://mosaid.ma';
+  const pendingMax = deps.pendingMax ?? 200;
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: SELF_SIGNUP_BODY_LIMIT }, (_req, body, done) => {
     try {
@@ -135,13 +135,27 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     },
   });
 
+  // CORS preflight for allowed public site origins (browsers send OPTIONS for application/json POSTs)
+  for (const route of [SELF_SIGNUP_ROUTE, SELF_SIGNUP_VERIFY_ROUTE]) {
+    app.options(route, async (req, reply) => {
+      if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+      const origin = originOf(req);
+      if (!origin) return reply.code(403).send({ code: 'bad_origin' });
+      reply
+        .header('access-control-allow-methods', 'POST, OPTIONS')
+        .header('access-control-allow-headers', 'content-type, accept')
+        .header('access-control-max-age', '600');
+      return reply.code(204).send();
+    });
+  }
+
   // Status check for the static landing page: 404 when off, 200 { enabled: true } when on.
   app.get(SELF_SIGNUP_STATUS_ROUTE, { config: perIp }, async (_req, reply) => {
     if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
     return reply.code(200).send({ enabled: true });
   });
 
-  // Step 1: submit pending self-signup
+  // Step 1: submit pending (or to_review) self-signup
   app.post(SELF_SIGNUP_ROUTE, { bodyLimit: SELF_SIGNUP_BODY_LIMIT, config: perIp }, async (req, reply) => {
     if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
 
@@ -178,7 +192,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ outcome: string; reason: string | null; signup_id: string | null; dedupe_key: string | null }>(
           `SELECT outcome, reason, signup_id::text, dedupe_key
-             FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+             FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
           [
             d.entreprise,
             d.ice,
@@ -192,6 +206,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
             tokenHash,
             verifyUrl,
             deps.dailyMax,
+            pendingMax,
           ],
         );
       });
@@ -208,7 +223,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     req.log.info({ outcome }, 'self_signup_submit');
 
     if (outcome === 'daily_limit') {
-      deps.alert?.(`Mosaid inscription : plafond quotidien atteint (${deps.dailyMax}/jour)`);
+      deps.alert?.(`Mosaid inscription : plafond atteint (${row?.reason ?? 'daily_limit'})`);
       return reply.code(429).send({ code: 'daily_limit' });
     }
 
@@ -218,30 +233,30 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
       return reply.code(200).send({ ok: true, status: 'pending' });
     }
 
-    // 'signup_verify' is already queued in app.lifecycle_event_outbox; the ops sender (1-min timer) posts it to n8n.
+    // 'signup_verify' is queued in app.lifecycle_event_outbox; the ops sender (1-min timer) posts it to n8n.
     return reply.code(200).send({ ok: true, status: 'pending' });
   });
 
-  // Shared verification handler for GET and POST
-  async function handleVerify(req: FastifyRequest, reply: FastifyReply, rawToken: unknown, isGet: boolean) {
+  // Step 2: POST-only verification (no GET route: mail scanners prefetch links; creation requires user click).
+  app.post(SELF_SIGNUP_VERIFY_ROUTE, { bodyLimit: 1024, config: perIp }, async (req, reply) => {
     if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
 
-    const parsed = VerifyBodySchema.safeParse({ token: rawToken });
-    const respond = (http: number, body: Record<string, unknown>, redirectStatus?: string) => {
-      if (isGet && !wantsJson(req)) {
-        const dest = `${fallbackOrigin}/inscription/?statut=${encodeURIComponent(redirectStatus ?? 'invalide')}`;
-        return reply.code(303).header('location', dest).send();
-      }
-      return reply.code(http).send(body);
-    };
+    const origin = originOf(req);
+    if (!origin) return reply.code(403).send({ code: 'bad_origin' });
 
+    const parsed = VerifyBodySchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      return respond(400, { code: 'invalid_token' }, 'invalide');
+      return reply.code(400).send({ code: 'invalid_token' });
+    }
+
+    // Fail closed if the 1380 activation outbox seal key is not configured: never create a company without a queued link.
+    if (!deps.activationSealKey) {
+      req.log.error('self_signup_no_activation_seal_key');
+      return reply.code(503).send({ code: 'activation_unavailable' });
     }
 
     const tokenHash = sha256hex(parsed.data.token);
-    const activationToken = newToken();
-    const activationHash = sha256hex(activationToken);
+    const minted = mintSealedToken(deps.activationSealKey);
 
     const rows = await inTransaction(deps.pool, async (conn) => {
       await conn.query('SET LOCAL ROLE app_auth');
@@ -258,59 +273,22 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
       }>(
         `SELECT outcome, company_id::text, owner_user_id::text, company_name, owner_name, owner_email, lang,
                 trial_ends_on::text, activation_expires_at::text
-           FROM auth.verify_self_signup($1, $2, $3)`,
-        [tokenHash, activationHash, SELF_SIGNUP_ACTIVATION_DAYS],
+           FROM auth.verify_self_signup($1, $2, $3, $4, $5)`,
+        [tokenHash, minted.hash, minted.sealed, SELF_SIGNUP_ACTIVATION_DAYS, deps.dailyMax],
       );
     });
     const r = rows[0];
     const outcome = r?.outcome ?? 'invalid';
     req.log.info({ outcome }, 'self_signup_verify');
 
-    if (outcome === 'expired') {
-      return respond(410, { code: 'expired' }, 'expire');
+    if (outcome === 'expired') return reply.code(410).send({ code: 'expired' });
+    if (outcome === 'daily_limit') {
+      deps.alert?.(`Mosaid inscription : plafond quotidien de créations atteint (${deps.dailyMax}/jour)`);
+      return reply.code(429).send({ code: 'daily_limit' });
     }
-    if (outcome !== 'verified' || !r?.company_id || !r.owner_email || !r.owner_name || !r.company_name) {
-      return respond(400, { code: 'invalid_token' }, 'invalide');
-    }
+    if (outcome !== 'verified') return reply.code(400).send({ code: 'invalid_token' });
 
-    // Send the existing activation link so the owner sets up device + password + PIN.
-    let sendErr: string | null = null;
-    if (deps.activationMailer?.live) {
-      try {
-        await deps.activationMailer.send({
-          kind: 'link',
-          to: r.owner_email,
-          name: r.owner_name,
-          company: r.company_name,
-          lang: r.lang === 'ar' ? 'ar' : 'fr',
-          url: activationUrl(deps.appUrl, activationToken),
-          expiresAt: r.activation_expires_at ? new Date(r.activation_expires_at) : new Date(Date.now() + SELF_SIGNUP_ACTIVATION_DAYS * 86_400_000),
-        });
-      } catch (err) {
-        sendErr = sendErrorCode(err);
-        req.log.warn({ code: sendErr }, 'self_signup_activation_mail_failed');
-      }
-      await inTransaction(deps.pool, async (conn) => {
-        await conn.query('SET LOCAL ROLE app_auth');
-        await conn.query('SELECT auth.self_signup_activation_sent($1, $2)', [activationHash, sendErr]);
-      }).catch(() => undefined);
-    }
-
-    return respond(
-      200,
-      { ok: true, status: 'verified', companyName: r.company_name, trialEndsOn: r.trial_ends_on },
-      'ok',
-    );
-  }
-
-  app.post(SELF_SIGNUP_VERIFY_ROUTE, { bodyLimit: 1024, config: perIp }, async (req, reply) => {
-    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
-    const origin = originOf(req);
-    if (!origin) return reply.code(403).send({ code: 'bad_origin' });
-    return handleVerify(req, reply, (req.body as { token?: unknown } | undefined)?.token, false);
-  });
-
-  app.get(SELF_SIGNUP_VERIFY_ROUTE, { config: perIp }, async (req, reply) => {
-    return handleVerify(req, reply, (req.query as { token?: unknown } | undefined)?.token, true);
+    // Identical neutral answer whether automatic creation or routed to 'to_review'.
+    return reply.code(200).send({ ok: true, status: 'verified' });
   });
 }
