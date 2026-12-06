@@ -399,6 +399,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // plans
   'plan.summary': async () => ({}),
   'plan.legacy': async () => ({}),
+  'plan.invoice_print': async () => ({ paymentId: randomUUID() }),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
@@ -1901,7 +1902,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
       'me.company', 'me.permissions',
       // Onboarding
       'onboarding.hide', 'onboarding.set_later', 'onboarding.status', 'onboarding.welcome_once',
-      'plan.status',
+      'plan.invoice_print', 'plan.status',
     ]);
     await setEnd(-31);
     try {
@@ -1911,12 +1912,14 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         const res = await op(e.op.name, tok(A, 'owner'), await BODIES[e.op.name]!());
         got[e.op.name] = res.status === 200 ? 'ok' : `${res.status}:${res.body.code}`;
         want[e.op.name] = e.op.name === 'onboarding.welcome_once' ? '403:forbidden_role'
+          // 1455: the invoice op is allowed to a blocked owner; the sample payment does not exist, so it reaches the database and answers 404
+          : e.op.name === 'plan.invoice_print' ? '404:not_found'
           : PLAN_BLOCKED_ALLOW.includes(e.op.name) ? 'ok' : '403:account_blocked';
       }
       expect(got).toEqual(want);
       expect(got['devices.revoke']).toBe('403:account_blocked');
       expect(got['people.set_active']).toBe('403:account_blocked');
-      expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false, tier: 'marches' });
+      expect((await op('plan.status', tok(A, 'worker'))).body.data).toEqual({ state: 'trial', access: 'blocked', daysLeft: null, trialEndsOn: null, isOwner: false, tier: 'marches', offers: expect.objectContaining({ vatBp: 2000 }) });
     } finally {
       await setEnd(30);
     }

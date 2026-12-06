@@ -23,13 +23,16 @@
 //   (normalised as the admin seat's phone: contract AdminPhone, Arabic-Indic digits too), ville, metier, tva,
 //   langue, depart, import_depuis, gerant, installe_seul, installateur_nom, installateur_tel. A second person
 //   (installateur_*) only when installe_seul is no, and then both. Booleans: oui/non, 1/0, true/false.
-// - No e-mail, no outside service. Only one short phone alert (ntfy, ALERT_NTFY_URL) for a NEW stored
+// - 1455: a NEW stored request also sends the « demande reçue » e-mail to the prospect (template demo-received, only
+//   the first name and the company name leave; no template id = no e-mail). Fire-and-forget, never fails the form.
+// - No other e-mail, no other outside service. One short phone alert (ntfy, ALERT_NTFY_URL) for a NEW stored
 //   request: company name and size only, fire-and-forget, never for duplicates, bots or refusals.
 import { AdminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import { demoAlertText, type LeadAlert } from '../lead-alert.js';
+import type { DemoReceivedSender } from '../mail/demo-received.js';
 
 export const DEMO_ROUTE = '/v1/public/demo-request';
 export const DEMO_BODY_LIMIT = 8 * 1024;
@@ -119,6 +122,8 @@ export interface DemoRouteDeps {
   ipMaxPerHour: number;
   /** Phone alert for a new request (ntfy). Absent = none. */
   alert?: LeadAlert;
+  /** 1455: the « demande reçue » e-mail to the prospect (new request only). Absent = none. */
+  receivedMail?: DemoReceivedSender;
 }
 
 type Outcome =
@@ -255,7 +260,10 @@ export function registerDemoRequestRoute(app: FastifyInstance, deps: DemoRouteDe
         throw err;
       }
       req.log.info({ status }, 'demo_request');
-      if (status === 'received') deps.alert?.(demoAlertText(d.entreprise, d.taille));
+      if (status === 'received') {
+        deps.alert?.(demoAlertText(d.entreprise, d.taille));
+        deps.receivedMail?.({ to: d.email, firstName: d.prenom, company: d.entreprise, lang: d.langue });
+      }
       return send(req, reply, origin, { ok: true, status });
     },
   );

@@ -20,8 +20,11 @@ import {
   mePermissions,
   planStatus,
   planLegacy,
+  planInvoicePrint,
   planSummary,
   PlanSubscription,
+  PlanOffers,
+  PlanInvoiceItem,
   type z,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
@@ -245,7 +248,9 @@ export const CORE_ENTRIES = [
   registerOp(planStatus, {
     sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left, app.company_plan_tier() AS tier,
                  CASE WHEN p.is_owner THEN app.subscription_payment() END AS subscription_payment,
-                 CASE WHEN p.is_owner THEN app.subscription_status() END AS subscription
+                 CASE WHEN p.is_owner THEN app.subscription_status() END AS subscription,
+                 app.plan_offers() AS offers,
+                 CASE WHEN p.is_owner THEN app.subscription_invoices() END AS invoices
             FROM app.plan_status() p`,
     params: () => [],
     guard: 'member',
@@ -259,9 +264,22 @@ export const CORE_ENTRIES = [
         trialEndsOn: r.trial_ends_on === null || r.trial_ends_on === undefined ? null : String(r.trial_ends_on),
         ...(r.subscription_payment && typeof r.subscription_payment === 'object' ? { subscriptionPayment: r.subscription_payment as { rib: string; holder: string; bank: string | null } } : {}),
         ...(r.subscription && typeof r.subscription === 'object' ? { subscription: r.subscription as z.output<typeof PlanSubscription> } : {}),
+        ...(r.offers && typeof r.offers === 'object' ? { offers: r.offers as z.output<typeof PlanOffers> } : {}),
+        ...(Array.isArray(r.invoices) ? { invoices: r.invoices as z.output<typeof PlanInvoiceItem>[] } : {}),
         isOwner: r.is_owner === true,
         ...(r.tier === 'atelier' || r.tier === 'pro' || r.tier === 'marches' ? { tier: r.tier as 'atelier' | 'pro' | 'marches' } : {}),
       };
+    },
+  }),
+  // 1455: the data of one RISMA invoice for the PDF (owner only; the database checks it again and answers null otherwise).
+  registerOp(planInvoicePrint, {
+    sql: `SELECT app.subscription_invoice($1) AS v`,
+    params: (i) => [i.paymentId],
+    guard: 'owner',
+    map: (rows) => {
+      const v = rows[0]?.v;
+      if (!v || typeof v !== 'object') throw new ApiError(404, 'not_found');
+      return v as never;
     },
   }),
   // plans: read-only pricing plan summary for Paramètres (tier, logins, monthly AI docs).

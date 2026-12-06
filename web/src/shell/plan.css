@@ -200,11 +200,11 @@
   box-shadow: var(--o-shadow-dropdown);
 }
 
-.o-offer[data-card='standard'] {
+.o-offer[data-card='pro'] {
   border-block-start-color: var(--o-color-plan-offer-2);
 }
 
-.o-offer[data-card='custom'] {
+.o-offer[data-card='marches'] {
   border-block-start-color: var(--o-color-plan-offer-3);
 }
 
@@ -231,4 +231,74 @@
 .o-offer__button {
   align-self: flex-start;
   text-decoration: none;
+}
+
+/* 1455: the price grid (TTC first) and the owner's invoices */
+.o-offer__current {
+  margin: 0;
+  color: var(--o-color-text);
+  font-size: var(--mo-text-sm);
+}
+
+.o-offer__price strong {
+  font-size: var(--mo-text-2xl);
+}
+
+.o-offer__ht,
+.o-offer__year {
+  margin: 0;
+  color: var(--o-color-text);
+}
+
+.o-offers__empty,
+.o-invoices__empty {
+  max-inline-size: var(--o-plan-offers-max);
+  margin-inline: auto;
+  color: var(--o-color-text);
+}
+
+.o-invoices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-3);
+  max-inline-size: var(--o-plan-offers-max);
+  margin: var(--mo-s-6) auto 0;
+}
+
+.o-invoices__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-xl);
+}
+
+.o-invoices__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-invoices__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  background: var(--o-color-surface);
+  box-shadow: var(--o-shadow-dropdown);
+}
+
+.o-invoices__number {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-invoices__row .o-btn {
+  margin-inline-start: auto;
+}
+
+.o-invoices__error {
+  margin: 0;
+  color: var(--o-color-danger, inherit);
 }

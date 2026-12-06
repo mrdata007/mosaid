@@ -68,24 +68,37 @@
   },
   "offers": {
     "title": "باقاتنا",
-    "price": "الثمن عند الطلب",
     "back": "رجوع",
-    "cards": {
-      "essential": {
-        "name": "الأساسية",
-        "included": "تطبيق واحد من اختيارك",
-        "more": "Mosaid عبر الإنترنت"
-      },
-      "standard": {
-        "name": "القياسية",
-        "included": "جميع التطبيقات",
-        "more": "Mosaid عبر الإنترنت"
-      },
-      "custom": {
-        "name": "حسب الطلب",
-        "included": "جميع التطبيقات",
-        "more": "مواكبة للانطلاقة"
-      }
-    }
+    "tier": {
+      "atelier": "أتولييه",
+      "pro": "برو",
+      "marches": "الصفقات"
+    },
+    "current": "صيغتك الحالية",
+    "perQuarterTtc": "بعد احتساب الضريبة في كل ثلاثة أشهر",
+    "htLine": "أي {{ht}} دون احتساب الضريبة + ضريبة القيمة المضافة {{vat}}",
+    "yearLine": "أو {{ttc}} بعد احتساب الضريبة في السنة ({{ht}} دون احتسابها): 12 شهراً بثمن 10 أشهر.",
+    "logins_zero": "لا مستعمل",
+    "logins_one": "مستعمل واحد",
+    "logins_two": "مستعملان",
+    "logins_few": "حتى {{count}} مستعملين",
+    "logins_many": "حتى {{count}} مستعملاً",
+    "logins_other": "حتى {{count}} مستعمل",
+    "aiDocs_zero": "لا وثيقة يقرأها Mosaid IA في الشهر",
+    "aiDocs_one": "وثيقة واحدة يقرأها Mosaid IA في الشهر",
+    "aiDocs_two": "وثيقتان يقرأهما Mosaid IA في الشهر",
+    "aiDocs_few": "{{count}} وثائق يقرأها Mosaid IA في الشهر",
+    "aiDocs_many": "{{count}} وثيقة يقرأها Mosaid IA في الشهر",
+    "aiDocs_other": "{{count}} وثيقة يقرأها Mosaid IA في الشهر",
+    "unavailable": "الأثمنة غير متوفرة حالياً. راسلونا وسنجيبكم."
+  },
+  "invoices": {
+    "title": "فواتير Mosaid الخاصة بكم",
+    "empty": "لا توجد فاتورة بعد. ستظهر هنا بمجرد تسجيل أدائكم.",
+    "period": "من {{from}} إلى {{to}}",
+    "total": "{{ttc}} بعد احتساب الضريبة",
+    "download": "تحميل ملف PDF",
+    "downloadFor": "تحميل الفاتورة {{number}} بصيغة PDF",
+    "error": "تعذّر تحميل الفاتورة. حاولوا مرة أخرى بعد قليل."
   }
 }

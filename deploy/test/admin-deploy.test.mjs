@@ -167,6 +167,13 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(file('systemd/mosaid-calc-market.timer'), /^OnCalendar=Sun \*-\*-\* 03:10:00$/m);
   assert.match(file('systemd/mosaid-calc-market.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh calc-market$/m);
   assert.match(file('mosaid.sh'), /calc-market\) .*src\/cli\/calc-market\.ts/);
+  // daily billing e-mails (1455): copied, enabled and started like the other timers; the command and the 09:00 timer exist
+  assert.match(s, /mosaid-billing-mails\.service mosaid-billing-mails\.timer/);
+  assert.match(s, /systemctl enable [^\n]*mosaid-billing-mails\.timer/);
+  assert.match(s, /systemctl start [^\n]*mosaid-billing-mails\.timer/);
+  assert.match(file('systemd/mosaid-billing-mails.timer'), /^OnCalendar=\*-\*-\* 09:00:00$/m);
+  assert.match(file('systemd/mosaid-billing-mails.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh billing-mails$/m);
+  assert.match(file('mosaid.sh'), /billing-mails\) .*src\/cli\/send-billing-mails\.ts/);
   assert.match(s, /3 steps by hand/);
   const m = file('mosaid.sh');
   assert.match(m, /SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'/, 'only when the role is missing');

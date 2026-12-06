@@ -1,0 +1,13 @@
+# Every day at 09:00 server time (Africa/Casablanca), after the 08:00 customer e-mails.
+# Persistent: a run missed while the server was off happens at boot; the log keeps it once-only, and a due e-mail is
+# still sent on the day after its target day (one catch-up day).
+[Unit]
+Description=Mosaid daily billing e-mails
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

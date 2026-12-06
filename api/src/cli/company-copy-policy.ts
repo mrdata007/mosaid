@@ -74,6 +74,8 @@ export const skippedTables = {
   'Subscription billing of RISMA to the live company': [
     'app.company_subscriptions',
     'app.subscription_payments',
+    // 1455: the log of the billing e-mails sent to the owner (one row per company and event): never copied
+    'app.billing_mail_log',
   ],
   'Raw import staging, queues and commercial leads': [
     'import_jobs',
