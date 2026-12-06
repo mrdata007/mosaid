@@ -19,6 +19,7 @@ import {
   payrollRunGet,
   payrollRunOpen,
   payrollRunPay,
+  payrollRunPost,
   payrollRunPaymentsList,
   payrollRunsList,
   payrollSettingsList,
@@ -56,7 +57,7 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
 const OWNER = [...RH, 'payroll.check', 'payroll.post', 'payroll.pay'];
-const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
+const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.run_post', 'payroll.rubrics_list', 'payroll.employee_profile',
   'payroll.settings_list', 'payroll.settings_set',
   // C7: a posted run lists its payslips
   'payroll.payslips_list']);
@@ -439,13 +440,114 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(calls('payroll.run_check')[1]!.input).toMatchObject({ runId: RUN });
   });
 
-  it('a checked run: "Valider la paie" is there but disabled and says it comes next; no other op is called', async () => {
-    const { payrollCalls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : run({ status: 'verifie', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] })) });
+  const checkedRun = () => run({ status: 'verifie', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+  const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', postedAt: '2026-11-30T10:00:00.000Z', number: 'PAIE-2026-0011', warnings: [], people: [amina()] });
+
+  it('a checked run: "Valider la paie" is enabled for payroll.post; the dialog says month, head count and the database net', async () => {
+    const { user, calls, payrollCalls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()) });
     const post = await screen.findByRole('button', { name: 'Valider la paie' }, T);
-    expect(post).toBeDisabled();
-    expect(screen.getByText(/la validation \(avec PIN\), les bulletins PDF et l'écriture comptable arrivent/)).toBeInTheDocument();
+    expect(post).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Annuler ce brouillon' })).toBeNull();
+    await user.click(post);
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    expect(within(dlg).getByText(/2 personnes seront payées/)).toBeInTheDocument();
+    expect(within(dlg).getByText(/9\s?284,30/)).toBeInTheDocument();
+    await user.click(within(dlg).getByRole('button', { name: 'Pas maintenant' }));
+    expect(calls('payroll.run_post')).toHaveLength(0);
     for (const name of payrollCalls()) expect(PAYROLL_OPS.has(name), name).toBe(true);
+  });
+
+  it('a checked run: no payroll.post means no "Valider la paie" button, only the reason', async () => {
+    renderAt(at('controle'), { permissions: RH, get: (id) => (id === PREV ? prevRun() : checkedRun()) });
+    expect(await screen.findByText(/La validation est faite par une personne qui a le droit/, {}, T)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valider la paie' })).toBeNull();
+  });
+
+  it('a draft run has no "Valider la paie" button', async () => {
+    renderAt(at('controle'));
+    await screen.findByText('Vérification', {}, T);
+    expect(screen.queryByRole('button', { name: 'Valider la paie' })).toBeNull();
+  });
+
+  it('posts once with a double tap (one event id), then shows the posted state, the payslips and the next step', async () => {
+    let done = false;
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : done ? postedRun() : checkedRun()),
+      first: [fixture(payrollRunPost, () => ((done = true), { id: RUN })), fixture(payrollPayslipsList, SLIPS)],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    await user.dblClick(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+    expect(await screen.findByText('Paie validée.', {}, T)).toBeInTheDocument();
+    expect(calls('payroll.run_post')).toHaveLength(1);
+    expect(calls('payroll.run_post')[0]!.input).toMatchObject({ runId: RUN, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(screen.getByText(/Étape suivante : payez les salaires/)).toBeInTheDocument();
+    expect(await screen.findAllByRole('button', { name: 'Bulletin de paie (PDF)' }, T)).toHaveLength(2);
+    expect(screen.queryByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Valider la paie' })).toBeNull();
+  });
+
+  it('the PIN is asked by the shared dialog and the same post is sent again; cancelling it says the PIN is needed', async () => {
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : checkedRun()),
+      first: [failure(payrollRunPost, 401, 'pin_required'), failure(payrollRunPost, 401, 'pin_required')],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+    const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+    await user.click(within(pin).getByRole('button', { name: 'Annuler' }));
+    expect(await within(dlg).findByText('Votre code PIN est demandé.')).toBeInTheDocument();
+    expect(calls('payroll.run_post')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeInTheDocument();
+  });
+
+  it('PIN accepted: the same post is sent again with the same event id; a close and reopen after a lost answer keeps the id', async () => {
+    let done = false;
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : done ? postedRun() : checkedRun()),
+      first: [failure(payrollRunPost, 401, 'pin_required'), fixture(payrollRunPost, () => ((done = true), { id: RUN })), fixture(payrollPayslipsList, SLIPS)],
+      routes: { 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+    const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+    await user.type(within(pin).getByLabelText(/^Code PIN/), '483920');
+    await user.click(within(pin).getByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('Paie validée.', {}, T)).toBeInTheDocument();
+    const posts = calls('payroll.run_post');
+    expect(posts.length).toBe(2);
+    expect((posts[1]!.input as { clientEventId: string }).clientEventId).toBe((posts[0]!.input as { clientEventId: string }).clientEventId);
+  });
+
+  it('closing and reopening the dialog after a refusal sends the same event id', async () => {
+    const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, 500, 'internal'), failure(payrollRunPost, 500, 'internal')] });
+    const title = 'Valider la paie de novembre 2026 ?';
+    for (let i = 0; i < 2; i++) {
+      await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+      const dlg = await screen.findByRole('dialog', { name: title });
+      await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+      await within(dlg).findByRole('alert', {}, T);
+      await user.click(within(dlg).getByRole('button', { name: 'Pas maintenant' }));
+    }
+    const ids = calls('payroll.run_post').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it.each([
+    ['stale', 409, /Des données ont changé depuis le calcul/],
+    ['invalid_transition', 409, /Cette paie n'est pas vérifiée/],
+    ['rate_unverified', 409, /Taux non validés par le comptable/],
+    ['rule_missing', 409, /Un compte comptable de la paie manque/],
+    ['forbidden_role', 403, /Vous n'avez pas le droit de faire cela dans la paie/],
+  ] as const)('posting refused (%s) is said in words, in the dialog', async (code, status, text) => {
+    const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, status, code)] });
+    await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
+    expect(await within(dlg).findByRole('alert', {}, T)).toHaveTextContent(text);
   });
 
   it("a person's card: stored lines with the company's rubric names, net to pay, employer share, changes and the RIB flag", async () => {
@@ -957,7 +1059,7 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
 
   it('no payslip list before posting; a failing list is said, with a retry', async () => {
     renderAt(at('controle'), { get: () => run({ status: 'verifie', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }) });
-    expect(await screen.findByRole('button', { name: 'Valider la paie' }, T)).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Valider la paie' }, T)).toBeEnabled();
     expect(screen.queryByRole('region', { name: 'Bulletins de paie' })).toBeNull();
     cleanup();
     renderAt(at('controle'), { get: () => posted(), first: [failure(payrollPayslipsList, 500, 'internal')] });
