@@ -47,6 +47,7 @@ export function FactoryCost({ e, line }: { e: CalcEstimate; line: CalcLine }) {
         ? <button type="button" className="o-btn" disabled={w.busy} onClick={() => void w.run(() => client.callOp(productsApplyCalcCost,
           { id: e.id, revision: e.revision, lineId: line.id, productId: product }))}>{t('bridge.useFactory', { amount: money(cost.data.per100Centimes), runs: cost.data.runs })}</button>
         : <p>{t('bridge.noHistory')}</p>)}
+      {cost.data && cost.data.per100Centimes !== null && cost.data.per100Centimes > 0 && <p className="o-calc-help">{t('bridge.factoryOverhead')}</p>}
       <Refusal code={w.refusal} />
     </>}
   </div>;
@@ -164,6 +165,7 @@ export function Purchases({ id }: { id: string }) {
   });
   return <section>
     <p>{t('bridge.purchaseHelp')}</p>
+    {plan.data.lines.some(row => row.kind === 'subcontract' && !skipped(row)) && <p className="o-calc-help">{t('bridge.subcontractBill')}</p>}
     {!plan.data.projectId && <ProjectPicker id={selectedProject} onChange={setProject} draft={false} />}
     {plan.data.lines.map(row => <PurchaseRow key={row.lineId} row={row} choice={choices[row.lineId]}
       change={v => setChoices(prev => ({ ...prev, [row.lineId]: { ...prev[row.lineId], lineId: row.lineId, ...v } }))} />)}

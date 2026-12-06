@@ -32,12 +32,17 @@ export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | 
 
   if (!rec) {
     return (
-      <div className="o-alert o-alert--info o-calc-link">
+      <div className="o-calc-link o-calc-link--start">
+        {/* a real button with the Calculateur's picture (shots review 2026-12-05: it looked like a note) */}
         <button
           type="button"
-          className="o-btn"
+          className="o-btn o-btn--secondary o-calc-link__start"
           onClick={() => navigate(CALC_PATH, { state: { calcNew: { customerId: draft.customer?.value ?? null, customerName: draft.customer?.label ?? null, title: null, origin: 'ventes' } } })}
         >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 21V5l16 16zM7 17v-3.5l3.5 3.5zM3 9h2M3 13h2" />
+            <path d="M14 3l5 5-7 7-5 .5.5-5z" />
+          </svg>
           {t('devisForm.calc.start')}
         </button>
       </div>

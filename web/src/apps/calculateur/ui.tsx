@@ -113,3 +113,14 @@ export function StatusChip({ status }: { status: string }) {
     </span>
   );
 }
+
+/** A small part of the calculation (a picker, a hint list) could not be read: one plain sentence in place, not a big error
+ * block that would say the whole calculation failed. */
+export function PartError() {
+  const { t } = useTranslation('calc');
+  return (
+    <p className="o-calc-note" data-tone="danger" role="alert">
+      {t('errors.loadPart')}
+    </p>
+  );
+}
