@@ -23,6 +23,7 @@ import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
 import { lineToPatch, makeCalcClient, type CalcClient } from './calc-helpers.js';
 import { pdfPages, pdfTextLayer } from './pdf-text.js';
+import { expectNoMoney } from './helpers/no-money.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -501,9 +502,12 @@ describe('calc.annex_map and the routes: rights and walls', () => {
     for (const r of m.rows) expect(Object.keys(r).sort()).toEqual(['groupId', 'groupTitle', 'position', 'priceNo', 'quoteLineId', 'sectionId', 'sectionTitle', 'unit']);
     const json = JSON.stringify(m);
     expect(json).not.toContain('FRAIS-INTERNES-SECRETS');
-    for (const s of secretCosts(b, await quoteOf(b.quoteId))) expect(json).not.toContain(s.replace(/\s/g, ''));
-    // the line map's own cost column is not in the answer (centimes of any line cost)
-    for (const l of b.e.lines) expect(json).not.toContain(String(l.costCentimes));
+    // walked, not searched as a substring: a random UUID can hold any digits. No cost key, and no value equals a secret cost.
+    expectNoMoney(m, {
+      keys: /cost|margin/i,
+      amounts: [...secretCosts(b, await quoteOf(b.quoteId)).map((s) => s.replace(/\s/g, '')), ...b.e.lines.flatMap((l) => (l.costCentimes === null ? [] : [l.costCentimes]))],
+      label: 'calc.annex_map',
+    });
 
     // no quote yet
     const bare = await c.create(owner(), { templateKey: 'libre', title: 'Sans devis', customerId: customer });
