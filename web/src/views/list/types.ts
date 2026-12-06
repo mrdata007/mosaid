@@ -62,6 +62,8 @@ export interface ColumnDef<Row> {
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
   phoneDetail?: ComponentType<{ row: Row }>;
+  /** Phone cards: keep this column's label even if its value explains itself (default: no label for dates, amounts, chips, activity, title). */
+  phoneLabel?: boolean;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
   /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */
