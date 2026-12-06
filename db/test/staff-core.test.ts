@@ -166,6 +166,11 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.extend_grace_once(text,uuid,uuid,integer,text)',
         'staff.subscription_get(text,uuid)',
         'staff.payment_invoice(text,uuid,uuid)',
+        // 1480: self-service sign-ups (list, block, approve, reject)
+        'staff.self_signup_list(text,text,integer)',
+        'staff.self_signup_block_once(text,uuid,uuid,text)',
+        'staff.approve_signup_once(text,uuid,uuid,text,text,text,integer)',
+        'staff.reject_signup_once(text,uuid,uuid,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -285,7 +290,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
     // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
-    expect(fns.length).toBe(40); // 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2
+    expect(fns.length).toBe(44); // 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
     await createStaff('t3admin', 'admin');
   });
 

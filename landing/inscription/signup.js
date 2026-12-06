@@ -1,0 +1,271 @@
+// Self-service sign-up page script (FR + AR, Western digits).
+// 1) If URL has #v=<token>, shows the explicit "Confirmer mon e-mail" button; clicking it sends a
+//    simple CORS POST (application/x-www-form-urlencoded) to /v1/public/signup/verify.
+// 2) Otherwise checks GET /v1/public/signup/status: 200 { enabled: true } reveals the form;
+//    404 (SELF_SIGNUP_ENABLED=false) keeps the demo-form fallback visible.
+(() => {
+  'use strict';
+  const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
+  const main = document.getElementById('main');
+  const apiBase = (main?.dataset.api || 'https://api.mosaid.ma').replace(/\/+$/, '');
+
+  const offBox = document.getElementById('signup-off');
+  const verifyBox = document.getElementById('signup-verify');
+  const verifyMsg = document.getElementById('verify-msg');
+  const verifyConfirmBtn = document.getElementById('verify-confirm-btn');
+  const verifyAppBtn = document.getElementById('verify-app-btn');
+  const form = document.getElementById('signup-form');
+  const msgEl = document.getElementById('signup-msg');
+  const submitBtn = document.getElementById('signup-submit');
+
+  const T = {
+    fr: {
+      required: 'Champ obligatoire.',
+      entreprise: '2 caractères minimum.',
+      ice: 'L’ICE compte exactement 15 chiffres valides.',
+      email: 'Adresse e-mail invalide.',
+      telephone: 'Numéro marocain invalide (ex. +212 6 12 34 56 78).',
+      cgu: 'Vous devez accepter les conditions d’utilisation.',
+      fix: 'Merci de corriger les champs indiqués.',
+      sending: 'Envoi en cours…',
+      pending: 'Si ces coordonnées sont éligibles, vous allez recevoir un e-mail de confirmation valable 24 heures (vérifiez aussi vos courriers indésirables). Vous avez déjà un compte ? Connectez-vous sur app.mosaid.ma.',
+      rate: 'Trop de tentatives depuis votre connexion. Réessayez dans une heure.',
+      daily: 'Les inscriptions du jour sont complètes. Réessayez demain ou demandez une démo.',
+      down: 'Impossible de joindre le serveur pour le moment. Réessayez dans un instant.',
+      retry: 'La confirmation n’a pas abouti. Votre lien reste valable : cliquez de nouveau sur « Confirmer mon e-mail ».',
+      readyToVerify: 'Cliquez sur « Confirmer mon e-mail » pour finaliser votre inscription.',
+      verifying: 'Confirmation en cours…',
+      verified: 'Votre adresse e-mail est confirmée. Si votre dossier est validé, vous allez recevoir votre lien d’activation par e-mail pour choisir votre mot de passe et votre code PIN.',
+      expired: 'Ce lien de confirmation a expiré (valable 24 heures). Vous pouvez recommencer ou contacter notre équipe.',
+      invalid: 'Ce lien de confirmation est invalide ou a déjà été utilisé.',
+    },
+    ar: {
+      required: 'هذا الحقل إلزامي.',
+      entreprise: 'حرفان على الأقل.',
+      ice: 'يتكوّن ICE من 15 رقماً صحيحاً بالضبط.',
+      email: 'البريد الإلكتروني غير صحيح.',
+      telephone: 'رقم مغربي غير صحيح (مثال: +212 6 12 34 56 78).',
+      cgu: 'يجب الموافقة على شروط الاستخدام.',
+      fix: 'يرجى تصحيح الحقول المشار إليها.',
+      sending: 'جارٍ الإرسال…',
+      pending: 'إذا كانت المعطيات مؤهلة، ستتوصّل ببريد إلكتروني للتأكيد صالح لمدة 24 ساعة (تفقد أيضاً مجلد الرسائل غير المرغوب فيها). لديك حساب بالفعل؟ سجّل الدخول عبر app.mosaid.ma.',
+      rate: 'عدد كبير من المحاولات. حاول مجدداً بعد ساعة.',
+      daily: 'بلغت التسجيلات اليومية حدها الأقصى. حاول غداً أو اطلب عرضاً تجريبياً.',
+      down: 'تعذّر الاتصال بالخادم حالياً. حاول بعد لحظات.',
+      retry: 'لم يكتمل التأكيد. رابطك ما زال صالحاً: اضغط من جديد على « تأكيد بريدي الإلكتروني ».',
+      readyToVerify: 'اضغط على « تأكيد بريدي الإلكتروني » لإتمام تسجيلك.',
+      verifying: 'جارٍ التأكيد…',
+      verified: 'تم تأكيد بريدك الإلكتروني. عند اعتماد ملفك، ستتوصّل برابط التفعيل عبر البريد الإلكتروني لاختيار كلمة المرور ورمز PIN.',
+      expired: 'انتهت صلاحية رابط التأكيد (24 ساعة). يمكنك المحاولة من جديد أو التواصل مع فريقنا.',
+      invalid: 'رابط التأكيد غير صالح أو سبق استعماله.',
+    },
+  }[lang];
+
+  const digits = (s) => String(s || '').replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+  const cleanIce = (s) => digits(s).replace(/\s+/g, '');
+  const cleanPhone = (raw) => {
+    const s = digits(raw).trim().replace(/[\s.()-]/g, '');
+    if (/^0[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(1)}`;
+    if (/^00212[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(5)}`;
+    return s;
+  };
+
+  function showVerifyState(kind, text) {
+    if (offBox) offBox.hidden = true;
+    if (form) form.hidden = true;
+    if (verifyBox) verifyBox.hidden = false;
+    if (verifyMsg) {
+      verifyMsg.textContent = text;
+      verifyMsg.className = 'signup-status ' + (kind === 'ok' ? 'signup-status--ok' : (kind === 'err' || kind === 'retry') ? 'signup-status--err' : '');
+    }
+    if (verifyConfirmBtn) verifyConfirmBtn.hidden = kind !== 'ready' && kind !== 'retry';
+    if (verifyAppBtn) verifyAppBtn.hidden = kind !== 'ok';
+  }
+
+  // The token stays in memory and in sessionStorage (this tab only) until a verify succeeds or the server
+  // refuses it for good, so a network error / 429 / reload does not lose it.
+  const TOKEN_KEY = 'mosaid_signup_v';
+  const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
+  const keepToken = (tok) => {
+    try {
+      window.sessionStorage.setItem(TOKEN_KEY, tok);
+    } catch {
+      // ignore: memory copy still works
+    }
+  };
+  const dropToken = () => {
+    try {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  };
+  const storedToken = () => {
+    try {
+      const v = window.sessionStorage.getItem(TOKEN_KEY);
+      return v && TOKEN_RE.test(v) ? v : null;
+    } catch {
+      return null;
+    }
+  };
+
+  async function runVerify(token) {
+    if (verifyConfirmBtn) verifyConfirmBtn.disabled = true;
+    showVerifyState('loading', T.verifying);
+    try {
+      // Simple CORS POST (application/x-www-form-urlencoded): no preflight required.
+      const res = await fetch(`${apiBase}/v1/public/signup/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({ token }).toString(),
+      });
+      if (res.ok) {
+        dropToken();
+        showVerifyState('ok', T.verified);
+      } else if (res.status === 410) {
+        dropToken();
+        showVerifyState('err', T.expired);
+      } else if (res.status === 429) {
+        // Temporary: keep the token and let the user click again.
+        const j = await res.json().catch(() => ({}));
+        showVerifyState('retry', (j.code === 'daily_limit' ? T.daily : T.rate) + ' ' + T.retry);
+      } else if (res.status >= 500) {
+        showVerifyState('retry', T.down + ' ' + T.retry);
+      } else {
+        dropToken();
+        showVerifyState('err', T.invalid);
+      }
+    } catch {
+      showVerifyState('retry', T.down + ' ' + T.retry);
+    } finally {
+      if (verifyConfirmBtn) verifyConfirmBtn.disabled = false;
+    }
+  }
+
+  // Confirmation link (#v=<token>): wait for explicit user click so mail scanners never trigger creation.
+  const hashMatch = /^#v=([A-Za-z0-9_-]{32,128})$/.exec(window.location.hash || '');
+  const token = hashMatch ? hashMatch[1] : storedToken();
+  if (token) {
+    if (hashMatch) keepToken(token);
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      // ignore
+    }
+    showVerifyState('ready', T.readyToVerify);
+    // Not once: the button is enabled again after a failure, so the user can retry without reopening the mail.
+    verifyConfirmBtn?.addEventListener('click', () => {
+      if (verifyConfirmBtn.disabled) return;
+      void runVerify(token);
+    });
+    return;
+  }
+
+  // Check OFF switch: GET /v1/public/signup/status
+  async function checkEnabled() {
+    try {
+      const res = await fetch(`${apiBase}/v1/public/signup/status`, {
+        method: 'GET',
+        headers: { accept: 'application/json' },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.enabled === true) {
+          if (offBox) offBox.hidden = true;
+          if (form) form.hidden = false;
+        }
+      }
+    } catch {
+      // keep fallback visible
+    }
+  }
+  void checkEnabled();
+
+  function setErr(field, text) {
+    const el = document.getElementById(`err-${field}`);
+    if (el) el.textContent = text || '';
+  }
+
+  function clearErrors() {
+    for (const f of ['entreprise', 'ice', 'metier', 'ville', 'langue', 'nom_complet', 'email', 'telephone', 'cgu']) {
+      setErr(f, '');
+    }
+    if (msgEl) msgEl.textContent = '';
+  }
+
+  form?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    clearErrors();
+
+    const fd = new FormData(form);
+    const entreprise = String(fd.get('entreprise') || '').trim();
+    const ice = cleanIce(fd.get('ice'));
+    const metier = String(fd.get('metier') || '').trim();
+    const ville = String(fd.get('ville') || '').trim();
+    const langue = String(fd.get('langue') || lang).trim();
+    const nom_complet = String(fd.get('nom_complet') || '').trim();
+    const email = String(fd.get('email') || '').trim().toLowerCase();
+    const telephone = cleanPhone(fd.get('telephone'));
+    const cgu = form.querySelector('#s-cgu')?.checked === true;
+    const site_web = String(fd.get('site_web') || '');
+
+    let ok = true;
+    if (entreprise.length < 2) { setErr('entreprise', T.entreprise); ok = false; }
+    if (!/^[0-9]{15}$/.test(ice) || /^([0-9])\1{14}$/.test(ice)) { setErr('ice', T.ice); ok = false; }
+    if (!metier) { setErr('metier', T.required); ok = false; }
+    if (!ville) { setErr('ville', T.required); ok = false; }
+    if (!nom_complet) { setErr('nom_complet', T.required); ok = false; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr('email', T.email); ok = false; }
+    if (!/^\+212[5-7][0-9]{8}$/.test(telephone)) { setErr('telephone', T.telephone); ok = false; }
+    if (!cgu) { setErr('cgu', T.cgu); ok = false; }
+
+    if (!ok) {
+      if (msgEl) msgEl.textContent = T.fix;
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (msgEl) msgEl.textContent = T.sending;
+
+    try {
+      const body = new URLSearchParams({
+        entreprise,
+        ice,
+        metier,
+        ville,
+        nom_complet,
+        email,
+        telephone,
+        langue,
+        cgu: 'oui',
+        site_web,
+        js: '1',
+      });
+      const res = await fetch(`${apiBase}/v1/public/signup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: body.toString(),
+      });
+      if (res.ok) {
+        form.reset();
+        if (msgEl) msgEl.textContent = T.pending;
+      } else if (res.status === 429) {
+        const j = await res.json().catch(() => ({}));
+        if (msgEl) msgEl.textContent = j.code === 'daily_limit' ? T.daily : T.rate;
+      } else if (res.status === 404) {
+        if (form) form.hidden = true;
+        if (offBox) offBox.hidden = false;
+      } else {
+        const j = await res.json().catch(() => ({}));
+        if (Array.isArray(j.fields)) {
+          for (const f of j.fields) setErr(f, T[f] || T.required);
+        }
+        if (msgEl) msgEl.textContent = T.fix;
+      }
+    } catch {
+      if (msgEl) msgEl.textContent = T.down;
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+})();

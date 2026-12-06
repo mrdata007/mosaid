@@ -165,6 +165,7 @@ describe('0038 auth: who can touch what', () => {
       'oauth_codes',
       'oauth_requests',
       'recoveries',
+      'self_signups', // 1480: self-service sign-ups (personal data; SECURITY DEFINER functions only)
       'sessions',
       // First-login onboarding (0530 and 0533).
       'welcome_reservations',

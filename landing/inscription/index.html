@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Créer votre compte — 30 jours d’essai gratuit — Mosaid</title>
+<meta name="description" content="Créez votre compte Mosaid pour votre PME au Maroc et démarrez 30 jours d’essai gratuit sans carte bancaire.">
+<meta name="theme-color" content="#F1EEFF">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://mosaid.ma/inscription/">
+<link rel="alternate" hreflang="fr" href="https://mosaid.ma/inscription/">
+<link rel="alternate" hreflang="ar" href="https://mosaid.ma/inscription/ar.html">
+<link rel="alternate" hreflang="x-default" href="https://mosaid.ma/inscription/">
+<link rel="icon" href="../img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/favicon_180.png">
+<link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?v=792a618d">
+<style>
+  [hidden] { display: none !important; }
+  .signup-cgu { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+  .signup-cgu input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: 0 0 auto; margin-block-start: 2px; accent-color: #3B2BF5; }
+  .signup-box { background: #fff; border: 1px solid #DADBE6; border-radius: 16px; padding: 24px; margin-block-start: 16px; }
+  .signup-box h1 { margin-block-end: 10px; }
+  .signup-box p { margin-block-end: 16px; }
+  .signup-status { padding: 14px 16px; border-radius: 12px; margin-block: 14px; font-size: 15px; line-height: 1.5; }
+  .signup-status--ok { background: #DFF3E9; color: #075E39; }
+  .signup-status--err { background: #FDE6EA; color: #9E1029; }
+</style>
+<script src="../consent.js?v=ba2198d5" defer></script>
+<script src="signup.js" defer></script>
+</head>
+<body class="u-paper">
+<a class="skip" href="#main">Aller au contenu</a>
+<main id="main" class="wrap u-narrow660" data-api="https://api.mosaid.ma">
+  <div class="demo-top">
+    <a href="../"><img src="../img/mosaid_horizontal_color.svg" alt="Mosaid, retour à l’accueil" width="152" height="44"></a>
+    <a class="demo-lang" href="ar.html" lang="ar" hreflang="ar" dir="rtl">النسخة العربية</a>
+  </div>
+
+  <!-- Shown by default when SELF_SIGNUP_ENABLED=false -->
+  <section id="signup-off" class="signup-box" aria-labelledby="off-title">
+    <h1 id="off-title" class="h2 u-fs32">Essai gratuit de 30 jours</h1>
+    <p>L’ouverture de compte en ligne arrive bientôt. En attendant, notre équipe vous ouvre votre essai gratuit de 30 jours sans carte bancaire.</p>
+    <div class="actions actions--wrap">
+      <a class="btn btn--primary btn--lg" href="../demo.html">Demander une démo</a>
+      <a class="btn btn--ghost" href="../">Retour à l’accueil</a>
+    </div>
+  </section>
+
+  <!-- Verification state (#v=token): requires explicit button click (no auto-POST on load) -->
+  <section id="signup-verify" class="signup-box" hidden aria-labelledby="verify-title">
+    <h1 id="verify-title" class="h2 u-fs32">Confirmer votre adresse e-mail</h1>
+    <div id="verify-msg" class="signup-status" role="status" aria-live="polite">Cliquez sur le bouton ci-dessous pour confirmer votre adresse e-mail et activer votre demande d’essai gratuit de 30 jours.</div>
+    <div class="actions actions--wrap">
+      <button type="button" class="btn btn--primary btn--lg" id="verify-confirm-btn">Confirmer mon e-mail</button>
+      <a class="btn btn--primary btn--lg" href="https://app.mosaid.ma" id="verify-app-btn" hidden>Ouvrir Mosaid</a>
+      <a class="btn btn--ghost" href="../demo.html">Contacter l’équipe</a>
+    </div>
+  </section>
+
+  <!-- Self-signup form (revealed when SELF_SIGNUP_ENABLED=true) -->
+  <form class="form demo-page" id="signup-form" action="https://api.mosaid.ma/v1/public/signup" method="post" accept-charset="utf-8" hidden novalidate>
+    <h1 id="signup-title" class="h2 u-fs32">Créer votre compte Mosaid</h1>
+    <p>Démarrez 30 jours d’essai complet, gratuitement et sans carte bancaire. Un lien de confirmation vous est envoyé par e-mail.</p>
+    <div class="form__fields">
+      <label class="fld" for="s-entreprise">
+        <span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span>
+        <input id="s-entreprise" name="entreprise" autocomplete="organization" required minlength="2" maxlength="120" placeholder="Ex. Atlas Travaux SARL">
+        <span class="err" id="err-entreprise"></span>
+      </label>
+
+      <div class="two">
+        <label class="fld" for="s-ice">
+          <span class="fld__l">ICE <span class="star" aria-hidden="true">*</span> <small>15 chiffres</small></span>
+          <input id="s-ice" name="ice" inputmode="numeric" autocomplete="off" required maxlength="30" dir="ltr" placeholder="000000000000000">
+          <span class="err" id="err-ice"></span>
+        </label>
+        <label class="fld" for="s-metier">
+          <span class="fld__l">Métier principal <span class="star" aria-hidden="true">*</span></span>
+          <select id="s-metier" name="metier" required>
+            <option value="" selected disabled>Choisir…</option>
+            <option value="negoce">Négoce</option>
+            <option value="btp">BTP</option>
+            <option value="atelier">Atelier / fabrication</option>
+            <option value="services">Services</option>
+            <option value="autre">Autre</option>
+          </select>
+          <span class="err" id="err-metier"></span>
+        </label>
+      </div>
+
+      <div class="two">
+        <label class="fld" for="s-ville">
+          <span class="fld__l">Ville <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-ville" name="ville" autocomplete="address-level2" required maxlength="80" placeholder="Casablanca">
+          <span class="err" id="err-ville"></span>
+        </label>
+        <label class="fld" for="s-langue">
+          <span class="fld__l">Langue de l’application <span class="star" aria-hidden="true">*</span></span>
+          <select id="s-langue" name="langue" required>
+            <option value="fr" selected>Français</option>
+            <option value="ar">العربية</option>
+          </select>
+          <span class="err" id="err-langue"></span>
+        </label>
+      </div>
+
+      <label class="fld" for="s-nom">
+        <span class="fld__l">Nom complet du gérant <span class="star" aria-hidden="true">*</span></span>
+        <input id="s-nom" name="nom_complet" autocomplete="name" required maxlength="80" placeholder="Ex. Karim Benali">
+        <span class="err" id="err-nom_complet"></span>
+      </label>
+
+      <div class="two">
+        <label class="fld" for="s-email">
+          <span class="fld__l">E-mail professionnel <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-email" name="email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma">
+          <span class="err" id="err-email"></span>
+        </label>
+        <label class="fld" for="s-tel">
+          <span class="fld__l">Téléphone (+212) <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-tel" name="telephone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="40" dir="ltr" placeholder="+212 6 12 34 56 78">
+          <span class="err" id="err-telephone"></span>
+        </label>
+      </div>
+
+      <div class="fld">
+        <label class="signup-cgu" for="s-cgu">
+          <input id="s-cgu" type="checkbox" name="cgu" value="oui" required>
+          <span>J’accepte les <a href="../legal.html" target="_blank" rel="noopener">conditions générales d’utilisation et la politique de confidentialité</a>.</span>
+        </label>
+        <span class="err" id="err-cgu"></span>
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label>
+      </div>
+
+      <p class="form__msg" id="signup-msg" role="status" aria-live="polite"></p>
+      <p class="note">Vous avez déjà un compte ? <a href="https://app.mosaid.ma">Connectez-vous</a>.</p>
+      <div class="actions actions--wrap">
+        <button class="btn btn--primary btn--lg" type="submit" id="signup-submit">Créer mon compte d’essai</button>
+        <a class="btn btn--ghost" href="../demo.html">Plutôt demander une démo</a>
+      </div>
+      <p class="note">Vos nom, e-mail et téléphone sont des données personnelles traitées conformément à la loi 09-08 pour créer votre essai Mosaid. Les inscriptions non confirmées sont supprimées automatiquement après 7 jours. Contact : contact@mosaid.ma.</p>
+    </div>
+  </form>
+
+  <section class="demo-trial" aria-labelledby="trial-h">
+    <h2 id="trial-h">Comment se déroule l’essai gratuit</h2>
+    <ul>
+      <li><strong>30 jours d’accès complet</strong>, gratuitement et sans carte bancaire.</li>
+      <li><strong>30 jours en lecture seule</strong> ensuite si vous ne vous abonnez pas : vous consultez vos données sans nouvelle saisie.</li>
+      <li><strong>Compte verrouillé après</strong> : vos données restent conservées.</li>
+    </ul>
+    <p><a class="link-arrow" href="../tarifs.html">Consulter les tarifs</a> · <a class="link-arrow" href="../">Retour à l’accueil</a></p>
+  </section>
+</main>
+</body>
+</html>
