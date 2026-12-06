@@ -1,0 +1,66 @@
+// Send a quote or a confirmed invoice by e-mail from Ventes (migration 1451, flow gap #2).
+// Routes, not ops: they make the PDF and call the mailer on the server (api/src/sales-send/routes.ts).
+//   POST /v1/sales/send-document/prepare  what the preview shows (nothing is sent)
+//   POST /v1/sales/send-document          sends: marks a draft quote as sent first, attaches the same PDF as
+//                                         "Télécharger", logs the send in the record's history
+import { z } from 'zod';
+import { Id, Timestamp } from './common.js';
+import { MailLanguage } from './mail.js';
+
+export const SalesSendKind = z.enum(['quote', 'invoice']);
+
+export const SalesSendPrepareInput = z.strictObject({ kind: SalesSendKind, id: Id });
+
+/** What the preview shows. `customerEmail` / `companyEmail` null = the send is refused (the dialog says why). */
+export const SalesSendPrepared = z.strictObject({
+  kind: SalesSendKind,
+  id: Id,
+  /** The record's state: a draft quote is marked sent when the e-mail goes. */
+  status: z.string(),
+  /** The printed number; null on a draft quote (the number comes with "sent"). */
+  displayNumber: z.string().nullable(),
+  /** « <name> via Mosaid » is the From name. */
+  companyName: z.string(),
+  /** Reply-To: the company's own e-mail (Paramètres). */
+  companyEmail: z.string().nullable(),
+  customerName: z.string(),
+  customerEmail: z.string().nullable(),
+  language: MailLanguage,
+  lastSentAt: Timestamp.nullable(),
+});
+
+export const SalesSendInput = z.strictObject({
+  kind: SalesSendKind,
+  id: Id,
+  /** The customer's address, editable. */
+  to: z.string().trim().min(3).max(254),
+  language: MailLanguage,
+  /** The short message, plain text, edited by the person. */
+  message: z.string().trim().min(1).max(2000),
+});
+
+export const SalesSendOutput = z.strictObject({
+  outboxId: Id,
+  /** A draft quote was marked as sent by this send. */
+  markedSent: z.boolean(),
+});
+
+// The words of the e-mail that both sides need (the server sends them, the preview shows them): one source.
+const WORDS = {
+  fr: { quote: 'Devis', invoice: 'Facture' },
+  ar: { quote: 'عرض سعر', invoice: 'فاتورة' },
+} as const;
+
+// \s covers CR, LF and the Unicode line / paragraph separators: no line break survives into a subject or a file name
+const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+/** The subject: "Devis DV-2026-0001 — Société" (no number on a draft quote: the number comes with "sent"). */
+export function salesMailSubject(kind: 'quote' | 'invoice', lang: 'fr' | 'ar', number: string | null, companyName: string): string {
+  return oneLine(`${WORDS[lang][kind]}${number ? ` ${number}` : ''} — ${companyName}`).slice(0, 200);
+}
+
+/** The attachment's name from the printed number: "DV-2026-0001.pdf" (letters, digits, dot, dash, underscore only). */
+export function salesPdfName(kind: 'quote' | 'invoice', number: string | null): string {
+  const base = oneLine(number ?? WORDS.fr[kind]).replace(/[^A-Za-z0-9._-]/g, '_') || WORDS.fr[kind];
+  return `${base}.pdf`;
+}

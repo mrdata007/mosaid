@@ -105,6 +105,11 @@ export const API_ONLY_CODES = [
   // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
   'mail_unavailable',
   'mail_send_failed',
+  // 1451: send a quote / invoice by e-mail from Ventes (409: the company or the customer has no e-mail;
+  // a send of the same document is running or has just left)
+  'company_email_missing',
+  'customer_email_missing',
+  'send_in_progress',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
