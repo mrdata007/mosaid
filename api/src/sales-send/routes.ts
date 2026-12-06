@@ -15,7 +15,7 @@ import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import type { MailAttachment, Mailer } from '../mail/types.js';
 import { renderPdf } from '../pdf/render.js';
-import { salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
+import { quoteLanguage, salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 
 export interface SalesSendRouteDeps {
@@ -109,7 +109,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
         if (!header) throw new ApiError(404, 'not_found');
       }
       const legal = (await runOp(exec, ops.legal, token, { customerId: header.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
-      const { doc } = salesPdfDoc(kind, header, legal, deps.now());
+      const { doc } = salesPdfDoc(kind, header, legal, deps.now(), quoteLanguage(legal.buyerLanguage, language));
       const bytes = await renderPdf(doc);
       if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');
       attachment = { name: salesPdfName(kind, header.displayNumber ?? null), content: bytes.toString('base64') };

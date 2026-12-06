@@ -59,6 +59,8 @@ export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enu
 /** 'bank_deposit' (W4-7b): the remittance / deposit-slip PDF ("Bordereau de remise", REM-YYYY-NNNN; payments.view). */
 export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender', 'delivery_return', 'bank_deposit'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
+/** The body of the PDF request: the language of the session asking (#444). Quotes only use it; absent = French. */
+export const PdfDocumentBody = z.strictObject({ lang: z.enum(['fr', 'ar']).optional() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';
 /** A cancelled quote or delivery note: same place and weight as the draft mark, number kept if it has one. */

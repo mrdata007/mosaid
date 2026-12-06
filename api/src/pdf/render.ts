@@ -8,6 +8,16 @@ import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 import { heightOf, text as arText } from './arabic.js';
 
+export type PdfLang = 'fr' | 'ar';
+
+/** The fixed words of the page (the document's own title and date labels are chosen where the PdfDoc is made). */
+export const PDF_WORDS = {
+  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC' },
+  // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
+} as const;
+const MARKS = { fr: { draft: DRAFT_MARK, cancelled: CANCELLED_MARK }, ar: { draft: 'مسودة — بدون قيمة', cancelled: 'ملغى' } } as const;
+
 export interface PdfParty {
   name: string;
   lines: string[];
@@ -41,6 +51,8 @@ export interface PdfDoc {
   vatBreakdown?: { rateBp: number; htCentimes: number; vatCentimes: number }[] | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
   creationDate: Date;
+  /** Language of the printed words: 'ar' mirrors the page right to left (#444). Absent = 'fr', the bytes as before. */
+  lang?: PdfLang;
   /** Layout v1 (before W3-A1): buyer at 140 and lines at 230 whatever the dates (recognising a stored v1 invoice PDF). */
   legacyLayout?: boolean;
   /** Pre-D6 seller block (v1/v2 layout): used only to recognise already-stored v1/v2 posted invoice PDFs. */
@@ -151,27 +163,34 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     doc.on('error', reject);
 
     const W = doc.page.width;
+    const w = PDF_WORDS[d.lang ?? 'fr'];
+    const rtl = d.lang === 'ar';
+    // Every box is placed for a left-to-right page; on an Arabic page its x is mirrored and its alignment swapped.
+    const X = (x: number, bw: number) => (rtl ? W - x - bw : x);
+    /** Alignment for a box the French page leaves at pdfkit's default (left): nothing is passed on the French page, so its bytes stay. */
+    const START = rtl ? ({ align: 'right' } as const) : {};
+    const A = (a: 'left' | 'right'): 'left' | 'right' => (rtl ? (a === 'left' ? 'right' : 'left') : a);
     doc.font('Helvetica-Bold').fontSize(12);
-    arText(doc, d.seller.name, 40, 40, { width: 260 });
+    arText(doc, d.seller.name, X(40, 260), 40, { width: 260, ...START });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.seller.lines) arText(doc, l, undefined, undefined, { width: 260 });
+    for (const l of d.seller.lines) arText(doc, l, undefined, undefined, { width: 260, ...START });
 
     // Title on one line: 16 pt, smaller (down to 12) when it would wrap ("Bon de commande BC-…").
     const title = d.number ? `${d.title} ${d.number}` : d.title;
     let size = 16;
     doc.font('Helvetica-Bold').fontSize(size);
-    while (size > 12 && doc.widthOfString(title) > W - 360) doc.fontSize(--size);
-    doc.text(title, 320, 40, { width: W - 360, align: 'right' });
+    while (size > 12 && !rtl && doc.widthOfString(title) > W - 360) doc.fontSize(--size);
+    arText(doc, title, X(320, W - 360), 40, { width: W - 360, align: A('right') });
     doc.font('Helvetica').fontSize(9);
-    for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: W - 360, align: 'right' });
+    for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: W - 360, align: A('right') });
 
     // The buyer block and the lines move down only when the dates above run long (payment terms on several
     // lines); otherwise they stay at 140 / 230 as before.
     const buyerTop = d.legacyLayout ? 140 : Math.max(140, doc.y + 8);
     doc.font('Helvetica-Bold').fontSize(10);
-    arText(doc, d.buyer.name, 320, buyerTop, { width: W - 360 });
+    arText(doc, d.buyer.name, X(320, W - 360), buyerTop, { width: W - 360, ...START });
     doc.font('Helvetica').fontSize(8);
-    for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360 });
+    for (const l of d.buyer.lines) arText(doc, l, undefined, undefined, { width: W - 360, ...START });
 
     // Lines
     let y = d.legacyLayout ? 230 : Math.max(230, doc.y + 12);
@@ -179,13 +198,14 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     const hasDiscount = prices && d.lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
     const head = prices
       ? hasDiscount
-        ? ['Désignation', 'Qté', 'Prix unitaire', 'Rem. %', 'TVA', 'Montant HT']
-        : ['Désignation', 'Qté', 'Prix unitaire', 'TVA', 'Montant HT']
-      : ['Désignation', 'Qté'];
-    const xs = prices ? (hasDiscount ? [40, 260, 305, 385, 440, 490] : [40, 300, 350, 440, 490]) : [40, 450];
+        ? [w.designation, w.qty, w.unitPrice, w.discount, w.vat, w.amountHt]
+        : [w.designation, w.qty, w.unitPrice, w.vat, w.amountHt]
+      : [w.designation, w.qty];
     const ws = prices ? (hasDiscount ? [215, 40, 75, 50, 45, W - 530] : [255, 45, 85, 45, W - 530]) : [400, W - 490];
+    const xs = (prices ? (hasDiscount ? [40, 260, 305, 385, 440, 490] : [40, 300, 350, 440, 490]) : [40, 450]).map((x, i) => X(x, ws[i]!));
+    const colAlign = (i: number) => A(i === 0 ? 'left' : 'right');
     doc.font('Helvetica-Bold').fontSize(9);
-    head.forEach((h, i) => doc.text(h, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
+    head.forEach((h, i) => arText(doc, h, xs[i], y, { width: ws[i], align: colAlign(i) }));
     y += 16;
     doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
     doc.font('Helvetica').fontSize(9);
@@ -210,17 +230,17 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
               money(l.htCentimes ?? 0),
             ]
         : [l.description, qtyFr(l.qty)];
-      const rowHeight = Math.max(16, heightOf(doc, l.description, { width: ws[0] }) + 3);
+      const rowHeight = Math.max(16, heightOf(doc, l.description, { width: ws[0]! }) + 3);
       const proofWidth = W - 80;
       const proofHeight = l.vatEvidence ? heightOf(doc, l.vatEvidence, { width: proofWidth }) + 4 : 0;
       if (y + rowHeight + proofHeight > doc.page.height - doc.page.margins.bottom) {
         doc.addPage();
         y = doc.page.margins.top;
       }
-      cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: i === 0 ? 'left' : 'right' }));
+      cells.forEach((c, i) => arText(doc, c, xs[i], y, { width: ws[i], align: colAlign(i) }));
       y += rowHeight;
       if (l.vatEvidence) {
-        arText(doc, l.vatEvidence, 40, y, { width: proofWidth });
+        arText(doc, l.vatEvidence, X(40, proofWidth), y, { width: proofWidth, ...START });
         y += proofHeight;
       }
     }
@@ -238,32 +258,34 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
         const cols: [number, number][] = [[40, 70], [115, 95], [215, 95]];
         let by = y;
         doc.font('Helvetica-Bold');
-        ['Taux TVA', 'Base HT', 'Montant TVA'].forEach((h, i) => doc.text(h, cols[i]![0], by, { width: cols[i]![1], align: i === 0 ? 'left' : 'right' }));
+        [w.vatRate, w.baseHt, w.vatAmount].forEach((h, i) => arText(doc, h, X(cols[i]![0], cols[i]![1]), by, { width: cols[i]![1], align: A(i === 0 ? 'left' : 'right') }));
         doc.font('Helvetica');
         for (const r of breakdown) {
           by += 15;
           [pct(r.rateBp), `${money(r.htCentimes)} ${CURRENCY_LABEL}`, `${money(r.vatCentimes)} ${CURRENCY_LABEL}`].forEach((c, i) =>
-            doc.text(c, cols[i]![0], by, { width: cols[i]![1], align: i === 0 ? 'left' : 'right' }),
+            doc.text(c, X(cols[i]![0], cols[i]![1]), by, { width: cols[i]![1], align: A(i === 0 ? 'left' : 'right') }),
           );
         }
       }
-      const rows: [string, number][] = [
-        ['Total HT', d.totals.ht],
-        ['TVA', d.totals.vat],
-        ['Total TTC', d.totals.ttc],
+      const rows: [string, number, boolean][] = [
+        [w.totalHt, d.totals.ht, false],
+        [w.vat, d.totals.vat, false],
+        [w.totalTtc, d.totals.ttc, true],
       ];
-      for (const [k, v] of rows) {
-        doc.font(k === 'Total TTC' ? 'Helvetica-Bold' : 'Helvetica').text(k, 350, y, { width: 130, align: 'right' });
-        doc.text(`${money(v)} ${CURRENCY_LABEL}`, 480, y, { width: W - 520, align: 'right' });
+      for (const [k, v, bold] of rows) {
+        // 350 + 130 and 480 + (W - 520): the label box ends where the value box starts.
+        arText(doc.font(bold ? 'Helvetica-Bold' : 'Helvetica'), k, X(350, 130), y, { width: 130, align: A('right') });
+        arText(doc, `${money(v)} ${CURRENCY_LABEL}`, X(480, W - 520), y, { width: W - 520, align: A('right') });
         y += 15;
       }
     }
 
     if (d.draft || d.cancelled) {
+      const marks = MARKS[d.lang ?? 'fr'];
       doc.save();
       doc.rotate(-40, { origin: [W / 2, doc.page.height / 2] });
       doc.font('Helvetica-Bold').fontSize(34).fillColor('#cc0000', 0.25);
-      doc.text(d.draft ? DRAFT_MARK : CANCELLED_MARK, 0, doc.page.height / 2 - 30, { width: W, align: 'center', lineBreak: false });
+      arText(doc, d.draft ? marks.draft : marks.cancelled, 0, doc.page.height / 2 - 30, { width: W, align: 'center', lineBreak: false });
       doc.restore();
     }
     doc.end();

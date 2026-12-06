@@ -292,6 +292,18 @@ Decision after #379 (fixes #366 / #374): inputs **keep exactly what is typed**. 
 
 ---
 
+### 6.5 Printed quote: which language wins (#444)
+
+The regular quote PDF (Imprimer, Télécharger, and the PDF attached when a quote is e-mailed) prints in **one** language:
+
+1. the customer's language, when it is Arabic (`customers.preferred_language`);
+2. else the language of the session that asked (the web app sends `lang` in `POST /v1/documents/quote/:id/pdf`; e-mail: the language chosen for the message);
+3. else French.
+
+Why "Arabic wins" and not "set wins": the customer column is `NOT NULL DEFAULT 'fr'`, so a French value cannot be told from "never chosen". Treating it as a choice would print French in every Arabic session (the bug). The rule is `quoteLanguage()` in `api/src/pdf/routes.ts`. The Calculateur annex (#387) still reads the customer's language alone (French by default), so for a French-column customer in an Arabic session the annex can differ from the quote.
+
+The Arabic page is **right to left**, built by mirroring the French boxes in `api/src/pdf/render.ts` (`PdfDoc.lang`): seller at the right, title, dates and buyer at the left, the designation column at the right edge and the amount column at the left. Arabic labels (`PDF_WORDS`, same wording as the annex and `ar/ventes.json`), **Western digits**, money in the usual `1 234,56 DH`, Arabic draft and cancelled marks. Delivery notes, orders, invoices and purchase documents stay French for now (their bytes are fixed by stored files).
+
 ## 7. Money and rights on screen
 
 - **No right, no figure.** Hide the money from people without the right. Do not show it greyed out, blurred or as "***". Gate in the component with `usePermissions()` (`shell/context.tsx:42`) or the screen's `canPrice`-style flag (`apps/calculateur/compare.tsx:361`: `e.canPrice &&`). Hide the **menu entry**, the column, the sums and the panels that only make sense with money (Calculateur: Tarifs, Articles sans valeur, Listes de prix and Réglages are hidden from site-scoped people).

@@ -4,11 +4,12 @@
 import { PdfDocumentAnswer } from '@erp/contract';
 import { request } from '../../api/client';
 import type { Transport } from '../../api/transport';
+import { currentLanguage } from '../../i18n';
 import type { PdfKind } from '../form/types';
 
 /** Makes (or finds) the file; returns where the browser reads it. */
 export async function documentPdfUrl(transport: Transport, kind: PdfKind, id: string): Promise<string> {
-  const answer = await request(() => transport.post(`/v1/documents/${kind}/${id}/pdf`, {}), PdfDocumentAnswer, false);
+  const answer = await request(() => transport.post(`/v1/documents/${kind}/${id}/pdf`, { lang: currentLanguage() }), PdfDocumentAnswer, false);
   return `/v1/files/${answer.fileId}`;
 }
 

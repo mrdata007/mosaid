@@ -18,7 +18,7 @@
 // cost). Before the filing it carries "Document de travail — non déposé" and no number; a cancelled
 // tender ANNULÉ; filed / won / lost: no mark, the filing time printed. File id fixed by tender + content.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { CANCELLED_MARK, PdfDocumentParams } from '@erp/contract';
+import { CANCELLED_MARK, PdfDocumentBody, PdfDocumentParams } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -30,7 +30,7 @@ import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type Bord
 import { registerPayslipPdfRoute } from './payslip-route.js';
 import { registerPlanInvoicePdfRoute } from './plan-invoice-route.js';
 import { renderRemittanceSlip, type RemittanceSlipLine } from './remittance-slip.js';
-import { legalLines, partyOf, renderPdf, type PdfDoc } from './render.js';
+import { legalLines, partyOf, renderPdf, type PdfDoc, type PdfLang } from './render.js';
 
 export interface PdfDeps {
   pool: DbPool;
@@ -135,12 +135,32 @@ export interface LegalAnswer {
   buyer: Record<string, unknown> | null;
   sellerSnapshot: Record<string, unknown> | null;
   buyerSnapshot: Record<string, unknown> | null;
+  /** The customer's preferred language (customers.preferred_language; the column defaults to 'fr'). */
+  buyerLanguage?: PdfLang | null;
 }
+
+/**
+ * Which language a quote prints in (#444). The customer's language wins when it is Arabic; otherwise the language of the
+ * session that asked for the PDF (the body's `lang`); with neither, French. Why "Arabic wins" and not "set wins": the
+ * customer's column is NOT NULL and defaults to 'fr', so a French value cannot be told from "never chosen"; treating it as
+ * a choice would print French in every Arabic session, which is the bug. The Calculateur annex (#387) reads the customer's
+ * language alone (French by default); on a customer with no Arabic choice it can still differ from the quote's print.
+ */
+export function quoteLanguage(customer: PdfLang | null | undefined, session: PdfLang | null | undefined): PdfLang {
+  return customer === 'ar' ? 'ar' : (session ?? 'fr');
+}
+
+const QUOTE_WORDS = {
+  fr: { title: 'Devis', date: 'Date', validUntil: "Valable jusqu'au", due: 'Échéance' },
+  ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية', due: 'تاريخ الاستحقاق' },
+} as const;
 
 export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice';
 
 /** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
-export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date): { doc: PdfDoc; posted: boolean } {
+export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date, lang: PdfLang = 'fr'): { doc: PdfDoc; posted: boolean } {
+  // Only the quote is printed in Arabic so far (#444); the other documents keep the French page, byte for byte.
+  const qw = QUOTE_WORDS[kind === 'quote' ? lang : 'fr'];
   const posted = kind === 'invoice' && h.status === 'posted';
 
   const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
@@ -149,7 +169,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
   const cancelled = kind !== 'invoice' && h.status === 'cancelled';
   const title =
     kind === 'quote'
-      ? 'Devis'
+      ? qw.title
       : kind === 'delivery_note'
         ? 'Bon de livraison'
         : kind === 'delivery_return'
@@ -167,7 +187,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     const f = frDate(v);
     if (f) dates.push([k, f]);
   };
-  add('Date', h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
+  add(qw.date, h.quoteDate ?? h.deliveryDate ?? h.returnDate ?? h.invoiceDate ?? h.orderDate);
   // 0168: a bon de retour names the delivery note it comes from (BL-YYYY-NNNN).
   if (kind === 'delivery_return' && h.deliveryNoteNumber) dates.push(['Bon de livraison', h.deliveryNoteNumber]);
   // FIN-05.2 (CGI art. 145): an avoir names the invoice it corrects, with its date.
@@ -175,8 +195,8 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     const of = frDate(h.corrects.invoiceDate);
     dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
   }
-  add("Valable jusqu'au", h.validUntil);
-  add('Échéance', h.dueDate);
+  add(qw.validUntil, h.validUntil);
+  add(qw.due, h.dueDate);
   // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
   if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
 
@@ -213,6 +233,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : kind === 'order' && h.createdAt
           ? new Date(h.createdAt)
           : now,
+    ...(kind === 'quote' && lang === 'ar' ? { lang } : {}),
   };
   return { doc, posted };
 }
@@ -268,6 +289,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const p = PdfDocumentParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const { kind, id } = p.data;
+    const body = PdfDocumentBody.safeParse(req.body ?? {});
+    if (!body.success) return reply.code(400).send({ code: 'invalid_input' });
     if (kind === 'bank_deposit') {
       const b = (await runOp(exec, ops.bankDeposit, token, { depositId: id })) as {
         companyName: string;
@@ -397,7 +420,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       return reply.code(409).send({ code: 'opening_not_issued', message: 'Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.' });
     }
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
-    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now());
+    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), quoteLanguage(legal.buyerLanguage, body.data.lang));
     if (posted) {
       // W3-A1 review N1 + D6: a posted invoice already printed with layout v1 or v2 is served from that stored file
       // (byte-identical re-print), only when it matches the exact legacy rendering of this invoice (kind, mime, hash).
