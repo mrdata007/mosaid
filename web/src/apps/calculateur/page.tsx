@@ -32,7 +32,7 @@ export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
 const PICTURES = new Set(['libre', 'btp', 'negoce', 'atelier', 'services', 'charpente', 'second_oeuvre', 'peinture', 'menuiserie', 'transport']);
 export const picKey = (k: string | null | undefined): string | undefined => (k && PICTURES.has(k) ? k : undefined);
 
-function Home() {
+export function Home() {
   const { t, i18n } = useTranslation('calc');
   const client = useApiClient();
   const navigate = useNavigate();
@@ -66,6 +66,8 @@ function Home() {
   const tiles = home.data.templates;
   const first = tiles.filter((x) => x.rank !== 'other');
   const rest = tiles.filter((x) => x.rank === 'other');
+  // no trade chosen: nothing is ranked above the others, so every model is shown at once (not hidden under « Autres métiers »)
+  const noTrade = first.every((x) => x.rank === 'free');
   const name = (x: (typeof tiles)[number]) => x.name[lang];
 
   return (
@@ -84,7 +86,7 @@ function Home() {
             {t('home.models')}
           </h2>
           <ul className="o-calc-tiles">
-            {first.map((x) => (
+            {(noTrade ? tiles : first).map((x) => (
               <li key={x.id}>
                 <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
                   <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
@@ -94,7 +96,7 @@ function Home() {
               </li>
             ))}
           </ul>
-          {rest.length > 0 && (
+          {!noTrade && rest.length > 0 && (
             <>
               <button type="button" className="o-btn o-btn--secondary o-calc-others" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
                 <span aria-hidden="true" className={others ? undefined : 'mo-mirror'}>{others ? '▾' : '▸'}</span>{SP}
