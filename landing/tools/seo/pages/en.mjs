@@ -3,12 +3,12 @@ const updated = '2026-12-02';
 
 export default [
   {
-    file: 'erp-software-morocco.html', lang: 'en', updated, crumb: 'ERP software in Morocco',
+    file: 'erp-software-morocco.html', lang: 'en', updated: '2026-12-06', crumb: 'ERP software in Morocco',
     alternates: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
     title: 'ERP software in Morocco for small businesses | Mosaid',
     description: 'ERP Morocco: invoicing and stock from MAD 249 a month, construction and payroll from MAD 499, public tenders MAD 899, before tax.',
     h1: 'ERP software in Morocco for small and mid-sized companies',
-    lead: 'Mosaid brings sales, purchasing, stock, payroll, cheques and LCN, workshops, construction sites and public tenders into one web application. The interface is in French, with Arabic screens; it is not available in English.',
+    lead: 'Mosaid brings invoicing software for Morocco, purchasing, stock, payroll, cheques and LCN, workshops, construction sites and public tenders into one web application. The interface is in French, with Arabic screens; it is not available in English.',
     card: ['ERP software in Morocco', 'English overview.'],
     related: ['logiciel-erp-maroc.html', 'logiciel-marches-publics-maroc.html', 'comptabilite-facturation-maroc.html'],
     sections: [
@@ -19,7 +19,7 @@ export default [
       },
       {
         id: 'limits', h2: 'What it does not do',
-        body: `<p>Mosaid is not general-ledger accounting software for Morocco: bookkeeping under the Moroccan chart of accounts stays with your accountant. It shows a monthly VAT summary but files no return. It is not connected to the Moroccan tax administration’s system for Morocco e-invoicing, does not connect directly to banks and does not submit bids on the public procurement portal. It has no offline mode and no store app.</p>`,
+        body: `<p>Mosaid is not general-ledger accounting software for Morocco: bookkeeping under the Moroccan chart of accounts stays with your accountant. It shows a monthly VAT summary but files no return. It is not connected to the Moroccan tax administration’s system for Morocco e-invoicing (e-invoicing in Morocco is not yet live here), does not connect directly to banks and does not submit bids on the public procurement portal. It has no offline mode and no store app.</p>`,
       },
       {
         id: 'tenders', h2: 'Public procurement in Morocco',

@@ -13,7 +13,7 @@ const fig = (name, caption) => ({ ...shot[name], caption });
 
 export default [
   {
-    file: 'logiciel-erp-maroc.html', lang: 'fr', updated, crumb: 'ERP pour PME',
+    file: 'logiciel-erp-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'ERP pour PME',
     alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
     title: 'Logiciel ERP au Maroc : système ERP pour PME | Mosaid',
     description: 'ERP Maroc : définition d’un système ERP, prix pour une PME, ERP cloud, critères de choix et ce que Mosaid couvre aujourd’hui. Essai gratuit de 30 jours.',
@@ -24,12 +24,12 @@ export default [
     sections: [
       {
         id: 'definition', h2: 'Système ERP : définition', toc: 'Définition',
-        body: `<p>Un système ERP, ou progiciel de gestion intégré, réunit dans une même base les opérations d’une entreprise : le devis devient commande, la livraison sort du stock, la facture attend son règlement. L’information est saisie une fois, puis reprise à chaque étape.</p>
-<p>La différence avec des fichiers Excel séparés se voit quand une question arrive : qui doit encore payer, quel article manque, quel chantier consomme plus que prévu. Dans un logiciel ERP, la réponse vient des pièces déjà enregistrées.</p>`,
+        body: `<p>Un système ERP (ou logiciel ERP, définition courante du progiciel de gestion intégré) réunit dans une même base les opérations d’une entreprise : le devis devient commande, la livraison sort du stock, la facture attend son règlement. L’information est saisie une fois, puis reprise à chaque étape.</p>
+<p>La différence avec des fichiers Excel séparés se voit quand une question arrive : qui doit encore payer, quel article manque, quel chantier consomme plus que prévu. Dans un système ERP au Maroc adapté aux réalités locales (souvent recherché sous le nom d’ERP system Maroc ou d’ERP PME Maroc), la réponse vient des pièces déjà enregistrées.</p>`,
       },
       {
         id: 'exemple', h2: 'Système ERP : exemple dans une PME', toc: 'Exemple',
-        body: `<p>Une entreprise d’aménagement reçoit une commande. Avec Mosaid, le fil se suit ainsi :</p>
+        body: `<p>Pour un logiciel ERP, exemple concret dans une entreprise d’aménagement qui reçoit une commande : avec Mosaid, le fil se suit ainsi :</p>
 <ol><li>le devis est envoyé au client, puis confirmé en commande ;</li><li>une demande de prix part chez le fournisseur et la réception entre en stock ;</li><li>le chef de chantier fait l’appel sur son téléphone et demande les matériaux ;</li><li>la facture est émise, le règlement est enregistré en espèces, par chèque ou par virement ;</li><li>le gérant voit ce qui reste à encaisser et ce qu’il doit payer.</li></ol>`,
         image: fig('home', 'L’accueil réunit les montants à encaisser, les montants dus et les prochaines échéances (Données fictives).'),
       },
@@ -39,11 +39,11 @@ export default [
 <h3>Pour toutes les formules</h3>
 <ul><li><a href="comptabilite-facturation-maroc.html">Devis, factures, avoirs et règlements</a>, avec le suivi des retards ;</li><li><a href="logiciel-gestion-stock-achats.html">Achats et stock</a> : commandes fournisseurs, réceptions, dépôts, inventaires ;</li><li>contacts, documents, boîte de réception des pièces et import depuis Excel ou CSV.</li></ul>
 <h3>Selon votre métier (Pro et Marchés)</h3>
-<ul><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et gestion commerciale pour le négoce</a>, CRM et projets ;</li><li><a href="logiciel-cheques-lcn-maroc.html">Portefeuille et impression de chèques et de LCN</a> ;</li><li><a href="logiciel-paie-maroc.html">Paie</a> : bulletins, retenues CNSS/AMO/IR, virements et écriture comptable ;</li><li><a href="logiciel-btp-suivi-chantier.html">Chantiers, stock de chantier et pointage</a> ;</li><li><a href="logiciel-gestion-production-atelier.html">Fabrication et poste d’atelier</a> ;</li><li><a href="logiciel-marches-publics-maroc.html">Dossiers et contrats de marchés publics</a> (formule Marchés).</li></ul>`,
+<ul><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et gestion commerciale pour le négoce</a>, projets et suivi des opportunités dans le même système ERP et CRM ;</li><li><a href="logiciel-cheques-lcn-maroc.html">Portefeuille et impression de chèques et de LCN</a> ;</li><li><a href="logiciel-paie-maroc.html">Paie</a> : bulletins, retenues CNSS/AMO/IR, virements et écriture comptable ;</li><li><a href="logiciel-btp-suivi-chantier.html">Chantiers, stock de chantier et pointage</a> ;</li><li><a href="logiciel-gestion-production-atelier.html">Fabrication et poste d’atelier</a> ;</li><li><a href="logiciel-marches-publics-maroc.html">Dossiers et contrats de marchés publics</a> (formule Marchés).</li></ul>`,
       },
       {
         id: 'cloud', h2: 'ERP cloud au Maroc : rien à installer', toc: 'ERP cloud',
-        body: `<p>Mosaid s’utilise en ligne. Votre équipe ouvre un navigateur sur ordinateur ou sur téléphone et se connecte ; il n’y a pas d’application à installer. Une connexion internet est nécessaire, car le logiciel ne fonctionne pas hors ligne.</p>
+        body: `<p>Mosaid est un ERP SaaS au Maroc qui s’utilise en ligne. Votre équipe ouvre un navigateur sur ordinateur ou sur téléphone et se connecte ; il n’y a pas d’application à installer. Une connexion internet est nécessaire, car le logiciel ne fonctionne pas hors ligne.</p>
 <p>Les opérations sensibles, comme un paiement, demandent un code PIN. Chaque personne n’accède qu’aux écrans prévus par son rôle, et les données sont sauvegardées chaque nuit.</p>`,
       },
       {
@@ -164,19 +164,20 @@ export default [
     ],
   },
   {
-    file: 'comptabilite-facturation-maroc.html', lang: 'fr', updated, crumb: 'Facturation et comptabilité',
+    file: 'comptabilite-facturation-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'Facturation et comptabilité',
     alternates: { ar: 'ar-mouhasaba-fawtara.html' },
     title: 'Logiciel de facturation au Maroc et comptabilité | Mosaid',
-    description: 'Devis, factures avec ICE, IF et RC, TVA du mois, règlements et rapprochement bancaire : préparez la comptabilité marocaine de votre PME.',
+    description: 'Logiciel de devis et facture en ligne au Maroc : factures avec ICE, IF et RC, TVA du mois, bons de livraison, règlements et rapprochement bancaire.',
     h1: 'Logiciel de facturation au Maroc, du devis au règlement',
-    lead: 'Émettez vos devis et factures en dirhams, suivez les impayés et remettez à votre comptable des pièces complètes.',
+    lead: 'Émettez vos devis et factures en dirhams avec un système de facturation au Maroc simple à prendre en main, suivez les impayés et remettez à votre comptable des pièces complètes.',
     card: ['Facturation et comptabilité', 'Factures, TVA du mois, règlements et rapprochement bancaire.'],
     related: ['logiciel-gestion-commerciale-negoce.html', 'logiciel-gestion-stock-achats.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
         id: 'factures', h2: 'Devis et facture au Maroc : le même fil', toc: 'Devis et factures',
-        body: `<p>Un devis accepté devient commande, puis bon de livraison et facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF.</p>
-<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal, le registre du commerce et la patente que vous renseignez sont imprimés sur vos factures. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité.</p>`,
+        body: `<p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF.</p>
+<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal, le registre du commerce et la patente que vous renseignez sont imprimés sur chaque facture marocaine. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité.</p>
+<p>Cette application de facturation au Maroc s’utilise directement dans le navigateur de votre ordinateur ou de votre téléphone, pour une facturation en ligne au Maroc sans installation lourde.</p>`,
         image: fig('invoice', 'Une facture client numérotée (Données fictives).'),
       },
       {
@@ -236,10 +237,10 @@ export default [
     ],
   },
   {
-    file: 'logiciel-gestion-commerciale-negoce.html', lang: 'fr', updated, crumb: 'Ventes et négoce',
+    file: 'logiciel-gestion-commerciale-negoce.html', lang: 'fr', updated: '2026-12-06', crumb: 'Ventes et négoce',
     alternates: { ar: 'ar-mabiate-tijara.html' },
     title: 'Logiciel de gestion commerciale au Maroc, négoce | Mosaid',
-    description: 'Ventes et gestion commerciale pour PME et grossistes au Maroc : devis, factures, tarifs, plafonds de crédit, chèques et LCN, commerciaux, retours et CRM.',
+    description: 'Gestion commerciale au Maroc pour PME et grossistes : devis, bons de livraison, factures, tarifs, plafonds de crédit, chèques et LCN, retours et CRM.',
     h1: 'Ventes et gestion commerciale pour le négoce au Maroc',
     lead: 'Du devis à l’encaissement : appliquez le bon tarif, contrôlez le crédit avant de livrer et suivez vos factures et règlements.',
     card: ['Ventes et gestion commerciale', 'Devis, factures, tarifs de gros, crédit client, retours et CRM.'],
@@ -247,7 +248,7 @@ export default [
     sections: [
       {
         id: 'tarifs-clients', h2: 'Tarifs de gros, demi-gros et détail', toc: 'Tarifs',
-        body: `<p>Un logiciel pour grossiste ou un logiciel de négoce doit retrouver le bon prix sans consulter un cahier. Mosaid gère des listes de prix, des prix par quantité, des prix propres à un client et des limites de remise.</p>`,
+        body: `<p>Un logiciel pour grossiste ou un logiciel de négoce doit retrouver le bon prix sans consulter un cahier. Pour la gestion commerciale au Maroc et la gestion d’entreprise au Maroc au quotidien, Mosaid gère des listes de prix, des prix par quantité, des prix propres à un client et des limites de remise.</p>`,
       },
       {
         id: 'credit', h2: 'Plafond de crédit client et commandes bloquées', toc: 'Crédit',
@@ -260,7 +261,8 @@ export default [
       },
       {
         id: 'ventes', h2: 'Devis, livraisons, retours et CRM', toc: 'Ventes et CRM',
-        body: `<ul><li>devis, commandes, bons de livraison, factures numérotées et avoirs en dirhams ;</li><li>suivi des impayés, balance par ancienneté et relevés clients ;</li><li>retours clients rattachés à la livraison ;</li><li>un CRM simple pour suivre les opportunités jusqu’à la commande ;</li><li>lots et dates de péremption, utiles à un grossiste en agroalimentaire.</li></ul>
+        body: `<p>Mosaid réunit votre logiciel de devis et votre logiciel de bon de livraison dans la même chaîne commerciale :</p>
+<ul><li>devis, commandes, bons de livraison, factures numérotées et avoirs en dirhams ;</li><li>suivi des impayés, balance par ancienneté et relevés clients ;</li><li>retours clients rattachés à la livraison ;</li><li>un CRM simple pour suivre les opportunités jusqu’à la commande ;</li><li>lots et dates de péremption, utiles à un grossiste en agroalimentaire.</li></ul>
 <p>Mosaid ne calcule pas les tournées de livraison : la zone et la note de visite d’un client se saisissent sur sa fiche.</p>`,
       },
     ],
@@ -271,7 +273,7 @@ export default [
     ],
   },
   {
-    file: 'logiciel-btp-suivi-chantier.html', lang: 'fr', updated, crumb: 'Chantiers et BTP',
+    file: 'logiciel-btp-suivi-chantier.html', lang: 'fr', updated: '2026-12-06', crumb: 'Chantiers et BTP',
     alternates: { ar: 'ar-awrach-btp.html' },
     title: 'Logiciel BTP au Maroc : suivi de chantier et pointage | Mosaid',
     description: 'Logiciel de suivi de chantier au Maroc : pointage des ouvriers sur téléphone, demandes de matériaux, stock de chantier et situations de travaux.',
@@ -293,7 +295,7 @@ export default [
       },
       {
         id: 'situations', h2: 'Situation de travaux BTP et facturation', toc: 'Situations',
-        body: `<p>La situation de travaux constate l’avancement et sert à la facture. Dans la formule Marchés, les contrats gèrent les attachements de travaux, les situations et décomptes, l’avance et la retenue de garantie, pour un client public comme pour un client privé. Les montants suivent les conditions que vous saisissez : relisez-les avec le contrat.</p>`,
+        body: `<p>La situation de travaux constate l’avancement et sert à la facture. Utilisé comme logiciel de devis et facture BTP et logiciel de devis et facture bâtiment, Mosaid couvre les devis et factures dans toutes les formules. Dans la formule Marchés, les contrats gèrent les attachements de travaux, les situations et décomptes, l’avance et la retenue de garantie, pour un client public comme pour un client privé. Les montants suivent les conditions que vous saisissez : relisez-les avec le contrat.</p>`,
       },
       {
         id: 'formules', h2: 'Quelle formule pour une entreprise de BTP ?', toc: 'Formules',
@@ -455,18 +457,18 @@ export default [
     ],
   },
   {
-    file: 'logiciel-paie-maroc.html', lang: 'fr', updated, crumb: 'Paie',
+    file: 'logiciel-paie-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'Paie',
     alternates: { ar: 'ar-oujour-paie.html' },
     title: 'Logiciel de paie au Maroc : bulletins, CNSS et IR | Mosaid',
-    description: 'Paie au Maroc pour PME : bulletins de salaire, retenues CNSS, AMO et IR, acomptes, virements bancaires, préparation e-BDS et état 9421. Inclus dans Pro et Marchés.',
+    description: 'Logiciel de paie au Maroc pour PME : bulletins de paie, CNSS, AMO et IR, acomptes, virements, préparation Damancom e-BDS et état 9421.',
     h1: 'Module Paie au Maroc : bulletins de salaire, retenues et fichiers prêts à déposer',
-    lead: 'Préparez la paie mensuelle de votre équipe, vérifiez les bulletins étape par étape et sortez les fichiers de virement et de déclaration.',
+    lead: 'Ce logiciel de gestion de paie au Maroc fonctionne comme un logiciel de paie en ligne : préparez la gestion de la paie au Maroc étape par étape et sortez vos fichiers de virement et de déclaration.',
     card: ['Paie', 'Bulletins de salaire, CNSS, AMO, IR, acomptes et fichiers bancaires.'],
     related: ['logiciel-btp-suivi-chantier.html', 'securite-donnees.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
         id: 'calcul', h2: 'Salariés au mois, à la journée ou à l’heure', toc: 'Calcul de la paie',
-        body: `<p>Le module Paie de Mosaid couvre les salariés payés au mois, à la journée ou à l’heure (hors travail à la tâche et régime agricole SMAG), ainsi que le suivi des intervenants occasionnels.</p>
+        body: `<p>Le module Paie de Mosaid couvre les salariés payés au mois, à la journée ou à l’heure (hors travail à la tâche et régime agricole SMAG), ainsi que le suivi des intervenants occasionnels, pour éditer chaque bulletin de paie au Maroc sans tableur dispersé.</p>
 <ul><li>salaire de base ou jours / heures validés, heures supplémentaires, prime d’ancienneté, primes saisies par les RH et jours payés (congés, jours fériés) ;</li><li>calcul des retenues et cotisations (CNSS, AMO, CIMR selon le contrat de votre entreprise, impôt sur le revenu IR) à partir de barèmes datés que votre comptable peut vérifier avant validation ;</li><li>gestion des acomptes en cours de mois avec reçu PDF signé et retenue automatique sur le bulletin suivant.</li></ul>`,
       },
       {
@@ -477,7 +479,7 @@ export default [
       {
         id: 'fichiers', h2: 'Virements bancaires, CNSS e-BDS et état 9421', toc: 'Virements et déclarations',
         body: `<p>Mosaid prépare les fichiers que vous déposez vous-même sur vos portails habituels :</p>
-<ul><li><strong>virements de salaires</strong> : export au format SIMT 34 ou en CSV configurable, avec RIB bénéficiaires protégés ;</li><li><strong>déclaration mensuelle CNSS</strong> : import du fichier préétabli téléchargé sur Damancom, contrôle des correspondances et des écarts, puis export du fichier BDS ;</li><li><strong>déclaration annuelle des salaires (état 9421)</strong> : contrôle des champs manquants et génération du fichier XML à vérifier sur Simpl-IR avant dépôt.</li></ul>
+<ul><li><strong>virements de salaires</strong> : export au format SIMT 34 ou en CSV configurable, avec RIB bénéficiaires protégés ;</li><li><strong>déclaration CNSS au Maroc</strong> : pour préparer votre déclaration CNSS Damancom, importez le fichier préétabli téléchargé sur Damancom, contrôlez les correspondances et les écarts, puis exportez le fichier BDS ;</li><li><strong>déclaration annuelle des salaires (état 9421 au Maroc)</strong> : contrôle des champs manquants et génération du fichier XML de l’état 9421 Simpl-IR à vérifier avant dépôt.</li></ul>
 <p class="doc__note">Mosaid ne se connecte pas à votre banque et ne dépose aucune déclaration à votre place sur Damancom ou Simpl-IR. Vérifiez toujours vos barèmes et vos fichiers avec votre comptable avant dépôt.</p>`,
       },
       {
@@ -494,18 +496,18 @@ export default [
     ],
   },
   {
-    file: 'logiciel-cheques-lcn-maroc.html', lang: 'fr', updated, crumb: 'Chèques et LCN',
+    file: 'logiciel-cheques-lcn-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'Chèques et LCN',
     alternates: { ar: 'ar-cheques-lcn.html' },
     title: 'Gestion des chèques et LCN au Maroc : portefeuille | Mosaid',
     description: 'Suivez vos chèques et LCN reçus et émis au Maroc : portefeuille par échéance, bordereaux de remise, carnets, impression calibrée et suivi des impayés.',
     h1: 'Chèques et LCN au Maroc : portefeuille, remises et impression',
-    lead: 'Suivez chaque chèque et chaque lettre de change reçus ou émis, préparez vos remises en banque et imprimez sur vos formules bancaires sans erreur.',
+    lead: 'Suivez chaque chèque et chaque effet LCN au Maroc reçus ou émis, préparez vos remises en banque et imprimez sur vos formules bancaires sans erreur.',
     card: ['Chèques et LCN', 'Portefeuille reçu et émis, remises en banque, carnets et impression.'],
     related: ['logiciel-gestion-commerciale-negoce.html', 'comptabilite-facturation-maroc.html', 'securite-donnees.html'],
     sections: [
       {
         id: 'portefeuille', h2: 'Un seul portefeuille pour vos chèques et LCN', toc: 'Portefeuille',
-        body: `<p>Entre entreprises au Maroc, une large part des règlements passe par chèque ou par lettre de change normalisée (LCN). Dans Mosaid, chaque titre reçu d’un client ou émis à un fournisseur suit un cycle clair : <strong>en portefeuille → déposé → encaissé</strong>, ou <strong>impayé / annulé</strong>.</p>
+        body: `<p>Entre entreprises au Maroc, une large part des règlements passe par chèque ou par lettre de change normalisée (LCN de banque au Maroc). Dans Mosaid, chaque titre reçu d’un client ou émis à un fournisseur suit un cycle clair : <strong>en portefeuille → déposé → encaissé</strong>, ou <strong>impayé / annulé</strong>.</p>
 <ul><li>filtres directs : « À déposer cette semaine », « En retard », « Impayés » et vue « Fournisseurs » pour les titres émis ;</li><li>recherche par client, fournisseur ou numéro de titre ;</li><li>lien direct entre le titre, les factures réglées et le relevé du partenaire.</li></ul>`,
       },
       {
@@ -515,8 +517,8 @@ export default [
       },
       {
         id: 'impression', h2: 'Carnets et impression sur vos formules bancaires', toc: 'Carnets et impression',
-        body: `<p>Pour les chèques et LCN que vous émettez, Mosaid suit vos carnets feuille par feuille et imprime directement sur les formules vierges de votre banque :</p>
-<ul><li>chaque feuille d’un carnet a son état (libre, réservée, imprimée, remise, annulée/gâchée) et ne se réutilise pas ;</li><li>impression PDF à l’échelle réelle sur imprimante de bureau, calibrée avec une page de test pour votre imprimante ;</li><li>montant imprimé en chiffres et en toutes lettres (français ou arabe), bénéficiaire, lieu, date et échéance pour une LCN ;</li><li>le paiement fournisseur n’est comptabilisé qu’au moment où le titre est effectivement remis, après validation par code PIN à 6 chiffres.</li></ul>`,
+        body: `<p>Pour les chèques et LCN que vous émettez, Mosaid fait aussi office de logiciel d’impression de chèque au Maroc pour imprimer un chèque en ligne depuis votre navigateur et imprimer un chèque au Maroc directement sur les formules vierges de votre banque :</p>
+<ul><li>chaque feuille d’un carnet a son état (libre, réservée, imprimée, remise, annulée/gâchée) et ne se réutilise pas ;</li><li>impression de chèque en PDF à l’échelle réelle sur imprimante de bureau, calibrée avec une page de test pour votre imprimante ;</li><li>montant imprimé en chiffres et en toutes lettres (français ou arabe), bénéficiaire, lieu, date et échéance pour une LCN ;</li><li>le paiement fournisseur n’est comptabilisé qu’au moment où le titre est effectivement remis, après validation par code PIN à 6 chiffres.</li></ul>`,
       },
       {
         id: 'limites-cheques', h2: 'Limites actuelles et formule', toc: 'Limites et formule',
