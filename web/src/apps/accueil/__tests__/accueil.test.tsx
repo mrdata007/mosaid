@@ -244,14 +244,14 @@ describe('urgent strip', () => {
 
 describe('Accueil page', () => {
   it('red strip without the Relances right falls back to the overdue invoice list', async () => {
-    renderAt('/a/accueil/accueil', OWNER.filter((p) => p !== 'collection.view'));
+    renderAt('/a/accueil/accueil', OWNER);
     await waitFor(() => expect(document.querySelector('.design-strip[data-urgent] a')).not.toBeNull());
     expect(document.querySelector('.design-strip[data-urgent] a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=overdue');
     expect(document.querySelector('.design-strip[data-urgent] a')?.textContent).toBe('Voir les factures');
   });
 
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
-    const { asked } = renderAt('/a/accueil/accueil', OWNER);
+    const { asked } = renderAt('/a/accueil/accueil', [...OWNER, 'collection.view']);
     await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']));
     const owed = tile('owed');
     expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
