@@ -4,6 +4,7 @@ import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { listNumber } from './display-number';
+import { DevisTabs } from './status-tabs';
 import { defineList, type BadgeTone } from '../../views/list/types';
 
 // tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
@@ -22,6 +23,7 @@ export const DEVIS_LIST = defineList({
   op: quotesList,
   key: 'ventes.devis.list',
   phoneCards: true,
+  banner: DevisTabs,
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
