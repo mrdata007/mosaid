@@ -292,9 +292,10 @@ export function achatsServer(opts: AchatsOptions = {}) {
     p.lines = lines.map((l, i) => ({
       poLineId: id('8033', ++seq),
       position: i + 1,
-      itemId: l.itemId,
-      itemName: DEMO_ITEMS.find((x) => x.id === l.itemId)?.name ?? '',
-      unitId: l.unitId,
+      itemId: 'itemId' in l ? l.itemId : null,
+      itemName: 'itemId' in l ? DEMO_ITEMS.find((x) => x.id === l.itemId)?.name ?? '' : l.serviceLabel,
+      unitId: 'unitId' in l ? l.unitId : null,
+      serviceUnit: 'serviceUnit' in l ? l.serviceUnit : null,
       qty: dec(l.qty),
       // A3d: a priced line's amounts come from the server; the demo makes HT ones the same way (HT x rate, rounded).
       ...('lineTotalCentimes' in l
@@ -367,14 +368,14 @@ export function achatsServer(opts: AchatsOptions = {}) {
   }
 
   const remaining = (p: DemoPo) =>
-    p.lines.map((l) => ({
+    p.lines.flatMap((l) => l.itemId === null ? [] : [{
       poLineId: l.poLineId,
       itemId: l.itemId,
       orderedQtyBase: l.orderedQtyBase,
       receivedQtyBase: l.receivedQty,
       remainingQtyBase: dec(Math.max(0, Number(l.orderedQtyBase) - Number(l.receivedQty))),
       overQtyBase: dec(Math.max(0, Number(l.receivedQty) - Number(l.orderedQtyBase))),
-    }));
+    }]);
 
   const receiptRow = (r: DemoReceipt): OpOutput<typeof receiptsList>['rows'][number] => {
     const { locationId: _l, lines: _x, ...rest } = r;
@@ -402,7 +403,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
         .flatMap((p) => p.lines.filter((l) => l.itemId === i.itemId).map((l) => ({ p, l })))
         .sort((a, b) => (dateOf(a.p) < dateOf(b.p) ? 1 : -1))
         .slice(0, i.limit)
-        .map(({ p, l }) => ({ purchaseOrderId: p.id, date: dateOf(p), number: p.number!, year: p.year!, displayNumber: p.displayNumber, status: p.status as 'sent' | 'closed', supplierId: p.supplierId, supplierName: p.supplierName, unitId: l.unitId, qty: l.qty, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, unitPriceHtCentimes: Math.round((l.lineTotalCentimes - l.vatCentimes) / Number(l.qty)) })),
+        .map(({ p, l }) => ({ purchaseOrderId: p.id, date: dateOf(p), number: p.number!, year: p.year!, displayNumber: p.displayNumber, status: p.status as 'sent' | 'closed', supplierId: p.supplierId, supplierName: p.supplierName, unitId: l.unitId!, qty: l.qty, lineTotalCentimes: l.lineTotalCentimes, vatCentimes: l.vatCentimes, unitPriceHtCentimes: Math.round((l.lineTotalCentimes - l.vatCentimes) / Number(l.qty)) })),
     ),
     {
       op: purchaseOrdersCreate,
