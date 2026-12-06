@@ -34,7 +34,8 @@
     "calendar": "Calendrier",
     "pivot": "Tableau croisé dynamique",
     "graph": "Graphique",
-    "activity": "Activité"
+    "activity": "Activité",
+    "switch": "Vue"
   },
   "systray": {
     "activities": "Activités",
