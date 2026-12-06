@@ -1,0 +1,13 @@
+{
+  "copy": "mosaid-r4-f5-e63743df",
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "dockerContext": "desktop-linux",
+  "projectContainers": 0,
+  "projectVolumes": 0,
+  "projectNetworks": 0,
+  "copyListeners": 0,
+  "copyImagesRemoved": [
+    "mosaid-r4-f5-api:e63743df",
+    "mosaid-r4-f5-web:e63743df"
+  ]
+}
