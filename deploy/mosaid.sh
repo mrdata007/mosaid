@@ -30,6 +30,7 @@
 #   deploy/mosaid.sh finance-agent-switch on|off|status  enable / disable the timer mosaid-finance-agent.timer (02:50 Casablanca, after the backup; needs root)
 #   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh billing-mails [--dry-run [--day YYYY-MM-DD]]  the daily billing e-mails (trial, renewal, overdue, grace; 1455)
+#   deploy/mosaid.sh lifecycle-send [--dry-run]  post the lifecycle e-mail events (and demo leads) waiting in the outbox to n8n (1456; every 5 min)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
 #   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>
@@ -399,6 +400,7 @@ case "$cmd" in
   staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   # Like calc-market: no heartbeat row (the CHECK list of 0761 does not know it); a failure exits non-zero and OnFailure= alerts.
   billing-mails) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-billing-mails.ts "$@" ;;
+  lifecycle-send) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-lifecycle-events.ts "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   create-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/create-company.ts "$@" ;;
   seed-trade) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/seed-trades/index.ts "$@" ;;

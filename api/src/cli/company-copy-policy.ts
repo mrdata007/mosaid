@@ -85,6 +85,8 @@ export const skippedTables = {
     'collection_reminders',
     'collection_reminder_invoices',
     'demo_requests',
+    // 1456: e-mail events waiting for n8n (welcome, payment, new device, demo lead ...): one person's and one company's mail trail; never copied
+    'app.lifecycle_event_outbox',
   ],
   'Reset for the test company': [
     'ai_budgets',

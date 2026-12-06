@@ -174,6 +174,14 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(file('systemd/mosaid-billing-mails.timer'), /^OnCalendar=\*-\*-\* 09:00:00$/m);
   assert.match(file('systemd/mosaid-billing-mails.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh billing-mails$/m);
   assert.match(file('mosaid.sh'), /billing-mails\) .*src\/cli\/send-billing-mails\.ts/);
+  // lifecycle e-mail events (1456): every 5 minutes, like the other timers; the command exists
+  assert.match(s, /mosaid-lifecycle-send\.service mosaid-lifecycle-send\.timer/);
+  assert.match(s, /systemctl enable [^\n]*mosaid-lifecycle-send\.timer/);
+  assert.match(s, /systemctl start [^\n]*mosaid-lifecycle-send\.timer/);
+  assert.match(file('systemd/mosaid-lifecycle-send.timer'), /^OnCalendar=\*:0\/5$/m);
+  assert.match(file('systemd/mosaid-lifecycle-send.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh lifecycle-send$/m);
+  assert.match(file('mosaid.sh'), /lifecycle-send\) .*src\/cli\/send-lifecycle-events\.ts/);
+  assert.match(file('docker-compose.prod.yml'), /N8N_LIFECYCLE_KEY: \$\{N8N_LIFECYCLE_KEY:-\}/);
   assert.match(s, /3 steps by hand/);
   const m = file('mosaid.sh');
   assert.match(m, /SELECT 1 FROM pg_roles WHERE rolname = 'erp_admin'/, 'only when the role is missing');
