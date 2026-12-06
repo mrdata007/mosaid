@@ -25,7 +25,7 @@ export const SUGGEST_CASES: SuggestCase[] = [
   { id: 's9', lang: 'fr', sector: 'negoce', description: 'Vente de ciment, fer à béton et parpaings à un chantier : un devis de marchandises avec marge.', template: 'negoce', answers: {} },
 ];
 
-export interface BordereauCase {
+interface RawBordereauCase {
   id: string;
   title: string;
   lines: { n: number; kind: 'section' | 'prix'; priceNo: string | null; designation: string; unit: string | null; quantity: string | null }[];
@@ -35,7 +35,7 @@ export interface BordereauCase {
   together: number[][];
 }
 const L = (n: number, kind: 'section' | 'prix', priceNo: string | null, designation: string, unit: string | null = null, quantity: string | null = null) => ({ n, kind, priceNo, designation, unit, quantity });
-export const BORDEREAU_CASES: BordereauCase[] = [
+const RAW_BORDEREAU: RawBordereauCase[] = [
   {
     id: 'b1',
     title: 'Construction d’une école primaire (extrait)',
@@ -90,6 +90,46 @@ export const BORDEREAU_CASES: BordereauCase[] = [
     together: [[2, 3, 4], [6, 7, 8, 9]],
   },
 ];
+
+/**
+ * #414 (« Lire un bordereau » on the tender's calculation): the model gets the SECTIONS of the calculation already made from the tender,
+ * one per priced line, numbered 1..k, with the lot title (if the tender has lots). Heading rows of the extract become the lot title
+ * (b1, which therefore has lots: the groups are the tender's own) or are dropped (b2, b3: no lots, the model proposes the groups).
+ */
+export interface BordereauFact { n: number; section: string; priceNo: string | null; designation: string; unit: string | null; quantity: string | null; lot: string | null }
+export interface BordereauCase {
+  id: string;
+  title: string;
+  /** true = the calculation has lots (groups already exist): only labels (and guessed quantities) are proposed. */
+  hasGroups: boolean;
+  lines: BordereauFact[];
+  /** per section number: the quantity a good proposal gives where the tender printed none ('1' for a forfait), null = none. A line with a
+   * printed quantity must come back with NO quantity (never touched). */
+  guess: Record<number, string | null>;
+  /** sections of one trade (by number): same group inside a set, different groups across sets (only when !hasGroups). */
+  together: number[][];
+}
+const sid = (id: string, n: number) => `00000000-0000-4000-8000-${id.charCodeAt(1).toString(16).padStart(2, '0')}${String(n).padStart(10, '0')}`;
+export const BORDEREAU_CASES: BordereauCase[] = RAW_BORDEREAU.map((r) => {
+  const hasGroups = r.id === 'b1';
+  const newN = new Map<number, number>();
+  let heading: string | null = null;
+  let k = 0;
+  const lines: BordereauFact[] = [];
+  for (const l of r.lines) {
+    if (l.kind === 'section') {
+      heading = l.designation;
+      continue;
+    }
+    k++;
+    newN.set(l.n, k);
+    lines.push({ n: k, section: sid(r.id, k), priceNo: l.priceNo, designation: l.designation, unit: l.unit, quantity: l.quantity, lot: hasGroups ? heading : null });
+  }
+  const guess: Record<number, string | null> = {};
+  for (const l of r.lines) if (l.kind === 'prix' && l.quantity === null) guess[newN.get(l.n)!] = r.qty[l.n] ?? null;
+  return { id: r.id, title: r.title, hasGroups, lines, guess, together: r.together.map((set) => set.map((n) => newN.get(n)!)) };
+});
+
 
 export interface PriceRow { ref: string | null; designation: string; unit: string; price: string; vat: string | null; cents: number | null }
 export interface PricesCase { id: string; file: string; supplier: string; pages: number; rows: PriceRow[] }

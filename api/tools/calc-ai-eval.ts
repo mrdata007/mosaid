@@ -2,7 +2,8 @@
 // SAME prompts and parsers the product uses (src/ai/calc-ai.ts) and scores the answer against the labels:
 //   suggest   template hit, quantity error (mean relative error over the labelled variables), parse failures (a template-only
 //             answer, with no quantity, is a valid proposal)
-//   bordereau printed quantities kept exactly, lines of one trade grouped together / different trades kept apart
+//   bordereau (#414: on the sections of the calculation linked to the tender) printed quantities untouched, a guess only where none is
+//             printed, a label per section, lines of one trade grouped together / different trades apart, one line per section
 //   prices    printed-price row recall and precision (a row counts only with the right price in centimes)
 // Prints a table, the tokens and the total cost (USD and DH).
 //
@@ -79,7 +80,7 @@ if (ONLY === 'all' || ONLY === 'suggest')
   }
 if (ONLY === 'all' || ONLY === 'bordereau')
   for (const c of BORDEREAU_CASES) {
-    const p = buildBordereauPrompt({ lines: c.lines });
+    const p = buildBordereauPrompt({ hasGroups: c.hasGroups, lines: c.lines });
     jobs.push({ id: c.id, task: 'bordereau', req: { ...base, ...p, documents: [] }, estIn: chars(p), estOut: 150 + 70 * c.lines.length });
   }
 if (ONLY === 'all' || ONLY === 'prices')
@@ -106,11 +107,18 @@ const answerFor = (j: Job): string => {
   }
   if (j.task === 'bordereau') {
     const c = BORDEREAU_CASES.find((x) => x.id === j.id)!;
-    const groupOf = (n: number) => c.together.findIndex((s) => s.includes(n));
+    const groupOf = (n: number) => c.together.findIndex((set) => set.includes(n));
     return JSON.stringify({
-      title: c.title.slice(0, 60),
-      groups: c.together.map((_, i) => ({ title: `Groupe ${i + 1}` })),
-      lines: c.lines.filter((l) => l.kind === 'prix').map((l) => ({ n: l.n, group: c.id === 'b2' && l.n === 8 ? 0 : groupOf(l.n), label: l.designation.slice(0, 80), ...(l.quantity === null && /forfait/.test(l.unit ?? '') ? { quantity: '1' } : {}) })),
+      groups: c.hasGroups ? [] : c.together.map((_, i) => ({ title: `Groupe ${i + 1}` })),
+      lines: c.lines
+        .filter((l) => !(c.id === 'b3' && l.n === 6)) // a skipped section keeps its title
+        .map((l) => ({
+          n: l.n,
+          group: c.hasGroups ? null : c.id === 'b2' && l.n === 7 ? 0 : groupOf(l.n),
+          label: l.designation.slice(0, 80),
+          // a quantity only where none is printed (b1 line 7 is deliberately wrong: 3 instead of nothing); printed ones are 'corrected' to show they are ignored
+          ...(l.quantity === null ? { quantity: c.id === 'b1' && l.n === 7 ? '3' : (c.guess[l.n] ?? undefined) } : { quantity: '999' }),
+        })),
     });
   }
   const c = PRICES_CASES.find((x) => x.id === j.id)!;
@@ -129,7 +137,7 @@ const mock = (): ModelClient => ({
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 interface Row { id: string; task: string; cells: string[]; usd: number; calls: number }
 const rows: Row[] = [];
-const agg = { hit: [] as number[], qerr: [] as number[], parseFail: 0, parseTotal: 0, qexact: [] as number[], same: [] as number[], sep: [] as number[], rec: [] as number[], prec: [] as number[], skipped: [] as number[] };
+const agg = { hit: [] as number[], qerr: [] as number[], parseFail: 0, parseTotal: 0, qexact: [] as number[], label: [] as number[], same: [] as number[], sep: [] as number[], rec: [] as number[], prec: [] as number[], skipped: [] as number[] };
 
 function scoreSuggest(id: string, text: string, stop: string): string[] {
   const c = SUGGEST_CASES.find((x) => x.id === id)!;
@@ -157,25 +165,32 @@ function scoreSuggest(id: string, text: string, stop: string): string[] {
 }
 function scoreBordereau(id: string, text: string, stop: string): string[] {
   const c = BORDEREAU_CASES.find((x) => x.id === id)!;
-  const parsed = parseBordereau(text, stop, { lines: c.lines }, { tenderId: '00000000-0000-4000-8000-000000000000', from: 0 });
+  const parsed = parseBordereau(text, stop, { hasGroups: c.hasGroups, lines: c.lines }, { tenderId: '00000000-0000-4000-8000-000000000000', estimateId: '00000000-0000-4000-8000-000000000001', from: 0 });
   agg.parseTotal++;
   if (!parsed) {
     agg.parseFail++;
-    return [`${c.lines.length} lines`, '-', '-', 'parse FAIL'];
+    return [`${c.lines.length} sections`, '-', '-', 'parse FAIL'];
   }
-  const priced = c.lines.filter((l) => l.kind === 'prix');
-  const got = new Map(priced.map((l, i) => [l.n, parsed.payload.lines[i]!]));
-  const exact = priced.filter((l) => (got.get(l.n)!.qty ?? null) === (c.qty[l.n] ?? null)).length / priced.length;
+  // one proposal line per section, in order (the product never makes a line)
+  const got = new Map(c.lines.map((l, i) => [l.n, parsed.payload.lines[i]!]));
+  const countOk = parsed.payload.lines.length === c.lines.length;
+  // quantity: a printed one must come back untouched (no proposal); where none is printed the guess must equal the label's, and be marked
+  const qtyOk = c.lines.filter((l) => {
+    const g = got.get(l.n)!;
+    return l.quantity !== null ? g.qty === null && !g.qtyGuessed : g.qty === (c.guess[l.n] ?? null) && g.qtyGuessed === (g.qty !== null);
+  }).length / c.lines.length;
+  const labels = c.lines.filter((l) => got.get(l.n)!.label !== null).length / c.lines.length;
   const grp = (n: number) => got.get(n)!.group;
-  const pairs = (a: number[], b: number[]) => a.flatMap((x) => b.map((y) => [x, y] as const)).filter(([x, y]) => x < y || a !== b);
-  const within = c.together.flatMap((s) => s.flatMap((x, i) => s.slice(i + 1).map((y) => [x, y] as const)));
-  const across = c.together.flatMap((s, i) => c.together.slice(i + 1).flatMap((t) => pairs(s, t)));
+  const within = c.together.flatMap((set) => set.flatMap((x, i) => set.slice(i + 1).map((y) => [x, y] as const)));
+  const across = c.together.flatMap((set, i) => c.together.slice(i + 1).flatMap((t) => set.flatMap((x) => t.map((y) => [x, y] as const))));
+  agg.qexact.push(qtyOk);
+  agg.label.push(labels);
+  if (c.hasGroups) return [`${c.lines.length} sections, lots kept`, `qty ok ${(qtyOk * 100).toFixed(0)}% labels ${(labels * 100).toFixed(0)}%`, `groups proposed ${parsed.payload.groups.length} (must be 0)`, countOk ? 'one line per section' : 'LINE COUNT WRONG'];
   const same = within.length ? within.filter(([x, y]) => grp(x) !== null && grp(x) === grp(y)).length / within.length : 1;
   const sep = across.length ? across.filter(([x, y]) => grp(x) !== grp(y)).length / across.length : 1;
-  agg.qexact.push(exact);
   agg.same.push(same);
   agg.sep.push(sep);
-  return [`${priced.length} priced lines`, `qty exact ${(exact * 100).toFixed(0)}%`, `same-trade ${(same * 100).toFixed(0)}% / apart ${(sep * 100).toFixed(0)}%`, `groups ${parsed.payload.groups.length}`];
+  return [`${c.lines.length} sections`, `qty ok ${(qtyOk * 100).toFixed(0)}% labels ${(labels * 100).toFixed(0)}%`, `same-trade ${(same * 100).toFixed(0)}% / apart ${(sep * 100).toFixed(0)}%`, `groups ${parsed.payload.groups.length}${countOk ? '' : ' LINE COUNT WRONG'}`];
 }
 function scorePrices(id: string, text: string, stop: string): string[] {
   const c = PRICES_CASES.find((x) => x.id === id)!;
@@ -257,7 +272,7 @@ async function main() {
   console.log('\nTotals');
   console.log(`  template hit        ${pct(mean(agg.hit))} (${agg.hit.filter(Boolean).length}/${agg.hit.length})`);
   console.log(`  quantity error      ${pct(mean(agg.qerr))} mean relative error on the labelled variables`);
-  console.log(`  bordereau           qty exact ${pct(mean(agg.qexact))}, same-trade ${pct(mean(agg.same))}, apart ${pct(mean(agg.sep))}`);
+  console.log(`  bordereau           quantity rule ${pct(mean(agg.qexact))} (printed untouched, guess only where none), labels ${pct(mean(agg.label))}, same-trade ${pct(mean(agg.same))}, apart ${pct(mean(agg.sep))}`);
   console.log(`  price rows          recall ${pct(mean(agg.rec))}, precision ${pct(mean(agg.prec))}, unpriced rows wrongly kept ${agg.skipped.reduce((a, b) => a + b, 0)}`);
   console.log(`  parse failures      ${agg.parseFail}/${agg.parseTotal}${stopped ? `, ${stopped} case(s) not run (cap)` : ''}`);
   console.log(`  tokens              ${tokens.i} in, ${tokens.o} out`);
