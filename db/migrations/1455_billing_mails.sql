@@ -14,9 +14,9 @@
 --      grace_end       grace_until   D = grace_until - 1 (or grace_until): last warning before read-only
 --    A paid company that has reached read-only gets no e-mail: there is no template for it yet (see the PR).
 -- 2. app.billing_mail_due(day): what is due (no log row yet), for the job. Left out: test companies (app.test_companies),
---    companies whose mail master switch is off (mail_settings.master_on, 0202), companies that are not on the plan
---    state / access the e-mail speaks about (checked again inside the claim), companies without a verified owner
---    e-mail. Amounts are those of the plan choice (company_subscriptions): HT, VAT 20 % (app._platform_vat_bp) and TTC.
+--    companies that are not on the plan state / access the e-mail speaks about (checked again inside the claim), companies without a verified owner
+--    e-mail. These are SERVICE e-mails from RISMA to the owner (not the company's own customer mail): they do NOT
+--    depend on mail_settings.master_on. Amounts are those of the plan choice (company_subscriptions): HT, VAT 20 % (app._platform_vat_bp) and TTC.
 --    app.billing_mail_claim / app.billing_mail_finish: the outbox steps. All three: app_mailer only.
 -- 3. The owner's views: app.plan_offers() (the price grid with the TTC prices: the plan page), app.subscription_invoices()
 --    (the list of RISMA invoices) and app.subscription_invoice(id) (the data of one invoice for the PDF). Owner only.
@@ -57,7 +57,6 @@ CREATE FUNCTION app._billing_mail_candidates(p_day date, p_company uuid) RETURNS
       SELECT c.id, c.name, c.plan_state, c.trial_ends_on AS tend, c.paid_until, c.grace_until, c.created_at,
              app._plan_access(c.plan_state, c.trial_ends_on, p_day, c.grace_until) AS access
         FROM public.companies c
-        JOIN public.mail_settings ms ON ms.company_id = c.id AND ms.master_on
        WHERE (p_company IS NULL OR c.id = p_company)
          AND NOT EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = c.id)
     ), ev AS (

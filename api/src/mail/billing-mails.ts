@@ -1,7 +1,7 @@
 // The billing e-mails job (1455): trial ends in 7 days / in 1 day / reached read-only, renewal reminders (10 and 3 days
 // before paid_until), payment overdue (3 days after), the last warning before read-only (the end of the 10 days of grace).
 // One run per day (deploy/systemd/mosaid-billing-mails.timer): the due list comes from the database
-// (app.billing_mail_due, migration 1455: test companies, companies with the mail master switch off, wrong plan state and
+// (app.billing_mail_due, migration 1455: test companies, wrong plan state and
 // owners without a verified e-mail are left out THERE), then for every row: claim its log row FIRST (the database checks
 // the company again and refuses a row already sent, claimed or unknown), send, close the row. So a second run on the same
 // day, or a crash between the claim and the answer, can never send an e-mail twice.

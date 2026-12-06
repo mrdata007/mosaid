@@ -8,8 +8,8 @@
 //                        (trial-ends-7d-fr, renewal-reminder-ar, ...). No provider: preview only. No id for a template: that
 //                        e-mail is not sent (counted as noTemplate).
 // --dry-run: everything is read, nothing is claimed or sent; with --day the list of a coming day is shown (preview only).
-// Each e-mail is sent at most once per company and event (app.billing_mail_log). Test companies and companies with the mail
-// master switch off are left out. Prints counts only (never an address or a name).
+// Each e-mail is sent at most once per company and event (app.billing_mail_log). Test companies are left out. These are service
+// e-mails from RISMA to the owner: the company's own mail switch (master_on) does not apply. Prints counts only (never an address or a name).
 // Exit code 0 = ran; 1 = configuration error; 2 = a send failed or is unknown (systemd then raises the alert).
 import { pathToFileURL } from 'node:url';
 import { providerFromEnv } from '../auth/recovery-http.js';

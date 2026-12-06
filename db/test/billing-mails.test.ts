@@ -55,7 +55,8 @@ async function company(o: Opts): Promise<string> {
     const grace = o.graceUntil ?? (await plus(o.paidUntil, 10));
     await sql(`UPDATE public.companies SET paid_until = $2::date, grace_until = $3::date WHERE id = $1`, [id, o.paidUntil, grace]);
   }
-  if (o.mail ?? true) await sql(`INSERT INTO public.mail_settings (company_id, master_on) VALUES ($1, true)`, [id]);
+  // `mail: false` = the company's own mail master switch is off: billing e-mails are service mail and ignore it
+  if (o.mail === false) await sql(`INSERT INTO public.mail_settings (company_id, master_on) VALUES ($1, false)`, [id]);
   if (o.email !== null) {
     await sql(`INSERT INTO auth.credentials (user_id, email, email_verified_at) VALUES ($1, $2, $3)`, [
       co.userIds.owner,
@@ -201,19 +202,20 @@ describe('amounts: TTC first, VAT 20 %, to the centime', () => {
 });
 
 describe('who is left out', () => {
-  it('test companies, mail switched off, no verified owner e-mail, locked, free accounts without dates, a non-owner address', async () => {
+  it('test companies, no verified owner e-mail, locked, free accounts without dates, a non-owner address', async () => {
     const d = await today();
     const E = await plus(d, 7);
     const ok = await company({ trialEnd: E });
     const test = await company({ trialEnd: E, test: true });
-    const off = await company({ trialEnd: E, mail: false });
+    const off = await company({ trialEnd: E, mail: false }); // own mail switch off: still gets the service e-mail
     const none = await company({ trialEnd: E, email: null });
     const unverified = await company({ trialEnd: E, verified: false });
     const locked = await company({ state: 'locked', trialEnd: E });
     const free = await company({ state: 'active', subscription: false }); // active by hand, no dates: nothing to remind
     const rows = (await due(d)).map((r) => r.company_id);
     expect(rows).toContain(ok);
-    for (const [name, id] of Object.entries({ test, off, none, unverified, locked, free })) expect(rows, name).not.toContain(id);
+    expect(rows, 'mail switch off').toContain(off);
+    for (const [name, id] of Object.entries({ test, none, unverified, locked, free })) expect(rows, name).not.toContain(id);
     // the e-mail goes to the owner's address, never to another member's
     const other = await company({ trialEnd: E });
     const admin = (await sql<{ id: string }>(`SELECT m.user_id AS id FROM public.memberships m JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id WHERE m.company_id = $1 AND NOT r.is_owner LIMIT 1`, [other]))[0]!.id;
@@ -280,12 +282,12 @@ describe('the log: at most one e-mail per company and event', () => {
     expect(await kindsOf(id, await plus(P2, -10))).toEqual(['renewal_10']);
   });
 
-  it('the claim checks the company again: switched off, a test company, or paid in the meantime = false', async () => {
+  it('the claim checks the company again: a test company, or paid in the meantime = false', async () => {
     const d = await today();
     const E = await plus(d, 7);
-    const a = await company({ trialEnd: E });
-    await sql(`UPDATE public.mail_settings SET master_on = false WHERE company_id = $1`, [a]);
-    expect(await claim(a, 'trial_7d', E, d)).toBe(false);
+    const a = await company({ trialEnd: E, mail: false });
+    expect(await claim(a, 'trial_7d', E, d), 'own mail switch off does not stop it').toBe(true);
+    await finish(a, 'trial_7d', E, 'sent');
     const b = await company({ trialEnd: E });
     await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [b]);
     expect(await claim(b, 'trial_7d', E, d)).toBe(false);
@@ -293,7 +295,7 @@ describe('the log: at most one e-mail per company and event', () => {
     await sql(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [c]);
     expect(await claim(c, 'trial_7d', E, d)).toBe(false);
     expect(await claim(c, 'trial_7d', await plus(E, 1), d)).toBe(false); // an anchor that is not the company's
-    expect((await sql(`SELECT 1 FROM app.billing_mail_log WHERE company_id = ANY($1::uuid[])`, [[a, b, c]])).length).toBe(0);
+    expect((await sql(`SELECT 1 FROM app.billing_mail_log WHERE company_id = ANY($1::uuid[])`, [[b, c]])).length).toBe(0);
   });
 
   it('only app_mailer may call the three functions and nobody may touch the log table', async () => {

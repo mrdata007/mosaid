@@ -34,7 +34,7 @@ async function company(o: { state?: 'trial' | 'active'; trialEnd?: string; paidU
   const state = o.state ?? 'trial';
   await sql(`UPDATE public.companies SET plan_state = $2::app.plan_state, trial_ends_on = $3::date, created_at = now() - interval '20 days' WHERE id = $1`, [id, state, o.trialEnd ?? '2099-01-01']);
   if (o.paidUntil) await sql(`UPDATE public.companies SET paid_until = $2::date, grace_until = $2::date + 10 WHERE id = $1`, [id, o.paidUntil]);
-  if (o.mail ?? true) await sql(`INSERT INTO public.mail_settings (company_id, master_on) VALUES ($1, true)`, [id]);
+  if (o.mail === false) await sql(`INSERT INTO public.mail_settings (company_id, master_on) VALUES ($1, false)`, [id]); // service mail: ignored
   await sql(`INSERT INTO auth.credentials (user_id, email, email_verified_at) VALUES ($1, $2, now())`, [co.userIds.owner, `owner${seq}@mosaid.test`]);
   if (o.lang) await sql(`UPDATE public.users SET preferred_language = $2 WHERE id = $1`, [co.userIds.owner, o.lang]);
   if (o.test) await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [id]);
@@ -157,16 +157,17 @@ describe('the job', () => {
     expect((await logRows(last.companyId)).map((r) => r.kind)).toEqual(['grace_end']);
   });
 
-  it('test companies and companies with the mail switch off get nothing', async () => {
+  it('test companies get nothing; a company whose own mail switch is off still gets the service e-mail', async () => {
     const d = await today();
     const E = addDays(d, 7);
     const test = await company({ trialEnd: E, test: true });
     const off = await company({ trialEnd: E, mail: false });
     const m = recordingTemplateMailer();
     await runBillingMails({ db: t.db, mailer: m }, { dryRun: false });
-    expect(m.sent.some((x) => x.to === `owner${seq - 1}@mosaid.test` || x.to === `owner${seq}@mosaid.test`)).toBe(false);
+    expect(m.sent.some((x) => x.to === `owner${seq - 1}@mosaid.test`)).toBe(false); // the test company
+    expect(m.sent.some((x) => x.to === `owner${seq}@mosaid.test`)).toBe(true); // mail switch off: still sent
     expect(await logRows(test.companyId)).toEqual([]);
-    expect(await logRows(off.companyId)).toEqual([]);
+    expect(await logRows(off.companyId)).toEqual([{ kind: 'trial_7d', state: 'sent', attempts: 1 }]);
   });
 
   it('dry run: counted, nothing claimed or sent (also for a coming day); a day without dry run is refused', async () => {
