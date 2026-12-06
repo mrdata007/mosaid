@@ -274,7 +274,7 @@ describe('rights', () => {
     expect([await countLists(), await countRows()]).toEqual(n);
 
     // calc.price held (and what it requires) but not data.import
-    for (const code of ['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view']) await setPermission(h, h.A, 'achats', code, true);
+    for (const code of ['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'costs.view']) await setPermission(h, h.A, 'achats', code, true);
     const achats = h.tok(h.A, 'achats');
     expect((await h.op('calc.price_lists', achats)).status).toBe(200);
     // the two writes of the importer need data.import too: calc.price alone is refused, straight through the API
