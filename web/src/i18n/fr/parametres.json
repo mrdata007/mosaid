@@ -481,6 +481,7 @@
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
       "sitePrices": "Attention : droits de chantier et droits de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (par exemple les réceptions du dépôt).",
       "later": "arrive avec les assistants IA",
+      "calcPriceNote": "Pour voir les coûts et les marges, cochez aussi « Voir les coûts ».",
       "refused": {
         "forbidden_role": "Seul le propriétaire modifie les rôles.",
         "owner_role_locked": "Le rôle Propriétaire ne se modifie pas.",
@@ -656,7 +657,7 @@
     "bank_reconcile": "Confirmer et annuler des rapprochements bancaires",
     "portal_manage": "Gérer l'espace client (invitations et documents partagés)",
     "calc_use": "Faire des calculs (quantités, sans prix)",
-    "calc_price": "Voir et mettre les coûts, marges et prix du Calculateur",
+    "calc_price": "Mettre les prix du Calculateur (coûts et marges : avec « Voir les coûts »)",
     "calc_templates": "Modifier les formules et les modèles du Calculateur"
   },
   "voice": {

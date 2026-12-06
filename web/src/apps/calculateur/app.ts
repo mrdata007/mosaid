@@ -21,9 +21,9 @@ export const CALCULATEUR: AppDef = {
   actions: {
     calculs: { titleKey: 'calc:menu.calculs', needs: ['calc.use'], views: [] },
     // the money pages: hidden from a site-scoped person too (1446: never Calculateur money, even with calc.price ticked)
-    tarifs: { titleKey: 'calc:menu.tarifs', needs: ['calc.price'], notSiteScoped: true, views: [] },
-    'sans-valeur': { titleKey: 'calc:menu.sansValeur', needs: ['calc.price', 'purchase_prices.view'], notSiteScoped: true, views: [] },
-    'listes-prix': { titleKey: 'calc:menu.listesPrix', needs: ['calc.price'], notSiteScoped: true, views: [] },
-    reglages: { titleKey: 'calc:menu.reglages', needs: ['calc.price'], notSiteScoped: true, views: [] },
+    tarifs: { titleKey: 'calc:menu.tarifs', needs: ['calc.price', 'costs.view'], notSiteScoped: true, views: [] },
+    'sans-valeur': { titleKey: 'calc:menu.sansValeur', needs: ['calc.price', 'costs.view', 'purchase_prices.view'], notSiteScoped: true, views: [] },
+    'listes-prix': { titleKey: 'calc:menu.listesPrix', needs: ['calc.price', 'costs.view'], notSiteScoped: true, views: [] },
+    reglages: { titleKey: 'calc:menu.reglages', needs: ['calc.price', 'costs.view'], notSiteScoped: true, views: [] },
   },
 };

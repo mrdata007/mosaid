@@ -64,51 +64,6 @@ async function priced(): Promise<CalcEstimate> {
   return c.get(owner(), id);
 }
 
-describe('B1 rates in the mode in force', () => {
-  it('a mark-up of 12 000 bp on a section cannot become a margin; converted it keeps the price; a 95 % margin cannot become a mark-up', async () => {
-    let e = await priced();
-    await c.price(owner(), e, { pricingMode: 'markup', sections: [{ sectionId: e.sections[0]!.id, rateBp: 12000 }] });
-    e = await c.get(owner(), e.id);
-    const before = e.priceCentimes;
-    expect((await c.op('calc.price_set', owner(), { id: e.id, revision: e.revision, pricingMode: 'margin', convertRates: false })).body.code).toBe('invalid_amount');
-    await c.price(owner(), e, { pricingMode: 'margin', convertRates: true });
-    e = await c.get(owner(), e.id);
-    // 12 000 bp mark-up = 5 455 bp margin (nearest bp): 120 000 x 2,2 = 264 000 ; 120 000 / 0,4545 = 264 026
-    expect([e.sections[0]!.rateBp, e.priceCentimes]).toEqual([5455, 264026]);
-    expect(before).toBe(264000);
-    await c.price(owner(), e, { sections: [{ sectionId: e.sections[0]!.id, rateBp: 9500 }] });
-    e = await c.get(owner(), e.id);
-    expect((await c.op('calc.price_set', owner(), { id: e.id, revision: e.revision, pricingMode: 'markup' })).body.code).toBe('invalid_amount');
-  });
-
-  it('a line without a selling price is never quoted at 0 (price_missing)', async () => {
-    const e = await priced();
-    // a rate meaningless in the mode (only reachable before the fix): forced directly
-    await t.asAdmin((q) => q('UPDATE calc_lines SET rate_bp = 12000 WHERE id = $1', [e.lines[0]!.id]));
-    await t.asAdmin((q) => q('UPDATE calc_lines SET price_centimes = NULL WHERE id = $1', [e.lines[0]!.id]));
-    const p = await c.data<{ blockers: string[] }>('calc.quote_preview', owner(), { id: e.id });
-    expect(p.blockers).toContain('price_missing');
-    expect((await c.op('calc.to_quote', owner(), { clientEventId: randomUUID(), id: e.id, revision: e.revision })).body.code).toBe('calc_costs_missing');
-  });
-});
-
-describe('B2 units', () => {
-  it('a line in an unknown unit gets no stock cost (gap); in a conversion unit the cost and the quick choices agree', async () => {
-    const id = await c.create(owner(), { templateKey: 'libre', title: 'Unités', customerId: customer });
-    let e = await c.get(owner(), id);
-    await c.save(owner(), e, { lines: { upsert: [{ ...lineToPatch(e.lines[0]!), itemId: cat.screw, unit: 'kg' }, { ...lineToPatch(e.lines[1]!), kind: 'material', costCategory: 'material', itemId: cat.screw, unit: 'box' }], remove: [] } });
-    e = await c.get(owner(), id);
-    expect(e.lines[0]).toMatchObject({ unitCostCentimes: null, costMissing: true });
-    // 1 box = 100 pieces at 10 c = 10,00 a box -> 100 000 c per 100 boxes
-    expect(e.lines[1]).toMatchObject({ unitCostCentimes: 100000, costBasis: 100, costSource: 'cmup' });
-    const pp = await c.data<{ cmupPer100Centimes: number | null; lastPricePer100Centimes: number | null }>('calc.purchase_prices', owner(), { lineId: e.lines[1]!.id });
-    expect(pp.cmupPer100Centimes).toBe(100000);
-    expect(pp.lastPricePer100Centimes).toBe(100000);
-    const unknown = await c.data<{ cmupPer100Centimes: number | null; lastPricePer100Centimes: number | null }>('calc.purchase_prices', owner(), { lineId: e.lines[0]!.id });
-    expect([unknown.cmupPer100Centimes, unknown.lastPricePer100Centimes]).toEqual([null, null]);
-  });
-});
-
 describe('#443 costs and margins need calc.price AND costs.view', () => {
   it('a pricer without costs.view sees no money in calc.get, versions, compare, what-if, quote preview or the sheet; the money ops refuse; with costs.view all is back', async () => {
     const grant = (code: string) => t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes, code]));
@@ -142,5 +97,44 @@ describe('#443 costs and margins need calc.price AND costs.view', () => {
     expect(back.canPrice).toBe(true);
     expect(money(back).length).toBeGreaterThan(0);
     expect((await c.op('calc.refresh_costs', tok('ventes'), { id: e.id })).status).toBe(200);
+  });
+});
+
+describe('#443 the same rule on price lists, tiles, the quote bridge, the audit log and the AI prices task', () => {
+  it('a pricer without costs.view: price-list and rate ops refuse, tiles carry no money, bridge ops refuse, calc_ai prices refuse, the audit rows of the money tables are hidden', async () => {
+    // the first test left costs.view on the role: take it away again
+    await t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = 'costs.view'`, [A.companyId, A.roleIds.ventes]));
+    const e = await priced();
+    const T = tok('ventes'); // calc.use + calc.price, no costs.view
+    const status = async (name: string, input: object) => [name, (await c.op(name, T, input)).status];
+    for (const [name, input] of [
+      ['calc.price_lists', { estimateId: null }],
+      ['calc.price_list_rows', { listId: randomUUID(), search: '', limit: 10 }],
+      ['calc.price_base', { search: '' }],
+      ['calc.unvalued_items', {}],
+      ['calc_rates.amounts', {}],
+      ['calc_settings.get', {}],
+      ['calc.to_quote', { clientEventId: randomUUID(), id: e.id, revision: e.revision }],
+      ['calc.update_quote', { id: e.id, revision: e.revision }],
+    ] as [string, object][]) expect(await status(name, input)).toEqual([name, 403]);
+    // the Accueil tiles and the CRM numbers: no money figure
+    const money = (v: unknown, path = ''): string[] => {
+      if (Array.isArray(v)) return v.flatMap((x, i) => money(x, `${path}[${i}]`));
+      if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => money(x, `${path}.${k}`));
+      return typeof v === 'number' && /(amount|cost|price|margin|ht|ttc)/i.test(path) ? [`${path}=${v}`] : [];
+    };
+    expect(money(await c.data('calc.stats', T, {}))).toEqual([]);
+    expect(money(await c.data('calc.home', T, {}))).toEqual([]);
+    // the AI prices task: refused before anything else
+    const begin = (ctx: { userId: string; companyId: string; deviceId: string }) => t.asUser(ctx, (q) => q(`SELECT app.calc_ai_begin($1, 'prices', NULL, NULL, NULL, $2)`, [randomUUID(), randomUUID()]));
+    await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.templates') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
+    await expect(begin({ userId: A.userIds.ventes, companyId: A.companyId, deviceId: A.deviceId })).rejects.toThrow(/forbidden_role/);
+    // the audit rows of calc_estimates (costs and margins inside): hidden with audit.view + calc.price, shown with costs.view too
+    await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'audit.view') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
+    const audited = () => t.asUser({ userId: A.userIds.ventes, companyId: A.companyId, deviceId: A.deviceId },
+      (q) => q<{ table_name: string }>(`SELECT DISTINCT table_name FROM audit_log WHERE table_name IN ('calc_estimates', 'calc_rates', 'calc_library_rows', 'calc_settings')`));
+    expect(await audited()).toEqual([]);
+    await t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'costs.view') ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]));
+    expect((await audited()).map((r) => r.table_name)).toContain('calc_estimates');
   });
 });

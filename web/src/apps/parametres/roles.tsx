@@ -291,6 +291,7 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
                       {x.code}
                     </code>
                     {LATER_CODES.has(x.code) && <span className="mo-admin__later">{t('roles.grid.later')}</span>}
+                    {x.code === 'calc.price' && <span className="mo-admin__later">{t('roles.grid.calcPriceNote')}</span>}
                   </label>
                 </div>
               );
