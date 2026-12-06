@@ -116,7 +116,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </cellXfs>
 </styleSheet>`;
 
-// Tiny evaluator for the formulas used below (+ - * / comparisons, SUM, MIN, MAX, IF, A1 refs, ranges),
+// Tiny evaluator for the formulas used below (+ - * / comparisons, SUM, MIN, MAX, IF, ROUND, A1 refs, ranges),
 // so every formula also carries a cached value: previews and Protected View do not show empty cells.
 const refToIdx = (ref) => {
   const m = /^([A-Z]+)(\d+)$/.exec(ref);
@@ -151,13 +151,19 @@ function evaluateSheet(sheet) {
     MIN: (...a) => Math.min(...flat(a)),
     MAX: (...a) => Math.max(...flat(a)),
     IF: (c, t, f) => (c ? t : f),
+    // Excel ROUND: half away from zero on the 15-significant-digit value (so 10.005 gives 10.01).
+    ROUND: (x, d) => {
+      const a = Math.abs(Number(x.toPrecision(15)));
+      const r = Number(Math.round(Number(`${a}e${d}`)) + `e-${d}`);
+      return Number.isFinite(r) ? Math.sign(x) * r : 0;
+    },
   };
   const run = (f) => {
     const js = f
       .replace(/\$/g, '')
       .replace(/([A-Z]+\d+):([A-Z]+\d+)/g, (_, a, b) => `R("${a}","${b}")`)
       .replace(/(?<![A-Z"])([A-Z]{1,2}\d+)(?![\d"(])/g, (_, a) => `C("${a}")`);
-    return new Function('R', 'C', 'SUM', 'MIN', 'MAX', 'IF', `return (${js});`)(range, cellAt, fns.SUM, fns.MIN, fns.MAX, fns.IF);
+    return new Function('R', 'C', 'SUM', 'MIN', 'MAX', 'IF', 'ROUND', `return (${js});`)(range, cellAt, fns.SUM, fns.MIN, fns.MAX, fns.IF, fns.ROUND);
   };
   return { cellAt };
 }
@@ -265,11 +271,11 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
       ['Adresse :', 'Casablanca, Maroc', '', 'ICE Client :', '000000000000000'],
       [],
       [H('Référence'), H('Désignation'), H('Qté'), H('PU HT (DH)'), H('TVA %'), H('Total HT (DH)'), H('Total TTC (DH)')],
-      ['ART-001', 'Fourniture ou prestation exemple 1', 10, 450, 20, F('C8*D8'), F('F8*(1+E8/100)')],
-      ['ART-002', 'Fourniture ou prestation exemple 2', 5, 1200, 20, F('C9*D9'), F('F9*(1+E9/100)')],
-      ['ART-003', 'Prestation taux réduit (si applicable)', 2, 800, 10, F('C10*D10'), F('F10*(1+E10/100)')],
-      ['', '', 0, 0, 20, F('C11*D11'), F('F11*(1+E11/100)')],
-      ['', '', 0, 0, 20, F('C12*D12'), F('F12*(1+E12/100)')],
+      ['ART-001', 'Fourniture ou prestation exemple 1', 10, 450, 20, F('ROUND(C8*D8,2)'), F('F8+ROUND(F8*E8/100,2)')],
+      ['ART-002', 'Fourniture ou prestation exemple 2', 5, 1200, 20, F('ROUND(C9*D9,2)'), F('F9+ROUND(F9*E9/100,2)')],
+      ['ART-003', 'Prestation taux réduit (si applicable)', 2, 800, 10, F('ROUND(C10*D10,2)'), F('F10+ROUND(F10*E10/100,2)')],
+      ['', '', 0, 0, 20, F('ROUND(C11*D11,2)'), F('F11+ROUND(F11*E11/100,2)')],
+      ['', '', 0, 0, 20, F('ROUND(C12*D12,2)'), F('F12+ROUND(F12*E12/100,2)')],
       [],
       ['', '', '', '', T('Total HT'), F('SUM(F8:F12)', true)],
       ['', '', '', '', T('Total TVA'), F('SUM(G8:G12)-SUM(F8:F12)', true)],
@@ -288,9 +294,9 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
       ['Client :', 'Client Exemple SARL', '', 'ICE Client :', '000000000000000'],
       [],
       [H('Référence'), H('Désignation'), H('Qté'), H('PU HT (DH)'), H('TVA %'), H('Total HT (DH)'), H('Total TTC (DH)')],
-      ['LOT-01', 'Prestation ou article 1', 1, 15000, 20, F('C6*D6'), F('F6*(1+E6/100)')],
-      ['LOT-02', 'Prestation ou article 2', 1, 8500, 20, F('C7*D7'), F('F7*(1+E7/100)')],
-      ['', '', 0, 0, 20, F('C8*D8'), F('F8*(1+E8/100)')],
+      ['LOT-01', 'Prestation ou article 1', 1, 15000, 20, F('ROUND(C6*D6,2)'), F('F6+ROUND(F6*E6/100,2)')],
+      ['LOT-02', 'Prestation ou article 2', 1, 8500, 20, F('ROUND(C7*D7,2)'), F('F7+ROUND(F7*E7/100,2)')],
+      ['', '', 0, 0, 20, F('ROUND(C8*D8,2)'), F('F8+ROUND(F8*E8/100,2)')],
       [],
       ['', '', '', '', T('Total HT'), F('SUM(F6:F8)', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('SUM(G6:G8)', true)],
@@ -305,19 +311,19 @@ writeWorkbook('modele-situation-travaux-decompte-btp.xlsx', [
     widths: [10, 34, 8, 26, 14, 12, 26, 16, 16],
     rows: [
       [B('SITUATION DE TRAVAUX & DÉCOMPTE PROVISOIRE BTP — CCAG-T Maroc (mosaid.ma)')],
-      ['Marché n° :', 'MP-2026-01', '', 'Montant Marché TTC (DH) :', 1500000, '', 'Plafond RG (montant) :', F('E2*H3/100', true)],
+      ['Marché n° :', 'MP-2026-01', '', 'Montant Marché TTC (DH) :', 1500000, '', 'Plafond RG (montant) :', F('ROUND(E2*H3/100,2)', true)],
       ['Décompte n° :', 'DP n° 02', '', 'RG cumulée antérieure :', 35000, '', 'Taux plafond RG (%) :', 7],
       ['', '', '', 'Taux de TVA (%) :', 20, '', 'Taux RG par décompte (%) :', 10],
       [H('N° Prix'), H('Désignation des travaux'), H('Unité'), H('Qté Marché'), H('PU HT (DH)'), H('Qté antér.'), H('Qté période'), H('Cumul HT (DH)'), H('Période HT (DH)')],
-      ['1.1', 'Terrassements généraux', 'm³', 500, 95, 300, 150, F('(F6+G6)*E6'), F('G6*E6')],
-      ['1.2', 'Béton armé fondations', 'm³', 220, 1450, 80, 90, F('(F7+G7)*E7'), F('G7*E7')],
-      ['1.3', 'Maçonnerie agglos 15 cm', 'm²', 800, 160, 0, 320, F('(F8+G8)*E8'), F('G8*E8')],
-      ['1.4', 'Enduit ciment intérieur/extérieur', 'm²', 1600, 75, 0, 400, F('(F9+G9)*E9'), F('G9*E9')],
+      ['1.1', 'Terrassements généraux', 'm³', 500, 95, 300, 150, F('ROUND((F6+G6)*E6,2)'), F('ROUND(G6*E6,2)')],
+      ['1.2', 'Béton armé fondations', 'm³', 220, 1450, 80, 90, F('ROUND((F7+G7)*E7,2)'), F('ROUND(G7*E7,2)')],
+      ['1.3', 'Maçonnerie agglos 15 cm', 'm²', 800, 160, 0, 320, F('ROUND((F8+G8)*E8,2)'), F('ROUND(G8*E8,2)')],
+      ['1.4', 'Enduit ciment intérieur/extérieur', 'm²', 1600, 75, 0, 400, F('ROUND((F9+G9)*E9,2)'), F('ROUND(G9*E9,2)')],
       [],
       ['', '', '', '', '', '', T('Total HT'), F('SUM(H6:H9)', true), F('SUM(I6:I9)', true)],
-      ['', '', '', '', '', '', T('TVA (taux en E4)'), F('H11*$E$4/100', true), F('I11*$E$4/100', true)],
+      ['', '', '', '', '', '', T('TVA (taux en E4)'), F('ROUND(H11*$E$4/100,2)', true), F('ROUND(I11*$E$4/100,2)', true)],
       ['', '', '', '', '', '', T('Total TTC'), F('H11+H12', true), F('I11+I12', true)],
-      ['', '', '', '', '', '', T('RG prélevée (taux H4, plafond H2)'), '', F('MIN(I13*$H$4/100,MAX(0,H2-E3))', true)],
+      ['', '', '', '', '', '', T('RG prélevée (taux H4, plafond H2)'), '', F('MIN(ROUND(I13*$H$4/100,2),MAX(0,H2-E3))', true)],
       ['', '', '', '', '', '', T('Net à payer (DH)'), '', F('I13-I14', true)],
     ],
   },
@@ -333,10 +339,10 @@ writeWorkbook('modele-feuille-pointage-ouvriers.xlsx', [
       ['Chantier / Atelier :', 'Chantier Résidence Atlas', '', 'Mois :', 'Décembre 2026'],
       ['Heures par jour :', 8, '', 'Coef. HS jour (+25 %) :', 1.25, '', 'Coef. HS nuit (+50 %) :', 1.5],
       [H('Nom et Prénom'), H('Poste / Métier'), H('Jours norm.'), H('Demi-journ.'), H('HS +25 % (h)'), H('HS +50 % (h)'), H('Taux jour (DH)'), H('Taux h. (DH)'), H('Brut estimé (DH)')],
-      ['Ahmed Benali', 'Chef d’équipe', 24, 0, 8, 0, 260, F('G5/$B$3'), F('(C5+D5*0.5)*G5+E5*H5*$E$3+F5*H5*$H$3')],
-      ['Youssef Idrissi', 'Maçon qualifié', 22, 2, 4, 2, 190, F('G6/$B$3'), F('(C6+D6*0.5)*G6+E6*H6*$E$3+F6*H6*$H$3')],
-      ['Karim Tazi', 'Manœuvre', 25, 0, 0, 0, 145, F('G7/$B$3'), F('(C7+D7*0.5)*G7+E7*H7*$E$3+F7*H7*$H$3')],
-      ['Omar Chraibi', 'Menuisier alu', 23, 1, 6, 0, 210, F('G8/$B$3'), F('(C8+D8*0.5)*G8+E8*H8*$E$3+F8*H8*$H$3')],
+      ['Ahmed Benali', 'Chef d’équipe', 24, 0, 8, 0, 260, F('G5/$B$3'), F('ROUND((C5+D5*0.5)*G5+E5*H5*$E$3+F5*H5*$H$3,2)')],
+      ['Youssef Idrissi', 'Maçon qualifié', 22, 2, 4, 2, 190, F('G6/$B$3'), F('ROUND((C6+D6*0.5)*G6+E6*H6*$E$3+F6*H6*$H$3,2)')],
+      ['Karim Tazi', 'Manœuvre', 25, 0, 0, 0, 145, F('G7/$B$3'), F('ROUND((C7+D7*0.5)*G7+E7*H7*$E$3+F7*H7*$H$3,2)')],
+      ['Omar Chraibi', 'Menuisier alu', 23, 1, 6, 0, 210, F('G8/$B$3'), F('ROUND((C8+D8*0.5)*G8+E8*H8*$E$3+F8*H8*$H$3,2)')],
       [],
       [T('TOTAL ÉQUIPE'), '', F('SUM(C5:C8)', true), F('SUM(D5:D8)', true), F('SUM(E5:E8)', true), F('SUM(F5:F8)', true), '', '', F('SUM(I5:I8)', true)],
     ],
@@ -353,13 +359,13 @@ writeWorkbook('modele-bpde-dossier-marches-publics.xlsx', [
       ['Appel d’offres n° :', 'AO-2026-XXX', '', 'Maître d’ouvrage :', 'Administration / Commune'],
       ['Taux de TVA (%) :', 20],
       [H('N° Prix'), H('Désignation des prestations'), H('Unité'), H('Quantité'), H('PU HT (DH)'), H('Prix Total HT (DH)')],
-      ['1', 'Installation et repli de chantier', 'Forfait', 1, 25000, F('D5*E5')],
-      ['2', 'Fourniture et pose menuiserie aluminium', 'm²', 180, 1150, F('D6*E6')],
-      ['3', 'Peinture acrylique deux couches', 'm²', 950, 68, F('D7*E7')],
-      ['4', 'Électricité et appareillage', 'Lot', 1, 64000, F('D8*E8')],
+      ['1', 'Installation et repli de chantier', 'Forfait', 1, 25000, F('ROUND(D5*E5,2)')],
+      ['2', 'Fourniture et pose menuiserie aluminium', 'm²', 180, 1150, F('ROUND(D6*E6,2)')],
+      ['3', 'Peinture acrylique deux couches', 'm²', 950, 68, F('ROUND(D7*E7,2)')],
+      ['4', 'Électricité et appareillage', 'Lot', 1, 64000, F('ROUND(D8*E8,2)')],
       [],
       ['', '', '', '', T('Total HT'), F('SUM(F5:F8)', true)],
-      ['', '', '', '', T('TVA (taux en B3)'), F('F10*$B$3/100', true)],
+      ['', '', '', '', T('TVA (taux en B3)'), F('ROUND(F10*$B$3/100,2)', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('F10+F11', true)],
     ],
   },
@@ -426,11 +432,11 @@ writeWorkbook('pack-bl-bc-fiche-stock-maroc.xlsx', [
       ['N° BC :', 'BC-2026-0001', '', 'Fournisseur :', 'Fournisseur Exemple'],
       ['Taux de TVA (%) :', 20],
       [H('Référence'), H('Désignation'), H('Qté'), H('PU HT (DH)'), H('Total HT (DH)')],
-      ['MAT-01', 'Ciment CPJ 45 (sac 50 kg)', 200, 72, F('C5*D5')],
-      ['MAT-02', 'Fer à béton Ø10 (barre 12 m)', 150, 96, F('C6*D6')],
+      ['MAT-01', 'Ciment CPJ 45 (sac 50 kg)', 200, 72, F('ROUND(C5*D5,2)')],
+      ['MAT-02', 'Fer à béton Ø10 (barre 12 m)', 150, 96, F('ROUND(C6*D6,2)')],
       [],
       ['', '', '', T('Total HT (DH)'), F('SUM(E5:E6)', true)],
-      ['', '', '', T('Total TTC (TVA en B3)'), F('E8*(1+$B$3/100)', true)],
+      ['', '', '', T('Total TTC (TVA en B3)'), F('E8+ROUND(E8*$B$3/100,2)', true)],
     ],
   },
   {

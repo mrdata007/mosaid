@@ -13,6 +13,11 @@
     const v = W.parseFrNumber(el.value);
     return Number.isFinite(v) ? v : 0;
   };
+  // Money tools work in integer centimes (BigInt), rounded once half up per displayed line; totals are sums of the
+  // displayed lines. cents/bp read the typed text exactly; dh turns centimes into the number the formatter shows.
+  const cents = (el) => (el ? W.toCents(el.value) : 0n);
+  const bp = (el) => (el ? W.toBp(el.value) : 0n);
+  const dh = (c) => Number(c) / 100;
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   // =========================================================================
@@ -129,50 +134,52 @@
     const getPeriods = () =>
       [...rowsWrap.querySelectorAll('input[data-rg-row]')].map((inp, i) => ({
         idx: i + 1,
-        ht: Math.max(0, num(inp)),
+        ht: cents(inp),
       }));
 
     const run = () => {
-      const marcheTtc = Math.max(0, num(marcheEl));
-      const taux = Math.max(0, num(tauxEl)) / 100;
-      const plafondPct = Math.max(0, num(plafondEl)) / 100;
-      const tvaRate = Math.max(0, num(tvaEl)) / 100;
-      const plafondDh = marcheTtc * plafondPct;
+      const marcheTtc = cents(marcheEl);
+      const taux = bp(tauxEl);
+      const plafondBp = bp(plafondEl);
+      const tvaBp = bp(tvaEl);
+      const plafond = W.pctOf(marcheTtc, plafondBp);
 
-      let cumTtc = 0;
-      let cumRg = 0;
-      let totalNet = 0;
+      let cumTtc = 0n;
+      let cumRg = 0n;
+      let totalNet = 0n;
       const periods = getPeriods();
 
       const trs = periods
         .map((p) => {
-          const ttc = p.ht * (1 + tvaRate);
+          // Every figure shown is rounded once; TTC = HT + displayed VAT, retention comes from the displayed TTC,
+          // and every cumulative figure is the sum of the displayed lines.
+          const ttc = p.ht + W.pctOf(p.ht, tvaBp);
           cumTtc += ttc;
-          const rgBrute = ttc * taux;
-          const restePlafond = Math.max(0, plafondDh - cumRg);
-          const rgPrelevee = Math.min(rgBrute, restePlafond);
+          const rgBrute = W.pctOf(ttc, taux);
+          const restePlafond = plafond > cumRg ? plafond - cumRg : 0n;
+          const rgPrelevee = rgBrute < restePlafond ? rgBrute : restePlafond;
           cumRg += rgPrelevee;
           const net = ttc - rgPrelevee;
           totalNet += net;
-          const atteint = cumRg >= plafondDh && plafondDh > 0;
+          const atteint = cumRg >= plafond && plafond > 0n;
           return `<tr>
             <td>Décompte n° ${p.idx}</td>
-            <td class="num">${fmt(p.ht)}</td>
-            <td class="num">${fmt(ttc)}</td>
-            <td class="num">${fmt(rgPrelevee)}</td>
-            <td class="num">${fmt(cumRg)}</td>
-            <td class="num"><strong>${fmt(net)}</strong></td>
-            <td><span class="calc__badge ${atteint ? 'calc__badge--ok' : 'calc__badge--warn'}">${atteint ? 'Plafond atteint' : `Reste ${fmt(Math.max(0, plafondDh - cumRg))}`}</span></td>
+            <td class="num">${fmt(dh(p.ht))}</td>
+            <td class="num">${fmt(dh(ttc))}</td>
+            <td class="num">${fmt(dh(rgPrelevee))}</td>
+            <td class="num">${fmt(dh(cumRg))}</td>
+            <td class="num"><strong>${fmt(dh(net))}</strong></td>
+            <td><span class="calc__badge ${atteint ? 'calc__badge--ok' : 'calc__badge--warn'}">${atteint ? 'Plafond atteint' : `Reste ${fmt(dh(plafond > cumRg ? plafond - cumRg : 0n))}`}</span></td>
           </tr>`;
         })
         .join('');
 
       outEl.innerHTML = `
         <div class="calc__kpis">
-          <div class="calc__kpi"><span class="calc__kpi-label">Plafond RG (${nf.format(plafondPct * 100)} %)</span><span class="calc__kpi-val">${fmt(plafondDh)}</span></div>
-          <div class="calc__kpi"><span class="calc__kpi-label">Travaux cumulés TTC</span><span class="calc__kpi-val">${fmt(cumTtc)}</span></div>
-          <div class="calc__kpi"><span class="calc__kpi-label">RG retenue cumulée</span><span class="calc__kpi-val">${fmt(cumRg)}</span></div>
-          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Total net à payer</span><span class="calc__kpi-val">${fmt(totalNet)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Plafond RG (${nf.format(Number(plafondBp) / 100)} %)</span><span class="calc__kpi-val">${fmt(dh(plafond))}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Travaux cumulés TTC</span><span class="calc__kpi-val">${fmt(dh(cumTtc))}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">RG retenue cumulée</span><span class="calc__kpi-val">${fmt(dh(cumRg))}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Total net à payer</span><span class="calc__kpi-val">${fmt(dh(totalNet))}</span></div>
         </div>
         <div class="calc__table-wrap">
           <table class="calc__table">
@@ -418,26 +425,37 @@
     const outEl = document.getElementById('dv-out');
 
     const run = () => {
-      const mat = Math.max(0, num(matEl));
       const chutesPct = Math.max(0, num(chutesEl)) / 100;
       const heures = Math.max(0, num(heuresEl));
-      const tauxH = Math.max(0, num(tauxHEl));
-      const fraisCh = Math.max(0, num(fraisChEl));
       const fgPct = Math.max(0, num(fgEl)) / 100;
       const margePct = Math.max(0, num(margeEl)) / 100;
       const tvaPct = Math.max(0, num(tvaEl)) / 100;
+      const tauxH = dh(cents(tauxHEl));
 
-      const matAvecChutes = mat * (1 + chutesPct);
-      const mo = heures * tauxH;
-      const debourseSec = matAvecChutes + mo + fraisCh;
-      const fraisGen = debourseSec * fgPct;
-      const prixRevient = debourseSec + fraisGen;
-      const benefice = prixRevient * margePct;
-      const pvHt = prixRevient + benefice;
-      const tva = pvHt * tvaPct;
-      const pvTtc = pvHt + tva;
-      const tauxMarque = pvHt > 0 ? (benefice / pvHt) * 100 : 0;
-      const coef = debourseSec > 0 ? pvHt / debourseSec : 0;
+      // Integer centimes, each displayed line rounded once (half up); every sum is made of the displayed lines,
+      // so HT + TVA = TTC on screen.
+      const matAvecChutesC = W.pctOf(cents(matEl), 10000n + bp(chutesEl));
+      const moC = W.divRound(bp(heuresEl) * cents(tauxHEl), 100n); // hundredths of hours x centimes
+      const fraisChC = cents(fraisChEl);
+      const debourseSecC = matAvecChutesC + moC + fraisChC;
+      const fraisGenC = W.pctOf(debourseSecC, bp(fgEl));
+      const prixRevientC = debourseSecC + fraisGenC;
+      const beneficeC = W.pctOf(prixRevientC, bp(margeEl));
+      const pvHtC = prixRevientC + beneficeC;
+      const tvaC = W.pctOf(pvHtC, bp(tvaEl));
+      const pvTtcC = pvHtC + tvaC;
+      const matAvecChutes = dh(matAvecChutesC);
+      const mo = dh(moC);
+      const fraisCh = dh(fraisChC);
+      const debourseSec = dh(debourseSecC);
+      const fraisGen = dh(fraisGenC);
+      const prixRevient = dh(prixRevientC);
+      const benefice = dh(beneficeC);
+      const pvHt = dh(pvHtC);
+      const tva = dh(tvaC);
+      const pvTtc = dh(pvTtcC);
+      const tauxMarque = pvHtC > 0n ? (benefice / pvHt) * 100 : 0;
+      const coef = debourseSecC > 0n ? pvHt / debourseSec : 0;
 
       outEl.innerHTML = `
         <div class="calc__kpis">
@@ -530,9 +548,9 @@
     const tvaRateEl = document.getElementById('kit-tva-rate');
     const tvaOut = document.getElementById('kit-tva-out');
     const runTva = () => {
-      const v = Math.max(0, num(tvaAmtEl));
       const r = Math.max(0, num(tvaRateEl)) / 100;
-      const { ht, tva, ttc } = W.vatSplit(v, r * 100, tvaModeEl.value);
+      // The typed text goes in as-is: it is read exactly to the centime (1.005 -> 1.01), never through a float.
+      const { ht, tva, ttc } = W.vatSplit(tvaAmtEl.value, tvaRateEl.value, tvaModeEl.value);
       tvaOut.innerHTML = `
         <div class="calc__kpis">
           <div class="calc__kpi"><span class="calc__kpi-label">Montant HT</span><span class="calc__kpi-val">${fmt(ht)}</span></div>

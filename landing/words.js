@@ -151,9 +151,10 @@
 
   // French number typing: spaces, no-break and narrow no-break spaces as thousands separators, comma as decimal
   // ("1 234,56", "1\u202f234,56" with a narrow no-break space, "1234.56", "1.234,56"). Anything unreadable gives NaN.
-  const parseFrNumber = (raw) => {
+  // normFr gives the plain "-123456.789" text (or null); the money helpers below read that text exactly.
+  const normFr = (raw) => {
     let t = String(raw ?? '').replace(/[\s\u00a0\u202f\u2009']/g, '');
-    if (!/^[+-]?[\d.,]+$/.test(t)) return NaN;
+    if (!/^[+-]?[\d.,]+$/.test(t)) return null;
     const lastComma = t.lastIndexOf(',');
     const lastDot = t.lastIndexOf('.');
     if (lastComma >= 0 && lastDot >= 0) {
@@ -166,6 +167,12 @@
     } else if (lastDot >= 0 && lastDot !== t.indexOf('.')) {
       t = t.split('.').join('');
     }
+    return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? t : null;
+  };
+
+  const parseFrNumber = (raw) => {
+    const t = normFr(raw);
+    if (t === null) return NaN;
     const v = Number(t);
     return Number.isFinite(v) ? v : NaN;
   };
@@ -178,26 +185,52 @@
       .map(parseFrNumber)
       .filter((v) => Number.isFinite(v) && v > 0);
 
+  // ---- Money in integer centimes (BigInt): one rule for every tool, rounded once, half up (site amounts are clamped
+  // to >= 0). The typed text is read digit by digit, never through a float, so 1.005 is exactly 100.5 centimes -> 101.
+  const MAX_CENTS = 99999999999999n; // 999 999 999 999,99
+  const divRound = (a, b) => (2n * a + b) / (2n * b); // a / b, half up (a >= 0, b > 0)
+  // Exact decimal -> BigInt scaled by 10^dec, half up. Typed string or number. null when it is not a number.
+  const parseScaled = (raw, dec) => {
+    const t = normFr(typeof raw === 'number' ? (Number.isFinite(raw) ? raw.toFixed(8) : '') : raw);
+    if (t === null) return null;
+    const neg = t[0] === '-';
+    const [ip, fp = ''] = t.replace(/^[+-]/, '').split('.');
+    let v = BigInt((ip || '0') + fp.padEnd(dec, '0').slice(0, dec));
+    if (fp.length > dec && fp.charCodeAt(dec) >= 53) v += 1n; // next digit >= 5: half up
+    return neg ? -v : v;
+  };
+  // Typed amount -> non-negative BigInt centimes (unreadable or negative = 0, capped).
+  const toCents = (raw) => {
+    const v = parseScaled(raw, 2);
+    return v === null || v < 0n ? 0n : v > MAX_CENTS ? MAX_CENTS : v;
+  };
+  // Typed rate or quantity -> non-negative BigInt hundredths (a rate of 20 % = 2000 basis points, 5.5 = 550).
+  const toBp = (raw) => {
+    const v = parseScaled(raw, 2);
+    return v === null || v < 0n ? 0n : v > 100000000n ? 100000000n : v;
+  };
+  const pctOf = (cents, bp) => divRound(cents * bp, 10000n); // centimes x basis points / 10000, half up
+
   // VAT in integer centimes, rounded once (half up), so that HT + TVA = TTC exactly in both directions.
   // mode 'ht': the amount is HT and the VAT is rounded; mode 'ttc': the amount is TTC and HT is rounded, VAT = TTC - HT.
+  // amount and ratePct may be typed strings (read exactly, no float) or numbers.
   const vatSplit = (amount, ratePct, mode) => {
-    const cents = BigInt(Math.round(Math.min(999999999999.99, Math.max(0, Number(amount) || 0)) * 100));
-    const bp = BigInt(Math.round(Math.max(0, Number(ratePct) || 0) * 100)); // rate in basis points
-    const div = (a, b) => (2n * a + b) / (2n * b); // round half up
+    const cents = toCents(amount);
+    const bp = toBp(ratePct); // rate in basis points
     let ht;
     let tva;
     let ttc;
     if (mode === 'ttc') {
       ttc = cents;
-      ht = div(ttc * 10000n, 10000n + bp);
+      ht = divRound(ttc * 10000n, 10000n + bp);
       tva = ttc - ht;
     } else {
       ht = cents;
-      tva = div(ht * bp, 10000n);
+      tva = pctOf(ht, bp);
       ttc = ht + tva;
     }
     return { ht: Number(ht) / 100, tva: Number(tva) / 100, ttc: Number(ttc) / 100, htCents: Number(ht), tvaCents: Number(tva), ttcCents: Number(ttc) };
   };
 
-  return { splitAmount, toFrenchDirhams, toArabicDirhams, parseFrNumber, parseBids, vatSplit };
+  return { splitAmount, toFrenchDirhams, toArabicDirhams, parseFrNumber, parseBids, vatSplit, parseScaled, toCents, toBp, pctOf, divRound };
 });
