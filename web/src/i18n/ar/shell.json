@@ -34,7 +34,8 @@
     "calendar": "التقويم",
     "pivot": "جدول محوري",
     "graph": "رسم بياني",
-    "activity": "الأنشطة"
+    "activity": "الأنشطة",
+    "switch": "العرض"
   },
   "systray": {
     "activities": "الأنشطة",

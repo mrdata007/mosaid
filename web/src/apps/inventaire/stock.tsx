@@ -136,6 +136,17 @@ export function availableValue(r: { qtyBase: string; usableQtyBase: string; valu
   return Math.round((r.valueCentimes * usable) / all);
 }
 
+/**
+ * UI polish E1: the status chip of a stock row, from figures stock.items already sends (no new rule): "Rupture" when
+ * the usable quantity is 0 or less, else "Bas" when the server lists the item under its reorder minimum (belowMin).
+ * "Réservé" is not drawn: stock.items sends no reserved quantity.
+ */
+export function stockChip(r: { usableQtyBase: string; belowMin: boolean }): { tone: 'danger' | 'warning'; s: 'danger' | 'warn'; labelKey: LabelKey } | null {
+  if (Number(r.usableQtyBase) <= 0) return { tone: 'danger', s: 'danger', labelKey: k('chip.out') };
+  if (r.belowMin) return { tone: 'warning', s: 'warn', labelKey: k('chip.low') };
+  return null;
+}
+
 export const STOCK_LIST = defineList({
   op: stockItems,
   key: 'inventaire.stock.list',
@@ -145,7 +156,8 @@ export const STOCK_LIST = defineList({
     { id: 'unitCost', labelKey: k('columns.unitCost'), widget: 'money', value: (r) => r.unitCostCentimes, width: 120, needs: ['stock_value.view', 'costs.view'] },
     // BUG-003 (retest 2026-11-26): Disponible and its value leave out the scrap place (Rebut, kind damaged)
     { id: 'value', labelKey: k('columns.value'), widget: 'money', value: (r) => availableValue(r), sort: 'value', width: 120, needs: ['stock_value.view'] },
-    { id: 'qty', labelKey: k('columns.onHand'), widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width: 110, danger: (r) => r.belowMin },
+    { id: 'qty', labelKey: k('columns.onHand'), widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width: 110, danger: (r) => r.belowMin, emphasis: true },
+    { id: 'chip', labelKey: k('columns.status'), widget: 'badge', value: (r) => stockChip(r)?.tone ?? null, badge: (r) => stockChip(r), width: 90, liveOnly: true },
     { id: 'adjust', labelKey: k('columns.adjust'), widget: 'text', value: () => null, width: 40, stub: true },
     { id: 'damaged', labelKey: k('columns.damaged'), widget: 'number', value: (r) => damagedQty(r), width: 110, optional: 'show' },
     { id: 'virtual', labelKey: k('columns.virtual'), widget: 'number', value: () => null, width: 150, stub: true },

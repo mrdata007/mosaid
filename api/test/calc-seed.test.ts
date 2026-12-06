@@ -166,7 +166,10 @@ describe('price from cost', () => {
   it('app._price_from_cost equals the existing formula (0068 tender line, 0028 quote from estimate) on shared vectors', async () => {
     const bodies = await t.asAdmin((q) => q<{ src: string }>(`SELECT prosrc AS src FROM pg_proc WHERE proname IN ('tender_line_price_from_estimate', 'create_quote_from_estimate')`));
     expect(bodies).toHaveLength(2);
-    for (const b of bodies) expect(b.src).toContain('* 10000 / (10000 - p_margin_bp))');
+    for (const b of bodies) {
+      expect(b.src).toContain('app._price_from_cost(est.total_centimes, p_margin_bp)');
+      expect(b.src).not.toContain('* 10000 / (10000 - p_margin_bp))');
+    }
     const vectors: [number, number][] = [[0, 0], [1, 0], [1, 5000], [3, 3333], [100000, 2000], [123457, 1500], [99999999, 9500], [1430000, 2500], [790272, 2000], [621810, 2000]];
     for (const [cost, m] of vectors) {
       const rows = await t.asAdmin((q) => q<{ a: string; b: string }>(

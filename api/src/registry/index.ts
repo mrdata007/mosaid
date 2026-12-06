@@ -3,6 +3,11 @@
 // template substitution, no semicolon, one statement starting with SELECT / WITH; a write is
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
 import { CALC_ENTRIES } from './calc.js';
+import { CALC_CONNECTION_ENTRIES } from './calc-connections.js';
+import { CALC_ANNEX_ENTRIES } from './calc-annex.js';
+import { CALC_PRICE_LIST_ENTRIES } from './calc-price-lists.js';
+import { CALC_AI_ENTRIES, CALC_AI_INTERNAL_ENTRIES } from './calc-ai.js';
+import { CALC_CRM_ENTRIES } from './calc-crm.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
 import { AI_ENTRIES, AI_INTERNAL_ENTRIES } from './ai.js';
@@ -167,6 +172,13 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...AI_DRAFTS_ENTRIES,
   // 1400-1407: Calculateur de devis
   ...CALC_ENTRIES,
+  ...CALC_CONNECTION_ENTRIES,
+  ...CALC_ANNEX_ENTRIES,
+  // 1419-1420: supplier price lists
+  ...CALC_PRICE_LIST_ENTRIES,
+  // 1440-1442: Mosaid IA proposals of the calculator
+  ...CALC_AI_ENTRIES,
+  ...CALC_CRM_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
@@ -191,4 +203,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...COLLECTION_INTERNAL_ENTRIES,
   // 1130: POST /v1/terms/accept
   ...TERMS_INTERNAL_ENTRIES,
+  // 1441: POST /v1/ai/calc-run
+  ...CALC_AI_INTERNAL_ENTRIES,
 ]);

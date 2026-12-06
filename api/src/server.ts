@@ -31,8 +31,10 @@ import { IMPORT_TARGETS } from './imports/targets/index.js';
 import type { AnyImportTarget } from './imports/targets/types.js';
 import { fileURLToPath } from 'node:url';
 import { registerAiRoutes } from './ai/routes.js';
+import { registerCalcAiRoutes } from './ai/calc-routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
+import { fileCalcAnnexes, registerCalcPdfRoutes, type CalcPdfDeps } from './pdf/calc-routes.js';
 import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
 import { registerOccasionalRoutes } from './payroll/occasional-routes.js';
 import { registerCnssRoutes } from './payroll/cnss-routes.js';
@@ -184,6 +186,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const portalPublicUrl = config.portalPublicUrl ?? 'https://portail.mosaid.ma';
   const portalPepper =
     config.portalPepper ?? createHmac('sha256', config.pinPepper).update('mosaid/portal-pepper/v1').digest('hex');
+  const calcPdfDeps: CalcPdfDeps = { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, files, masterKey: config.filesMasterKey ?? null };
   const pdfIdKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
 
   const app = Fastify({
@@ -355,6 +358,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
           localOcr: deps.localOcr ?? null,
         });
       }
+      // Calculateur phase 2b: the quote was just made / updated from a calculation: file its customer-safe annex with it
+      // (best effort, after the commit: a failure never fails the quote; the next download files it).
+      if (entry.op.name === 'calc.to_quote' || entry.op.name === 'calc.update_quote') {
+        await fileCalcAnnexes(calcPdfDeps, token, (input.data as { id: string }).id, req.log);
+      }
       let result: unknown = data;
       if (entry.op.name === 'portal.contacts_invite' && data && typeof data === 'object') {
         const inv = data as {
@@ -487,6 +495,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
   void app.register(async (scope) => {
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey: pdfIdKey });
+    // Calculateur phase 2b: the customer-safe annex (filed with the quote) and the internal sheet (never stored)
+    registerCalcPdfRoutes(scope, calcPdfDeps);
     registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // W4-4: occasional payment voucher and yearly list (streamed, never stored)
     registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
@@ -562,6 +572,18 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     scope.addHook('onRequest', modelRequest);
     registerAiRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      client: deps.aiClient ?? null,
+      knowledgeRoot: deps.knowledgeRoot ?? fileURLToPath(new URL('../../knowledge', import.meta.url)),
+      ipMax: config.filesIpMax,
+    });
+    // 1440-1442: Calculateur de devis, Mosaid IA proposals (same model client, same limits)
+    registerCalcAiRoutes(scope, {
       pool: deps.db,
       sessions,
       now,

@@ -80,7 +80,10 @@
     "noGroup": "Aucun",
     "activity": "Activités",
     "sortAsc": "Trier par ordre croissant",
-    "sortDesc": "Trier par ordre décroissant"
+    "sortDesc": "Trier par ordre décroissant",
+    "emptyStart": "Ajoutez le premier enregistrement.",
+    "emptyStartOrImport": "Commencez de zéro, ou importez vos données existantes.",
+    "emptyImport": "Importer depuis Excel"
   },
   "switcher": "Changer de vue",
   "actionsMenu": {
@@ -534,6 +537,10 @@
       "lot": "Lot {{n}} — {{object}}",
       "tender_lines": {
         "lotId": "Lot"
+      },
+      "calc_price_list": {
+        "supplier": "Fournisseur de la liste",
+        "listDate": "Date de la liste"
       }
     },
     "progress": {

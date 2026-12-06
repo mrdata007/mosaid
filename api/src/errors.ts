@@ -188,7 +188,15 @@ const CONFLICT: readonly DbCode[] = [
   'calc_nothing_to_show',
   'calc_too_many_lines',
   'calc_margin_low',
+  'calc_basis_ttc',
+  'calc_list_vat_missing',
   'calc_customer_changed',
+  'calc_budget_not_empty',
+  'calc_group_sections',
+  'calc_project_required',
+  'calc_purchase_incomplete',
+  'calc_unit_unknown',
+  'calc_unallocated_cost',
 ];
 const UNAVAILABLE: readonly DbCode[] = ['portal_unavailable'];
 

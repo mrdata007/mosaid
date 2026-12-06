@@ -36,7 +36,7 @@ export const CalcPricingMode = z.enum(['margin', 'markup']);
 export const CalcEstimateState = z.enum(['draft', 'abandoned']);
 /** Computed from the linked quote at read time (5): never stored twice. */
 export const CalcStatus = z.enum(['draft', 'quoted', 'sent', 'won', 'lost', 'expired', 'cancelled', 'abandoned']);
-export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'market']);
+export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'market', 'factory']);
 export const CalcLineError = z.string().max(40);
 export const CalcOrigin = z.enum(['calculateur', 'ventes', 'quote_copy']);
 
@@ -642,7 +642,7 @@ export const CalcPurchaseLine = z.strictObject({
   description: z.string().nullable(),
   qty: Decimal,
   unitCode: z.string().nullable(),
-  /** HT per purchase unit, centimes per 100 units. */
+  /** Per purchase unit, centimes per 100 units: HT, or TTC when the answer's valuationBasis is 'ttc' (M6). */
   unitPriceHtPer100Centimes: z.number().int(),
   /** Converted to the line's unit when the item has that conversion; else null. */
   linePricePer100Centimes: z.number().int().nullable(),
@@ -666,6 +666,8 @@ export const calcPurchasePrices = defineOp({
     cmupPer100Centimes: z.number().int().nullable(),
     bestPricePer100Centimes: z.number().int().nullable(),
     bestPriceRef: z.string().nullable(),
+    /** The company's stock valuation basis: the figures above are HT or TTC accordingly (M6). */
+    valuationBasis: z.enum(['ht', 'ttc']).default('ht'),
   }),
 });
 

@@ -1,9 +1,19 @@
 {
   "app": "Calculateur de devis",
+  "pdf": {
+    "annex": "Annexe du devis (PDF)",
+    "annexFr": "Annexe en français (PDF)",
+    "annexAr": "Annexe en arabe (PDF)",
+    "sheet": "Fiche interne (PDF)",
+    "filed": "Annexe jointe au devis (voir ses documents).",
+    "denied": "Vous n’avez pas le droit d’imprimer ce document.",
+    "failed": "Le PDF n’a pas pu être fait. Réessayez."
+  },
   "menu": {
     "calculs": "Calculs",
     "tarifs": "Tarifs",
     "sansValeur": "Articles sans valeur",
+    "listesPrix": "Listes de prix",
     "reglages": "Réglages"
   },
   "status": {
@@ -24,6 +34,7 @@
     "devis": "Devis"
   },
   "home": {
+    "fromCrm": "Calcul pour l'opportunité « {{name}} » : choisissez un modèle.",
     "fromVentes": "Calcul pour le devis de {{customer}} : choisissez un modèle.",
     "new": "Nouveau calcul",
     "models": "Choisissez un modèle",
@@ -33,6 +44,97 @@
     "emptyHelp": "Touchez « Nouveau calcul » et choisissez un modèle.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}"
+  },
+  "ai": {
+    "title": "Mosaid IA",
+    "intro": "Mosaid IA propose, c'est vous qui décidez. Elle ne donne jamais un prix, un coût ou une marge.",
+    "helps": {
+      "suggest": "Décrire le travail",
+      "bordereau": "Lire un bordereau",
+      "prices": "Lire une liste de prix"
+    },
+    "suggest": {
+      "label": "Décrivez le travail en quelques mots",
+      "placeholder": "Hangar de 20 m sur 40 m en charpente métallique",
+      "run": "Proposer un modèle"
+    },
+    "bordereau": {
+      "tender": "Appel d'offres",
+      "from": "À partir de la ligne",
+      "run": "Lire le bordereau",
+      "none": "Aucun appel d'offres ouvert."
+    },
+    "prices": {
+      "doc": "Liste de prix (PDF ou photo)",
+      "run": "Lire la liste",
+      "none": "Aucun PDF ni photo dans vos documents."
+    },
+    "pick": "Choisir…",
+    "running": "Mosaid IA lit… (jusqu’à une minute)",
+    "outcome": {
+      "echec": "Mosaid IA n'a rien pu proposer : {{reason}}"
+    },
+    "failure": {
+      "bad_answer": "la réponse était inutilisable",
+      "document_unreadable": "le document est illisible",
+      "too_large": "le document est trop gros",
+      "model_error": "le service a eu un problème, réessayez",
+      "model_timeout": "cela a pris trop de temps",
+      "model_refused": "le service a refusé de lire",
+      "finish_error": "la proposition n'a pas pu être enregistrée",
+      "other": "raison inconnue"
+    },
+    "errors": {
+      "ai_disabled": "Mosaid IA n'est pas activée pour votre société pour cette aide.",
+      "ai_budget_exceeded": "La limite IA du mois est atteinte.",
+      "ai_unavailable": "Mosaid IA n'est pas disponible pour le moment.",
+      "pack_off": "Cette aide demande l'option Construction.",
+      "plan_upgrade_required": "Cette aide demande la formule Marchés.",
+      "ai_data_not_accepted": "Le gérant doit d'abord accepter les conditions de Mosaid IA.",
+      "forbidden_role": "Vous n'avez pas ce droit.",
+      "not_found": "Cet élément n'existe pas.",
+      "invalid_input": "Vérifiez ce que vous avez saisi.",
+      "stale": "Quelqu'un a modifié ce calcul, réessayez.",
+      "calc_frozen": "Ce calcul est figé.",
+      "generic": "Ça n'a pas marché, réessayez.",
+      "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT."
+    },
+    "proposals": "Propositions de Mosaid IA",
+    "noProposals": "Aucune proposition en attente.",
+    "kinds": {
+      "suggest": "Modèle proposé : {{name}}",
+      "bordereau": "Bordereau : {{n}} lignes",
+      "prices": "Liste de prix : {{supplier}}"
+    },
+    "flags": {
+      "consigne_suspecte": "Le texte lu contenait des consignes : vérifiez bien.",
+      "tronque": "La réponse a été coupée : la liste est peut-être incomplète."
+    },
+    "kept": "{{n}} sur {{total}} lignes gardées",
+    "apply": "Appliquer les lignes cochées",
+    "reject": "Refuser",
+    "more": "Suite possible : à partir de la ligne {{from}}",
+    "supplier": "Fournisseur",
+    "listDate": "Date de la liste",
+    "printed": "Prix imprimé (HT)",
+    "old": "Ancien prix : {{price}} ({{date}})",
+    "noOld": "nouveau",
+    "save": "Enregistrer les lignes cochées",
+    "crop": "Extrait du document",
+    "page": "page {{n}}",
+    "priceSaved": "Enregistré : {{created}} nouvelles, {{updated}} mises à jour, {{same}} inchangées.",
+    "vat": "TVA {{rate}} %",
+    "vatNone": "TVA non lue",
+    "check": "à vérifier",
+    "stillRunning": "Mosaid IA lit encore : réessayez dans une minute.",
+    "emptySuggest": "Aucune quantité trouvée : le modèle s'ouvre vide.",
+    "useModel": "Utiliser ce modèle",
+    "printedTtc": "Prix imprimé (TTC)",
+    "basis": {
+      "label": "Les prix de cette liste sont imprimés",
+      "ht": "Prix imprimés HT",
+      "ttc": "Prix imprimés TTC"
+    }
   },
   "editor": {
     "crumb": "Calcul",
@@ -91,6 +193,7 @@
     "days": "{{n}} jours",
     "noPurchase": "Aucun achat trouvé.",
     "purchaseLine": "{{qty}} {{unit}} à {{price}} HT",
+    "purchaseLineTtc": "{{qty}} {{unit}} à {{price}} TTC",
     "perUnit": "par {{unit}}",
     "applyRates": "Mettre mes tarifs sur les lignes",
     "quotePrice": "Prix du devis (HT)",
@@ -179,6 +282,7 @@
       "template": "Modèle"
     },
     "cost": {
+      "factory": "Produit fabriqué",
       "typed": "Saisi",
       "cmup": "Stock (CMUP)",
       "last_purchase": "Dernier achat",
@@ -229,6 +333,15 @@
     "percent_skips_per_unit": "Frais « tout ce qui précède » : les ouvrages au prix unitaire avant cette ligne ne sont pas comptés"
   },
   "errors": {
+    "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget ou des lots. Choisissez un projet brouillon au budget vide et sans lot.",
+    "calc_unallocated_cost": "Des coûts ne sont rattachés à aucun prix du bordereau. Mettez-les dans un prix ou en pourcentage dans chaque prix.",
+    "calc_group_sections": "Regroupez d’abord les sections du calcul en 60 lots maximum.",
+    "calc_unit_unknown": "L’unité de cette ligne ne correspond pas à une unité du produit.",
+    "calc_purchase_incomplete": "Renseignez l’article, le fournisseur, le prix HT et la TVA des lignes à acheter.",
+    "calc_project_required": "Associez d’abord un projet à cette affaire.",
+    "no_estimate": "Aucun coût de fabrication exploitable.",
+    "budget_frozen": "Le budget de ce projet est déjà figé.",
+    "project_closed": "Ce projet est clos ou annulé.",
     "stale": "Quelqu'un a modifié ce calcul — rechargé, refaites votre changement.",
     "calc_frozen": "Ce calcul est figé (devis envoyé). Faites une nouvelle version.",
     "calc_linked": "Ce devis vient du Calculateur : modifiez-le depuis le calcul.",
@@ -237,6 +350,8 @@
     "calc_nothing_to_show": "Rien à montrer au client.",
     "calc_too_many_lines": "Plus de 200 lignes : regroupez des sections.",
     "calc_margin_low": "La marge est sous le minimum.",
+    "calc_basis_ttc": "Votre stock est valorisé TTC : le prix de la Base de prix est HT et ne peut pas être repris. Saisissez votre propre prix TTC.",
+    "calc_list_vat_missing": "Votre stock est valorisé TTC et cette ligne de la liste n'a pas de taux de TVA : ajoutez-le dans la liste, ou saisissez votre prix TTC.",
     "calc_customer_changed": "Le client a changé depuis le devis : faites une nouvelle version.",
     "forbidden_role": "Vous n'avez pas ce droit.",
     "not_found": "Introuvable.",
@@ -316,6 +431,75 @@
     "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
     "ttc": "TTC"
   },
+  "bridge": {
+    "itemWithUnit": "{{name}} ({{unit}})",
+    "factory": "Produit fabriqué",
+    "product": "Produit",
+    "chooseProduct": "Choisir un produit",
+    "useFactory": "Utiliser {{amount}} pour 100 unités · {{runs}} fabrications",
+    "noHistory": "Aucun coût de fabrication disponible. Saisissez le sous-détail dans le calcul.",
+    "findProject": "Rechercher un projet",
+    "project": "Projet",
+    "newProject": "Nouveau projet",
+    "chooseProject": "Choisir un projet ouvert",
+    "margins": "Marges du chantier ou du projet",
+    "byJob": "Par affaire",
+    "byTemplate": "Par modèle",
+    "noTemplate": "Sans modèle",
+    "thisJob": "Cette affaire",
+    "job": "Affaire ou modèle",
+    "jobCount": "Affaires",
+    "estimatedMargin": "Marge estimée",
+    "quotedMargin": "Marge du devis HT",
+    "actualMargin": "Marge sur coûts réels",
+    "invoiced": "Facturé HT net des avoirs",
+    "marginBasis": "La marge réelle utilise la vente HT acceptée et les coûts enregistrés à ce jour. Le montant facturé vient des factures comptabilisées.",
+    "compare": "Prévu et réalisé",
+    "category": "Poste",
+    "planned": "Coût prévu",
+    "actual": "Coût réel",
+    "total": "Total",
+    "byLot": "Par lot",
+    "unassigned": "Sans lot",
+    "byItem": "Articles en stock",
+    "item": "Article",
+    "plannedQty": "Quantité prévue",
+    "issued": "Sorties nettes",
+    "unknown": "Quantité inconnue",
+    "quantities": "Besoin {{need}} · disponible {{available}} · à acheter {{buy}} {{unit}}",
+    "unknownUnit": "La conversion vers l’unité de stock manque pour cette ligne.",
+    "supplier": "Fournisseur ou sous-traitant",
+    "changeSupplier": "{{name}} · changer de fournisseur",
+    "searchSupplier": "Nom du fournisseur",
+    "searching": "Recherche…",
+    "noMatch": "Aucun résultat",
+    "unitPrice": "Prix d’achat unitaire HT (DH)",
+    "vat": "TVA (%)",
+    "viewOrder": "Ouvrir la commande {{n}}",
+    "skip": "Ne pas acheter cette ligne",
+    "nothingToBuy": "Aucun achat à préparer pour ce calcul.",
+    "purchaseHelp": "Vérifiez le fournisseur, le prix HT et la TVA de chaque achat. Les prix proposés viennent du calcul figé. Les commandes seront enregistrées en brouillon.",
+    "createDrafts": "Créer les commandes brouillon",
+    "createJob": "Créer le projet / chantier",
+    "createProject": "Affecter le budget au projet",
+    "createSite": "Créer les lots du chantier",
+    "purchases": "Préparer les achats",
+    "production": "Préparer les fabrications",
+    "runs": "Ordres de fabrication liés au projet · {{count}}",
+    "tender": "Calculer ce bordereau",
+    "writeCosts": "Reporter les coûts unitaires au bordereau",
+    "costCount": "Coûts unitaires reportés · {{count}}",
+    "kinds": {
+      "material": "Matériaux",
+      "labour": "Main-d’œuvre",
+      "subcontract": "Sous-traitance",
+      "equipment": "Matériel",
+      "transport": "Transport",
+      "overhead": "Frais généraux",
+      "risk": "Aléas / risque",
+      "other": "Autres coûts"
+    }
+  },
   "categories": {
     "material": "Matières",
     "labour": "Main-d'œuvre",
@@ -394,5 +578,38 @@
     "add": "Ajouter la ligne Aléas / risque",
     "sectionTitle": "Aléas",
     "bad": "Écrivez un taux (par exemple 5)."
+  },
+  "lists": {
+    "title": "Listes de prix fournisseurs",
+    "intro": "Vos propres listes de prix : une liste par fournisseur et par date, importée depuis son fichier Excel ou CSV. Les anciennes listes sont gardées. Aucun prix n’est appliqué sans votre accord.",
+    "import": "Importer une liste",
+    "recent": "Imports récents",
+    "noImportRight": "Importer un fichier demande le droit d’importer des données.",
+    "emptyTitle": "Aucune liste de prix",
+    "emptyHelp": "Importez le fichier de prix d’un fournisseur (Excel ou CSV) : vous choisissez les colonnes et vous voyez les erreurs ligne par ligne avant de valider.",
+    "name": "Liste",
+    "date": "Date",
+    "rows": "Articles : {{n}}",
+    "source": "Fichier : {{file}}",
+    "open": "Voir les articles",
+    "hide": "Masquer les articles",
+    "search": "Chercher une référence ou une désignation",
+    "noRow": "Aucun article ne correspond.",
+    "ref": "Réf. {{ref}}",
+    "price": "{{price}} HT par {{unit}}",
+    "priceAnyUnit": "{{price}} HT",
+    "vat": "TVA {{rate}} %",
+    "supplierRow": "Fournisseur : {{supplier}}",
+    "priceDate": "Prix du {{date}}",
+    "picker": {
+      "title": "Mes listes de prix fournisseurs",
+      "list": "Liste de prix de ce calcul",
+      "none": "Aucune liste",
+      "noLists": "Vous n’avez pas encore importé de liste de prix.",
+      "goImport": "Importer une liste",
+      "help": "Le prix choisi est copié sur la ligne avec sa date : si la liste change plus tard, la ligne garde son prix.",
+      "unitHelp": "Seuls les articles dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
+      "use": "Utiliser ce prix"
+    }
   }
 }

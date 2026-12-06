@@ -55,6 +55,14 @@
       "status": "Statut",
       "validUntil": "Expiration"
     },
+    "tabs": {
+      "label": "Filtrer par état",
+      "all": "Tous",
+      "draft": "Brouillon",
+      "sent": "Envoyé",
+      "accepted": "Accepté",
+      "closed": "Refusé / Expiré"
+    },
     "filters": {
       "mine": "Mes devis",
       "draft": "Devis",
@@ -179,6 +187,9 @@
       "open": "Ouvrir le calcul",
       "detach": "Détacher du calcul",
       "fromQuote": "Calculer cette offre",
+      "annex": "Annexe du devis (PDF)",
+      "annexFiled": "Annexe jointe au devis (voir ses documents).",
+      "annexDenied": "Vous n’avez pas le droit d’imprimer ce document.",
       "failed": "Cela n’a pas marché. Réessayez.",
       "outOfDate": "Le calcul a changé depuis ce devis : mettez le devis à jour depuis le calcul avant de l’envoyer."
     }
@@ -851,12 +862,21 @@
       "payment": "Statut du paiement",
       "status": "Statut"
     },
+    "tabs": {
+      "label": "Filtrer par état",
+      "all": "Toutes",
+      "draft": "Brouillon",
+      "unpaid": "À payer",
+      "overdue": "En retard",
+      "paid": "Payée"
+    },
     "filters": {
       "mine": "Mes factures",
       "draft": "Brouillon",
       "posted": "Comptabilisé",
       "unpaid": "Non payées",
-      "overdue": "En retard"
+      "overdue": "En retard",
+      "paid": "Payées"
     },
     "groupBy": {
       "customer": "Client",
@@ -923,6 +943,9 @@
     "overdue": "En retard",
     "overdueDays_one": "{{count}} jour",
     "overdueDays_other": "{{count}} jours",
+    "dueOn": "Échéance",
+    "lateBy_one": "En retard de {{count}} jour",
+    "lateBy_other": "En retard de {{count}} jours",
     "tabLines": "Lignes de facture",
     "tabEntries": "Écritures comptables",
     "tabOther": "Autres informations",

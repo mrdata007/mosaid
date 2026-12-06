@@ -2,7 +2,7 @@
 // the company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
 // cards) and, with ?id=, the calculation itself (editor.tsx). A calculation opened from Ventes « Nouveau devis » arrives
 // with the customer and title in the navigation state (never in the URL) and remembers it came from Ventes.
-import { calcCreate, calcHome } from '@erp/contract';
+import { calcCreate, calcHome, opportunitiesCreateCalc } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -11,17 +11,26 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { CalcAiHelp } from './ai-help';
 import { CalcEditor } from './editor';
 import { money, Refusal, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
+import './chips.css';
 
-/** What Ventes « Calculer avec le Calculateur de devis » hands over (navigation state). */
+/**
+ * What Ventes « Calculer avec le Calculateur de devis » and the CRM card's « Calculer » hand over (navigation state).
+ * From a card (origin 'crm') only the card's id travels: the customer and the title are read by the server from the card.
+ */
 export interface CalcNewState {
-  calcNew?: { customerId: string | null; customerName?: string | null; title?: string | null; origin: 'ventes' };
+  calcNew?: { customerId: string | null; customerName?: string | null; title?: string | null; origin: 'ventes' | 'crm'; opportunityId?: string };
 }
 
 export const CALC_PATH = '/a/calculateur/calculs';
 export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
+
+/** The picture keys calc.css draws. An unknown or empty key gives no slot (the text then starts at the edge). */
+const PICTURES = new Set(['libre', 'btp', 'negoce', 'atelier', 'services', 'charpente', 'second_oeuvre', 'peinture', 'menuiserie', 'transport']);
+export const picKey = (k: string | null | undefined): string | undefined => (k && PICTURES.has(k) ? k : undefined);
 
 function Home() {
   const { t, i18n } = useTranslation('calc');
@@ -37,15 +46,17 @@ function Home() {
 
   async function start(templateKey: string) {
     const r = await write.run(() =>
-      client.callOp(calcCreate, {
-        clientEventId: crypto.randomUUID(),
-        templateKey,
-        lang,
-        customerId: from?.customerId ?? null,
-        origin: from ? 'ventes' : 'calculateur',
-        fromQuoteId: null,
-        ...(from?.title ? { title: from.title } : {}),
-      }),
+      from?.origin === 'crm' && from.opportunityId
+        ? client.callOp(opportunitiesCreateCalc, { clientEventId: crypto.randomUUID(), opportunityId: from.opportunityId, templateKey, lang })
+        : client.callOp(calcCreate, {
+            clientEventId: crypto.randomUUID(),
+            templateKey,
+            lang,
+            customerId: from?.customerId ?? null,
+            origin: from?.origin === 'ventes' ? 'ventes' : 'calculateur',
+            fromQuoteId: null,
+            ...(from?.title ? { title: from.title } : {}),
+          }),
     );
     if (r) navigate(`${CALC_PATH}?id=${r.id}`);
   }
@@ -61,7 +72,7 @@ function Home() {
     <div className="o-calc-home">
       {from && (
         <p className="o-calc-note" data-tone="info">
-          {t('home.fromVentes', { customer: from.customerName ?? '' })}
+          {from.origin === 'crm' ? t('home.fromCrm', { name: from.title ?? from.customerName ?? '' }) : t('home.fromVentes', { customer: from.customerName ?? '' })}
         </p>
       )}
       <button type="button" className="o-btn o-btn--primary o-calc-big" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>
@@ -76,7 +87,7 @@ function Home() {
             {first.map((x) => (
               <li key={x.id}>
                 <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                  <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                  <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
                   <span className="o-calc-tile__name">{name(x)}</span>
                   {x.description && <span className="o-calc-tile__help">{x.description[lang]}</span>}
                 </button>
@@ -93,7 +104,7 @@ function Home() {
                   {rest.map((x) => (
                     <li key={x.id}>
                       <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                        <span className="o-calc-tile__pic" data-picture={x.picture} aria-hidden="true" />
+                        <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
                         <span className="o-calc-tile__name">{name(x)}</span>
                       </button>
                     </li>
@@ -105,6 +116,7 @@ function Home() {
         </section>
       )}
       <Refusal code={write.refusal} />
+      <CalcAiHelp />
       <section aria-labelledby="calc-recent">
         <h2 id="calc-recent" className="o-calc-h2">
           {t('home.recent')}
@@ -116,18 +128,18 @@ function Home() {
             {home.data.recent.map((r) => (
               <li key={r.id}>
                 <button type="button" className="o-calc-card" onClick={() => navigate(`${CALC_PATH}?id=${r.id}`)}>
-                  <span className="o-calc-tile__pic" data-picture={r.picture ?? 'libre'} aria-hidden="true" />
+                  <span className="o-calc-tile__pic" data-picture={picKey(r.picture)} aria-hidden="true" />
                   <span className="o-calc-card__body">
                     <span className="o-calc-card__title">{r.title}</span>
                     <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
                     {r.version > 1 && <span className="o-calc-card__version">{t('home.version', { n: r.version })}</span>}
                   </span>
-                  {r.priceCentimes !== null && (
+                  <span className="o-calc-card__side">
                     <bdi className="o-calc-card__price" dir="ltr">
                       {money(r.priceCentimes)}
                     </bdi>
-                  )}
-                  <StatusChip status={r.status} />
+                    <StatusChip status={r.status} />
+                  </span>
                 </button>
               </li>
             ))}

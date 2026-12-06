@@ -4,6 +4,10 @@
 export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
+  'projects.calc_compare',
+  'projects.calc_margins',
+  'purchase_orders.calc_plan',
+  'products.cost_for_calc',
   // Ledger Task 14 (0230-0243): reads only; the dry run ledger.activate_check is a WRITE (never commits) and is not here
   'ledger.accounts',
   'ledger.journals',
@@ -261,6 +265,7 @@ export const READ_OPS = new Set([
   'opportunities.list',
   'opportunities.aggregate',
   'opportunities.get',
+  'opportunities.calcs',
   'crm_stages.list',
   'crm_lost_reasons.list',
   'crm_tags.list',
@@ -443,7 +448,11 @@ export const READ_OPS = new Set([
   'calc.unvalued_items',
   'calc.own_hints',
   'calc.price_base',
+  'calc.price_lists',
+  'calc.price_list_rows',
   'calc.attachments',
+  'calc.stats',
+  'calc.annex_map',
   // 1423: versions and compare read the stored amounts
   'calc.versions',
   'calc.compare',
@@ -453,5 +462,9 @@ export const READ_OPS = new Set([
   'calc_rates.list',
   'calc_rates.amounts',
   'calc_settings.get',
+  // 1442: the proposals of Mosaid IA (calc_ai.old_prices reads the newest printed price of a supplier)
+  'calc_ai.state',
+  'calc_ai.drafts',
+  'calc_ai.old_prices',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

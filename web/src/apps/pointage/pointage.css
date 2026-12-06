@@ -87,7 +87,13 @@
   color: var(--o-color-text-strong);
 }
 
-.o-pt-plus,
+.o-pt-plus {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-end: 8px;
+  vertical-align: -2px;
+}
+
 .o-pt-camera {
   display: inline-block;
   inline-size: 18px;
@@ -369,19 +375,34 @@
   block-size: 36px;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--o-color-avatar-bg);
-  color: var(--o-color-on-primary);
-  font-weight: var(--o-font-weight-bold);
+  background: var(--mo-indigo-100);
+  color: var(--mo-indigo-press);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-bold);
 }
 
+/* the tint comes from the name (same name, same colour); existing palette tokens only */
+.o-pt-photo[data-tint="1"] { background: var(--o-color-action-bg); color: var(--o-color-selection-text); }
+.o-pt-photo[data-tint="2"] { background: var(--o-color-secondary-bg); color: var(--o-color-secondary-text); }
+.o-pt-photo[data-tint="3"] { background: var(--o-color-row-selected-bg); color: var(--o-color-selection-text); }
+.o-pt-photo[data-tint="4"] { background: var(--o-color-facet-bg); color: var(--o-color-text-strong); }
+
 .o-pt-photo[data-size="sm"] { inline-size: 28px; block-size: 28px; }
-.o-pt-photo[data-size="lg"] { inline-size: var(--o-pt-face); block-size: var(--o-pt-face); font-size: 24px; }
+.o-pt-photo[data-size="lg"] { inline-size: var(--o-pt-face); block-size: var(--o-pt-face); font-size: var(--mo-text-lg); }
+
+.o-pt-photo {
+  position: relative;
+}
 
 .o-pt-photo img {
+  position: absolute;
+  inset: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
 }
+
+.o-pt-photo img[data-loaded="false"] { visibility: hidden; }
 
 .o-pt-who {
   display: inline-flex;

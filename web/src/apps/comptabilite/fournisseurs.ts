@@ -136,6 +136,7 @@ export interface BillLine {
   historicalTtc?: number;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
+  poServiceLineId?: string;
   /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
   locked?: boolean;
 }
@@ -200,6 +201,7 @@ export function billDraft(rec: Bill | null, seed: () => string = () => crypto.ra
       return {
         key: `${rec!.id}-${l.position}`,
         description: l.description ?? '',
+        ...(l.poServiceLineId ? { poServiceLineId: l.poServiceLineId } : {}),
         qty: l.qty === null ? '' : qtyInput(l.qty),
         total: money(ht),
         ...(historicalTtc !== null ? { historicalTtc } : {}),
@@ -226,6 +228,7 @@ export function billLinesInput(lines: BillLine[]) {
       const { vat, ttc } = lineAmounts(l);
       return {
         ...(l.description.trim() ? { description: l.description.trim() } : {}),
+        ...(l.poServiceLineId ? { poServiceLineId: l.poServiceLineId } : {}),
         ...(qty !== null && qty > 0 ? { qty } : {}),
         ...(ttc !== null ? { lineTotalCentimes: ttc } : {}),
         ...(vat !== null ? { vatCentimes: vat } : {}),
@@ -680,6 +683,7 @@ export const FOURNISSEURS_LIST = defineList({
   actionMenu: [],
   createStub: false,
   importTarget: 'suppliers',
+  emptyActions: true,
   createNeeds: ['partners.edit'],
 });
 

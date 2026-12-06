@@ -203,6 +203,8 @@ export const DB_CODES = [
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
   'instrument_unavailable',
   'invalid_amount',
+  // 1442: prices printed TTC need the VAT rate read on every row to be brought to HT (409 not needed: a plain refusal)
+  'vat_missing',
   'invalid_date',
   'cheque_future_date',
   'profile_uncalibrated',
@@ -404,7 +406,15 @@ export const DB_CODES = [
   'calc_nothing_to_show',
   'calc_too_many_lines',
   'calc_margin_low',
+  'calc_basis_ttc',
+  'calc_list_vat_missing',
   'calc_customer_changed',
+  'calc_budget_not_empty',
+  'calc_group_sections',
+  'calc_project_required',
+  'calc_purchase_incomplete',
+  'calc_unit_unknown',
+  'calc_unallocated_cost',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

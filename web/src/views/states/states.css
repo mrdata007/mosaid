@@ -23,6 +23,23 @@
   block-size: var(--mo-s-8);
 }
 
+.o-state__icon {
+  display: inline-flex;
+  inline-size: var(--mo-s-8);
+  block-size: var(--mo-s-8);
+}
+
+.o-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-s-2);
+}
+
+@media (width < 48em) {
+  .o-state__actions { inline-size: 100%; flex-direction: column; }
+}
+
 .o-state--loading {
   justify-items: stretch;
 }

@@ -29,7 +29,7 @@
   "actions": "إجراءات",
   "print": "طباعة",
   "search": {
-    "placeholder": "بحث...",
+    "placeholder": "بحث…",
     "toggle": "إظهار خيارات البحث",
     "for": "البحث في {{field}} عن: {{text}}",
     "remove": "حذف",
@@ -80,7 +80,10 @@
     "noGroup": "بدون",
     "activity": "الأنشطة",
     "sortAsc": "ترتيب تصاعدي",
-    "sortDesc": "ترتيب تنازلي"
+    "sortDesc": "ترتيب تنازلي",
+    "emptyStart": "أضف أول سجل.",
+    "emptyStartOrImport": "ابدأ من الصفر، أو استورد بياناتك الحالية.",
+    "emptyImport": "استيراد من Excel"
   },
   "switcher": "تغيير العرض",
   "actionsMenu": {
@@ -533,6 +536,10 @@
       "lot": "الحصة {{n}} — {{object}}",
       "tender_lines": {
         "lotId": "الحصة"
+      },
+      "calc_price_list": {
+        "supplier": "مورد القائمة",
+        "listDate": "تاريخ القائمة"
       }
     },
     "progress": {

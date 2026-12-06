@@ -38,7 +38,7 @@ const CHROME = {
     cta: 'Demander une démo', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
-    articles: ['articles/index.html', 'Articles'], published: 'Publié le 27 novembre 2026 par l’équipe Mosaid', sources: 'Sources',
+    articles: ['articles/index.html', 'Articles'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
     legalLink: 'Mentions légales',
     menus: [
@@ -88,7 +88,7 @@ const CHROME = {
     cta: 'اطلب عرضاً تجريبياً', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
-    articles: ['articles/ar.html', 'مقالات'], published: 'نشره فريق Mosaid يوم 27 نونبر 2026', sources: 'المصادر',
+    articles: ['articles/ar.html', 'مقالات'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
     legalLink: 'إشعارات قانونية',
     menus: [
@@ -323,7 +323,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       <nav class="crumbs" aria-label="${esc(c.crumbs)}"><ol>${crumbs.map(([f, n], i) => (i === crumbs.length - 1 ? `<li aria-current="page">${esc(n)}</li>` : `<li><a href="${f === 'index.html' ? './' : f}">${esc(n)}</a></li>`)).join('')}</ol></nav>
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
-      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published}</time></p>` : ''}
+      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.updated)))}</time></p>` : ''}
       <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.demoHref}" data-demo data-cta="trial">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>
