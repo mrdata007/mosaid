@@ -1,9 +1,9 @@
-/* Phone list header (standard list only): row 1 = screen title + the "..." actions button; row 2 = Nouveau,
-   search (takes the width that is left, never squeezed), the single view button. The pager is under the rows. */
+/* Phone list header (standard list only). Row 1: Nouveau, screen title (one line), "..." actions, view button.
+   Row 2: the search box at full width. The pager is under the rows. */
 @media (width < 48em) {
   .o-list-view--std > .o-cp {
-    grid-template-columns: auto auto minmax(10rem, 1fr) auto;
-    row-gap: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: var(--mo-s-2);
   }
 
   .o-list-view--std > .o-cp .o-cp__start,
@@ -11,12 +11,20 @@
     display: contents;
   }
 
+  /* Nouveau */
+  .o-list-view--std > .o-cp .o-cp__start > :not(.o-breadcrumbs, .o-dropdown, .o-cp__gear) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* the screen title: one line, takes the free space */
   .o-list-view--std > .o-cp .o-breadcrumbs {
-    grid-column: 1 / 4;
+    grid-column: 2;
     grid-row: 1;
     min-inline-size: 0;
     overflow: hidden;
-    font-size: var(--mo-fs-sm, 0.875rem);
+    font-size: 1rem;
+    font-weight: 600;
     line-height: 1.3;
     white-space: nowrap;
   }
@@ -26,29 +34,24 @@
     text-overflow: ellipsis;
   }
 
-  /* Nouveau */
-  .o-list-view--std > .o-cp .o-cp__start > :not(.o-breadcrumbs, .o-dropdown, .o-cp__gear) {
-    grid-row: 2;
-  }
-
-  /* the actions button: end of the title line */
+  /* the actions button */
   .o-list-view--std > .o-cp :is(.o-cp__start, .o-cp__end) > :is(.o-dropdown, .o-cp__gear) {
-    grid-column: 4;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  .o-list-view--std > .o-cp .o-cp__middle {
     grid-column: 3;
-    grid-row: 2;
-    justify-content: stretch;
+    grid-row: 1;
   }
 
   .o-list-view--std > .o-cp .o-cp__end > .o-switcher {
     grid-column: 4;
-    grid-row: 2;
+    grid-row: 1;
     flex: none;
     margin-inline-start: 0;
+  }
+
+  /* row 2: the search box at full width */
+  .o-list-view--std > .o-cp .o-cp__middle {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: stretch;
   }
 
   .o-list-view--std > .o-cp .o-searchview {
@@ -59,13 +62,13 @@
   .o-list-view--std > .o-cp .o-searchview__box {
     flex: 1 1 auto;
     inline-size: auto;
-    min-inline-size: 10rem;
+    min-inline-size: 0;
   }
 
-  /* a filter chip shrinks (ellipsis) so the input keeps its room */
+  /* a long filter chip shrinks (ellipsis) so the input keeps its room; the x stays */
   .o-list-view--std > .o-cp .o-searchview__facets {
     flex: 0 1 auto;
-    max-inline-size: 50%;
+    max-inline-size: 60%;
     overflow: hidden;
   }
 
@@ -74,13 +77,10 @@
     min-inline-size: 0;
   }
 
-  /* only the kind icon and the remove button stay in the chip; the chip row under the header names the filters */
   .o-list-view--std > .o-cp .o-facet__values {
-    display: none;
-  }
-
-  .o-list-view--std > .o-cp .o-searchview__facets {
-    max-inline-size: none;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .o-list-view--std > .o-cp .o-searchview__input {

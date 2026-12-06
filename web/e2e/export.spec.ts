@@ -23,7 +23,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const actions = page.getByRole('button', { name: lang === 'ar' ? 'إجراءات' : 'Actions', exact: true }).first();
     await expect(actions).toBeVisible();
     if (info.project.name === 'phone') {
-      // Phone: the pager is under the rows; the overflow target ends the title line, above the search box.
+      // Phone: the pager is under the rows; the overflow target sits on the title row, above the full-width search box.
       const button = (await actions.boundingBox())!;
       const search = (await page.locator('.o-searchview').first().boundingBox())!;
       expect(button.height).toBeGreaterThanOrEqual(44);
