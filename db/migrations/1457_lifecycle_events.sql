@@ -1,4 +1,4 @@
--- 1456: lifecycle e-mail events for the n8n workflow « Mosaid 10 - Lifecycle e-mails » (welcome, trial tips, team invite, payment,
+-- 1457: lifecycle e-mail events for the n8n workflow « Mosaid 10 - Lifecycle e-mails » (welcome, trial tips, team invite, payment,
 -- plan change, plan chosen by transfer, new device, PIN locked, trial lock in 7 days).
 --
 -- The app never sends these e-mails itself: it writes ONE row per event into an outbox (app.lifecycle_event_outbox) in the
@@ -28,39 +28,7 @@
 -- 4. trial_lock_7d: a new kind of the billing e-mails job (app.billing_mail_log): 7 days before the lock date (trial end + 30),
 --    read-only days 23 and 24 of the trial's read-only window (one catch-up day). The due list is restated from 1455; the job
 --    claims the log row (idempotent), then queues the event with app.lifecycle_enqueue_billing.
--- demo_lead: every NEW stored demo request (public.demo_requests insert: the site form and the chat intake write there; bots
--- and duplicates are never stored, so they never get here). Test companies do not apply. Posted to N8N_DEMO_LEAD_URL.
-CREATE FUNCTION app._lifecycle_on_demo_request() RETURNS trigger
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  BEGIN
-    BEGIN
-      INSERT INTO app.lifecycle_event_outbox (company_id, user_id, event, recipient, recipient_name, lang, params, dedupe_key)
-      VALUES (NULL, NULL, 'demo_lead', NEW.email, left(NEW.first_name || ' ' || NEW.last_name, 200), coalesce(NEW.lang, 'fr'),
-              jsonb_strip_nulls(jsonb_build_object(
-                'request_id', NEW.id::text,
-                'created_at', to_char(NEW.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-                'company', NEW.company_name,
-                'name', NEW.first_name || ' ' || NEW.last_name,
-                'phone', NEW.phone,
-                'email', NEW.email,
-                'city', NEW.city,
-                'trade', NEW.trade)),
-              'demo_lead:' || NEW.id::text)
-      ON CONFLICT (dedupe_key) DO NOTHING;
-    EXCEPTION WHEN OTHERS THEN
-      NULL; -- a forwarding problem never fails the form
-    END;
-    RETURN NULL;
-  END
-  $$;
-ALTER FUNCTION app._lifecycle_on_demo_request() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._lifecycle_on_demo_request() FROM PUBLIC;
-CREATE TRIGGER lifecycle_on_demo_request AFTER INSERT ON public.demo_requests
-  FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_demo_request();
 
--- ---------------------------------------------------------------------------------------------
 -- 5. The sender's functions (app_mailer, like the billing job): app.lifecycle_claim / lifecycle_finish / lifecycle_counts.
 
 -- ---------------------------------------------------------------------------------------------
@@ -230,7 +198,7 @@ CREATE FUNCTION app._lifecycle_on_session() RETURNS trigger
         RETURN NULL;
       END IF;
       v_company := c.name;
-      -- the first session of this person ever (a person who had one before 1456 never gets a welcome)
+      -- the first session of this person ever (a person who had one before 1457 never gets a welcome)
       IF NOT EXISTS (SELECT 1 FROM auth.sessions s WHERE s.user_id = NEW.user_id AND s.id <> NEW.id)
          AND NOT EXISTS (SELECT 1 FROM auth.welcome_reservations r WHERE r.user_id = NEW.user_id AND r.first_session_id IS NULL) THEN
         PERFORM app._lifecycle_enqueue(NEW.company_id, NEW.user_id, 'welcome_first_login', 'welcome_first_login:' || NEW.user_id::text,
@@ -559,6 +527,38 @@ CREATE FUNCTION app.lifecycle_enqueue_billing(p_company uuid, p_event text, p_an
 ALTER FUNCTION app.lifecycle_enqueue_billing(uuid, text, date, jsonb) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.lifecycle_enqueue_billing(uuid, text, date, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.lifecycle_enqueue_billing(uuid, text, date, jsonb) TO app_mailer;
+
+-- demo_lead: every NEW stored demo request (public.demo_requests insert: the site form and the chat intake write there; bots
+-- and duplicates are never stored, so they never get here). Test companies do not apply. Posted to N8N_DEMO_LEAD_URL.
+CREATE FUNCTION app._lifecycle_on_demo_request() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    BEGIN
+      INSERT INTO app.lifecycle_event_outbox (company_id, user_id, event, recipient, recipient_name, lang, params, dedupe_key)
+      VALUES (NULL, NULL, 'demo_lead', NEW.email, left(NEW.first_name || ' ' || NEW.last_name, 200), coalesce(NEW.lang, 'fr'),
+              jsonb_strip_nulls(jsonb_build_object(
+                'request_id', NEW.id::text,
+                'created_at', to_char(NEW.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                'company', NEW.company_name,
+                'name', NEW.first_name || ' ' || NEW.last_name,
+                'phone', NEW.phone,
+                'email', NEW.email,
+                'city', NEW.city,
+                'trade', NEW.trade)),
+              'demo_lead:' || NEW.id::text)
+      ON CONFLICT (dedupe_key) DO NOTHING;
+    EXCEPTION WHEN OTHERS THEN
+      NULL; -- a forwarding problem never fails the form
+    END;
+    RETURN NULL;
+  END
+  $$;
+ALTER FUNCTION app._lifecycle_on_demo_request() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._lifecycle_on_demo_request() FROM PUBLIC;
+CREATE TRIGGER lifecycle_on_demo_request AFTER INSERT ON public.demo_requests
+  FOR EACH ROW EXECUTE FUNCTION app._lifecycle_on_demo_request();
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. The sender's functions (app_mailer only)

@@ -23,7 +23,7 @@ export const BILLING_TEMPLATE: Record<BillingKind, string> = {
   trial_7d: 'trial-ends-7d',
   trial_1d: 'trial-ends-1d',
   trial_readonly: 'trial-readonly',
-  // 1456: not sent by this job's mailer: queued as a lifecycle event (n8n picks this template), see lifecycleOn
+  // 1457: not sent by this job's mailer: queued as a lifecycle event (n8n picks this template), see lifecycleOn
   trial_lock_7d: 'trial-lock-7d',
   renewal_10: 'renewal-reminder',
   renewal_3: 'renewal-reminder',
@@ -75,7 +75,7 @@ export interface BillingDeps {
   /** A connection that may SET ROLE app_mailer (the migration login, or the mailer login). */
   db: Db;
   mailer: TemplateMailer;
-  /** 1456: the lifecycle sender is configured (N8N_LIFECYCLE_URL + key). Without it a trial_lock_7d row is not claimed (counted noTemplate) and goes out once it is on. */
+  /** 1457: the lifecycle sender is configured (N8N_LIFECYCLE_URL + key). Without it a trial_lock_7d row is not claimed (counted noTemplate) and goes out once it is on. */
   lifecycleOn?: boolean;
   /** A run for another day (preview only: refused unless dryRun). Default: today, from the database. */
   day?: string;

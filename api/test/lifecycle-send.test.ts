@@ -1,4 +1,4 @@
-// 1456: the lifecycle events sender: the settings, the HTTP call (a fake server on loopback, header X-Mosaid-Key, body shape,
+// 1457: the lifecycle events sender: the settings, the HTTP call (a fake server on loopback, header X-Mosaid-Key, body shape,
 // 10 s timeout signal), retry / failure rules, feature off, the demo lead through the public form, and trial_lock_7d in the billing job.
 // No outside network: the only server is the one this file starts on 127.0.0.1. Invented people and addresses only.
 import { randomUUID } from 'node:crypto';

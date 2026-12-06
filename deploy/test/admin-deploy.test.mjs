@@ -174,7 +174,7 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(file('systemd/mosaid-billing-mails.timer'), /^OnCalendar=\*-\*-\* 09:00:00$/m);
   assert.match(file('systemd/mosaid-billing-mails.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh billing-mails$/m);
   assert.match(file('mosaid.sh'), /billing-mails\) .*src\/cli\/send-billing-mails\.ts/);
-  // lifecycle e-mail events (1456): every 5 minutes, like the other timers; the command exists
+  // lifecycle e-mail events (1457): every 5 minutes, like the other timers; the command exists
   assert.match(s, /mosaid-lifecycle-send\.service mosaid-lifecycle-send\.timer/);
   assert.match(s, /systemctl enable [^\n]*mosaid-lifecycle-send\.timer/);
   assert.match(s, /systemctl start [^\n]*mosaid-lifecycle-send\.timer/);

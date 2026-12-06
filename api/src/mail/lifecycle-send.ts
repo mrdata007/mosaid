@@ -1,4 +1,4 @@
-// The lifecycle e-mail events sender (migration 1456): drains app.lifecycle_event_outbox and POSTs each row to the n8n workflow
+// The lifecycle e-mail events sender (migration 1457): drains app.lifecycle_event_outbox and POSTs each row to the n8n workflow
 // « Mosaid 10 - Lifecycle e-mails » (n8n picks the Brevo template). Started every 5 minutes by deploy/systemd/mosaid-lifecycle-send.timer,
 // or by hand: deploy/mosaid.sh lifecycle-send [--dry-run].
 //   N8N_LIFECYCLE_URL   the lifecycle webhook (https). Empty = the lifecycle events are not sent (they wait, then expire after 3 days).

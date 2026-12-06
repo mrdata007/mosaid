@@ -1,4 +1,4 @@
-// 1456: the lifecycle e-mail outbox. One test per event (the hook on the real table), the dedupe, the gate (test company, no verified
+// 1457: the lifecycle e-mail outbox. One test per event (the hook on the real table), the dedupe, the gate (test company, no verified
 // e-mail, shop account), the params allowlist (no secret can enter), the sender's functions (claim, retry, backoff, expiry), the demo
 // lead, and trial_lock_7d in the billing job's due list.
 import { randomUUID } from 'node:crypto';

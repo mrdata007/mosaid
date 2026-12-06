@@ -1,5 +1,5 @@
 // `npm run send-lifecycle-events -- [--dry-run]`
-// Sends the lifecycle e-mail events waiting in app.lifecycle_event_outbox (migration 1456) to the n8n workflows. NOT part of the API
+// Sends the lifecycle e-mail events waiting in app.lifecycle_event_outbox (migration 1457) to the n8n workflows. NOT part of the API
 // process. Started every 5 minutes by deploy/systemd/mosaid-lifecycle-send.timer, or by hand: deploy/mosaid.sh lifecycle-send [--dry-run].
 // Environment: DATABASE_ADMIN_URL (the migration login; every statement runs as app_mailer), N8N_LIFECYCLE_URL, N8N_DEMO_LEAD_URL,
 // N8N_LIFECYCLE_KEY (see api/src/mail/lifecycle-send.ts). No key or no URL: nothing is sent (exit 0). Prints counts only, never a key or an address.
