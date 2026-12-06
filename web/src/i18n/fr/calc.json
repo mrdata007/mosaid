@@ -275,6 +275,7 @@
     "incompleteFix_one": "{{count}} ligne à corriger",
     "incompleteFix_other": "{{count}} lignes à corriger",
     "askPrice": "À chiffrer : envoyer au responsable",
+    "toPrice": "À chiffrer",
     "asked": "Envoyé au responsable : il le voit dans ses activités.",
     "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités."
   },

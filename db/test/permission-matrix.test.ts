@@ -661,3 +661,45 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     );
   });
 });
+
+// #456 (migration 1458): calc.price alone is the SALE right (sale prices and the quote); the COST right is calc.price AND
+// costs.view (the matrix probe above for calc.price, calc_rates_amounts, keeps alsoNeeds costs.view: never loosened).
+describe('calc.price: sale right alone, cost right needs costs.view', () => {
+  it('a role with calc.price only passes the sale gates and is refused every cost gate; with costs.view the cost gates open', async () => {
+    const owner = ctx(A, 'owner');
+    const role = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_role('Vendeur')::text AS id`)))[0]!.id;
+    await t.asUser(owner, (q) => q('SELECT app.set_member_role($1, $2)', [A.userIds.rep, role]));
+    const user = ctx(A, 'rep');
+    const gate = async (sql: string, ai = false): Promise<string> => {
+      try {
+        await t.asUser(user, async (q) => {
+          if (ai) await q(`SET LOCAL app.ai_channel = '1'`);
+          return q(`DO $$ BEGIN PERFORM ${sql}; EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`);
+        });
+        return 'allow';
+      } catch (err) {
+        return err instanceof Error && err.message.includes('forbidden_role') ? 'forbidden_role' : `error: ${String(err)}`;
+      }
+    };
+    // the sale ops (calc.price alone) ...
+    const preview = `app.calc_quote_preview(gen_random_uuid())`;
+    const priceSet = `app.calc_price_set(gen_random_uuid(), 1, '{}'::jsonb)`;
+    // ... and the quote ops (calc.price + sales.manage)
+    const quoteOps = [`app.calc_to_quote(gen_random_uuid(), gen_random_uuid(), 1, false, NULL, NULL)`, `app.calc_update_quote(gen_random_uuid(), 1, false)`];
+    const cost = [`app.calc_rates_amounts()`, `app.calc_price_lists(NULL)`, `app.calc_unvalued_items()`, `app.calc_costs_set(gen_random_uuid(), 1, '[]'::jsonb)`];
+    const set = (codes: string[]) => t.asUser(owner, (q) => q('SELECT app.set_role_permissions($1, $2::text[])', [role, codes]));
+    await set(['calc.price']);
+    for (const s of [preview, priceSet]) expect([s, await gate(s)]).toEqual([s, 'allow']);
+    for (const s of quoteOps) expect([s, await gate(s)]).toEqual([s, 'forbidden_role']); // no sales.manage
+    for (const s of cost) expect([s, await gate(s)]).toEqual([s, 'forbidden_role']);
+    expect([preview, await gate(preview, true)]).toEqual([preview, 'forbidden_role']); // AI channel
+    await set(['calc.price', 'sales.manage']);
+    for (const s of [preview, priceSet, ...quoteOps]) expect([s, await gate(s)]).toEqual([s, 'allow']);
+    for (const s of cost) expect([s, await gate(s)]).toEqual([s, 'forbidden_role']);
+    for (const s of [priceSet, ...quoteOps]) expect([s, await gate(s, true)]).toEqual([s, 'forbidden_role']);
+    await set(['calc.price', 'sales.manage', 'costs.view']);
+    for (const s of [preview, priceSet, ...quoteOps, ...cost]) expect([s, await gate(s)]).toEqual([s, 'allow']);
+    await set(['calc.use']);
+    expect([preview, await gate(preview)]).toEqual([preview, 'forbidden_role']);
+  });
+});

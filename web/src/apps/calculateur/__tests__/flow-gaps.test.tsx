@@ -47,7 +47,7 @@ const estimate = (o: Partial<CalcEstimate> = {}): CalcEstimate => ({
   sections: [{ id: 's1', groupId: null, position: 1, title: 'Structure', mode: 'lines', priceNo: null, unit: null, qty: null, customerMode: 'detail', customerUnit: null,
     customerQtyFrom: null, vatRateBp: null, rateBp: null, unitCostCentimes: null, costCentimes: null, unitPriceCentimes: null, priceCentimes: null }],
   lines: [line({})],
-  published: {}, linesToFix: 0, costsMissing: 1, canPrice: true, priceAsked: false, rateBp: 2000, targetHtCentimes: null, costCentimes: null, priceCentimes: null,
+  published: {}, linesToFix: 0, costsMissing: 1, canPrice: true, canSell: true, priceAsked: false, rateBp: 2000, targetHtCentimes: null, costCentimes: null, priceCentimes: null,
   minMarginBp: 1500, minJobPriceCentimes: null, quoteHtCentimes: null, ...o,
 }) as CalcEstimate;
 const preview = (o: Record<string, unknown> = {}) => ({

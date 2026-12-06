@@ -137,7 +137,7 @@ export const CalcLine = z.strictObject({
   errorDetail: z.string().nullable(),
   /** An active line whose cost is not set ("prix manquant" / "coût manquant"): visible to everyone as a flag, no figure. */
   costMissing: z.boolean(),
-  // ---- money: null without calc.price ----
+  // ---- money: cost figures (costs, margins, rates, line and section prices) need calc.price AND costs.view; the sale figures (discount, wanted price, estimate price, quote HT) need calc.price; null otherwise ----
   unitCostCentimes: z.number().int().nullable(),
   costBasis: z.number().int().nullable(),
   costSource: CalcCostSource.nullable(),
@@ -164,7 +164,7 @@ export const CalcSection = z.strictObject({
   customerUnit: z.string().nullable(),
   customerQtyFrom: z.string().nullable(),
   vatRateBp: z.number().int().nullable(),
-  // ---- money: null without calc.price ----
+  // ---- money: cost figures (costs, margins, rates, line and section prices) need calc.price AND costs.view; the sale figures (discount, wanted price, estimate price, quote HT) need calc.price; null otherwise ----
   rateBp: z.number().int().nullable(),
   unitCostCentimes: z.number().int().nullable(),
   costCentimes: z.number().int().nullable(),
@@ -197,7 +197,7 @@ export const CalcEstimate = z.strictObject({
   /** The calculation changed after its quote's lines were last written (« Mettre à jour le devis »). */
   quoteOutOfDate: z.boolean(),
   pricingMode: CalcPricingMode,
-  /** Commercial: null without calc.price. */
+  /** Commercial (sale figure): null without calc.price. */
   discountBp: z.number().int().nullable(),
   priceRounding: z.number().int(),
   vatRateBp: z.number().int().nullable(),
@@ -216,10 +216,13 @@ export const CalcEstimate = z.strictObject({
   published: z.record(z.string(), Decimal),
   linesToFix: z.number().int(),
   costsMissing: z.number().int(),
+  /** The COST right (calc.price AND costs.view): costs, margins, rates. */
   canPrice: z.boolean(),
+  /** 1458 (#456): the SALE right (calc.price): sale prices and the quote. A seller has canSell and not canPrice. */
+  canSell: z.boolean(),
   /** 1449: « À chiffrer » was sent and the owner's activity is still planned. No figure. */
   priceAsked: z.boolean(),
-  // ---- money: null without calc.price ----
+  // ---- money: cost figures (costs, margins, rates, line and section prices) need calc.price AND costs.view; the sale figures (discount, wanted price, estimate price, quote HT) need calc.price; null otherwise ----
   rateBp: z.number().int().nullable(),
   targetHtCentimes: z.number().int().nullable(),
   costCentimes: z.number().int().nullable(),
@@ -231,7 +234,7 @@ export const CalcEstimate = z.strictObject({
 });
 export type CalcEstimate = z.infer<typeof CalcEstimate>;
 
-/** calc.use. One calculation; every money field is null without calc.price (and on any AI channel the op is refused). */
+/** calc.use. One calculation; every cost field is null without calc.price AND costs.view, every sale field without calc.price; a seller has no estimate price while the calculation is not priced (0 % rate) (and on any AI channel the op is refused). */
 export const calcGet = defineOp({ name: 'calc.get', input: z.strictObject({ id: Id }), output: CalcEstimate });
 
 /** calc.use. The calculation linked to a Ventes quote (« Ouvrir le calcul »), or null. */
@@ -407,7 +410,8 @@ export const CalcCustomerLine = z.strictObject({
   discountBp: z.number().int(),
   vatRateBp: z.number().int(),
   htCentimes: z.number().int(),
-  costCentimes: z.number().int(),
+  /** null without costs.view (1458). */
+  costCentimes: z.number().int().nullable(),
   sectionId: Id.nullable(),
   lineId: Id.nullable(),
 });
@@ -419,9 +423,11 @@ export const calcQuotePreview = defineOp({
   output: z.strictObject({
     lines: z.array(CalcCustomerLine),
     count: z.number().int(),
-    costCentimes: z.number().int(),
+    /** null without costs.view (1458): a seller sees the sale figures only. */
+    costCentimes: z.number().int().nullable(),
     /** The price before target / rounding (sum of the section prices). */
-    basePriceCentimes: z.number().int(),
+    /** null for a seller (calc.price without costs.view): it is the cost build-up. */
+    basePriceCentimes: z.number().int().nullable(),
     /** What the quote will say (HT, VAT, TTC): exact dry run when a customer is chosen, line sum otherwise. */
     htCentimes: z.number().int(),
     vatCentimes: z.number().int().nullable(),
@@ -432,7 +438,7 @@ export const calcQuotePreview = defineOp({
     markupBp: z.number().int().nullable(),
     belowMinimumMargin: z.boolean(),
     belowMinimumPrice: z.boolean(),
-    /** Blocking reasons, in words on screen: lines_to_fix, costs_missing, nothing_to_show, too_many_lines, no_customer, frozen. */
+    /** Blocking reasons, in words on screen: to_price (a seller: « À chiffrer »), lines_to_fix, costs_missing, nothing_to_show, too_many_lines, no_customer, frozen. */
     blockers: z.array(z.string()),
     /** The quality checks (each with its line): unpriced, cost_missing, negative_qty, line_to_fix, unit_mismatch,
      * (the clients fill in every price: Mosaid ships no indicative price, Ali 2026-12-05). */
@@ -490,7 +496,7 @@ export const CalcVersionRow = z.strictObject({
   frozen: z.boolean(),
   createdAt: z.string(),
   quoteNumber: z.string().nullable(),
-  // ---- money: null without calc.price ----
+  // ---- money: cost figures (costs, margins, rates, line and section prices) need calc.price AND costs.view; the sale figures (discount, wanted price, estimate price, quote HT) need calc.price; null otherwise ----
   costCentimes: z.number().int().nullable(),
   priceCentimes: z.number().int().nullable(),
   quoteHtCentimes: z.number().int().nullable(),

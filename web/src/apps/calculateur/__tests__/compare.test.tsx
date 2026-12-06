@@ -47,7 +47,7 @@ const WHATIF: CalcDiff = {
 void zero;
 
 const est = (o: Partial<CalcEstimate> = {}) =>
-  ({ id: E2, version: 2, canPrice: true, frozen: false, lines: [
+  ({ id: E2, version: 2, canPrice: true, canSell: true, frozen: false, lines: [
     { id: 'l1', costCategory: 'material', costCentimes: 145000, kind: 'material' },
     { id: 'l2', costCategory: 'labour', costCentimes: 320000, kind: 'labour' },
   ], sections: [], ...o }) as unknown as CalcEstimate;

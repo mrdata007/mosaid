@@ -122,7 +122,7 @@ export function CalcEditor({ id }: { id: string }) {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
-  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' || s === 'resultat' ? e.canPrice : true));
+  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice : s === 'resultat' ? e.canSell : true));
   const cur = steps.includes(step) ? step : steps[0]!;
   const at = steps.indexOf(cur);
   const lastQuestion = Math.max(0, e.variables.length - 1);
@@ -141,7 +141,7 @@ export function CalcEditor({ id }: { id: string }) {
     s === 'mesures' ? <Measures key={s} e={e} lang={lang} only={phone ? shownQuestion : undefined} />
     : s === 'lignes' ? <Lines key={s} e={e} lang={lang} phone={phone} />
     : s === 'tarifs' ? <RatesStep key={s} e={e} lang={lang} />
-    : s === 'resultat' ? (phone ? <Result key={s} e={e} lang={lang} tools={<ResultTools e={e} />} /> : <Fragment key={s}><Result e={e} lang={lang} /><ResultTools e={e} /></Fragment>)
+    : s === 'resultat' ? (phone ? <Result key={s} e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} /> : <Fragment key={s}><Result e={e} lang={lang} />{e.canPrice && <ResultTools e={e} />}</Fragment>)
     : <QuoteStep key={s} e={e} lang={lang} phone={phone} />;
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
@@ -184,7 +184,7 @@ export function CalcEditor({ id }: { id: string }) {
           </div>
           <div className="o-calc-desk__side">
             {e.canPrice && panel('tarifs')}
-            {e.canPrice && panel('resultat')}
+            {e.canSell && panel('resultat')}
             {panel('devis')}
           </div>
         </div>
@@ -1019,14 +1019,18 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
   const sliderId = useId();
   const [slide, setSlide] = useState<number | null>(null);
   const cost = e.costCentimes ?? 0;
-  const price = e.quoteHtCentimes ?? e.priceCentimes ?? 0;
+  // a seller has no estimate price while the calculation is not priced (0 % rate): their own wanted price, else « À chiffrer »
+  const price = e.quoteHtCentimes ?? e.priceCentimes ?? e.targetHtCentimes ?? 0;
+  const toPrice = !e.canPrice && e.quoteHtCentimes === null && e.priceCentimes === null && e.targetHtCentimes === null;
   const f = marginFigures(cost, price);
   const empty = isEmptyCalc(cost, price);
-  const tone = empty ? 'neutral' : marginTone(f.marginBp, e.minMarginBp);
+  // 1458: a seller (calc.price without costs.view) sees the sale price only: no cost, margin, rate or slider
+  const showCost = e.canPrice;
+  const tone = empty || !showCost ? 'neutral' : marginTone(f.marginBp, e.minMarginBp);
   const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
   const key = keyUnitValue(e, price);
   const perms = usePermissions();
-  const own = useOp(calcOwnHints, { id: e.id }, { enabled: perms.has('purchase_prices.view') });
+  const own = useOp(calcOwnHints, { id: e.id }, { enabled: showCost && perms.has('purchase_prices.view') });
   const usual = own.data?.usualMarginBp ?? null;
   // the usual margin is a margin on the price; in mark-up mode it is shown converted (k = m / (1 - m))
   const usualRate = usual === null ? null : e.pricingMode === 'margin' ? usual : Math.round((usual * 10000) / (10000 - usual));
@@ -1045,21 +1049,21 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
     <Panel id="calc-resultat" title={t('steps.resultat')}>
       <div className="o-calc-bigprice" data-tone={tone}>
         <span className="o-calc-bigprice__label">{t(e.quoteHtCentimes !== null ? 'editor.quotePrice' : 'editor.salePrice')}</span>
-        <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>
+        {toPrice ? <span className="o-calc-bigprice__value">{t('editor.toPrice')}</span> : <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>}
         {key && (
           <span className="o-calc-bigprice__key">
             {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
           </span>
         )}
       </div>
-      <dl className="o-calc-figures o-calc-figures--small">
+      {showCost && <dl className="o-calc-figures o-calc-figures--small">
         <div><dt>{t('editor.cost')}</dt><dd><bdi dir="ltr">{money(cost)}</bdi></dd></div>
         <div data-tone={tone}><dt>{t('editor.margin')}</dt><dd><bdi dir="ltr">{cat(money(price - cost), ' · ', pctText(f.marginBp))}</bdi></dd></div>
-      </dl>
-      <p className="o-calc-light" data-tone={tone} role="status">
+      </dl>}
+      {showCost && <p className="o-calc-light" data-tone={tone} role="status">
         {empty ? t('editor.light.empty') : cat(TONE_ICON[tone as 'success'], t(`editor.light.${tone as 'success'}`), low ? cat(' (', t('editor.lowMargin'), ')') : '')}
-      </p>
-      {!e.frozen && (
+      </p>}
+      {showCost && !e.frozen && (
         <div className="o-calc-slider">
           <label htmlFor={sliderId} className="o-calc-slider__label">
             {t(e.pricingMode === 'margin' ? 'editor.marginRate' : 'editor.markupRate')}
@@ -1098,23 +1102,23 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
       <details className="o-calc-more">
         <summary>{t('editor.moreOptions')}</summary>
         <div className="o-calc-pricing">
-          <dl className="o-calc-figures o-calc-figures--small">
+          {showCost && <dl className="o-calc-figures o-calc-figures--small">
             <div><dt>{t('editor.markup')}</dt><dd><bdi dir="ltr">{pctText(f.markupBp)}</bdi></dd></div>
-          </dl>
+          </dl>}
           {!e.frozen && (
             <>
-              <fieldset>
+              {showCost && <fieldset>
                 <legend>{t('editor.mode')}</legend>
                 {(['margin', 'markup'] as const).map((m) => (
                   <label key={m} className="o-calc-inline">
                     <input type="radio" name={`mode-${e.id}`} checked={e.pricingMode === m} onChange={() => void s.price({ pricingMode: m })} /> {t(`editor.mode_${m}`)}
                   </label>
                 ))}
-              </fieldset>
-              <label className="o-field__label">
+              </fieldset>}
+              {showCost && <label className="o-field__label">
                 {t(e.pricingMode === 'margin' ? 'editor.marginRate' : 'editor.markupRate')}
                 <span className="o-calc-suffix"><CommitInput value={e.rateBp === null ? '' : String(e.rateBp / 100).replace('.', ',')} numeric label={t('editor.rate')} onCommit={(v) => { const bp = bpOf(v); if (bp !== null) void s.price({ rateBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
-              </label>
+              </label>}
               <label className="o-field__label">
                 {t('editor.discount')}
                 <span className="o-calc-suffix"><CommitInput value={e.discountBp ? String(e.discountBp / 100).replace('.', ',') : ''} numeric label={t('editor.discount')} onCommit={(v) => { const bp = v.trim() === '' ? 0 : bpOf(v, 9900); if (bp !== null) void s.price({ discountBp: bp }); }} /><span aria-hidden="true">{PCT}</span></span>
@@ -1133,13 +1137,13 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
                 {e.sections.map((sec) => (
                   <li key={sec.id}>
                     <span className="o-calc-secopts__title">{sec.title}</span>
-                    <label className="o-field__label">
+                    {showCost && <label className="o-field__label">
                       {t('cols.rate')}
                       <span className="o-calc-suffix">
                         <CommitInput value={sec.rateBp === null ? '' : String(sec.rateBp / 100).replace('.', ',')} numeric label={t('cols.rate')} onCommit={(v) => { const bp = v.trim() === '' ? null : bpOf(v); if (bp !== undefined && (bp !== null || v.trim() === '')) void s.price({ sections: [{ sectionId: sec.id, rateBp: bp }] }); }} />
                         <span aria-hidden="true">{PCT}</span>
                       </span>
-                    </label>
+                    </label>}
                     <label className="o-field__label">
                       {t('cols.customerView')}
                       <select className="o-field__input" value={sec.customerMode} onChange={(x) => void s.price({ sections: [{ sectionId: sec.id, customerMode: x.target.value as 'detail' | 'one_line' | 'merged' }] })}>
@@ -1201,8 +1205,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const navigate = useNavigate();
   const perms = usePermissions();
   const s = useSave(e);
-  const canQuote = e.canPrice && perms.has('sales.manage');
-  const preview = useOp(calcQuotePreview, { id: e.id }, { enabled: e.canPrice });
+  const canQuote = e.canSell && perms.has('sales.manage');
+  const preview = useOp(calcQuotePreview, { id: e.id }, { enabled: e.canSell });
   const refresh = useOp(calcRefreshCosts, { id: e.id }, { enabled: e.canPrice && perms.has('purchase_prices.view') && !e.frozen });
   const [confirmLow, setConfirmLow] = useState(false);
   const [made, setMade] = useState<{ quoteId: string; updated: boolean } | null>(null);
@@ -1223,12 +1227,13 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const p = preview.data;
   const lowAsked = s.refusal === 'calc_margin_low';
   const blocked = p !== undefined && p.blockers.length > 0;
+  const toPriceBlock = p?.blockers.includes('to_price') ?? false;
   return (
     <Panel id="calc-devis" title={t('steps.devis')}>
       {phone && <CustomerBox e={e} />}
-      {!e.canPrice && <AskPrice e={e} />}
-      {e.canPrice && preview.isPending && <Loading rows={2} />}
-      {e.canPrice && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
+      {(!e.canSell || toPriceBlock) && <AskPrice e={e} />}
+      {e.canSell && preview.isPending && <Loading rows={2} />}
+      {e.canSell && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
       {p && (
         <>
           <ul className="o-calc-quote-lines">
@@ -1258,11 +1263,11 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
           )}
           {!p.exact && <p className="o-calc-help">{t('editor.notExact')}</p>}
           {p.belowMinimumMargin && <p className="o-calc-note" data-tone="danger">{WARN}{t('editor.lowMarginQuote')}</p>}
-          {(p.checks.length > 0 || p.blockers.length > 0) && (
+          {(p.checks.length > 0 || p.blockers.filter((b) => b !== 'to_price').length > 0) && (
             <div className="o-calc-checks" role="region" aria-label={t('editor.checks')}>
               <h3>{t('editor.checks')}</h3>
               <ul>
-                {p.blockers.map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
+                {p.blockers.filter((b) => b !== 'to_price').map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
                 {p.checks.map((c, i) => (
                   <li key={`${c.code}-${i}`} data-tone="warning">
                     {WARN}{t(`checks.${c.code}` as 'checks.unpriced')}{SP}

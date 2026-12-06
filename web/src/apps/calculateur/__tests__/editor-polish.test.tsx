@@ -53,11 +53,11 @@ const estimate = (o: Partial<CalcEstimate> = {}): CalcEstimate => ({
     line({ id: 'l2', position: 2, kind: 'labour', label: 'Soudeur', unit: 'h', qty: '16', qtyNet: '16', qtyTyped: '16', costMissing: true, unitCostCentimes: null,
       costSource: null, costCentimes: null, priceCentimes: null, manufactured: false }),
   ],
-  published: {}, linesToFix: 0, costsMissing: 1, canPrice: true, priceAsked: false, rateBp: 2000, targetHtCentimes: null, costCentimes: 124_800, priceCentimes: 156_000,
+  published: {}, linesToFix: 0, costsMissing: 1, canPrice: true, canSell: true, priceAsked: false, rateBp: 2000, targetHtCentimes: null, costCentimes: 124_800, priceCentimes: 156_000,
   minMarginBp: 1500, minJobPriceCentimes: null, quoteHtCentimes: null, ...o,
 }) as CalcEstimate;
 const metreurView = (o: Partial<CalcEstimate> = {}) =>
-  estimate({ canPrice: false, rateBp: null, costCentimes: null, priceCentimes: null, minMarginBp: null,
+  estimate({ canPrice: false, canSell: false, rateBp: null, costCentimes: null, priceCentimes: null, minMarginBp: null,
     lines: estimate().lines.map((l) => ({ ...l, unitCostCentimes: null, costSource: null, costCentimes: null, priceCentimes: null })), ...o });
 
 function show(e: CalcEstimate) {
@@ -129,6 +129,25 @@ describe('desktop (owner)', () => {
     expect(within(sec).getByRole('textbox', { name: 'Marge (%)' }).closest('.o-calc-suffix')!.textContent).toContain('%');
     await userEvent.click(screen.getByRole('button', { name: '30 %' }));
     expect(callOp).toHaveBeenCalledWith(calcPriceSet, expect.objectContaining({ id: 'e1', revision: 4, rateBp: 3000 }));
+  });
+});
+
+describe('the seller (calc.price without « Voir les coûts », #456)', () => {
+  it('sees the sale price and its options and the quote button, never a cost, a margin, a rate or the slider', () => {
+    granted = new Set(['calc.use', 'calc.price', 'sales.manage']);
+    show(estimate({
+      canPrice: false, canSell: true, rateBp: null, costCentimes: null, minMarginBp: null, minJobPriceCentimes: null,
+      sections: estimate().sections.map((x) => ({ ...x, rateBp: null, unitCostCentimes: null, costCentimes: null })),
+      lines: estimate().lines.map((l) => ({ ...l, unitCostCentimes: null, costSource: null, costCentimes: null })),
+    }));
+    expect(document.querySelector('.o-calc-bigprice__value')!.textContent).toMatch(/1\s?560,00\sDH/);
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByText('Coefficient (sur le coût)')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Marge (%)' })).toBeNull();
+    expect(screen.queryByText('Marge')).toBeNull();
+    const more = screen.getByText("Plus d'options").closest('details')!;
+    expect(within(more).getByText('Remise au client (%)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /devis/i })).toBeTruthy();
   });
 });
 
