@@ -24,6 +24,7 @@ import { FormView } from '../../views/form/FormView';
 import { contactHref, CONTACT_PLACEHOLDER } from '../contact';
 import { trialKey } from '../context';
 import { todayKey } from '../PlanShell';
+import { withOffers } from './offers.fixtures';
 
 const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
@@ -245,23 +246,36 @@ describe('lock page (blocked)', () => {
 });
 
 describe('/abonnement', () => {
-  it('three cards: name, "Prix sur demande", what is included; no digit anywhere; no button while the contact is not configured', async () => {
-    renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
+  it('three cards of the price grid: the grid\'s names, the TTC price first, HT and VAT under it; no "Prix sur demande"; no link while the contact is not configured', async () => {
+    renderAt('/abonnement', [withOffers(demoPlan({ daysLeft: 20 }))]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nos offres' })).toBeInTheDocument();
-    const cards = document.querySelectorAll('.o-offer');
-    expect(cards).toHaveLength(3);
-    for (const c of cards) {
-      expect(within(c as HTMLElement).getByText('Prix sur demande')).toBeInTheDocument();
-      expect(c.textContent).not.toMatch(/\d/);
-      expect(within(c as HTMLElement).queryByRole('link')).toBeNull();
-    }
+    const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['Atelier', 'Pro', 'Marchés']);
+    expect(screen.queryByText(/Prix sur demande/)).toBeNull();
+    // the amounts are isolated left-to-right (U+2066 / U+2069) and may carry a narrow no-break space
+    const text = (c: HTMLElement) => c.textContent!.replace(/[\u2066\u2069]/g, '').replace(/[\s\u202f]+/g, ' ');
+    expect(text(cards[0]!)).toContain('896,40 DH TTC par trimestre');
+    expect(text(cards[0]!)).toContain('soit 747,00 DH HT + TVA 20 %');
+    expect(text(cards[0]!)).toContain('Ou 2 988,00 DH TTC par an (2 490,00 DH HT) : 12 mois pour le prix de 10.');
+    expect(text(cards[1]!)).toContain('1 796,40 DH TTC par trimestre');
+    expect(text(cards[2]!)).toContain('3 236,40 DH TTC par trimestre');
+    expect(text(cards[2]!)).toContain('Jusqu\'à 25 utilisateurs');
+    expect(text(cards[2]!)).toContain('600 documents lus par Mosaid IA par mois');
+    for (const c of cards) expect(within(c).queryByRole('link')).toBeNull();
     // the navbar stays for a company that is not blocked
     expect(document.querySelector('.o-navbar')).not.toBeNull();
   });
 
+  it('without the grid (an older answer): a plain sentence, no card, no invented price', async () => {
+    renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    expect(document.querySelectorAll('.o-offer')).toHaveLength(0);
+    expect(screen.getByText(/Les prix ne sont pas disponibles/)).toBeInTheDocument();
+  });
+
   it('every button is "Nous contacter" once the build config gives the WhatsApp number', async () => {
     vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
-    renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
+    renderAt('/abonnement', [withOffers(demoPlan({ daysLeft: 20 }))]);
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const links = [...document.querySelectorAll('.o-offer a')];
     expect(links.map((a) => a.textContent)).toEqual(['Nous contacter', 'Nous contacter', 'Nous contacter']);

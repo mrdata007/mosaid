@@ -158,7 +158,7 @@ say "7. systemd units"
 for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
          mosaid-issue-register.service mosaid-issue-register.timer mosaid-issue-register-check.service mosaid-issue-register-check.timer \
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
-         mosaid-purge-oauth.service mosaid-purge-oauth.timer mosaid-calc-market.service mosaid-calc-market.timer \
+         mosaid-purge-oauth.service mosaid-purge-oauth.timer mosaid-calc-market.service mosaid-calc-market.timer mosaid-billing-mails.service mosaid-billing-mails.timer \
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-import-notices.service mosaid-import-notices.timer          mosaid-notice-reader.service mosaid-notice-reader.timer \
          mosaid-finance-agent.service mosaid-finance-agent.timer mosaid-appdown.service mosaid-appdown.timer \
@@ -167,9 +167,9 @@ for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
-systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-issue-register.timer mosaid-issue-register-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-purge-oauth.timer mosaid-calc-market.timer mosaid-health-beat.timer mosaid-appdown.timer >/dev/null
+systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-issue-register.timer mosaid-issue-register-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-purge-oauth.timer mosaid-calc-market.timer mosaid-billing-mails.timer mosaid-health-beat.timer mosaid-appdown.timer >/dev/null
 # The finance agent timer is copied but NOT enabled (the agent ships OFF); the lead runs `deploy/mosaid.sh finance-agent-switch on`.
-systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-purge-oauth.timer mosaid-calc-market.timer mosaid-health-beat.timer mosaid-appdown.timer
+systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-purge-oauth.timer mosaid-calc-market.timer mosaid-billing-mails.timer mosaid-health-beat.timer mosaid-appdown.timer
 # Nightly public tender notice import: only once its database login is set (DATABASE_NOTICE_URL in the env
 # file, from deploy/notice-importer-login.sql). Ali switched it on 2026-11-22.
 if grep -qE '^DATABASE_NOTICE_URL=.+' "$ENV_FILE"; then

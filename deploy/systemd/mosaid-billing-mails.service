@@ -1,0 +1,18 @@
+# The billing e-mails (migration 1455): trial ends in 7 days / 1 day / read-only reached, renewal reminders (10 and 3 days
+# before paid_until), payment overdue, the last warning before read-only. Each e-mail goes out at most once per company and
+# event (app.billing_mail_log). Test companies and companies whose mail master switch is off are never touched. Without the
+# Brevo keys the job only previews; a template with no id in MAIL_TEMPLATE_IDS is not sent.
+# Started by mosaid-billing-mails.timer. By hand: deploy/mosaid.sh billing-mails [--dry-run [--day YYYY-MM-DD]]
+# A failure alerts the phone through mosaid-alert@ (same as the backup); there is no heartbeat row for this job.
+[Unit]
+Description=Mosaid daily billing e-mails
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh billing-mails
+TimeoutStartSec=30min

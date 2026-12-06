@@ -1,0 +1,18 @@
+// 1455: the price grid and the RISMA invoices as plan.status answers them (the same figures as db/test/billing-mails.test.ts).
+import type { DemoPlan } from '../../apps/fixtures';
+
+export const OFFERS: NonNullable<DemoPlan['offers']> = {
+  vatBp: 2000,
+  tiers: [
+    { tier: 'atelier', label: 'Atelier', monthlyHtCentimes: 24900, quarterlyHtCentimes: 74700, quarterlyTtcCentimes: 89640, yearlyHtCentimes: 249000, yearlyTtcCentimes: 298800, maxLogins: 5, monthlyAiDocs: 100 },
+    { tier: 'pro', label: 'Pro', monthlyHtCentimes: 49900, quarterlyHtCentimes: 149700, quarterlyTtcCentimes: 179640, yearlyHtCentimes: 499000, yearlyTtcCentimes: 598800, maxLogins: 12, monthlyAiDocs: 300 },
+    { tier: 'marches', label: 'Marchés', monthlyHtCentimes: 89900, quarterlyHtCentimes: 269700, quarterlyTtcCentimes: 323640, yearlyHtCentimes: 899000, yearlyTtcCentimes: 1078800, maxLogins: 25, monthlyAiDocs: 600 },
+  ],
+};
+
+export const INVOICE_ID = '7f1c2a3e-1111-4222-8333-444455556666';
+export const INVOICES: NonNullable<DemoPlan['invoices']> = [
+  { id: INVOICE_ID, invoiceNumber: 'FAC-2026-0007', invoiceDate: '2026-12-01', planLabel: 'Pro', periodStart: '2026-12-01', periodEnd: '2027-02-28', ttcCentimes: 179640 },
+];
+
+export const withOffers = (plan: DemoPlan, extra: Partial<DemoPlan> = {}): DemoPlan => ({ ...plan, offers: OFFERS, ...extra });

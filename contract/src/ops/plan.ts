@@ -33,6 +33,34 @@ export const PlanSubscription = z.strictObject({
 });
 
 /**
+ * 1455: the price grid of the plan page. Amounts in centimes: HT from the grid (per quarter; per year = 10 months for 12),
+ * the same with 20 % VAT (TTC is the figure to pay), and the monthly list price HT. Names are the grid's own names.
+ */
+export const PlanOffer = z.strictObject({
+  tier: PlanTier,
+  label: z.string(),
+  monthlyHtCentimes: z.number().int(),
+  quarterlyHtCentimes: z.number().int(),
+  quarterlyTtcCentimes: z.number().int(),
+  yearlyHtCentimes: z.number().int(),
+  yearlyTtcCentimes: z.number().int(),
+  maxLogins: z.number().int(),
+  monthlyAiDocs: z.number().int(),
+});
+export const PlanOffers = z.strictObject({ vatBp: z.number().int(), tiers: z.array(PlanOffer) });
+
+/** 1455 (owner only): one RISMA invoice in the list of the subscription page. */
+export const PlanInvoiceItem = z.strictObject({
+  id: z.uuid(),
+  invoiceNumber: z.string(),
+  invoiceDate: z.iso.date(),
+  planLabel: z.string(),
+  periodStart: z.iso.date(),
+  periodEnd: z.iso.date(),
+  ttcCentimes: z.number().int(),
+});
+
+/**
  * Any signed-in session (shop phone included). daysLeft measures Casablanca days until read-only.
  * Zero is the first read-only day. Minus 30 is the first blocked day. daysLeft and trialEndsOn
  * are null for everyone but the owner.
@@ -52,9 +80,45 @@ export const planStatus = defineOp({
     tier: PlanTier.optional(),
     /** Owner only (1391): the paid subscription (dates, phase, what to pay). Null or absent: no plan choice recorded. */
     subscription: PlanSubscription.nullable().optional(),
+    /** 1455: the price grid (names and prices, TTC shown first). Absent for an older answer. */
+    offers: PlanOffers.optional(),
+    /** 1455, owner only: the RISMA invoices of the company (newest first). */
+    invoices: z.array(PlanInvoiceItem).optional(),
   }),
   shop: true,
 });
+
+/**
+ * 1455: the data of one RISMA invoice, for the PDF (owner only; the same figures as the admin's invoice, frozen when the payment
+ * was recorded). The PDF itself is drawn by POST /v1/plan/invoices/:id/pdf.
+ */
+export const planInvoicePrint = defineOp({
+  name: 'plan.invoice_print',
+  input: z.strictObject({ paymentId: z.uuid() }),
+  output: z.strictObject({
+    paymentId: z.uuid(),
+    invoiceNumber: z.string(),
+    invoiceDate: z.iso.date(),
+    receivedOn: z.iso.date(),
+    reference: z.string(),
+    planTier: PlanTier,
+    planLabel: z.string(),
+    period: z.enum(['monthly', 'quarterly', 'yearly']),
+    periodStart: z.iso.date(),
+    periodEnd: z.iso.date(),
+    listHtCentimes: z.number().int(),
+    discountReason: z.string().nullable(),
+    htCentimes: z.number().int(),
+    vatBp: z.number().int(),
+    vatCentimes: z.number().int(),
+    ttcCentimes: z.number().int(),
+    buyer: z.record(z.string(), z.unknown()),
+    seller: z.record(z.string(), z.unknown()),
+  }),
+});
+
+/** The answer of POST /v1/plan/invoices/:id/pdf. */
+export const PlanInvoicePdfAnswer = z.strictObject({ fileName: z.string(), pdfBase64: z.string(), bytes: z.number().int() });
 
 // Onboarding: only the two guide flags and the session-bound welcome claim may
 // write on a limited account. The executor refuses these operations in batches.
@@ -67,6 +131,8 @@ export function planOnboardingWriteAllowed(opName: string): boolean {
 /** The only ops a blocked company may run. */
 export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze([
   'plan.status', 'me.permissions', 'me.company',
+  // 1455: the owner of a blocked company can still download his RISMA invoices (the offers come with plan.status)
+  'plan.invoice_print',
   // Onboarding
   'onboarding.status', ...PLAN_ONBOARDING_WRITES,
 ]);
@@ -532,6 +598,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'payroll.settings_list',
   'payroll.transfer_batches_list',
   'people.list',
+  'plan.invoice_print',
   'plan.legacy',
   'plan.status',
   'plan.summary',
@@ -702,4 +769,4 @@ export function planGateFor(tier: PlanTierValue, opName: string, input: unknown)
   return isPlanReadOp(opName) ? 'read' : 'locked';
 }
 
-export const PLAN_OPS = [planStatus, planSummary, planLegacy] as const;
+export const PLAN_OPS = [planStatus, planSummary, planLegacy, planInvoicePrint] as const;

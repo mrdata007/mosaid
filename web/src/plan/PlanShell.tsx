@@ -2,10 +2,11 @@
 // again after any account_* refusal (session.onAccountRefused). Gold strip = the owner's trial days; red strip
 // = read-only, for everyone; lock page = blocked (replaces the shell; /abonnement stays reachable).
 // Plain Mosaid wording; colours provisional (J01-06 / J01b screenshots, not measured).
-import { planStatus } from '@erp/contract';
+import { PlanInvoicePdfAnswer, planStatus } from '@erp/contract';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { request } from '../api/client';
 import { useOp } from '../api/query';
 import { useSession } from '../auth/session';
 import { readPref, writePref } from '../lib/prefs';
@@ -219,16 +220,85 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
   );
 }
 
-const CARDS = ['essential', 'standard', 'custom'] as const;
+/** Saves the PDF the server sent ("FAC-2026-0001.pdf"). A download is not a popup. */
+function savePdf(answer: { fileName: string; pdfBase64: string }): void {
+  const raw = atob(answer.pdfBase64);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = answer.fileName;
+  a.rel = 'noopener';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** The owner's RISMA invoices (1455): one line each, one button to download the PDF. Owner only (the list is empty for others). */
+function InvoicesList() {
+  const { t } = useTranslation('plan');
+  const plan = usePlan();
+  const session = useSession();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  if (!plan?.isOwner) return null;
+  const invoices = plan.invoices ?? [];
+  async function download(id: string) {
+    if (busy) return;
+    setBusy(id);
+    setFailed(false);
+    try {
+      savePdf(await request(() => session.transport.post(`/v1/plan/invoices/${id}/pdf`, {}), PlanInvoicePdfAnswer, false));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <section className="o-invoices" aria-labelledby="o-invoices-title">
+      <h2 className="o-invoices__title" id="o-invoices-title">{t('invoices.title')}</h2>
+      {invoices.length === 0 ? (
+        <p className="o-invoices__empty">{t('invoices.empty')}</p>
+      ) : (
+        <ul className="o-invoices__list">
+          {invoices.map((inv) => (
+            <li key={inv.id} className="o-invoices__row">
+              <span className="o-invoices__number">{ltr(inv.invoiceNumber)}</span>
+              <span>{t('invoices.period', { from: ltr(frDay(inv.periodStart)), to: ltr(frDay(inv.periodEnd)) })}</span>
+              <span>{t('invoices.total', { ttc: ltr(formatMoney(inv.ttcCentimes)) })}</span>
+              <button
+                type="button"
+                className="o-btn o-btn--secondary"
+                disabled={busy !== null}
+                aria-label={t('invoices.downloadFor', { number: inv.invoiceNumber })}
+                onClick={() => void download(inv.id)}
+              >
+                {t('invoices.download')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {failed && <p className="o-invoices__error" role="alert">{t('invoices.error')}</p>}
+    </section>
+  );
+}
 
 /**
- * /abonnement: three cards in the shape of J01-01 (name, price line, what is included, one button). No price
- * until the owner of Mosaid gives them ("Prix sur demande"), no payment code; "Nous contacter" opens the
- * WhatsApp link of the build config (hidden when not configured). Mosaid layer: no reference, no gate.
+ * /abonnement: one card per plan of the price grid (plan.status offers: the grid's own names and prices). The TTC price is the
+ * big figure (the amount to pay: RISMA invoices at 20 % VAT), HT and VAT under it; per quarter, and per year (12 months for the
+ * price of 10). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
+ * the RISMA invoices to download. Mosaid layer: no reference, no gate.
  */
 export function SubscriptionPage() {
-  const { t } = useTranslation('plan');
+  const { t, i18n } = useTranslation('plan');
+  const plan = usePlan();
   const href = contactHref();
+  const offers = plan?.offers;
+  const arabic = i18n.language.startsWith('ar');
   return (
     <main className="o-offers">
       <div className="o-offers__head">
@@ -238,25 +308,40 @@ export function SubscriptionPage() {
         </Link>
       </div>
       <TransferInstructions />
-      <div className="o-offers__cards">
-        {CARDS.map((c) => (
-          <article key={c} className="o-offer" data-card={c} aria-labelledby={`offer-${c}`}>
-            <h2 className="o-offer__name" id={`offer-${c}`}>
-              {t(`offers.cards.${c}.name`)}
-            </h2>
-            <p className="o-offer__price">{t('offers.price')}</p>
-            <ul className="o-offer__included">
-              <li>{t(`offers.cards.${c}.included`)}</li>
-              <li>{t(`offers.cards.${c}.more`)}</li>
-            </ul>
-            {href && (
-              <a className="o-btn o-btn--primary o-offer__button" href={href} target="_blank" rel="noopener noreferrer">
-                {t('links.contact')}
-              </a>
-            )}
-          </article>
-        ))}
-      </div>
+      {offers && offers.tiers.length > 0 ? (
+        <div className="o-offers__cards">
+          {offers.tiers.map((o) => {
+            const vat = ltr(`${offers.vatBp / 100} %`);
+            return (
+              <article key={o.tier} className="o-offer" data-card={o.tier} aria-labelledby={`offer-${o.tier}`}>
+                <h2 className="o-offer__name" id={`offer-${o.tier}`}>
+                  {arabic ? t(`offers.tier.${o.tier}`) : o.label}
+                </h2>
+                {plan?.tier === o.tier && <p className="o-offer__current">{t('offers.current')}</p>}
+                <p className="o-offer__price">
+                  <strong>{ltr(formatMoney(o.quarterlyTtcCentimes))}</strong> {t('offers.perQuarterTtc')}
+                </p>
+                <p className="o-offer__ht">{t('offers.htLine', { ht: ltr(formatMoney(o.quarterlyHtCentimes)), vat })}</p>
+                <p className="o-offer__year">
+                  {t('offers.yearLine', { ttc: ltr(formatMoney(o.yearlyTtcCentimes)), ht: ltr(formatMoney(o.yearlyHtCentimes)) })}
+                </p>
+                <ul className="o-offer__included">
+                  <li>{t('offers.logins', { count: o.maxLogins })}</li>
+                  <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
+                </ul>
+                {href && (
+                  <a className="o-btn o-btn--primary o-offer__button" href={href} target="_blank" rel="noopener noreferrer">
+                    {t('links.contact')}
+                  </a>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="o-offers__empty">{t('offers.unavailable')}</p>
+      )}
+      <InvoicesList />
     </main>
   );
 }

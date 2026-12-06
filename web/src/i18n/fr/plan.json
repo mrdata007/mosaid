@@ -53,24 +53,29 @@
   },
   "offers": {
     "title": "Nos offres",
-    "price": "Prix sur demande",
     "back": "Retour",
-    "cards": {
-      "essential": {
-        "name": "Essentiel",
-        "included": "Une application au choix",
-        "more": "Mosaid en ligne"
-      },
-      "standard": {
-        "name": "Standard",
-        "included": "Toutes les applications",
-        "more": "Mosaid en ligne"
-      },
-      "custom": {
-        "name": "Sur mesure",
-        "included": "Toutes les applications",
-        "more": "Aide à la mise en route"
-      }
-    }
+    "tier": {
+      "atelier": "Atelier",
+      "pro": "Pro",
+      "marches": "Marchés"
+    },
+    "current": "Votre formule actuelle",
+    "perQuarterTtc": "TTC par trimestre",
+    "htLine": "soit {{ht}} HT + TVA {{vat}}",
+    "yearLine": "Ou {{ttc}} TTC par an ({{ht}} HT) : 12 mois pour le prix de 10.",
+    "logins_one": "{{count}} utilisateur",
+    "logins_other": "Jusqu'à {{count}} utilisateurs",
+    "aiDocs_one": "{{count}} document lu par Mosaid IA par mois",
+    "aiDocs_other": "{{count}} documents lus par Mosaid IA par mois",
+    "unavailable": "Les prix ne sont pas disponibles pour le moment. Écrivez-nous et nous vous répondons."
+  },
+  "invoices": {
+    "title": "Vos factures Mosaid",
+    "empty": "Aucune facture pour le moment. Elle apparaît ici dès que votre paiement est enregistré.",
+    "period": "Du {{from}} au {{to}}",
+    "total": "{{ttc}} TTC",
+    "download": "Télécharger le PDF",
+    "downloadFor": "Télécharger la facture {{number}} en PDF",
+    "error": "La facture n'a pas pu être téléchargée. Réessayez dans un instant."
   }
 }

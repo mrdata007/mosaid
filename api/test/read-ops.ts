@@ -408,6 +408,8 @@ export const READ_OPS = new Set([
   // plans
   'plan.summary',
   'plan.legacy',
+  // 1455: the owner's RISMA invoice data (a read)
+  'plan.invoice_print',
   // 0130: the contract's dossier (STABLE)
   'contracts.dossier',
   // sage-task-3

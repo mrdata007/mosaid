@@ -58,6 +58,8 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
+import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
+import { httpTemplateMailer } from './mail/template-send.js';
 import { registerPublicInboxUploadRoutes } from './public/inbox-upload.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { createClamAvScanner, disabledMalwareScanner, type MalwareScanner } from './inbox/clamav.js';
@@ -81,6 +83,8 @@ export interface ServerDeps {
   db: DbPool;
   /** Phone alert for a new lead. Default: ntfy at config.alertNtfyUrl (none when unset). Tests pass a fake. */
   leadAlert?: LeadAlert;
+  /** 1455: the « demande reçue » e-mail to a prospect. Default: Brevo (template demo-received) when the e-mail provider is set. Tests pass a recorder. */
+  demoReceivedMail?: DemoReceivedSender;
   config: Config;
   /** How a bearer token becomes a session. Default: the database (auth.session_context). */
   sessions?: SessionResolver;
@@ -531,6 +535,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
       alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
+      receivedMail: deps.demoReceivedMail ?? makeDemoReceivedSender(config.recovery?.email ? httpTemplateMailer(config.recovery.email) : null, app.log),
     });
   });
 
