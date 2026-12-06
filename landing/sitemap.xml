@@ -672,4 +672,32 @@
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
   </url>
+  <url>
+    <loc>https://mosaid.ma/outils/</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
 </urlset>
