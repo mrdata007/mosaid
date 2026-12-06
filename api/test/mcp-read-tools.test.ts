@@ -27,6 +27,7 @@ import { poolFor, testConfig } from './helpers.js';
 import { Browser, link, MCP, modern, toolText } from './mcp-helpers.js';
 import { isRead } from './read-ops.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
+import { expectNoMoney } from './helpers/no-money.js';
 
 const PIN = '483920';
 const ROLES = ['owner', 'ventes', 'achats', 'finance', 'magasin', 'chef_chantier', 'checker'] as const satisfies readonly Role[];
@@ -291,7 +292,7 @@ describe('each tool once (owner): French, DH, dates, printed numbers + ids', () 
     try {
       const m = await modern(app, access.owner!, 'tools/call', { name: 'totaux', arguments: { type: 'marges_devis' } });
       expect(m.body.error ?? (m.body.result as { isError?: boolean })?.isError).toBeTruthy();
-      expect(m.raw).not.toMatch(/600000|6 000,00|costCentimes|marginCentimes|estimateCostCentimes/);
+      expectNoMoney(m.raw, { keys: /costCentimes|marginCentimes|estimateCostCentimes/, amounts: [600000, '6 000,00'], text: /costCentimes|marginCentimes|estimateCostCentimes/, label: 'totaux marges_devis' });
     } finally {
       await t.asAdmin((q) => q('UPDATE quotes SET estimate_cost_centimes = NULL, margin_bp = NULL WHERE id = $1', [quote]));
     }

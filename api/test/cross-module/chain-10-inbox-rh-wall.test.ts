@@ -30,6 +30,7 @@ import { runVoiceTool, voiceToolDeps, voiceToolSet } from '../../src/voice-chat/
 import { codeFor, countingHasher, ownerPhone, PEPPER, post } from '../auth-helpers.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 import { Browser as McpBrowser, link, MCP, modern, toolText } from '../mcp-helpers.js';
+import { expectNoMoney } from '../helpers/no-money.js';
 
 const ORIGIN = 'https://app.test.ma';
 const OWNER_PIN = '483920';
@@ -266,7 +267,7 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     const voiceDump = JSON.stringify([vList, vSearch, vConsult]);
     expect(voiceDump).not.toContain(payslipDriveDocId);
     expect(voiceDump).not.toContain(PAYSLIP_NEEDLE);
-    expect(voiceDump).not.toContain('6500');
+    expectNoMoney(JSON.parse(voiceDump), { amounts: [6500, '6500'], label: 'voice dump' });
 
     // MCP connector (/mcp over OAuth as Owner): sees ZERO trace of the RH-routed payslip
     const ownerP = await ownerPhone(t, real, C.co.companyId, C.co.userIds.owner, OWNER_PIN);
@@ -283,7 +284,7 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     const mcpDump = `${mcpList}\n${mcpConsult}`;
     expect(mcpDump).not.toContain(payslipDriveDocId);
     expect(mcpDump).not.toContain(PAYSLIP_NEEDLE);
-    expect(mcpDump).not.toContain('6500');
+    expectNoMoney(mcpDump, { amounts: [6500, '6500'], label: 'mcp dump' });
   });
 
   it('step 2b: scanned DCTDecode PDF, Identity-H/CID PDF, Fable Case A (/ObjStm + Identity-H hex glyph IDs), and Fable Case B (symbolic TrueType subset) ALL fail closed to unknown (0 AI calls)', async () => {
