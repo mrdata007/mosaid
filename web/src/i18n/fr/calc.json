@@ -233,6 +233,9 @@
     "apply": "Appliquer",
     "applyAll": "Tout appliquer",
     "openQuote": "Ouvrir le devis {{number}}",
+    "quoteMade": "Le devis est fait.",
+    "quoteUpdated": "Le devis est à jour.",
+    "openQuoteBtn": "Ouvrir le devis",
     "draftQuote": "(brouillon)",
     "replaceAsk": "Un devis de la version précédente est encore ouvert.",
     "replace": "Remplacer et annuler l'ancien devis",
@@ -262,7 +265,8 @@
     "light": {
       "success": "Bonne marge",
       "warning": "Marge juste",
-      "danger": "Marge trop basse"
+      "danger": "Marge trop basse",
+      "empty": "Ajoutez les prix pour voir la marge"
     },
     "incomplete": "Calcul incomplet : {{list}}.",
     "listSep": ", ",

@@ -31,7 +31,7 @@ import {
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
-import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FactoryCost, WonJob, TenderWriteback } from './connections';
@@ -44,7 +44,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { KindIcon, SendIcon } from './kinds';
 import {
-  bpOf, centimesOf, chunkPatch, dayText, keyUnitValue, lineToPatch, linesOf, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
+  bpOf, centimesOf, chunkPatch, dayText, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
   type CalcLine, type CalcSection,
 } from './logic';
 import { CalcPdfActions } from './pdf';
@@ -57,8 +57,12 @@ type Lang = 'fr' | 'ar';
 const STEPS = ['mesures', 'lignes', 'tarifs', 'resultat', 'devis'] as const;
 type Step = (typeof STEPS)[number];
 
+/** Fired by the checks list: the line with this id must open and take the cursor in its price box. */
+const FOCUS_PRICE = 'calc-focus-price';
+let pendingPriceFocus: string | null = null;
+
 /** An input saved when left (blur or Enter), only when changed. */
-function CommitInput({ value, onCommit, label, numeric, className, disabled }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; className?: string; disabled?: boolean }) {
+function CommitInput({ value, onCommit, label, numeric, className, disabled, priceField }: { value: string; onCommit: (v: string) => void; label: string; numeric?: boolean; className?: string; disabled?: boolean; priceField?: boolean }) {
   const [v, setV] = useState(value);
   // the saved value changed (after a save or a reload): show it (state adjusted during render, no effect)
   const [shown, setShown] = useState(value);
@@ -73,6 +77,7 @@ function CommitInput({ value, onCommit, label, numeric, className, disabled }: {
     <input
       className={`o-field__input ${className ?? ''}`}
       aria-label={label}
+      data-price-field={priceField || undefined}
       value={v}
       disabled={disabled}
       dir={numeric ? 'ltr' : undefined}
@@ -106,6 +111,13 @@ export function CalcEditor({ id }: { id: string }) {
   const [step, setStep] = useState<Step>('mesures');
   // phone: the Mesures step asks one question per screen (architecture §7); this is the question shown
   const [question, setQuestion] = useState(0);
+  // « Voir la ligne » from the checks: on the phone the lines are another screen, go there first
+  useEffect(() => {
+    if (!phone) return;
+    const jump = () => setStep('lignes');
+    window.addEventListener(FOCUS_PRICE, jump);
+    return () => window.removeEventListener(FOCUS_PRICE, jump);
+  }, [phone]);
   if (q.isPending) return <Loading rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
@@ -492,6 +504,18 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
   const [bad, setBad] = useState(false);
   const [editing, setEditing] = useState(false);
   const ro = e.frozen;
+  // « Voir la ligne » in the checks: open this line (phone card) and put the cursor in its price box
+  useEffect(() => {
+    const take = () => {
+      if (pendingPriceFocus !== l.id) return;
+      pendingPriceFocus = null;
+      setEditing(true);
+      window.setTimeout(() => document.querySelector<HTMLInputElement>(`#calc-line-${CSS.escape(l.id)} input[data-price-field]`)?.focus(), 0);
+    };
+    take(); // the phone shows the lines only after the jump: the card is born with the request waiting
+    window.addEventListener(FOCUS_PRICE, take);
+    return () => window.removeEventListener(FOCUS_PRICE, take);
+  }, [l.id]);
   const unit = unitText(l.unit, lang);
   const basisNote = l.costBasis && l.costBasis > 1 ? t('editor.perBasis', { n: l.costBasis }) : '';
   const kindWord = t(`kinds.${l.kind}`);
@@ -615,6 +639,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
         numeric
         label={t('cols.unitCost')}
         disabled={ro}
+        priceField
         className={l.costMissing ? 'o-calc-input--missing' : undefined}
         onCommit={(v) => {
           if (v.trim() === '') return void s.costs([{ lineId: l.id, unitCostCentimes: null }]);
@@ -996,7 +1021,8 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
   const cost = e.costCentimes ?? 0;
   const price = e.quoteHtCentimes ?? e.priceCentimes ?? 0;
   const f = marginFigures(cost, price);
-  const tone = marginTone(f.marginBp, e.minMarginBp);
+  const empty = isEmptyCalc(cost, price);
+  const tone = empty ? 'neutral' : marginTone(f.marginBp, e.minMarginBp);
   const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
   const key = keyUnitValue(e, price);
   const perms = usePermissions();
@@ -1031,7 +1057,7 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
         <div data-tone={tone}><dt>{t('editor.margin')}</dt><dd><bdi dir="ltr">{cat(money(price - cost), ' · ', pctText(f.marginBp))}</bdi></dd></div>
       </dl>
       <p className="o-calc-light" data-tone={tone} role="status">
-        {TONE_ICON[tone]}{t(`editor.light.${tone}`)}{low ? cat(' (', t('editor.lowMargin'), ')') : ''}
+        {empty ? t('editor.light.empty') : cat(TONE_ICON[tone as 'success'], t(`editor.light.${tone as 'success'}`), low ? cat(' (', t('editor.lowMargin'), ')') : '')}
       </p>
       {!e.frozen && (
         <div className="o-calc-slider">
@@ -1179,6 +1205,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const preview = useOp(calcQuotePreview, { id: e.id }, { enabled: e.canPrice });
   const refresh = useOp(calcRefreshCosts, { id: e.id }, { enabled: e.canPrice && perms.has('purchase_prices.view') && !e.frozen });
   const [confirmLow, setConfirmLow] = useState(false);
+  const [made, setMade] = useState<{ quoteId: string; updated: boolean } | null>(null);
   const [replace, setReplace] = useState<'ask' | 'replace' | 'keep'>(e.openQuoteIds.length > 0 ? 'ask' : 'keep');
 
   async function make(confirm: boolean) {
@@ -1189,6 +1216,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
     );
     if (r) {
       setConfirmLow(false);
+      setMade({ quoteId: r.quoteId, updated: e.quoteId !== null });
       if (e.origin === 'ventes' && !e.quoteId) navigate(`${QUOTE_PATH}/${r.quoteId}`);
     }
   }
@@ -1238,7 +1266,20 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
                 {p.checks.map((c, i) => (
                   <li key={`${c.code}-${i}`} data-tone="warning">
                     {WARN}{t(`checks.${c.code}` as 'checks.unpriced')}{SP}
-                    {c.lineId && <a href={`#calc-line-${c.lineId}`}>{t('editor.seeLine', { label: e.lines.find((l) => l.id === c.lineId)?.label ?? '' })}</a>}
+                    {c.lineId && (
+                      <a
+                        href={`#calc-line-${c.lineId}`}
+                        onClick={(ev) => {
+                          ev.preventDefault();
+                          const id = c.lineId!;
+                          document.getElementById(`calc-line-${id}`)?.scrollIntoView?.({ block: 'center' });
+                          pendingPriceFocus = id;
+                          window.dispatchEvent(new Event(FOCUS_PRICE));
+                        }}
+                      >
+                        {t('editor.seeLine', { label: e.lines.find((l) => l.id === c.lineId)?.label ?? '' })}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -1259,6 +1300,12 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
             ))}
           </ul>
           <button type="button" className="o-btn o-btn--primary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
+        </div>
+      )}
+      {made && (
+        <div className="o-calc-note o-calc-done" data-tone="success" role="status">
+          <strong>{t(made.updated ? 'editor.quoteUpdated' : 'editor.quoteMade')}</strong>{SP}
+          <Link to={`${QUOTE_PATH}/${made.quoteId}`} className="o-btn o-btn--primary">{t('editor.openQuoteBtn')}</Link>
         </div>
       )}
       {e.quoteOutOfDate && <p className="o-calc-note" data-tone="warning" role="status">{t('editor.quoteOutOfDate')}</p>}

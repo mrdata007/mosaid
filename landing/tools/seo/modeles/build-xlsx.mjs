@@ -116,7 +116,54 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </cellXfs>
 </styleSheet>`;
 
+// Tiny evaluator for the formulas used below (+ - * / comparisons, SUM, MIN, MAX, IF, A1 refs, ranges),
+// so every formula also carries a cached value: previews and Protected View do not show empty cells.
+const refToIdx = (ref) => {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref);
+  let c = 0;
+  for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64);
+  return [Number(m[2]) - 1, c - 1];
+};
+function evaluateSheet(sheet) {
+  const memo = new Map();
+  const cellAt = (ref) => {
+    if (memo.has(ref)) return memo.get(ref);
+    const [r, c] = refToIdx(ref);
+    const cell = (sheet.rows[r] ?? [])[c];
+    let v = 0;
+    memo.set(ref, 0); // guards against loops
+    if (cell && typeof cell === 'object' && cell.f) v = run(cell.f);
+    else if (cell && typeof cell === 'object') v = cell.v ?? 0;
+    else if (cell !== undefined && cell !== null && cell !== '') v = cell;
+    memo.set(ref, v);
+    return v;
+  };
+  const range = (a, b) => {
+    const [r1, c1] = refToIdx(a);
+    const [r2, c2] = refToIdx(b);
+    const out = [];
+    for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) out.push(cellAt(`${colName(c)}${r + 1}`));
+    return out;
+  };
+  const flat = (args) => args.flat().filter((x) => typeof x === 'number');
+  const fns = {
+    SUM: (...a) => flat(a).reduce((s, x) => s + x, 0),
+    MIN: (...a) => Math.min(...flat(a)),
+    MAX: (...a) => Math.max(...flat(a)),
+    IF: (c, t, f) => (c ? t : f),
+  };
+  const run = (f) => {
+    const js = f
+      .replace(/\$/g, '')
+      .replace(/([A-Z]+\d+):([A-Z]+\d+)/g, (_, a, b) => `R("${a}","${b}")`)
+      .replace(/(?<![A-Z"])([A-Z]{1,2}\d+)(?![\d"(])/g, (_, a) => `C("${a}")`);
+    return new Function('R', 'C', 'SUM', 'MIN', 'MAX', 'IF', `return (${js});`)(range, cellAt, fns.SUM, fns.MIN, fns.MAX, fns.IF);
+  };
+  return { cellAt };
+}
+
 function buildSheetXml(sheet) {
+  const calc = evaluateSheet(sheet);
   const cols = (sheet.widths ?? [])
     .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
     .join('');
@@ -129,7 +176,11 @@ function buildSheetXml(sheet) {
           const ref = `${colName(cIdx)}${rNum}`;
           if (typeof cell === 'object') {
             const s = cell.s ?? 0;
-            if (cell.f) return `<c r="${ref}" s="${s}"><f>${xmlEsc(cell.f)}</f></c>`;
+            if (cell.f) {
+              const val = calc.cellAt(ref);
+              if (typeof val === 'string') return `<c r="${ref}" t="str" s="${s}"><f>${xmlEsc(cell.f)}</f><v>${xmlEsc(val)}</v></c>`;
+              return `<c r="${ref}" s="${s}"><f>${xmlEsc(cell.f)}</f><v>${Math.round(val * 1e8) / 1e8}</v></c>`;
+            }
             if (typeof cell.v === 'number') return `<c r="${ref}" s="${s}"><v>${cell.v}</v></c>`;
             return `<c r="${ref}" t="inlineStr" s="${s}"><is><t>${xmlEsc(cell.v)}</t></is></c>`;
           }
@@ -147,7 +198,10 @@ function buildSheetXml(sheet) {
 </worksheet>`;
 }
 
-function writeWorkbook(filename, sheets) {
+const NOTE = 'Estimation indicative, à vérifier avec votre comptable. Modèle à adapter à votre situation (mosaid.ma).';
+
+function writeWorkbook(filename, rawSheets) {
+  const sheets = rawSheets.map((s) => ({ ...s, rows: [...s.rows, [], [NOTE]] }));
   const entries = [
     [
       '[Content_Types].xml',
@@ -174,6 +228,7 @@ function writeWorkbook(filename, sheets) {
   <sheets>
     ${sheets.map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('\n    ')}
   </sheets>
+  <calcPr fullCalcOnLoad="1"/>
 </workbook>`,
     ],
     [
@@ -203,7 +258,7 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
     name: 'Facture Maroc 2026',
     widths: [14, 38, 10, 14, 10, 16, 16],
     rows: [
-      [B('FACTURE — Modèle conforme CGI Art. 145 (Maroc 2026 — mosaid.ma)')],
+      [B('FACTURE — Reprend les mentions de l’article 145 du CGI (Maroc 2026 — mosaid.ma)')],
       ['Votre société :', 'SARL Exemple', '', 'N° Facture :', 'FA-2026-0001'],
       ['ICE (15 chiffres) :', '000000000000000', '', 'Date :', '06/12/2026'],
       ['IF / RC / Patente :', 'IF 00000000 — RC 00000 — TP 00000000', '', 'Client :', 'Client Exemple SARL'],
@@ -247,12 +302,12 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
 writeWorkbook('modele-situation-travaux-decompte-btp.xlsx', [
   {
     name: 'Décompte Provisoire BTP',
-    widths: [10, 34, 8, 12, 14, 12, 12, 16, 16],
+    widths: [10, 34, 8, 26, 14, 12, 26, 16, 16],
     rows: [
       [B('SITUATION DE TRAVAUX & DÉCOMPTE PROVISOIRE BTP — CCAG-T Maroc (mosaid.ma)')],
-      ['Marché n° :', 'MP-2026-01', '', 'Montant Marché TTC (DH) :', 1500000, '', 'Plafond RG (7 %) :', F('E2*0.07', true)],
-      ['Décompte n° :', 'DP n° 02', '', 'RG cumulée antérieure :', 35000],
-      [],
+      ['Marché n° :', 'MP-2026-01', '', 'Montant Marché TTC (DH) :', 1500000, '', 'Plafond RG (montant) :', F('E2*H3/100', true)],
+      ['Décompte n° :', 'DP n° 02', '', 'RG cumulée antérieure :', 35000, '', 'Taux plafond RG (%) :', 7],
+      ['', '', '', 'Taux de TVA (%) :', 20, '', 'Taux RG par décompte (%) :', 10],
       [H('N° Prix'), H('Désignation des travaux'), H('Unité'), H('Qté Marché'), H('PU HT (DH)'), H('Qté antér.'), H('Qté période'), H('Cumul HT (DH)'), H('Période HT (DH)')],
       ['1.1', 'Terrassements généraux', 'm³', 500, 95, 300, 150, F('(F6+G6)*E6'), F('G6*E6')],
       ['1.2', 'Béton armé fondations', 'm³', 220, 1450, 80, 90, F('(F7+G7)*E7'), F('G7*E7')],
@@ -260,9 +315,9 @@ writeWorkbook('modele-situation-travaux-decompte-btp.xlsx', [
       ['1.4', 'Enduit ciment intérieur/extérieur', 'm²', 1600, 75, 0, 400, F('(F9+G9)*E9'), F('G9*E9')],
       [],
       ['', '', '', '', '', '', T('Total HT'), F('SUM(H6:H9)', true), F('SUM(I6:I9)', true)],
-      ['', '', '', '', '', '', T('TVA 20 %'), F('H11*0.2', true), F('I11*0.2', true)],
+      ['', '', '', '', '', '', T('TVA (taux en E4)'), F('H11*$E$4/100', true), F('I11*$E$4/100', true)],
       ['', '', '', '', '', '', T('Total TTC'), F('H11+H12', true), F('I11+I12', true)],
-      ['', '', '', '', '', '', T('RG 10 % (plaf. 7 %)'), '', F('MIN(I13*0.1,MAX(0,H2-E3))', true)],
+      ['', '', '', '', '', '', T('RG prélevée (taux H4, plafond H2)'), '', F('MIN(I13*$H$4/100,MAX(0,H2-E3))', true)],
       ['', '', '', '', '', '', T('Net à payer (DH)'), '', F('I13-I14', true)],
     ],
   },
@@ -276,12 +331,12 @@ writeWorkbook('modele-feuille-pointage-ouvriers.xlsx', [
     rows: [
       [B('FEUILLE DE POINTAGE MENSUELLE — CHANTIER / ATELIER (Maroc — mosaid.ma)')],
       ['Chantier / Atelier :', 'Chantier Résidence Atlas', '', 'Mois :', 'Décembre 2026'],
-      [],
+      ['Heures par jour :', 8, '', 'Coef. HS jour (+25 %) :', 1.25, '', 'Coef. HS nuit (+50 %) :', 1.5],
       [H('Nom et Prénom'), H('Poste / Métier'), H('Jours norm.'), H('Demi-journ.'), H('HS +25 % (h)'), H('HS +50 % (h)'), H('Taux jour (DH)'), H('Taux h. (DH)'), H('Brut estimé (DH)')],
-      ['Ahmed Benali', 'Chef d’équipe', 24, 0, 8, 0, 260, F('G5/8'), F('(C5+D5*0.5)*G5+E5*H5*1.25+F5*H5*1.5')],
-      ['Youssef Idrissi', 'Maçon qualifié', 22, 2, 4, 2, 190, F('G6/8'), F('(C6+D6*0.5)*G6+E6*H6*1.25+F6*H6*1.5')],
-      ['Karim Tazi', 'Manœuvre', 25, 0, 0, 0, 145, F('G7/8'), F('(C7+D7*0.5)*G7+E7*H7*1.25+F7*H7*1.5')],
-      ['Omar Chraibi', 'Menuisier alu', 23, 1, 6, 0, 210, F('G8/8'), F('(C8+D8*0.5)*G8+E8*H8*1.25+F8*H8*1.5')],
+      ['Ahmed Benali', 'Chef d’équipe', 24, 0, 8, 0, 260, F('G5/$B$3'), F('(C5+D5*0.5)*G5+E5*H5*$E$3+F5*H5*$H$3')],
+      ['Youssef Idrissi', 'Maçon qualifié', 22, 2, 4, 2, 190, F('G6/$B$3'), F('(C6+D6*0.5)*G6+E6*H6*$E$3+F6*H6*$H$3')],
+      ['Karim Tazi', 'Manœuvre', 25, 0, 0, 0, 145, F('G7/$B$3'), F('(C7+D7*0.5)*G7+E7*H7*$E$3+F7*H7*$H$3')],
+      ['Omar Chraibi', 'Menuisier alu', 23, 1, 6, 0, 210, F('G8/$B$3'), F('(C8+D8*0.5)*G8+E8*H8*$E$3+F8*H8*$H$3')],
       [],
       [T('TOTAL ÉQUIPE'), '', F('SUM(C5:C8)', true), F('SUM(D5:D8)', true), F('SUM(E5:E8)', true), F('SUM(F5:F8)', true), '', '', F('SUM(I5:I8)', true)],
     ],
@@ -296,7 +351,7 @@ writeWorkbook('modele-bpde-dossier-marches-publics.xlsx', [
     rows: [
       [B('BORDEREAU DES PRIX — DÉTAIL ESTIMATIF (BPDE — Décret 2-22-431 — mosaid.ma)')],
       ['Appel d’offres n° :', 'AO-2026-XXX', '', 'Maître d’ouvrage :', 'Administration / Commune'],
-      [],
+      ['Taux de TVA (%) :', 20],
       [H('N° Prix'), H('Désignation des prestations'), H('Unité'), H('Quantité'), H('PU HT (DH)'), H('Prix Total HT (DH)')],
       ['1', 'Installation et repli de chantier', 'Forfait', 1, 25000, F('D5*E5')],
       ['2', 'Fourniture et pose menuiserie aluminium', 'm²', 180, 1150, F('D6*E6')],
@@ -304,7 +359,7 @@ writeWorkbook('modele-bpde-dossier-marches-publics.xlsx', [
       ['4', 'Électricité et appareillage', 'Lot', 1, 64000, F('D8*E8')],
       [],
       ['', '', '', '', T('Total HT'), F('SUM(F5:F8)', true)],
-      ['', '', '', '', T('TVA 20 %'), F('F10*0.2', true)],
+      ['', '', '', '', T('TVA (taux en B3)'), F('F10*$B$3/100', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('F10+F11', true)],
     ],
   },
@@ -358,7 +413,7 @@ writeWorkbook('pack-bl-bc-fiche-stock-maroc.xlsx', [
       [],
       [H('Référence'), H('Désignation'), H('Unité'), H('Qté cmd.'), H('Qté livrée'), H('Observations / Lot')],
       ['MAT-01', 'Ciment CPJ 45 (sac 50 kg)', 'Sac', 200, 200, 'Lot 2026-11'],
-      ['MAT-02', 'Fer à béton Ø10 (barre 12 m)', 'Barre', 150, 150, 'Conforme'],
+      ['MAT-02', 'Fer à béton Ø10 (barre 12 m)', 'Barre', 150, 150, 'Reçu en bon état'],
       [],
       ['Cachet et signature livreur :', '', '', 'Cachet et signature client :'],
     ],
@@ -369,13 +424,13 @@ writeWorkbook('pack-bl-bc-fiche-stock-maroc.xlsx', [
     rows: [
       [B('BON DE COMMANDE FOURNISSEUR (BC) — Modèle Maroc (mosaid.ma)')],
       ['N° BC :', 'BC-2026-0001', '', 'Fournisseur :', 'Fournisseur Exemple'],
-      [],
+      ['Taux de TVA (%) :', 20],
       [H('Référence'), H('Désignation'), H('Qté'), H('PU HT (DH)'), H('Total HT (DH)')],
       ['MAT-01', 'Ciment CPJ 45 (sac 50 kg)', 200, 72, F('C5*D5')],
       ['MAT-02', 'Fer à béton Ø10 (barre 12 m)', 150, 96, F('C6*D6')],
       [],
       ['', '', '', T('Total HT (DH)'), F('SUM(E5:E6)', true)],
-      ['', '', '', T('Total TTC 20 %'), F('E8*1.2', true)],
+      ['', '', '', T('Total TTC (TVA en B3)'), F('E8*(1+$B$3/100)', true)],
     ],
   },
   {

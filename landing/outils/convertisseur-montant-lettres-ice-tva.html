@@ -36,7 +36,10 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
-   "email": "contact@mosaid.ma"
+   "email": "contact@mosaid.ma",
+   "sameAs": [
+    "https://www.linkedin.com/company/147073685"
+   ]
   },
   {
    "@type": "WebSite",
@@ -167,13 +170,14 @@
 }
 </script>
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../styles.css?v=e36e9a3b">
+<link rel="stylesheet" href="../styles.css?v=792a618d">
 <link rel="stylesheet" href="../pages.css?v=69189e18">
-<link rel="stylesheet" href="../outils.css?v=6c28d101">
+<link rel="stylesheet" href="../outils.css?v=feb3c6c9">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=1305d1b5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
-<script src="../outils.js?v=8b995ec2" defer></script>
+<script src="../words.js?v=feaf46d6" defer></script>
+<script src="../outils.js?v=99ec4b4d" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -281,15 +285,17 @@
     <div class="calc__box-head"><span class="calc__box-title">بالعربية (Arabe)</span><button type="button" class="calc__btn" data-copy="kit-ar">Copier</button></div>
     <p id="kit-ar" lang="ar" dir="rtl"></p>
   </div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 
   <h3 id="verificateur-ice">2. Vérificateur d’ICE marocain (15 chiffres — clé Modulo 97)</h3>
   <div class="calc__grid">
     <div class="calc__field calc__field--full">
       <label for="kit-ice">Numéro ICE à vérifier</label>
-      <input id="kit-ice" type="text" inputmode="numeric" maxlength="20" value="003976749000084" placeholder="Ex. 003976749000084">
+      <input id="kit-ice" type="text" inputmode="numeric" maxlength="20" value="123456789000014" placeholder="Ex. 123456789000014 (numéro fictif)">
     </div>
   </div>
   <div id="kit-ice-out" aria-live="polite"></div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 
   <h3 id="calculateur-tva">3. Calculateur TVA Maroc (HT ↔ TTC)</h3>
   <div class="calc__grid">
@@ -308,12 +314,15 @@
       <label for="kit-tva-rate">Taux de TVA</label>
       <select id="kit-tva-rate">
         <option value="20">20 % (taux normal)</option>
-        <option value="10">10 % (taux réduit)</option>
-        <option value="0">0 % (exonéré)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
   </div>
   <div class="calc__results" id="kit-tva-out" aria-live="polite"></div>
+  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>
 </div>
     </section>
     <section class="doc__sec" id="automatiser" aria-labelledby="h-automatiser">
@@ -342,7 +351,7 @@
     <div class="foot__base">
       <img src="../img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
       <div class="foot__legal">
-        <nav aria-label="Contact"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a> · <a href="../legal.html" hreflang="fr">Mentions légales</a></nav>
+        <nav aria-label="Contact"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a> · <a href="../legal.html" hreflang="fr">Mentions légales</a> <a class="foot__li" href="https://www.linkedin.com/company/147073685" target="_blank" rel="noopener" aria-label="Mosaid sur LinkedIn"><svg class="li-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="#0A66C2" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/></svg></a></nav>
         <span>© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure uniquement avec votre accord.</span>
       </div>
     </div>
