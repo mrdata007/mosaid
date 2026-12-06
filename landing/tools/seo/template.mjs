@@ -156,6 +156,13 @@ const LI_ICON = '<svg class="li-ico" viewBox="0 0 24 24" width="18" height="18" 
 const liLink = (label) => `<a class="foot__li" href="${LI_URL}" target="_blank" rel="noopener" aria-label="${label}">${LI_ICON}</a>`;
 const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية'], ['en', 'erp-software-morocco.html', 'English']];
 
+// The tools and Excel templates exist in French only: their Arabic language entry says so instead of sending the
+// visitor to the Arabic homepage, where the tool or template task would be lost (#440).
+const frOnly = (page) => /^(outils|modeles)\//.test(page.file) && !page.alternates?.ar;
+const langItem = (page, l, href, label) => (l === 'ar' && frOnly(page)
+  ? `<span class="lang-na" lang="ar" title="Cette page n’existe qu’en français">${label} <small lang="fr">(français uniquement)</small></span>`
+  : `<a href="${page.alternates?.[l] ?? href}" lang="${l}" hreflang="${l}">${label}</a>`);
+
 const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
 
 // One top bar everywhere (Ali, 2026-11-28): French and Arabic pages reuse the header and the phone menu of
@@ -197,7 +204,7 @@ function header(c, page) {
   const [priceHref, priceLabel] = c.pricing;
   const home = homeChrome(page.lang);
   if (home) {
-    const langs = LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, h, label]) => `<a href="${page.alternates?.[l] ?? h}" lang="${l}" hreflang="${l}">${label}</a>`).join('\n  ');
+    const langs = LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, h, label]) => langItem(page, l, h, label)).join('\n  ');
     const panel = home.panel.replace(/\r?\n {2}<a href="https:\/\/app\.mosaid\.ma\/">/, `\n  ${langs}\n  <a href="https://app.mosaid.ma/">`);
     return `${home.extra}${home.head.replace(/\r\n/g, '\n')}\n\n${panel.replace(/\r\n/g, '\n')}`;
   }
@@ -231,6 +238,7 @@ function footer(c, page) {
   const cols = columns.map(([title, items]) => `<div><h3>${esc(title)}</h3><ul>${items.map(link).join('')}</ul></div>`).join('\n      ');
   // The language links go to the same topic in the other language when the page has one.
   const langs = LANG_LINKS.map(([l, home, label]) => {
+    if (l === 'ar' && frOnly(page)) return `<li>${langItem(page, l, home, label)}</li>`;
     const href = page.alternates?.[l] ?? home;
     return `<li><a href="${l === page.lang ? page.file : href}" lang="${l}"${l === page.lang ? ' aria-current="page"' : ` hreflang="${l}"`}>${label}</a></li>`;
   }).join('');

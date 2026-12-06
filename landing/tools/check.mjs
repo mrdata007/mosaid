@@ -173,7 +173,9 @@ async function checkPage(b, url, out, lang) {
     await p.click('#mpanel a[href="#assistant"]'); await p.waitForTimeout(800);
     ok('phone: menu closes after a link', !(await p.isVisible('#mpanel summary >> nth=0')));
   } else {
-    ok('phone: language switch link present', (await p.locator(`#mpanel a[lang="${lang === 'ar' ? 'fr' : 'ar'}"]`).count()) === 1);
+    // French-only pages (tools, templates) show the Arabic entry as a plain "français uniquement" note instead of a link.
+    const other = lang === 'ar' ? 'fr' : 'ar';
+    ok('phone: language switch link present', (await p.locator(`#mpanel a[lang="${other}"]`).count()) === 1 || (lang === 'fr' && (await p.locator('#mpanel .lang-na').count()) === 1));
     await p.click('.nav__burger'); await p.waitForTimeout(400);
     ok('phone: menu closes on toggle', !(await p.isVisible('#mpanel summary >> nth=0')));
   }
