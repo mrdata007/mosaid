@@ -1,0 +1,112 @@
+{
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "copy": "mosaid-r4-f5-e63743df",
+  "mail": [
+    {
+      "case": "mail-retry-ar-session-ar-message",
+      "session": "ar",
+      "buyer": "fr",
+      "message": "ar",
+      "expectedPdfLanguage": "ar",
+      "previewLanguage": "ar",
+      "previewDirection": "rtl",
+      "requestLanguage": "ar",
+      "http": 200,
+      "requestsReceived": 1,
+      "sentBeforeClick": 0,
+      "replyToMatches": true,
+      "attachment": "DV-2026-0010.pdf"
+    },
+    {
+      "case": "mail-retry-fr-session-ar-message",
+      "session": "fr",
+      "buyer": "fr",
+      "message": "ar",
+      "expectedPdfLanguage": "ar",
+      "previewLanguage": "ar",
+      "previewDirection": "rtl",
+      "requestLanguage": "ar",
+      "http": 200,
+      "requestsReceived": 1,
+      "sentBeforeClick": 0,
+      "replyToMatches": true,
+      "attachment": "DV-2026-0011.pdf"
+    },
+    {
+      "case": "mail-retry-ar-buyer-fr-message",
+      "session": "fr",
+      "buyer": "ar",
+      "message": "fr",
+      "expectedPdfLanguage": "ar",
+      "previewLanguage": "fr",
+      "previewDirection": "ltr",
+      "requestLanguage": "fr",
+      "http": 200,
+      "requestsReceived": 1,
+      "sentBeforeClick": 0,
+      "replyToMatches": true,
+      "attachment": "DV-2026-0012.pdf"
+    },
+    {
+      "case": "mail-retry-fr-both",
+      "session": "fr",
+      "buyer": "fr",
+      "message": "fr",
+      "expectedPdfLanguage": "fr",
+      "previewLanguage": "fr",
+      "previewDirection": "ltr",
+      "requestLanguage": "fr",
+      "http": 200,
+      "requestsReceived": 1,
+      "sentBeforeClick": 0,
+      "replyToMatches": true,
+      "attachment": "DV-2026-0013.pdf"
+    }
+  ],
+  "print": [
+    {
+      "surface": "preview",
+      "viewport": {
+        "width": 360,
+        "height": 640
+      },
+      "language": "ar",
+      "downloadLanguage": "ar",
+      "http": 200,
+      "downloadName": "عرض أثمان - DV-2026-0009.pdf",
+      "totalDisplayed": "296,28 DH",
+      "printLanguage": "ar",
+      "printHttp": 200,
+      "printOpenedTab": true,
+      "printFileHttp": 200,
+      "printMime": "application/pdf"
+    },
+    {
+      "surface": "preview",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "language": "ar",
+      "downloadLanguage": "ar",
+      "http": 200,
+      "downloadName": "عرض أثمان - DV-2026-0009.pdf",
+      "totalDisplayed": "296,28 DH",
+      "printLanguage": "ar",
+      "printHttp": 200,
+      "printOpenedTab": true,
+      "printFileHttp": 200,
+      "printMime": "application/pdf"
+    },
+    {
+      "surface": "detail menu",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "printLanguage": "ar",
+      "http": 200
+    }
+  ],
+  "errors": []
+}

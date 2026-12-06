@@ -1,0 +1,466 @@
+{
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "copy": "mosaid-r4-f5-e63743df",
+  "results": [
+    {
+      "case": "trade-construction-import",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        38167,
+        7289,
+        45456
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "trade-construction-zero",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        38167,
+        7289,
+        45456
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "trade-services-import",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        96137,
+        18439,
+        114576
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "trade-services-zero",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        96137,
+        18439,
+        114576
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "trade-wholesaler-import",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        16343,
+        2816,
+        19159
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "trade-workshop-import",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        32334,
+        4821,
+        37155
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "trade-wholesaler-zero",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        16343,
+        2816,
+        19159
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "trade-workshop-zero",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        32334,
+        4821,
+        37155
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "444-exact-quote-ar",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0002",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-ar-buyer-fr-session",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0002",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-ar-buyer-fallback",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0002",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-fr-buyer-ar-session",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0003",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-fr-buyer-fr-session",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0003",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "444-fr-fallback",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0003",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "444-ar-draft",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-ar-cancelled",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0004",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "444-ar-37-lines",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0005",
+      "pages": 2,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        822177,
+        124438,
+        946615
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "page1TTC": false,
+      "page2TTC": true,
+      "page1TableHeaders": true,
+      "page2SampleText": "R4 33 بيتجري عمل2123,4510 %20 %222,21 R4 34 بيتجري عمل2123,4510 %10 %222,21 R4 35 بيتجري عمل2123,4510 %20 %222",
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "french-invoice-control",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Facture FA-2026-0001",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": null,
+      "totalsPresentAsPrinted": null
+    },
+    {
+      "case": "mail-retry-ar-session-ar-message",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0010",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "mail-retry-fr-session-ar-message",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0011",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "mail-retry-ar-buyer-fr-message",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0012",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "mail-retry-fr-both",
+      "expectedLanguage": "fr",
+      "actualLanguage": "fr",
+      "title": "Devis DV-2026-0013",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "case": "ui-preview-360",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0009",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    },
+    {
+      "case": "ui-preview-390",
+      "expectedLanguage": "ar",
+      "actualLanguage": "ar",
+      "title": "عرض أثمان DV-2026-0009",
+      "pages": 1,
+      "arabicIndicDigits": false,
+      "expectedTotalsCentimes": [
+        24690,
+        4938,
+        29628
+      ],
+      "totalsPresentAsPrinted": [
+        true,
+        true,
+        true
+      ],
+      "sellerCapitalLabelFrench": true,
+      "sellerPatenteLabelFrench": true
+    }
+  ]
+}

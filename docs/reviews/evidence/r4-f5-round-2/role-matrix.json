@@ -1,0 +1,623 @@
+{
+  "copy": "mosaid-r4-f5-e63743df",
+  "revision": "e63743dfa3fd8a3afc92baea5e8933d962199fd3",
+  "companyId": "5976d480-eb4b-4171-8291-2bbac78c20af",
+  "company": "R4 BTP 4ef6c6d6 (test construction)",
+  "roleCases": [
+    {
+      "name": "owner",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.use",
+        "calc.price",
+        "costs.view",
+        "sales.manage"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": true,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": true,
+          "anySaleFields": true,
+          "redactedFieldTypes": 2,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": true,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "tarifs",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "sans-valeur",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "listes-prix",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "reglages",
+          "anyCostFields": true,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs",
+        "tarifs",
+        "sans-valeur",
+        "listes-prix",
+        "reglages"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "owner",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "codes": [
+        "calc.use",
+        "calc.price",
+        "costs.view",
+        "sales.manage"
+      ],
+      "siteAssigned": false,
+      "scope": "language control",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": true,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": true,
+          "anySaleFields": true,
+          "redactedFieldTypes": 2,
+          "responseCount": 7,
+          "costOrMarginUI": true,
+          "resultUI": true,
+          "priceWorkUI": true,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "tarifs",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "sans-valeur",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "listes-prix",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "reglages",
+          "anyCostFields": true,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs",
+        "tarifs",
+        "sans-valeur",
+        "listes-prix",
+        "reglages"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "calc.use only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.use"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "sale pricing only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "partners.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sales.manage",
+        "sales.view",
+        "stock_value.view"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true,
+      "saleWorkflow": {
+        "showsSalePrice": false,
+        "canPrice": false,
+        "settingSaleTarget": {
+          "status": 403,
+          "code": "forbidden_role"
+        },
+        "creatingQuote": {
+          "status": 403,
+          "code": "forbidden_role"
+        }
+      }
+    },
+    {
+      "name": "sale pricing only",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "partners.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sales.manage",
+        "sales.view",
+        "stock_value.view"
+      ],
+      "siteAssigned": false,
+      "scope": "language control",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": true,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "both rights",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "costs.view",
+        "employees.view",
+        "partners.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sales.manage",
+        "sales.view",
+        "stock_value.view",
+        "wages.view"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": true,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": true,
+          "anySaleFields": true,
+          "redactedFieldTypes": 2,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": true,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "tarifs",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "sans-valeur",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "listes-prix",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "reglages",
+          "anyCostFields": true,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs",
+        "tarifs",
+        "sans-valeur",
+        "listes-prix",
+        "reglages"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "both rights",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "partners.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sales.manage",
+        "sales.view",
+        "stock_value.view"
+      ],
+      "siteAssigned": false,
+      "scope": "same session after cost-view removal",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "cost-view only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.use",
+        "costs.view",
+        "employees.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "wages.view"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "site-scoped pricer",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "calc.price",
+        "calc.use",
+        "costs.view",
+        "employees.view",
+        "partners.view",
+        "purchase_prices.view",
+        "sale_prices.view",
+        "sales.manage",
+        "sales.view",
+        "sites.view",
+        "stock_value.view",
+        "wages.view"
+      ],
+      "siteAssigned": true,
+      "scope": "before",
+      "screens": [
+        {
+          "screen": "Calculateur home",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 0,
+          "responseCount": 3,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        },
+        {
+          "screen": "Editor of priced synthetic calculation",
+          "anyCostFields": false,
+          "anySaleFields": false,
+          "redactedFieldTypes": 5,
+          "responseCount": 1,
+          "costOrMarginUI": false,
+          "resultUI": false,
+          "priceWorkUI": false,
+          "aiHelpRuns": 0
+        }
+      ],
+      "menu": [
+        "calculs"
+      ],
+      "editorOpened": true
+    },
+    {
+      "name": "read only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [
+        "partners.view",
+        "sale_prices.view",
+        "sales.view"
+      ],
+      "siteAssigned": false,
+      "scope": "before",
+      "screens": [],
+      "navOnly": true,
+      "calculatorLinks": 0
+    },
+    {
+      "name": "Checker",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "codes": [],
+      "siteAssigned": false,
+      "scope": "home navigation",
+      "screens": [],
+      "navOnly": true,
+      "calculatorLinks": 0
+    }
+  ],
+  "observations": [
+    {
+      "roleEditorCostNote": true
+    }
+  ]
+}
