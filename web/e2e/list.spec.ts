@@ -2,6 +2,7 @@
 // keyboard, phone width, and gate 3 baselines (list LTR + RTL, search panel open, grouped).
 import { expect, test, type Page } from './settled';
 import { mockApi } from './mock-api';
+import { expectPager } from './pager';
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page, { plan: [{ state: 'active', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: false }] });
@@ -9,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 async function ready(page: Page, path: string) {
   await page.goto(path);
-  await expect(page.getByText('1-80 / 95')).toBeVisible();
+  await expectPager(page, '1-80', 95);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -19,11 +20,11 @@ test('Devis list: 80 rows, sort by Total, next page, open a row', async ({ page 
   await page.getByRole('button', { name: 'Total' }).click();
   await expect(page).toHaveURL(/sort=total/);
   await page.getByRole('button', { name: 'Suivant' }).click();
-  await expect(page.getByText('81-95 / 95')).toBeVisible();
+  await expectPager(page, '81-95', 95);
   await page.locator('tr.o-list__row').first().click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/0{8}-/);
   await page.getByRole('link', { name: 'Devis et commandes' }).click();
-  await expect(page.getByText('81-95 / 95')).toBeVisible();
+  await expectPager(page, '81-95', 95);
 });
 
 test('keyboard: the search panel opens with Enter, arrows move, Esc returns focus', async ({ page, isMobile }) => {

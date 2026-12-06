@@ -1,0 +1,94 @@
+/* Phone list header (standard list only). Row 1: Nouveau, screen title (one line), "..." actions, view button.
+   Row 2: the search box at full width. The pager is under the rows. */
+@media (width < 48em) {
+  .o-list-view[data-std] > .o-cp {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: var(--mo-s-2);
+  }
+
+  .o-list-view[data-std] > .o-cp .o-cp__start,
+  .o-list-view[data-std] > .o-cp .o-cp__end {
+    display: contents;
+  }
+
+  /* Nouveau */
+  .o-list-view[data-std] > .o-cp .o-cp__start > :not(.o-breadcrumbs, .o-dropdown, .o-cp__gear) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* the screen title: one line, takes the free space */
+  .o-list-view[data-std] > .o-cp .o-breadcrumbs {
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-breadcrumbs__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* the actions button */
+  .o-list-view[data-std] > .o-cp :is(.o-cp__start, .o-cp__end) > :is(.o-dropdown, .o-cp__gear) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-cp__end > .o-switcher {
+    grid-column: 4;
+    grid-row: 1;
+    flex: none;
+    margin-inline-start: 0;
+  }
+
+  /* row 2: the search box at full width */
+  .o-list-view[data-std] > .o-cp .o-cp__middle {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: stretch;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-searchview {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-searchview__box {
+    flex: 1 1 auto;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
+  /* a long filter chip shrinks (ellipsis) so the input keeps its room; the x stays */
+  .o-list-view[data-std] > .o-cp .o-searchview__facets {
+    flex: 0 1 auto;
+    max-inline-size: 60%;
+    overflow: hidden;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-facet {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-facet__values {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .o-list-view[data-std] > .o-cp .o-searchview__input {
+    min-inline-size: 3em;
+  }
+
+  .o-pager--footer {
+    justify-content: space-between;
+    padding: var(--o-cp-gap) var(--o-cp-pad-inline);
+  }
+}

@@ -5,6 +5,7 @@ import { expect, test, type Page } from './settled';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';
+import { expectPager } from './pager';
 import { pickView } from './view-switch';
 
 test.beforeEach(async ({ page }) => {
@@ -17,7 +18,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   await page.getByRole('button', { name: 'Commandes', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Commandes', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/commandes$/);
-  await expect(page.getByText('1-80 / 95')).toBeVisible();
+  await expectPager(page, '1-80', 95);
   await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'À facturer' }).click();
   const n = demoOrders().filter((o) => o.invoiceStatus === 'to_invoice').length;
@@ -136,7 +137,7 @@ test('Commandes calendar keeps the filter and the search: each orders.calendar r
 // gate 3: our own drift (invented data)
 test('baseline: commandes list', async ({ page }) => {
   await page.goto('/a/ventes/commandes');
-  await expect(page.getByText('1-80 / 95')).toBeVisible();
+  await expectPager(page, '1-80', 95);
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('commandes-list.png');
 });

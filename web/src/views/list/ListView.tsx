@@ -18,6 +18,7 @@ import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
+import './phone-header.css';
 import { showStubs } from '../replica';
 import { activeFilters, toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
@@ -406,7 +407,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     );
 
   return (
-    <div className="o-list-view">
+    <div className="o-list-view" data-std="">
       <ControlPanel
         start={
           <>
@@ -436,7 +437,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
         end={
           <>
-            {page && !groupBy && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
+            {page && !groupBy && !phone && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
             {menuWithPager && actionsMenu}
             <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
@@ -445,6 +446,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {def.banner && <def.banner />}
       <div className="o-content">
         {body}
+        {phone && page && !groupBy && !q.isError && (
+          <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} />
+        )}
         {!showStubs() && page && !q.isError && !q.isPlaceholderData && !groupBy && page.total <= 6 && <RelatedListActions />}
       </div>
       {exporting && page && <ExportDialog op={def.op.name} query={query} columns={columns.filter(c => !c.stub).map(c =>
