@@ -44,7 +44,18 @@ export function AuthCardFrame({ title, children, languageSwitch, aside }: { titl
 export function AuthError({ text }: { text: string | null }) {
   return (
     <p className="mo-auth__error" role="alert">
+      {text && <WarningIcon />}
       {text}
     </p>
+  );
+}
+
+/** A warning sign before the sentence, so the problem reads before the words (drawn on the sign-in screens only). */
+function WarningIcon() {
+  return (
+    <svg className="mo-auth__error-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.3 3.9 2.4 17.6A2 2 0 0 0 4.1 20.6h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4.5M12 17h.01" />
+    </svg>
   );
 }
