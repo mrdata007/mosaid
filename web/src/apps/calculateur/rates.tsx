@@ -11,7 +11,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { BaseHint } from './editor';
 import { centimesOf } from './logic';
-import { money, Refusal, useCalcWrite } from './ui';
+import { money, Refusal, useCalcWrite, useStockValuedTtc } from './ui';
 import './calc.css';
 
 const KINDS = ['labour', 'machine', 'subcontract', 'transport', 'material', 'overhead', 'other'] as const;
@@ -19,7 +19,8 @@ const KINDS = ['labour', 'machine', 'subcontract', 'transport', 'material', 'ove
 /** The base figures for one rate key (client data when it exists, else the seed rows); one tap to use. */
 function RateBase({ rateKey, onUse }: { rateKey: string; onUse: (key: string) => void }) {
   const q = useOp(calcPriceBase, { search: '', rateKeys: [rateKey], includeEstimates: false });
-  return <>{(q.data ?? []).filter((x) => x.rateCentimes !== null).map((x) => <BaseHint key={x.key} row={x} onUse={() => onUse(x.key)} />)}</>;
+  const ttcStock = useStockValuedTtc();
+  return <>{(q.data ?? []).filter((x) => x.rateCentimes !== null).map((x) => <BaseHint key={x.key} row={x} onUse={ttcStock ? undefined : () => onUse(x.key)} />)}</>;
 }
 
 export function RatesPage() {

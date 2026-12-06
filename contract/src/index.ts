@@ -165,7 +165,17 @@ import { AI_DRAFTS_OPS } from './ops/ai-drafts.js';
 export * from './ops/ai-drafts.js';
 // Calculateur de devis (1400-1414)
 import { CALC_OPS } from './ops/calc.js';
+import { CALC_ANNEX_OPS } from './ops/calc-annex.js';
+export * from './ops/calc-annex.js';
 export * from './ops/calc.js';
+import { CALC_CONNECTION_OPS } from './ops/calc-connections.js';
+export * from './ops/calc-connections.js';
+import { CALC_PRICE_LIST_OPS } from './ops/calc-price-lists.js';
+export * from './ops/calc-price-lists.js';
+export * from './calc/price-list.js';
+// Calculateur phase 2d (1421): CRM link + Accueil tiles
+import { CALC_CRM_OPS } from './ops/calc-crm.js';
+export * from './ops/calc-crm.js';
 export * from './calc/decimal.js';
 export * from './calc/formula.js';
 export * from './calc/engine.js';
@@ -220,6 +230,13 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...AI_DRAFTS_OPS,
   // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
   ...CALC_OPS,
+  ...CALC_CONNECTION_OPS,
+  // Calculateur de devis phase 2b (1417): calc.annex_map
+  ...CALC_ANNEX_OPS,
+  // Calculateur de devis, phase 2c (1419-1420): supplier price lists
+  ...CALC_PRICE_LIST_OPS,
+  // Calculateur phase 2d (1421): opportunities.calcs / opportunities.create_calc / calc.stats
+  ...CALC_CRM_OPS,
 ];
 
 export * from './procurement.js';

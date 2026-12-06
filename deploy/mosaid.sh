@@ -19,6 +19,7 @@
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh purge-oauth [--days N]  daily purge of dead AI connector rows (requests, codes, tokens, unused clients; 0098)
+#   deploy/mosaid.sh calc-market [--days N]  weekly refresh of the Base de prix Mosaid (anonymous aggregates, 5 companies at least)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh notice-reader [--status|--dry-run]  the shared notice reader of the tender agent (0696; needs
 #                                 DATABASE_NOTICE_READER_URL + NOTICE_READER_ANTHROPIC_KEY); runs in its OWN compose
@@ -332,6 +333,7 @@ case "$cmd" in
   # No with_beat here: the heartbeat table only knows the jobs of its CHECK list (0761). A failure exits non-zero and the
   # unit's OnFailure=mosaid-alert@ sends the phone alert, as for the backup.
   purge-oauth) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-oauth.ts "$@" ;;
+  calc-market) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/calc-market.ts "$@" ;;
   import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
   # its own service: the reader's container never sees the env file's other secrets (Fable review B-2)
   notice-reader) with_beat notice_reader "${COMPOSE[@]}" --profile notice-reader run --rm -T notice-reader "$@" ;;

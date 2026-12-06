@@ -116,6 +116,11 @@ export const skippedTables = {
     'calc_sections',
     'calc_lines',
     'calc_quote_links',
+    'calc_project_links',
+    'calc_run_links',
+    'calc_purchase_links',
+    'calc_tender_links',
+    'calc_tender_sections',
     'calc_quote_line_map',
     'calc_attachments',
     'calc_rates',
@@ -123,6 +128,10 @@ export const skippedTables = {
     'calc_templates',
     'calc_libraries',
     'calc_library_rows',
+    // 1419 supplier price lists: the company's own dated snapshots (and the list each calculation looks at) start empty in a test copy
+    'calc_price_lists',
+    'calc_price_list_rows',
+    'calc_price_list_choice',
   ],
   // Physical leaf numbers and reservations belong to the source company. A test company opens its own books.
   'Cheque and LCN register': [

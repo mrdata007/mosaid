@@ -156,7 +156,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const navigate = useNavigate();
   const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
-  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
+  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
@@ -332,11 +332,16 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
     const guidance = filtered ? undefined : def.emptyHelp;
     const related = guidance?.link;
+    const withButtons = def.emptyActions === true && !filtered;
+    const startNew = !withButtons || !canCreate ? undefined : def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
+    const startImport = withButtons && hasImport ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     body = showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance && label(guidance.titleKey)}
-          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : canCreate ? t('list.emptyCreate') : undefined}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startNew && startImport ? t('list.emptyStartOrImport') : startNew ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
+          action={startNew && { label: t('new'), onClick: startNew }}
+          secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
         />
         {related && openable(related.to) && (
           <Link className="o-btn o-btn--secondary" to={related.to} state={{ from: location.pathname + location.search }}>

@@ -342,7 +342,8 @@ describe('V5 screens', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(calls('invoices.post').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
     expect(screen.getByText('Comptabilisé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Montant dû')).toBeInTheDocument();
+    expect(document.querySelector('.mo-due-strip')).not.toBeNull();
+    expect(screen.getAllByText('Montant dû').length).toBeGreaterThan(0);
   });
 
   it('shows the recorded D7 bucket and the issued proof on a historical line under review', async () => {
@@ -412,10 +413,15 @@ describe('V5 screens', () => {
     expect(await screen.findByText('PARTIEL')).toBeInTheDocument();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
+    // the top strip: amount due from the same figures, amount in a bdi
+    const strip = document.querySelector('.mo-due-strip') as HTMLElement;
+    expect(strip.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
+    expect(strip.querySelector('bdi')).not.toBeNull();
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view'], invoicing: { paymentsView: false } });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(screen.queryByText('PARTIEL')).toBeNull();
+    expect(document.querySelector('.mo-due-strip')).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
     expect(screen.queryByText('Montant dû :')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();

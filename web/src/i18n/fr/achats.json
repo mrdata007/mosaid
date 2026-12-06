@@ -28,6 +28,7 @@
     "cancelled": "Annulé"
   },
   "receiptStatus": {
+    "notRequired": "Réception sans objet (prestation)",
     "nothing": "Pas reçu",
     "partial": "Partiellement reçu",
     "full": "Entièrement reçu"
@@ -102,7 +103,9 @@
     "bought7d": "Achats des 7 derniers jours",
     "lead": "Délai d'approvisionnement",
     "sent7d": "Demandes de prix envoyées ces 7 derniers jours",
-    "days": "{{n}} jours"
+    "days": "{{n}} jours",
+    "showFigures": "Voir les chiffres",
+    "hideFigures": "Masquer les chiffres"
   },
   "form": {
     "none": "—",

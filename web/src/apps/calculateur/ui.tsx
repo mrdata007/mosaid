@@ -4,8 +4,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
-import { refreshAfterWrite } from '../../api/query';
+import { meCompany } from '@erp/contract';
+import { refreshAfterWrite, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
+
+/** Is the company's stock valued TTC? Then the Base de prix (HT) is shown but its « Utiliser » buttons are hidden (M6). */
+export function useStockValuedTtc(): boolean {
+  const q = useOp(meCompany, {}, { retry: false });
+  return q.data?.costBasis === 'ttc';
+}
 
 /** Phone layout below 768 px (the wizard); a table above. */
 export function useIsPhone(): boolean {
@@ -23,7 +30,8 @@ export function useIsPhone(): boolean {
 
 export const KNOWN_ERRORS = new Set([
   'stale', 'calc_frozen', 'calc_linked', 'calc_lines_to_fix', 'calc_costs_missing', 'calc_nothing_to_show', 'calc_too_many_lines',
-  'calc_margin_low', 'calc_customer_changed', 'forbidden_role', 'not_found', 'invalid_amount', 'too_many', 'already_decided',
+  'calc_margin_low', 'calc_basis_ttc', 'calc_list_vat_missing', 'calc_customer_changed', 'forbidden_role', 'not_found', 'invalid_amount', 'too_many', 'already_decided',
+  'calc_budget_not_empty', 'calc_group_sections', 'calc_unit_unknown', 'calc_purchase_incomplete', 'calc_unallocated_cost', 'calc_project_required', 'no_estimate', 'budget_frozen', 'project_closed',
   'customer_required', 'invalid_input', 'expired_only', 'discount_over_limit', 'invalid_rate', 'invalid_event',
 ]);
 
@@ -33,7 +41,9 @@ export function refusalCode(e: unknown): string {
 }
 
 /** Runs a write: busy flag, the refusal in words, then the calc reads are asked again. */
-export function useCalcWrite() {
+const calcQueries = ['calc.', 'calc_rates.', 'calc_settings.', 'quotes.'] as const;
+
+export function useCalcWrite(alsoRefresh?: readonly string[]) {
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -43,7 +53,7 @@ export function useCalcWrite() {
       setRefusal(null);
       try {
         const r = await fn();
-        await refreshAfterWrite(queries, { only: ['calc.', 'calc_rates.', 'calc_settings.', 'quotes.'] });
+        await refreshAfterWrite(queries, { only: alsoRefresh ? [...calcQueries, ...alsoRefresh] : calcQueries });
         return r;
       } catch (e) {
         setRefusal(refusalCode(e));
@@ -53,7 +63,7 @@ export function useCalcWrite() {
         setBusy(false);
       }
     },
-    [queries],
+    [queries, alsoRefresh],
   );
   return { busy, refusal, run, clear: () => setRefusal(null) };
 }
