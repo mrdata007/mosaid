@@ -1,0 +1,197 @@
+{
+  "name": "Mosaid 09 — Moroccan Competitors Sitemap Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 4"
+            }
+          ]
+        }
+      },
+      "id": "sched",
+      "name": "Every Thursday 08:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { competitor: 'Ovalo', url: 'https://ovalo.app/sitemap.xml' } },\n  { json: { competitor: 'Facto.ma', url: 'https://facto.ma/sitemap.xml' } },\n  { json: { competitor: 'DigiFacture', url: 'https://digifacture.ma/sitemap.xml' } },\n  { json: { competitor: 'Nizam', url: 'https://nizam.ma/sitemap.xml' } },\n];"
+      },
+      "id": "list",
+      "name": "Competitor Sitemaps",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "continueOnFail": true,
+      "id": "fetch",
+      "name": "Fetch Sitemap XML",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const state = $getWorkflowStaticData('global');\nstate.known = state.known || {};\nconst found = [];\nfor (const item of $input.all()) {\n  const xml = item.json.data || '';\n  const urls = [...xml.matchAll(/<loc>([^<]+)<\\/loc>/g)].map((m) => m[1]);\n  if (!urls.length) continue;\n  const host = new URL(urls[0]).hostname;\n  const prev = new Set(state.known[host] || []);\n  const fresh = prev.size ? urls.filter((u) => !prev.has(u)) : [];\n  state.known[host] = urls;\n  for (const u of fresh.slice(0, 10)) found.push(`• [${host}] ${u}`);\n}\nif (!found.length) return [{ json: { hasNew: false } }];\nreturn [{ json: { hasNew: true, count: found.length, text: 'Nouvelles pages concurrentes détectées cette semaine :\\n\\n' + found.join('\\n') } }];"
+      },
+      "id": "diff",
+      "name": "Diff New Competitor Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasNew }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-new",
+      "name": "New Competitor Pages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "REPLACE_WITH_BREVO_API_KEY"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: \"Mosaid Veille\", email: \"contact@mosaid.ma\" }, to: [{ email: \"contact@mosaid.ma\" }], subject: \"Veille concurrents Maroc (\" + $json.count + \" nouvelles pages)\", textContent: $json.text }) }}"
+      },
+      "id": "mail",
+      "name": "Email Competitor Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Every Thursday 08:30": {
+      "main": [
+        [
+          {
+            "node": "Competitor Sitemaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Competitor Sitemaps": {
+      "main": [
+        [
+          {
+            "node": "Fetch Sitemap XML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Sitemap XML": {
+      "main": [
+        [
+          {
+            "node": "Diff New Competitor Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diff New Competitor Pages": {
+      "main": [
+        [
+          {
+            "node": "New Competitor Pages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Competitor Pages?": {
+      "main": [
+        [
+          {
+            "node": "Email Competitor Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
