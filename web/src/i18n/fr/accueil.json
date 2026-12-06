@@ -170,6 +170,7 @@
     "textNoticeBody": "Quand vous écrivez à Mosaid IA, votre question et les chiffres qu'il lit pour vous répondre sont envoyés à Google (service Gemini), en dehors du Maroc. Mosaid ne garde pas vos messages sur le serveur ; seuls les compteurs d'utilisation et les outils consultés sont enregistrés. Mosaid IA ne fait que lire : il ne peut rien payer, valider ni modifier. Vous pouvez désactiver cette fonction à tout moment dans les Paramètres."
   },
   "reviewOverdue": "Voir les factures",
+  "chaseOverdue": "Relancer les clients",
   "invoicingAuto": {
     "title": "Facturation officielle activée",
     "body": "Vos informations légales sont vérifiées : vos factures portent maintenant un numéro officiel et toutes les mentions obligatoires.",

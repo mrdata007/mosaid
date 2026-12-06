@@ -1,0 +1,174 @@
+{
+  "name": "Mosaid — Auto-Post New Website Pages to LinkedIn (via feed.json)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-daily",
+      "name": "Check Daily (09:00 Casablanca)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 240]
+    },
+    {
+      "parameters": {},
+      "id": "manual-run",
+      "name": "Manual Run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 420]
+    },
+    {
+      "parameters": {
+        "url": "https://mosaid.ma/feed.json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "fetch-feed",
+      "name": "Fetch mosaid.ma/feed.json",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Configuration:\n// - Set SEED_EXISTING_ON_FIRST_RUN = true to skip existing pages on run #1 and ONLY auto-post brand-new pages published later.\n// - Set SEED_EXISTING_ON_FIRST_RUN = false to gradually share existing unposted pages (1 per run, newest first) AND any new page automatically.\nconst SEED_EXISTING_ON_FIRST_RUN = false;\nconst MAX_POSTS_PER_RUN = 1;\n\nconst feed = $input.first().json;\nconst items = Array.isArray(feed.items) ? feed.items : [];\nconst state = $getWorkflowStaticData('global');\n\nif (!Array.isArray(state.postedUrls)) {\n  if (SEED_EXISTING_ON_FIRST_RUN) {\n    state.postedUrls = items.map((i) => i.url);\n    return [{ json: { hasPost: false, seeded: state.postedUrls.length } }];\n  }\n  state.postedUrls = [];\n}\n\nconst posted = new Set(state.postedUrls);\nconst unposted = items.filter((i) => i.url && !posted.has(i.url));\n\nif (!unposted.length) {\n  return [{ json: { hasPost: false, remaining: 0 } }];\n}\n\nconst toPublish = unposted.slice(0, MAX_POSTS_PER_RUN);\nfor (const item of toPublish) {\n  state.postedUrls.push(item.url);\n}\n\nreturn toPublish.map((item) => ({\n  json: {\n    hasPost: true,\n    url: item.url,\n    title: item.title,\n    description: item.summary,\n    text: item._mosaid?.linkedin_text || `${item.title}\\n\\n${item.summary}\\n\\n${item.url}`,\n    remainingAfterThis: unposted.length - toPublish.length,\n  },\n}));\n"
+      },
+      "id": "diff-new-pages",
+      "name": "Find New Unposted Pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has-post",
+              "leftValue": "={{ $json.hasPost }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "if-new-page",
+      "name": "Has New Page?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [940, 320]
+    },
+    {
+      "parameters": {
+        "postAs": "organization",
+        "organization": "YOUR_LINKEDIN_ORGANIZATION_ID",
+        "text": "={{ $json.text }}",
+        "shareMediaCategory": "ARTICLE",
+        "additionalFields": {
+          "originalUrl": "={{ $json.url }}",
+          "title": "={{ $json.title }}",
+          "description": "={{ $json.description }}"
+        }
+      },
+      "id": "linkedin-post",
+      "name": "Publish to Mosaid LinkedIn Page",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [1180, 300],
+      "credentials": {
+        "linkedInOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_LINKEDIN_CREDENTIAL_ID",
+          "name": "LinkedIn Mosaid Page"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Check Daily (09:00 Casablanca)": {
+      "main": [
+        [
+          {
+            "node": "Fetch mosaid.ma/feed.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Run": {
+      "main": [
+        [
+          {
+            "node": "Fetch mosaid.ma/feed.json",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch mosaid.ma/feed.json": {
+      "main": [
+        [
+          {
+            "node": "Find New Unposted Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find New Unposted Pages": {
+      "main": [
+        [
+          {
+            "node": "Has New Page?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Page?": {
+      "main": [
+        [
+          {
+            "node": "Publish to Mosaid LinkedIn Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Africa/Casablanca",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -27,6 +27,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { telHref, whatsappHref, whatsappText } from './relances-quick';
 import './relances.css';
 
 type QueueRow = OpOutput<typeof collectionQueue>[number];
@@ -93,6 +94,8 @@ export function RelancesPage() {
   const [pauseReason, setPauseReason] = useState('');
   const [pauseUntil, setPauseUntil] = useState<string | null>(null);
   const [savingPause, setSavingPause] = useState(false);
+  /** Customer whose quick action was just used: shows « Fait — suivant » on that card. */
+  const [doneId, setDoneId] = useState<string | null>(null);
 
   if (settings.isPending || (settings.data?.enabled && queue.isPending)) {
     return <Loading rows={4} />;
@@ -134,6 +137,36 @@ export function RelancesPage() {
       setFeedback({ tone: 'info', text: t('relances.copied') });
     }
     await invalidate();
+  };
+
+  /** Marquer comme relancé: logs a manual reminder (nothing is sent). */
+  const onMark = async (row: QueueRow) => {
+    const invoiceIds = row.invoices.filter((i) => !i.paused).map((i) => i.invoiceId);
+    if (invoiceIds.length === 0) return;
+    setBusyId(row.customerId);
+    setFeedback(null);
+    try {
+      await client.callOp(collectionLogShare, { customerId: row.customerId, channel: 'share', invoiceIds });
+      setFeedback({ tone: 'info', text: t('relances.marked') });
+      setDoneId(row.customerId);
+      await invalidate();
+    } catch (err) {
+      setFeedback({ tone: 'error', text: t(errorKey(err) as never) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** « Fait — suivant »: moves to the next card still to do (queue order). */
+  const onNext = (row: QueueRow) => {
+    setDoneId(null);
+    const todo = rows.filter((r) => !r.paused && r.unpausedOpenCentimes > 0);
+    const at = todo.findIndex((r) => r.customerId === row.customerId);
+    const next = at >= 0 ? todo[at + 1] : undefined;
+    if (!next) return;
+    const el = document.querySelector<HTMLElement>(`[data-testid="relance-card-${next.customerId}"]`);
+    el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    el?.focus?.();
   };
 
   const onShare = async (row: QueueRow) => {
@@ -299,6 +332,15 @@ export function RelancesPage() {
             const tone = urgent ? 'red' : 'orange';
             const canEmail = Boolean(row.customerEmail && !row.emailOptedOut && !row.paused && row.unpausedOpenCentimes > 0);
             const canShareRow = Boolean(!row.paused && row.unpausedOpenCentimes > 0);
+            const callHref = telHref(row.customerPhone);
+            const waHref = whatsappHref(
+              row.customerPhone,
+              whatsappText({
+                customerName: row.customerName,
+                lines: row.invoices.filter((i) => !i.paused).map((i) => ({ number: i.number, openCentimes: i.openCentimes })),
+                language: row.preferredLanguage,
+              }),
+            );
             const busy = busyId === row.customerId || (row.pauseId !== null && busyId === row.pauseId);
 
             return (
@@ -308,6 +350,7 @@ export function RelancesPage() {
                 data-tone={tone}
                 data-paused={row.paused ? 'true' : undefined}
                 data-testid={`relance-card-${row.customerId}`}
+                tabIndex={-1}
               >
                 <div className="mo-rel-card__top">
                   <div>
@@ -405,6 +448,43 @@ export function RelancesPage() {
                     </li>
                   ))}
                 </ul>
+
+                {canSend && canShareRow && (
+                  <div className="mo-rel-actions mo-rel-quick" data-testid={`relance-quick-${row.customerId}`}>
+                    {callHref && (
+                      <a className="o-btn o-btn--primary mo-rel-quick__btn" href={callHref} onClick={() => setDoneId(row.customerId)}>
+                        {t('relances.quick.call')}
+                      </a>
+                    )}
+                    {waHref && (
+                      <a
+                        className="o-btn o-btn--primary mo-rel-quick__btn"
+                        href={waHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setDoneId(row.customerId)}
+                      >
+                        {t('relances.quick.whatsapp')}
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="o-btn o-btn--secondary mo-rel-quick__btn"
+                      disabled={busy}
+                      onClick={() => void onMark(row)}
+                    >
+                      {t('relances.quick.mark')}
+                    </button>
+                    {!callHref && <span className="mo-rel-sub">{t('relances.quick.noPhone')}</span>}
+                  </div>
+                )}
+                {canSend && canShareRow && doneId === row.customerId && (
+                  <div className="mo-rel-next" role="status">
+                    <button type="button" className="o-btn o-btn--secondary mo-rel-quick__btn" onClick={() => onNext(row)}>
+                      {t('relances.quick.next')}
+                    </button>
+                  </div>
+                )}
 
                 {canSend && (
                   <div className="mo-rel-actions">
