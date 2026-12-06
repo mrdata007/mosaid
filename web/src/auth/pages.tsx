@@ -1,5 +1,5 @@
 // The login screens: enrol (from the admin's link), choose PIN, login, no device (with the 0193 password form), expired, locked.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
@@ -231,18 +231,49 @@ export function NoDevicePage() {
       <p className="mo-auth__help">{t('noDevice.help')}</p>
       {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
       <PasswordLoginForm onPrepare={setSheet} />
-      {/* #372: the typed 12-digit code the admin shows (only when the installable app is on) */}
-      {s.pwa === 'on' && (
-        <div className="mo-auth__more">
-          <p className="mo-auth__hint">{t('enrol.codeIntro')}</p>
-          <EnrolCodeForm />
-        </div>
-      )}
+      {/* one help zone: the 12-digit code (#372, only when the installable app is on) stays closed until asked for,
+          then the access link and the owner recovery */}
       <div className="mo-auth__more">
+        {s.pwa === 'on' && <EnrolCodeChoice />}
         <p className="mo-auth__hint">{t('noDevice.linkHelp')}</p>
         <RecoverLink variant="link" />
       </div>
     </AuthCard>
+  );
+}
+
+/** The typed 12-digit code as a second way in: one quiet choice that opens the same form in place (UI only). */
+function EnrolCodeChoice() {
+  const { t } = useTranslation('auth');
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // the cursor goes to the code field when the person opens it (closing leaves it on this button)
+    if (open) panel.current?.querySelector('input')?.focus();
+  }, [open]);
+  return (
+    <div className="mo-auth__alt">
+      <button className="mo-auth__alt-toggle" type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        <KeypadIcon className="mo-auth__alt-icon" />
+        {t(open ? 'enrol.codeClose' : 'enrol.codeOpen')}
+      </button>
+      <div id={panelId} ref={panel} className="mo-auth__alt-panel" hidden={!open}>
+        {open && <>
+          <p className="mo-auth__hint">{t('enrol.codeIntro')}</p>
+          <EnrolCodeForm />
+        </>}
+      </div>
+    </div>
+  );
+}
+
+/** A small keypad (the 12 digits), drawn like the shell icons. */
+function KeypadIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
+      {[5, 12, 19].flatMap((x) => [5, 12, 19].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.9" />))}
+    </svg>
   );
 }
 

@@ -1,0 +1,1031 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Mosaid — Ressources, outils et guides PME au Maroc",
+  "home_page_url": "https://mosaid.ma/",
+  "feed_url": "https://mosaid.ma/feed.json",
+  "language": "fr",
+  "items": [
+    {
+      "id": "https://mosaid.ma/comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html",
+      "url": "https://mosaid.ma/comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html",
+      "title": "Logiciel de gestion bilingue arabe et français au Maroc : bureau et terrain",
+      "summary": "Logiciel de gestion arabe et français au Maroc : interface RTL sur téléphone et ordinateur pour les équipes terrain, et gestion en français pour le bureau.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "comparatifs"
+      ],
+      "_mosaid": {
+        "section": "comparatifs",
+        "linkedin_text": "Logiciel de gestion bilingue arabe et français au Maroc : bureau et terrain\n\nDans la majorité des PME marocaines, le bureau et le comptable travaillent en français tandis que les chefs de chantier, magasiniers ou ouvriers préfèrent l’arabe. Un seul outil réunit tout le monde.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html",
+      "url": "https://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html",
+      "title": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en 30 jours",
+      "summary": "Coût caché d’Excel et des cahiers dans une PME marocaine et plan concret en 30 jours pour migrer vos clients, articles, stocks et factures sans blocage.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "comparatifs"
+      ],
+      "_mosaid": {
+        "section": "comparatifs",
+        "linkedin_text": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en 30 jours\n\nFactures ressaisies, stocks inexacts, chèques oubliés : voici comment calculer le coût réel d’Excel et migrer votre équipe vers un ERP en 30 jours sans arrêter l’activité.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html",
+      "url": "https://mosaid.ma/comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html",
+      "title": "Sage 100 vs Odoo vs logiciel cloud marocain : coût réel sur 3 ans",
+      "summary": "Comparatif ERP PME Maroc 2026 : licences Sage 100, intégration Odoo ou abonnement cloud en dirhams. Comparez le coût total sur 3 ans pour 5 à 100 salariés.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "comparatifs"
+      ],
+      "_mosaid": {
+        "section": "comparatifs",
+        "linkedin_text": "Sage 100 vs Odoo vs logiciel cloud marocain : coût réel sur 3 ans\n\nAvant de choisir un ERP pour une PME marocaine de 5 à 100 salariés, comparez objectivement le coût complet sur 3 ans : licences, serveur, intégrateur, formation et maintenance.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/comparatifs/subvention-mowakaba-maroc-pme-digitalisation.html",
+      "url": "https://mosaid.ma/comparatifs/subvention-mowakaba-maroc-pme-digitalisation.html",
+      "title": "Subvention Mowakaba (Maroc PME) 2026 : financer votre digitalisation",
+      "summary": "Subvention Mowakaba (Maroc PME) 2026 : comment financer votre projet de digitalisation ERP TPME au Maroc, critères d’éligibilité et démarches.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "comparatifs"
+      ],
+      "_mosaid": {
+        "section": "comparatifs",
+        "linkedin_text": "Subvention Mowakaba (Maroc PME) 2026 : financer votre digitalisation\n\nLe programme Mowakaba de Maroc PME accompagne les TPME marocaines dans leur transformation digitale (conseil, organisation, déploiement ERP) avec une prise en charge pouvant atteindre 80 % à 90 %.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/subvention-mowakaba-maroc-pme-digitalisation.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/facturation-electronique-maroc-2026-2027.html",
+      "url": "https://mosaid.ma/guides/facturation-electronique-maroc-2026-2027.html",
+      "title": "Facturation électronique au Maroc (2026–2027) : ce qui est obligatoire et comment se préparer",
+      "summary": "Facturation électronique au Maroc en 2026–2027 : ce qui est obligatoire (article 145 CGI), ce qui attend les textes d’application et comment préparer votre PME.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Facturation électronique au Maroc (2026–2027) : ce qui est obligatoire et comment se préparer\n\nEntre rumeurs de dates limites et vrais articles du Code général des impôts, voici l’état clair de la facturation électronique au Maroc en 2026–2027 pour les TPE et PME.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/facturation-electronique-maroc-2026-2027.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
+      "url": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
+      "title": "Gestion des LCN (lettres de change normalisées) et chèques au Maroc",
+      "summary": "Guide complet de la lettre de change normalisée (LCN) et du chèque au Maroc : mentions obligatoires, aval, escompte, prorogation et incidents Bank Al-Maghrib.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Gestion des LCN (lettres de change normalisées) et chèques au Maroc\n\nMaîtrisez le cycle complet de vos effets de commerce et chèques au Maroc : mentions obligatoires, aval, escompte, prorogation d’échéance et gestion des incidents Bank Al-Maghrib.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/loi-69-21-delais-paiement-simpl-maroc.html",
+      "url": "https://mosaid.ma/guides/loi-69-21-delais-paiement-simpl-maroc.html",
+      "title": "Loi 69-21 sur les délais de paiement : déclaration SIMPL (>2 MDH) et amendes",
+      "summary": "Guide 2026 de la loi 69-21 au Maroc : seuil de 2 MDH, déclaration trimestrielle SIMPL, calcul des amendes (BAM + 0,85 %/mois) et pièges à éviter.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Loi 69-21 sur les délais de paiement : déclaration SIMPL (>2 MDH) et amendes\n\nToutes les entreprises marocaines dépassant 2 millions de dirhams de chiffre d’affaires HT doivent déposer une déclaration trimestrielle sur SIMPL et acquitter les amendes de retard au Trésor.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/loi-69-21-delais-paiement-simpl-maroc.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/marches-publics-tpme-offre-basse-enregistrement.html",
+      "url": "https://mosaid.ma/guides/marches-publics-tpme-offre-basse-enregistrement.html",
+      "title": "Marchés publics (décret 2-22-431) : marchés réservés TPME, offre basse et enregistrement",
+      "summary": "Décret 2-22-431 au Maroc : quota de 30 % réservé aux TPME, seuil d’offre anormalement basse (-20 % / -25 %) et droit d’enregistrement des marchés publics.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Marchés publics (décret 2-22-431) : marchés réservés TPME, offre basse et enregistrement\n\nTrois règles clés à maîtriser pour soumissionner efficacement en 2026 : le quota de 30 % réservé aux TPME, la règle de l’offre anormalement basse et les frais d’enregistrement du marché.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/marches-publics-tpme-offre-basse-enregistrement.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/paie-marocaine-2026-cnss-amo-damancom.html",
+      "url": "https://mosaid.ma/guides/paie-marocaine-2026-cnss-amo-damancom.html",
+      "title": "Paie marocaine 2026 : calcul CNSS/AMO, prime d’ancienneté et Damancom",
+      "summary": "Guide 2026 de la paie au Maroc : taux CNSS/AMO, barème IR 2026, prime d’ancienneté du Code du travail, solde de tout compte et télédéclaration Damancom.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Paie marocaine 2026 : calcul CNSS/AMO, prime d’ancienneté et Damancom\n\nTout ce qu’un gérant ou responsable RH de PME doit savoir en 2026 pour préparer des bulletins de paie conformes au Code du travail marocain et au portail Damancom.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/paie-marocaine-2026-cnss-amo-damancom.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
+      "url": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
+      "title": "Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)",
+      "summary": "Guide chiffré de la révision des prix des marchés BTP au Maroc (arrêté 3-302-15) : formule P/P0, index BAT6, BAT1 et TP, et impact sur vos décomptes.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)\n\nComment appliquer la formule de révision des prix prévue dans votre CPS sur un marché de travaux pluriannuel au Maroc, avec un exemple chiffré sur l’index BAT6.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/tva-maroc-2026-retenue-source-timbre.html",
+      "url": "https://mosaid.ma/guides/tva-maroc-2026-retenue-source-timbre.html",
+      "title": "TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %",
+      "summary": "Taux de TVA au Maroc en 2026 (fin du 7 % et 14 %), retenue à la source sur la TVA (RAS/TVA) et droit de timbre de 0,25 % sur les règlements en espèces.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %\n\nTour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/tva-maroc-2026-retenue-source-timbre.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-agadir.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-agadir.html",
+      "title": "Logiciel de gestion PME et facturation à Agadir",
+      "summary": "Logiciel de gestion PME et facturation BTP à Agadir : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Agadir\n\nUn ERP cloud en dirhams pour les entreprises du BTP Souss, négociants en fournitures agricoles et industrielles, ateliers et distributeurs alimentaires à Agadir (Aït Melloul, Tassila, Anza et la zone franche Souss-Massa) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-agadir.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-el-jadida.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-el-jadida.html",
+      "title": "Logiciel de gestion PME et facturation à El Jadida",
+      "summary": "Logiciel de gestion PME et facturation BTP à El Jadida : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à El Jadida\n\nUn ERP cloud en dirhams pour les entreprises de travaux, ateliers de métallerie et maintenance industrielle, et négociants de Doukkala à El Jadida (Jorf Lasfar, la zone industrielle d’El Jadida et Azemmour) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-el-jadida.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-fes.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-fes.html",
+      "title": "Logiciel de gestion PME et facturation à Fès",
+      "summary": "Logiciel de gestion PME et facturation BTP à Fès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Fès\n\nUn ERP cloud en dirhams pour les ateliers de fabrication, grossistes en matériaux et fournitures, et PME du BTP de la région Fès-Meknès à Fès (les zones industrielles de Bensouda, Sidi Brahim et Dokkarat) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-fes.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-kenitra.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-kenitra.html",
+      "title": "Logiciel de gestion PME et facturation à Kénitra",
+      "summary": "Logiciel de gestion PME et facturation BTP à Kénitra : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Kénitra\n\nUn ERP cloud en dirhams pour les ateliers de sous-traitance, entreprises de construction, quincailleries industrielles et PME de services à Kénitra (Bir Rami, l’Atlantic Free Zone (AFZ) et la zone industrielle de Kénitra) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-kenitra.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-marrakech.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-marrakech.html",
+      "title": "Logiciel de gestion PME et facturation à Marrakech",
+      "summary": "Logiciel de gestion PME et facturation BTP à Marrakech : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Marrakech\n\nUn ERP cloud en dirhams pour les ateliers de menuiserie bois/aluminium, ferronnerie, décoration, entreprises de second œuvre BTP et fournisseurs hôteliers à Marrakech (le quartier industriel de Sidi Ghanem, Tamansourt et la zone de Targa) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-marrakech.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-meknes.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-meknes.html",
+      "title": "Logiciel de gestion PME et facturation à Meknès",
+      "summary": "Logiciel de gestion PME et facturation BTP à Meknès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Meknès\n\nUn ERP cloud en dirhams pour les négociants, PME agro-industrielles, quincailleries de matériaux et entreprises de travaux à Meknès (Sidi Bouzekri, Mejjat et l’Agropolis de Meknès) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-meknes.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-oujda.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-oujda.html",
+      "title": "Logiciel de gestion PME et facturation à Oujda",
+      "summary": "Logiciel de gestion PME et facturation BTP à Oujda : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Oujda\n\nUn ERP cloud en dirhams pour les entreprises de BTP, soumissionnaires aux marchés publics régionaux et grossistes de l’Oriental à Oujda (la Technopole d’Oujda et la zone industrielle de l’Oriental) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-oujda.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-rabat-sale-temara.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-rabat-sale-temara.html",
+      "title": "Logiciel de gestion PME et facturation à Rabat-Salé-Témara",
+      "summary": "Logiciel de gestion PME et facturation BTP à Rabat-Salé-Témara : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Rabat-Salé-Témara\n\nUn ERP cloud en dirhams pour les entreprises soumissionnaires aux marchés publics, sociétés de BTP, prestataires de services et ateliers à Rabat-Salé-Témara (Rabat, Salé (Technopolis, zone industrielle de Tabriquet) et Témara (Aïn Atiq)) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-rabat-sale-temara.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html",
+      "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html",
+      "title": "Logiciel de gestion PME et facturation à Tanger",
+      "summary": "Logiciel de gestion PME et facturation BTP à Tanger : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "maroc"
+      ],
+      "_mosaid": {
+        "section": "maroc",
+        "linkedin_text": "Logiciel de gestion PME et facturation à Tanger\n\nUn ERP cloud en dirhams pour les sous-traitants industriels, ateliers de métallerie/menuiserie, entreprises de BTP et sociétés de négoce à Tanger (Tanger Med, la zone franche (TFZ), Gzenaya et Moghogha) : devis, factures, stock, chantiers, paie CNSS et chèques/LCN dans un seul navigateur.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html\n\n#Maroc #PMEMaroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "url": "https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "title": "Modèle Excel de bordereau des prix (BPDE) et checklist dossier administratif",
+      "summary": "Téléchargez notre modèle Excel de bordereau des prix-détail estimatif (BPDE) et la checklist du dossier administratif (arrêté 1689-23 / marchés publics Maroc).",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèle Excel de bordereau des prix (BPDE) et checklist dossier administratif\n\nPréparez votre offre financière sur Excel (BPDE avec totaux HT, TVA 20 % et TTC) et contrôlez les pièces de votre dossier administratif avant dépôt sur marchespublics.gov.ma.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "url": "https://mosaid.ma/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "title": "Modèle Excel d’échéancier chèques et LCN (en coffre, remise et impayés)",
+      "summary": "Téléchargez gratuitement notre tableau Excel de suivi des chèques et LCN au Maroc : titres reçus et émis, dates d’échéance, remises en banque et impayés.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèle Excel d’échéancier chèques et LCN (en coffre, remise et impayés)\n\nSuivez dans un seul tableau Excel vos chèques et lettres de change normalisées (LCN) reçus des clients ou émis aux fournisseurs, par date d’échéance et par statut.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-echeancier-cheques-lcn-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html",
+      "url": "https://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html",
+      "title": "Modèles de facture et devis conformes Maroc 2026 (Excel)",
+      "summary": "Téléchargez gratuitement notre modèle de facture et devis conforme Maroc 2026 sur Excel : ICE, IF, RC, patente, numérotation continue et TVA 20 % / 10 %.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèles de facture et devis conformes Maroc 2026 (Excel)\n\nUn classeur Excel prêt à l’emploi avec deux onglets (Facture et Devis) intégrant les mentions obligatoires de l’article 145 du CGI : ICE, IF, RC, patente, numérotation continue et taux de TVA 20 % / 10 %.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "url": "https://mosaid.ma/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "title": "Modèle Excel de feuille de pointage ouvriers (chantier et atelier)",
+      "summary": "Téléchargez gratuitement notre feuille de pointage mensuelle Excel au Maroc (chantier ou atelier) : jours, demi-journées et heures supplémentaires.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèle Excel de feuille de pointage ouvriers (chantier et atelier)\n\nSuivez chaque mois les journées normales, demi-journées et heures supplémentaires majorées (+25 % et +50 %) de vos équipes sur chantier ou en atelier au Maroc.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-feuille-pointage-ouvriers-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "url": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "title": "Modèle Excel d’attachement, situation de travaux et décompte provisoire BTP",
+      "summary": "Téléchargez notre modèle Excel d’attachement, situation de travaux et décompte provisoire BTP au Maroc : quantités cumulées, TVA 20 % et retenue de garantie 7 %.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Modèle Excel d’attachement, situation de travaux et décompte provisoire BTP\n\nSuivez vos quantités exécutées cumulées, vos déductions antérieures, la TVA à 20 % et le plafond de retenue de garantie de 7 % (CCAG-T) sur chaque décompte provisoire.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "url": "https://mosaid.ma/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "title": "Pack modèles bon de livraison (BL), bon de commande et fiche de stock",
+      "summary": "Téléchargez notre pack Excel gratuit pour PME au Maroc : modèle de bon de livraison (BL), bon de commande fournisseur (BC) et fiche de stock multi-dépôts.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "modeles"
+      ],
+      "_mosaid": {
+        "section": "modeles",
+        "linkedin_text": "Pack modèles bon de livraison (BL), bon de commande et fiche de stock\n\nTrois onglets Excel prêts à l’emploi pour les entreprises de négoce et les ateliers au Maroc : bon de livraison client, bon de commande fournisseur et fiche de stock avec alerte de stock minimum.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/modeles/pack-bon-livraison-commande-fiche-stock-excel.html\n\n#ModelesExcel #PMEMaroc #GestionPME #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
+      "url": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
+      "title": "Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL",
+      "summary": "Calculez l’amende pécuniaire de la loi 69-21 au Maroc (taux directeur Bank Al-Maghrib + 0,85 % par mois entamé) et la prochaine échéance SIMPL.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Calculateur d’amendes loi 69-21 (délais de paiement) et échéancier SIMPL\n\nEstimez l’amende de retard de paiement au Maroc due au Trésor en cas de facture fournisseur payée hors délai (loi 69-21) et vérifiez la date limite de votre déclaration trimestrielle SIMPL.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/calculateur-amendes-loi-69-21.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html",
+      "url": "https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html",
+      "title": "Calculateur de devis BTP / atelier et marge nette (déboursé sec, chutes et TVA)",
+      "summary": "Calculez votre déboursé sec, vos chutes de matière, votre prix de revient, votre taux de marge, taux de marque et prix TTC (TVA 20 % / 10 %) au Maroc.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Calculateur de devis BTP / atelier et marge nette (déboursé sec, chutes et TVA)\n\nCe calculateur de devis travaux au Maroc vous aide à chiffrer un chantier ou une fabrication en intégrant vos matières premières, votre pourcentage de chutes, votre main-d’œuvre, vos frais généraux et la TVA (20 % ou 10 %).\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html",
+      "url": "https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html",
+      "title": "Calculateur de retenue de garantie (7 % CCAG-T) et net à payer par décompte",
+      "summary": "Calculez automatiquement la retenue de garantie (10 % par décompte, plafond 7 % CCAG-T) et le net à payer de chaque décompte provisoire BTP au Maroc.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Calculateur de retenue de garantie (7 % CCAG-T) et net à payer par décompte\n\nAutomatisez le calcul de la retenue de garantie 7 % BTP sur vos décomptes provisoires successifs au Maroc : prélèvement de 10 % par décompte, arrêt automatique au plafond CCAG-T et net à payer.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html",
+      "url": "https://mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html",
+      "title": "Convertisseur montant en lettres (FR / AR), vérificateur ICE et calculateur TVA",
+      "summary": "Convertissez un montant en dirhams en toutes lettres (français et arabe), vérifiez la clé Modulo 97 d’un ICE marocain à 15 chiffres et calculez la TVA HT/TTC.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Convertisseur montant en lettres (FR / AR), vérificateur ICE et calculateur TVA\n\nTrois outils quotidiens gratuits pour la facturation et les chèques : convertisseur de montant en lettres en dirhams (français et arabe), vérificateur d’ICE au Maroc (15 chiffres) et calculateur TVA HT ↔ TTC.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html",
+      "url": "https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html",
+      "title": "Simulateur de prix de référence (décret 2-22-431) et fenêtre gagnante",
+      "summary": "Calculez le prix de référence (décret 2-22-431), les seuils d’exclusion 20 % / 25 % et votre fenêtre gagnante sur les marchés publics au Maroc.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Simulateur de prix de référence (décret 2-22-431) et fenêtre gagnante\n\nCe calculateur de prix de référence pour les marchés publics au Maroc vous permet de saisir l’estimation du maître d’ouvrage et les offres attendues des concurrents afin d’écarter les offres excessives ou anormalement basses et situer votre offre.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
+      "url": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
+      "title": "Simulateur de salaire net / brut au Maroc 2026 (CNSS, AMO, IR et coût employeur)",
+      "summary": "Calculez le salaire net ou brut au Maroc en 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR 2026 (0 % à 37 %), ancienneté et coût employeur.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Simulateur de salaire net / brut au Maroc 2026 (CNSS, AMO, IR et coût employeur)\n\nUtilisez ce simulateur de salaire net au Maroc 2026 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html",
+      "title": "Logiciel BTP gros œuvre et suivi de chantier au Maroc",
+      "summary": "Logiciel BTP gros œuvre au Maroc : suivi de chantier, pointage des ouvriers, stock de chantier, situations de travaux, décomptes et retenue de garantie 7 %.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel BTP gros œuvre et suivi de chantier au Maroc\n\nPilotez vos chantiers de gros œuvre et génie civil : main-d’œuvre pointée sur le terrain, achats matériaux, situations de travaux, décomptes et retenue de garantie.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-btp-second-oeuvre-maroc.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-btp-second-oeuvre-maroc.html",
+      "title": "Logiciel BTP second œuvre au Maroc : devis rapides et suivi de chantier",
+      "summary": "Logiciel BTP second œuvre au Maroc (plâtrerie, peinture, carrelage, électricité, plomberie, étanchéité) : devis rapides, suivi mobile et stock chantier.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel BTP second œuvre au Maroc : devis rapides et suivi de chantier\n\nConçu pour les entreprises de plâtrerie, peinture, carrelage, électricité, plomberie et étanchéité : chiffrez vos devis travaux, suivez le pointage sur téléphone et maîtrisez vos consommations.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-btp-second-oeuvre-maroc.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html",
+      "title": "Logiciel de gestion pour ateliers (menuiserie, métallerie, mobilier)",
+      "summary": "Logiciel de gestion d’atelier au Maroc (menuiserie aluminium ou bois, métallerie, mobilier, enseignes) : ordres de fabrication, stock matières et prix de revient.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel de gestion pour ateliers (menuiserie, métallerie, mobilier)\n\nPilotez votre atelier de fabrication au Maroc : devis sur mesure, ordres de fabrication, consommations de matières premières, chutes et calcul du prix de revient.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-gestion-pme-transport-logistique-maroc.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-gestion-pme-transport-logistique-maroc.html",
+      "title": "Logiciel de gestion pour PME de transport et logistique au Maroc",
+      "summary": "Facturation transport au Maroc, suivi clients et impayés, chèques/LCN, achats et paie des chauffeurs (CNSS/AMO/IR) pour PME de transport de 3 à 30 véhicules.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel de gestion pour PME de transport et logistique au Maroc\n\nCentralisez votre facturation transport en dirhams, vos relevés clients, vos achats d’entretien, vos chèques/LCN et la paie CNSS de vos chauffeurs — en toute transparence sur le périmètre.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-gestion-pme-transport-logistique-maroc.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-negoce-distribution-multi-depots-maroc.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-negoce-distribution-multi-depots-maroc.html",
+      "title": "Logiciel négoce, distribution alimentaire et fournitures (multi-dépôts)",
+      "summary": "Logiciel de gestion commerciale pour négoce, distribution alimentaire et fournitures électriques ou sanitaires au Maroc : multi-dépôts, lots, achats et marges.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel négoce, distribution alimentaire et fournitures (multi-dépôts)\n\nPilotez vos achats, vos transferts entre dépôts, vos lots et dates de péremption, vos commerciaux et vos marges dans un seul ERP en dirhams.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-negoce-distribution-multi-depots-maroc.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html",
+      "url": "https://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html",
+      "title": "Logiciel de gestion pour quincaillerie, droguerie et matériaux de construction",
+      "summary": "Logiciel de gestion pour quincaillerie, droguerie et négoce de matériaux de construction au Maroc : catalogue, tarifs gros/détail, crédit client, BL partiels et LCN.",
+      "date_published": "2026-12-06",
+      "tags": [
+        "secteurs"
+      ],
+      "_mosaid": {
+        "section": "secteurs",
+        "linkedin_text": "Logiciel de gestion pour quincaillerie, droguerie et matériaux de construction\n\nGérez des milliers de références, appliquez les bons tarifs entrepreneurs, contrôlez les plafonds de crédit client, enchaînez les bons de livraison partiels et suivez vos LCN.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html\n\n#ERPMaroc #PMEMaroc #GestionEntreprise #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/avenant-marche-public-travaux.html",
+      "url": "https://mosaid.ma/articles/avenant-marche-public-travaux.html",
+      "title": "Comment préparer et suivre un avenant de marché public de travaux ?",
+      "summary": "Identifiez quand un avenant intervient dans un marché de travaux, préparez son chiffrage et suivez l’ordre de service, l’approbation et la notification.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment préparer et suivre un avenant de marché public de travaux ?\n\nUne prestation imprévue apparaît en cours de travaux. Avant de la chiffrer, retrouvez la clause concernée et identifiez la pièce qui encadre le changement. Un dossier bien suivi permet de rapprocher la demande, son coût, sa notification et les travaux exécutés.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/avenant-marche-public-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/bon-livraison-client.html",
+      "url": "https://mosaid.ma/articles/bon-livraison-client.html",
+      "title": "Comment faire un bon de livraison pour une commande client ?",
+      "summary": "Préparez un bon de livraison client, suivez les quantités remises et le reliquat, et enregistrez les réserves. Exemple de livraison partielle en DH.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment faire un bon de livraison pour une commande client ?\n\nQuand une commande part en plusieurs fois, le bon de livraison permet au magasin, au client et à la facturation de s’appuyer sur les quantités de chaque remise. Il se prépare avant le départ et se complète avec le résultat de la réception.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/bon-livraison-client.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/calcul-marge-commerciale.html",
+      "url": "https://mosaid.ma/articles/calcul-marge-commerciale.html",
+      "title": "Comment calculer la marge commerciale avant une remise ?",
+      "summary": "Calculez la marge commerciale d’un produit en dirhams, distinguez taux de marge et taux de marque et fixez une remise maximale qui préserve votre marge.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment calculer la marge commerciale avant une remise ?\n\nEn négoce, une remise apparemment faible peut absorber une bonne part de la marge. Partez du coût d’achat réel d’une référence, puis calculez ce qui reste au prix net que votre commercial propose.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/calcul-marge-commerciale.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/cloture-caisse-journaliere.html",
+      "url": "https://mosaid.ma/articles/cloture-caisse-journaliere.html",
+      "title": "Comment faire la clôture de caisse de fin de journée ?",
+      "summary": "Comptez les espèces, retrouvez les mouvements de la journée et expliquez un écart de caisse. Méthode de clôture au comptoir avec un exemple en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment faire la clôture de caisse de fin de journée ?\n\nLa clôture de caisse rapproche l’argent présent dans le tiroir des mouvements de la journée. Quelques repères partagés entre les équipes permettent de retrouver l’origine d’un écart et de commencer le lendemain avec un fonds de caisse connu.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cloture-caisse-journaliere.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/cout-importation-rendu-depot-maroc.html",
+      "url": "https://mosaid.ma/articles/cout-importation-rendu-depot-maroc.html",
+      "title": "Calcul des frais de dédouanement au Maroc et du coût rendu au dépôt",
+      "summary": "Pour une importation au Maroc, estimez les frais de dédouanement et le coût rendu au dépôt par référence. Exemple de répartition et de calcul en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Calcul des frais de dédouanement au Maroc et du coût rendu au dépôt\n\nLe prix du fournisseur donne le premier chiffre de votre importation. Pour décider à quel prix revendre, estimez aussi le transport, les frais du dossier et la livraison jusqu’à votre dépôt. Puis rapprochez cette estimation des montants documentés à l’arrivée.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cout-importation-rendu-depot-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/devis-travaux-maroc.html",
+      "url": "https://mosaid.ma/articles/devis-travaux-maroc.html",
+      "title": "Comment faire un devis de travaux pour un chantier privé ?",
+      "summary": "Chiffrez un chantier privé au Maroc, du relevé des quantités au prix client. Exemple en dirhams et méthode pour présenter vos options et vos délais.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment faire un devis de travaux pour un chantier privé ?\n\nUn devis de travaux sert à convenir du périmètre avec le client et à vérifier que le prix paie réellement le chantier. Voici comment partir d’une visite, établir le chiffrage de chantier privé en dirhams et remettre une offre que votre équipe pourra exécuter.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/devis-travaux-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/facture-avoir-retour-client.html",
+      "url": "https://mosaid.ma/articles/facture-avoir-retour-client.html",
+      "title": "Comment faire une facture d’avoir après un retour client ?",
+      "summary": "Préparez un avoir client, calculez le montant au prix net et suivez séparément le retour en stock et le règlement. Exemple chiffré en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment faire une facture d’avoir après un retour client ?\n\nQuand un client retourne une partie d’une vente déjà facturée, l’avoir garde la trace du montant corrigé. Il faut aussi décider du sort des articles et de ce que le client doit encore payer ou recevoir.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/facture-avoir-retour-client.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/fiche-stock-par-depot.html",
+      "url": "https://mosaid.ma/articles/fiche-stock-par-depot.html",
+      "title": "Gestion de stock multi-magasins avec une fiche par dépôt",
+      "summary": "Créez une fiche de stock par dépôt, suivez les transferts et repérez les quantités disponibles ou en transit. Exemple pour deux dépôts marocains.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Gestion de stock multi-magasins avec une fiche par dépôt\n\nUne même référence peut être disponible au dépôt central, réservée en magasin et attendue au chantier. Une fiche de stock par dépôt permet de localiser les unités et de vérifier qui les a remises ou reçues.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/fiche-stock-par-depot.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/frais-tpe-rapprochement-carte-maroc.html",
+      "url": "https://mosaid.ma/articles/frais-tpe-rapprochement-carte-maroc.html",
+      "title": "Comment suivre ses frais TPE au Maroc et rapprocher les versements ?",
+      "summary": "Contrôlez les frais de votre terminal, rapprochez ventes et virements et suivez les écarts de versement par carte avec un exemple chiffré en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment suivre ses frais TPE au Maroc et rapprocher les versements ?\n\nVous avez encaissé plusieurs ventes par carte, puis reçu un virement d’un autre montant. Le bon point de départ est le relevé du prestataire qui encaisse pour votre commerce. Il permet de relier les ventes, les remboursements, les frais et le versement net.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/frais-tpe-rapprochement-carte-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/plan-tresorerie-pme.html",
+      "url": "https://mosaid.ma/articles/plan-tresorerie-pme.html",
+      "title": "Comment faire un plan de trésorerie prévisionnel pour sa PME ?",
+      "summary": "Projetez vos encaissements et vos dépenses par semaine, calculez votre solde prévisionnel en dirhams et préparez une réponse aux décalages de paiement.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment faire un plan de trésorerie prévisionnel pour sa PME ?\n\nQuand des règlements clients arrivent après les achats et les autres dépenses, une commande rentable peut créer un manque de liquidités. Un plan de trésorerie prévisionnel indique la semaine où le solde risque de se creuser et le montant à couvrir.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/plan-tresorerie-pme.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/planifier-ordres-fabrication-atelier.html",
+      "url": "https://mosaid.ma/articles/planifier-ordres-fabrication-atelier.html",
+      "title": "Gestion des ordres de fabrication et des besoins en atelier",
+      "summary": "Passez des commandes clients au planning d’atelier. Calculez les matières à réserver ou à acheter par ordre de fabrication, avec un exemple en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Gestion des ordres de fabrication et des besoins en atelier\n\nPour tenir les dates promises, chaque ordre de fabrication doit préciser ce qui sera produit, quand les matières seront nécessaires et quand l’équipe pourra s’en servir. Calculez ces besoins avant de donner le feu vert à l’atelier.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/planifier-ordres-fabrication-atelier.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/prix-transport-marchandises.html",
+      "url": "https://mosaid.ma/articles/prix-transport-marchandises.html",
+      "title": "Comment calculer le prix de transport de marchandises ?",
+      "summary": "Chiffrez un trajet routier, le retour à vide et les frais de manutention. Exemple en dirhams pour transformer un coût de transport en devis client.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment calculer le prix de transport de marchandises ?\n\nUn trajet de 180 km facturé au client peut faire rouler le véhicule sur 360 km. Avant de proposer un prix en dirhams, chiffrez les kilomètres réellement parcourus et le temps mobilisé par la prestation.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/prix-transport-marchandises.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/retenue-source-prestations-services-maroc.html",
+      "url": "https://mosaid.ma/articles/retenue-source-prestations-services-maroc.html",
+      "title": "Retenue à la source sur les prestations de services au Maroc",
+      "summary": "Pour une PME marocaine, vérifiez la retenue annoncée par le client, rapprochez la facture et le règlement, puis réunissez les justificatifs. Exemple en DH.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Retenue à la source sur les prestations de services au Maroc\n\nVotre client vous annonce un versement inférieur à la facture en raison d’une retenue à la source. Identifiez l’impôt concerné, vérifiez la base du calcul et rapprochez le montant retenu du virement. Le calendrier fiscal prévoit une nouvelle étape en janvier 2027 pour certaines entreprises clientes.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/retenue-source-prestations-services-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
+      "url": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
+      "title": "Calcul de la révision des prix des marchés publics au Maroc",
+      "summary": "Lisez la formule du CPS, retrouvez les index de référence et calculez la révision d’un décompte de travaux. Exemple détaillé en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Calcul de la révision des prix des marchés publics au Maroc\n\nVotre chantier avance et les prix des intrants ont bougé depuis l’offre. Pour estimer la révision d’un décompte, partez de la formule de votre marché, des index qu’elle désigne et des prestations constatées sur la période.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/revision-prix-marches-publics-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/suivi-commandes-fournisseurs.html",
+      "url": "https://mosaid.ma/articles/suivi-commandes-fournisseurs.html",
+      "title": "Comment organiser le suivi des commandes fournisseurs ?",
+      "summary": "Suivez les commandes fournisseurs et les réceptions partielles. Comparez commande, quantités acceptées et facture avec un exemple chiffré en dirhams.",
+      "date_published": "2026-12-05",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment organiser le suivi des commandes fournisseurs ?\n\nEntre le bon de commande envoyé au fournisseur, la marchandise arrivée et la facture reçue, les quantités peuvent évoluer. Un même dossier permet aux achats, au magasin et à la personne qui prépare les règlements de repérer les différences avant d’agir.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/suivi-commandes-fournisseurs.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/attachements-decomptes-travaux.html",
+      "url": "https://mosaid.ma/articles/attachements-decomptes-travaux.html",
+      "title": "Attachements et décomptes dans un marché de travaux",
+      "summary": "Attachement des travaux, décompte provisoire et définitif d’un marché public au Maroc : délais, exemple chiffré, réserves et paiement.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Attachements et décomptes dans un marché de travaux\n\nÊtre payé suppose de prouver ce qui a été exécuté. La chaîne va du relevé sur le chantier au décompte, puis au règlement : chaque maillon a sa date.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/attachements-decomptes-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/bon-de-commande-public.html",
+      "url": "https://mosaid.ma/articles/bon-de-commande-public.html",
+      "title": "Le bon de commande public et sa différence avec le marché",
+      "summary": "Bon de commande public au Maroc : plafond en vigueur, publication de l’avis, devis, attribution, paiement et différences avec un marché.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Le bon de commande public et sa différence avec le marché\n\nC’est souvent la première porte d’entrée d’une petite entreprise dans la commande publique. La procédure est plus courte qu’un appel d’offres, mais elle a ses propres règles.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/bon-de-commande-public.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/bordereau-prix-offre-financiere.html",
+      "url": "https://mosaid.ma/articles/bordereau-prix-offre-financiere.html",
+      "title": "Bordereau des prix et détail estimatif : préparer son offre financière",
+      "summary": "Préparer le bordereau des prix et le détail estimatif d’un marché public : sous-détail, contrôles, offres excessives et prix de référence.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Bordereau des prix et détail estimatif : préparer son offre financière\n\nUn bon prix couvre le chantier réel, laisse une marge et reste lisible pour la commission. Méthode, contrôles de forme et calcul du prix de référence avec un exemple inventé.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/bordereau-prix-offre-financiere.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/caution-definitive-retenue-garantie.html",
+      "url": "https://mosaid.ma/articles/caution-definitive-retenue-garantie.html",
+      "title": "Cautionnement définitif et retenue de garantie : différences, mainlevée et restitution",
+      "summary": "Marchés de travaux au Maroc : taux, délais, remplacement par caution bancaire et mainlevée du cautionnement définitif et de la retenue de garantie.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Cautionnement définitif et retenue de garantie : différences, mainlevée et restitution\n\nLes deux protègent le maître d’ouvrage jusqu’à la réception définitive, mais ils ne se constituent ni au même moment ni de la même façon. Leur coût en trésorerie se prévoit avant de soumissionner.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/caution-definitive-retenue-garantie.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/cautionnement-provisoire.html",
+      "url": "https://mosaid.ma/articles/cautionnement-provisoire.html",
+      "title": "Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer",
+      "summary": "Cautionnement provisoire d’un marché public au Maroc : montant maximal, constitution, motifs de rejet, cas de confiscation et mainlevée.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer\n\nCette garantie accompagne votre offre. Mal rédigée, elle fait écarter le pli ; oubliée après la procédure, elle immobilise inutilement votre trésorerie ou votre plafond bancaire.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cautionnement-provisoire.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/cheques-lcn-portefeuille.html",
+      "url": "https://mosaid.ma/articles/cheques-lcn-portefeuille.html",
+      "title": "Chèques et lettres de change (LCN) : suivre son portefeuille d’effets",
+      "summary": "Chèques et lettres de change au Maroc : mentions, délais de présentation, protêt, prescription et méthode de suivi du portefeuille.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Chèques et lettres de change (LCN) : suivre son portefeuille d’effets\n\nUn effet rangé dans un tiroir n’est pas encaissé. Chaque chèque et chaque traite a une date à partir de laquelle l’inaction vous coûte des droits.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cheques-lcn-portefeuille.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/choisir-erp-pme.html",
+      "url": "https://mosaid.ma/articles/choisir-erp-pme.html",
+      "title": "Choisir un ERP pour une PME marocaine : la méthode et les questions à poser",
+      "summary": "Choisir un ERP pour une PME au Maroc : besoins, cahier des charges court, démonstration sur vos pièces, grille de notation et questions clés.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Choisir un ERP pour une PME marocaine : la méthode et les questions à poser\n\nLe bon logiciel n’est pas celui qui a la plus longue liste de fonctions. C’est celui qui traite vos opérations courantes, que votre équipe adopte et dont vous connaissez les limites avant de signer.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/choisir-erp-pme.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/cout-de-revient-atelier.html",
+      "url": "https://mosaid.ma/articles/cout-de-revient-atelier.html",
+      "title": "Calculer le coût de revient dans un atelier, avec un exemple",
+      "summary": "Coût de revient en atelier : matières, pertes, heures, machines, charges indirectes et rebuts, avec un exemple complet et le prix de vente.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Calculer le coût de revient dans un atelier, avec un exemple\n\nUn atelier peut être plein de commandes et perdre de l’argent sur la moitié d’entre elles. Le remède : compter chaque coût une fois, puis comparer le devis au réel.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cout-de-revient-atelier.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
+      "url": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
+      "title": "Délais de paiement et relance des impayés",
+      "summary": "Loi 69-21 au Maroc : délais de 60 et 120 jours, amende, déclaration trimestrielle, et méthode de relance des factures clients impayées.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Délais de paiement et relance des impayés\n\nLa loi fixe une limite, mais elle n’encaisse pas à votre place. Il faut connaître la règle et tenir un rythme de relance dès avant l’échéance.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/delais-paiement-relance-impayes.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/facturation-electronique-maroc.html",
+      "url": "https://mosaid.ma/articles/facturation-electronique-maroc.html",
+      "title": "Facturation électronique au Maroc : ce qui est officiel et comment se préparer",
+      "summary": "Facturation électronique au Maroc en 2026 : base légale, annonces officielles rapportées, décret attendu et préparation pour une PME.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Facturation électronique au Maroc : ce qui est officiel et comment se préparer\n\nBeaucoup de calendriers circulent. Cet article sépare ce que dit la loi, ce qui a été annoncé et ce qui reste inconnu à la date de rédaction, le 27 novembre 2026.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/facturation-electronique-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/ia-pme-donnees-personnelles.html",
+      "url": "https://mosaid.ma/articles/ia-pme-donnees-personnelles.html",
+      "title": "IA dans une PME : usages utiles et protection des données (loi 09-08)",
+      "summary": "IA en PME au Maroc : usages raisonnables, protection des données personnelles, formalités CNDP, transferts à l’étranger et règles internes.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "IA dans une PME : usages utiles et protection des données (loi 09-08)\n\nUn assistant en ligne fait gagner du temps sur un courrier ou un résumé. Il peut aussi emporter hors de l’entreprise des noms, des salaires ou des pièces d’identité. Les deux se gèrent ensemble.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/ia-pme-donnees-personnelles.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/inventaire-stock-minimum.html",
+      "url": "https://mosaid.ma/articles/inventaire-stock-minimum.html",
+      "title": "Inventaire, stock minimum et lots : tenir un stock juste",
+      "summary": "Tenir un stock juste : inventaire tournant et annuel, analyse des écarts, stock minimum, stock de sécurité, lots et dates de péremption.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Inventaire, stock minimum et lots : tenir un stock juste\n\nUn stock faux coûte deux fois : on rachète ce qu’on possède déjà et l’on promet ce qu’on n’a plus. Trois habitudes le redressent : enregistrer, compter, seuiller.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/inventaire-stock-minimum.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/lire-cps-reglement-consultation.html",
+      "url": "https://mosaid.ma/articles/lire-cps-reglement-consultation.html",
+      "title": "Lire un dossier d’appel d’offres : CPS et règlement de consultation",
+      "summary": "CPS et règlement de consultation d’un marché public au Maroc : contenu, ordre de lecture, points à risque, questions à poser et délais.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Lire un dossier d’appel d’offres : CPS et règlement de consultation\n\nUn dossier se lit avec un stylo et une liste de questions. Le règlement dit comment vous serez jugé ; le cahier des prescriptions spéciales dit ce à quoi vous vous engagez.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/lire-cps-reglement-consultation.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/mentions-facture-maroc.html",
+      "url": "https://mosaid.ma/articles/mentions-facture-maroc.html",
+      "title": "Les mentions d’une facture au Maroc : ICE, identifiant fiscal et le reste",
+      "summary": "Les mentions d’une facture au Maroc selon le CGI : vendeur, identifiant fiscal, ICE, TVA, paiement, registre du commerce et contrôles.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Les mentions d’une facture au Maroc : ICE, identifiant fiscal et le reste\n\nUne mention absente peut coûter cher à votre client, qui risque de perdre sa déduction, et retarder votre paiement. Voici la liste à contrôler avant chaque envoi.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/mentions-facture-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/passer-excel-erp.html",
+      "url": "https://mosaid.ma/articles/passer-excel-erp.html",
+      "title": "Passer d’Excel à un ERP : préparer ses données et éviter les pièges",
+      "summary": "Passer d’Excel à un ERP : inventaire des fichiers, nettoyage, soldes de départ, essai d’import, date de bascule et pièges à éviter.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Passer d’Excel à un ERP : préparer ses données et éviter les pièges\n\nLa réussite du changement se joue avant le premier clic dans le nouveau logiciel. Des listes propres et une date de bascule nette valent mieux qu’une reprise complète et confuse.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/passer-excel-erp.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/penalites-retard-reception-travaux.html",
+      "url": "https://mosaid.ma/articles/penalites-retard-reception-travaux.html",
+      "title": "Pénalités de retard et réception des travaux, provisoire puis définitive",
+      "summary": "Pénalités de retard d’un marché public de travaux au Maroc : calcul, plafond, réception provisoire, garantie et réception définitive.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Pénalités de retard et réception des travaux, provisoire puis définitive\n\nLa fin d’un chantier public se joue sur des dates. Comprendre comment le retard se compte et comment les réceptions se prononcent évite de découvrir les retenues sur le dernier paiement.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/penalites-retard-reception-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/pointage-ouvriers-chantier.html",
+      "url": "https://mosaid.ma/articles/pointage-ouvriers-chantier.html",
+      "title": "Le pointage des ouvriers sur chantier : la fiche, les contrôles et les erreurs courantes",
+      "summary": "Le pointage sur chantier : colonnes d’une feuille de présence, contrôles du bureau, erreurs courantes, main-d’œuvre locale et données.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Le pointage des ouvriers sur chantier : la fiche, les contrôles et les erreurs courantes\n\nLa feuille de présence nourrit le paiement des journées, le coût du chantier et la preuve en cas de désaccord. Elle doit donc se remplir sur place, le jour même.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/pointage-ouvriers-chantier.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/repondre-appel-offres-maroc.html",
+      "url": "https://mosaid.ma/articles/repondre-appel-offres-maroc.html",
+      "title": "Comment répondre à un appel d’offres au Maroc, étape par étape",
+      "summary": "Répondre à un appel d’offres de marché public au Maroc : décision, lecture du dossier, pièces, prix, caution, dépôt électronique et suites.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Comment répondre à un appel d’offres au Maroc, étape par étape\n\nUn pli écarté pour une pièce manquante coûte autant de travail qu’un pli retenu. Voici l’ordre des opérations, de la décision de soumissionner jusqu’à la notification.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/repondre-appel-offres-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/situation-travaux-suivi-chantier.html",
+      "url": "https://mosaid.ma/articles/situation-travaux-suivi-chantier.html",
+      "title": "La situation de travaux : suivre l’avancement et facturer",
+      "summary": "La situation de travaux : définition, mesure de l’avancement, exemple chiffré, validation par le client, facture et suivi de chantier.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "La situation de travaux : suivre l’avancement et facturer\n\nAttendre la fin du chantier pour facturer revient à le financer seul. La situation périodique fait avancer la trésorerie au rythme des travaux, à condition d’être mesurée et acceptée.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/situation-travaux-suivi-chantier.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/articles/tva-maroc-preparer-declaration.html",
+      "url": "https://mosaid.ma/articles/tva-maroc-preparer-declaration.html",
+      "title": "TVA au Maroc : préparer les pièces avant la déclaration",
+      "summary": "TVA au Maroc en 2026 : taux, périodicité, échéances, relevé de déductions, paiements en espèces et contrôles à faire avant la déclaration.",
+      "date_published": "2026-11-27",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "TVA au Maroc : préparer les pièces avant la déclaration\n\nLe jour de la déclaration devrait servir à vérifier, pas à chercher des factures. Voici comment organiser les ventes, les achats et les paiements au fil du mois.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/tva-maroc-preparer-declaration.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    }
+  ]
+}

@@ -784,3 +784,98 @@
     color: var(--mo-indigo-300);
   }
 }
+
+/* sign-in polish (SaaSFrame review 2026-12-06): a globe before the language name, so the switch reads without reading */
+.mo-auth--split .mo-lang__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+
+.mo-auth--split .mo-lang__globe {
+  display: block;
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--o-color-muted);
+}
+
+/* the error box opens with a warning sign; the sentence is unchanged */
+.mo-auth__error-icon {
+  display: none;
+}
+
+.mo-auth--split .mo-auth__error:not(:empty) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mo-s-3);
+}
+
+.mo-auth--split .mo-auth__error-icon {
+  display: block;
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 0.12em;
+}
+
+/* the 12-digit code: one quiet choice in the help zone; the same form opens under it */
+.mo-auth__alt {
+  display: grid;
+  justify-items: start;
+  gap: var(--mo-s-3);
+  inline-size: 100%;
+  margin-block-end: var(--mo-s-2);
+}
+
+.mo-auth__alt-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--mo-tap-min);
+  padding-block: var(--mo-s-1);
+  padding-inline: var(--mo-s-4);
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
+  font: inherit;
+  font-weight: var(--mo-weight-medium);
+  cursor: pointer;
+}
+
+.mo-auth__alt-toggle[aria-expanded="true"] {
+  border-color: transparent;
+  padding-inline: 0;
+  background: none;
+  color: var(--o-color-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mo-auth__alt-icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__alt-toggle[aria-expanded="true"] .mo-auth__alt-icon {
+  display: none;
+}
+
+.mo-auth__alt-panel {
+  display: grid;
+  gap: var(--mo-s-2);
+  inline-size: 100%;
+}
+
+.mo-auth__alt-panel[hidden] {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mo-auth__alt-toggle:hover {
+    border-color: var(--o-color-text-strong);
+  }
+}
