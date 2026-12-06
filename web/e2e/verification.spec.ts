@@ -10,6 +10,7 @@ import { failure, fixture } from '../src/api/transport';
 import { demoFixtures } from '../src/apps/fixtures';
 import { CK, FACE_FILE, VERIF_NOW, verificationServer, type VerificationOptions } from '../src/apps/verification/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
+import { expectPager } from './pager';
 
 const CHECKER = ['text.check', 'partners.view', 'sales.view', 'employees.view'];
 /** A 2 x 2 grey PNG (invented): the worker's face as the file route would send it. */
@@ -60,7 +61,7 @@ test.describe('M-CH-01 À vérifier', () => {
     const rows = page.locator('.o-verif__list tbody tr');
     await expect(rows).toHaveCount(12);
     await expect(rows.first()).toContainText('Informations légales de la société');
-    await expect(page.getByText('1-12 / 12')).toBeVisible();
+    await expectPager(page, '1-12', 12);
     await settle(page);
     await expect(page).toHaveScreenshot('verification-list.png');
     if (isMobile) await page.getByRole('button', { name: 'Filtres', exact: true }).click();
