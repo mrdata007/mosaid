@@ -238,40 +238,46 @@
     let mode = 'brut';
 
     // Exact 2026 Moroccan payroll engine (matches docs/reviews/payroll-rates-check-2026-11-30.md)
-    const computeFromBase = (salaireBase, ancPct, primesImp, indExo, dependants, cimrPct) => {
-      const primeAnc = salaireBase * ancPct;
+    // Integer centimes (BigInt), each line rounded once half up; rates in basis points (4.48 % = 448). Totals are sums of
+    // the displayed lines. Rates, brackets and rules are unchanged: only the arithmetic is exact.
+    const computeFromBase = (salaireBase, ancBp, primesImp, indExo, dependants, cimrBp) => {
+      const primeAnc = W.pctOf(salaireBase, ancBp);
       const brutGlobal = salaireBase + primeAnc + primesImp + indExo;
       const sbi = salaireBase + primeAnc + primesImp; // Salaire brut imposable
 
-      const cnssSal = Math.min(sbi, 6000) * 0.0448;
-      const amoSal = sbi * 0.0226;
-      const cimrSal = sbi * cimrPct;
+      const plafondCnss = sbi < 600000n ? sbi : 600000n;
+      const cnssSal = W.pctOf(plafondCnss, 448n);
+      const amoSal = W.pctOf(sbi, 226n);
+      const cimrSal = W.pctOf(sbi, cimrBp);
 
       // Frais professionnels 2026: 35 % si SBI annuel <= 78 000 DH (6 500 DH/mois), sinon 25 %, plafond 35 000/an (2 916.67/mois)
-      const fpRate = sbi * 12 <= 78000 ? 0.35 : 0.25;
-      const fp = Math.min(sbi * fpRate, 35000 / 12);
+      const fpRaw = W.pctOf(sbi, sbi * 12n <= 7800000n ? 3500n : 2500n);
+      const fpCap = W.divRound(3500000n, 12n);
+      const fp = fpRaw < fpCap ? fpRaw : fpCap;
 
-      const sni = Math.max(0, sbi - cnssSal - amoSal - cimrSal - fp);
-      const sniAnnuel = sni * 12;
+      const sniRaw = sbi - cnssSal - amoSal - cimrSal - fp;
+      const sni = sniRaw > 0n ? sniRaw : 0n;
+      const sniAnnuel = sni * 12n;
 
-      // Barème IR 2026 annuel
-      let irBrutAnnuel = 0;
-      if (sniAnnuel <= 40000) irBrutAnnuel = 0;
-      else if (sniAnnuel <= 60000) irBrutAnnuel = sniAnnuel * 0.1 - 4000;
-      else if (sniAnnuel <= 80000) irBrutAnnuel = sniAnnuel * 0.2 - 10000;
-      else if (sniAnnuel <= 100000) irBrutAnnuel = sniAnnuel * 0.3 - 18000;
-      else if (sniAnnuel <= 180000) irBrutAnnuel = sniAnnuel * 0.34 - 22000;
-      else irBrutAnnuel = sniAnnuel * 0.37 - 27400;
+      // Barème IR 2026 annuel (centimes)
+      let irBrutAnnuel = 0n;
+      if (sniAnnuel <= 4000000n) irBrutAnnuel = 0n;
+      else if (sniAnnuel <= 6000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 1000n) - 400000n;
+      else if (sniAnnuel <= 8000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 2000n) - 1000000n;
+      else if (sniAnnuel <= 10000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 3000n) - 1800000n;
+      else if (sniAnnuel <= 18000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 3400n) - 2200000n;
+      else irBrutAnnuel = W.pctOf(sniAnnuel, 3700n) - 2740000n;
 
-      const dedFamAnnuel = Math.min(6, Math.max(0, dependants)) * 600;
-      const irNet = Math.max(0, (irBrutAnnuel - dedFamAnnuel) / 12);
+      const dedFamAnnuel = BigInt(Math.min(6, Math.max(0, dependants))) * 60000n;
+      const irAnnuelNet = irBrutAnnuel - dedFamAnnuel;
+      const irNet = irAnnuelNet > 0n ? W.divRound(irAnnuelNet, 12n) : 0n;
       const net = brutGlobal - cnssSal - amoSal - cimrSal - irNet;
 
       // Charges patronales 2026
-      const cnssPat = Math.min(sbi, 6000) * 0.0898;
-      const afPat = sbi * 0.064;
-      const tfpPat = sbi * 0.016;
-      const amoPat = sbi * 0.0411; // 2.26 % + 1.85 % solidarité
+      const cnssPat = W.pctOf(plafondCnss, 898n);
+      const afPat = W.pctOf(sbi, 640n);
+      const tfpPat = W.pctOf(sbi, 160n);
+      const amoPat = W.pctOf(sbi, 411n); // 2.26 % + 1.85 % solidarité
       // No CIMR employer share: it depends on the scheme and the contract, so it is not guessed here.
       const totalPat = cnssPat + afPat + tfpPat + amoPat;
       const coutEmployeur = brutGlobal + totalPat;
@@ -283,34 +289,40 @@
       };
     };
 
-    const solveBaseFromNet = (targetNet, ancPct, primesImp, indExo, dependants, cimrPct) => {
-      let lo = 0;
-      let hi = Math.max(targetNet * 2.5, 50000);
-      for (let i = 0; i < 48; i++) {
-        const mid = (lo + hi) / 2;
-        const r = computeFromBase(mid, ancPct, primesImp, indExo, dependants, cimrPct);
-        if (r.net < targetNet) lo = mid;
+    // Smallest base (in centimes) whose net reaches the wanted net.
+    const solveBaseFromNet = (targetNet, ancBp, primesImp, indExo, dependants, cimrBp) => {
+      let lo = 0n;
+      let hi = targetNet * 5n / 2n > 5000000n ? targetNet * 5n / 2n : 5000000n;
+      while (lo < hi) {
+        const mid = (lo + hi) / 2n;
+        if (computeFromBase(mid, ancBp, primesImp, indExo, dependants, cimrBp).net < targetNet) lo = mid + 1n;
         else hi = mid;
       }
-      return (lo + hi) / 2;
+      return lo;
     };
 
     const run = () => {
-      const m = Math.max(0, num(montantEl));
-      const ancPct = num(ancEl) / 100;
-      const primesImp = Math.max(0, num(primesEl));
-      const indExo = Math.max(0, num(exoEl));
+      const m = cents(montantEl);
+      const ancBp = bp(ancEl);
+      const primesImp = cents(primesEl);
+      const indExo = cents(exoEl);
       const dependants = Math.min(6, Math.max(0, Math.floor(num(persEl))));
-      const cimrPct = num(cimrEl) / 100;
+      const cimrBp = bp(cimrEl);
+      const ancPct = Number(ancBp) / 10000;
+      const cimrPct = Number(cimrBp) / 10000;
 
-      const base = mode === 'brut' ? m : solveBaseFromNet(m, ancPct, primesImp, indExo, dependants, cimrPct);
-      const r = computeFromBase(base, ancPct, primesImp, indExo, dependants, cimrPct);
+      const base = mode === 'brut' ? m : solveBaseFromNet(m, ancBp, primesImp, indExo, dependants, cimrBp);
+      const raw = computeFromBase(base, ancBp, primesImp, indExo, dependants, cimrBp);
+      const r = {};
+      for (const k of Object.keys(raw)) r[k] = dh(raw[k]);
+      r.retenues = dh(raw.cnssSal + raw.amoSal + raw.cimrSal + raw.irNet);
+      r.afTfp = dh(raw.afPat + raw.tfpPat);
 
       outEl.innerHTML = `
         <div class="calc__kpis">
           <div class="calc__kpi"><span class="calc__kpi-label">Salaire brut global</span><span class="calc__kpi-val">${fmt(r.brutGlobal)}</span></div>
           <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Salaire net à payer</span><span class="calc__kpi-val">${fmt(r.net)}</span></div>
-          <div class="calc__kpi"><span class="calc__kpi-label">Retenues salariales + IR</span><span class="calc__kpi-val">${fmt(r.cnssSal + r.amoSal + r.cimrSal + r.irNet)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Retenues salariales + IR</span><span class="calc__kpi-val">${fmt(r.retenues)}</span></div>
           <div class="calc__kpi"><span class="calc__kpi-label">Coût total employeur (hors CIMR patronale)</span><span class="calc__kpi-val">${fmt(r.coutEmployeur)}</span></div>
         </div>
         <div class="calc__table-wrap">
@@ -321,7 +333,7 @@
               <tr><td>Prime d’ancienneté (${Math.round(ancPct * 100)} %)</td><td class="num">${fmt(r.primeAnc)}</td><td class="num">—</td></tr>
               <tr><td>Primes imposables / Indemnités exonérées</td><td class="num">${fmt(r.primesImp)} / ${fmt(r.indExo)}</td><td class="num">—</td></tr>
               <tr><td>CNSS plafonnée (6 000 DH — 4,48 % / 8,98 %)</td><td class="num">-${fmt(r.cnssSal)}</td><td class="num">${fmt(r.cnssPat)}</td></tr>
-              <tr><td>Allocations familiales (6,40 %) + TFP (1,60 %)</td><td class="num">—</td><td class="num">${fmt(r.afPat + r.tfpPat)}</td></tr>
+              <tr><td>Allocations familiales (6,40 %) + TFP (1,60 %)</td><td class="num">—</td><td class="num">${fmt(r.afTfp)}</td></tr>
               <tr><td>AMO (2,26 % sal. / 4,11 % pat. dont solidarité)</td><td class="num">-${fmt(r.amoSal)}</td><td class="num">${fmt(r.amoPat)}</td></tr>
               ${cimrPct > 0 ? `<tr><td>CIMR (${nf.format(cimrPct * 100)} % part salariale saisie ; part patronale non calculée)</td><td class="num">-${fmt(r.cimrSal)}</td><td class="num">—</td></tr>` : ''}
               <tr><td>Frais professionnels déduits (IR)</td><td class="num">${fmt(r.fp)}</td><td class="num">—</td></tr>
@@ -363,7 +375,7 @@
       new Intl.DateTimeFormat('fr-MA', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(d);
 
     const run = () => {
-      const ttc = Math.max(0, num(ttcEl));
+      const ttcC = cents(ttcEl);
       const delai = Math.min(120, Math.max(1, Math.floor(num(delaiEl))));
       const bam = Math.max(0, num(bamEl));
       const maj = Math.max(0, num(majEl));
@@ -391,8 +403,10 @@
 
       // Tout mois de retard entamé compte pour un mois entier
       const monthsStarted = Math.ceil(diffDays / 30);
-      const totalRatePct = bam + (monthsStarted - 1) * maj;
-      const fine = (ttc * totalRatePct) / 100;
+      // Rate in hundredths of a percent (basis points), fine rounded once to the centime, half up.
+      const totalRateBp = bp(bamEl) + BigInt(monthsStarted - 1) * bp(majEl);
+      const totalRatePct = Number(totalRateBp) / 100;
+      const fine = dh(W.pctOf(ttcC, totalRateBp));
 
       outEl.innerHTML = `
         <div class="calc__kpis">
