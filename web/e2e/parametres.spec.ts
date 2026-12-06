@@ -210,6 +210,8 @@ test.describe('Nouvelle personne', () => {
     await page.getByRole('combobox', { name: 'Rôle' }).selectOption(ROLE.chef);
     await page.getByLabel('Photo du visage').setInputFiles({ name: 'visage.svg', mimeType: 'image/png', buffer: Buffer.from(drawnAvatarSvg('Rachid Nouveau', 3)) });
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    // the next step is asked first; "Plus tard" opens the person's form
+    await page.getByRole('button', { name: 'Plus tard' }).click();
     await expect(page).toHaveURL(/\/a\/parametres\/utilisateurs\/[0-9a-f-]{36}$/);
     const create = bodies(seen, '/v1/op/people.create')[0] as { phone: string; facePhotoPath: string };
     expect(create.phone).toBe('+212612345678');

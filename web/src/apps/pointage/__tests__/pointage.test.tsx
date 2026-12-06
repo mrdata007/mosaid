@@ -4,7 +4,7 @@
 // CIN in the note, wrong type refused, shared phone refused), the office (validate, self-validation refused,
 // proposal_pending, refuse with a reason), the new workers (accept with / without wages.edit, self-decision
 // refused, ID card on demand), the month (gross only with wages.view, "Sans n° CNSS", CSV export).
-import { attendanceSheetSave, mePermissions, workersPropose, workersReject } from '@erp/contract';
+import { attendanceSheetSave, mePermissions, payrollRunsList, workersPropose, workersReject, type OpOutput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -475,6 +475,26 @@ describe('M-PT-12 État du mois', () => {
     expect(calls('attendance.export')[0]!.input).toEqual({ year: 2026, month: 11 });
     expect(await created[0]!.text()).toContain('Brut (centimes)');
     click.mockRestore();
+  });
+
+  it('Pointage -> Paie: the link to the same month shows only with payroll.view and opens the run of that month', async () => {
+    const runId = '00000000-0000-4000-8000-00000000a011';
+    const rows = [{ id: runId, year: 2026, month: 11, kind: 'principal', status: 'brouillon', computedAt: null, checkedAt: null, stale: false, people: 3, included: 2, grossCentimes: 1_001_000, netToPayCentimes: 928_430, employerTotalCentimes: 202_595 }] satisfies OpOutput<typeof payrollRunsList>;
+    const { user, router } = renderAt('/a/pointage/mois', { permissions: [...OFFICE, 'payroll.view'], first: [fixture(payrollRunsList, rows)] });
+    await screen.findByRole('table');
+    const link = await screen.findByRole('link', { name: 'Préparer la paie de ce mois' });
+    await waitFor(() => expect(link).toHaveAttribute('href', `/a/paie/mois?run=${runId}`));
+    await user.click(link);
+    expect(router.state.location.pathname).toBe('/a/paie/mois');
+  });
+
+  it('Pointage -> Paie: no link without payroll.view; the month list when that month has no run', async () => {
+    renderAt('/a/pointage/mois', { permissions: OFFICE });
+    await screen.findByRole('table');
+    expect(screen.queryByRole('link', { name: 'Préparer la paie de ce mois' })).toBeNull();
+    cleanup();
+    renderAt('/a/pointage/mois', { permissions: [...OFFICE, 'payroll.view'], first: [fixture(payrollRunsList, [])] });
+    expect(await screen.findByRole('link', { name: 'Préparer la paie de ce mois' })).toHaveAttribute('href', '/a/paie/mois');
   });
 
   it('an empty month is said plainly', async () => {

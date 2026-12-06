@@ -229,3 +229,20 @@ export function activityTypeKey(name: string, taken: readonly string[]): string 
 export function nextSort(types: readonly { sort: number }[]): number {
   return Math.min(1000, types.reduce((m, x) => Math.max(m, x.sort), 0) + 10);
 }
+
+/**
+ * People added but not signed in yet (the "pending invites"): active, not an owner, not a shop phone, and either an
+ * access sheet not used yet (even if its 7 days are over) or nothing given at all (no sheet, no password, no PIN).
+ * Only what the list already carries: never a password.
+ */
+export function pendingInvites(people: readonly Person[]): Person[] {
+  return people
+    .filter((p) => p.active && !p.isOwner && !p.isShopAccount && p.manageable && (p.invitedUntil !== null || (!p.hasPassword && !p.hasPin)))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
+
+/** The sheet of a pending person: still valid, over, or never made. */
+export function inviteState(p: Pick<Person, 'invitedUntil'>, now: Date): 'valid' | 'expired' | 'none' {
+  if (p.invitedUntil === null) return 'none';
+  return new Date(p.invitedUntil).getTime() < now.getTime() ? 'expired' : 'valid';
+}

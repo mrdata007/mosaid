@@ -319,6 +319,13 @@
       "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
       "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
+    },
+    "next": {
+      "title": "Fait. Comment donner l'accès à {{name}} ?",
+      "help": "La personne est ajoutée. Il reste à lui donner son accès : une fiche d'accès (identifiant et mot de passe provisoire) à lui remettre en main propre.",
+      "give": "Donner l'accès",
+      "later": "Plus tard",
+      "laterHelp": "Vous pourrez le faire depuis sa fiche, ou depuis la liste « Invitations en attente »."
     }
   },
   "enrol": {
@@ -723,6 +730,16 @@
     "forbidden": "Vous ne pouvez pas générer d'identifiants pour cette personne.",
     "copyByHandNote": "La copie n'a pas marché. Imprimez la fiche, ou recopiez le mot de passe à la main avant de fermer : il ne sera plus affiché.",
     "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support Mosaid peut lui donner des identifiants."
+  },
+  "pending": {
+    "title": "Invitations en attente ({{count}})",
+    "help": "Ces personnes sont ajoutées mais ne se sont pas encore connectées.",
+    "none": "Aucun accès donné pour l'instant",
+    "valid": "Fiche valable jusqu'au {{date}}",
+    "expired": "Fiche expirée le {{date}}",
+    "give": "Donner l'accès",
+    "resendSheet": "Renvoyer la fiche",
+    "resendCode": "Renvoyer le code"
   },
   "activityTypes": {
     "section": "Activités",

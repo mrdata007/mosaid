@@ -158,6 +158,10 @@ test.describe('M-CW-01 Chantiers', () => {
     await dialog.getByLabel('Nom du chantier').fill('Villa Dar Bouazza');
     await dialog.getByLabel('Ville').fill('Dar Bouazza');
     await dialog.getByRole('button', { name: 'Créer le chantier' }).click();
+    // the "Fait — et ensuite ?" panel, then the new form
+    const next = page.getByRole('dialog', { name: 'Fait — et ensuite ?' });
+    await expect(next).toBeVisible();
+    await next.getByRole('button', { name: 'Ouvrir le chantier' }).click();
     await expect(page.getByRole('heading', { name: 'Villa Dar Bouazza' })).toBeVisible();
     const sent = ops(seen, 'chantiers.create')[0]!.body as { siteMode: string; lots: string[]; clientEventId: string };
     expect(sent.siteMode).toBe('direct');

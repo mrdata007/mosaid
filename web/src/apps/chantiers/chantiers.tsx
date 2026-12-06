@@ -138,7 +138,6 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
   const granted = usePermissions();
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [projectId, setProjectId] = useState('');
   const [name, setName] = useState('');
   const [city, setCity] = useState('');
@@ -148,6 +147,8 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [missing, setMissing] = useState(false);
+  // the chantier just made: the dialog turns into the "Fait — et ensuite ?" panel
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
   const sending = useRef(false);
   const [eventKey] = useState(() => `chantier.new:${crypto.randomUUID()}`);
   const nameId = useId();
@@ -169,8 +170,7 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
       const content = createInput({ projectId, name, city, address, mode, lots });
       const { id } = await withSiteEvent(eventKey, (clientEventId) => client.callOp(chantiersCreate, { clientEventId, ...content }));
       await queryClient.invalidateQueries();
-      onClose();
-      void navigate(formPath(id));
+      setCreated({ id, name: content.name ?? projects.data?.rows.find((p) => p.id === projectId)?.name ?? '' });
     } catch (e) {
       setError(e);
     } finally {
@@ -179,6 +179,7 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
     }
   };
   const toggleLot = (lot: string) => setLots((l) => (l.includes(lot) ? l.filter((x) => x !== lot) : DEFAULT_SITE_LOTS.filter((x) => x === lot || l.includes(x))));
+  if (created) return <NextStepsDialog created={created} onClose={onClose} />;
   return (
     <Dialog
       title={label(ck('create.title'))}
@@ -252,6 +253,42 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
           ))}
         </fieldset>
         <Refusal error={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+/** After "Créer le chantier": what to do next, each step a button to the screen that does it (only the ones the person may open). */
+export function nextSteps(id: string, granted: ReadonlySet<string>): { id: 'budget' | 'team' | 'pointage'; to: string }[] {
+  const steps: { id: 'budget' | 'team' | 'pointage'; to: string }[] = [];
+  if (grants(granted, ['projects.manage'])) steps.push({ id: 'budget', to: `/a/projet/projets/${id}` });
+  if (grants(granted, ['sites.manage'])) steps.push({ id: 'team', to: formPath(id) });
+  if (grants(granted, ['attendance.draft'])) steps.push({ id: 'pointage', to: '/a/pointage/appel' });
+  return steps;
+}
+
+function NextStepsDialog({ created, onClose }: { created: { id: string; name: string }; onClose: () => void }) {
+  const label = useLabel();
+  const granted = usePermissions();
+  const navigate = useNavigate();
+  const go = (to: string) => {
+    onClose();
+    void navigate(to);
+  };
+  return (
+    <Dialog title={label(ck('next.title'))} onClose={() => go(formPath(created.id))} buttons={[{ label: label(ck('next.open')), primary: true, onClick: () => go(formPath(created.id)) }]}>
+      <div className="o-cw-next">
+        <p>{label(ck('next.intro'))}</p>
+        <ol className="o-cw-next__steps">
+          {nextSteps(created.id, granted).map((st) => (
+            <li key={st.id}>
+              <button type="button" className="o-btn o-btn--secondary" onClick={() => go(st.to)}>
+                {label(ck(`next.${st.id}`))}
+              </button>
+              <span className="o-cw-muted">{label(ck(`next.${st.id}Help`))}</span>
+            </li>
+          ))}
+        </ol>
       </div>
     </Dialog>
   );

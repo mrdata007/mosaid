@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
+import { AccessSheetDialog } from '../../auth/AccessSheetDialog';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -36,6 +37,9 @@ export function NewPersonPage() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  // a person just added: the page asks how to give the access (the sheet) or "plus tard"
+  const [added, setAdded] = useState<{ id: string; name: string } | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const company = useOp(meCompany, {});
   // 0175: no Chef de chantier to give while the construction pack is off
@@ -47,6 +51,8 @@ export function NewPersonPage() {
     role: choices.some((r) => r.id === roleId) ? null : t('newPerson.required'),
   };
   const ok = Object.values(errors).every((x) => x === null);
+
+  const openForm = (id: string) => navigate(`/a/parametres/utilisateurs/${encodeURIComponent(id)}`, { replace: true });
 
   async function save() {
     setTried(true);
@@ -61,7 +67,9 @@ export function NewPersonPage() {
         id = (await client.callOp(peopleCreate, { displayName: name.trim(), phone: e164!, roleId, facePhotoPath: face ? uploaded.current : null })).id;
       }
       await queryClient.invalidateQueries();
-      navigate(`/a/parametres/utilisateurs/${encodeURIComponent(id)}`, { replace: true });
+      // a person gets the next-step choice; a shop phone has no access sheet, its form is where a device is added
+      if (shop) openForm(id);
+      else setAdded({ id, name: name.trim() });
     } catch (e) {
       setFailure(e);
     } finally {
@@ -71,6 +79,28 @@ export function NewPersonPage() {
 
   const refusal = failure instanceof ApiFailure && (REFUSALS as readonly string[]).includes(failure.code) ? t(`newPerson.refused.${failure.code as (typeof REFUSALS)[number]}`) : failure instanceof Error && (failure.message === 'too_large' || failure.message === 'unsupported') ? t(`newPerson.${failure.message}`) : undefined;
   const show = (e: string | null) => (tried ? e : null);
+  if (added)
+    return (
+      <div className="o-form-view">
+        <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} heading={false} />} />
+        <div className="o-form-bg">
+          <div className="o-sheet mo-admin__sheet">
+            <h1 className="o-sheet__title">{t('newPerson.next.title', { name: added.name })}</h1>
+            <p className="o-settings__desc">{t('newPerson.next.help')}</p>
+            <div className="o-sheet__group">
+              <button type="button" className="o-btn o-btn--primary" onClick={() => setSheetOpen(true)}>
+                {t('newPerson.next.give')}
+              </button>
+              <button type="button" className="o-btn o-btn--secondary" onClick={() => openForm(added.id)}>
+                {t('newPerson.next.later')}
+              </button>
+              <p className="o-settings__desc">{t('newPerson.next.laterHelp')}</p>
+            </div>
+          </div>
+        </div>
+        {sheetOpen && <AccessSheetDialog rec={{ userId: added.id, displayName: added.name }} onClose={() => openForm(added.id)} />}
+      </div>
+    );
   return (
     <div className="o-form-view">
       <ControlPanel

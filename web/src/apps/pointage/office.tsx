@@ -12,11 +12,11 @@
 // The decisions carry no clientEventId: the sheet's / proposal's state is the key (one decision each), so after an
 // answer whose outcome is unknown the SAME decision goes again; invalid_transition / already_decided = it was
 // written (by this click or someone else): the list is read again.
-import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, workersAccept, workersDeleteIdNumber, workersProposals, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
+import { attendanceExport, attendanceList, attendanceMonth, attendanceSheetGet, attendanceSheetReject, attendanceSheetValidate, attendanceWithoutCnss, driveDocumentsGet, payrollRunsList, workersAccept, workersDeleteIdNumber, workersProposals, workersReject, WORKER_TRADES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
@@ -692,6 +692,12 @@ export function MonthPage() {
   const projectId = sites.some((s) => s.id === siteParam) ? siteParam : null;
   const q = useOp(attendanceMonth, { year: ym.year, month: ym.month, projectId }, { keepPrevious: true });
   const noCnss = useOp(attendanceWithoutCnss, { year: ym.year, month: ym.month });
+  // Pointage -> Paie: the payroll month of the same period (only for people who may open Paie). The run of that
+  // month when there is one, else the month list where it is opened.
+  const payroll = granted.has('payroll.view');
+  const runs = useOp(payrollRunsList, {}, { enabled: payroll });
+  const run = runs.data?.find((r) => r.year === ym.year && r.month === ym.month && r.kind === 'principal' && r.status !== 'annule');
+  const payrollTo = run ? `/a/paie/mois?run=${run.id}` : '/a/paie/mois';
   const crumbs = useCrumbs(null, []);
   const [exporting, setExporting] = useState(false);
   const [exportRefusal, setExportRefusal] = useState<Refusal | null>(null);
@@ -831,6 +837,13 @@ export function MonthPage() {
         )}
         <RefusalLine refusal={exportRefusal} />
         {body}
+        {payroll && (
+          <p className="o-pt-month__next">
+            <Link className="o-btn o-btn--secondary" to={payrollTo}>
+              {t('month.toPayroll')}
+            </Link>
+          </p>
+        )}
         <p className="o-pt-muted o-pt-month__foot">{wages ? t('month.footWages') : t('month.foot')}</p>
       </div>
     </div>
