@@ -80,7 +80,7 @@ const CHROME = {
       ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
-    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure uniquement avec votre accord.',
+    langTitle: 'Langue', liLabel: 'Mosaid sur LinkedIn', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure uniquement avec votre accord.',
   },
   ar: {
     dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
@@ -127,7 +127,7 @@ const CHROME = {
       ['الولوج', [['ar-demo.html', 'اطلب عرضاً تجريبياً'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
-    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس إلا بموافقتك.',
+    langTitle: 'اللغة', liLabel: 'Mosaid على LinkedIn', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس إلا بموافقتك.',
   },
   en: {
     dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
@@ -147,10 +147,13 @@ const CHROME = {
       ['Access', [['demo.html', 'Request a demo (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
       ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
     ],
-    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies are used only with your consent.',
+    langTitle: 'Language', liLabel: 'Mosaid on LinkedIn', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies are used only with your consent.',
   },
 };
 
+const LI_URL = 'https://www.linkedin.com/company/147073685';
+const LI_ICON = '<svg class="li-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="#0A66C2" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/></svg>';
+const liLink = (label) => `<a class="foot__li" href="${LI_URL}" target="_blank" rel="noopener" aria-label="${label}">${LI_ICON}</a>`;
 const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية'], ['en', 'erp-software-morocco.html', 'English']];
 
 const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
@@ -240,7 +243,7 @@ function footer(c, page) {
     <div class="foot__base">
       <img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
       <div class="foot__legal">
-        <nav aria-label="${esc(c.contact)}"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a> · <a href="legal.html" hreflang="fr">${esc(c.legalLink)}</a></nav>
+        <nav aria-label="${esc(c.contact)}"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a> · <a href="legal.html" hreflang="fr">${esc(c.legalLink)}</a> ${liLink(c.liLabel)}</nav>
         <span>${esc(c.legal)}</span>
       </div>
     </div>
@@ -251,7 +254,7 @@ function footer(c, page) {
 function structuredData(page, c, crumbs) {
   const url = urlOf(page.file);
   const graph = [
-    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Mosaid', url: `${SITE}/`, logo: `${SITE}/img/mosaid_horizontal_color.svg`, email: 'contact@mosaid.ma' },
+    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Mosaid', url: `${SITE}/`, logo: `${SITE}/img/mosaid_horizontal_color.svg`, email: 'contact@mosaid.ma', sameAs: [LI_URL] },
     { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Mosaid', publisher: { '@id': `${SITE}/#organization` }, inLanguage: ['fr', 'ar', 'en'] },
     {
       '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: page.lang,
