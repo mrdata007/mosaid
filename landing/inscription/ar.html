@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>أنشئ حسابك — تجربة مجانية لمدة 30 يوماً — Mosaid</title>
+<meta name="description" content="أنشئ حساب Mosaid لمقاولتك بالمغرب وابدأ تجربة مجانية لمدة 30 يوماً دون بطاقة بنكية.">
+<meta name="theme-color" content="#F1EEFF">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://mosaid.ma/inscription/ar.html">
+<link rel="alternate" hreflang="fr" href="https://mosaid.ma/inscription/">
+<link rel="alternate" hreflang="ar" href="https://mosaid.ma/inscription/ar.html">
+<link rel="alternate" hreflang="x-default" href="https://mosaid.ma/inscription/">
+<link rel="icon" href="../img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../img/favicon_180.png">
+<link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css?v=792a618d">
+<style>
+  [hidden] { display: none !important; }
+  .signup-cgu { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+  .signup-cgu input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: 0 0 auto; margin-block-start: 2px; accent-color: #3B2BF5; }
+  .signup-box { background: #fff; border: 1px solid #DADBE6; border-radius: 16px; padding: 24px; margin-block-start: 16px; }
+  .signup-box h1 { margin-block-end: 10px; }
+  .signup-box p { margin-block-end: 16px; }
+  .signup-status { padding: 14px 16px; border-radius: 12px; margin-block: 14px; font-size: 15px; line-height: 1.6; }
+  .signup-status--ok { background: #DFF3E9; color: #075E39; }
+  .signup-status--err { background: #FDE6EA; color: #9E1029; }
+</style>
+<script src="../consent.js?v=ba2198d5" defer></script>
+<script src="signup.js" defer></script>
+</head>
+<body class="u-paper">
+<a class="skip" href="#main">الانتقال إلى المحتوى</a>
+<main id="main" class="wrap u-narrow660" data-api="https://api.mosaid.ma">
+  <div class="demo-top">
+    <a href="../ar.html"><img src="../img/mosaid_horizontal_color.svg" alt="Mosaid، العودة إلى الرئيسية" width="152" height="44"></a>
+    <a class="demo-lang" href="./" lang="fr" hreflang="fr" dir="ltr">Version française</a>
+  </div>
+
+  <!-- Shown by default when SELF_SIGNUP_ENABLED=false -->
+  <section id="signup-off" class="signup-box" aria-labelledby="off-title">
+    <h1 id="off-title" class="h2 u-fs32">تجربة مجانية لمدة 30 يوماً</h1>
+    <p>التسجيل المباشر عبر الإنترنت سيتوفر قريباً. في انتظار ذلك، يفتح فريقنا حسابك التجريبي المجاني لمدة 30 يوماً دون بطاقة بنكية.</p>
+    <div class="actions actions--wrap">
+      <a class="btn btn--primary btn--lg" href="../ar-demo.html">اطلب عرضاً تجريبياً</a>
+      <a class="btn btn--ghost" href="../ar.html">العودة إلى الرئيسية</a>
+    </div>
+  </section>
+
+  <!-- Verification state (#v=token or ?statut=...) -->
+  <section id="signup-verify" class="signup-box" hidden aria-labelledby="verify-title">
+    <h1 id="verify-title" class="h2 u-fs32">تأكيد البريد الإلكتروني</h1>
+    <div id="verify-msg" class="signup-status" role="status" aria-live="polite">جارٍ التحقق…</div>
+    <div class="actions actions--wrap">
+      <a class="btn btn--primary btn--lg" href="https://app.mosaid.ma" id="verify-app-btn" hidden>فتح Mosaid</a>
+      <a class="btn btn--ghost" href="../ar-demo.html">التواصل مع الفريق</a>
+    </div>
+  </section>
+
+  <!-- Self-signup form (revealed when SELF_SIGNUP_ENABLED=true) -->
+  <form class="form demo-page" id="signup-form" action="https://api.mosaid.ma/v1/public/signup" method="post" accept-charset="utf-8" hidden novalidate>
+    <h1 id="signup-title" class="h2 u-fs32">أنشئ حسابك على Mosaid</h1>
+    <p>ابدأ تجربة كاملة ومجانية لمدة 30 يوماً دون بطاقة بنكية. سنرسل لك رابط تأكيد عبر البريد الإلكتروني.</p>
+    <div class="form__fields">
+      <label class="fld" for="s-entreprise">
+        <span class="fld__l">اسم المقاولة <span class="star" aria-hidden="true">*</span></span>
+        <input id="s-entreprise" name="entreprise" autocomplete="organization" required minlength="2" maxlength="120" placeholder="مثال: شركة الأطلس للأشغال">
+        <span class="err" id="err-entreprise"></span>
+      </label>
+
+      <div class="two">
+        <label class="fld" for="s-ice">
+          <span class="fld__l">ICE <span class="star" aria-hidden="true">*</span> <small>15 رقماً</small></span>
+          <input id="s-ice" name="ice" inputmode="numeric" autocomplete="off" required maxlength="30" dir="ltr" placeholder="000000000000000">
+          <span class="err" id="err-ice"></span>
+        </label>
+        <label class="fld" for="s-metier">
+          <span class="fld__l">النشاط الرئيسي <span class="star" aria-hidden="true">*</span></span>
+          <select id="s-metier" name="metier" required>
+            <option value="" selected disabled>اختر…</option>
+            <option value="negoce">التجارة والتوزيع</option>
+            <option value="btp">البناء والأشغال العمومية</option>
+            <option value="atelier">الورشة والتصنيع</option>
+            <option value="services">الخدمات</option>
+            <option value="autre">نشاط آخر</option>
+          </select>
+          <span class="err" id="err-metier"></span>
+        </label>
+      </div>
+
+      <div class="two">
+        <label class="fld" for="s-ville">
+          <span class="fld__l">المدينة <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-ville" name="ville" autocomplete="address-level2" required maxlength="80" placeholder="الدار البيضاء">
+          <span class="err" id="err-ville"></span>
+        </label>
+        <label class="fld" for="s-langue">
+          <span class="fld__l">لغة التطبيق <span class="star" aria-hidden="true">*</span></span>
+          <select id="s-langue" name="langue" required>
+            <option value="ar" selected>العربية</option>
+            <option value="fr">Français</option>
+          </select>
+          <span class="err" id="err-langue"></span>
+        </label>
+      </div>
+
+      <label class="fld" for="s-nom">
+        <span class="fld__l">الاسم الكامل للمسيّر <span class="star" aria-hidden="true">*</span></span>
+        <input id="s-nom" name="nom_complet" autocomplete="name" required maxlength="80" placeholder="مثال: كريم بنعلي">
+        <span class="err" id="err-nom_complet"></span>
+      </label>
+
+      <div class="two">
+        <label class="fld" for="s-email">
+          <span class="fld__l">البريد الإلكتروني المهني <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-email" name="email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="name@entreprise.ma">
+          <span class="err" id="err-email"></span>
+        </label>
+        <label class="fld" for="s-tel">
+          <span class="fld__l">رقم الهاتف (<bdi dir="ltr">+212</bdi>) <span class="star" aria-hidden="true">*</span></span>
+          <input id="s-tel" name="telephone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="40" dir="ltr" placeholder="+212 6 12 34 56 78">
+          <span class="err" id="err-telephone"></span>
+        </label>
+      </div>
+
+      <div class="fld">
+        <label class="signup-cgu" for="s-cgu">
+          <input id="s-cgu" type="checkbox" name="cgu" value="oui" required>
+          <span>أوافق على <a href="../legal.html" hreflang="fr" target="_blank" rel="noopener">شروط الاستخدام وسياسة الخصوصية</a>.</span>
+        </label>
+        <span class="err" id="err-cgu"></span>
+      </div>
+
+      <div class="hp" aria-hidden="true">
+        <label>لا تملأ هذا الحقل<input name="site_web" tabindex="-1" autocomplete="off" value=""></label>
+      </div>
+
+      <p class="form__msg" id="signup-msg" role="status" aria-live="polite"></p>
+      <div class="actions actions--wrap">
+        <button class="btn btn--primary btn--lg" type="submit" id="signup-submit">إنشاء حساب التجربة</button>
+        <a class="btn btn--ghost" href="../ar-demo.html">أو طلب عرض تجريبي</a>
+      </div>
+      <p class="note">الاسم والبريد الإلكتروني ورقم الهاتف معطيات شخصية تُعالج وفق القانون 09-08 لفتح تجربتك على Mosaid. تُحذف التسجيلات غير المؤكدة تلقائياً بعد 7 أيام. للتواصل: <bdi dir="ltr">contact@mosaid.ma</bdi>.</p>
+    </div>
+  </form>
+
+  <section class="demo-trial" aria-labelledby="trial-h">
+    <h2 id="trial-h">كيف تسير التجربة المجانية</h2>
+    <ul>
+      <li><strong>30 يوماً من الولوج الكامل</strong>، مجاناً ودون بطاقة بنكية.</li>
+      <li><strong>30 يوماً للقراءة فقط</strong> بعد ذلك إذا لم تشترك: تطلع على معطياتك دون إدخال جديد.</li>
+      <li><strong>قفل الحساب بعد ذلك</strong>: تبقى معطياتك محفوظة.</li>
+    </ul>
+    <p><a class="link-arrow" href="../ar-tarifs.html">الاطلاع على الأسعار</a> · <a class="link-arrow" href="../ar.html">العودة إلى الرئيسية</a></p>
+  </section>
+</main>
+</body>
+</html>

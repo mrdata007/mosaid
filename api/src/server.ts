@@ -57,6 +57,10 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerSelfSignupRoutes } from './public/self-signup.js';
+import { httpActivationMailer, type ActivationMailer } from './auth/activation-mail.js';
+import { kickSignupVerifySend, lifecycleConfigFromEnv, type LifecycleConfig } from './mail/lifecycle-send.js';
+import type { Fetcher } from './auth/recovery-http.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -146,6 +150,14 @@ export interface ServerDeps {
   portalMinAuthMs?: number;
   /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
   mailer?: Mailer;
+  /** 1480: activation-link mailer for verified self-signups (default: httpActivationMailer from config.recovery.email). Tests pass a fake. */
+  activationMailer?: ActivationMailer;
+  /** 1480: n8n lifecycle config for best-effort immediate 'signup_verify' kick (default: from process.env). */
+  lifecycleConfig?: LifecycleConfig | null;
+  /** 1480: HTTP fetcher override for the immediate 'signup_verify' kick (tests). */
+  lifecycleFetcher?: Fetcher;
+  /** 1480: override for immediate 'signup_verify' sender kick (tests). */
+  kickSignupVerify?: (dedupeKey: string) => Promise<boolean>;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -207,6 +219,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
           url: typeof req.url === 'string'
             ? req.url
                 .replace(/([?&]name=)[^&]*/g, '$1[masqué]')
+                .replace(/([?&]token=)[^&]*/g, '$1[masqué]')
                 .replace(/(\/v1\/public\/inbox-upload\/)[^/?#]*/g, '$1[masqué]')
             : req.url,
           hostname: req.hostname,
@@ -539,13 +552,47 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and
   // error shapes. No session, no cookie read.
+  const leadAlert = deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log);
   void app.register(async (scope) => {
     registerDemoRequestRoute(scope, {
       pool: deps.db,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
-      alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
+      alert: leadAlert,
       receivedMail: deps.demoReceivedMail ?? makeDemoReceivedSender(config.recovery?.email ? httpTemplateMailer(config.recovery.email) : null, app.log),
+    });
+  });
+
+  // 1480 Self-service sign-up (/v1/public/signup*): OFF by default (SELF_SIGNUP_ENABLED=false -> 404).
+  // Own scope for its body parser, CORS and error shapes. No session, no cookie read.
+  const signupLifecycleCfg = (() => {
+    if (deps.lifecycleConfig !== undefined) return deps.lifecycleConfig;
+    try {
+      return lifecycleConfigFromEnv(process.env);
+    } catch {
+      return null;
+    }
+  })();
+  const signupActivationMailer =
+    deps.activationMailer ??
+    httpActivationMailer(
+      config.recovery?.email
+        ? { provider: config.recovery.email, ...(config.activationSender?.replyTo ? { replyTo: config.activationSender.replyTo } : {}) }
+        : null,
+    );
+  void app.register(async (scope) => {
+    registerSelfSignupRoutes(scope, {
+      pool: deps.db,
+      enabled: config.selfSignupEnabled === true,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      appUrl: config.webOrigins[0] ?? 'https://app.mosaid.ma',
+      ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+      dailyMax: config.selfSignupDailyMax ?? 20,
+      alert: leadAlert,
+      activationMailer: signupActivationMailer,
+      kickSignupVerify:
+        deps.kickSignupVerify ??
+        ((dedupeKey) => kickSignupVerifySend(deps.db, signupLifecycleCfg, dedupeKey, deps.lifecycleFetcher, app.log)),
     });
   });
 

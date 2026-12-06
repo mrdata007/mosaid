@@ -9,9 +9,13 @@
 // in all; delivery is AT-LEAST-ONCE: if the POST succeeded but the finish call failed, the row comes back after 15 minutes and is sent again).
 // A batch is 25 rows so every claimed row is posted well inside that 15-minute window. Any other 4xx = failed at once (the payload is wrong: retrying cannot help). The summary and the errors hold counts and codes only.
 import type { Db } from '../../../db/src/db.js';
+import type { DbPool } from '../db.js';
+import { inTransaction } from '../executor.js';
 import type { Fetcher } from '../auth/recovery-http.js';
 
 export const DEMO_LEAD_EVENT = 'demo_lead';
+export const SIGNUP_VERIFY_EVENT = 'signup_verify';
+export const SELF_SIGNUP_EVENT = 'self_signup';
 
 export interface LifecycleConfig {
   /** null = the lifecycle events are off. */
@@ -57,10 +61,12 @@ export interface OutboxRow {
 }
 
 const DEMO_FIELDS = ['request_id', 'created_at', 'company', 'name', 'phone', 'email', 'city', 'trade'] as const;
+const SELF_SIGNUP_FIELDS = [...DEMO_FIELDS, 'source', 'ice', 'verified', 'company_id'] as const;
 
 /** The JSON body n8n receives for a row. Exported for the tests. */
 export function bodyFor(row: OutboxRow): Record<string, unknown> {
   if (row.event === DEMO_LEAD_EVENT) return Object.fromEntries(DEMO_FIELDS.map((k) => [k, row.params[k] ?? null]));
+  if (row.event === SELF_SIGNUP_EVENT) return Object.fromEntries(SELF_SIGNUP_FIELDS.map((k) => [k, row.params[k] ?? null]));
   return { event: row.event, email: row.recipient, name: row.recipient_name, lang: row.lang === 'ar' ? 'ar' : 'fr', params: row.params };
 }
 
@@ -68,7 +74,8 @@ export type SendResult = { ok: true } | { ok: false; retry: boolean; error: stri
 
 /** One POST. Never throws; the error is a short code (http_<n>, timeout), never an address, a body or the key. */
 export async function postRow(cfg: LifecycleConfig, row: OutboxRow, fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' })): Promise<SendResult> {
-  const url = row.event === DEMO_LEAD_EVENT ? cfg.demoUrl : cfg.url;
+  const isLead = row.event === DEMO_LEAD_EVENT || row.event === SELF_SIGNUP_EVENT;
+  const url = isLead ? cfg.demoUrl : cfg.url;
   if (url === null) return { ok: false, retry: true, error: 'off' };
   try {
     const res = await fetcher(url, {
@@ -136,8 +143,8 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
   if (live) {
     // the events whose webhook is configured
     const events = [
-      ...(config.url !== null ? ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d'] : []),
-      ...(config.demoUrl !== null ? [DEMO_LEAD_EVENT] : []),
+      ...(config.url !== null ? ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d', SIGNUP_VERIFY_EVENT] : []),
+      ...(config.demoUrl !== null ? [DEMO_LEAD_EVENT, SELF_SIGNUP_EVENT] : []),
     ];
     const rows = await call<OutboxRow>(db, 'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM app.lifecycle_claim($1::int, $2::text[])', [deps.limit ?? 25, events]);
     s.claimed = rows.length;
@@ -154,4 +161,42 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
     s.due += Number(c.due);
   }
   return s;
+}
+
+/**
+ * 1480: Best-effort immediate send for ONE freshly queued 'signup_verify' outbox row, run from the API
+ * as app_auth (auth.signup_verify_claim / auth.signup_verify_finish). Never throws and never blocks the
+ * HTTP answer; if config is absent or n8n is unreachable, the 5-minute app_mailer timer is the fallback.
+ */
+export async function kickSignupVerifySend(
+  pool: DbPool,
+  config: LifecycleConfig | null,
+  dedupeKey: string,
+  fetcher?: Fetcher,
+  log?: { warn: (o: object, msg: string) => void },
+): Promise<boolean> {
+  if (!config || config.url === null) return false;
+  try {
+    const rows = await inTransaction(pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      return conn.query<OutboxRow>(
+        'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM auth.signup_verify_claim($1)',
+        [dedupeKey],
+      );
+    });
+    const row = rows[0];
+    if (!row) return false;
+    const r = await postRow(config, row, fetcher);
+    await inTransaction(pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      await conn.query(
+        'SELECT auth.signup_verify_finish($1::uuid, $2::boolean, $3, $4::boolean)',
+        [row.id, r.ok, r.ok ? null : r.error, r.ok ? true : r.retry],
+      );
+    });
+    return r.ok;
+  } catch (err) {
+    log?.warn({ errCode: typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : 'unknown' }, 'signup_verify_kick_failed');
+    return false;
+  }
 }
