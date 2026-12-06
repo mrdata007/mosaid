@@ -5,11 +5,11 @@
 //                                      payroll.check, never the preparer unless owner) with the run's blocking points
 //                                      and what changed since last month
 //   &p=<employeeId>                    one person's card (person.tsx)
-// "Annuler ce brouillon" = run_cancel. Posting (PIN) and the ledger entry are C6: a checked run shows a disabled
-// "Valider la paie" that says so. C7: a posted run lists its payslips, each with "Bulletin de paie (PDF)"
+// "Annuler ce brouillon" = run_cancel. A checked run shows "Valider la paie" to payroll.post holders (payroll.run_post,
+// PIN asked by the API client). C7: a posted run lists its payslips, each with "Bulletin de paie (PDF)"
 // (payslip.tsx). Every figure is the database's; pay data never goes to the assistant (assistant/page-context.ts
 // drops /a/paie/*).
-import { payrollRunCancel, payrollRunCheck, payrollRunCompute, payrollRunGet, payrollRunOpen, payrollRunsList } from '@erp/contract';
+import { payrollRunCancel, payrollRunCheck, payrollRunCompute, payrollRunGet, payrollRunOpen, payrollRunPost, payrollRunsList } from '@erp/contract';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -462,7 +462,38 @@ function ChangesCard({ changes, hasPrev, prevName, personTo, run }: { changes: C
   );
 }
 
-function ControleStep({ run, changes, hasPrev, prevName, personTo, personToId }: { run: Run; changes: Change[]; hasPrev: boolean; prevName: string; personTo: (p: Person) => string; personToId: (id: string) => string }) {
+/** "Valider la paie": the month, the head count and the net as the database sums them (never added up here). The PIN is
+ * asked by the API client (pin_required, one PIN per 60 minutes); the same event id is sent again on a retry or a double tap. */
+function PostDialog({ run, row, onClose }: { run: Run; row: RunRow; onClose: () => void }) {
+  const { t } = useTranslation('paie');
+  const client = useApiClient();
+  const eventFor = useEventFor();
+  const write = useWrite();
+  const monthName = useMonthName();
+  function submit() {
+    const body = { runId: run.id };
+    void write.run(() => client.callOp(payrollRunPost, { ...body, clientEventId: eventFor(body) }), t('controle.postDone'), onClose);
+  }
+  return (
+    <Dialog
+      title={t('post.title', { month: monthName(run.year, run.month) })}
+      onClose={onClose}
+      buttons={[
+        { label: t('post.confirm'), primary: true, disabled: write.busy, onClick: submit },
+        { label: t('post.cancel'), disabled: write.busy, onClick: onClose },
+      ]}
+    >
+      <div className="o-pa-form">
+        <p>{t('post.text', { count: row.included })}</p>
+        <BigMoney centimes={row.netToPayCentimes} label={t('totals.net_to_pay')} />
+        <p className="o-pa-help">{t('post.pin')}</p>
+        <RefusalLine code={write.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
+function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personToId }: { run: Run; row: RunRow | null; changes: Change[]; hasPrev: boolean; prevName: string; personTo: (p: Person) => string; personToId: (id: string) => string }) {
   const { t } = useTranslation('paie');
   const granted = usePermissions();
   const client = useApiClient();
@@ -471,6 +502,8 @@ function ControleStep({ run, changes, hasPrev, prevName, personTo, personToId }:
   const when = useWhen();
   const blocked = runBlocked(run);
   const canCheck = granted.has('payroll.check');
+  const canPost = granted.has('payroll.post');
+  const [posting, setPosting] = useState(false);
   const unverified = run.warnings.find((w) => w.code === 'rate_unverified');
   const peopleBlocked = run.people.filter((p) => p.excludedReason === null && blockingOf(p.warnings).length > 0);
   function check() {
@@ -535,17 +568,25 @@ function ControleStep({ run, changes, hasPrev, prevName, personTo, personToId }:
             <p className="o-pa-note" data-tone="success" role="status">
               {run.checkedAt ? t(run.selfChecked ? 'controle.checkedSelf' : 'controle.checkedOn', { when: when(run.checkedAt) }) : t('controle.checked')}
             </p>
-            <button type="button" className="o-btn o-btn--primary o-pa-big-btn" disabled aria-describedby="pa-post-next">
-              {t('controle.post')}
-            </button>
-            <p id="pa-post-next" className="o-pa-help">
-              {t('controle.postNext')}
-            </p>
+            {canPost ? (
+              <>
+                <button type="button" className="o-btn o-btn--primary o-pa-big-btn" disabled={!row} aria-describedby="pa-post-next" onClick={() => setPosting(true)}>
+                  {t('controle.post')}
+                </button>
+                <p id="pa-post-next" className="o-pa-help">
+                  {t('controle.postHelp')}
+                </p>
+              </>
+            ) : (
+              <p className="o-pa-help">{t('controle.postNoRight')}</p>
+            )}
+            {posting && row && <PostDialog run={run} row={row} onClose={() => setPosting(false)} />}
           </>
         )}
         {run.status === 'valide' && (
           <>
-            <p className="o-pa-note" data-tone="success">{t('controle.posted')}</p>
+            <p className="o-pa-note" data-tone="success" role="status">{t('controle.posted')}</p>
+            <p className="o-pa-help">{t('controle.postedNext')}</p>
             <PostedRunSettlements run={run} />
           </>
         )}
@@ -644,7 +685,7 @@ function RunPage({ runId }: { runId: string }) {
             <Steps step={step} onStep={setStep} />
             {step === 'saisie' && <SaisieStep run={r} editable={editable} personTo={personTo} onFill={setFilling} onAck={setAcking} />}
             {step === 'calcul' && <CalculStep run={r} row={row} editable={editable} personTo={personTo} />}
-            {step === 'controle' && <ControleStep run={r} changes={changes} hasPrev={prevRow !== null} prevName={prevName} personTo={personTo} personToId={personToId} />}
+            {step === 'controle' && <ControleStep run={r} row={row} changes={changes} hasPrev={prevRow !== null} prevName={prevName} personTo={personTo} personToId={personToId} />}
           </>
         )}
       </div>

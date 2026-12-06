@@ -250,9 +250,12 @@
     "checkedOn": "Vérifiée le {{when}}.",
     "checkedSelf": "Vérifiée le {{when}} par le gérant, qui l'a aussi préparée.",
     "post": "Valider la paie",
-    "postNext": "Bientôt : la validation (avec PIN), les bulletins PDF et l'écriture comptable arrivent avec la prochaine étape de la paie.",
     "posted": "Paie validée.",
-    "cancelled": "Cette paie a été annulée."
+    "cancelled": "Cette paie a été annulée.",
+    "postHelp": "Valider enregistre les bulletins et l'écriture comptable. Le code PIN est demandé.",
+    "postNoRight": "La validation est faite par une personne qui a le droit « Valider la paie » (le gérant en général).",
+    "postDone": "Paie validée. Les bulletins de paie sont prêts.",
+    "postedNext": "Étape suivante : payez les salaires : « Fichier de virement » ou « Enregistrer le paiement », juste en dessous."
   },
   "changes": {
     "title": "Changements depuis le mois dernier",
@@ -403,7 +406,9 @@
     "period_locked": "Ce mois comptable est verrouillé.",
     "year_closed": "Cet exercice comptable est clôturé.",
     "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise des cumuls ne peut plus changer.",
-    "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable."
+    "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
+    "invalid_transition": "Cette paie n'est pas vérifiée : faites-la vérifier avant de la valider.",
+    "rule_missing": "Un compte comptable de la paie manque. Voyez avec le comptable (Comptabilité, règles)."
   },
   "reglages": {
     "intro": "Le contrat CIMR de l'entreprise et les rubriques de paie.",
@@ -1041,5 +1046,13 @@
     "noneAllHelp": "Mosaid fait toute la paie de l'année (personne n'a été payé ailleurs avant) ? Une seule action pour tous ceux qui restent à saisir.",
     "noneAllConfirm": "Je confirme : ces {{n}} personne(s) n'ont reçu aucune paie cette année avant Mosaid.",
     "noneAllSaved": "Noté pour {{n}} personne(s) : aucune paie avant Mosaid."
+  },
+  "post": {
+    "title": "Valider la paie de {{month}} ?",
+    "text_one": "{{count}} personne sera payée. Net total à payer :",
+    "text_other": "{{count}} personnes seront payées. Net total à payer :",
+    "pin": "Les bulletins et l'écriture comptable sont créés. Après validation, la paie ne se modifie plus (seul le propriétaire peut l'annuler, avec son PIN).",
+    "confirm": "Valider la paie",
+    "cancel": "Pas maintenant"
   }
 }
