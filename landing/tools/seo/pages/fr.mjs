@@ -2,16 +2,10 @@
 // (docs/seo/README.md, "What the pages may claim"). After a change: node landing/tools/seo/build.mjs
 const updated = '2026-12-02';
 
-const shot = {
-  home: { src: 'img/shots/hero-fr.webp', width: 1600, height: 1000, alt: 'Écran d’accueil de Mosaid : sommes dues, trésorerie, ventes HT sur douze mois et prochaines dates des marchés publics (données fictives)' },
-  tender: { src: 'img/shots/feat-marches-fr.webp', width: 720, height: 540, alt: 'Avis de marché public dans Mosaid avec son estimation, sa caution et le nombre de jours restants (données fictives)' },
-  invoice: { src: 'img/shots/feat-tva-fr.webp', width: 720, height: 540, alt: 'Facture client numérotée dans Mosaid, avec le client et les lignes de facture (données fictives)' },
-  stock: { src: 'img/shots/feat-stock-fr.webp', width: 720, height: 540, alt: 'Liste des articles en stock dans Mosaid : carreaux, ciment, robinetterie et plinthes (données fictives)' },
-  site: { src: 'img/shots/feat-pointage-fr.webp', width: 585, height: 438, alt: 'Pointage de chantier sur téléphone : chaque ouvrier est marqué présent, en demi-journée ou absent (données fictives)' },
-};
-const fig = (name, caption) => ({ ...shot[name], caption });
+import { fig } from './shots.mjs';
+import { enrichMoney } from './fr-money.mjs';
 
-export default [
+export default enrichMoney([
   {
     file: 'logiciel-erp-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'ERP pour PME',
     alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
@@ -176,7 +170,7 @@ export default [
       {
         id: 'factures', h2: 'Devis et facture au Maroc : le même fil', toc: 'Devis et factures',
         body: `<p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF prêt à envoyer.</p>
-<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal (IF), le registre du commerce (RC) et la patente que vous renseignez sont imprimés automatiquement sur chaque facture marocaine. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité et votre régime fiscal.</p>
+<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal (IF), le registre du commerce (RC) et la patente que vous renseignez sont imprimés automatiquement sur chaque facture marocaine. Les mentions habituelles d’une facture au Maroc sont à confirmer avec votre comptable, selon votre activité et votre régime fiscal.</p>
 <p>Cette application de facturation au Maroc s’utilise directement dans le navigateur de votre ordinateur ou de votre téléphone, pour une facturation en ligne au Maroc sans installation lourde ni sauvegarde manuelle.</p>`,
         image: fig('invoice', 'Une facture client numérotée (Données fictives).'),
       },
@@ -203,7 +197,7 @@ export default [
       {
         id: 'ressources', h2: 'Guides pratiques sur la facturation au Maroc', toc: 'Guides pratiques',
         body: `<p>Pour approfondir vos obligations et structurer votre cycle de vente, consultez nos dossiers dédiés :</p>
-<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions obligatoires d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
+<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions habituelles d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
       },
     ],
     faq: [
@@ -545,4 +539,4 @@ export default [
       ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (499 DH HT/mois) et Marchés (899 DH HT/mois).'],
     ],
   },
-];
+]);
