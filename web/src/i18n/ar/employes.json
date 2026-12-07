@@ -58,7 +58,7 @@
     "photo": "الصورة"
   },
   "filters": {
-    "noCnss": "بدون رقم التسجيل في CNSS",
+    "noCnss": "بدون رقم CNSS",
     "archived": "مؤرشف",
     "photoMissing": "صورة ناقصة"
   },
