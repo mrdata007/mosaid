@@ -34,7 +34,9 @@ const staticSrv = http.createServer((req, res) => {
   const filePath = join(landingDir, rel);
   try {
     const buf = readFileSync(filePath);
-    res.writeHead(200, { 'content-type': MIME[extname(filePath)] || 'application/octet-stream' });
+    // Same rule as production (deploy/caddy/Caddyfile): no inline style, so a page-level <style> would be blocked (#472).
+    const csp = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src *; form-action *";
+    res.writeHead(200, { 'content-type': MIME[extname(filePath)] || 'application/octet-stream', 'content-security-policy': csp });
     res.end(buf);
   } catch {
     res.writeHead(404);
@@ -71,10 +73,16 @@ try {
       clientWidth: document.documentElement.clientWidth,
       offVisible: !document.getElementById('signup-off').hidden,
       formHidden: document.getElementById('signup-form').hidden,
+      formDisplay: getComputedStyle(document.getElementById('signup-form')).display,
+      formOffsetParent: document.getElementById('signup-form').offsetParent,
+      formRectH: document.getElementById('signup-form').getBoundingClientRect().height,
+      demoVisible: document.getElementById('signup-off').offsetParent !== null,
       text: document.body.innerText,
     }));
     check(`${label} OFF: dir=${dir}`, offCheck.dir === dir, offCheck.dir);
     check(`${label} OFF: shows demo fallback & hides form`, offCheck.offVisible && offCheck.formHidden);
+    check(`${label} OFF: form really not rendered (display none, no box, no offsetParent)`, offCheck.formDisplay === 'none' && offCheck.formOffsetParent === null && offCheck.formRectH === 0, offCheck.formDisplay);
+    check(`${label} OFF: demo-request block is visible`, offCheck.demoVisible);
     check(`${label} OFF: 360px no horizontal scroll`, offCheck.scrollWidth <= 360, `scrollWidth=${offCheck.scrollWidth}`);
     await ctxOff.close();
 
@@ -89,12 +97,16 @@ try {
       clientWidth: document.documentElement.clientWidth,
       offHidden: document.getElementById('signup-off').hidden,
       formVisible: !document.getElementById('signup-form').hidden,
+      formDisplay: getComputedStyle(document.getElementById('signup-form')).display,
+      formOffsetParent: document.getElementById('signup-form').offsetParent !== null,
+      offDisplay: getComputedStyle(document.getElementById('signup-off')).display,
       text: document.body.innerText,
       hasArabicIndicDigits: /[٠-٩۰-۹]/.test(document.body.innerText),
       hasForbiddenWords: /\b(cndp|certifi[ée]|certif|homologu)\b/i.test(document.body.innerText),
       fieldsCount: document.querySelectorAll('#signup-form input, #signup-form select').length,
     }));
     check(`${label} ON: shows signup form & hides fallback`, onCheck.formVisible && onCheck.offHidden, `fields=${onCheck.fieldsCount}`);
+    check(`${label} ON: form rendered (display not none, offsetParent set), demo block display none`, onCheck.formDisplay !== 'none' && onCheck.formOffsetParent && onCheck.offDisplay === 'none', onCheck.formDisplay);
     check(`${label} ON: 360px no horizontal scroll`, onCheck.scrollWidth <= 360, `scrollWidth=${onCheck.scrollWidth}`);
     check(`${label} ON: Western digits only`, !onCheck.hasArabicIndicDigits);
     check(`${label} ON: no CNDP / certification words`, !onCheck.hasForbiddenWords);

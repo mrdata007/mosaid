@@ -177,7 +177,7 @@
 <script src="../consent.js?v=ba2198d5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
 <script src="../words.js?v=d69d498d" defer></script>
-<script src="../outils.js?v=c38abba5" defer></script>
+<script src="../outils.js?v=637d5e18" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -278,7 +278,7 @@
   <div class="calc__grid">
     <div class="calc__field">
       <label id="sal-montant-lbl" for="sal-montant">Salaire de base brut mensuel (DH)</label>
-      <input id="sal-montant" type="number" min="0" step="100" value="8000">
+      <input id="sal-montant" type="text" inputmode="decimal" autocomplete="off" value="8000">
     </div>
     <div class="calc__field">
       <label for="sal-anc">Prime d’ancienneté</label>
@@ -293,15 +293,15 @@
     </div>
     <div class="calc__field">
       <label for="sal-primes">Primes imposables (DH)</label>
-      <input id="sal-primes" type="number" min="0" step="100" value="0">
+      <input id="sal-primes" type="text" inputmode="decimal" autocomplete="off" value="0">
     </div>
     <div class="calc__field">
       <label for="sal-exo">Indemnités exonérées (transport, panier — DH)</label>
-      <input id="sal-exo" type="number" min="0" step="50" value="500">
+      <input id="sal-exo" type="text" inputmode="decimal" autocomplete="off" value="500">
     </div>
     <div class="calc__field">
       <label for="sal-pers">Personnes à charge (0 à 6)</label>
-      <input id="sal-pers" type="number" min="0" max="6" step="1" value="0">
+      <input id="sal-pers" type="text" inputmode="decimal" autocomplete="off" value="0">
       <span class="calc__hint">50 DH/mois par personne (600 DH/an, plafond 3 600 DH/an en 2026).</span>
     </div>
     <div class="calc__field">

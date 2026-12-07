@@ -177,7 +177,7 @@
 <script src="../consent.js?v=ba2198d5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
 <script src="../words.js?v=d69d498d" defer></script>
-<script src="../outils.js?v=c38abba5" defer></script>
+<script src="../outils.js?v=637d5e18" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -274,7 +274,7 @@
   <div class="calc__grid">
     <div class="calc__field">
       <label for="l69-ttc">Montant de la facture (DH TTC)</label>
-      <input id="l69-ttc" type="number" min="0" step="100" value="100000">
+      <input id="l69-ttc" type="text" inputmode="decimal" autocomplete="off" value="100000">
     </div>
     <div class="calc__field">
       <label for="l69-emit">Date d’émission de la facture</label>
@@ -294,12 +294,12 @@
     </div>
     <div class="calc__field">
       <label for="l69-bam">Taux directeur Bank Al-Maghrib (%) : hypothèse modifiable</label>
-      <input id="l69-bam" type="number" min="0" max="15" step="0.05" value="2.25">
+      <input id="l69-bam" type="text" inputmode="decimal" autocomplete="off" value="2.25">
       <span class="calc__hint">Hypothèse de départ appliquée au 1er mois de retard : saisissez le taux en vigueur (bkam.ma). Vérifiez le texte en vigueur.</span>
     </div>
     <div class="calc__field">
       <label for="l69-maj">Majoration par mois de retard supplémentaire (%) : hypothèse modifiable</label>
-      <input id="l69-maj" type="number" min="0" max="15" step="0.05" value="0.85">
+      <input id="l69-maj" type="text" inputmode="decimal" autocomplete="off" value="0.85">
       <span class="calc__hint">Hypothèse de départ, à vérifier dans la loi 69-21 en vigueur.</span>
     </div>
   </div>

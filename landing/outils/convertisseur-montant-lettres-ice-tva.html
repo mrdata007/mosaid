@@ -177,7 +177,7 @@
 <script src="../consent.js?v=ba2198d5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
 <script src="../words.js?v=d69d498d" defer></script>
-<script src="../outils.js?v=c38abba5" defer></script>
+<script src="../outils.js?v=637d5e18" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -274,7 +274,7 @@
   <div class="calc__grid">
     <div class="calc__field calc__field--full">
       <label for="kit-amt">Montant en dirhams (DH)</label>
-      <input id="kit-amt" type="number" min="0" max="999999999999" step="0.01" value="12450.75">
+      <input id="kit-amt" type="text" inputmode="decimal" autocomplete="off" value="12450.75">
     </div>
   </div>
   <div class="calc__box">
@@ -308,7 +308,7 @@
     </div>
     <div class="calc__field">
       <label for="kit-tva-amt">Montant (DH)</label>
-      <input id="kit-tva-amt" type="number" min="0" step="10" value="10000">
+      <input id="kit-tva-amt" type="text" inputmode="decimal" autocomplete="off" value="10000">
     </div>
     <div class="calc__field">
       <label for="kit-tva-rate">Taux de TVA</label>

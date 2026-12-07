@@ -13,16 +13,18 @@ const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 const hash = (f) => createHash('sha256').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'));
+const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'), folder('inscription'));
 let stale = 0;
 for (const page of pages) {
   const path = join(root, page);
   const prefix = page.includes('/') ? '../' : '';
   const html = readFileSync(path, 'utf8');
   const out = html.replace(/(href|src)="((?:\.\.\/)?)([a-z-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"/g, (m, attr, up, file) => {
-    if (up !== prefix) return m;
+    // A file next to the page (inscription/signup.css, signup.js) is stamped from its own folder.
+    const local = up === '' && page.startsWith('inscription/');
+    if (up !== prefix && !local) return m;
     let v;
-    try { v = hash(file); } catch { return m; }
+    try { v = hash(local ? `${page.split('/')[0]}/${file}` : file); } catch { return m; }
     return `${attr}="${up}${file}?v=${v}"`;
   });
   if (out !== html) {

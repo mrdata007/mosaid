@@ -37,11 +37,11 @@ const TOOLS = [
     </div>
     <div class="calc__field">
       <label for="pr-est">Estimation du maître d’ouvrage (DH TTC)</label>
-      <input id="pr-est" type="number" min="0" step="1000" value="1200000">
+      <input id="pr-est" type="text" inputmode="decimal" autocomplete="off" value="1200000">
     </div>
     <div class="calc__field">
       <label for="pr-mine">Votre offre envisagée (DH TTC, optionnel)</label>
-      <input id="pr-mine" type="number" min="0" step="1000" value="1120000">
+      <input id="pr-mine" type="text" inputmode="decimal" autocomplete="off" value="1120000">
     </div>
     <div class="calc__field calc__field--full">
       <label for="pr-bids">Offres estimées des concurrents (une par ligne ou séparées par des virgules, en DH TTC)</label>
@@ -97,16 +97,16 @@ const TOOLS = [
   <div class="calc__grid">
     <div class="calc__field">
       <label for="rg-marche">Montant total du marché (DH TTC)</label>
-      <input id="rg-marche" type="number" min="0" step="1000" value="1500000">
+      <input id="rg-marche" type="text" inputmode="decimal" autocomplete="off" value="1500000">
     </div>
     <div class="calc__field">
       <label for="rg-taux">Taux prélevé par décompte (%)</label>
-      <input id="rg-taux" type="number" min="0" max="20" step="0.5" value="10">
+      <input id="rg-taux" type="text" inputmode="decimal" autocomplete="off" value="10">
       <span class="calc__hint">10 % par défaut (article 64 du CCAG-T).</span>
     </div>
     <div class="calc__field">
       <label for="rg-plafond">Plafond global (% du marché)</label>
-      <input id="rg-plafond" type="number" min="0" max="20" step="0.5" value="7">
+      <input id="rg-plafond" type="text" inputmode="decimal" autocomplete="off" value="7">
       <span class="calc__hint">7 % du montant initial du marché (CCAG-T).</span>
     </div>
     <div class="calc__field">
@@ -122,9 +122,9 @@ const TOOLS = [
     <div class="calc__field calc__field--full">
       <label>Montants HT des décomptes provisoires successifs (DH)</label>
       <div class="calc__grid" id="rg-rows">
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-1">Décompte 1 HT</label><input id="rg-r-1" type="number" min="0" step="1000" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-2">Décompte 2 HT</label><input id="rg-r-2" type="number" min="0" step="1000" data-rg-row value="400000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-3">Décompte 3 HT</label><input id="rg-r-3" type="number" min="0" step="1000" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-1">Décompte 1 HT</label><input id="rg-r-1" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-2">Décompte 2 HT</label><input id="rg-r-2" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="400000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-3">Décompte 3 HT</label><input id="rg-r-3" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
       </div>
       <div class="calc__actions"><button type="button" class="calc__btn" id="rg-add">+ Ajouter un décompte</button></div>
     </div>
@@ -176,7 +176,7 @@ const TOOLS = [
   <div class="calc__grid">
     <div class="calc__field">
       <label id="sal-montant-lbl" for="sal-montant">Salaire de base brut mensuel (DH)</label>
-      <input id="sal-montant" type="number" min="0" step="100" value="8000">
+      <input id="sal-montant" type="text" inputmode="decimal" autocomplete="off" value="8000">
     </div>
     <div class="calc__field">
       <label for="sal-anc">Prime d’ancienneté</label>
@@ -191,15 +191,15 @@ const TOOLS = [
     </div>
     <div class="calc__field">
       <label for="sal-primes">Primes imposables (DH)</label>
-      <input id="sal-primes" type="number" min="0" step="100" value="0">
+      <input id="sal-primes" type="text" inputmode="decimal" autocomplete="off" value="0">
     </div>
     <div class="calc__field">
       <label for="sal-exo">Indemnités exonérées (transport, panier — DH)</label>
-      <input id="sal-exo" type="number" min="0" step="50" value="500">
+      <input id="sal-exo" type="text" inputmode="decimal" autocomplete="off" value="500">
     </div>
     <div class="calc__field">
       <label for="sal-pers">Personnes à charge (0 à 6)</label>
-      <input id="sal-pers" type="number" min="0" max="6" step="1" value="0">
+      <input id="sal-pers" type="text" inputmode="decimal" autocomplete="off" value="0">
       <span class="calc__hint">50 DH/mois par personne (600 DH/an, plafond 3 600 DH/an en 2026).</span>
     </div>
     <div class="calc__field">
@@ -256,7 +256,7 @@ const TOOLS = [
   <div class="calc__grid">
     <div class="calc__field">
       <label for="l69-ttc">Montant de la facture (DH TTC)</label>
-      <input id="l69-ttc" type="number" min="0" step="100" value="100000">
+      <input id="l69-ttc" type="text" inputmode="decimal" autocomplete="off" value="100000">
     </div>
     <div class="calc__field">
       <label for="l69-emit">Date d’émission de la facture</label>
@@ -276,12 +276,12 @@ const TOOLS = [
     </div>
     <div class="calc__field">
       <label for="l69-bam">Taux directeur Bank Al-Maghrib (%) : hypothèse modifiable</label>
-      <input id="l69-bam" type="number" min="0" max="15" step="0.05" value="2.25">
+      <input id="l69-bam" type="text" inputmode="decimal" autocomplete="off" value="2.25">
       <span class="calc__hint">Hypothèse de départ appliquée au 1er mois de retard : saisissez le taux en vigueur (bkam.ma). Vérifiez le texte en vigueur.</span>
     </div>
     <div class="calc__field">
       <label for="l69-maj">Majoration par mois de retard supplémentaire (%) : hypothèse modifiable</label>
-      <input id="l69-maj" type="number" min="0" max="15" step="0.05" value="0.85">
+      <input id="l69-maj" type="text" inputmode="decimal" autocomplete="off" value="0.85">
       <span class="calc__hint">Hypothèse de départ, à vérifier dans la loi 69-21 en vigueur.</span>
     </div>
   </div>
@@ -329,31 +329,31 @@ const TOOLS = [
   <div class="calc__grid">
     <div class="calc__field">
       <label for="dv-mat">Matières premières / fournitures (DH HT)</label>
-      <input id="dv-mat" type="number" min="0" step="100" value="45000">
+      <input id="dv-mat" type="text" inputmode="decimal" autocomplete="off" value="45000">
     </div>
     <div class="calc__field">
       <label for="dv-chutes">Taux de chutes / pertes matière (%)</label>
-      <input id="dv-chutes" type="number" min="0" max="50" step="1" value="8">
+      <input id="dv-chutes" type="text" inputmode="decimal" autocomplete="off" value="8">
     </div>
     <div class="calc__field">
       <label for="dv-heures">Main-d’œuvre (heures estimées)</label>
-      <input id="dv-heures" type="number" min="0" step="1" value="120">
+      <input id="dv-heures" type="text" inputmode="decimal" autocomplete="off" value="120">
     </div>
     <div class="calc__field">
       <label for="dv-tauxh">Coût horaire chargé (DH / heure)</label>
-      <input id="dv-tauxh" type="number" min="0" step="5" value="65">
+      <input id="dv-tauxh" type="text" inputmode="decimal" autocomplete="off" value="65">
     </div>
     <div class="calc__field">
       <label for="dv-fraisch">Frais de chantier / sous-traitance (DH HT)</label>
-      <input id="dv-fraisch" type="number" min="0" step="100" value="5000">
+      <input id="dv-fraisch" type="text" inputmode="decimal" autocomplete="off" value="5000">
     </div>
     <div class="calc__field">
       <label for="dv-fg">Frais généraux (% du déboursé sec)</label>
-      <input id="dv-fg" type="number" min="0" max="60" step="1" value="12">
+      <input id="dv-fg" type="text" inputmode="decimal" autocomplete="off" value="12">
     </div>
     <div class="calc__field">
       <label for="dv-marge">Marge nette visée (% sur prix de revient)</label>
-      <input id="dv-marge" type="number" min="0" max="200" step="1" value="20">
+      <input id="dv-marge" type="text" inputmode="decimal" autocomplete="off" value="20">
     </div>
     <div class="calc__field">
       <label for="dv-tva">Taux de TVA Maroc</label>
@@ -409,7 +409,7 @@ const TOOLS = [
   <div class="calc__grid">
     <div class="calc__field calc__field--full">
       <label for="kit-amt">Montant en dirhams (DH)</label>
-      <input id="kit-amt" type="number" min="0" max="999999999999" step="0.01" value="12450.75">
+      <input id="kit-amt" type="text" inputmode="decimal" autocomplete="off" value="12450.75">
     </div>
   </div>
   <div class="calc__box">
@@ -443,7 +443,7 @@ const TOOLS = [
     </div>
     <div class="calc__field">
       <label for="kit-tva-amt">Montant (DH)</label>
-      <input id="kit-tva-amt" type="number" min="0" step="10" value="10000">
+      <input id="kit-tva-amt" type="text" inputmode="decimal" autocomplete="off" value="10000">
     </div>
     <div class="calc__field">
       <label for="kit-tva-rate">Taux de TVA</label>
