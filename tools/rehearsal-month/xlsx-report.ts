@@ -4,10 +4,11 @@
 // and an Ali / accountant sign-off block.
 
 import { zip } from '../../api/src/export/zip.js';
-import type {
-  MosaidVatActuals,
-  RehearsalRecount,
-  VatComparisonResult,
+import {
+  roundHalfAwayFromZero,
+  type MosaidVatActuals,
+  type RehearsalRecount,
+  type VatComparisonResult,
 } from './recount.js';
 import type { RehearsalScenario } from './scenario.js';
 
@@ -448,10 +449,10 @@ export async function buildRehearsalXlsx(input: RehearsalXlsxInput): Promise<Buf
           const rateTtcShare = bucket.baseHtCentimes + bucket.vatCentimes;
           const rowPayAmt = isFull
             ? rateTtcShare
-            : Math.round((ev.amountCentimes * rateTtcShare) / inv.ttcCentimes);
+            : roundHalfAwayFromZero(BigInt(ev.amountCentimes) * BigInt(rateTtcShare), BigInt(inv.ttcCentimes));
           const rateVat = isFull
             ? bucket.vatCentimes
-            : Math.round((ev.amountCentimes * bucket.vatCentimes) / inv.ttcCentimes);
+            : roundHalfAwayFromZero(BigInt(ev.amountCentimes) * BigInt(bucket.vatCentimes), BigInt(inv.ttcCentimes));
           const vatFormula = isFull
             ? `ROUND(I${r}*K${r}/(1+K${r}),2)`
             : `ROUND(${dhLiteral(ev.amountCentimes)}*${dhLiteral(bucket.vatCentimes)}/${dhLiteral(inv.ttcCentimes)},2)`;

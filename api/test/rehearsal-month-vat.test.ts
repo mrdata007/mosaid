@@ -117,23 +117,105 @@ describe('Gate #7 — Simulated-Month VAT Recount (March 2026)', () => {
     expect(isValidMod97Ice('009999999000083')).toBe(false);
   });
 
-  it('enforces hard live-host and synthetic-company guards', async () => {
-    await expect(validateRehearsalTarget('https://mosaid.ma')).rejects.toThrow();
-    await expect(validateRehearsalTarget('https://app.mosaid.ma')).rejects.toThrow();
-    await expect(validateRehearsalTarget('https://staging.example.invalid')).rejects.toThrow();
+  it('enforces unconditional live-host, synthetic-company, empty-books, and fail-fast preflight guards', async () => {
+    const prodIp = ['2', '31', '160', '130'].join('.');
+
+    // Production hosts are ALWAYS refused — with OR without allowRehearsalCompany!
+    for (const allowRehearsalCompany of [false, true]) {
+      await expect(validateRehearsalTarget('https://mosaid.ma', { allowRehearsalCompany })).rejects.toThrow();
+      await expect(validateRehearsalTarget('https://app.mosaid.ma', { allowRehearsalCompany })).rejects.toThrow();
+      await expect(validateRehearsalTarget(`http://${prodIp}`, { allowRehearsalCompany })).rejects.toThrow();
+      await expect(validateRehearsalTarget('http://[::ffff:21f:a082]', { allowRehearsalCompany })).rejects.toThrow();
+      // DNS alias resolving to the production IP must also be refused even with allowRehearsalCompany.
+      await expect(
+        validateRehearsalTarget('https://alias.example.invalid', {
+          allowRehearsalCompany,
+          addresses: async () => [{ address: prodIp }],
+        }),
+      ).rejects.toThrow();
+    }
+
+    // Loopback hosts allowed by default; non-loopback staging hostnames require allowRehearsalCompany + clean DNS.
     await expect(validateRehearsalTarget('http://127.0.0.1:4395')).resolves.toBe('http://127.0.0.1:4395');
     await expect(validateRehearsalTarget('http://localhost:3000')).resolves.toBe('http://localhost:3000');
     await expect(
-      validateRehearsalTarget('https://rehearsal.example.invalid', { allowRehearsalCompany: true }),
+      validateRehearsalTarget('https://staging.example.invalid', {
+        addresses: async () => [{ address: '198.51.100.20' }],
+      }),
+    ).rejects.toThrow();
+    await expect(
+      validateRehearsalTarget('https://rehearsal.example.invalid', {
+        allowRehearsalCompany: true,
+        addresses: async () => [{ address: '198.51.100.20' }],
+      }),
     ).resolves.toBe('https://rehearsal.example.invalid');
     await expect(
       validateRehearsalTarget('http://198.51.100.10:3000', { allowRehearsalCompany: true }),
     ).rejects.toThrow();
 
-    expect(() => verifySyntheticRehearsalCompany({ id: '00000000-0000-0000-0000-000000000001', name: 'Atelier Répétition SARL' })).not.toThrow();
-    expect(() => verifySyntheticRehearsalCompany({ id: '00000000-0000-0000-0000-000000000002', name: 'Menuiserie Réelle SARL' })).toThrow(
-      /non-synthetic/i,
-    );
+    // Synthetic company guard: accepts Atelier Répétition SARL with synthetic mod-97 ICE 00999999...,
+    // rejects real-world Moroccan names containing "test" (Géotest, Labotest, Batitest) and non-synthetic ICEs.
+    expect(() =>
+      verifySyntheticRehearsalCompany({
+        id: '00000000-0000-0000-0000-000000000001',
+        name: 'Atelier Répétition SARL',
+        ice: '009999999000012',
+      }),
+    ).not.toThrow();
+    for (const realName of ['Géotest SARL', 'Labotest SARL', 'Batitest SARL', 'Menuiserie Réelle SARL']) {
+      expect(() =>
+        verifySyntheticRehearsalCompany({
+          id: '00000000-0000-0000-0000-000000000002',
+          name: realName,
+          ice: '009999999000012',
+        }),
+      ).toThrow(/non-synthetic/i);
+    }
+    expect(() =>
+      verifySyntheticRehearsalCompany({
+        id: '00000000-0000-0000-0000-000000000003',
+        name: 'Atelier Répétition SARL',
+        ice: '001234567000043', // not synthetic 00999999 prefix
+      }),
+    ).toThrow(/non-synthetic/i);
+
+    // Fail-fast check: calling executeRehearsalMonth without cash-expense hook makes ZERO API calls (0 writes).
+    const calledOps: string[] = [];
+    const spyClient: RehearsalApiClient = {
+      async op<T = Record<string, unknown>>(name: string): Promise<T> {
+        calledOps.push(name);
+        throw new Error(`Unexpected op call: ${name}`);
+      },
+    };
+    await expect(executeRehearsalMonth(spyClient, buildRehearsalScenario())).rejects.toThrow(/Missing cash expense hook/i);
+    expect(calledOps).toEqual([]);
+
+    // Non-empty books guard: refuses company with existing posted invoices before executing any write.
+    const readOnlyOps: string[] = [];
+    const nonEmptyClient: RehearsalApiClient = {
+      async op<T = Record<string, unknown>>(name: string): Promise<T> {
+        readOnlyOps.push(name);
+        if (name === 'me.company') {
+          return { id: '00000000-0000-0000-0000-000000000001', name: 'Atelier Répétition SARL', pricesIncludeVat: false, costBasis: 'ht' } as T;
+        }
+        if (name === 'company.legal_get') {
+          return { ice: '009999999000012', legalName: 'Atelier Répétition SARL' } as T;
+        }
+        if (name === 'invoices.list') {
+          return { rows: [{ id: 'existing-inv' }], total: 1 } as T;
+        }
+        if (name === 'bills.list') {
+          return { rows: [], total: 0 } as T;
+        }
+        throw new Error(`Unexpected write op called on non-empty company: ${name}`);
+      },
+    };
+    await expect(
+      executeRehearsalMonth(nonEmptyClient, buildRehearsalScenario(), {
+        preseededCashExpense: { expenseId: randomUUID(), categoryId: randomUUID() },
+      }),
+    ).rejects.toThrow(/non-empty company/i);
+    expect(readOnlyOps).toEqual(['me.company', 'company.legal_get', 'invoices.list', 'bills.list']);
   });
 
   it('reconciles full simulated March 2026 month to 0 centimes delta across vat.summary, ledger.vat_return, and generates valid live-formula XLSX', async () => {

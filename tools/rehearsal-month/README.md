@@ -49,13 +49,22 @@ This writes:
 
 ```bash
 cd api
-npx tsx ../tools/rehearsal-month/run.ts --target http://127.0.0.1:4395 --token "$REHEARSAL_TOKEN" --out ../rehearsal-out
+npx tsx ../tools/rehearsal-month/run.ts \
+  --target http://127.0.0.1:4395 \
+  --token "$REHEARSAL_TOKEN" \
+  --expense-id "$PROPOSED_EXPENSE_UUID" \
+  --expense-category-id "$MAPPED_EXPENSE_CATEGORY_UUID" \
+  --out ../rehearsal-out
 ```
 
 ### Safety Guards
 
-- By default, `--target` refuses production domains (`mosaid.ma`, `*.mosaid.ma`, production hosts via `tools/r4-target.ts`) and any non-loopback host.
-- Non-loopback rehearsal hosts require `--allow-rehearsal-company` **and** `me.company` must return a company whose name explicitly indicates a synthetic rehearsal/test tenant; otherwise execution aborts before any write.
+- Production hosts (`mosaid.ma`, `*.mosaid.ma`, production IP, IPv4-mapped IPv6, and any DNS alias resolving to them via `tools/r4-target.ts`) are **unconditionally refused** — even when `--allow-rehearsal-company` is passed.
+- Non-loopback throwaway rehearsal hostnames require `--allow-rehearsal-company` (raw non-loopback IP literals are always refused).
+- Before any write occurs, the runner reads `me.company`, `company.legal_get`, `invoices.list`, and `bills.list` and verifies:
+  1. Approved synthetic rehearsal company name (never loose substrings such as `test` that match real firms like *Géotest* / *Labotest* / *Batitest*) **and** a valid mod-97 synthetic ICE starting with `00999999`.
+  2. Zero existing posted invoices and zero existing confirmed supplier bills.
+  3. Cash-expense prerequisites (`prepareCashExpense` hook or `--expense-id` + `--expense-category-id`) are present upfront so no partial writes can ever happen.
 
 ## How Ali / an Accountant Signs Off the `.xlsx` Recount
 

@@ -44,6 +44,14 @@ export interface RehearsalHooks {
     client: RehearsalApiClient;
   }) => Promise<{ expenseId: string; categoryId: string }>;
   /**
+   * Alternatively, for HTTP `--target` runs against a throwaway copy, pass a pre-seeded proposed
+   * expense ID and mapped expense category ID so execution does not require direct DB access.
+   */
+  preseededCashExpense?: {
+    readonly expenseId: string;
+    readonly categoryId: string;
+  };
+  /**
    * Prepare synthetic permanent employees + verified statutory 2026 payroll parameters
    * and no-earlier-pay marker so March 2026 payroll run executes end-to-end.
    */
@@ -84,16 +92,18 @@ export interface RehearsalExecutionResult {
 const isLoopbackHost = (host: string): boolean =>
   host === 'localhost' || host === '[::1]' || (isIPv4(host) && host.startsWith('127.'));
 
+export type RehearsalAddressLookup = (host: string) => Promise<{ address: string }[]>;
+
 /**
  * HARD target URL guard.
- * Refuses production hosts (mosaid.ma, *.mosaid.ma, production IP via tools/r4-target.ts) and
- * any non-loopback host unless `--allow-rehearsal-company` is explicitly passed.
- * Even with `--allow-rehearsal-company`, `verifySyntheticRehearsalCompany()` MUST still pass
- * against `me.company` before any write is executed.
+ * UNCONDITIONALLY refuses production hosts (mosaid.ma, *.mosaid.ma, production IP, IPv4-mapped IPv6,
+ * and any hostname resolving to them via tools/r4-target.ts), even when `--allow-rehearsal-company` is passed.
+ * Refuses non-loopback hosts unless `--allow-rehearsal-company` is explicitly passed (for throwaway staging
+ * hostnames only; raw non-loopback IPs are always refused).
  */
 export async function validateRehearsalTarget(
   targetUrl: string,
-  opts: { allowRehearsalCompany?: boolean } = {},
+  opts: { allowRehearsalCompany?: boolean; addresses?: RehearsalAddressLookup } = {},
 ): Promise<string> {
   let parsed: URL;
   try {
@@ -108,49 +118,61 @@ export async function validateRehearsalTarget(
   const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (!host) throw new Error('Empty rehearsal target hostname');
 
+  // ALWAYS run the canonical R4 production-host and DNS-resolution guard unconditionally.
+  const env: NodeJS.ProcessEnv = {
+    R4_APP_ORIGIN: parsed.origin,
+    R4_ALLOW_TARGET: host,
+  };
+  validateR4Target(env);
+  await checkR4Target(env, opts.addresses);
+
   if (!opts.allowRehearsalCompany) {
-    // Delegate to the repository's canonical R4 production-host guard (blocks mosaid.ma, *.mosaid.ma, production IP, and DNS aliases).
-    const env: NodeJS.ProcessEnv = {
-      R4_APP_ORIGIN: parsed.origin,
-      R4_ALLOW_TARGET: host,
-    };
-    validateR4Target(env);
-    await checkR4Target(env);
     if (!isLoopbackHost(host)) {
       throw new Error(
         `Refusing non-loopback target host "${host}" without --allow-rehearsal-company (and synthetic company verification)`,
       );
     }
-  } else {
-    // Even with --allow-rehearsal-company, reject raw IP literals unless loopback and always require synthetic company check.
-    if (isIP(host.replace(/^\[|\]$/g, '')) && !isLoopbackHost(host)) {
-      throw new Error(
-        `Refusing raw non-loopback IP literal "${host}" — use an explicit rehearsal hostname with --allow-rehearsal-company`,
-      );
-    }
+  } else if (isIP(host.replace(/^\[|\]$/g, '')) && !isLoopbackHost(host)) {
+    throw new Error(
+      `Refusing raw non-loopback IP literal "${host}" — use an explicit rehearsal hostname with --allow-rehearsal-company`,
+    );
   }
 
   return parsed.origin;
 }
 
+export const SYNTHETIC_REHEARSAL_ICE_PREFIX = '00999999';
+
+const ALLOWED_SYNTHETIC_COMPANY_NAME_PATTERNS: readonly RegExp[] = [
+  /^atelier\s+repetition\s+sarl$/i,
+  /\bmosaid\s+rehearsal\b/i,
+  /\brehearsal\s+month\b/i,
+  /\bsociete\s+(?:de\s+)?repetition\b/i,
+];
+
 /**
- * Verifies the authenticated company returned by `me.company` is clearly a synthetic/rehearsal company.
- * Refuses any real customer company name before any write is attempted.
+ * Verifies the authenticated company returned by `me.company` + `company.legal_get` is strictly
+ * a dedicated synthetic rehearsal company.
+ * Requires BOTH:
+ *   1. A valid mod-97 synthetic ICE starting with `00999999` (e.g. `009999999000012`), AND
+ *   2. An exact/word-bounded synthetic rehearsal company name (never loose substrings like "test"
+ *      that match real Moroccan companies such as Géotest, Labotest, or Batitest).
  */
-export function verifySyntheticRehearsalCompany(company: { id: string; name: string }): void {
-  const folded = company.name
+export function verifySyntheticRehearsalCompany(company: { id: string; name: string; ice?: string | null }): void {
+  const normalizedIce = (company.ice ?? '').replace(/\s+/g, '');
+  const hasSyntheticIce =
+    normalizedIce.startsWith(SYNTHETIC_REHEARSAL_ICE_PREFIX) && isValidMod97Ice(normalizedIce);
+
+  const foldedName = company.name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-  const isSynthetic =
-    folded.includes('repetition') ||
-    folded.includes('rehearsal') ||
-    folded.includes('fictif') ||
-    folded.includes('synthetique') ||
-    folded.includes('test');
-  if (!isSynthetic) {
+    .trim();
+  const hasSyntheticName = ALLOWED_SYNTHETIC_COMPANY_NAME_PATTERNS.some((re) => re.test(foldedName));
+
+  if (!hasSyntheticIce || !hasSyntheticName) {
     throw new Error(
-      `Refusing to run rehearsal writes against non-synthetic company "${company.name}" (${company.id})`,
+      `Refusing to run rehearsal writes against non-synthetic company "${company.name}" (id=${company.id}, ice=${company.ice ?? 'null'}). ` +
+        `Expected an approved synthetic rehearsal name (e.g. "Atelier Répétition SARL") and a valid mod-97 synthetic ICE starting with "${SYNTHETIC_REHEARSAL_ICE_PREFIX}".`,
     );
   }
 }
@@ -200,7 +222,20 @@ export async function executeRehearsalMonth(
   scenario: RehearsalScenario = buildRehearsalScenario(),
   hooks: RehearsalHooks = {},
 ): Promise<RehearsalExecutionResult> {
-  // 0. Sanity-check all synthetic ICEs satisfy Moroccan mod-97 before touching the API.
+  // 0a. Fail-fast BEFORE any API call or write if cash-expense preparation is missing.
+  const hasCashExpenseSource =
+    typeof hooks.prepareCashExpense === 'function' ||
+    (typeof hooks.preseededCashExpense?.expenseId === 'string' &&
+      hooks.preseededCashExpense.expenseId.trim().length > 0 &&
+      typeof hooks.preseededCashExpense?.categoryId === 'string' &&
+      hooks.preseededCashExpense.categoryId.trim().length > 0);
+  if (!hasCashExpenseSource) {
+    throw new Error(
+      'Missing cash expense hook: supply hooks.prepareCashExpense (or preseededCashExpense / --expense-id and --expense-category-id) before running executeRehearsalMonth so no partial writes occur',
+    );
+  }
+
+  // 0b. Sanity-check all synthetic ICEs satisfy Moroccan mod-97 before touching the API.
   const allIces = [
     scenario.company.ice,
     ...scenario.customers.map((c) => c.ice).filter((x): x is string => x !== null),
@@ -212,9 +247,26 @@ export async function executeRehearsalMonth(
     }
   }
 
-  // 1. Verify target company is strictly synthetic/rehearsal.
+  // 1. Read-only preflight: verify target company is strictly synthetic/rehearsal AND has empty posted books.
   const companyInfo = await client.op<{ id: string; name: string; pricesIncludeVat: boolean; costBasis: string }>('me.company', 'owner');
-  verifySyntheticRehearsalCompany(companyInfo);
+  const legalInfo = await client.op<{ ice: string | null; legalName: string | null }>('company.legal_get', 'owner');
+  verifySyntheticRehearsalCompany({ id: companyInfo.id, name: companyInfo.name, ice: legalInfo.ice });
+
+  const existingInvoices = await client.op<{ rows: unknown[]; total: number }>('invoices.list', 'owner', {
+    filters: ['posted'],
+    limit: 1,
+  });
+  const existingBills = await client.op<{ rows: unknown[]; total: number }>('bills.list', 'owner', {
+    filters: ['confirmed'],
+    limit: 1,
+  });
+  if (existingInvoices.rows.length > 0 || existingBills.rows.length > 0) {
+    throw new Error(
+      `Refusing to run rehearsal writes against non-empty company "${companyInfo.name}" ` +
+        `(existing posted invoices=${existingInvoices.total}, confirmed bills=${existingBills.total})`,
+    );
+  }
+
   if (companyInfo.pricesIncludeVat) {
     throw new Error('Rehearsal scenario requires HT mode (pricesIncludeVat = false)');
   }
@@ -696,31 +748,29 @@ export async function executeRehearsalMonth(
     }
   }
 
-  // 16. Cash expense EXP-1.
-  if (hooks.prepareCashExpense) {
-    const { expenseId, categoryId } = await hooks.prepareCashExpense({
-      categoryName: scenario.company.expenseCategoryName,
-      ledgerAccountCode: scenario.company.expenseLedgerAccountCode,
-      totalCentimes: scenario.cashExpense.ttcCentimes,
-      client,
-    });
-    await client.op('expenses.confirm', 'owner', {
-      clientEventId: randomUUID(),
-      expenseId,
-      fields: {
+  // 16. Cash expense EXP-1 (guaranteed available by Step 0a preflight).
+  const { expenseId, categoryId } = hooks.prepareCashExpense
+    ? await hooks.prepareCashExpense({
+        categoryName: scenario.company.expenseCategoryName,
+        ledgerAccountCode: scenario.company.expenseLedgerAccountCode,
         totalCentimes: scenario.cashExpense.ttcCentimes,
-        vatCentimes: scenario.cashExpense.vatCentimes,
-        vatRateBp: scenario.cashExpense.vatRateBp,
-        expenseDate: scenario.cashExpense.expenseDate,
-        paidFrom: 'cash',
-        cashRegisterId,
-        categoryId,
-        supplierId: supplierIds[scenario.cashExpense.supplierKey],
-      },
-    });
-  } else {
-    throw new Error('prepareCashExpense hook is required to seed the proposed cash expense and expense category');
-  }
+        client,
+      })
+    : hooks.preseededCashExpense!;
+  await client.op('expenses.confirm', 'owner', {
+    clientEventId: randomUUID(),
+    expenseId,
+    fields: {
+      totalCentimes: scenario.cashExpense.ttcCentimes,
+      vatCentimes: scenario.cashExpense.vatCentimes,
+      vatRateBp: scenario.cashExpense.vatRateBp,
+      expenseDate: scenario.cashExpense.expenseDate,
+      paidFrom: 'cash',
+      cashRegisterId,
+      categoryId,
+      supplierId: supplierIds[scenario.cashExpense.supplierKey],
+    },
+  });
 
   // 17. March 2026 Monthly Payroll Run (open -> fill -> compute -> check -> post with PIN).
   let payrollSnapshot: RehearsalPayrollSnapshot | null = null;
@@ -880,6 +930,8 @@ interface CliArgs {
   target: string | null;
   token: string | null;
   allowRehearsalCompany: boolean;
+  expenseId: string | null;
+  expenseCategoryId: string | null;
   outDir: string;
 }
 
@@ -889,6 +941,8 @@ function parseCliArgs(argv: readonly string[]): CliArgs {
     target: null,
     token: null,
     allowRehearsalCompany: false,
+    expenseId: null,
+    expenseCategoryId: null,
     outDir: resolve(process.cwd(), 'rehearsal-out'),
   };
   for (let i = 0; i < argv.length; i++) {
@@ -897,13 +951,15 @@ function parseCliArgs(argv: readonly string[]): CliArgs {
     else if (a === '--allow-rehearsal-company') args.allowRehearsalCompany = true;
     else if (a === '--target' && argv[i + 1]) args.target = argv[++i]!;
     else if (a === '--token' && argv[i + 1]) args.token = argv[++i]!;
+    else if (a === '--expense-id' && argv[i + 1]) args.expenseId = argv[++i]!;
+    else if (a === '--expense-category-id' && argv[i + 1]) args.expenseCategoryId = argv[++i]!;
     else if (a === '--out' && argv[i + 1]) args.outDir = resolve(argv[++i]!);
     else if (a === '--help' || a === '-h') {
       console.log(
         [
           'Usage:',
           '  npx tsx tools/rehearsal-month/run.ts --in-process [--out <dir>]',
-          '  npx tsx tools/rehearsal-month/run.ts --target http://127.0.0.1:PORT --token <bearer> [--allow-rehearsal-company] [--out <dir>]',
+          '  npx tsx tools/rehearsal-month/run.ts --target http://127.0.0.1:PORT --token <bearer> --expense-id <uuid> --expense-category-id <uuid> [--allow-rehearsal-company] [--out <dir>]',
         ].join('\n'),
       );
       process.exit(0);
@@ -1066,8 +1122,18 @@ async function main(): Promise<void> {
   if (!token) {
     throw new Error('Provide --token <bearer> or REHEARSAL_TOKEN env var when using --target');
   }
+  if (!args.expenseId || !args.expenseCategoryId) {
+    throw new Error(
+      'HTTP --target mode requires --expense-id <uuid> and --expense-category-id <uuid> upfront (refusing to start partial writes without a pre-seeded proposed expense and mapped category)',
+    );
+  }
   const client = createHttpClient(origin, token);
-  const result = await executeRehearsalMonth(client, buildRehearsalScenario());
+  const result = await executeRehearsalMonth(client, buildRehearsalScenario(), {
+    preseededCashExpense: {
+      expenseId: args.expenseId,
+      categoryId: args.expenseCategoryId,
+    },
+  });
   const files = await writeRehearsalReports(args.outDir, result);
   console.log(renderMarkdownReport(result));
   console.log('Reports written:', files);
