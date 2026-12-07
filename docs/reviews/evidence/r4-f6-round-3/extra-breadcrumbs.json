@@ -1,0 +1,159 @@
+[
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/parametres/roles",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/parametres/utilisateurs",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/contacts/fournisseurs?view=list",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/inventaire/receptions",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/ventes/factures",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/calculateur/listes-prix",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/parametres/roles",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/parametres/utilisateurs",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/contacts/fournisseurs?view=list",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/inventaire/receptions",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/ventes/factures",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "Additional mobile breadcrumb",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/calculateur/listes-prix",
+    "http": 200,
+    "geometry": {
+      "crumbs": 2,
+      "inBounds": true,
+      "overflow": 0
+    }
+  },
+  {
+    "check": "#369",
+    "lang": "ar",
+    "width": 360,
+    "error": "locator.waitFor: Timeout 6500ms exceeded."
+  },
+  {
+    "check": "Relances",
+    "lang": "ar",
+    "width": 360,
+    "arabicBody": true,
+    "queueText": false
+  }
+]

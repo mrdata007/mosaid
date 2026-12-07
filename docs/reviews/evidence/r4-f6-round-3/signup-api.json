@@ -1,0 +1,157 @@
+[
+  {
+    "scenario": "Accept",
+    "lang": "fr",
+    "submit": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "pending"
+      },
+      "state": "pending",
+      "company": false,
+      "ttlHours": 24
+    },
+    "landingOpen": {
+      "http": 200,
+      "neutralState": "pending",
+      "company": false,
+      "path": "/inscription/"
+    },
+    "verify": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "verified"
+      },
+      "state": "verified",
+      "company": true,
+      "confirmed": true
+    },
+    "staffList": {
+      "http": 200,
+      "present": true
+    },
+    "trial": {
+      "customers": 0,
+      "http": 200,
+      "trialEnd": null,
+      "phase": "none"
+    },
+    "activationMetadata": {
+      "rows": 1,
+      "scrubbed": false
+    }
+  },
+  {
+    "scenario": "Approve",
+    "lang": "ar",
+    "submit": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "pending"
+      },
+      "state": "to_review",
+      "company": false,
+      "ttlHours": 24
+    },
+    "landingOpen": {
+      "http": 200,
+      "neutralState": "to_review",
+      "company": false,
+      "path": "/inscription/ar.html"
+    },
+    "verify": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "verified"
+      },
+      "state": "to_review",
+      "company": false,
+      "confirmed": true
+    },
+    "staffList": {
+      "http": 200,
+      "present": true
+    },
+    "staffAction": {
+      "http": 200,
+      "state": "verified",
+      "company": true
+    },
+    "trial": {
+      "customers": 0,
+      "http": 200,
+      "trialEnd": null,
+      "phase": "none"
+    },
+    "activationMetadata": {
+      "rows": 1,
+      "scrubbed": false
+    }
+  },
+  {
+    "scenario": "Reject",
+    "lang": "fr",
+    "submit": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "pending"
+      },
+      "state": "to_review",
+      "company": false,
+      "ttlHours": 24
+    },
+    "landingOpen": {
+      "http": 200,
+      "neutralState": "to_review",
+      "company": false,
+      "path": "/inscription/"
+    },
+    "verify": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "verified"
+      },
+      "state": "to_review",
+      "company": false,
+      "confirmed": true
+    },
+    "staffList": {
+      "http": 200,
+      "present": true
+    },
+    "staffAction": {
+      "http": 200,
+      "state": "rejected",
+      "company": false
+    }
+  },
+  {
+    "scenario": "Block",
+    "lang": "ar",
+    "submit": {
+      "http": 200,
+      "answer": {
+        "ok": true,
+        "status": "pending"
+      },
+      "state": "pending",
+      "company": false,
+      "ttlHours": 24
+    },
+    "staffList": {
+      "http": 200,
+      "present": true
+    },
+    "staffAction": {
+      "http": 200,
+      "state": "blocked",
+      "company": false
+    }
+  }
+]

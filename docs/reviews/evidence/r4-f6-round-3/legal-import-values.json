@@ -1,0 +1,238 @@
+{
+  "cases": [
+    {
+      "target": "customers",
+      "style": "Legacy Arabic XLSX",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    },
+    {
+      "target": "customers",
+      "style": "Official Arabic CSV",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    },
+    {
+      "target": "customers",
+      "style": "French CSV",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    },
+    {
+      "target": "suppliers",
+      "style": "Legacy Arabic XLSX",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    },
+    {
+      "target": "suppliers",
+      "style": "Official Arabic CSV",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    },
+    {
+      "target": "suppliers",
+      "style": "French CSV",
+      "values": [
+        {
+          "field": "ice",
+          "matches": true
+        },
+        {
+          "field": "taxId",
+          "matches": true
+        },
+        {
+          "field": "tradeRegister",
+          "matches": true
+        },
+        {
+          "field": "professionalTax",
+          "matches": true
+        }
+      ],
+      "mapping": {
+        "name": 0,
+        "ice": 1,
+        "taxId": 2,
+        "tradeRegister": 3,
+        "professionalTax": 4,
+        "city": 5
+      },
+      "run": {
+        "status": 200,
+        "counts": {
+          "created": 1
+        },
+        "code": null
+      }
+    }
+  ],
+  "exports": [
+    {
+      "lang": "ar",
+      "file": "sales-customers-ar.xlsx",
+      "http": 200
+    },
+    {
+      "lang": "fr",
+      "file": "sales-customers-fr.xlsx",
+      "http": 200
+    }
+  ]
+}

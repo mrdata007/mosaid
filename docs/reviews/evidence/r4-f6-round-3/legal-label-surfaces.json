@@ -1,0 +1,406 @@
+[
+  {
+    "check": "Export document",
+    "label": "accountant",
+    "lang": "ar",
+    "http": 200,
+    "file": "accountant-ar.xlsx"
+  },
+  {
+    "check": "Export document",
+    "label": "sales",
+    "lang": "ar",
+    "http": 200,
+    "file": "sales-ar.xlsx"
+  },
+  {
+    "check": "Export document",
+    "label": "purchases",
+    "lang": "ar",
+    "http": 200,
+    "file": "purchases-ar.xlsx"
+  },
+  {
+    "check": "Export document",
+    "label": "accountant",
+    "lang": "fr",
+    "http": 200,
+    "file": "accountant-fr.xlsx"
+  },
+  {
+    "check": "Export document",
+    "label": "sales",
+    "lang": "fr",
+    "http": 200,
+    "file": "sales-fr.xlsx"
+  },
+  {
+    "check": "Export document",
+    "label": "purchases",
+    "lang": "fr",
+    "http": 200,
+    "file": "purchases-fr.xlsx"
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/parametres/general",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/parametres/societes/0b7be30c-bc9f-47b5-8cb4-1e51f1d22211",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/contacts/contacts?view=list",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/contacts/fournisseurs?view=list",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/verification/file",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 360,
+    "path": "/a/paie/mois",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/parametres/general",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/parametres/societes/0b7be30c-bc9f-47b5-8cb4-1e51f1d22211",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/contacts/contacts?view=list",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/contacts/fournisseurs?view=list",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/verification/file",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "ar",
+    "width": 390,
+    "path": "/a/paie/mois",
+    "dir": "rtl",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/parametres/general",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/parametres/societes/0b7be30c-bc9f-47b5-8cb4-1e51f1d22211",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/contacts/contacts?view=list",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/contacts/fournisseurs?view=list",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/verification/file",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "App screen wording",
+    "lang": "fr",
+    "width": 360,
+    "path": "/a/paie/mois",
+    "dir": "ltr",
+    "official": [],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 360,
+    "path": "/ar-mouhasaba-fawtara.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي",
+      "السجل التجاري"
+    ],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 360,
+    "path": "/articles/ar-mentions-facture-maroc.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي",
+      "السجل التجاري",
+      "الرسم المهني"
+    ],
+    "legacy": [
+      "رقم السجل التجاري"
+    ],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 360,
+    "path": "/articles/ar-facturation-electronique-maroc.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي"
+    ],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 360,
+    "path": "/articles/ar-bon-de-commande-public.html",
+    "http": 200,
+    "official": [
+      "الرسم المهني"
+    ],
+    "legacy": [],
+    "dims": [
+      360,
+      360
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 390,
+    "path": "/ar-mouhasaba-fawtara.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي",
+      "السجل التجاري"
+    ],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 390,
+    "path": "/articles/ar-mentions-facture-maroc.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي",
+      "السجل التجاري",
+      "الرسم المهني"
+    ],
+    "legacy": [
+      "رقم السجل التجاري"
+    ],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 390,
+    "path": "/articles/ar-facturation-electronique-maroc.html",
+    "http": 200,
+    "official": [
+      "التعريف الموحد للمقاولة",
+      "التعريف الضريبي"
+    ],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  },
+  {
+    "check": "Arabic site legal labels",
+    "width": 390,
+    "path": "/articles/ar-bon-de-commande-public.html",
+    "http": 200,
+    "official": [
+      "الرسم المهني"
+    ],
+    "legacy": [],
+    "dims": [
+      390,
+      390
+    ]
+  }
+]

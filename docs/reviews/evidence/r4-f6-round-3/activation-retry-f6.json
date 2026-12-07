@@ -1,0 +1,47 @@
+{
+  "frozenCommit": "21b7b5620",
+  "copy": "mosaid-r4-f6-21b7b5620",
+  "staffResendHttp": 200,
+  "afterTransientFailure": {
+    "attempts": 1,
+    "outcome": "mail_send_status:503",
+    "scrubbed": false,
+    "done": false
+  },
+  "dueTimeAccelerated": true,
+  "afterRetry": {
+    "attempts": 2,
+    "outcome": "sent",
+    "scrubbed": true,
+    "done": true
+  },
+  "capturedMailCount": 2,
+  "steps": [
+    {
+      "name": "Enter the verified trial phone",
+      "http": 200
+    },
+    {
+      "name": "Set the owner password",
+      "http": 200
+    },
+    {
+      "name": "Set the owner PIN",
+      "http": 200
+    },
+    {
+      "name": "First signed-in session",
+      "http": 200
+    }
+  ],
+  "plan": {
+    "http": 200,
+    "state": "trial",
+    "daysLeft": 30,
+    "access": "full"
+  },
+  "invoices": {
+    "http": 200,
+    "total": 0
+  }
+}

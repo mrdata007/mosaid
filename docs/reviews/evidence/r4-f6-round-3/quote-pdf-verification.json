@@ -1,0 +1,445 @@
+[
+  {
+    "stem": "trade-construction-import",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-construction-zero",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-services-import",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-services-zero",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-wholesaler-import",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-wholesaler-zero",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-workshop-import",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "trade-workshop-zero",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-exact-quote-ar",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ],
+    "capitalOrderCorrect": true,
+    "frenchLegalLabelPresent": false
+  },
+  {
+    "stem": "444-ar-buyer-fr-session",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-ar-buyer-fallback",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-fr-buyer-ar-session",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-fr-buyer-fr-session",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-fr-fallback",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-ar-draft",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-ar-cancelled",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "444-ar-37-lines",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 2,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      2
+    ],
+    "visuallyConfirmedHeaderOnContinuationPages": [
+      2
+    ]
+  },
+  {
+    "stem": "ar-100-lines",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 3,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      3
+    ],
+    "visuallyConfirmedHeaderOnContinuationPages": [
+      2,
+      3
+    ]
+  },
+  {
+    "stem": "ar-71-lines",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 2,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      2
+    ],
+    "visuallyConfirmedHeaderOnContinuationPages": [
+      2
+    ]
+  },
+  {
+    "stem": "fr-37-lines",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 2,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      2
+    ],
+    "visuallyConfirmedHeaderOnContinuationPages": []
+  },
+  {
+    "stem": "french-invoice-control",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1
+  },
+  {
+    "stem": "mail-ar-buyer-ar-message",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "mail-retry-fr-session-ar-message",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "mail-retry-ar-buyer-fr-message",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "mail-retry-fr-both",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "selection-arabic-customer-fr-session",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "selection-french-customer-ar-session",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "selection-french-customer-fr-session",
+    "language": "fr",
+    "expectedLanguage": "fr",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "selection-cancelled-quote",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ]
+  },
+  {
+    "stem": "ui-preview-360",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ],
+    "capitalOrderCorrect": true,
+    "frenchLegalLabelPresent": false
+  },
+  {
+    "stem": "ui-preview-390",
+    "language": "ar",
+    "expectedLanguage": "ar",
+    "pages": 1,
+    "figuresPresent": [
+      true,
+      true,
+      true
+    ],
+    "ttcOnPages": [
+      1
+    ],
+    "capitalOrderCorrect": true,
+    "frenchLegalLabelPresent": false
+  }
+]

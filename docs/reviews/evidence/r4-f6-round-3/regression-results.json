@@ -1,0 +1,349 @@
+[
+  {
+    "key": "#351",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "results": [
+      {
+        "name": "Arabic built-in work lots",
+        "actual": 9,
+        "expected": 9,
+        "ok": true
+      },
+      {
+        "name": "French built-in work lot leaks",
+        "actual": false,
+        "expected": false,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "#352",
+    "profile": "wholesaler-import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "companyId": "96ad388f-cf6e-4280-b4ab-b405d22e5f23",
+    "results": [
+      {
+        "name": "Arabic default warehouse visible",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "French warehouse name absent",
+        "actual": false,
+        "expected": false,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "#369",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "error": "Activity settings section not loaded"
+  },
+  {
+    "key": "#366 company phone",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "results": [
+      {
+        "name": "One composed Western-digit phone value",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Length of committed phone",
+        "actual": 13,
+        "expected": 13,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "F5 accepted quote to invoice / #350 Western digits",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "results": [
+      {
+        "name": "Accepted quote opens invoice dialog",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "F5 Pointage width",
+    "profile": "wholesaler-import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "companyId": "96ad388f-cf6e-4280-b4ab-b405d22e5f23",
+    "results": [
+      {
+        "name": "Document fits the viewport",
+        "actual": 360,
+        "expected": 360,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "F5 Pointage width",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "results": [
+      {
+        "name": "Document fits the viewport",
+        "actual": 390,
+        "expected": 390,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "F5 Relances",
+    "profile": "services-import",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "companyId": "aa9e0280-1418-4998-a034-a5290a823912",
+    "results": [
+      {
+        "name": "Queue erreichbar",
+        "actual": false,
+        "expected": true,
+        "ok": false
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "construction-import",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "companyId": "281892ed-b225-41e1-b4b2-6d266553fc18",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 1280,
+        "expected": 1280,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "construction-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 390,
+        "expected": 390,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "services-import",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "companyId": "aa9e0280-1418-4998-a034-a5290a823912",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": false,
+        "expected": true,
+        "ok": false
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 1280,
+        "expected": 1280,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "services-zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "companyId": "c35373af-f000-463c-99b2-0355df8f1821",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": false,
+        "expected": true,
+        "ok": false
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 390,
+        "expected": 390,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "wholesaler-import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "companyId": "96ad388f-cf6e-4280-b4ab-b405d22e5f23",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 360,
+        "expected": 360,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "wholesaler-zero",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "companyId": "0b7be30c-bc9f-47b5-8cb4-1e51f1d22211",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 1280,
+        "expected": 1280,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "workshop-import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "companyId": "c8c43a4b-3c97-4195-a77d-264e770b3d54",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 360,
+        "expected": 360,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "key": "Calculator editor",
+    "profile": "workshop-zero",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "companyId": "68ef6782-e498-4296-bfcd-c1529dd0ce4c",
+    "results": [
+      {
+        "name": "Opened the created calculation",
+        "actual": true,
+        "expected": true,
+        "ok": true
+      },
+      {
+        "name": "Document scroll width",
+        "actual": 1280,
+        "expected": 1280,
+        "ok": true
+      }
+    ]
+  }
+]

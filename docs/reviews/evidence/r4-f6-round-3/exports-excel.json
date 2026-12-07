@@ -1,0 +1,187 @@
+[
+  {
+    "open": true,
+    "file": "accountant-ar.xlsx",
+    "sheets": [
+      {
+        "name": "فواتير الزبناء",
+        "terms": []
+      },
+      {
+        "name": "إشعارات دائنة للزبناء",
+        "terms": []
+      },
+      {
+        "name": "أداءات الزبناء",
+        "terms": []
+      },
+      {
+        "name": "فواتير الموردين",
+        "terms": []
+      },
+      {
+        "name": "إشعارات دائنة من الموردين",
+        "terms": []
+      },
+      {
+        "name": "أداءات الموردين",
+        "terms": []
+      },
+      {
+        "name": "الأرصدة الافتتاحية",
+        "terms": []
+      },
+      {
+        "name": "المصاريف",
+        "terms": []
+      },
+      {
+        "name": "تقرير الضرائب",
+        "terms": []
+      },
+      {
+        "name": "أعمار ديون الزبناء",
+        "terms": []
+      },
+      {
+        "name": "أعمار ديون الموردين",
+        "terms": []
+      },
+      {
+        "name": "الزبناء",
+        "terms": [
+          "التعريف الموحد للمقاولة",
+          "التعريف الضريبي",
+          "ICE",
+          "IF"
+        ]
+      },
+      {
+        "name": "الموردون",
+        "terms": [
+          "التعريف الموحد للمقاولة",
+          "التعريف الضريبي",
+          "ICE",
+          "IF"
+        ]
+      },
+      {
+        "name": "اقرأني",
+        "terms": []
+      }
+    ]
+  },
+  {
+    "open": true,
+    "file": "accountant-fr.xlsx",
+    "sheets": [
+      {
+        "name": "Factures clients",
+        "terms": []
+      },
+      {
+        "name": "Avoirs clients",
+        "terms": []
+      },
+      {
+        "name": "Paiements clients",
+        "terms": []
+      },
+      {
+        "name": "Factures fournisseurs",
+        "terms": []
+      },
+      {
+        "name": "Avoirs fournisseurs",
+        "terms": []
+      },
+      {
+        "name": "Paiements fournisseurs",
+        "terms": []
+      },
+      {
+        "name": "Soldes d'ouverture",
+        "terms": []
+      },
+      {
+        "name": "Dépenses",
+        "terms": []
+      },
+      {
+        "name": "Rapport de taxes",
+        "terms": []
+      },
+      {
+        "name": "Balance âgée clients",
+        "terms": []
+      },
+      {
+        "name": "Balance âgée fournisseurs",
+        "terms": []
+      },
+      {
+        "name": "Clients",
+        "terms": [
+          "ICE",
+          "IF"
+        ]
+      },
+      {
+        "name": "Fournisseurs",
+        "terms": [
+          "ICE",
+          "IF"
+        ]
+      },
+      {
+        "name": "Lisez-moi",
+        "terms": []
+      }
+    ]
+  },
+  {
+    "open": true,
+    "file": "purchases-ar.xlsx",
+    "sheets": [
+      {
+        "name": "اللائحة",
+        "terms": [
+          "التعريف الموحد للمقاولة",
+          "ICE"
+        ]
+      }
+    ]
+  },
+  {
+    "open": true,
+    "file": "purchases-fr.xlsx",
+    "sheets": [
+      {
+        "name": "Liste",
+        "terms": [
+          "ICE"
+        ]
+      }
+    ]
+  },
+  {
+    "open": true,
+    "file": "sales-ar.xlsx",
+    "sheets": [
+      {
+        "name": "اللائحة",
+        "terms": []
+      }
+    ]
+  },
+  {
+    "open": true,
+    "file": "sales-fr.xlsx",
+    "sheets": [
+      {
+        "name": "Liste",
+        "terms": []
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "project": "mosaid-r4-f6-21b7b5620",
+  "freeze": "21b7b5620e52a08f3ddff0905df2604e06bcf885",
+  "selfSignupImmediatelyBeforeTeardown": false,
+  "restoredOffChecks": 6,
+  "awsCopiesCreated": 0,
+  "containers": 0,
+  "volumes": 0,
+  "networks": 0,
+  "taggedImages": 0,
+  "listeners": 0
+}

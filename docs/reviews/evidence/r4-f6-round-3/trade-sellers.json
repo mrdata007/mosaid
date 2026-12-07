@@ -1,0 +1,210 @@
+[
+  {
+    "profile": "construction",
+    "path": "import",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "ui": {
+      "http": 200,
+      "rtl": false,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        38167,
+        7289,
+        45456
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "construction",
+    "path": "zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "ui": {
+      "http": 200,
+      "rtl": true,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        38167,
+        7289,
+        45456
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "wholesaler",
+    "path": "import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "ui": {
+      "http": 200,
+      "rtl": true,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        16343,
+        2816,
+        19159
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "wholesaler",
+    "path": "zero",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "ui": {
+      "http": 200,
+      "rtl": false,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        16343,
+        2816,
+        19159
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "workshop",
+    "path": "import",
+    "lang": "ar",
+    "viewport": {
+      "width": 360,
+      "height": 640
+    },
+    "ui": {
+      "http": 200,
+      "rtl": true,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        32334,
+        4821,
+        37155
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "workshop",
+    "path": "zero",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "ui": {
+      "http": 200,
+      "rtl": false,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        32334,
+        4821,
+        37155
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "services",
+    "path": "zero",
+    "lang": "ar",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "ui": {
+      "http": 200,
+      "rtl": true,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        96137,
+        18439,
+        114576
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  },
+  {
+    "profile": "services",
+    "path": "import",
+    "lang": "fr",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "ui": {
+      "http": 200,
+      "rtl": false,
+      "priceVisible": true,
+      "costControlsVisible": false,
+      "fit": true
+    },
+    "quote": {
+      "matchedOwner": true,
+      "amounts": [
+        96137,
+        18439,
+        114576
+      ],
+      "canSell": true,
+      "seesCosts": false
+    }
+  }
+]

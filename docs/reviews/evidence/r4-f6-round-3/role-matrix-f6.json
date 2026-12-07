@@ -1,0 +1,538 @@
+{
+  "copy": "mosaid-r4-f6-21b7b5620",
+  "revision": "21b7b5620e52a08f3ddff0905df2604e06bcf885",
+  "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+  "company": "R4 BTP 561ae8d3 (test construction)",
+  "roleCases": [
+    {
+      "label": "owner",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [
+            "costCentimes",
+            "minMarginBp",
+            "rateBp",
+            "unitCostCentimes"
+          ],
+          "saleKeys": [
+            "priceCentimes"
+          ]
+        },
+        {
+          "operation": "calc.versions",
+          "costKeys": [
+            "costCentimes"
+          ],
+          "saleKeys": [
+            "priceCentimes"
+          ]
+        },
+        {
+          "operation": "calc.own_hints",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "308,63 DH",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": true,
+      "costPanelVisible": true,
+      "quoteActionLabels": []
+    },
+    {
+      "label": "calc.use only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": null,
+      "targetVisible": false,
+      "discountVisible": false,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": []
+    },
+    {
+      "label": "seller before target",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes"
+          ]
+        },
+        {
+          "operation": "calc.price_set",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes",
+            "targetHtCentimes"
+          ]
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "308,63 DH",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": [],
+      "targetWriteHttp": 200,
+      "canCreateInUI": true
+    },
+    {
+      "label": "seller before target",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes"
+          ]
+        },
+        {
+          "operation": "calc.quote_preview",
+          "costKeys": [],
+          "saleKeys": [
+            "htCentimes",
+            "listUnitPriceCentimes",
+            "ttcCentimes"
+          ]
+        },
+        {
+          "operation": "calc.price_set",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "308,63 DH",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": [],
+      "targetWriteHttp": 200,
+      "canCreateInUI": true
+    },
+    {
+      "label": "seller unpriced",
+      "lang": "fr",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.quote_preview",
+          "costKeys": [],
+          "saleKeys": [
+            "htCentimes"
+          ]
+        },
+        {
+          "operation": "calc.price_set",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "À chiffrer",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": [],
+      "targetWriteHttp": 200,
+      "canCreateInUI": true
+    },
+    {
+      "label": "cost and sale",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [
+            "costCentimes",
+            "minMarginBp",
+            "rateBp",
+            "unitCostCentimes"
+          ],
+          "saleKeys": [
+            "priceCentimes",
+            "targetHtCentimes"
+          ]
+        },
+        {
+          "operation": "calc.versions",
+          "costKeys": [
+            "costCentimes"
+          ],
+          "saleKeys": [
+            "priceCentimes"
+          ]
+        },
+        {
+          "operation": "calc.own_hints",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "350,00 DH",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": true,
+      "costPanelVisible": true,
+      "quoteActionLabels": []
+    },
+    {
+      "label": "same session after cost revocation",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes",
+            "targetHtCentimes"
+          ]
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": "350,00 DH",
+      "targetVisible": true,
+      "discountVisible": true,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": []
+    },
+    {
+      "label": "cost-view only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        },
+        {
+          "operation": "calc.get",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ],
+      "priceText": null,
+      "targetVisible": false,
+      "discountVisible": false,
+      "costSliderVisible": false,
+      "costPanelVisible": false,
+      "quoteActionLabels": []
+    },
+    {
+      "label": "site-scoped",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [
+        {
+          "operation": "calc.stats",
+          "costKeys": [],
+          "saleKeys": []
+        }
+      ],
+      "calcNavigation": [
+        "/a/calculateur/calculs"
+      ]
+    },
+    {
+      "label": "read only",
+      "lang": "ar",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "network": [],
+      "calcNavigation": []
+    }
+  ],
+  "observations": [],
+  "outcomes": [
+    {
+      "check": "Owner prices at cost with 0% rate",
+      "ok": true
+    },
+    {
+      "check": "Delegated sale and update",
+      "lang": "ar",
+      "rights": {
+        "canSell": true,
+        "canPrice": false
+      },
+      "sale": {
+        "hasPrice": true,
+        "targetCentimes": 35000,
+        "seller": [
+          35000,
+          7000,
+          42000
+        ],
+        "owner": [
+          35000,
+          7000,
+          42000
+        ],
+        "quote": [
+          35000,
+          7000,
+          42000
+        ]
+      },
+      "privacy": {
+        "get": {
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes",
+            "targetHtCentimes"
+          ]
+        },
+        "preview": {
+          "costKeys": [],
+          "saleKeys": [
+            "htCentimes",
+            "listUnitPriceCentimes",
+            "targetHtCentimes",
+            "ttcCentimes"
+          ]
+        }
+      },
+      "idempotence": {
+        "sameQuote": true,
+        "repeatUpdateHttp": 409,
+        "repeatKeepsQuote": true
+      },
+      "afterDiscount": {
+        "quote": [
+          35000,
+          7000,
+          42000
+        ],
+        "preview": [
+          35000,
+          7000,
+          42000
+        ],
+        "storedBp": 500
+      }
+    },
+    {
+      "check": "Delegated sale and update",
+      "lang": "fr",
+      "rights": {
+        "canSell": true,
+        "canPrice": false
+      },
+      "sale": {
+        "hasPrice": true,
+        "targetCentimes": 35000,
+        "seller": [
+          35000,
+          7000,
+          42000
+        ],
+        "owner": [
+          35000,
+          7000,
+          42000
+        ],
+        "quote": [
+          35000,
+          7000,
+          42000
+        ]
+      },
+      "privacy": {
+        "get": {
+          "costKeys": [],
+          "saleKeys": [
+            "priceCentimes",
+            "targetHtCentimes"
+          ]
+        },
+        "preview": {
+          "costKeys": [],
+          "saleKeys": [
+            "htCentimes",
+            "listUnitPriceCentimes",
+            "targetHtCentimes",
+            "ttcCentimes"
+          ]
+        }
+      },
+      "idempotence": {
+        "sameQuote": true,
+        "repeatUpdateHttp": 409,
+        "repeatKeepsQuote": true
+      },
+      "afterDiscount": {
+        "quote": [
+          35000,
+          7000,
+          42000
+        ],
+        "preview": [
+          35000,
+          7000,
+          42000
+        ],
+        "storedBp": 500
+      }
+    },
+    {
+      "check": "Seller 0% calculation",
+      "priceIsNull": true,
+      "blockers": [
+        "to_price"
+      ],
+      "quoteLines": 0,
+      "figures": {
+        "costKeys": [],
+        "saleKeys": [
+          "htCentimes"
+        ]
+      },
+      "afterTarget": {
+        "ht": 700000,
+        "blockers": [],
+        "quoteMade": true
+      }
+    },
+    {
+      "check": "Cost change applies to next request",
+      "keepsSale": true,
+      "revoked": {
+        "costKeys": [],
+        "saleKeys": [
+          "priceCentimes",
+          "targetHtCentimes"
+        ]
+      },
+      "restored": {
+        "costKeys": [
+          "costCentimes",
+          "minMarginBp",
+          "rateBp",
+          "unitCostCentimes"
+        ],
+        "saleKeys": [
+          "priceCentimes",
+          "targetHtCentimes"
+        ]
+      }
+    }
+  ]
+}

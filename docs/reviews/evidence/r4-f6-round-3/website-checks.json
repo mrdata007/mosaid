@@ -1,0 +1,3830 @@
+{
+  "revision": "21b7b5620e52a08f3ddff0905df2604e06bcf885",
+  "copy": "mosaid-r4-f6-21b7b5620",
+  "matrix": {
+    "437": {
+      "checks": 4,
+      "failed": 0
+    },
+    "438": {
+      "checks": 22,
+      "failed": 0
+    },
+    "439": {
+      "checks": 12,
+      "failed": 0
+    },
+    "441": {
+      "checks": 18,
+      "failed": 0
+    },
+    "442": {
+      "checks": 98,
+      "failed": 0
+    },
+    "452": {
+      "checks": 780,
+      "failed": 0
+    },
+    "453": {
+      "checks": 2,
+      "failed": 0
+    },
+    "454": {
+      "checks": 2,
+      "failed": 0
+    },
+    "site": {
+      "checks": 32,
+      "failed": 0
+    }
+  },
+  "linkChecks": [
+    {
+      "path": "/",
+      "status": 200
+    },
+    {
+      "path": "/articles/ar-calcul-marge-commerciale.html",
+      "status": 200
+    },
+    {
+      "path": "/ar.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/calcul-marge-commerciale.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/attachements-decomptes-travaux.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/bordereau-prix-offre-financiere.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/caution-definitive-retenue-garantie.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/cheques-lcn-portefeuille.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/cout-de-revient-atelier.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/delais-paiement-relance-impayes.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/fiche-stock-par-depot.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/index.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/inventaire-stock-minimum.html",
+      "status": 200
+    },
+    {
+      "path": "/comparatifs/index.html",
+      "status": 200
+    },
+    {
+      "path": "/articles/mentions-facture-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/comptabilite-facturation-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/connecteurs.html",
+      "status": 200
+    },
+    {
+      "path": "/demo.html",
+      "status": 200
+    },
+    {
+      "path": "/guide-marches-publics-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/erp-software-morocco.html",
+      "status": 200
+    },
+    {
+      "path": "/ia-pour-les-entreprises.html",
+      "status": 200
+    },
+    {
+      "path": "/legal.html",
+      "status": 200
+    },
+    {
+      "path": "/guides/index.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-btp-suivi-chantier.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-cheques-lcn-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-erp-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-gestion-production-atelier.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-gestion-commerciale-negoce.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-gestion-stock-achats.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-paie-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/logiciel-marches-publics-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/maroc/index.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/",
+      "status": 200
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/index.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "status": 200
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/calculateur-devis-marge-btp-atelier.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/calculateur-amendes-loi-69-21.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/",
+      "status": 200
+    },
+    {
+      "path": "/outils/simulateur-prix-reference-marches-publics.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/calculateur-retenue-garantie-btp.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/convertisseur-montant-lettres-ice-tva.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/index.html",
+      "status": 200
+    },
+    {
+      "path": "/outils/simulateur-salaire-net-brut-maroc.html",
+      "status": 200
+    },
+    {
+      "path": "/securite-donnees.html",
+      "status": 200
+    },
+    {
+      "path": "/secteurs/index.html",
+      "status": 200
+    },
+    {
+      "path": "/tarifs.html",
+      "status": 200
+    }
+  ],
+  "externalBeforeConsent": 0,
+  "stableMobileMenuCases": 28,
+  "stableMobileMenuFailures": [],
+  "additionalCurrency": [
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "ttc 1.005",
+      "actual": [
+        84,
+        17,
+        101
+      ],
+      "expected": [
+        84,
+        17,
+        101
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "ht 1.005",
+      "actual": [
+        101,
+        20,
+        121
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "1,005 / keystrokes",
+      "actual": [
+        100500,
+        20100,
+        120600
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "VAT input control",
+      "fixture": "1,005 / keystrokes",
+      "actual": {
+        "value": "1005",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "1,005 / insertText",
+      "actual": [
+        100500,
+        20100,
+        120600
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "VAT input control",
+      "fixture": "1,005 / insertText",
+      "actual": {
+        "value": "1005",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "1 234,565 / keystrokes",
+      "actual": [
+        123456500,
+        24691300,
+        148147800
+      ],
+      "expected": [
+        123457,
+        24691,
+        148148
+      ],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "VAT input control",
+      "fixture": "1 234,565 / keystrokes",
+      "actual": {
+        "value": "1234565",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 360,
+      "suite": "VAT exact and French entry",
+      "fixture": "1 234,565 / insertText",
+      "actual": [
+        123456500,
+        24691300,
+        148147800
+      ],
+      "expected": [
+        123457,
+        24691,
+        148148
+      ],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "VAT input control",
+      "fixture": "1 234,565 / insertText",
+      "actual": {
+        "value": "1234565",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 360,
+      "suite": "VAT invalid controls",
+      "fixture": "(empty)",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "VAT invalid controls",
+      "fixture": "text",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "VAT invalid controls",
+      "fixture": "-15.125",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "VAT invalid controls",
+      "fixture": "0.144",
+      "actual": [
+        14,
+        3,
+        17
+      ],
+      "expected": [
+        14,
+        3,
+        17
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "100.05",
+        "dv-chutes": 0,
+        "dv-heures": 0,
+        "dv-tauxh": 0,
+        "dv-fraisch": 0,
+        "dv-fg": 0,
+        "dv-marge": 0,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": "100.05 HT at 10%",
+      "actual": [
+        10005,
+        1001,
+        11006
+      ],
+      "expected": [
+        10005,
+        1001,
+        11006
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "20.115",
+        "dv-chutes": 8,
+        "dv-heures": "2.525",
+        "dv-tauxh": "46.125",
+        "dv-fraisch": "1.015",
+        "dv-fg": 4,
+        "dv-marge": 8,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "40.125",
+        "dv-chutes": 9,
+        "dv-heures": "2.525",
+        "dv-tauxh": "47.125",
+        "dv-fraisch": "2.015",
+        "dv-fg": 5,
+        "dv-marge": 9,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "60.135",
+        "dv-chutes": 10,
+        "dv-heures": "2.525",
+        "dv-tauxh": "48.125",
+        "dv-fraisch": "3.015",
+        "dv-fg": 6,
+        "dv-marge": 10,
+        "dv-tva": 7
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "80.145",
+        "dv-chutes": 11,
+        "dv-heures": "2.525",
+        "dv-tauxh": "49.125",
+        "dv-fraisch": "4.015",
+        "dv-fg": 7,
+        "dv-marge": 11,
+        "dv-tva": 0
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "100.155",
+        "dv-chutes": 12,
+        "dv-heures": "2.525",
+        "dv-tauxh": "50.125",
+        "dv-fraisch": "5.015",
+        "dv-fg": 8,
+        "dv-marge": 12,
+        "dv-tva": 20
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "120.165",
+        "dv-chutes": 13,
+        "dv-heures": "2.525",
+        "dv-tauxh": "51.125",
+        "dv-fraisch": "6.015",
+        "dv-fg": 9,
+        "dv-marge": 13,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "140.175",
+        "dv-chutes": 14,
+        "dv-heures": "2.525",
+        "dv-tauxh": "52.125",
+        "dv-fraisch": "7.015",
+        "dv-fg": 10,
+        "dv-marge": 14,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "160.185",
+        "dv-chutes": 15,
+        "dv-heures": "2.525",
+        "dv-tauxh": "53.125",
+        "dv-fraisch": "8.015",
+        "dv-fg": 11,
+        "dv-marge": 15,
+        "dv-tva": 7
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "180.195",
+        "dv-chutes": 16,
+        "dv-heures": "2.525",
+        "dv-tauxh": "54.125",
+        "dv-fraisch": "9.015",
+        "dv-fg": 12,
+        "dv-marge": 16,
+        "dv-tva": 0
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "200.205",
+        "dv-chutes": 17,
+        "dv-heures": "2.525",
+        "dv-tauxh": "55.125",
+        "dv-fraisch": "10.015",
+        "dv-fg": 13,
+        "dv-marge": 17,
+        "dv-tva": 20
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "220.215",
+        "dv-chutes": 18,
+        "dv-heures": "2.525",
+        "dv-tauxh": "56.125",
+        "dv-fraisch": "11.015",
+        "dv-fg": 14,
+        "dv-marge": 18,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "240.225",
+        "dv-chutes": 19,
+        "dv-heures": "2.525",
+        "dv-tauxh": "57.125",
+        "dv-fraisch": "12.015",
+        "dv-fg": 15,
+        "dv-marge": 19,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 10000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 10,
+        "amounts": [
+          "100.05",
+          "100.05",
+          "100.05"
+        ]
+      },
+      "actual": [
+        [
+          10005,
+          11006,
+          1101,
+          1101,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          2202,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          3303,
+          9905
+        ]
+      ],
+      "expected": [
+        [
+          10005,
+          11006,
+          1101,
+          1101,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          2202,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          3303,
+          9905
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 100.05,100.05,100.05",
+      "actual": [
+        70000,
+        33018,
+        3303,
+        29715
+      ],
+      "expected": [
+        70000,
+        33018,
+        3303,
+        29715
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 10000,
+        "rate": 5,
+        "cap": 7,
+        "vat": 20,
+        "amounts": [
+          "110.005",
+          "300.145",
+          "499.995"
+        ]
+      },
+      "actual": [
+        [
+          11001,
+          13201,
+          660,
+          660,
+          12541
+        ],
+        [
+          30015,
+          36018,
+          1801,
+          2461,
+          34217
+        ],
+        [
+          50000,
+          60000,
+          3000,
+          5461,
+          57000
+        ]
+      ],
+      "expected": [
+        [
+          11001,
+          13201,
+          660,
+          660,
+          12541
+        ],
+        [
+          30015,
+          36018,
+          1801,
+          2461,
+          34217
+        ],
+        [
+          50000,
+          60000,
+          3000,
+          5461,
+          57000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 110.005,300.145,499.995",
+      "actual": [
+        70000,
+        109219,
+        5461,
+        103758
+      ],
+      "expected": [
+        70000,
+        109219,
+        5461,
+        103758
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 10,
+        "amounts": [
+          "600.005",
+          "200.015",
+          "300.055"
+        ]
+      },
+      "actual": [
+        [
+          60001,
+          66001,
+          6600,
+          6600,
+          59401
+        ],
+        [
+          20002,
+          22002,
+          400,
+          7000,
+          21602
+        ],
+        [
+          30006,
+          33007,
+          0,
+          7000,
+          33007
+        ]
+      ],
+      "expected": [
+        [
+          60001,
+          66001,
+          6600,
+          6600,
+          59401
+        ],
+        [
+          20002,
+          22002,
+          400,
+          7000,
+          21602
+        ],
+        [
+          30006,
+          33007,
+          0,
+          7000,
+          33007
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 600.005,200.015,300.055",
+      "actual": [
+        7000,
+        121010,
+        7000,
+        114010
+      ],
+      "expected": [
+        7000,
+        121010,
+        7000,
+        114010
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 14,
+        "amounts": [
+          "",
+          "",
+          ""
+        ]
+      },
+      "actual": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Zero statement empty state",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 7,
+        "cap": 5,
+        "vat": 7,
+        "amounts": [
+          "300.125",
+          "",
+          ""
+        ]
+      },
+      "actual": [
+        [
+          30013,
+          32114,
+          2248,
+          2248,
+          29866
+        ],
+        [
+          0,
+          0,
+          0,
+          2248,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2248,
+          0
+        ]
+      ],
+      "expected": [
+        [
+          30013,
+          32114,
+          2248,
+          2248,
+          29866
+        ]
+      ],
+      "ok": false
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 300.125,,",
+      "actual": [
+        5000,
+        32114,
+        2248,
+        29866
+      ],
+      "expected": [
+        5000,
+        32114,
+        2248,
+        29866
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 7,
+        "cap": 5,
+        "vat": 0,
+        "amounts": [
+          "99.995",
+          "31.015",
+          "15.335"
+        ]
+      },
+      "actual": [
+        [
+          10000,
+          10000,
+          700,
+          700,
+          9300
+        ],
+        [
+          3102,
+          3102,
+          217,
+          917,
+          2885
+        ],
+        [
+          1534,
+          1534,
+          107,
+          1024,
+          1427
+        ]
+      ],
+      "expected": [
+        [
+          10000,
+          10000,
+          700,
+          700,
+          9300
+        ],
+        [
+          3102,
+          3102,
+          217,
+          917,
+          2885
+        ],
+        [
+          1534,
+          1534,
+          107,
+          1024,
+          1427
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 99.995,31.015,15.335",
+      "actual": [
+        5000,
+        14636,
+        1024,
+        13612
+      ],
+      "expected": [
+        5000,
+        14636,
+        1024,
+        13612
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": "F5 known case 8,000.00",
+      "actual": [
+        800000,
+        727365,
+        72635,
+        950760
+      ],
+      "expected": [
+        800000,
+        727365,
+        72635,
+        950760
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "0.135"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "499.145"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "1500.155"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "3000.165"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "4999.175"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "5000.185"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "5999.195"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "6000.205"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "7001.215"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "8500.225"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "11199.235"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "15000.245"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "0.255"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "499.265"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "1500.275"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "3000.285"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "4999.295"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "5000.305"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "5999.315"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "6000.325"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "7001.335"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "8500.345"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "11199.355"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "15000.365"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "50.105",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 113,
+      "expected": 113,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "163.115",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 506,
+      "expected": 506,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "276.125",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 1091,
+      "expected": 1091,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "389.135",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 876,
+      "expected": 876,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "502.145",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 1557,
+      "expected": 1557,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "615.155",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 2430,
+      "expected": 2430,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "728.165",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 1638,
+      "expected": 1638,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "841.175",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 2608,
+      "expected": 2608,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "954.185",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 3769,
+      "expected": 3769,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1067.195",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 2401,
+      "expected": 2401,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1180.205",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 3659,
+      "expected": 3659,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1293.215",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 5108,
+      "expected": 5108,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1406.225",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 3164,
+      "expected": 3164,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1519.235",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 4710,
+      "expected": 4710,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1632.245",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 6447,
+      "expected": 6447,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1745.255",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 3927,
+      "expected": 3927,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1858.265",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 5761,
+      "expected": 5761,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1971.275",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 7787,
+      "expected": 7787,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2084.285",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 4690,
+      "expected": 4690,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2197.295",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 6812,
+      "expected": 6812,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2310.305",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 9126,
+      "expected": 9126,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2423.315",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 5452,
+      "expected": 5452,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2536.325",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 7863,
+      "expected": 7863,
+      "ok": true
+    },
+    {
+      "width": 360,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2649.335",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 10465,
+      "expected": 10465,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "ttc 1.005",
+      "actual": [
+        84,
+        17,
+        101
+      ],
+      "expected": [
+        84,
+        17,
+        101
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "ht 1.005",
+      "actual": [
+        101,
+        20,
+        121
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "1,005 / keystrokes",
+      "actual": [
+        100500,
+        20100,
+        120600
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "VAT input control",
+      "fixture": "1,005 / keystrokes",
+      "actual": {
+        "value": "1005",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "1,005 / insertText",
+      "actual": [
+        100500,
+        20100,
+        120600
+      ],
+      "expected": [
+        101,
+        20,
+        121
+      ],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "VAT input control",
+      "fixture": "1,005 / insertText",
+      "actual": {
+        "value": "1005",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "1 234,565 / keystrokes",
+      "actual": [
+        123456500,
+        24691300,
+        148147800
+      ],
+      "expected": [
+        123457,
+        24691,
+        148148
+      ],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "VAT input control",
+      "fixture": "1 234,565 / keystrokes",
+      "actual": {
+        "value": "1234565",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 390,
+      "suite": "VAT exact and French entry",
+      "fixture": "1 234,565 / insertText",
+      "actual": [
+        123456500,
+        24691300,
+        148147800
+      ],
+      "expected": [
+        123457,
+        24691,
+        148148
+      ],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "VAT input control",
+      "fixture": "1 234,565 / insertText",
+      "actual": {
+        "value": "1234565",
+        "badInput": false,
+        "lang": "fr"
+      }
+    },
+    {
+      "width": 390,
+      "suite": "VAT invalid controls",
+      "fixture": "(empty)",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT invalid controls",
+      "fixture": "text",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT invalid controls",
+      "fixture": "-15.125",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "VAT invalid controls",
+      "fixture": "0.144",
+      "actual": [
+        14,
+        3,
+        17
+      ],
+      "expected": [
+        14,
+        3,
+        17
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "100.05",
+        "dv-chutes": 0,
+        "dv-heures": 0,
+        "dv-tauxh": 0,
+        "dv-fraisch": 0,
+        "dv-fg": 0,
+        "dv-marge": 0,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": "100.05 HT at 10%",
+      "actual": [
+        10005,
+        1001,
+        11006
+      ],
+      "expected": [
+        10005,
+        1001,
+        11006
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "20.115",
+        "dv-chutes": 8,
+        "dv-heures": "2.525",
+        "dv-tauxh": "46.125",
+        "dv-fraisch": "1.015",
+        "dv-fg": 4,
+        "dv-marge": 8,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "40.125",
+        "dv-chutes": 9,
+        "dv-heures": "2.525",
+        "dv-tauxh": "47.125",
+        "dv-fraisch": "2.015",
+        "dv-fg": 5,
+        "dv-marge": 9,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "60.135",
+        "dv-chutes": 10,
+        "dv-heures": "2.525",
+        "dv-tauxh": "48.125",
+        "dv-fraisch": "3.015",
+        "dv-fg": 6,
+        "dv-marge": 10,
+        "dv-tva": 7
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "80.145",
+        "dv-chutes": 11,
+        "dv-heures": "2.525",
+        "dv-tauxh": "49.125",
+        "dv-fraisch": "4.015",
+        "dv-fg": 7,
+        "dv-marge": 11,
+        "dv-tva": 0
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "100.155",
+        "dv-chutes": 12,
+        "dv-heures": "2.525",
+        "dv-tauxh": "50.125",
+        "dv-fraisch": "5.015",
+        "dv-fg": 8,
+        "dv-marge": 12,
+        "dv-tva": 20
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "120.165",
+        "dv-chutes": 13,
+        "dv-heures": "2.525",
+        "dv-tauxh": "51.125",
+        "dv-fraisch": "6.015",
+        "dv-fg": 9,
+        "dv-marge": 13,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "140.175",
+        "dv-chutes": 14,
+        "dv-heures": "2.525",
+        "dv-tauxh": "52.125",
+        "dv-fraisch": "7.015",
+        "dv-fg": 10,
+        "dv-marge": 14,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "160.185",
+        "dv-chutes": 15,
+        "dv-heures": "2.525",
+        "dv-tauxh": "53.125",
+        "dv-fraisch": "8.015",
+        "dv-fg": 11,
+        "dv-marge": 15,
+        "dv-tva": 7
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "180.195",
+        "dv-chutes": 16,
+        "dv-heures": "2.525",
+        "dv-tauxh": "54.125",
+        "dv-fraisch": "9.015",
+        "dv-fg": 12,
+        "dv-marge": 16,
+        "dv-tva": 0
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "200.205",
+        "dv-chutes": 17,
+        "dv-heures": "2.525",
+        "dv-tauxh": "55.125",
+        "dv-fraisch": "10.015",
+        "dv-fg": 13,
+        "dv-marge": 17,
+        "dv-tva": 20
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "220.215",
+        "dv-chutes": 18,
+        "dv-heures": "2.525",
+        "dv-tauxh": "56.125",
+        "dv-fraisch": "11.015",
+        "dv-fg": 14,
+        "dv-marge": 18,
+        "dv-tva": 14
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Quote line reconciliation",
+      "fixture": {
+        "dv-mat": "240.225",
+        "dv-chutes": 19,
+        "dv-heures": "2.525",
+        "dv-tauxh": "57.125",
+        "dv-fraisch": "12.015",
+        "dv-fg": 15,
+        "dv-marge": 19,
+        "dv-tva": 10
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 10000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 10,
+        "amounts": [
+          "100.05",
+          "100.05",
+          "100.05"
+        ]
+      },
+      "actual": [
+        [
+          10005,
+          11006,
+          1101,
+          1101,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          2202,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          3303,
+          9905
+        ]
+      ],
+      "expected": [
+        [
+          10005,
+          11006,
+          1101,
+          1101,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          2202,
+          9905
+        ],
+        [
+          10005,
+          11006,
+          1101,
+          3303,
+          9905
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 100.05,100.05,100.05",
+      "actual": [
+        70000,
+        33018,
+        3303,
+        29715
+      ],
+      "expected": [
+        70000,
+        33018,
+        3303,
+        29715
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 10000,
+        "rate": 5,
+        "cap": 7,
+        "vat": 20,
+        "amounts": [
+          "110.005",
+          "300.145",
+          "499.995"
+        ]
+      },
+      "actual": [
+        [
+          11001,
+          13201,
+          660,
+          660,
+          12541
+        ],
+        [
+          30015,
+          36018,
+          1801,
+          2461,
+          34217
+        ],
+        [
+          50000,
+          60000,
+          3000,
+          5461,
+          57000
+        ]
+      ],
+      "expected": [
+        [
+          11001,
+          13201,
+          660,
+          660,
+          12541
+        ],
+        [
+          30015,
+          36018,
+          1801,
+          2461,
+          34217
+        ],
+        [
+          50000,
+          60000,
+          3000,
+          5461,
+          57000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 110.005,300.145,499.995",
+      "actual": [
+        70000,
+        109219,
+        5461,
+        103758
+      ],
+      "expected": [
+        70000,
+        109219,
+        5461,
+        103758
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 10,
+        "amounts": [
+          "600.005",
+          "200.015",
+          "300.055"
+        ]
+      },
+      "actual": [
+        [
+          60001,
+          66001,
+          6600,
+          6600,
+          59401
+        ],
+        [
+          20002,
+          22002,
+          400,
+          7000,
+          21602
+        ],
+        [
+          30006,
+          33007,
+          0,
+          7000,
+          33007
+        ]
+      ],
+      "expected": [
+        [
+          60001,
+          66001,
+          6600,
+          6600,
+          59401
+        ],
+        [
+          20002,
+          22002,
+          400,
+          7000,
+          21602
+        ],
+        [
+          30006,
+          33007,
+          0,
+          7000,
+          33007
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 600.005,200.015,300.055",
+      "actual": [
+        7000,
+        121010,
+        7000,
+        114010
+      ],
+      "expected": [
+        7000,
+        121010,
+        7000,
+        114010
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 10,
+        "cap": 7,
+        "vat": 14,
+        "amounts": [
+          "",
+          "",
+          ""
+        ]
+      },
+      "actual": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Zero statement empty state",
+      "actual": true,
+      "expected": true,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 7,
+        "cap": 5,
+        "vat": 7,
+        "amounts": [
+          "300.125",
+          "",
+          ""
+        ]
+      },
+      "actual": [
+        [
+          30013,
+          32114,
+          2248,
+          2248,
+          29866
+        ],
+        [
+          0,
+          0,
+          0,
+          2248,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          2248,
+          0
+        ]
+      ],
+      "expected": [
+        [
+          30013,
+          32114,
+          2248,
+          2248,
+          29866
+        ]
+      ],
+      "ok": false
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 300.125,,",
+      "actual": [
+        5000,
+        32114,
+        2248,
+        29866
+      ],
+      "expected": [
+        5000,
+        32114,
+        2248,
+        29866
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": {
+        "contract": 1000,
+        "rate": 7,
+        "cap": 5,
+        "vat": 0,
+        "amounts": [
+          "99.995",
+          "31.015",
+          "15.335"
+        ]
+      },
+      "actual": [
+        [
+          10000,
+          10000,
+          700,
+          700,
+          9300
+        ],
+        [
+          3102,
+          3102,
+          217,
+          917,
+          2885
+        ],
+        [
+          1534,
+          1534,
+          107,
+          1024,
+          1427
+        ]
+      ],
+      "expected": [
+        [
+          10000,
+          10000,
+          700,
+          700,
+          9300
+        ],
+        [
+          3102,
+          3102,
+          217,
+          917,
+          2885
+        ],
+        [
+          1534,
+          1534,
+          107,
+          1024,
+          1427
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Retention cumulative rules",
+      "fixture": "Displayed totals 99.995,31.015,15.335",
+      "actual": [
+        5000,
+        14636,
+        1024,
+        13612
+      ],
+      "expected": [
+        5000,
+        14636,
+        1024,
+        13612
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": "F5 known case 8,000.00",
+      "actual": [
+        800000,
+        727365,
+        72635,
+        950760
+      ],
+      "expected": [
+        800000,
+        727365,
+        72635,
+        950760
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "0.135"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "499.145"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "1500.155"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "3000.165"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "4999.175"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "5000.185"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "5999.195"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "6000.205"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "7001.215"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "8500.225"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "11199.235"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "brut",
+        "amount": "15000.245"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "0.255"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "499.265"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "1500.275"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "3000.285"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "4999.295"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "5000.305"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "5999.315"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "6000.325"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "7001.335"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "8500.345"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "11199.355"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Salary gross and net centimes",
+      "fixture": {
+        "mode": "net",
+        "amount": "15000.365"
+      },
+      "actual": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "50.105",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 113,
+      "expected": 113,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "163.115",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 506,
+      "expected": 506,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "276.125",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 1091,
+      "expected": 1091,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "389.135",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 876,
+      "expected": 876,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "502.145",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 1557,
+      "expected": 1557,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "615.155",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 2430,
+      "expected": 2430,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "728.165",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 1638,
+      "expected": 1638,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "841.175",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 2608,
+      "expected": 2608,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "954.185",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 3769,
+      "expected": 3769,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1067.195",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 2401,
+      "expected": 2401,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1180.205",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 3659,
+      "expected": 3659,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1293.215",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 5108,
+      "expected": 5108,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1406.225",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 3164,
+      "expected": 3164,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1519.235",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 4710,
+      "expected": 4710,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1632.245",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 6447,
+      "expected": 6447,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1745.255",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 3927,
+      "expected": 3927,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1858.265",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 5761,
+      "expected": 5761,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "1971.275",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 7787,
+      "expected": 7787,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2084.285",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 4690,
+      "expected": 4690,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2197.295",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 6812,
+      "expected": 6812,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2310.305",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 9126,
+      "expected": 9126,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2423.315",
+        "date": "2026-03-03",
+        "bp": 225
+      },
+      "actual": 5452,
+      "expected": 5452,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2536.325",
+        "date": "2026-04-02",
+        "bp": 310
+      },
+      "actual": 7863,
+      "expected": 7863,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "suite": "Late payment centimes",
+      "fixture": {
+        "value": "2649.335",
+        "date": "2026-05-03",
+        "bp": 395
+      },
+      "actual": 10465,
+      "expected": 10465,
+      "ok": true
+    }
+  ],
+  "currencyHarnessNotes": [
+    "For retention, blank amount inputs display zero-value placeholders. The empty and one-amount cases reconciled when the zero rows were included."
+  ]
+}

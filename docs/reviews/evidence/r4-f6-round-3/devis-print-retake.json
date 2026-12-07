@@ -1,0 +1,618 @@
+[
+  {
+    "check": "Selected row print",
+    "lang": "fr",
+    "buyer": "ar",
+    "label": "arabic-customer-fr-session",
+    "profile": "services",
+    "number": "DV-2026-0002",
+    "action": true,
+    "print": {
+      "http": 200,
+      "file": true,
+      "kind": "quote",
+      "requested": "fr"
+    },
+    "actionOnTwo": false
+  },
+  {
+    "check": "Selected row print",
+    "lang": "ar",
+    "buyer": "fr",
+    "label": "french-customer-ar-session",
+    "profile": "services",
+    "number": "DV-2026-0003",
+    "action": true,
+    "print": {
+      "http": 200,
+      "file": true,
+      "kind": "quote",
+      "requested": "ar"
+    },
+    "actionOnTwo": false
+  },
+  {
+    "check": "Selected row print",
+    "lang": "fr",
+    "buyer": "fr",
+    "label": "french-customer-fr-session",
+    "profile": "services",
+    "number": "DV-2026-0003",
+    "action": true,
+    "print": {
+      "http": 200,
+      "file": true,
+      "kind": "quote",
+      "requested": "fr"
+    },
+    "actionOnTwo": false
+  },
+  {
+    "check": "Selected row print",
+    "lang": "ar",
+    "buyer": "ar",
+    "label": "cancelled-quote",
+    "profile": "services",
+    "number": "DV-2026-0004",
+    "action": true,
+    "print": {
+      "http": 200,
+      "file": true,
+      "kind": "quote",
+      "requested": "ar"
+    }
+  },
+  {
+    "check": "Selected row print",
+    "lang": "fr",
+    "buyer": "fr",
+    "label": "order-control",
+    "profile": "services",
+    "number": "BC-2026-0002",
+    "error": "locator.click: Timeout 9000ms exceeded."
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "fr",
+    "width": 1280,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 sélectionné(s)",
+        "l": 559.53125,
+        "r": 659.53125,
+        "t": 312.5,
+        "b": 333.5
+      },
+      "clear": {
+        "text": "",
+        "l": 663.53125,
+        "r": 700.3125,
+        "t": 301,
+        "b": 345
+      },
+      "pager": {
+        "text": "1-17 / 17",
+        "l": 806.125,
+        "r": 859.25,
+        "t": 312.5,
+        "b": 333.5
+      },
+      "overlap": false,
+      "scroll": 1280,
+      "viewport": 1280
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "fr",
+    "width": 1024,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 sélectionné(s)",
+        "l": 307.875,
+        "r": 407.875,
+        "t": 333.5,
+        "b": 354.5
+      },
+      "clear": {
+        "text": "",
+        "l": 411.875,
+        "r": 448.65625,
+        "t": 322,
+        "b": 366
+      },
+      "pager": {
+        "text": "1-17 / 17",
+        "l": 554.46875,
+        "r": 607.59375,
+        "t": 333.5,
+        "b": 354.5
+      },
+      "overlap": false,
+      "scroll": 1024,
+      "viewport": 1024
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "fr",
+    "width": 390,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 sélectionné(s)",
+        "l": 35,
+        "r": 135,
+        "t": 411.75,
+        "b": 432.75
+      },
+      "clear": {
+        "text": "",
+        "l": 139,
+        "r": 183,
+        "t": 400.25,
+        "b": 444.25
+      },
+      "pager": {
+        "text": "17 · Devis et commandes",
+        "l": 24,
+        "r": 180.125,
+        "t": 2597.8125,
+        "b": 2618.8125
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "fr",
+    "width": 390,
+    "kind": "invoices",
+    "elements": {
+      "label": {
+        "text": "1 sélectionné(s)",
+        "l": 35,
+        "r": 135,
+        "t": 411.75,
+        "b": 432.75
+      },
+      "clear": {
+        "text": "",
+        "l": 139,
+        "r": 183,
+        "t": 400.25,
+        "b": 444.25
+      },
+      "pager": {
+        "text": "2 · Factures clients",
+        "l": 24,
+        "r": 140.265625,
+        "t": 978.875,
+        "b": 999.875
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "fr",
+    "width": 390,
+    "kind": "contacts",
+    "elements": {
+      "label": {
+        "text": "1 sélectionné(s)",
+        "l": 35,
+        "r": 135,
+        "t": 411.75,
+        "b": 432.75
+      },
+      "clear": {
+        "text": "",
+        "l": 139,
+        "r": 183,
+        "t": 400.25,
+        "b": 444.25
+      },
+      "pager": {
+        "text": "4 · Contacts",
+        "l": 24,
+        "r": 98.703125,
+        "t": 797.75,
+        "b": 818.75
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/achats/commandes",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/inventaire/receptions",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/inventaire/emplacements",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/calculateur/calculs",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/calculateur/tarifs",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/parametres/societes",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/parametres/societes/synthetic-company",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/contacts/contacts?view=list",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/projets/projets",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/chantiers/chantiers",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/ventes/devis",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "fr",
+    "route": "/a/comptabilite/relances",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "ar",
+    "width": 1280,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 محدد",
+        "l": 602.328125,
+        "r": 644.078125,
+        "t": 315.96875,
+        "b": 338.359375
+      },
+      "clear": {
+        "text": "",
+        "l": 561.546875,
+        "r": 598.328125,
+        "t": 305.171875,
+        "b": 349.171875
+      },
+      "pager": {
+        "text": "1-17 / 17",
+        "l": 420.75,
+        "r": 480.3125,
+        "t": 315.96875,
+        "b": 338.359375
+      },
+      "overlap": false,
+      "scroll": 1280,
+      "viewport": 1280
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "ar",
+    "width": 1024,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 محدد",
+        "l": 597.984375,
+        "r": 639.734375,
+        "t": 316.359375,
+        "b": 338.75
+      },
+      "clear": {
+        "text": "",
+        "l": 557.203125,
+        "r": 593.984375,
+        "t": 305.5625,
+        "b": 349.5625
+      },
+      "pager": {
+        "text": "1-17 / 17",
+        "l": 416.40625,
+        "r": 475.96875,
+        "t": 316.359375,
+        "b": 338.75
+      },
+      "overlap": false,
+      "scroll": 1024,
+      "viewport": 1024
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "ar",
+    "width": 390,
+    "kind": "quotes",
+    "elements": {
+      "label": {
+        "text": "1 محدد",
+        "l": 313.25,
+        "r": 355,
+        "t": 374.609375,
+        "b": 397
+      },
+      "clear": {
+        "text": "",
+        "l": 265.25,
+        "r": 309.25,
+        "t": 363.8125,
+        "b": 407.8125
+      },
+      "pager": {
+        "text": "17 · عروض الأثمان والطلبيات",
+        "l": 210.625,
+        "r": 366,
+        "t": 2562,
+        "b": 2584.390625
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "ar",
+    "width": 390,
+    "kind": "invoices",
+    "elements": {
+      "label": {
+        "text": "1 محدد",
+        "l": 313.25,
+        "r": 355,
+        "t": 374.609375,
+        "b": 397
+      },
+      "clear": {
+        "text": "",
+        "l": 265.25,
+        "r": 309.25,
+        "t": 363.8125,
+        "b": 407.8125
+      },
+      "pager": {
+        "text": "2 · فواتير الزبناء",
+        "l": 286.75,
+        "r": 366,
+        "t": 941.890625,
+        "b": 964.28125
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Selection label, clear and pager",
+    "lang": "ar",
+    "width": 390,
+    "kind": "contacts",
+    "elements": {
+      "label": {
+        "text": "1 محدد",
+        "l": 313.25,
+        "r": 355,
+        "t": 374.609375,
+        "b": 397
+      },
+      "clear": {
+        "text": "",
+        "l": 265.25,
+        "r": 309.25,
+        "t": 363.8125,
+        "b": 407.8125
+      },
+      "pager": {
+        "text": "4 · جهات الاتصال",
+        "l": 273.203125,
+        "r": 366,
+        "t": 732.609375,
+        "b": 755
+      },
+      "overlap": false,
+      "scroll": 390,
+      "viewport": 390
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/achats/commandes",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/inventaire/receptions",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/inventaire/emplacements",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/calculateur/calculs",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/calculateur/tarifs",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/parametres/societes",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/parametres/societes/synthetic-company",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/contacts/contacts?view=list",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/projets/projets",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/chantiers/chantiers",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/ventes/devis",
+    "box": {
+      "count": 2,
+      "within": true,
+      "horizontalScroll": false,
+      "overlapWithAction": false
+    }
+  },
+  {
+    "check": "Breadcrumb at 360",
+    "lang": "ar",
+    "route": "/a/comptabilite/relances",
+    "error": "locator.waitFor: Timeout 3800ms exceeded."
+  }
+]

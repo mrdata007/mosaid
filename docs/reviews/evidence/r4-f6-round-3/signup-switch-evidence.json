@@ -1,0 +1,184 @@
+{
+  "phaseOrder": [
+    false,
+    true,
+    false
+  ],
+  "offInitialAndRestoredApi": [
+    {
+      "method": "GET",
+      "endpoint": "/status",
+      "status": 404,
+      "cors": true
+    },
+    {
+      "method": "OPTIONS",
+      "endpoint": "submit",
+      "status": 404,
+      "cors": true
+    },
+    {
+      "method": "OPTIONS",
+      "endpoint": "/verify",
+      "status": 404,
+      "cors": true
+    },
+    {
+      "method": "GET",
+      "endpoint": "/verify",
+      "status": 404,
+      "cors": false
+    },
+    {
+      "method": "POST",
+      "endpoint": "submit",
+      "status": 404,
+      "cors": true
+    },
+    {
+      "method": "POST",
+      "endpoint": "/verify",
+      "status": 404,
+      "cors": true
+    }
+  ],
+  "onApi": [
+    {
+      "method": "GET",
+      "endpoint": "/status",
+      "status": 200,
+      "cors": true
+    },
+    {
+      "method": "OPTIONS",
+      "endpoint": "submit",
+      "status": 204,
+      "cors": true
+    },
+    {
+      "method": "OPTIONS",
+      "endpoint": "/verify",
+      "status": 204,
+      "cors": true
+    },
+    {
+      "method": "GET",
+      "endpoint": "/verify",
+      "status": 404,
+      "cors": false
+    }
+  ],
+  "offPage": [
+    {
+      "width": 360,
+      "scroll": 360,
+      "dir": "ltr",
+      "lang": "fr",
+      "demo": "../demo.html",
+      "legal": "../legal.html",
+      "login": true,
+      "forbiddenCopy": false,
+      "form": true,
+      "demoVisible": true
+    },
+    {
+      "width": 360,
+      "scroll": 360,
+      "dir": "rtl",
+      "lang": "ar",
+      "demo": "../ar-demo.html",
+      "legal": "../legal.html",
+      "login": true,
+      "forbiddenCopy": false,
+      "form": true,
+      "demoVisible": true
+    },
+    {
+      "width": 390,
+      "scroll": 390,
+      "dir": "ltr",
+      "lang": "fr",
+      "demo": "../demo.html",
+      "legal": "../legal.html",
+      "login": true,
+      "forbiddenCopy": false,
+      "form": true,
+      "demoVisible": true
+    }
+  ],
+  "offObservedVisibility": [
+    {
+      "lang": "fr",
+      "size": {
+        "width": 360,
+        "height": 640
+      },
+      "states": [
+        {
+          "id": "signup-off",
+          "hidden": false,
+          "display": "block"
+        },
+        {
+          "id": "signup-form",
+          "hidden": true,
+          "display": "grid"
+        },
+        {
+          "id": "signup-verify",
+          "hidden": true,
+          "display": "none"
+        }
+      ]
+    },
+    {
+      "lang": "ar",
+      "size": {
+        "width": 360,
+        "height": 640
+      },
+      "states": [
+        {
+          "id": "signup-off",
+          "hidden": false,
+          "display": "block"
+        },
+        {
+          "id": "signup-form",
+          "hidden": true,
+          "display": "grid"
+        },
+        {
+          "id": "signup-verify",
+          "hidden": true,
+          "display": "none"
+        }
+      ]
+    },
+    {
+      "lang": "fr",
+      "size": {
+        "width": 390,
+        "height": 844
+      },
+      "states": [
+        {
+          "id": "signup-off",
+          "hidden": false,
+          "display": "block"
+        },
+        {
+          "id": "signup-form",
+          "hidden": true,
+          "display": "grid"
+        },
+        {
+          "id": "signup-verify",
+          "hidden": true,
+          "display": "none"
+        }
+      ]
+    }
+  ],
+  "scope": "The browser fixture used the local site proxy. A distinct loopback origin triggered the browser’s local-network permission checks, so CORS for the configured site origin was checked with the API smoke separately."
+}

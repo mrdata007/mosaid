@@ -1,0 +1,27 @@
+{
+  "enabled": true,
+  "verify": {
+    "button": "Confirmer mon e-mail",
+    "before": {
+      "status": "pending",
+      "company": false
+    },
+    "postsOnPageOpen": 0,
+    "fragmentRemoved": true,
+    "formVisibleWhileConfirming": true,
+    "after": {
+      "status": "verified",
+      "company": true
+    },
+    "postsAfterClick": 1,
+    "confirmationMessage": "Votre adresse e-mail est confirmée. Si votre dossier est validé, vous allez recevoir votre lien d’activation par e-mail pour choisir votre mot de passe et votre code PIN."
+  },
+  "activation": {
+    "fakeMailCaptured": true,
+    "planState": "trial",
+    "days": 30,
+    "phoneConfirmed": true,
+    "error": "locator.click: Timeout 6500ms exceeded."
+  },
+  "other": []
+}

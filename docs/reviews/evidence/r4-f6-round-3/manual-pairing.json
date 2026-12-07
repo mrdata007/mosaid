@@ -1,0 +1,11 @@
+{
+  "companyId": "4c50fead-68eb-422d-96a6-abf92ad1f6c8",
+  "profile": "BTP from zero",
+  "viewport": "390x844",
+  "result": [
+    {
+      "id": "#372 owner can display one-time manual enrolment code",
+      "error": "locator.check: Timeout 6000ms exceeded."
+    }
+  ]
+}

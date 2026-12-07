@@ -1,0 +1,31 @@
+{
+  "ai": {
+    "source": "api/test/calc-ai.test.ts",
+    "passed": 5,
+    "skipped": 30,
+    "scope": "The F6 fixtures used PostgreSQL in the disposable copy and a fake model. The selected cases exercised default off, template/quantity suggestions, regular tender labels and quantities and a comparison against synthetic company-amount markers. The selected run enabled the feature with the test helper and adjusted the full-suite minimum capture count to the sample size."
+  },
+  "lifecycle": {
+    "source": "db/test/lifecycle-events.test.ts",
+    "passed": 4,
+    "skipped": 25
+  },
+  "purgeDryRun": {
+    "demoRequests": 0,
+    "selfSignups": 0
+  },
+  "billingDryRun": {
+    "due": 0,
+    "sent": 0
+  },
+  "lifecycleDryRun": {
+    "claimed": 0,
+    "sent": 0,
+    "due": 268
+  },
+  "lifecycleDestinationsUnset": {
+    "claimed": 0,
+    "sent": 0,
+    "due": 270
+  }
+}

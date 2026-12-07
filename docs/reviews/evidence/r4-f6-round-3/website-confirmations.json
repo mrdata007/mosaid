@@ -1,0 +1,1368 @@
+{
+  "links": [
+    {
+      "path": "/outils/",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/simulateur-prix-reference-marches-publics.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-retenue-garantie-btp.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/simulateur-salaire-net-brut-maroc.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-amendes-loi-69-21.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-devis-marge-btp-atelier.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/convertisseur-montant-lettres-ice-tva.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "width": 360,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/simulateur-prix-reference-marches-publics.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-retenue-garantie-btp.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/simulateur-salaire-net-brut-maroc.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-amendes-loi-69-21.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/calculateur-devis-marge-btp-atelier.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/outils/convertisseur-montant-lettres-ice-tva.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "width": 390,
+      "info": [
+        {
+          "text": "العربية (français uniquement)",
+          "region": "mobile menu",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        },
+        {
+          "text": "",
+          "region": "footer",
+          "link": false,
+          "visible": true,
+          "fit": true,
+          "foreground": [
+            90,
+            92,
+            112
+          ],
+          "background": [
+            255,
+            255,
+            255
+          ],
+          "referenceContrast": 6.56
+        }
+      ],
+      "frenchLink": true,
+      "englishLink": true
+    }
+  ],
+  "downloads": [
+    {
+      "path": "/modeles/modele-facture-devis-maroc-excel.html",
+      "file": "/modeles/files/modele-facture-devis-maroc-2026.xlsx",
+      "status": 200,
+      "bytes": 4374,
+      "ok": true
+    },
+    {
+      "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+      "file": "/modeles/files/modele-situation-travaux-decompte-btp.xlsx",
+      "status": 200,
+      "bytes": 3471,
+      "ok": true
+    },
+    {
+      "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+      "file": "/modeles/files/modele-feuille-pointage-ouvriers.xlsx",
+      "status": 200,
+      "bytes": 3272,
+      "ok": true
+    },
+    {
+      "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+      "file": "/modeles/files/modele-bpde-dossier-marches-publics.xlsx",
+      "status": 200,
+      "bytes": 4204,
+      "ok": true
+    },
+    {
+      "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+      "file": "/modeles/files/modele-echeancier-cheques-lcn.xlsx",
+      "status": 200,
+      "bytes": 3069,
+      "ok": true
+    },
+    {
+      "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+      "file": "/modeles/files/pack-bl-bc-fiche-stock-maroc.xlsx",
+      "status": 200,
+      "bytes": 4763,
+      "ok": true
+    }
+  ],
+  "currency": [
+    {
+      "page": "VAT",
+      "width": 360,
+      "mode": "ttc",
+      "rate": 20,
+      "amt": "1.005",
+      "display": "Montant HT\n0,84 DH\nTVA (20 %)\n0,17 DH\nMontant TTC\n1,01 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 360,
+      "mode": "ht",
+      "rate": 20,
+      "amt": "1.005",
+      "display": "Montant HT\n1,01 DH\nTVA (20 %)\n0,20 DH\nMontant TTC\n1,21 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 360,
+      "mode": "ttc",
+      "rate": 20,
+      "amt": "100.05",
+      "display": "Montant HT\n83,38 DH\nTVA (20 %)\n16,67 DH\nMontant TTC\n100,05 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 360,
+      "mode": "ht",
+      "rate": 10,
+      "amt": "100.05",
+      "display": "Montant HT\n100,05 DH\nTVA (10 %)\n10,01 DH\nMontant TTC\n110,06 DH"
+    },
+    {
+      "page": "Quote simulator",
+      "width": 360,
+      "display": "Déboursé sec\n100,05 DH\nPrix de revient complet\n100,05 DH\nPrix de vente HT\n100,05 DH\nPrix de vente TTC\n110,06 DH\nPoste\tMontant / Ratio\nMatières premières + chutes (0,00 %)\t100,05 DH\nMain-d’œuvre (0,00 h × 0,00 DH)\t0,00 DH\nFrais de chantier / sous-traitance\t0,00 DH\nFrais généraux (0,00 %)\t0,00 DH\nMarge nette en dirhams (Taux de marge : 0,00 %)\t0,00 DH\nTaux de marque (Marge / PV HT) · Coefficient de vente\t0,00 % · ×1,00\nTVA (10 %)\t10,01 DH"
+    },
+    {
+      "page": "Guarantee retention",
+      "width": 360,
+      "display": "Plafond RG (7,00 %)\n700,00 DH\nTravaux cumulés TTC\n330,18 DH\nRG retenue cumulée\n33,03 DH\nTotal net à payer\n297,15 DH\nDécompte\tTravaux HT\tTravaux TTC\tRG prélevée\tRG cumulée\tNet à payer\tStatut plafond\nDécompte n° 1\t100,05 DH\t110,06 DH\t11,01 DH\t11,01 DH\t99,05 DH\tReste 688,99 DH\nDécompte n° 2\t100,05 DH\t110,06 DH\t11,01 DH\t22,02 DH\t99,05 DH\tReste 677,98 DH\nDécompte n° 3\t100,05 DH\t110,06 DH\t11,01 DH\t33,03 DH\t99,05 DH\tReste 666,97 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 390,
+      "mode": "ttc",
+      "rate": 20,
+      "amt": "1.005",
+      "display": "Montant HT\n0,84 DH\nTVA (20 %)\n0,17 DH\nMontant TTC\n1,01 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 390,
+      "mode": "ht",
+      "rate": 20,
+      "amt": "1.005",
+      "display": "Montant HT\n1,01 DH\nTVA (20 %)\n0,20 DH\nMontant TTC\n1,21 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 390,
+      "mode": "ttc",
+      "rate": 20,
+      "amt": "100.05",
+      "display": "Montant HT\n83,38 DH\nTVA (20 %)\n16,67 DH\nMontant TTC\n100,05 DH"
+    },
+    {
+      "page": "VAT",
+      "width": 390,
+      "mode": "ht",
+      "rate": 10,
+      "amt": "100.05",
+      "display": "Montant HT\n100,05 DH\nTVA (10 %)\n10,01 DH\nMontant TTC\n110,06 DH"
+    },
+    {
+      "page": "Quote simulator",
+      "width": 390,
+      "display": "Déboursé sec\n100,05 DH\nPrix de revient complet\n100,05 DH\nPrix de vente HT\n100,05 DH\nPrix de vente TTC\n110,06 DH\nPoste\tMontant / Ratio\nMatières premières + chutes (0,00 %)\t100,05 DH\nMain-d’œuvre (0,00 h × 0,00 DH)\t0,00 DH\nFrais de chantier / sous-traitance\t0,00 DH\nFrais généraux (0,00 %)\t0,00 DH\nMarge nette en dirhams (Taux de marge : 0,00 %)\t0,00 DH\nTaux de marque (Marge / PV HT) · Coefficient de vente\t0,00 % · ×1,00\nTVA (10 %)\t10,01 DH"
+    },
+    {
+      "page": "Guarantee retention",
+      "width": 390,
+      "display": "Plafond RG (7,00 %)\n700,00 DH\nTravaux cumulés TTC\n330,18 DH\nRG retenue cumulée\n33,03 DH\nTotal net à payer\n297,15 DH\nDécompte\tTravaux HT\tTravaux TTC\tRG prélevée\tRG cumulée\tNet à payer\tStatut plafond\nDécompte n° 1\t100,05 DH\t110,06 DH\t11,01 DH\t11,01 DH\t99,05 DH\tReste 688,99 DH\nDécompte n° 2\t100,05 DH\t110,06 DH\t11,01 DH\t22,02 DH\t99,05 DH\tReste 677,98 DH\nDécompte n° 3\t100,05 DH\t110,06 DH\t11,01 DH\t33,03 DH\t99,05 DH\tReste 666,97 DH"
+    }
+  ],
+  "externalAttempts": [],
+  "failures": []
+}
