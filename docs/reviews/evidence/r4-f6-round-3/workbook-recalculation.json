@@ -1,0 +1,513 @@
+{
+  "engine": "Microsoft Excel 16.0",
+  "books": [
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "BPDE",
+          "missingFormulas": []
+        },
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": null,
+          "sheet": "Checklist Dossier Admin",
+          "missingFormulas": []
+        }
+      ],
+      "file": "modele-bpde-dossier-marches-publics.xlsx",
+      "opened": true
+    },
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": 1,
+          "sheet": "Échéancier Chèques & LCN",
+          "missingFormulas": []
+        }
+      ],
+      "file": "modele-echeancier-cheques-lcn.xlsx",
+      "opened": true
+    },
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Facture Maroc 2026",
+          "missingFormulas": []
+        },
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Devis Maroc 2026",
+          "missingFormulas": []
+        }
+      ],
+      "file": "modele-facture-devis-maroc-2026.xlsx",
+      "opened": true
+    },
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Pointage Mensuel",
+          "missingFormulas": []
+        }
+      ],
+      "file": "modele-feuille-pointage-ouvriers.xlsx",
+      "opened": true
+    },
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Décompte Provisoire BTP",
+          "missingFormulas": []
+        }
+      ],
+      "file": "modele-situation-travaux-decompte-btp.xlsx",
+      "opened": true
+    },
+    {
+      "sheets": [
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": null,
+          "sheet": "Bon de Livraison",
+          "missingFormulas": []
+        },
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Bon de Commande",
+          "missingFormulas": []
+        },
+        {
+          "formulaErrors": null,
+          "expectedFormulaCells": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "sheet": "Fiche de Stock",
+          "missingFormulas": []
+        }
+      ],
+      "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+      "opened": true
+    }
+  ],
+  "invoiceAndQuote": [
+    {
+      "first": "110.06",
+      "values": [
+        110.06,
+        110.06,
+        220.12
+      ],
+      "rate": 10.0,
+      "expected": [
+        110.06,
+        110.06,
+        110.06,
+        110.06,
+        110.06,
+        110.06
+      ],
+      "second": "110.06",
+      "ok": true,
+      "total": "220.12",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 100.05
+    },
+    {
+      "first": "1.21",
+      "values": [
+        1.21,
+        1.21,
+        2.42
+      ],
+      "rate": 20.0,
+      "expected": [
+        1.21,
+        1.21,
+        1.21,
+        1.21,
+        1.21,
+        1.21
+      ],
+      "second": "1.21",
+      "ok": true,
+      "total": "2.42",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 1.005
+    },
+    {
+      "first": "11.09",
+      "values": [
+        11.09,
+        11.09,
+        22.18
+      ],
+      "rate": 10.0,
+      "expected": [
+        11.09,
+        11.09,
+        11.09,
+        11.09,
+        11.09,
+        11.09
+      ],
+      "second": "11.09",
+      "ok": true,
+      "total": "22.18",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 10.075
+    },
+    {
+      "first": "126.02",
+      "values": [
+        126.02,
+        126.02,
+        252.04
+      ],
+      "rate": 20.0,
+      "expected": [
+        126.02,
+        126.02,
+        126.02,
+        126.02,
+        126.02,
+        126.02
+      ],
+      "second": "126.02",
+      "ok": true,
+      "total": "252.04",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 105.015
+    },
+    {
+      "first": "110.17",
+      "values": [
+        110.17,
+        110.17,
+        220.34
+      ],
+      "rate": 10.0,
+      "expected": [
+        110.17,
+        110.17,
+        110.17,
+        110.17,
+        110.17,
+        110.17
+      ],
+      "second": "110.17",
+      "ok": true,
+      "total": "220.34",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 100.145
+    },
+    {
+      "first": "385.87",
+      "values": [
+        385.87,
+        385.87,
+        771.74
+      ],
+      "rate": 20.0,
+      "expected": [
+        385.87,
+        385.87,
+        385.87,
+        385.87,
+        385.87,
+        385.87
+      ],
+      "second": "385.87",
+      "ok": true,
+      "total": "771.74",
+      "sheet": "Facture Maroc 2026",
+      "formulaErrors": null,
+      "unit": 321.555
+    },
+    {
+      "first": "110.06",
+      "values": [
+        110.06,
+        110.06,
+        220.12
+      ],
+      "rate": 10.0,
+      "expected": [
+        110.06,
+        110.06,
+        110.06,
+        110.06,
+        110.06,
+        110.06
+      ],
+      "second": "110.06",
+      "ok": true,
+      "total": "220.12",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 100.05
+    },
+    {
+      "first": "1.21",
+      "values": [
+        1.21,
+        1.21,
+        2.42
+      ],
+      "rate": 20.0,
+      "expected": [
+        1.21,
+        1.21,
+        1.21,
+        1.21,
+        1.21,
+        1.21
+      ],
+      "second": "1.21",
+      "ok": true,
+      "total": "2.42",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 1.005
+    },
+    {
+      "first": "11.09",
+      "values": [
+        11.09,
+        11.09,
+        22.18
+      ],
+      "rate": 10.0,
+      "expected": [
+        11.09,
+        11.09,
+        11.09,
+        11.09,
+        11.09,
+        11.09
+      ],
+      "second": "11.09",
+      "ok": true,
+      "total": "22.18",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 10.075
+    },
+    {
+      "first": "126.02",
+      "values": [
+        126.02,
+        126.02,
+        252.04
+      ],
+      "rate": 20.0,
+      "expected": [
+        126.02,
+        126.02,
+        126.02,
+        126.02,
+        126.02,
+        126.02
+      ],
+      "second": "126.02",
+      "ok": true,
+      "total": "252.04",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 105.015
+    },
+    {
+      "first": "110.17",
+      "values": [
+        110.17,
+        110.17,
+        220.34
+      ],
+      "rate": 10.0,
+      "expected": [
+        110.17,
+        110.17,
+        110.17,
+        110.17,
+        110.17,
+        110.17
+      ],
+      "second": "110.17",
+      "ok": true,
+      "total": "220.34",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 100.145
+    },
+    {
+      "first": "385.87",
+      "values": [
+        385.87,
+        385.87,
+        771.74
+      ],
+      "rate": 20.0,
+      "expected": [
+        385.87,
+        385.87,
+        385.87,
+        385.87,
+        385.87,
+        385.87
+      ],
+      "second": "385.87",
+      "ok": true,
+      "total": "771.74",
+      "sheet": "Devis Maroc 2026",
+      "formulaErrors": null,
+      "unit": 321.555
+    }
+  ],
+  "liveDrivers": [
+    {
+      "moved": true,
+      "formula": "=ROUND(D5*E5,2)",
+      "before": 25000.0,
+      "output": "F5",
+      "errors": null,
+      "sheet": "BPDE",
+      "after": 57.75,
+      "file": "modele-bpde-dossier-marches-publics.xlsx",
+      "input": "E5"
+    },
+    {
+      "moved": true,
+      "formula": "=SUM(G4:G8)",
+      "before": 201700.0,
+      "output": "G10",
+      "errors": null,
+      "sheet": "Échéancier Chèques & LCN",
+      "after": 153323.45,
+      "file": "modele-echeancier-cheques-lcn.xlsx",
+      "input": "G4"
+    },
+    {
+      "moved": true,
+      "formula": "=ROUND((C5+D5*0.5)*G5+E5*H5*$E$3+F5*H5*$H$3,2)",
+      "before": 6565.0,
+      "output": "I5",
+      "errors": null,
+      "sheet": "Pointage Mensuel",
+      "after": 3030.0,
+      "file": "modele-feuille-pointage-ouvriers.xlsx",
+      "input": "G5"
+    },
+    {
+      "moved": true,
+      "formula": "=ROUND((F6+G6)*E6,2)",
+      "before": 42750.0,
+      "output": "H6",
+      "errors": null,
+      "sheet": "Décompte Provisoire BTP",
+      "after": 1264.5,
+      "file": "modele-situation-travaux-decompte-btp.xlsx",
+      "input": "E6"
+    },
+    {
+      "moved": true,
+      "formula": "=ROUND(C5*D5,2)",
+      "before": 14400.0,
+      "output": "E5",
+      "errors": null,
+      "sheet": "Bon de Commande",
+      "after": 11550.0,
+      "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+      "input": "D5"
+    }
+  ]
+}

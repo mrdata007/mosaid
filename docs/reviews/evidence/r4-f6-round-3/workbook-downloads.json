@@ -1,0 +1,98 @@
+[
+  {
+    "width": 360,
+    "path": "/modeles/modele-facture-devis-maroc-excel.html",
+    "detailHttp": 200,
+    "file": "modele-facture-devis-maroc-2026.xlsx",
+    "http": 200,
+    "bytes": 4374
+  },
+  {
+    "width": 360,
+    "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+    "detailHttp": 200,
+    "file": "modele-situation-travaux-decompte-btp.xlsx",
+    "http": 200,
+    "bytes": 3471
+  },
+  {
+    "width": 360,
+    "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+    "detailHttp": 200,
+    "file": "modele-feuille-pointage-ouvriers.xlsx",
+    "http": 200,
+    "bytes": 3272
+  },
+  {
+    "width": 360,
+    "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+    "detailHttp": 200,
+    "file": "modele-bpde-dossier-marches-publics.xlsx",
+    "http": 200,
+    "bytes": 4204
+  },
+  {
+    "width": 360,
+    "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+    "detailHttp": 200,
+    "file": "modele-echeancier-cheques-lcn.xlsx",
+    "http": 200,
+    "bytes": 3069
+  },
+  {
+    "width": 360,
+    "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+    "detailHttp": 200,
+    "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+    "http": 200,
+    "bytes": 4763
+  },
+  {
+    "width": 390,
+    "path": "/modeles/modele-facture-devis-maroc-excel.html",
+    "detailHttp": 200,
+    "file": "modele-facture-devis-maroc-2026.xlsx",
+    "http": 200,
+    "bytes": 4374
+  },
+  {
+    "width": 390,
+    "path": "/modeles/modele-situation-travaux-decompte-btp-excel.html",
+    "detailHttp": 200,
+    "file": "modele-situation-travaux-decompte-btp.xlsx",
+    "http": 200,
+    "bytes": 3471
+  },
+  {
+    "width": 390,
+    "path": "/modeles/modele-feuille-pointage-ouvriers-excel.html",
+    "detailHttp": 200,
+    "file": "modele-feuille-pointage-ouvriers.xlsx",
+    "http": 200,
+    "bytes": 3272
+  },
+  {
+    "width": 390,
+    "path": "/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
+    "detailHttp": 200,
+    "file": "modele-bpde-dossier-marches-publics.xlsx",
+    "http": 200,
+    "bytes": 4204
+  },
+  {
+    "width": 390,
+    "path": "/modeles/modele-echeancier-cheques-lcn-excel.html",
+    "detailHttp": 200,
+    "file": "modele-echeancier-cheques-lcn.xlsx",
+    "http": 200,
+    "bytes": 3069
+  },
+  {
+    "width": 390,
+    "path": "/modeles/pack-bon-livraison-commande-fiche-stock-excel.html",
+    "detailHttp": 200,
+    "file": "pack-bl-bc-fiche-stock-maroc.xlsx",
+    "http": 200,
+    "bytes": 4763
+  }
+]
