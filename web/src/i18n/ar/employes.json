@@ -85,7 +85,7 @@
     "leftOn": "تاريخ المغادرة",
     "cnssState": "CNSS",
     "idNumber": "رقم البطاقة الوطنية (CIN)",
-    "cnssNumber": "رقم CNSS",
+    "cnssNumber": "رقم التسجيل في الصندوق الوطني للضمان الاجتماعي",
     "identityStatus": "التحقق من الهوية",
     "payBasis": "أساس الأجر",
     "dayRate": "الأجر",

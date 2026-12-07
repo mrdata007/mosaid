@@ -56,8 +56,8 @@ export const EMPLOYEES_IMPORT_META: ImportTargetMeta = withArabic({
     {
       key: 'cnssNumber',
       labelFr: 'N° CNSS',
-      labelAr: 'رقم الضمان الاجتماعي',
-      aliases: ['CNSS', 'No CNSS', 'Numéro CNSS', 'Immatriculation CNSS'],
+      labelAr: 'رقم التسجيل في الصندوق الوطني للضمان الاجتماعي',
+      aliases: ['CNSS', 'No CNSS', 'Numéro CNSS', 'Immatriculation CNSS', 'رقم CNSS', 'رقم الضمان الاجتماعي', 'رقم التسجيل في CNSS'],
       kind: 'code',
       pii: true,
       example: '123456789',
