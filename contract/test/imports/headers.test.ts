@@ -4,7 +4,7 @@ import { ITEMS_IMPORT_META } from '../../src/imports/meta-stock.js';
 
 const PARTNER: readonly HeaderSpec[] = [
   { key: 'name', aliases: ['Nom', 'Raison sociale', 'الاسم', 'اسم الزبون'], required: true },
-  { key: 'ice', aliases: ['ICE', 'N° ICE', 'Numéro ICE', 'المعرف الموحد للمقاولة'] },
+  { key: 'ice', aliases: ['ICE', 'N° ICE', 'Numéro ICE', 'المعرف الموحد للمقاولة', 'التعريف الموحد للمقاولة (ICE)'] },
   { key: 'city', aliases: ['Ville', 'المدينة'] },
   { key: 'phone', aliases: ['Téléphone', 'Tél.', 'الهاتف'] },
   { key: 'dueDate', aliases: ["Date d'échéance", 'Échéance', 'تاريخ الاستحقاق'] },

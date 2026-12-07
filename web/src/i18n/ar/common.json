@@ -57,10 +57,10 @@
   },
   "legalId": {
     "label": {
-      "ice": "ICE",
-      "taxId": "IF",
-      "tradeRegister": "RC",
-      "professionalTax": "الضريبة المهنية"
+      "ice": "التعريف الموحد للمقاولة (ICE)",
+      "taxId": "التعريف الضريبي (IF)",
+      "tradeRegister": "السجل التجاري (RC)",
+      "professionalTax": "الرسم المهني (TP)"
     },
     "rangeBetween": "من {{min}} إلى {{max}}",
     "iceDigits": "يجب أن يتكون ICE من {{n}} رقماً",
