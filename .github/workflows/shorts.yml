@@ -1,0 +1,86 @@
+name: YouTube Short
+
+# Builds a 20 s vertical video and uploads it to YouTube.
+# Without the 3 YouTube secrets it is a dry run: the mp4 is kept as an artifact only.
+# Trigger: manual (Actions tab) or via the GitHub API (n8n), see docs/marketing/SHORTS.md.
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Video title (max 95 chars)"
+        required: true
+        type: string
+      feature:
+        description: "Screenshot to show"
+        required: true
+        type: choice
+        options: [tva, marches, stock, pointage, tresorerie, mobile]
+      caption:
+        description: "Description text (max 1000 chars)"
+        required: false
+        type: string
+        default: ""
+      lang:
+        description: "Language (fr only for now)"
+        required: false
+        type: choice
+        options: [fr]
+        default: fr
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shorts
+  cancel-in-progress: false
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Check inputs
+        env:
+          TITLE: ${{ inputs.title }}
+          CAPTION: ${{ inputs.caption }}
+        run: |
+          if [ "$(printf '%s' "$TITLE" | wc -m)" -gt 95 ]; then echo "title too long (max 95)"; exit 1; fi
+          if [ "$(printf '%s' "$CAPTION" | wc -m)" -gt 1000 ]; then echo "caption too long (max 1000)"; exit 1; fi
+
+      - name: Install ffmpeg and font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+
+      - name: Render video
+        env:
+          TITLE: ${{ inputs.title }}
+          FEATURE: ${{ inputs.feature }}
+          LANG_CODE: ${{ inputs.lang }}
+          OUT: ${{ github.workspace }}/short-out/short.mp4
+        run: bash tools/shorts/render.sh
+
+      - name: Save video as artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: short-${{ inputs.feature }}-${{ github.run_id }}
+          path: short-out/short.mp4
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload to YouTube (or dry run)
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TITLE: ${{ inputs.title }}
+          CAPTION: ${{ inputs.caption }}
+          VIDEO_PATH: ${{ github.workspace }}/short-out/short.mp4
+        run: |
+          if [ -n "$YT_CLIENT_ID" ] && [ -n "$YT_CLIENT_SECRET" ] && [ -n "$YT_REFRESH_TOKEN" ]; then
+            node tools/shorts/upload.mjs
+          else
+            echo "dry run: no YouTube secrets"
+          fi
