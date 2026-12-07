@@ -164,41 +164,54 @@ export default [
     ],
   },
   {
-    file: 'comptabilite-facturation-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'Facturation et comptabilité',
+    file: 'comptabilite-facturation-maroc.html', lang: 'fr', updated: '2026-12-07', crumb: 'Facturation et comptabilité',
     alternates: { ar: 'ar-mouhasaba-fawtara.html' },
     title: 'Logiciel de facturation au Maroc et comptabilité | Mosaid',
     description: 'Logiciel de devis et facture en ligne au Maroc : factures avec ICE, IF et RC, TVA du mois, bons de livraison, règlements et rapprochement bancaire.',
     h1: 'Logiciel de facturation au Maroc, du devis au règlement',
     lead: 'Émettez vos devis et factures en dirhams avec un système de facturation au Maroc simple à prendre en main, suivez les impayés et remettez à votre comptable des pièces complètes.',
-    card: ['Facturation et comptabilité', 'Factures, TVA du mois, règlements et rapprochement bancaire.'],
+    card: ['Logiciel de facturation Maroc', 'Devis, factures, TVA du mois, règlements et rapprochement bancaire.'],
     related: ['logiciel-gestion-commerciale-negoce.html', 'logiciel-gestion-stock-achats.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
         id: 'factures', h2: 'Devis et facture au Maroc : le même fil', toc: 'Devis et factures',
-        body: `<p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF.</p>
-<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal, le registre du commerce et la patente que vous renseignez sont imprimés sur chaque facture marocaine. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité.</p>
-<p>Cette application de facturation au Maroc s’utilise directement dans le navigateur de votre ordinateur ou de votre téléphone, pour une facturation en ligne au Maroc sans installation lourde.</p>`,
+        body: `<p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF prêt à envoyer.</p>
+<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal (IF), le registre du commerce (RC) et la patente que vous renseignez sont imprimés automatiquement sur chaque facture marocaine. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité et votre régime fiscal.</p>
+<p>Cette application de facturation au Maroc s’utilise directement dans le navigateur de votre ordinateur ou de votre téléphone, pour une facturation en ligne au Maroc sans installation lourde ni sauvegarde manuelle.</p>`,
         image: fig('invoice', 'Une facture client numérotée (Données fictives).'),
       },
       {
+        id: 'avoirs-acomptes', h2: 'Avoirs, acomptes, remises et facturation partielle', toc: 'Avoirs et acomptes',
+        body: `<p>Dans le quotidien d’une PME marocaine, une vente ne se résume pas toujours à une seule facture payée comptant. Mosaid couvre les cas réels du négoce, des services et du BTP :</p>
+<ul><li><strong>Factures d’acompte et de solde</strong> : encaissez une avance à la commande ou au démarrage d’un chantier, puis déduisez-la clairement sur la facture finale ;</li><li><strong>Avoirs clients</strong> : corrigez une erreur de prix, appliquez une remise après facturation ou enregistrez un retour marchandise sans jamais supprimer la facture initiale ;</li><li><strong>Livraisons partielles</strong> : facturez uniquement ce qui a été livré, ou regroupez plusieurs bons de livraison sur une même facture mensuelle ;</li><li><strong>Remises et tarifs</strong> : appliquez des remises par ligne ou par document et conservez l’historique exact du prix net facturé à chaque client.</li></ul>`,
+      },
+      {
         id: 'tva', h2: 'TVA au Maroc : voir le mois avant de déclarer', toc: 'TVA',
-        body: `<p>Les documents de vente proposent les taux de 20 %, 10 % et 0 %. Un résumé présente la TVA du mois, collectée et déductible, par source et par taux. Il sert à contrôler les montants avec votre comptable.</p>
-<p>Mosaid ne dépose pas la déclaration de TVA au Maroc : elle se fait sur les services en ligne de la Direction générale des impôts, par vous ou par votre comptable.</p>`,
+        body: `<p>Les documents de vente proposent les taux de TVA courants au Maroc (20 %, 10 % et 0 %). Un résumé présente la TVA du mois, collectée et déductible, ventilée par source et par taux. Il sert à contrôler les montants et repérer une pièce manquante avant la clôture avec votre comptable.</p>
+<p>Mosaid ne dépose pas la déclaration de TVA au Maroc : elle se fait sur les services en ligne de la Direction générale des impôts (SIMPL-TVA), par vous ou par votre comptable.</p>`,
       },
       {
         id: 'impayes', h2: 'Règlements, retards et relance de facture impayée', toc: 'Règlements',
-        body: `<ul><li>règlements en espèces, par chèque, effet ou virement ;</li><li>liste des factures en retard, balance par ancienneté et relevé par client pour préparer chaque relance de facture impayée ;</li><li>import du relevé bancaire en CSV ou Excel, puis rapprochement bancaire ;</li><li>liste des factures fournisseurs qui dépassent les délais de paiement au Maroc, à remettre à votre comptable.</li></ul>
-<p>Les relances ne partent pas automatiquement : vous contactez le client avec les chiffres sous les yeux. Pour le portefeuille de chèques et d’effets, voir la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale</a>.</p>`,
+        body: `<ul><li>règlements en espèces, par chèque, lettre de change (LCN) ou virement bancaire, avec suivi des paiements partiels ;</li><li>liste des factures en retard, balance par ancienneté et relevé par client pour préparer chaque relance de facture impayée ;</li><li>import du relevé bancaire en CSV ou Excel, puis rapprochement bancaire ligne par ligne ;</li><li>liste des factures fournisseurs qui dépassent les délais de paiement au Maroc (loi 69-21), à remettre à votre comptable.</li></ul>
+<p>Les relances ne partent pas automatiquement : vous contactez le client avec les chiffres exacts sous les yeux. Pour le portefeuille de chèques et d’effets, voir la <a href="logiciel-cheques-lcn-maroc.html">gestion des chèques et LCN</a> et la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale</a>.</p>`,
       },
       {
         id: 'comptabilite', h2: 'Comptabilité marocaine : ce que Mosaid prépare', toc: 'Comptabilité',
-        body: `<p>Mosaid rassemble les pièces et les montants dont votre comptabilité a besoin : factures de vente et d’achat, avoirs, règlements, caisse, dépenses et TVA du mois. La tenue de la comptabilité générale selon le CGNC au Maroc (plan de comptes, journaux, grand livre, bilan) reste dans le logiciel de votre comptable.</p>`,
+        body: `<p>Mosaid rassemble les pièces et les montants dont votre comptabilité a besoin : factures de vente et d’achat, avoirs, règlements, caisse, dépenses et résumé de TVA du mois. Vous évitez les classeurs incomplets et les échanges de dernière minute en fin de trimestre.</p>
+<p>La tenue de la comptabilité générale selon le CGNC au Maroc (plan de comptes, journaux, grand livre, bilan et liasse fiscale) reste dans le logiciel de votre comptable.</p>`,
+      },
+      {
+        id: 'ressources', h2: 'Guides pratiques sur la facturation au Maroc', toc: 'Guides pratiques',
+        body: `<p>Pour approfondir vos obligations et structurer votre cycle de vente, consultez nos dossiers dédiés :</p>
+<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions obligatoires d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
       },
     ],
     faq: [
       ['Mosaid est-il un logiciel de comptabilité au Maroc avec le plan comptable marocain ?', 'Non, pas aujourd’hui. Mosaid couvre la facturation, les règlements, le résumé de TVA et le rapprochement bancaire. Le plan comptable marocain et les états de synthèse restent chez votre comptable.'],
       ['Mosaid est-il relié à la facturation électronique au Maroc (DGI) ?', 'Non. Mosaid n’est pas relié à la facturation électronique de la DGI. Pour la réforme, suivez les annonces officielles et demandez à votre comptable ce qui concerne votre entreprise.'],
-      ['Comment choisir le meilleur logiciel de facturation au Maroc ?', 'Vérifiez la numérotation des factures, vos identifiants imprimés, la gestion des avoirs, le suivi des règlements, la reprise de vos données et le prix complet. Essayez-le avec vos propres clients.'],
+      ['Comment choisir le meilleur logiciel de facturation au Maroc ?', 'Vérifiez la numérotation des factures, vos identifiants imprimés (ICE, IF, RC), la gestion des avoirs, le suivi des règlements, la reprise de vos données et le prix complet. Essayez-le avec vos propres clients.'],
+      ['Peut-on transformer un devis en bon de livraison puis en facture sans ressaisie ?', 'Oui. Un devis accepté devient une commande, puis un ou plusieurs bons de livraison et une facture, en conservant les articles, quantités, prix nets et taux de TVA.'],
+      ['Comment gérer les impayés et les paiements partiels ?', 'Chaque règlement (espèces, chèque, LCN ou virement) s’impute sur une ou plusieurs factures. La balance par ancienneté et le relevé client montrent immédiatement ce qui reste dû.'],
     ],
   },
   {

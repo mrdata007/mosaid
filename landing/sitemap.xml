@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://mosaid.ma/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
@@ -67,7 +67,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/comptabilite-facturation-maroc.html</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-mouhasaba-fawtara.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
@@ -220,7 +220,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/"/>
@@ -254,6 +254,10 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/calcul-marge-commerciale.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/choisir-logiciel-facturation-maroc.html</loc>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/cloture-caisse-journaliere.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-cloture-caisse-journaliere.html"/>
@@ -272,11 +276,19 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/devis-travaux-maroc.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/facture-acompte-maroc.html</loc>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/facture-avoir-retour-client.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-facture-avoir-retour-client.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/facture-proforma-devis-maroc.html</loc>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/fiche-stock-par-depot.html</loc>
@@ -428,6 +440,14 @@
   <url>
     <loc>https://mosaid.ma/articles/frais-tpe-rapprochement-carte-maroc.html</loc>
     <lastmod>2026-12-05</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/numerotation-factures-maroc.html</loc>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/passer-excel-logiciel-facturation.html</loc>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/plan-tresorerie-pme.html</loc>

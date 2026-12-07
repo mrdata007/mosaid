@@ -45,4 +45,9 @@ export const TOPICS = [
   ['frais-tpe-rapprochement-carte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Frais TPE et rapprochement des versements par carte', '2026-12-05'],
   ['cout-importation-rendu-depot-maroc', 'terrain', 'logiciel-gestion-stock-achats.html', null, 'Coût rendu au dépôt d’une importation', '2026-12-05'],
   ['planifier-ordres-fabrication-atelier', 'terrain', 'logiciel-gestion-production-atelier.html', null, 'Planifier les ordres de fabrication et les besoins en matières', '2026-12-05'],
+  ['choisir-logiciel-facturation-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Choisir un logiciel de facturation au Maroc pour une PME', '2026-12-07'],
+  ['numerotation-factures-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Numérotation des factures au Maroc : règles et erreurs à éviter', '2026-12-07'],
+  ['facture-acompte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Facture d’acompte au Maroc : émission, TVA et déduction sur le solde', '2026-12-07'],
+  ['facture-proforma-devis-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Facture proforma et devis au Maroc : différences et passage en facture', '2026-12-07'],
+  ['passer-excel-logiciel-facturation', 'factures', 'comptabilite-facturation-maroc.html', null, 'Quitter Excel pour un logiciel de facturation : méthode de migration', '2026-12-07'],
 ];
