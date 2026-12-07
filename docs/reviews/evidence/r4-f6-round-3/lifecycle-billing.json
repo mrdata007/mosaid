@@ -1,0 +1,413 @@
+{
+  "copy": "mosaid-r4-f6-21b7b5620",
+  "revision": "21b7b5620",
+  "n8n": false,
+  "samples": [
+    {
+      "phase": "sender stopped",
+      "profile": "services",
+      "path": "import",
+      "actions": [
+        {
+          "op": "owner PIN login",
+          "http": 200,
+          "ms": 213
+        },
+        {
+          "op": "Checker PIN login",
+          "http": 200,
+          "ms": 132
+        },
+        {
+          "op": "owner PIN confirmation",
+          "http": 200,
+          "ms": 120
+        },
+        {
+          "op": "staff sets 30-day trial",
+          "http": 200,
+          "ms": 60
+        },
+        {
+          "op": "staff chooses subscription",
+          "http": 200,
+          "ms": 66
+        },
+        {
+          "op": "staff reads subscription",
+          "http": 200,
+          "ms": 29
+        },
+        {
+          "op": "staff records synthetic payment",
+          "http": 200,
+          "ms": 29
+        },
+        {
+          "op": "same approved payment retry",
+          "http": 200,
+          "ms": 15
+        },
+        {
+          "op": "one payment after retry",
+          "http": 200,
+          "ms": 16
+        },
+        {
+          "op": "public demo request normal entry",
+          "http": 200,
+          "ms": 26
+        }
+      ],
+      "payments": 1
+    },
+    {
+      "phase": "240 seeded pending events and a locked row",
+      "profile": "services",
+      "path": "zero",
+      "actions": [
+        {
+          "op": "owner PIN login",
+          "http": 200,
+          "ms": 118
+        },
+        {
+          "op": "Checker PIN login",
+          "http": 200,
+          "ms": 101
+        },
+        {
+          "op": "owner PIN confirmation",
+          "http": 200,
+          "ms": 113
+        },
+        {
+          "op": "staff sets 30-day trial",
+          "http": 200,
+          "ms": 20
+        },
+        {
+          "op": "staff chooses subscription",
+          "http": 200,
+          "ms": 33
+        },
+        {
+          "op": "staff reads subscription",
+          "http": 200,
+          "ms": 24
+        },
+        {
+          "op": "staff records synthetic payment",
+          "http": 200,
+          "ms": 21
+        },
+        {
+          "op": "same approved payment retry",
+          "http": 200,
+          "ms": 17
+        },
+        {
+          "op": "one payment after retry",
+          "http": 200,
+          "ms": 14
+        },
+        {
+          "op": "public demo request normal entry",
+          "http": 200,
+          "ms": 12
+        }
+      ],
+      "payments": 1
+    }
+  ],
+  "outbox": [
+    {
+      "phase": "sender stopped before",
+      "counts": [
+        {
+          "event": "demo_lead",
+          "status": "pending",
+          "rows": 12,
+          "keys": [
+            "company",
+            "created_at",
+            "email",
+            "name",
+            "request_id"
+          ]
+        },
+        {
+          "event": "self_signup",
+          "status": "pending",
+          "rows": 4,
+          "keys": [
+            "city",
+            "company",
+            "company_id",
+            "created_at",
+            "email",
+            "ice",
+            "name",
+            "phone",
+            "request_id",
+            "review",
+            "source",
+            "trade",
+            "verified"
+          ]
+        },
+        {
+          "event": "signup_verify",
+          "status": "pending",
+          "rows": 6,
+          "keys": [
+            "COMPANY_NAME",
+            "LANG",
+            "OWNER_NAME",
+            "VERIFY_URL"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "sender stopped after",
+      "counts": [
+        {
+          "event": "demo_lead",
+          "status": "pending",
+          "rows": 13,
+          "keys": [
+            "company",
+            "created_at",
+            "email",
+            "name",
+            "request_id"
+          ]
+        },
+        {
+          "event": "payment_received",
+          "status": "pending",
+          "rows": 1,
+          "keys": [
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAID_UNTIL",
+            "PAYMENT_REF",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "plan_chosen_transfer",
+          "status": "pending",
+          "rows": 1,
+          "keys": [
+            "BENEFICIAIRE",
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAYMENT_REF",
+            "PERIODE",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "self_signup",
+          "status": "pending",
+          "rows": 4,
+          "keys": [
+            "city",
+            "company",
+            "company_id",
+            "created_at",
+            "email",
+            "ice",
+            "name",
+            "phone",
+            "request_id",
+            "review",
+            "source",
+            "trade",
+            "verified"
+          ]
+        },
+        {
+          "event": "signup_verify",
+          "status": "pending",
+          "rows": 6,
+          "keys": [
+            "COMPANY_NAME",
+            "LANG",
+            "OWNER_NAME",
+            "VERIFY_URL"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "240 seeded pending events and a locked row before",
+      "counts": [
+        {
+          "event": "demo_lead",
+          "status": "pending",
+          "rows": 253,
+          "keys": [
+            "company",
+            "created_at",
+            "email",
+            "name",
+            "request_id",
+            null
+          ]
+        },
+        {
+          "event": "payment_received",
+          "status": "pending",
+          "rows": 1,
+          "keys": [
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAID_UNTIL",
+            "PAYMENT_REF",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "plan_chosen_transfer",
+          "status": "pending",
+          "rows": 1,
+          "keys": [
+            "BENEFICIAIRE",
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAYMENT_REF",
+            "PERIODE",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "self_signup",
+          "status": "pending",
+          "rows": 4,
+          "keys": [
+            "city",
+            "company",
+            "company_id",
+            "created_at",
+            "email",
+            "ice",
+            "name",
+            "phone",
+            "request_id",
+            "review",
+            "source",
+            "trade",
+            "verified"
+          ]
+        },
+        {
+          "event": "signup_verify",
+          "status": "pending",
+          "rows": 6,
+          "keys": [
+            "COMPANY_NAME",
+            "LANG",
+            "OWNER_NAME",
+            "VERIFY_URL"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "240 seeded pending events and a locked row after",
+      "counts": [
+        {
+          "event": "demo_lead",
+          "status": "pending",
+          "rows": 254,
+          "keys": [
+            "company",
+            "created_at",
+            "email",
+            "name",
+            "request_id",
+            null
+          ]
+        },
+        {
+          "event": "payment_received",
+          "status": "pending",
+          "rows": 2,
+          "keys": [
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAID_UNTIL",
+            "PAYMENT_REF",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "plan_chosen_transfer",
+          "status": "pending",
+          "rows": 2,
+          "keys": [
+            "BENEFICIAIRE",
+            "ENTREPRISE",
+            "MONTANT_HT",
+            "MONTANT_TTC",
+            "MONTANT_TVA",
+            "NOM",
+            "PAYMENT_REF",
+            "PERIODE",
+            "PLAN"
+          ]
+        },
+        {
+          "event": "self_signup",
+          "status": "pending",
+          "rows": 4,
+          "keys": [
+            "city",
+            "company",
+            "company_id",
+            "created_at",
+            "email",
+            "ice",
+            "name",
+            "phone",
+            "request_id",
+            "review",
+            "source",
+            "trade",
+            "verified"
+          ]
+        },
+        {
+          "event": "signup_verify",
+          "status": "pending",
+          "rows": 6,
+          "keys": [
+            "COMPANY_NAME",
+            "LANG",
+            "OWNER_NAME",
+            "VERIFY_URL"
+          ]
+        }
+      ]
+    }
+  ],
+  "backlogFixtures": 240
+}

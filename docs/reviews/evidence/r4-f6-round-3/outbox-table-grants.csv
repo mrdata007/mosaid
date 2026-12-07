@@ -1,0 +1,7 @@
+role_name,table_name,can_select,can_write
+app_auth,app.lifecycle_event_outbox,f,f
+app_auth,auth.self_signups,f,f
+app_staff,app.lifecycle_event_outbox,f,f
+app_staff,auth.self_signups,f,f
+app_user,app.lifecycle_event_outbox,f,f
+app_user,auth.self_signups,f,f
