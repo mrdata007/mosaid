@@ -177,7 +177,7 @@
 <script src="../consent.js?v=ba2198d5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
 <script src="../words.js?v=d69d498d" defer></script>
-<script src="../outils.js?v=c38abba5" defer></script>
+<script src="../outils.js?v=637d5e18" defer></script>
 <script src="../form.js?v=ac5022ce" defer></script>
 </head>
 <body>
@@ -274,16 +274,16 @@
   <div class="calc__grid">
     <div class="calc__field">
       <label for="rg-marche">Montant total du marché (DH TTC)</label>
-      <input id="rg-marche" type="number" min="0" step="1000" value="1500000">
+      <input id="rg-marche" type="text" inputmode="decimal" autocomplete="off" value="1500000">
     </div>
     <div class="calc__field">
       <label for="rg-taux">Taux prélevé par décompte (%)</label>
-      <input id="rg-taux" type="number" min="0" max="20" step="0.5" value="10">
+      <input id="rg-taux" type="text" inputmode="decimal" autocomplete="off" value="10">
       <span class="calc__hint">10 % par défaut (article 64 du CCAG-T).</span>
     </div>
     <div class="calc__field">
       <label for="rg-plafond">Plafond global (% du marché)</label>
-      <input id="rg-plafond" type="number" min="0" max="20" step="0.5" value="7">
+      <input id="rg-plafond" type="text" inputmode="decimal" autocomplete="off" value="7">
       <span class="calc__hint">7 % du montant initial du marché (CCAG-T).</span>
     </div>
     <div class="calc__field">
@@ -299,9 +299,9 @@
     <div class="calc__field calc__field--full">
       <label>Montants HT des décomptes provisoires successifs (DH)</label>
       <div class="calc__grid" id="rg-rows">
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-1">Décompte 1 HT</label><input id="rg-r-1" type="number" min="0" step="1000" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-2">Décompte 2 HT</label><input id="rg-r-2" type="number" min="0" step="1000" data-rg-row value="400000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
-        <div class="calc__row-inline"><label class="sr-only" for="rg-r-3">Décompte 3 HT</label><input id="rg-r-3" type="number" min="0" step="1000" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-1">Décompte 1 HT</label><input id="rg-r-1" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-2">Décompte 2 HT</label><input id="rg-r-2" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="400000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
+        <div class="calc__row-inline"><label class="sr-only" for="rg-r-3">Décompte 3 HT</label><input id="rg-r-3" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="350000"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button></div>
       </div>
       <div class="calc__actions"><button type="button" class="calc__btn" id="rg-add">+ Ajouter un décompte</button></div>
     </div>

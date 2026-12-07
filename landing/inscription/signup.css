@@ -1,0 +1,15 @@
+/* Sign-up page styles (FR + AR). External file on purpose: the site CSP is style-src 'self', so an inline <style>
+   is blocked in production and the [hidden] rule below never applied (#472: .form is display:grid and won over the
+   hidden attribute, so the form showed while sign-up was OFF). */
+[hidden] { display: none !important; }
+.signup-form[hidden], #signup-form[hidden] { display: none !important; }
+.signup-cgu { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.signup-cgu input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: 0 0 auto; margin-block-start: 2px; accent-color: #3B2BF5; }
+.signup-box { background: #fff; border: 1px solid #DADBE6; border-radius: 16px; padding: 24px; margin-block-start: 16px; }
+.signup-box h1 { margin-block-end: 10px; }
+.signup-box p { margin-block-end: 16px; }
+.signup-status { padding: 14px 16px; border-radius: 12px; margin-block: 14px; font-size: 15px; line-height: 1.5; }
+.signup-status--ok { background: #DFF3E9; color: #075E39; }
+.signup-status--err { background: #FDE6EA; color: #9E1029; }
+html[dir="rtl"] .signup-cgu { line-height: 1.5; }
+html[dir="rtl"] .signup-status { line-height: 1.6; }

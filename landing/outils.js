@@ -194,7 +194,7 @@
       const idx = rowsWrap.querySelectorAll('.calc__row-inline').length + 1;
       const div = document.createElement('div');
       div.className = 'calc__row-inline';
-      div.innerHTML = `<label class="sr-only" for="rg-r-${idx}">Décompte ${idx} HT</label><input id="rg-r-${idx}" type="number" min="0" step="100" data-rg-row value="${val}" placeholder="Montant HT du décompte ${idx}"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button>`;
+      div.innerHTML = `<label class="sr-only" for="rg-r-${idx}">Décompte ${idx} HT</label><input id="rg-r-${idx}" type="text" inputmode="decimal" autocomplete="off" data-rg-row value="${val}" placeholder="Montant HT du décompte ${idx}"><button type="button" class="calc__remove" aria-label="Supprimer ce décompte">×</button>`;
       div.querySelector('input').addEventListener('input', run);
       div.querySelector('button').addEventListener('click', () => {
         if (rowsWrap.querySelectorAll('.calc__row-inline').length > 1) {
@@ -511,7 +511,7 @@
     const frOut = document.getElementById('kit-fr');
     const arOut = document.getElementById('kit-ar');
     const runWords = () => {
-      const val = Math.min(999999999999.99, Math.max(0, num(amtEl)));
+      const val = Number(cents(amtEl)) / 100; // typed text read exactly (comma or dot), capped, never negative
       frOut.textContent = toFrenchDirhams(val);
       arOut.textContent = toArabicDirhams(val);
     };
