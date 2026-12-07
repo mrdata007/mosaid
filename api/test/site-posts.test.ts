@@ -59,7 +59,7 @@ describe('POST /v1/public/site-posts: the key', () => {
     expect((await stored('sans-cle')).length).toBe(0);
   });
   it('missing or wrong key (also a key of another length) -> 401, nothing stored', async () => {
-    for (const h of [{}, { 'x-mosaid-key': 'wrong' }, { 'x-mosaid-key': `${KEY}x` }, { 'x-mosaid-key': KEY.slice(1) }]) {
+    for (const h of [{} as Record<string, string>, { 'x-mosaid-key': 'wrong' }, { 'x-mosaid-key': `${KEY}x` }, { 'x-mosaid-key': KEY.slice(1) }]) {
       const r = await post({ title: 'Refusé', text: 'Texte' }, h);
       expect(r.statusCode).toBe(401);
       expect(r.json()).toEqual({ code: 'unauthorized' });
