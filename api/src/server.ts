@@ -57,6 +57,7 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerSitePostsRoutes } from './public/site-posts.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
@@ -551,6 +552,18 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
       alert: leadAlert,
       receivedMail: deps.demoReceivedMail ?? makeDemoReceivedSender(config.recovery?.email ? httpTemplateMailer(config.recovery.email) : null, app.log),
+    });
+  });
+
+  // 1459 « Actualités » (/v1/public/site-posts): POST for the n8n workflow 11 (X-Mosaid-Key = N8N_SITE_POSTS_KEY, empty = 404),
+  // GET for the public site. Own scope for its CORS and error shapes. No session, no cookie read.
+  void app.register(async (scope) => {
+    registerSitePostsRoutes(scope, {
+      pool: deps.db,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      writeKey: config.siteWriteKey ?? null,
+      writeIpMaxPerHour: 60,
+      readIpMaxPerMin: 120,
     });
   });
 

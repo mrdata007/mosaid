@@ -18,8 +18,9 @@ import { createTestDb, type TestDb } from '../src/testing.js';
 // the lots of those notices, same rule (read policy tenders.view, written only by the importer's function).
 // demo_requests (0190): requests from the public site, people with no company yet; RLS forced,
 // owner policy only, no app_user / app_auth privilege (written and read by definer functions).
+// site_posts (1459): the public blog posts, no company and no personal data; same shape (owner policy only, definer functions only).
 const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'template_role_permissions', 'invoice_mention_rules', 'chatter_tracked_fields',
-  'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'moratory_rates', 'demo_requests',
+  'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'moratory_rates', 'demo_requests', 'site_posts',
   'cgnc_accounts', 'ledger_extra_accounts', 'ledger_rule_defaults', 'cgnc_report_lines']);
 // cgnc_report_lines (0240): bilan / CPC layout, same rule as cgnc_accounts.
 // ledger_rule_defaults (0232): default account of each rule key, same rule.
@@ -166,7 +167,7 @@ describe('RLS meta', () => {
   // definer functions); web-login / chatter tests probe that app_user cannot touch them.
   // company_file_keys (0064): the wrapped Drive keys, same rule (definer functions only).
   // worker_proposal_ids (0105): the CIN typed on the site, same rule.
-  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
+  const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests', 'site_posts']);
   // sage-task-1: bank accounts use forced RLS and definer-only access.
   OWNER_POLICY.add('bank_accounts');
   OWNER_POLICY.add('legal_parameter_signoffs');

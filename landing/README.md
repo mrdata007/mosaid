@@ -9,6 +9,9 @@ Static site, served as it is: `index.html`, `ar.html`, `tarifs.html`, `ar-tarifs
 
 **Articles** (`articles/`, French `articles/<slug>.html` and Arabic `articles/ar-<slug>.html`) come from
 `tools/seo/articles/{fr,ar}/*.mjs`; the topic list is `tools/seo/articles/topics.mjs`.
+**Actualités** (`actualites/index.html` list, `actualites/article.html?slug=`) are two static shells from `tools/seo/actualites/pages.mjs`;
+`actualites.js` fills them from `GET https://api.mosaid.ma/v1/public/site-posts` (the posts are written by n8n workflow 11 through
+`POST /v1/public/site-posts`, migration 1459). Check at 360 px against a mock API: `node tools/actualites-360-check.mjs`.
 The web app lives at `app.mosaid.ma`; this folder is only the marketing page.
 
 - **Layout** modelled on rillet.com (section order, grid, type scale, nav / footer pattern, scroll and hover behaviour).

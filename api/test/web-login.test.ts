@@ -636,6 +636,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/public/mail-unsubscribe',
       // 1480 self sign-up: public, no session, no cookie read; answers only { enabled: true } or 404 when the switch is OFF (no-store).
       '/v1/public/signup/status',
+      // 1459 « Actualités »: public, no session, no cookie read; only the published marketing posts (slug, title, text, feature, sources, date; no id, no status, no tenant data); Cache-Control public 5 min; CORS for the site origins only.
+      '/v1/public/site-posts',
       '/v1/shared-faces/:id',
       '/v1/web/session',
       '/v1/web/shared/faces',

@@ -81,10 +81,12 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
 // lots, same rule.
 // demo_requests (0190): public-site requests, no company, one policy TO app_owner for its definer
 // functions, no app_user / app_auth privilege.
+// site_posts (1459): public blog posts, no company, no personal data; one policy TO app_owner for its definer
+// functions, no app_user / app_auth privilege (same shape as demo_requests).
 // 0260 / 0951: national legal parameters and their dated sign-offs have no company key.
 // Only app_owner has a policy on the sign-offs. The definer functions control access.
 const GLOBAL_POLICY_TABLES = new Set([
-  'permissions', 'users', 'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'demo_requests',
+  'permissions', 'users', 'tender_notices', 'tender_notice_lots', 'notice_import_runs', 'demo_requests', 'site_posts',
   'legal_parameters', 'legal_parameter_signoffs',
 ]);
 
