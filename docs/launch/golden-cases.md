@@ -2,7 +2,7 @@
 
 **MONEY - Fable review**
 
-> **Purpose**: Hand-computed arithmetic reference pack for Mosaid's money, VAT, discounting, payment allocation, portfolio, CGI 2026 RAS withholding, and BTP décompte rules. Every single case below is executed verbatim against the real Fastify HTTP API (`/v1/op/...`) and PostgreSQL 16 in [`api/test/release-golden.test.ts`](../../api/test/release-golden.test.ts) and asserted to the **exact centime** (`1 MAD = 100 centimes`).
+> **Purpose**: Hand-computed arithmetic reference pack for Mosaid's money, VAT, discounting, payment allocation, portfolio, CGI 2026 RAS withholding, BTP décompte rules, Calculateur de devis, and 2026 Moroccan payroll rules. Every G01–G21 case below is executed verbatim against the real Fastify HTTP API (`/v1/op/...`) and PostgreSQL 16 in [`api/test/release-golden.test.ts`](../../api/test/release-golden.test.ts) and asserted to the **exact centime** (`1 MAD = 100 centimes`). Refreshed on **2026-12-07** for `freeze-F7` (`f391f3e8`): all 21 cases (including G16b `#95` and G17b `#103`) are ordinary passing `green` tests (zero `it.fails` remain), and post-Dec-2 golden & money verification suites are documented below.
 >
 > **Synthetic data only**: All companies, customers, suppliers, ICE/IF numbers, and document amounts are synthetic test fixtures.
 >
@@ -18,41 +18,41 @@
 
 ---
 
-## Three balances to reconcile
+## Three balances reconciled (all green in `freeze-F7`)
 
-All figures below are in centimes. The Accountant OK column is available for sign-off on the 21 cases. Fable checked G01–G18 to the centime. G19–G21 extend that worksheet.
+All figures below are in centimes. All three historical discrepancies (`G08b · #127`, `G16b · #95`, `G17b · #103`) have been fixed and now run as ordinary passing `green` tests in [`api/test/release-golden.test.ts`](../../api/test/release-golden.test.ts) (zero `it.fails` remain). Fable checked G01–G18 to the centime; G19–G21 extend that worksheet; the accountant gave OK on G01–G21 on 2026-12-02.
 
-| Case | Arithmetic for the expected balance | Amount currently returned by the API |
+| Case | Arithmetic for the expected balance | Amount returned by the API (`freeze-F7` — all green) |
 | --- | --- | --- |
-| G08b · #127 | On 28 February the original 50 000 was fully allocated. Invoice open = 120 000 − 50 000 = **70 000**. Advance unallocated = 50 000 − 50 000 = **0**. | **70 000 open, 0 unallocated.** Before #187, counting both allocations gave 120 000 − 50 000 − 40 000 = **30 000** and 50 000 − 50 000 − 40 000 = **−40 000**. |
-| G16b · #95 | Invoice 1 200 000 − bank transfer 1 000 000 − certified withholding 200 000 = **0** due. | The statement deducts only the transfer, leaving **200 000** due. |
-| G17b · #103 | Billed 27 600 000 − paid 8 640 000 − still held 1 476 000 = **17 484 000** outstanding. | The dossier still deducts the released 960 000 and shows 17 484 000 − 960 000 = **16 524 000**. |
+| G08b · #127 | On 28 February the original 50 000 was fully allocated. Invoice open = 120 000 − 50 000 = **70 000**. Advance unallocated = 50 000 − 50 000 = **0**. | **70 000 open, 0 unallocated** (fixed by `#187`). Previously counted both allocations (`30 000` / `−40 000`). |
+| G16b · #95 | Invoice 1 200 000 − bank transfer 1 000 000 − certified withholding 200 000 = **0** due. | **0 due** (fixed by PR `#173`, migration `0900_customer_statement_ras`: statement adds a `ras` credit line of `200 000`). Previously left `200 000` due. |
+| G17b · #103 | Billed 27 600 000 − paid 8 640 000 − still held 1 476 000 = **17 484 000** outstanding. | **17 484 000 outstanding** (fixed by PR `#265`, migrations `1140`/`1141`: `app.contract_dossier` subtracts only `retenue` still held). Previously deducted the released `960 000` and showed `16 524 000`. |
 
 ## Summary Table (R3 Accountant Sign-Off)
 
 | Code | Domain | Scenario Summary | Key Expected Figure(s) (centimes / MAD) | API Test Status | Accountant OK |
 |------|--------|------------------|-----------------------------------------|-----------------|---------------|
-| **G01** | Multi-rate VAT | 5-rate invoice with legacy-rate arithmetic (7% / 14%) alongside 20%, 10% and 0% Art. 92, HT mode (`2025-12-15`) | HT `129 350 c` (`1 293,50 DH`), VAT `12 070 c` (`120,70 DH`), TTC `141 420 c` (`1 414,20 DH`) | green | |
-| **G02** | Half-away-from-zero rounding | Exact `.xx5` ties (`1.5×333`, `2.5×111`, `1005×10%`), per-rate tie-break, odd bp discounts (`3.33%`, `1.25%`) | Part A: HT `4 011 c`, VAT `702 c`, TTC `4 713 c`; Part B: HT `3 098 c`, VAT `600 c`, TTC `3 698 c` | green | |
-| **G03** | Line discounts (GA-09) | Single-round line discounts (`4×4,20`, `2.5×3,33`, `1000×4,20` at `6%`), zero 2,00 DH drift | HT `397 162 c` (`3 971,62 DH`), VAT `79 432 c` (`794,32 DH`), TTC `476 594 c` (`4 765,94 DH`) | green | |
-| **G04** | Document-wide discount | Every-item `10%` price list rule across 20%, 10%, 0% VAT rates | HT `11 230 c` (`112,30 DH`), VAT `1 006 c` (`10,06 DH`), TTC `12 236 c` (`122,36 DH`) | green | |
-| **G05** | Combined line + global discounts | Global `5%` + item `12%` + stacked manual `14,5%` across 20% & 10% rates with `+1 c` per-rate VAT shift | HT `13 149 c` (`131,49 DH`), VAT `1 775 c` (`17,75 DH`), TTC `14 924 c` (`149,24 DH`) | green | |
-| **G06** | HT vs TTC company | Equal gross equivalence, TTC `3×0,03` per-rate `-1 c` shift, TTC discounted `3×4,20 @ 7%` | Equiv: `15 000 / 2 500 / 17 500 c`; `3×0,03`: `7 / 2 / 9 c`; TTC disc: `977 / 195 / 1 172 c` | green | |
-| **G07** | Partial & multi-invoice payments | 2 invoices (`120 000` + `88 000 c`), partial `33 333 c` + split `120 000 c` (`86 667` + `33 333`) | Open `FA-1 = 0 c` (`paid`), `FA-2 = 54 667 c` (`partial`), Aging & Statement = `54 667 c` | green | |
-| **G08** | Customer advance (acompte) | Unallocated `50 000 c` → invoice `120 000 c` → allocate `50 000` → release → re-allocate `40 000` | On 28 February the invoice had `70 000 c` open and the advance had `0 c` unallocated. Today the figures are `80 000 c` and `10 000 c`. The statement closes at `70 000 c`. | green | |
-| **G09** | Credit note WITH stock return | 3 partial CNs (`returnTo: 'stock'`) on `3×10,02 HT @ 20%` (`3 607 c`), cumulative VAT `[200, 201, 200]` | Stock `10 → 7 → 8 → 9 → 10`; Open `0 c` (`credited`); Net VAT `0 c` | green | |
-| **G10** | Credit note WITHOUT stock return | Commercial credit on `1/2` of `2×500,00 HT @ 20%`, no `returnTo` | Stock stays `8`; Open `60 000 c`; Statement `60 000 c`; Net VAT `10 000 c` | green | |
-| **G11** | Opening balances (`kind='opening'`) | Customer opening `250 000 c` + Supplier opening `180 000 c` + partial/full settlement | VAT `0 c` on issue & settlement; Aging `270 000 c` recv / `0 c` pay | green | |
-| **G12** | Cheque & LCN portfolio | `CHQ 150 000 c` + `LCN 255 000 c` → deposit slip `405 000 c` → CHQ cleared, LCN bounced (`impayé`) | `FA-1` `paid` (`0 c`), `FA-2` `not_paid` (`255 000 c`), Statement `255 000 c`, Settled VAT `25 000 c` | green | |
-| **G13** | Full-month VAT — DEBIT basis | March 2026 (`vatRegime: 'debit'`): paid + unpaid sales, CN, paid + unpaid bills, cash expense, draft | Ledger return: Collected `31 000 c`, Deductible `16 000 c`, Net VAT due `15 000 c` | green | |
-| **G14** | Full-month VAT — CASH basis | March 2026 (`vatRegime: 'encaissement'`): multi-rate partial payment, unpaid inv, portfolio vs cleared CHQ, partial & unpaid bills | Settled & Ledger: Collected `20 286 c` (`17 429` @ 20% + `2 857` @ 10%), Deductible `10 000 c`, Net due `10 286 c` | green | |
-| **G15** | Supplier RAS & cash cap (CGI 2026) | `EQUIPMENT_WORKS` 100% RAS (`20 000 c`), `LISTED_SERVICE` valid ARF 75% RAS (`75 000 c`), cash `600 000 c` over 5 000 DH cap | Net payments `100 000 c` & `525 000 c`, DGI liability `95 000 c`; Cash VAT recovered `83 333 c`, lost `16 667 c` | green | |
-| **G16** | Customer RAS (CGI 2026) & Relevé | `1 200 000 c` TTC invoice (`EQUIPMENT_WORKS`), net `1 000 000 c` + RAS `200 000 c` | Open/Aging/Exposure `0 c`, VAT due `0 c`; Relevé closing `0 c` (`it.fails` `#95`) | green + `it.fails #95` | |
-| **G17** | BTP Décompte & Retenue de Garantie | Public works `M-G17`: D1 (`960 000 c` held) + D2 capped at `7%` (`1 476 000 c` period, `2 436 000 c` cum) + D1 release | Holdbacks open `2 436 000 → 1 476 000 c`; Dossier post-release outstanding `17 484 000 c` (`it.fails` `#103`) | green + `it.fails #103` | |
-| **G18** | Penny-stress multi-line invoices | 30-line HT invoice (`12×20%`, `12×10%`, `6×0%`) + 15-line TTC invoice (`15×0,03 @ 20%`) | HT: `15 282 / 2 531 / 17 813 c` (`+5 c` & `-6 c` shifts); TTC: `37 / 8 / 45 c` (`-7 c` shift) | green | |
-| **G19** | Supplier cash caps | Two bills paid the same day, then 12 days of cash payments in March and an April payment | February deductible/lost `83 333 / 16 667 c`, March `833 333 / 26 667 c`, April `10 000 / 0 c` | green | |
-| **G20** | Credit after payment, cash-basis VAT | January invoice paid in full, one of two units credited in February | Customer credit `60 000 c`, February statement `−60 000 c`, collected VAT January `20 000 c` and February `−10 000 c` | green | |
-| **G21** | Receivables by due date | Five invoices, one partial payment, June 30 and July 1 aging | June buckets `12 000 / 24 000 / 30 000 / 48 000 / 60 000 c`, total `174 000 c` on both dates | green | |
+| **G01** | Multi-rate VAT | 5-rate invoice with legacy-rate arithmetic (7% / 14%) alongside 20%, 10% and 0% Art. 92, HT mode (`2025-12-15`) | HT `129 350 c` (`1 293,50 DH`), VAT `12 070 c` (`120,70 DH`), TTC `141 420 c` (`1 414,20 DH`) | green | OK (2026-12-02) |
+| **G02** | Half-away-from-zero rounding | Exact `.xx5` ties (`1.5×333`, `2.5×111`, `1005×10%`), per-rate tie-break, odd bp discounts (`3.33%`, `1.25%`) | Part A: HT `4 011 c`, VAT `702 c`, TTC `4 713 c`; Part B: HT `3 098 c`, VAT `600 c`, TTC `3 698 c` | green | OK (2026-12-02) |
+| **G03** | Line discounts (GA-09) | Single-round line discounts (`4×4,20`, `2.5×3,33`, `1000×4,20` at `6%`), zero 2,00 DH drift | HT `397 162 c` (`3 971,62 DH`), VAT `79 432 c` (`794,32 DH`), TTC `476 594 c` (`4 765,94 DH`) | green | OK (2026-12-02) |
+| **G04** | Document-wide discount | Every-item `10%` price list rule across 20%, 10%, 0% VAT rates | HT `11 230 c` (`112,30 DH`), VAT `1 006 c` (`10,06 DH`), TTC `12 236 c` (`122,36 DH`) | green | OK (2026-12-02) |
+| **G05** | Combined line + global discounts | Global `5%` + item `12%` + stacked manual `14,5%` across 20% & 10% rates with `+1 c` per-rate VAT shift | HT `13 149 c` (`131,49 DH`), VAT `1 775 c` (`17,75 DH`), TTC `14 924 c` (`149,24 DH`) | green | OK (2026-12-02) |
+| **G06** | HT vs TTC company | Equal gross equivalence, TTC `3×0,03` per-rate `-1 c` shift, TTC discounted `3×4,20 @ 7%` | Equiv: `15 000 / 2 500 / 17 500 c`; `3×0,03`: `7 / 2 / 9 c`; TTC disc: `977 / 195 / 1 172 c` | green | OK (2026-12-02) |
+| **G07** | Partial & multi-invoice payments | 2 invoices (`120 000` + `88 000 c`), partial `33 333 c` + split `120 000 c` (`86 667` + `33 333`) | Open `FA-1 = 0 c` (`paid`), `FA-2 = 54 667 c` (`partial`), Aging & Statement = `54 667 c` | green | OK (2026-12-02) |
+| **G08** | Customer advance (acompte) | Unallocated `50 000 c` → invoice `120 000 c` → allocate `50 000` → release → re-allocate `40 000` | On 28 February the invoice had `70 000 c` open and the advance had `0 c` unallocated. Today the figures are `80 000 c` and `10 000 c`. The statement closes at `70 000 c`. | green | OK (2026-12-02) |
+| **G09** | Credit note WITH stock return | 3 partial CNs (`returnTo: 'stock'`) on `3×10,02 HT @ 20%` (`3 607 c`), cumulative VAT `[200, 201, 200]` | Stock `10 → 7 → 8 → 9 → 10`; Open `0 c` (`credited`); Net VAT `0 c` | green | OK (2026-12-02) |
+| **G10** | Credit note WITHOUT stock return | Commercial credit on `1/2` of `2×500,00 HT @ 20%`, no `returnTo` | Stock stays `8`; Open `60 000 c`; Statement `60 000 c`; Net VAT `10 000 c` | green | OK (2026-12-02) |
+| **G11** | Opening balances (`kind='opening'`) | Customer opening `250 000 c` + Supplier opening `180 000 c` + partial/full settlement | VAT `0 c` on issue & settlement; Aging `270 000 c` recv / `0 c` pay | green | OK (2026-12-02) |
+| **G12** | Cheque & LCN portfolio | `CHQ 150 000 c` + `LCN 255 000 c` → deposit slip `405 000 c` → CHQ cleared, LCN bounced (`impayé`) | `FA-1` `paid` (`0 c`), `FA-2` `not_paid` (`255 000 c`), Statement `255 000 c`, Settled VAT `25 000 c` | green | OK (2026-12-02) |
+| **G13** | Full-month VAT — DEBIT basis | March 2026 (`vatRegime: 'debit'`): paid + unpaid sales, CN, paid + unpaid bills, cash expense, draft | Ledger return: Collected `31 000 c`, Deductible `16 000 c`, Net VAT due `15 000 c` | green | OK (2026-12-02) |
+| **G14** | Full-month VAT — CASH basis | March 2026 (`vatRegime: 'encaissement'`): multi-rate partial payment, unpaid inv, portfolio vs cleared CHQ, partial & unpaid bills | Settled & Ledger: Collected `20 286 c` (`17 429` @ 20% + `2 857` @ 10%), Deductible `10 000 c`, Net due `10 286 c` | green | OK (2026-12-02) |
+| **G15** | Supplier RAS & cash cap (CGI 2026) | `EQUIPMENT_WORKS` 100% RAS (`20 000 c`), `LISTED_SERVICE` valid ARF 75% RAS (`75 000 c`), cash `600 000 c` over 5 000 DH cap | Net payments `100 000 c` & `525 000 c`, DGI liability `95 000 c`; Cash VAT recovered `83 333 c`, lost `16 667 c` | green | OK (2026-12-02) |
+| **G16** | Customer RAS (CGI 2026) & Relevé | `1 200 000 c` TTC invoice (`EQUIPMENT_WORKS`), net `1 000 000 c` + RAS `200 000 c` | Open/Aging/Exposure `0 c`, VAT due `0 c`; Relevé closing `0 c` (`#95` fixed) | green | OK (2026-12-02) |
+| **G17** | BTP Décompte & Retenue de Garantie | Public works `M-G17`: D1 (`960 000 c` held) + D2 capped at `7%` (`1 476 000 c` period, `2 436 000 c` cum) + D1 release | Holdbacks open `2 436 000 → 1 476 000 c`; Dossier post-release outstanding `17 484 000 c` (`#103` fixed) | green | OK (2026-12-02) |
+| **G18** | Penny-stress multi-line invoices | 30-line HT invoice (`12×20%`, `12×10%`, `6×0%`) + 15-line TTC invoice (`15×0,03 @ 20%`) | HT: `15 282 / 2 531 / 17 813 c` (`+5 c` & `-6 c` shifts); TTC: `37 / 8 / 45 c` (`-7 c` shift) | green | OK (2026-12-02) |
+| **G19** | Supplier cash caps | Two bills paid the same day, then 12 days of cash payments in March and an April payment | February deductible/lost `83 333 / 16 667 c`, March `833 333 / 26 667 c`, April `10 000 / 0 c` | green | OK (2026-12-02) |
+| **G20** | Credit after payment, cash-basis VAT | January invoice paid in full, one of two units credited in February | Customer credit `60 000 c`, February statement `−60 000 c`, collected VAT January `20 000 c` and February `−10 000 c` | green | OK (2026-12-02) |
+| **G21** | Receivables by due date | Five invoices, one partial payment, June 30 and July 1 aging | June buckets `12 000 / 24 000 / 30 000 / 48 000 / 60 000 c`, total `174 000 c` on both dates | green | OK (2026-12-02) |
 
 ---
 
@@ -413,7 +413,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
    - `receivables.aging`: `totalOpenCentimes = 0 c`.
    - `customers.exposure`: `invoicesOpenCentimes = 0 c`, `receivableCentimes = 0 c`.
    - `ledger.vat_return(2026, 9)`: `collected = 200 000 c`, `withheld = 200 000 c`, `due = 0 c`.
-   - `customers.statement(2026-09-01..2026-09-30)`: **expected `closingCentimes = 0 c`** (known open S1 bug `#95`: `app.customer_statement` currently ignores RAS withholding and returns `+200 000 c`; marked `it.fails` referencing `#95`).
+   - `customers.statement(2026-09-01..2026-09-30)`: **expected `closingCentimes = 0 c`** (fixed by PR `#173`, migration `0900_customer_statement_ras`: `app.customer_statement` emits a `ras` credit line of `200 000 c` and closes at `0 c`; `G16b (#95)` passes as an ordinary `green` regression test).
 
 ---
 
@@ -443,7 +443,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 #### Retenue Release of D1 (`960 000 c`, `2026-04-20`) via `contracts.holdback_release`
 - `holdbacks.list(state: 'open')`: `openCentimes = 1 476 000 c` (D2 only); `state: 'released'`: D1 shows `releasedOn = '2026-04-20'`.
 - `contracts.dossier`: `blocked.retenueHeldCentimes = 1 476 000 c`.
-- **Expected `billing.outstandingCentimes` after release (before buyer pays the released retenue)**: `16 524 000 + 960 000 = 17 484 000 c` (known open S2 bug `#103`: `app.contract_dossier` currently omits released holdbacks from both `retenueHeldCentimes` and `outstandingCentimes`; marked `it.fails` referencing `#103`).
+- **Expected `billing.outstandingCentimes` after release (before buyer pays the released retenue)**: `16 524 000 + 960 000 = 17 484 000 c` (fixed by PR `#265`, migrations `1140`/`1141`: `app.contract_dossier` subtracts only `retenue` still held, keeping the released unpaid `960 000 c` in `billing.outstandingCentimes`; `G17b (#103)` passes as an ordinary `green` regression test).
 
 ---
 
@@ -516,3 +516,92 @@ All five invoices are dated February 15. On June 20 the customer pays **6 000 c*
 | E | March 31 | 50 000 + 10 000 = 60 000 | 60 000 | 91 | Over 90 |
 
 The invoices total **180 000 c**. After the payment, **174 000 c** remains. The June 30 buckets sum to **12 000 + 24 000 + 30 000 + 48 000 + 60 000 = 174 000 c**. On July 1 their ages reach 1, 31, 61, 91 and 92 days. In the same bucket order the balances are **0, 12 000, 24 000, 30 000, 108 000 c**. The oldest bucket combines **48 000 + 60 000**, and the total stays **174 000 c**.
+
+---
+
+## Additional Golden & Money Verification Suites in `freeze-F7`
+
+Beyond G01–G21 in `api/test/release-golden.test.ts`, `freeze-F7` (`f391f3e8`) ships three additional families of centime-exact automated money verification suites. Every figure below is asserted verbatim against the real PostgreSQL engine and HTTP API on synthetic fixtures.
+
+### 1. Calculateur de devis — Golden Cases (11 public worked examples)
+
+Every case below reproduces a published trade worked example with independent decimal hand-checks and asserts that `calc.quote_preview` equals the quote read back from `quotes` (`ht_centimes`, `vat_centimes`, `ttc_centimes`, `estimate_cost_centimes`, `margin_bp`) to the exact centime (20 % VAT, HT company except the TTC mechanics case).
+
+#### Phase 0 + 1 Starter Templates & Fable Mechanics (`api/test/calc-golden.test.ts`)
+
+| Exact Test Title | Key Verified Centime Figures |
+| --- | --- |
+| `Charpente métallique: EN 10365 masses -> 960,6 kg; cost 31 111,37; 20 % margin; one line in kg (achievable price) or exact forfait` | Sections: Acier `1 454 444 c` / `1 818 056 c`, Atelier `690 238 c` / `862 798 c`, Transport & montage `966 455 c` / `1 208 069 c`. Total cost **`3 111 137 c`**, base price **`3 888 923 c`**. Per-kg line (`960,6 kg × 4 048 c`): HT **`3 888 509 c`**, VAT **`777 702 c`**, TTC **`4 666 211 c`** (`margin_bp = 1999`). Forfait v2: exact HT **`3 888 923 c`**. |
+| `BTP gros œuvre: CEMEX 350 kg ciment + 2 t mélange + 170 L eau per m³; per-unit sections; mark-up 25 %` | Section 1.1 (`12 m³`, unit cost `185 770 c`, unit price `232 213 c`, HT `2 786 556 c`) + Section 2.1 (`50 m²`, unit cost `10 525 c`, unit price `13 156 c`, HT `657 800 c`). Cost **`2 755 490 c`**, HT **`3 444 356 c`**, VAT **`688 871 c`**, TTC **`4 133 227 c`**. |
+| `Négoce: valeur en douane 11 000 + consommation 1 100 + douane 2 200 = 14 300 (the source VAT base); 25 % margin` | Landed cost **`1 430 000 c`** (`1 000 000 + 50 000 + 50 000 + 110 000 + 220 000`), 25 % margin → HT **`1 906 667 c`**, VAT **`381 333 c`**, TTC **`2 288 000 c`** (`margin_bp = 2500`). |
+| `Atelier / fabrication: 600 u x 62,50 + 1 400 h x 65 + 74 765 = 203 265,00 for 300 pieces (677,55 each); sold at cost (owner confirms)` | Cost **`20 326 500 c`** (`3 750 000 + 9 100 000 + 7 476 500`), `300 × 67 755 c` → HT **`20 326 500 c`**, VAT **`4 065 300 c`**, TTC **`24 391 800 c`** (`margin_bp = 0`). |
+| `Calcul libre: 300 x 677,55 + 850 h x 80 + 42 585 = 313 850,00; remise 10 % on free-text lines (one rounding per line)` | Cost **`31 385 000 c`**, 10 % discount (`18 293 850 + 6 120 000 + 3 832 650`) → HT **`28 246 500 c`**, VAT **`5 649 300 c`**, TTC **`33 895 800 c`** (`margin_bp = 0`). |
+| `Services: 15 j x 200 + 80 % charges + 320 divers = 5 720,00 (the source); target 6 500,00 -> 6 499,95 obtained over 15 days` | Cost **`572 000 c`** (`300 000 + 240 000 + 32 000`), target `650 000 c` → `15 j × 43 333 c` = HT **`649 995 c`**, VAT **`129 999 c`**, TTC **`779 994 c`** (`margin_bp = 1200`). |
+| `Mechanics (Fable review): bars of 6 m (waste then step), a merged section spread line by line, rounding to 100 DH, a TTC company` | `20,5 m + 5 % = 21,525 m → 4 × 6 m = 24 m` (`60 000 c`), merged transport `18 750 c` spread via largest remainder, 100 DH rounding (`153 750 → 150 000 c`), TTC mode → `20,5 × 4 878 c + 6 × 13 333 c` = TTC **`179 997 c`**, per-rate VAT **`30 000 c`**, HT **`149 997 c`**. |
+
+#### Phase 2a Trade Templates (`api/test/calc-golden-p2a.test.ts`)
+
+| Exact Test Title | Key Verified Centime Figures |
+| --- | --- |
+| `BTP second œuvre: Castorama 7,20 m² of tiles (+10 %), Parexlanko 3,5 kg/m² in 25 kg sacks, Siniat S47 spacings; mark-up 25 %` | Carrelage cost `183 000 c` (`228 750 c` base) + Faux plafond cost `281 500 c` (`351 875 c` base); total cost **`464 500 c`**, base `580 625 c` → quote lines `7,2 × 31 771 = 228 751 c` + `20 × 17 594 = 351 880 c` → HT **`580 631 c`**, VAT **`116 126 c`**, TTC **`696 757 c`** (`margin_bp = 2000`). |
+| `Peinture: Habitatpresto 25 m² x 2 couches / 10 m²/L = 5 L, +10 %, pots de 5 L -> 10 L; margin 20 %, price 116,00 DH/m²` | Cost **`232 000 c`** (`37 500 + 90 000 + 4 500 + 100 000`), 20 % margin → `25 m² × 11 600 c` = HT **`290 000 c`**, VAT **`58 000 c`**, TTC **`348 000 c`** (`margin_bp = 2000`). |
+| `Menuiserie: Studyraid baie 900 x 2100 mm -> 11,968 m of profiles, +5 %, bars of 6 m -> 3 bars (18 m); margin 25 %` | Cost **`161 750 c`** (`72 000 + 46 650 + 18 000 + 4 100 + 21 000`), 25 % margin → HT **`215 667 c`**, VAT **`43 133 c`**, TTC **`258 800 c`** (`margin_bp = 2500`). |
+| `Transport: travail-industrie.com 600 km en 2 jours = 276 + 634,78 + 48 = 958,78 EUR; margin 20 %, price per km rounded to 2,00` | Roulage `32 400 c` + Véhicule & chauffeur `63 478 c` = cost **`95 878 c`**, base `119 848 c` → `600 km × 200 c` = HT **`120 000 c`**, VAT **`24 000 c`**, TTC **`144 000 c`** (`margin_bp = 2010`). |
+
+---
+
+### 2. Moroccan 2026 Payroll — Golden Payslips & Real-Payslip Rules
+
+#### Golden Payslips G1–G12 (`db/scripts/payroll-golden.ts`, checked by `db/test/payroll-compute.test.ts` & `docs/payroll/golden-payslips-2026.xlsx`)
+
+All 12 cases verify 2026 Moroccan parameters (CNSS employee `4,48 %` / employer `8,98 %` capped at `600 000 c`, AMO `2,26 %` / `4,11 %` uncapped, AF `6,40 %`, TFP `1,60 %`, frais pro `35 %` ≤ `7 800 000 c/yr` / `25 %` above with monthly cap `TRUNC(35 000 / 12, 2) = 291 666 c`, 2026 IR barème `0 %–37 %`, family reduction `60 000 c/yr` per dependent capped at 6 = `360 000 c/yr`, and `ROUNDUP` net to pay to whole dirham):
+
+| Case | Scenario | Gross (c) | CNSS / AMO (c) | Frais pro (c) | Net taxable (c) | IR (c) | Net (c) | Net to pay (c) | Employer total (c) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **G1** | SMIG mensuel (`191 h × 17,92`) | 342 272 | 15 334 / 7 735 | 119 795 | 199 408 | 0 | 319 203 | **319 300** | 72 184 |
+| **G2** | `5 000,00` mensuel | 500 000 | 22 400 / 11 300 | 175 000 | 291 300 | 0 | 466 300 | **466 300** | 105 450 |
+| **G3** | Seuil frais pro `6 500,00` (`35 %`) | 650 000 | 26 880 / 14 690 | 227 500 | 380 930 | 4 760 | 603 670 | **603 700** | 132 595 |
+| **G4** | `6 501,00` (`25 %`, cliff verified) | 650 100 | 26 880 / 14 692 | 162 525 | 446 003 | 11 267 | 597 261 | **597 300** | 132 607 |
+| **G5** | `6 500,00`, 2 dependents (IR floor 0) | 650 000 | 26 880 / 14 690 | 227 500 | 380 930 | 0 | 608 430 | **608 500** | 132 595 |
+| **G6** | `8 000,00`, 3 dependents | 800 000 | 26 880 / 18 080 | 200 000 | 555 040 | 12 675 | 742 365 | **742 400** | 150 760 |
+| **G7** | Tranche 30 %, `11 000,00` | 1 100 000 | 26 880 / 24 860 | 275 000 | 773 260 | 81 978 | 966 282 | **966 300** | 187 090 |
+| **G8** | Base `15 000` + 6 yr seniority + cap, 2 dep | 1 650 000 | 26 880 / 37 290 | 291 666 | 1 294 164 | 246 683 | 1 339 147 | **1 339 200** | 253 695 |
+| **G9** | Tranche 37 %, `40 000`, 7 dep (cap 6) | 4 000 000 | 26 880 / 90 400 | 291 666 | 3 591 054 | 1 070 357 | 2 812 363 | **2 812 400** | 538 280 |
+| **G10** | Journalier BTP (`22 j + 2×½ + 8 h HS`, adv `50 000 c`) | 363 750 | 16 296 / 8 221 | 127 313 | 211 920 | 0 | 339 233 | **289 300** | 76 715 |
+| **G11** | Horaire (`191 h × 20`, HS day/night, 3 yr, 1 dep) | 439 950 | 19 710 / 9 943 | 153 983 | 256 314 | 0 | 410 297 | **410 300** | 92 786 |
+| **G12** | `7 800,00`, 3 unpaid days (`/26`), 1 dep | 690 000 | 26 880 / 15 594 | 172 500 | 475 026 | 9 170 | 638 356 | **638 400** | 137 439 |
+
+#### Real Moroccan Payslip Rules (`db/test/payroll-real-payslip-rules.test.ts`, migrations `1175`–`1176`)
+
+All seven real-payslip rules (`DIFF-1`..`DIFF-7`, signed off by Ali on 2026-12-02/03) and December/leaving-month regularisations pass as ordinary green tests:
+
+- `DIFF-1 frais professionnels cap = 35 000 / 12 TRUNCATED: 2 916,66 a month (Mosaid: 2 916,67)` — Monthly cap `291 666 c`; HIGH salary (`2 401 500 c` base + `120 075 c` seniority) gives `net_taxable = 2 146 041 c`.
+- `DIFF-2 net to pay rounded UP to the whole dirham with an "Arrondies" gain line (low salary: + 0,82)` & `DIFF-2 net to pay rounded UP for the high salary too (net 22 425,83 → 22 426,00, "Arrondies" 0,17)` — LOW (`541 718 c → 541 800 c`, `arrondi_net = 82 c`) and HIGH (`2 242 583 c → 2 242 600 c`, `arrondi_net = 17 c`).
+- `DIFF-3 IR 37 % bracket = net taxable × 37 % − 2 283,33 (monthly deduction), to the centime` — `round(2 146 041 × 0,37 − 228 333) = 565 702 c`.
+- `DIFF-4`–`DIFF-7` & `once signed: exempt, lines as days × daily amount, net to pay rounded up; the posted entry balances to the centime` — Signed 2026 ceilings (panier `2 × SMIG/h = 35,84 DH/j`, transport `50 000 c/mo`, représentation `10 %` of base salary = `200 000 c` on `2 000 000 c` base); posted ledger entry balances to the centime (`Dr 61711 = 441 082 c`, `Dr 61713 = 130 442 c`, `Cr 4432 = 541 800 c`).
+- `R5 two per-day lines of one exempt code share ONE ceiling built from their days added up (Fable review)` — `10 + 16 = 26` days share `26 × 3 584 = 93 184 c` ceiling, keeping full `80 600 c` panier exempt.
+- `a full year at the cap: 11 × 2 916,66 then December 2 916,74 = 35 000,00; net taxable and IR follow` & `a leaver in June is regularised in June: 35 000 × 6 / 12 = 17 500,00` — 11 × `291 666 c` + Dec `291 674 c` = exact **`3 500 000 c`** YTD (`ytd_ir_centimes = 13 204 281 c`); June leaver regularised to exact **`1 750 000 c`**.
+
+---
+
+### 3. Post-Dec-2 Money Rules Covered by Automated Tests
+
+| Rule / Issue | Test File & Exact Test Title(s) | Verified Centime & Ledger Invariants |
+| --- | --- | --- |
+| **Holdback release from Paiements (`#315`)** | `api/test/cross-module/chain-04-marches-publics-retenue.test.ts` — `step 8: retenue released 2026-05-01 (contracts.holdback_release) -> only Dr 3421 / Cr 3423 960 000; revenue and VAT untouched` & `step 9: released retenue paid 500 000 (06-10) + 460 000 (06-20) -> receivable exactly 0; clock and interest unchanged` | D1 billed `8 000 000 c` HT / `1 600 000 c` VAT / `9 600 000 c` TTC (`960 000 c` held on `3423`); net `8 640 000 c` paid (`4 000 000 + 4 640 000 c`, moratory interest `25 304 c` display-only); releasing `960 000 c` posts strictly **`Dr 3421 / Cr 3423 = 960 000 c`** leaving `7124 = −8 000 000 c` and `4455 = −1 600 000 c` untouched; subsequent `500 000 + 460 000 c` clears `3421` to `0 c` and `5141` to `9 600 000 c`. |
+| **Supplier bill VAT rate preservation & unverified-rate guard (`#316`, `#326`)** | `db/test/achats-a3d.test.ts` — `carries a uniquely reconstructed typed-total VAT rate to every receipt slice without changing centimes`, `P1-16 residual: a typed line with no single fitting rate is flagged to check, its VAT stays as typed; a fitting or zero-VAT line is not`, `cumulative rounding across 3 partial bills (typed_total and unit_price): sum matches PO line to the centime (X2-003)` | Typed PO `598 c` TTC / `100 c` VAT split across 3 receipts preserves `vat_rate_bp = 2000` with exact slices `199/33`, `200/34`, `199/33` (historical `10 700 / 700` preserves `700 bp`); ambiguous (`5 / 1`) or unmapped (`1 000 / 50`) lines are flagged `vat_unverified = true`, holding bill in `needs_check` (`vat_unverified`, exact typed VAT `151 c`); 3 partial bills of `0.111` sum to exact `100 c` TTC / `17 c` VAT (`33/6 + 34/5 + 33/6`). |
+| **Issued cheque `51419 -> 5141x` clearing & Loi 69-21 (`#303`)** | `api/test/cross-module/chain-13-cheque-bank-link-69-21.test.ts` — `sets up two bank accounts, confirms a 75-day-old supplier bill, prints and hands over a cheque on bank 2 (4411 -> 51419)`, `links the cheque to bank 2 statement debit line -> posts 51419 -> bank2 5141x, sets Loi 69-21 effective debit date, keeps PR #292 guard`, `safely unlinks (reverses 51419->5141x via _ledger_reverse_entry) and re-links cleanly via Rapprochement bancaire` | `240 000 c` TTC (`40 000 c` VAT) supplier bill handed over via cheque posts `Dr 4411 / Cr 51419 = 240 000 c` in Bank 2 journal (bill remains `openCentimes = 240 000` for Loi 69-21); linking Bank 2 debit line posts **`Dr 51419 / Cr 5141x = 240 000 c`** and sets `openCentimes = 0`, `settledOn = today`; unlink reverses `Dr 5141x / Cr 51419 = 240 000 c` and reopens Loi 69-21; re-link clears cleanly. |
+| **Per-bank ledger posting (`#250`)** | `api/test/ledger-per-bank.test.ts` — `routes multi-bank payments, slips, statements, and reports through HTTP ops` | Legacy `5141 = 10 000 c`, Bank 1 (`51411` / `BQ1`) `+80 000 c − 500 c` fee (`6147`) = `79 500 c` (Bank 1 closing `89 500 c`), Bank 2 (`51412` / `BQ2`) `−30 000 c` supplier transfer → `ledger.bank_reconciliation` total ledger **`59 500 c`** (`10 000 + 79 500 − 30 000`), statement balance `80 000 c`. |
+| **RISMA 20 % VAT subscription invoice (`#380`, `#435`)** | `db/test/paid-subscriptions.test.ts` — `a trial company pays a quarter: active at once, the period starts at the END of the trial, grace +10, the chosen tier, invoice FAC-<year>-<n> at 20 %`; `api/test/admin-billing.test.ts` — `is a PDF with the totals to the centime, the seller block with every identifier, and the client identity`, `a discount: the invoice shows the list price line, a « Remise » line with its reason, and the totals of the price charged` | Grid at 20 % VAT (yearly = 10 months for 12): Atelier Q **`74 700 + 14 940 = 89 640 c`**, Atelier Y `249 000 + 49 800 = 298 800 c`, Pro Q `149 700 + 29 940 = 179 640 c`, Pro Y **`499 000 + 99 800 = 598 800 c`**, Marchés Q `269 700 + 53 940 = 323 640 c`, Marchés Y `899 000 + 179 800 = 1 078 800 c`. Discounted Pro Q (`149 700 − 29 700 = 120 000 c` HT + `24 000 c` VAT = **`144 000 c`** TTC) with frozen seller identity for byte-identical reprints. |
+
+---
+
+## Sign-Off (R3 — `freeze-F7`)
+
+| Scope | Reviewer | Status | Date / Reference |
+| --- | --- | --- | --- |
+| G01–G21 golden money & VAT reference cases (`release-golden.test.ts`) | Accountant | **Approved (OK)** | 2026-12-02 |
+| G01–G18 centime audit; Calculateur mechanics (`calc-golden.test.ts`); payroll multi-line allowance ceiling (`payroll-real-payslip-rules.test.ts`); W4-7a cheque-bank-link (`chain-13`) | Fable | **Verified to the centime** | 2026-12-02 – 2026-12-05 |
+| Real Moroccan payslip rules (`DIFF-1`..`DIFF-7`, migrations `1175`–`1176`) & 2026 exempt payroll allowances ceilings | Ali | **Signed off** | 2026-12-02 / 2026-12-03 |
+| **`freeze-F7` (`f391f3e8`) additions**: reconciled `G16b (#95)` & `G17b (#103)` (zero `it.fails`), Calculateur 11 golden cases, payroll G1–G12 + regularisations, post-Dec-2 money rules (`#250`, `#303`, `#315`, `#316`, `#326`, `#380`, `#435`) | **Ali** | _Pending sign-off_ | _Signature / Date: ___________________ / 2026-12-____ |
+| **`freeze-F7` (`f391f3e8`) additions** (same scope above) | **Accountant** | _Pending sign-off_ | _Signature / Date: ___________________ / 2026-12-____ |
