@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 const hash = (f) => createHash('sha256').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'));
+const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'));
 let stale = 0;
 for (const page of pages) {
   const path = join(root, page);

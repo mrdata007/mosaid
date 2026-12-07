@@ -17,6 +17,7 @@ import guides from './guides/pages.mjs';
 import secteurs from './secteurs/pages.mjs';
 import comparatifs from './comparatifs/pages.mjs';
 import maroc from './maroc/pages.mjs';
+import actualites from './actualites/pages.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const lf = (s) => s.replace(/\r\n/g, '\n');
@@ -24,10 +25,11 @@ const read = (f) => lf(readFileSync(join(root, f), 'utf8'));
 // Same stamp as tools/version-assets.mjs.
 const stamp = (f) => createHash('sha256').update(read(f)).digest('hex').slice(0, 8);
 
-export const PAGES = [...fr, ...ar, ...en, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc];
+export const PAGES = [...fr, ...ar, ...en, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites];
 
 function sitemap() {
-  const all = [...STATIC_PAGES, ...PAGES];
+  // noSitemap: a page whose address has no content of its own (actualites/article.html needs ?slug=).
+  const all = [...STATIC_PAGES, ...PAGES.filter((p) => !p.noSitemap)];
   const entry = (p) => {
     const alternates = p.alternates ? Object.entries({ ...p.alternates, [p.lang]: p.file }).sort() : [];
     const links = alternates
@@ -51,7 +53,7 @@ const FEED_HASHTAGS = {
 
 function feedJson() {
   const items = PAGES
-    .filter((p) => p.lang === 'fr' && p.file.includes('/') && !p.file.endsWith('/index.html'))
+    .filter((p) => p.lang === 'fr' && p.file.includes('/') && !p.file.endsWith('/index.html') && !p.noSitemap)
     .map((p) => {
       const section = p.file.split('/')[0];
       const url = urlOf(p.file);

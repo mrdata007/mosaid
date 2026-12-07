@@ -38,7 +38,7 @@ const CHROME = {
     cta: 'Demander une démo', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
-    articles: ['articles/index.html', 'Articles'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
+    articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
     legalLink: 'Mentions légales',
     menus: [
@@ -89,7 +89,7 @@ const CHROME = {
     cta: 'اطلب عرضاً تجريبياً', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
-    articles: ['articles/ar.html', 'مقالات'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
+    articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
     legalLink: 'إشعارات قانونية',
     menus: [
@@ -136,7 +136,7 @@ const CHROME = {
     cta: 'Request a demo', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
     crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
     endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
-    articles: ['articles/index.html', 'Articles (French)'],
+    articles: ['articles/index.html', 'Articles (French)'], actus: ['actualites/index.html', 'News (French)'],
     legalLink: 'Legal notice',
     menus: [
       ['mega-produit', 'Solutions (in French)', [['logiciel-erp-maroc.html', 'ERP software'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-gestion-stock-achats.html', 'Stock and purchasing'], ['logiciel-paie-maroc.html', 'Payroll'], ['logiciel-cheques-lcn-maroc.html', 'Cheques and LCN']]],
@@ -158,12 +158,13 @@ const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية
 
 // The tools and Excel templates exist in French only: their Arabic language entry says so instead of sending the
 // visitor to the Arabic homepage, where the tool or template task would be lost (#440).
-const frOnly = (page) => /^(outils|modeles)\//.test(page.file) && !page.alternates?.ar;
+const frOnly = (page) => /^(outils|modeles|actualites)\//.test(page.file) && !page.alternates?.ar;
 const langItem = (page, l, href, label) => (l === 'ar' && frOnly(page)
   ? `<span class="lang-na" lang="ar" title="Cette page n’existe qu’en français">${label} <small lang="fr">(français uniquement)</small></span>`
   : `<a href="${page.alternates?.[l] ?? href}" lang="${l}" hreflang="${l}">${label}</a>`);
 
-const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
+// A third word = the page exists in French only (« Actualités » from the Arabic pages, same wording as #440).
+const link = ([href, label, note]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}${note ? ' lang="fr" hreflang="fr"' : ''}>${esc(label)}${note ? ` <small>(${esc(note)})</small>` : ''}</a></li>`;
 
 // One top bar everywhere (Ali, 2026-11-28): French and Arabic pages reuse the header and the phone menu of
 // their homepage (index.html / ar.html), so clicking a top-bar link never changes the menu. In-page anchors of
@@ -234,7 +235,7 @@ function header(c, page) {
 
 function footer(c, page) {
   // The articles list goes with the last "company" column.
-  const columns = c.footer.map(([title, items], i) => [title, i === c.footer.length - 1 ? [c.articles, ...items] : items]);
+  const columns = c.footer.map(([title, items], i) => [title, i === c.footer.length - 1 ? [c.articles, c.actus, ...items] : items]);
   const cols = columns.map(([title, items]) => `<div><h3>${esc(title)}</h3><ul>${items.map(link).join('')}</ul></div>`).join('\n      ');
   // The language links go to the same topic in the other language when the page has one.
   const langs = LANG_LINKS.map(([l, home, label]) => {
@@ -325,7 +326,8 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
   const url = urlOf(page.file);
   const crumbs = [[c.home === './' ? 'index.html' : c.home, c.homeName], ...(page.parent ? [[page.parent, pages.find((p) => p.file === page.parent).crumb]] : []), [page.file, page.crumb]];
   const alternates = page.alternates ? { ...page.alternates, [page.lang]: page.file } : null;
-  const hreflang = alternates
+  // A page that is not in the sitemap (actualites/article.html, one address for every post) states no language alternate.
+  const hreflang = page.noSitemap ? '' : alternates
     ? Object.entries(alternates).sort().map(([l, f]) => `<link rel="alternate" hreflang="${l}" href="${urlOf(f)}">`).concat(`<link rel="alternate" hreflang="x-default" href="${urlOf(alternates.fr ?? page.file)}">`).join('\n')
     : `<link rel="alternate" hreflang="${page.lang}" href="${url}">`;
   const ogImage = `${SITE}/img/og/mosaid-${page.lang === 'ar' ? 'ar' : 'fr'}.png`;
@@ -347,7 +349,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="${esc(c.toc)}"><p class="toc__h">${esc(c.toc)}</p><ul>${toc}</ul></nav>
+    ${page.noToc ? '' : `<nav class="toc" aria-label="${esc(c.toc)}"><p class="toc__h">${esc(c.toc)}</p><ul>${toc}</ul></nav>`}
     ${page.sections.map(section).join('\n    ')}
     ${page.faq?.length ? `<section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">${esc(c.faq)}</h2>${page.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}

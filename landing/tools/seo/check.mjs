@@ -27,7 +27,7 @@ const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([a-z:-]+)="([^"]*)"
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map((m) => attrs(m[0]));
 
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const files = readdirSync(root).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f)).concat('bot/index.html', folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'));
+const files = readdirSync(root).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f)).concat('bot/index.html', folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'));
 const pages = new Map();
 for (const file of files) {
   const html = read(join(root, file));
@@ -53,6 +53,10 @@ for (const file of files) {
 
 // bot/ is a short notice for the portal's operators: it is listed, but not a search landing page.
 const SHORT = new Set(['bot/index.html']);
+// actualites/: the texts come from the API (1459), so the files are short shells; article.html needs ?slug= and is neither in the
+// sitemap nor linked from a static page.
+const DYNAMIC = new Set(['actualites/article.html']);
+const SHELL = (file) => file.startsWith('actualites/');
 const indexable = [...pages.values()].filter((p) => !p.noindex);
 
 const sitemap = read(join(root, 'sitemap.xml'));
@@ -83,7 +87,7 @@ for (const p of indexable) {
   const image = p.meta('og:image');
   if (image && !(image.startsWith(`${SITE}/`) && existsSync(join(root, image.slice(SITE.length + 1))))) fail(p.file, `og:image not found: ${image}`);
   const words = p.text.split(' ').length;
-  if (words < 300 && p.file !== 'demo.html' && p.file !== 'ar-demo.html') fail(p.file, `only ${words} words`);
+  if (words < 300 && p.file !== 'demo.html' && p.file !== 'ar-demo.html' && !SHELL(p.file)) fail(p.file, `only ${words} words`);
 
   // Language alternates must be in the sitemap and returned reciprocally by every page they point to.
   if (p.alternates.length && !p.alternates.some(([l, h]) => l === p.lang && h === p.canonical)) {
@@ -178,9 +182,9 @@ for (const queue = ['index.html']; queue.length; ) {
     }
   }
 }
-for (const p of indexable) if (!reached.has(p.file) && !SHORT.has(p.file)) fail(p.file, 'no link leads here from the home page');
+for (const p of indexable) if (!reached.has(p.file) && !SHORT.has(p.file) && !DYNAMIC.has(p.file)) fail(p.file, 'no link leads here from the home page');
 
-for (const p of indexable) if (!listedSet.has(urlOf(p.file))) fail('sitemap.xml', `missing ${p.file}`);
+for (const p of indexable) if (!listedSet.has(urlOf(p.file)) && !DYNAMIC.has(p.file)) fail('sitemap.xml', `missing ${p.file}`);
 for (const url of listed) if (!indexable.some((p) => urlOf(p.file) === url)) fail('sitemap.xml', `lists a page that does not exist or is noindex: ${url}`);
 for (const { loc, links } of sitemapBlocks) {
   for (const [lang, href] of links) {
