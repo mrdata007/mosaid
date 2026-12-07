@@ -48,7 +48,7 @@ describe('the 12 mentions of arrêté 346-05 (research C15), each read on the PD
     expect(p).toContain('12 rue des Essais, Casablanca');
     expect(p).toContain("N° d'affiliation CNSS : 7654321");
     expect(hasArabic(p, 'المشغل')).toBe(true);
-    expect(hasArabic(p, 'رقم الانخراط في الضمان الاجتماعي')).toBe(true);
+    expect(hasArabic(p, 'رقم الانخراط بالصندوق الوطني للضمان الاجتماعي (CNSS)')).toBe(true);
   });
 
   it('2. employee: name, CNSS number (and CIN)', async () => {
@@ -56,7 +56,7 @@ describe('the 12 mentions of arrêté 346-05 (research C15), each read on the PD
     expect(p).toContain('Salma Fictive');
     expect(p).toContain('N° CNSS : 123456789');
     expect(p).toContain('CIN : ZZ123456');
-    expect(hasArabic(p, 'رقم التسجيل في الضمان الاجتماعي')).toBe(true);
+    expect(hasArabic(p, 'رقم التسجيل في الصندوق الوطني للضمان الاجتماعي')).toBe(true);
   });
 
   it('3. job / professional category', async () => {

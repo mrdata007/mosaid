@@ -58,7 +58,7 @@
     "photo": "الصورة"
   },
   "filters": {
-    "noCnss": "بدون رقم CNSS",
+    "noCnss": "بدون رقم التسجيل في CNSS",
     "archived": "مؤرشف",
     "photoMissing": "صورة ناقصة"
   },
@@ -85,7 +85,7 @@
     "leftOn": "تاريخ المغادرة",
     "cnssState": "CNSS",
     "idNumber": "رقم البطاقة الوطنية (CIN)",
-    "cnssNumber": "رقم CNSS",
+    "cnssNumber": "رقم التسجيل في الصندوق الوطني للضمان الاجتماعي",
     "identityStatus": "التحقق من الهوية",
     "payBasis": "أساس الأجر",
     "dayRate": "الأجر",

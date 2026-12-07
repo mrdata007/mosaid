@@ -209,18 +209,21 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
     const employer: [string, string][] = [
       [m.employerName, ''],
       [m.employerAddress, ''],
-      [`N° d'affiliation CNSS : ${m.employerCnss}`, 'رقم الانخراط في الضمان الاجتماعي'],
+      [`N° d'affiliation CNSS : ${m.employerCnss}`, ''],
+      // The official Arabic label is long: it gets its own line, so it never runs under the French text.
+      ['', 'رقم الانخراط بالصندوق الوطني للضمان الاجتماعي (CNSS)'],
     ];
-    if (m.employerIce) employer.push([`ICE : ${m.employerIce}`, 'التعريف الموحد للمقاولة']);
-    if (m.employerTaxId) employer.push([`IF : ${m.employerTaxId}`, 'التعريف الضريبي']);
+    if (m.employerIce) employer.push([`ICE : ${m.employerIce}`, 'التعريف الموحد للمقاولة (ICE)']);
+    if (m.employerTaxId) employer.push([`IF : ${m.employerTaxId}`, 'التعريف الضريبي (IF)']);
     const method = d.payMethod ? METHOD[d.payMethod] : null;
     const employee: [string, string][] = [
       [m.employeeName, ''],
       // P1-17: NULL = a payslip outside the CNSS (checked by payslipGaps): said in both languages, never left blank.
       m.employeeCnss === null
         ? ['N° CNSS : non assujetti (gérant)', 'غير خاضع للضمان الاجتماعي (مسير)']
-        : [`N° CNSS : ${m.employeeCnss}`, 'رقم التسجيل في الضمان الاجتماعي'],
+        : [`N° CNSS : ${m.employeeCnss}`, ''],
     ];
+    if (m.employeeCnss !== null) employee.push(['', 'رقم التسجيل في الصندوق الوطني للضمان الاجتماعي']);
     if (m.employeeCin) employee.push([`CIN : ${m.employeeCin}`, 'رقم البطاقة الوطنية']);
     employee.push(
       [`Emploi / catégorie : ${m.employeeJob}`, 'الشغل / الفئة المهنية'],
