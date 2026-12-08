@@ -102,7 +102,8 @@
     "h-analytique": "Comptabilité analytique",
     "modeles-distribution": "Modèles de distribution analytique",
     "comptes-analytiques": "Comptes analytiques",
-    "plans-analytiques": "Plans analytiques"
+    "plans-analytiques": "Plans analytiques",
+    "cheques-emis": "Chèques et effets émis"
   },
   "dashboard": {
     "title": "Tableau de bord de la comptabilité",
@@ -996,8 +997,35 @@
       "projectedBalance": "Solde prévisionnel",
       "dangerText": "Attention : les chèques en circulation dépassent le solde bancaire disponible.",
       "warningText": "Vigilance : les chèques en circulation absorbent presque tout le solde bancaire disponible.",
-      "unknownBalanceText": "Aucun solde bancaire enregistré pour comparer avec les chèques en circulation."
-    }
+      "unknownBalanceText": "Aucun solde bancaire enregistré pour comparer avec les chèques en circulation.",
+      "issuedDueTitle_one": "{{count}} chèque ou effet émis à débiter dans les 3 jours",
+      "issuedDueTitle_other": "{{count}} chèques ou effets émis à débiter dans les 3 jours"
+    },
+    "totals": {
+      "title": "Totaux par statut",
+      "pieces_one": "{{count}} pièce",
+      "pieces_other": "{{count}} pièces",
+      "toggle": "Filtrer sur ce statut"
+    },
+    "filter": {
+      "title": "Filtres",
+      "bank": "Banque",
+      "bankHint": "Nom de la banque du chèque ou de l'effet",
+      "account": "Compte bancaire",
+      "allAccounts": "Tous les comptes",
+      "min": "Montant min. (DH)",
+      "max": "Montant max. (DH)",
+      "issue": "Reçu / émis le",
+      "due": "Date d'encaissement convenue",
+      "deposit": "Remise en banque le",
+      "from": "Du",
+      "to": "Au",
+      "reset": "Effacer les filtres",
+      "badAmount": "Montants non appliqués : saisissez deux montants valides, le minimum inférieur ou égal au maximum.",
+      "status": "Statut",
+      "allStatuses": "Tous les statuts"
+    },
+    "export": "Exporter (Excel / CSV)"
   },
   "remises": {
     "draftTitle": "Brouillon",
@@ -1712,5 +1740,41 @@
       "next": "Fait — suivant"
     },
     "marked": "Relance enregistrée."
+  },
+  "emis": {
+    "title": "Chèques et effets émis",
+    "totals": {
+      "circulation": "En circulation",
+      "dueSoon": "À débiter sous 3 jours",
+      "cashedMonth": "Encaissés ce mois",
+      "noFigures": "—"
+    },
+    "columns": {
+      "kind": "Type",
+      "number": "Numéro",
+      "payee": "Bénéficiaire",
+      "issueDate": "Émis le",
+      "dueDate": "Échéance",
+      "outcomeOn": "Résultat le",
+      "bankDebit": "Débit bancaire",
+      "amount": "Montant",
+      "status": "Statut"
+    },
+    "status": {
+      "in_circulation": "Remis (en circulation)",
+      "not_handed": "Non remis",
+      "cashed": "Encaissé",
+      "rejected": "Rejeté",
+      "cancelled": "Annulé"
+    },
+    "kind": {
+      "cheque": "Chèque",
+      "lcn": "LCN"
+    },
+    "all": "Tous",
+    "empty": "Aucun chèque ni effet émis pour ce filtre.",
+    "pieces_one": "{{count}} pièce",
+    "pieces_other": "{{count}} pièces",
+    "note": "Lecture seule : cet écran ne change l'état d'aucun chèque ni effet."
   }
 }

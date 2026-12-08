@@ -346,7 +346,7 @@ export const COMPTABILITE: AppDef = {
   menu: [
     cl('tableau-de-bord'),
     ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('paiements-proposes'), cl('portefeuille'), cl('remises'), cl('releve-client'), cl('relances'), cs('produits'), cl('clients')]),
-    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
+    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('cheques-emis'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cl('tresorerie-previsionnelle'), cs('resume-general'), cl('rapport-taxes')]),
@@ -392,6 +392,8 @@ export const COMPTABILITE: AppDef = {
     // their ops (instruments.*, bank_deposits.*) need the Pro plan: hidden on Atelier
     portefeuille: { ...compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']), plan: 'pro' },
     remises: { ...compta('compta:menu.remises', ['payments.view'], ['list'], ['list']), plan: 'pro' },
+    // GCE gap row 22: issued cheques / LCN follow-up (issued.list + instruments.alerts, read only)
+    'cheques-emis': { ...compta('compta:menu.cheques-emis', ['supplier_payments.view']), plan: 'pro' },
     'releve-client': compta('compta:menu.releve-client', ['payments.view']),
     relances: compta('compta:menu.relances', ['collection.view']),
     'factures-hors-delai': compta('compta:menu.factures-hors-delai', ['supplier_payments.view']),

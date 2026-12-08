@@ -2,15 +2,17 @@
 // (the agreed cashing day, never a guarantee), from instruments.list. Filters: À déposer cette semaine · En retard ·
 // Impayés (one at a time: the op takes one `due`), Fournisseurs (direction out, drawn only with
 // supplier_payments.view). The op answers the whole set for that input; search and sort are cut in the page.
-// Kanban: one column per state. A card opens its payment (Paiements / Paiements fournisseurs). Nothing is summed.
+// Kanban: one column per state. A card opens its payment (Paiements / Paiements fournisseurs). Nothing is summed in
+// the web: the totals by status above the list are the server's (instruments.totals), with the panel filters
+// (status, bank, amount, day ranges, bank account: portefeuille-filters.tsx) and the Excel/CSV export.
 import { instrumentsList, type OpInput, type OpOutput } from '@erp/contract';
 import type { KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
-import { ChequeAlertsBanner } from './cheque-alerts';
 import { NewChequeDialog } from './cheque.new';
+import { PortfolioHeader, usePortfolioExtra } from './portefeuille-filters';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -67,7 +69,13 @@ export function portfolioInput(filters: readonly string[], granted: ReadonlySet<
 function usePortfolioInput() {
   const a = useAction();
   const granted = usePermissions();
-  return portfolioInput(activeFilters(PORTFOLIO_SEARCH, a.state), granted);
+  const extra = usePortfolioExtra();
+  return { ...portfolioInput(activeFilters(PORTFOLIO_SEARCH, a.state), granted), ...extra };
+}
+
+/** Totals by status, filters, export and alerts above the list and the board (portefeuille-filters.tsx). */
+function PortfolioBanner() {
+  return <PortfolioHeader listInput={usePortfolioInput()} />;
 }
 
 const methodLabel = (m: Instrument['method']) => i18n.t(`money.method.${m}`, { ns: 'compta' });
@@ -102,7 +110,7 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
   createStub: false,
   createDialog: NewChequeDialog,
   createNeeds: ['cheques.prepare', 'supplier_payments.view'],
-  banner: ChequeAlertsBanner,
+  banner: PortfolioBanner,
   rowOpens: false,
   useInput: usePortfolioInput,
   page: (all, q) =>
@@ -194,7 +202,7 @@ export function PortfolioBoard() {
   return (
     <div className="o-view o-kanban-view">
       <ViewControlPanel search={PORTFOLIO_SEARCH} prefsKey={PORTEFEUILLE_LIST.key} showNew={false} />
-      <ChequeAlertsBanner />
+      <PortfolioBanner />
       <div className="o-content o-kanban-content">{body}</div>
     </div>
   );
