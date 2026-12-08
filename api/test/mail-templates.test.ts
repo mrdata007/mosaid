@@ -1,6 +1,6 @@
 // French text of the automatic e-mails (design 2026-11-20 §2; plan Task 2). Draft wording for Ali.
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatMad, renderC1, renderC2, renderC3, renderI1, renderM1, renderM2 } from '../src/mail/templates.js';
+import { formatDay, formatMad, renderC1, renderC2, renderC3, renderI1, renderInstrumentDue, renderM1, renderM2 } from '../src/mail/templates.js';
 
 const unsubUrl = 'https://mosaid.example/mail/unsubscribe?t=abc';
 const inv = (n: number) => ({ number: `FAC-2026-${String(n).padStart(4, '0')}`, due: '2026-10-01', openCentimes: '123450', overdueDays: 46 });
@@ -90,5 +90,48 @@ describe('the other e-mails', () => {
     const m2 = renderM2({ company: 'BTP Atlas SARL', person: 'Personne Test', items: [{ reference: 'AO-1/2026', object: 'Voirie', buyer: 'Commune', deadline: '2026-11-19', url: 'https://www.marchespublics.gov.ma/x' }], unsubUrl });
     expect(m2.text).toContain('19/11/2026');
     expect(m2.text).toContain(unsubUrl);
+  });
+});
+
+describe('cheque / LCN due-date reminders', () => {
+  const items = [
+    { direction: 'out' as const, kind: 'cheque' as const, number: '0009001', party: 'Fournisseur Test', amountCentimes: '1250000', dueDate: '2026-12-12', daysLeft: 0 },
+    { direction: 'in' as const, kind: 'lcn' as const, number: 'LC-77', party: 'Client Test', amountCentimes: '480050', dueDate: '2026-12-15', daysLeft: 3 },
+    { direction: 'in' as const, kind: 'cheque' as const, number: 'RC-1', party: 'Autre Client', amountCentimes: '9900', dueDate: '2026-12-19', daysLeft: 7 },
+  ];
+  const link = 'https://app.mosaid.example/a/comptabilite/portefeuille';
+  it('FR: amount, number, beneficiary or drawer, due date, grouped by days left, with the link', () => {
+    const r = renderInstrumentDue({ company: 'BTP Atlas SARL', person: 'Samir', items, link });
+    expect(r.subject).toBe('Échéances de chèques et LCN : 3 - BTP Atlas SARL');
+    expect(r.text).toContain("Aujourd'hui :");
+    expect(r.text).toContain('Dans 3 jours :');
+    expect(r.text).toContain('Dans 7 jours :');
+    expect(r.text).toContain('- Chèque n° 0009001 à Fournisseur Test : 12 500,00 MAD, échéance le 12/12/2026');
+    expect(r.text).toContain('- LCN n° LC-77 de Client Test : 4 800,50 MAD, échéance le 15/12/2026');
+    expect(r.text).toContain('Émis (à provisionner) :');
+    expect(r.text).toContain('Reçus (à encaisser) :');
+    expect(r.text).toContain(link);
+    expect(r.text.indexOf("Aujourd'hui")).toBeLessThan(r.text.indexOf('Dans 3 jours'));
+    expect(r.text.indexOf('Dans 3 jours')).toBeLessThan(r.text.indexOf('Dans 7 jours'));
+  });
+  it('AR: Arabic text, Western digits, no link line when there is no link', () => {
+    const r = renderInstrumentDue({ company: 'BTP Atlas SARL', person: 'سمير', items, link: '', lang: 'ar' });
+    expect(r.subject).toBe('استحقاقات الشيكات وكمبيالات LCN: 3 - BTP Atlas SARL');
+    expect(r.text).toContain('اليوم:');
+    expect(r.text).toContain('بعد 3 أيام:');
+    expect(r.text).toContain('بعد 7 أيام:');
+    expect(r.text).toContain('شيك رقم 0009001 لفائدة Fournisseur Test : 12 500,00 درهم');
+    expect(r.text).toContain('12/12/2026');
+    expect(r.text).not.toMatch(/[\u0660-\u0669]/);
+    expect(r.text).not.toContain('https://');
+  });
+  it('a name can never add a line, and a long list is cut at 25 per group', () => {
+    const r = renderInstrumentDue({ company: 'Atlas\nSARL', person: 'Samir', items: [{ ...items[0]!, party: 'Faux\nBonjour' }], link: '' });
+    expect(r.subject).not.toContain('\n');
+    expect(r.text).toContain('à Faux Bonjour :');
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...items[1]!, number: `N${i}` }));
+    const big = renderInstrumentDue({ company: 'Atlas', person: 'Samir', items: many, link: '' });
+    expect(big.text.match(/- LCN n° N\d+/g)).toHaveLength(25);
+    expect(big.text).toContain('et 5 autres');
   });
 });

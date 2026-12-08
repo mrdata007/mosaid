@@ -71,6 +71,14 @@ describe('E-mails automatiques (owner)', () => {
     await waitFor(() => expect(calls('mail.settings_set')).toEqual([{ fields: { c1On: true } }]));
   });
 
+  it('the cheque / LCN due-date reminders switch is on by default and one click turns exactly it off', async () => {
+    const { user, calls } = mount();
+    const sw = await screen.findByRole('checkbox', { name: /Échéances des chèques et LCN/ });
+    expect(sw).toBeChecked();
+    await user.click(sw);
+    await waitFor(() => expect(calls('mail.settings_set')).toEqual([{ fields: { instrumentsOn: false } }]));
+  });
+
   it('the master switch asks first; nothing is saved until "Oui, activer"', async () => {
     const { user, calls } = mount();
     await user.click(await screen.findByRole('checkbox', { name: /Envoyer les e-mails automatiques/ }));
