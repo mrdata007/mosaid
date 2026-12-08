@@ -1,6 +1,11 @@
 // Bank text marks on the bordereau de remise: matching by name / RIB code, unknown bank = plain text.
 import { describe, expect, it } from 'vitest';
-import { findBankMark, ribBankCode } from '../src/pdf/bank-marks.js';
+import { copyFileSync, mkdtempSync, openSync, readdirSync, readSync, closeSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import PDFDocument from 'pdfkit';
+import { bankLogoFile, drawBankMark, findBankMark, ribBankCode } from '../src/pdf/bank-marks.js';
 import { renderRemittanceSlip, type RemittanceSlipDoc } from '../src/pdf/remittance-slip.js';
 import { pdfPages, pdfTextLayer } from './pdf-text.js';
 
@@ -60,8 +65,16 @@ describe('bank marks', () => {
   it('draws the mark on the slip; unknown bank still renders with its name as text', async () => {
     const known = await renderRemittanceSlip(slip('Attijariwafa bank', '007 780 00012345678901 89'));
     expect(pdfPages(known)).toBe(1);
-    expect(pdfTextLayer(known)).toContain('ATTIJARIWAFA BANK');
     expect(pdfTextLayer(known)).toContain('Banque destinataire : Attijariwafa bank');
+
+    // Attijariwafa has a logo file: drawn as an image, not as the text badge.
+    expect(known.toString('latin1')).toContain('/Subtype /Image');
+    expect(pdfTextLayer(known)).not.toContain('ATTIJARIWAFA BANK');
+
+    // Société Générale has no logo file yet: the text badge is drawn, no image.
+    const noLogo = await renderRemittanceSlip(slip('Société Générale Maroc', null));
+    expect(pdfTextLayer(noLogo)).toContain('SOCIÉTÉ GÉNÉRALE');
+    expect(noLogo.toString('latin1')).not.toContain('/Subtype /Image');
 
     const unknown = await renderRemittanceSlip(slip('Banque Imaginaire', null));
     expect(pdfPages(unknown)).toBe(1);
@@ -73,5 +86,61 @@ describe('bank marks', () => {
 
     const again = await renderRemittanceSlip(slip('Attijariwafa bank', '007 780 00012345678901 89'));
     expect(again.equals(known)).toBe(true);
+  });
+});
+
+function readFileHead(p: string, buf: Buffer): Buffer {
+  const fd = openSync(p, 'r');
+  try {
+    readSync(fd, buf, 0, buf.length, 0);
+  } finally {
+    closeSync(fd);
+  }
+  return buf;
+}
+
+function drawOnly(bank: string, logoDir?: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ compress: false });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    drawBankMark(doc, bank, null, 40, 40, 150, 30, logoDir);
+    doc.end();
+  });
+}
+
+describe('bank logo files', () => {
+  const logosDir = fileURLToPath(new URL('../src/pdf/bank-logos/', import.meta.url));
+
+  it('every shipped logo is a real PNG under 50 KB', () => {
+    const files = readdirSync(logosDir).filter((f) => f.endsWith('.png'));
+    expect(files.length).toBeGreaterThanOrEqual(7);
+    for (const f of files) {
+      const p = join(logosDir, f);
+      expect(statSync(p).size).toBeLessThan(50 * 1024);
+      const head = Buffer.alloc(8);
+      const fd = readFileHead(p, head);
+      expect(fd.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    }
+  });
+
+  it('a present logo file is drawn as an image; a missing one falls back to the text badge', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bank-logos-'));
+    try {
+      expect(bankLogoFile('cih', dir)).toBeNull();
+      const missing = await drawOnly('CIH Bank', dir);
+      expect(missing.toString('latin1')).not.toContain('/Subtype /Image');
+      expect(pdfTextLayer(missing)).toContain('CIH BANK');
+
+      copyFileSync(join(logosDir, 'cih.png'), join(dir, 'cih.png'));
+      expect(bankLogoFile('cih', dir)).toBe(join(dir, 'cih.png'));
+      const present = await drawOnly('CIH Bank', dir);
+      expect(present.toString('latin1')).toContain('/Subtype /Image');
+      expect(pdfTextLayer(present)).not.toContain('CIH BANK');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

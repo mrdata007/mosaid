@@ -146,9 +146,9 @@ export function renderRemittanceSlip(d: RemittanceSlipDoc): Promise<Buffer> {
     // Bank mark at the top of the box: our own coloured text mark for the main Moroccan banks.
     // Unknown bank: no box, the "Banque destinataire" line below already prints the name as text.
     const hasMark = findBankMark(d.bankName, d.bankAccount) !== null;
-    const markH = hasMark ? 34 : 0;
+    const markH = hasMark ? 40 : 0;
     drawBox(doc, left, y, contentW, 54 + markH, '#d1d5db');
-    if (hasMark) drawBankMark(doc, d.bankName, d.bankAccount, left + 10, y + 8, 150, 22);
+    if (hasMark) drawBankMark(doc, d.bankName, d.bankAccount, left + 10, y + 6, 150, 30);
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827');
     arText(doc, `Banque destinataire : ${d.bankName ?? '—'}`, left + 10, y + 9 + markH, { width: 290 });
     doc.font('Helvetica').fontSize(9).fillColor('#374151');

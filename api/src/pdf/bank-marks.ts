@@ -1,7 +1,9 @@
 // Simple in-house text marks for the main Moroccan banks, drawn with PDF primitives (rounded box + short name).
-// These are NOT the banks' official logos: no logo file or trademark artwork is stored in the repo.
+// A bank's real logo is drawn instead when bank-logos/<key>.png exists (images taken from each bank's own website,
+// sources listed in bank-logos/SOURCES.md). Without a logo file the text mark is drawn.
 // An unknown bank gets its name as plain text (no box, never an image).
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type PDFDocument from 'pdfkit';
 
@@ -82,10 +84,13 @@ export function findBankMark(bankName: string | null | undefined, rib?: string |
   return null;
 }
 
-// Optional real logo files, only if present in bank-logos/<key>.png (none ship by default).
+// Real logo files, only if present in bank-logos/<key>.png.
 // A missing file never breaks the slip: the text mark (or the bank name) is drawn instead.
-function logoPath(key: string): string | null {
-  const p = fileURLToPath(new URL(`./bank-logos/${key}.png`, import.meta.url));
+const LOGO_DIR = fileURLToPath(new URL('./bank-logos/', import.meta.url));
+
+/** Path of the logo file for a bank key, or null when there is none. `dir` is only changed by tests. */
+export function bankLogoFile(key: string, dir: string = LOGO_DIR): string | null {
+  const p = join(dir, `${key}.png`);
   return existsSync(p) ? p : null;
 }
 
@@ -101,12 +106,13 @@ export function drawBankMark(
   y: number,
   w: number,
   h: number,
+  logoDir?: string,
 ): void {
   const mark = findBankMark(bankName, rib);
   const name = bankName?.trim() ?? '';
   if (!mark && !name) return;
   doc.save();
-  const logo = mark ? logoPath(mark.key) : null;
+  const logo = mark ? bankLogoFile(mark.key, logoDir) : null;
   if (logo) {
     doc.image(logo, x, y, { fit: [w, h], align: 'left', valign: 'center' });
     doc.restore();
