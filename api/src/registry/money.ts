@@ -30,6 +30,9 @@ import {
   creditNotesReturnLots,
   paymentsRecord,
   paymentsSetStatus,
+  paymentsEndorse,
+  paymentsProtest,
+  paymentsSettleBounced,
   supplierPaymentsRecord,
   paymentsWriteWarning,
   supplierPaymentsSetStatus,
@@ -134,6 +137,29 @@ export const MONEY_ENTRIES = [
     sql: `SELECT app.set_payment_status_once($1, $2, 'out', $3::app.payment_status, $4::date, $5, $6)::text AS id`,
     params: (i) => [i.clientEventId, i.paymentId, i.status, i.statusOn, i.rejectReasonCode ?? null, i.rejectReason ?? null],
     guard: { permission: 'supplier_payments.record' },
+    map: idOf,
+  }),
+  // 1485: follow-up states of received cheques / LCN (endorsed, protest, bounced then settled).
+  registerOp(paymentsEndorse, {
+    sql: `SELECT app.instrument_endorse_once($1, $2, $3, $4::date, $5::jsonb, $6)::text AS id`,
+    params: (i) => [
+      i.clientEventId, i.paymentId, i.supplierId, i.endorsedOn,
+      JSON.stringify(i.allocations.map((a) => ({ document_id: a.documentId, amount_centimes: a.amountCentimes }))),
+      i.note ?? null,
+    ],
+    guard: { permission: 'payments.record' },
+    map: idOf,
+  }),
+  registerOp(paymentsProtest, {
+    sql: `SELECT app.instrument_protest_once($1, $2, $3::date, $4::bigint, $5)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.protestOn, i.costCentimes, i.note ?? null],
+    guard: { permission: 'payments.record' },
+    map: idOf,
+  }),
+  registerOp(paymentsSettleBounced, {
+    sql: `SELECT app.bounce_settle_once($1, $2, $3, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.settledByPaymentId, i.note ?? null],
+    guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(billsReject, {
