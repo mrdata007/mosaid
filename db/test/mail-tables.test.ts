@@ -26,7 +26,7 @@ afterAll(async () => {
 describe('company switches (mail_settings)', () => {
   it('everything is off by default, cap 200', async () => {
     expect(await one(ctx(A, 'owner'), 'SELECT app.mail_settings_get() AS v')).toEqual({
-      masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, dailyCap: 200,
+      masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: true, dailyCap: 200,
     });
   });
   it('only the owner changes them; a key absent stays as it was; the change is audited', async () => {

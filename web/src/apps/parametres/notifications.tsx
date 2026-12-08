@@ -30,6 +30,7 @@ const KIND_SWITCHES = [
   ['i1On', 'i1_owner'],
   ['m1On', 'm1_new'],
   ['m2On', 'm2_deadlines'],
+  ['instrumentsOn', 'instrument_due'],
 ] as const;
 
 function Box({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {

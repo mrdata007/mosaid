@@ -447,7 +447,7 @@ describe('W5-3c Paramètres > Notifications CollectionBox', () => {
         ...companyServer(),
         fixture(collectionSettingsGet, SETTINGS_ON),
         fixture(collectionSettingsSet, { ok: true }),
-        fixture(mailSettingsGet, { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, dailyCap: 200 }),
+        fixture(mailSettingsGet, { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: true, dailyCap: 200 }),
         fixture(mailOutboxList, []),
         fixture(mailPrefsGet, { marchesDigest: false, ownerSummary: false, canMarches: false, isOwner: true }),
       ],

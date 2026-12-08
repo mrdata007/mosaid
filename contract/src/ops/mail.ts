@@ -29,6 +29,8 @@ export const MailSettings = z.strictObject({
   i1On: z.boolean(),
   m1On: z.boolean(),
   m2On: z.boolean(),
+  /** 1489: e-mail reminders 7 days, 3 days and the day a cheque / LCN falls due. On by default (the master switch is not). */
+  instrumentsOn: z.boolean(),
   dailyCap: z.number().int().min(1).max(5000),
 });
 
@@ -62,7 +64,7 @@ export const mailOutboxList = defineOp({
     z.strictObject({
       id: Id,
       createdAt: Timestamp,
-      kind: z.enum(['c1_reminder', 'c2_quote', 'c3_statement', 'i1_owner', 'm1_new', 'm2_deadlines', 'collection_reminder', 'document_send']),
+      kind: z.enum(['c1_reminder', 'c2_quote', 'c3_statement', 'i1_owner', 'm1_new', 'm2_deadlines', 'collection_reminder', 'document_send', 'instrument_due']),
       recipientKind: z.enum(['customer', 'member']),
       recipientName: z.string().nullable(),
       periodKey: z.string(),

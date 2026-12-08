@@ -14,7 +14,7 @@ import { MailSection } from '../notifications';
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Prefs = OpOutput<typeof mailPrefsGet>;
 const SESSION = { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } };
-const OFF: Settings = { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, dailyCap: 200 };
+const OFF: Settings = { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: true, dailyCap: 200 };
 const ROWS: OpOutput<typeof mailOutboxList> = [
   {
     id: '11111111-1111-4111-8111-111111111111',
