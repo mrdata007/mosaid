@@ -879,13 +879,20 @@ BEGIN
         n text := CASE k WHEN 1 THEN r.n1 ELSE r.n2 END;
       BEGIN
         CONTINUE WHEN o IS NULL;
+        -- an older body (an upgrade test holding migrations back: 1182 is applied later and replaces it) has none of the phrase
+        IF (length(v_new) - length(replace(v_new, o, ''))) / length(o) = 0 THEN
+          v_new := NULL;
+          EXIT;
+        END IF;
         IF (length(v_new) - length(replace(v_new, o, ''))) / length(o) <> 1 THEN
           RAISE EXCEPTION '1485: unexpected VAT reader body % (%)', r.sig, o;
         END IF;
         v_new := replace(v_new, o, n);
       END;
     END LOOP;
-    EXECUTE v_new;
+    IF v_new IS NOT NULL THEN
+      EXECUTE v_new;
+    END IF;
   END LOOP;
 END
 $patch$;
@@ -901,6 +908,10 @@ DECLARE
   c_old constant text := 'WHEN p.method IN (''cheque'', ''lcn'') AND p.status = ''cleared'' THEN p_status = ''bounced''';
   c_new constant text := c_old || E'\n      WHEN p.method IN (''cheque'', ''lcn'') AND p.status::text = ''endorsed'' THEN p_status = ''bounced''';
 BEGIN
+  -- an older body (an upgrade test holding migrations back; the later migration replaces it) has no such phrase: nothing to patch
+  IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) = 0 THEN
+    RETURN;
+  END IF;
   IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) <> 1 THEN
     RAISE EXCEPTION '1485: unexpected body of app.set_payment_status';
   END IF;
@@ -915,6 +926,10 @@ DECLARE
   c_old constant text := 'p.method <> ''cash'' AND p.status NOT IN (''bounced'', ''cancelled'')';
   c_new constant text := 'p.method <> ''cash'' AND p.status::text NOT IN (''bounced'', ''cancelled'', ''endorsed'')';
 BEGIN
+  -- an older body (an upgrade test holding migrations back; the later migration replaces it) has no such phrase: nothing to patch
+  IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) = 0 THEN
+    RETURN;
+  END IF;
   IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) <> 1 THEN
     RAISE EXCEPTION '1485: unexpected body of app.bank_proposals';
   END IF;
