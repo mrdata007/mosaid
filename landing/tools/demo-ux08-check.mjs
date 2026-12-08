@@ -55,9 +55,10 @@ function validatePayload(d) {
   len('prenom', 1, 80);
   len('nom', 1, 80);
   len('entreprise', 2, 160);
-  if (!EMAIL_RE.test((d.email ?? '').trim().toLowerCase())) bad.add('email');
+  const emailNorm = (d.email ?? '').trim().toLowerCase();
+  if (!EMAIL_RE.test(emailNorm) || emailNorm.endsWith('.invalid')) bad.add('email');
   if (!['1-10', '11-50', '51-200', '200+'].includes(d.taille ?? '')) bad.add('taille');
-  if (!/^[0-9]{15}$/.test(d.ice ?? '')) bad.add('ice');
+  if (!/^[0-9]{15}$/.test(d.ice ?? '') || d.ice === '000000000000000') bad.add('ice');
   if (d.telephone && !/^\+[1-9][0-9]{7,14}$/.test(d.telephone)) bad.add('telephone');
   if (d.ville && (d.ville.length > 80 || /[\u0000-\u001f\u007f]/.test(d.ville))) bad.add('ville');
   if (d.source && d.source.length > 200) bad.add('source');
@@ -126,12 +127,16 @@ const siteServer = createServer((req, rsp) => {
 await new Promise((r) => siteServer.listen(0, '127.0.0.1', r));
 siteOrigin = `http://127.0.0.1:${siteServer.address().port}`;
 
-// ---- Static checks on HTML files
+// ---- Static checks on HTML & JS files
 const arHtml = readFileSync(join(root, 'ar-demo.html'), 'utf8');
 const frHtml = readFileSync(join(root, 'demo.html'), 'utf8');
+const demoJs = readFileSync(join(root, 'demo-form.js'), 'utf8');
 ok('static AR: 0 occurrences of "وICE" (missing space)', !arHtml.includes('وICE'));
+ok('static AR: "و ICE" properly spaced with <bdi dir="ltr">', arHtml.includes('و <bdi dir="ltr">ICE</bdi>'));
 ok('static AR: Mosaid wrapped in <bdi> in privacy note', /<p class="note">[\s\S]*?<bdi[^>]*>Mosaid<\/bdi>/.test(arHtml));
 ok('static AR: email wrapped in <bdi dir="ltr">', arHtml.includes('<bdi dir="ltr">contact@mosaid.ma</bdi>'));
+ok('static FR & AR: no stale form.js references', !frHtml.includes('form.js') || frHtml.includes('demo-form.js') && !/(?<![a-z-])form\.js/.test(frHtml) && !/(?<![a-z-])form\.js/.test(arHtml));
+ok('static demo-form.js: zero synthetic no-email.invalid or fake ICE fallback', !demoJs.includes('no-email.invalid') && !/\|\|\s*['"]000000000000000['"]/.test(demoJs));
 ok('static FR & AR: no CNDP / certification claims', !/\b(CNDP|certifi[ée]|certification|homologu[ée]|agr[ée]{2}\s+DGI)\b/i.test(frHtml + arHtml));
 
 let browser;
@@ -213,8 +218,8 @@ const PAGES = [
 ];
 
 const VIEWPORTS = [
-  { name: '360x800', width: 360, height: 800 },
-  { name: '1440x900', width: 1440, height: 900 },
+  { name: '360x800', width: 360, height: 800, size: '11-50', withTrade: false },
+  { name: '1440x900', width: 1440, height: 900, size: '51-200', withTrade: true },
 ];
 
 try {
@@ -268,14 +273,16 @@ try {
           JSON.stringify(arCheck));
       }
 
-      // Empty step 1 refused
+      // Step 1 validation: missing company & missing taille both refused
       await page.click('.chat__next');
-      ok(`${tag}: empty company flagged (aria-invalid)`, (await page.locator('#cf-entreprise[aria-invalid="true"]').count()) === 1);
+      ok(`${tag}: empty company & missing size flagged (aria-invalid)`,
+        (await page.locator('#cf-entreprise[aria-invalid="true"]').count()) === 1
+        && (await page.locator('#cf-taille[aria-invalid="true"]').count()) === 1);
 
-      // Fill Step 1 (Company only on 360px -> minimal flow; Company + Activity on 1440px -> full flow)
-      const fullFlow = vp.width === 1440;
+      // Fill Step 1: Company + required Size chip + optional Activity
       await page.fill('#cf-entreprise', cfg.entreprise);
-      if (fullFlow) {
+      await page.locator(`.chat__chip[data-size="${vp.size}"]`).click();
+      if (vp.withTrade) {
         await page.locator('.chat__chip', { hasText: cfg.tradeLabel }).click();
       }
       await page.click('.chat__next');
@@ -285,11 +292,15 @@ try {
       ok(`${tag}: step 2 shows 2 / 3`, count2 === '2 / 3', count2);
       await checkOverflow(page, `${tag} step 2`);
       if (vp.width === 360) await checkVisibleButtons44(page, `${tag} step 2`);
-      if (shotsDir && vp.width === 360) await page.screenshot({ path: join(shotsDir, `ux08-${cfg.lang}-${vp.name}-step2.png`), fullPage: true });
 
-      // Fill Step 2 (City; ICE optional)
+      // Step 2 validation: missing ICE refused
       await page.fill('#cf-ville', cfg.ville);
-      if (fullFlow) await page.fill('#cf-ice', cfg.ice);
+      await page.click('.chat__next');
+      ok(`${tag}: missing 15-digit ICE refused (aria-invalid)`, (await page.locator('#cf-ice[aria-invalid="true"]').count()) === 1);
+
+      // Fill required 15-digit ICE & continue
+      await page.fill('#cf-ice', cfg.ice);
+      if (shotsDir && vp.width === 360) await page.screenshot({ path: join(shotsDir, `ux08-${cfg.lang}-${vp.name}-step2.png`), fullPage: true });
       await page.click('.chat__next');
       await page.waitForSelector('#cf-prenom');
 
@@ -307,13 +318,16 @@ try {
         ok(`${tag}: phone & email inputs have dir="ltr"`, dirs.tel === 'ltr' && dirs.email === 'ltr', JSON.stringify(dirs));
       }
 
-      if (shotsDir) await page.screenshot({ path: join(shotsDir, `ux08-${cfg.lang}-${vp.name}-step3.png`), fullPage: true });
-
-      // Fill Step 3 & submit
+      // Step 3 validation: missing email refused
       await page.fill('#cf-prenom', cfg.prenom);
       await page.fill('#cf-nom', cfg.nom);
       await page.fill('#cf-telephone', cfg.tel);
-      if (fullFlow) await page.fill('#cf-email', cfg.email);
+      await page.click('.chat__send');
+      ok(`${tag}: missing required email refused (aria-invalid)`, (await page.locator('#cf-email[aria-invalid="true"]').count()) === 1);
+
+      // Fill required email & submit
+      await page.fill('#cf-email', cfg.email);
+      if (shotsDir) await page.screenshot({ path: join(shotsDir, `ux08-${cfg.lang}-${vp.name}-step3.png`), fullPage: true });
       await page.click('.chat__send');
       await page.waitForURL(`**${cfg.thanks}`, { timeout: 8000 }).catch(() => {});
 
@@ -322,16 +336,21 @@ try {
       const sent = posts[0]?.body || {};
       const badFields = validatePayload(sent);
       ok(`${tag}: payload passes API DemoRequestSchema`, badFields.length === 0, badFields.join(','));
-      ok(`${tag}: normalized values valid`,
+      ok(`${tag}: real required email, ICE, selected taille, no fake defaults`,
         sent.entreprise === cfg.entreprise
+        && sent.taille === vp.size
         && sent.ville === cfg.ville
+        && sent.ice === '001234567000089'
+        && sent.ice !== '000000000000000'
         && sent.prenom === cfg.prenom
         && sent.nom === cfg.nom
         && sent.telephone === '+212612345678'
+        && sent.email === cfg.email
+        && !sent.email.includes('no-email.invalid')
         && sent.langue === cfg.lang
         && sent.site_web === ''
         && sent.js === '1'
-        && (fullFlow ? sent.metier === 'btp' && sent.ice === '001234567000089' && sent.email === cfg.email : sent.ice === '000000000000000' && sent.email === 'wa.212612345678@no-email.invalid'),
+        && (vp.withTrade ? sent.metier === 'btp' : sent.metier === undefined),
         JSON.stringify(sent));
       ok(`${tag}: sessionStorage cleared after submit`, (await page.evaluate(() => sessionStorage.getItem('mosaid-demo-short-v1'))) === null);
 
@@ -351,12 +370,15 @@ try {
     const refuse = page.locator('.ck .btn--ghost');
     if (await refuse.count()) await refuse.first().click();
     await page.fill('#cf-entreprise', 'Atlas Travaux SARL');
+    await page.locator('.chat__chip[data-size="11-50"]').click();
     await page.click('.chat__next');
     await page.fill('#cf-ville', 'Casablanca');
+    await page.fill('#cf-ice', '001234567000089');
     await page.click('.chat__next');
     await page.fill('#cf-prenom', 'Salma');
     await page.fill('#cf-nom', 'Bennani');
     await page.fill('#cf-telephone', '06 12 34 56 78');
+    await page.fill('#cf-email', 'salma@atlas-travaux.ma');
     await page.click('.chat__send');
     if (mode === 'dup') {
       await page.waitForSelector('.done', { timeout: 5000 });

@@ -1,8 +1,9 @@
 // Short 3-step demo request intake for landing/demo.html (FR) and landing/ar-demo.html (AR) — UX-08.
 // Posts to POST https://api.mosaid.ma/v1/public/demo-request (api/src/public/demo-request.ts) with fetch
 // (simple CORS form-urlencoded, Accept: application/json, credentials: omit).
-// Detailed qualification questions (team size, VAT, current tool, installer) are moved to the reply e-mail
-// (Brevo #1 FR / #60 AR); clean defaults keep the live API + DB contract 100% intact.
+// Detailed qualification questions (VAT, current tool, installer, role) stay in the Brevo reply e-mail
+// (#1 FR / #60 AR); every API-required field (entreprise, taille, ice, prenom, nom, email) plus ville and
+// WhatsApp phone are collected honestly across 3 concise steps with zero synthetic defaults.
 // Without JavaScript the plain HTML form in .form__fields posts natively (303 to demande-recue.html).
 (() => {
   'use strict';
@@ -14,6 +15,7 @@
   const M = {
     fr: {
       required: 'Champ obligatoire.',
+      choiceRequired: 'Veuillez choisir une option.',
       email: 'Adresse e-mail invalide.',
       ice: 'L’ICE compte exactement 15 chiffres.',
       telephone: 'Numéro invalide (ex. 06 12 34 56 78).',
@@ -41,6 +43,7 @@
       stepCount: (i, n) => `Étape ${i} sur ${n}`,
       labels: {
         entreprise: 'Nom de l’entreprise',
+        taille: 'Taille de l’entreprise',
         metier: 'Activité',
         ville: 'Ville',
         ice: 'ICE de l’entreprise',
@@ -53,22 +56,29 @@
         company: {
           q: 'Parlez-nous de votre entreprise',
           entreprisePh: 'Ex. Atlas Travaux SARL',
+          tailleLabel: 'Taille de l’entreprise',
           metierLabel: 'Activité',
         },
         location: {
-          q: 'Dans quelle ville êtes-vous ?',
+          q: 'Ville et ICE de l’entreprise',
           villePh: 'Ex. Casablanca',
           iceLabel: 'ICE de l’entreprise',
           icePh: '000000000000000',
-          iceHint: '15 chiffres si vous l’avez sous la main — sinon notre équipe le complétera avec vous.',
+          iceHint: '15 chiffres, sans espace. Vous le trouvez sur vos factures et vos devis.',
         },
         contact: {
           q: 'Comment vous joindre ?',
           telPh: '06 12 34 56 78',
           telHint: 'Pour vous répondre rapidement sur WhatsApp ou par appel.',
           emailPh: 'prenom@entreprise.ma',
-          emailHint: 'Utile pour recevoir le récapitulatif et préparer votre essai.',
+          emailHint: 'Pour recevoir la confirmation et préparer votre essai de 30 jours.',
         },
+      },
+      sizes: {
+        '1-10': '1 à 10',
+        '11-50': '11 à 50',
+        '51-200': '51 à 200',
+        '200+': 'Plus de 200',
       },
       trades: {
         negoce: 'Négoce',
@@ -80,6 +90,7 @@
     },
     ar: {
       required: 'هذا الحقل إلزامي.',
+      choiceRequired: 'يرجى اختيار أحد الخيارات.',
       email: 'البريد الإلكتروني غير صحيح.',
       ice: 'يتكوّن ICE من 15 رقماً بالضبط.',
       telephone: 'رقم غير صحيح (مثال: 06 12 34 56 78).',
@@ -107,6 +118,7 @@
       stepCount: (i, n) => `الخطوة ${i} من ${n}`,
       labels: {
         entreprise: 'اسم المقاولة',
+        taille: 'حجم المقاولة',
         metier: 'النشاط',
         ville: 'المدينة',
         ice: 'رقم ICE المقاولة',
@@ -119,22 +131,29 @@
         company: {
           q: 'أخبرنا عن مقاولتك',
           entreprisePh: 'مثال: شركة الأطلس للأشغال',
+          tailleLabel: 'حجم المقاولة',
           metierLabel: 'النشاط',
         },
         location: {
-          q: 'في أي مدينة توجد مقاولتك؟',
+          q: 'المدينة ورقم ICE المقاولة',
           villePh: 'مثال: الدار البيضاء',
           iceLabel: 'رقم ICE المقاولة',
           icePh: '000000000000000',
-          iceHint: '15 رقماً إن كان متوفراً لديك، وإلا فسيستكمله فريقنا معك.',
+          iceHint: '15 رقماً دون فراغات. تجده في فواتيرك وعروض الأسعار.',
         },
         contact: {
           q: 'كيف نتواصل معك؟',
           telPh: '06 12 34 56 78',
           telHint: 'لنردّ عليك بسرعة عبر واتساب أو بالهاتف.',
           emailPh: 'name@entreprise.ma',
-          emailHint: 'مفيد لتصلك رسالة التأكيد وتهيئة تجربتك.',
+          emailHint: 'لتصلك رسالة التأكيد وتهيئة تجربتك المجانية لمدة 30 يوماً.',
         },
+      },
+      sizes: {
+        '1-10': 'من 1 إلى 10',
+        '11-50': 'من 11 إلى 50',
+        '51-200': 'من 51 إلى 200',
+        '200+': 'أكثر من 200',
       },
       trades: {
         negoce: 'التجارة والتوزيع',
@@ -146,8 +165,9 @@
     },
   }[lang];
 
+  const SIZES = ['1-10', '11-50', '51-200', '200+'];
   const TRADES = ['negoce', 'btp', 'atelier', 'services', 'autre'];
-  const KEYS = new Set(['entreprise', 'metier', 'ville', 'ice', 'prenom', 'nom', 'telephone', 'email']);
+  const KEYS = new Set(['entreprise', 'taille', 'metier', 'ville', 'ice', 'prenom', 'nom', 'telephone', 'email']);
   const EMAIL_API = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 
   /** Arabic-Indic (٠-٩) and Persian (۰-۹) digits -> 0-9; matches API normalizeDigits. */
@@ -232,19 +252,20 @@
   }
 
   // 3 concise steps:
-  // 1. Company name (required) + Activity (optional pills)
-  // 2. City (required) + ICE (optional, 15 digits if given)
-  // 3. First name + Last name (required) + Phone/WhatsApp (required) + Email (optional)
+  // 1. Company name (required) + Team size (required, 4 chips) + Activity (optional pills)
+  // 2. City (required) + ICE (required, 15 digits)
+  // 3. First name + Last name (required) + Phone/WhatsApp (required) + Email (required)
   const STEP_IDS = ['company', 'location', 'contact'];
   const STEP_FIELDS = {
-    company: ['entreprise', 'metier'],
+    company: ['entreprise', 'taille', 'metier'],
     location: ['ville', 'ice'],
     contact: ['prenom', 'nom', 'telephone', 'email'],
   };
 
   function validateField(name, raw) {
     const v = (raw || '').trim();
-    const required = name === 'entreprise' || name === 'ville' || name === 'prenom' || name === 'nom' || name === 'telephone';
+    if (name === 'taille') return SIZES.includes(v) ? '' : M.choiceRequired;
+    const required = name === 'entreprise' || name === 'ville' || name === 'ice' || name === 'prenom' || name === 'nom' || name === 'telephone' || name === 'email';
     if (required && v === '') return M.required;
     if (v === '') return '';
     if (/[\u0000-\u001f\u007f]/.test(v)) return M.chars;
@@ -266,6 +287,7 @@
     let busy = false;
     let submitBtn = null;
     let currentRows = [];
+    let tailleCheck = null;
 
     // Restore tab-only draft from sessionStorage (cleared on successful send).
     try {
@@ -273,6 +295,7 @@
       if (saved && typeof saved.a === 'object' && saved.a) {
         for (const [k, v] of Object.entries(saved.a)) {
           if (KEYS.has(k) && typeof v === 'string') {
+            if (k === 'taille' && v !== '' && !SIZES.includes(v)) continue;
             if (k === 'metier' && v !== '' && !TRADES.includes(v)) continue;
             A[k] = v.slice(0, 300);
           }
@@ -372,10 +395,10 @@
     function renderLog() {
       log.textContent = '';
       if (stepIdx >= 1 && (A.entreprise || '').trim()) {
-        const summary = A.metier && M.trades[A.metier]
-          ? `${A.entreprise.trim()} · ${M.trades[A.metier]}`
-          : A.entreprise.trim();
-        log.append(el('p', 'chat__b chat__b--a', summary));
+        const parts = [A.entreprise.trim()];
+        if (A.taille && M.sizes[A.taille]) parts.push(M.sizes[A.taille]);
+        if (A.metier && M.trades[A.metier]) parts.push(M.trades[A.metier]);
+        log.append(el('p', 'chat__b chat__b--a', parts.join(' · ')));
       }
       if (stepIdx >= 2 && (A.ville || '').trim()) {
         const cleanIce = normIce(A.ice || '');
@@ -406,10 +429,18 @@
       if (oldFb) oldFb.remove();
 
       currentRows = [];
+      tailleCheck = null;
       submitBtn = null;
 
-      const q = el('p', 'chat__q', M.steps[stepId].q);
+      const q = el('p', 'chat__q');
       q.id = 'chat-q';
+      if (lang === 'ar' && stepId === 'location') {
+        const b = el('bdi', '', 'ICE');
+        b.dir = 'ltr';
+        q.append('المدينة ورقم ', b, ' المقاولة');
+      } else {
+        q.textContent = M.steps[stepId].q;
+      }
       box.append(q);
 
       const fields = el('div', 'chat__fields');
@@ -427,6 +458,42 @@
           ph: M.steps.company.entreprisePh,
         });
 
+        // Required team size selector (4 chips, 1 tap)
+        const sizeWrap = el('div', 'chat__sub');
+        const sizeLabel = el('p', 'chat__sublabel');
+        sizeLabel.id = 'chat-taille-l';
+        const sizeStar = el('span', 'star', '*');
+        sizeStar.setAttribute('aria-hidden', 'true');
+        sizeLabel.append(M.steps.company.tailleLabel + ' ', sizeStar);
+        const sizeGrp = el('div', 'chat__choices');
+        sizeGrp.id = 'cf-taille';
+        sizeGrp.setAttribute('role', 'group');
+        sizeGrp.setAttribute('aria-labelledby', 'chat-taille-l');
+        sizeGrp.setAttribute('aria-required', 'true');
+        const sizeErr = el('span', 'err');
+        sizeErr.id = 'chat-err-taille';
+        sizeErr.setAttribute('role', 'alert');
+        sizeGrp.setAttribute('aria-describedby', sizeErr.id);
+
+        const sizeBtns = SIZES.map((sz) => {
+          const chip = el('button', 'chat__chip', M.sizes[sz]);
+          chip.type = 'button';
+          chip.dataset.size = sz;
+          chip.setAttribute('aria-pressed', A.taille === sz ? 'true' : 'false');
+          chip.addEventListener('click', () => {
+            A.taille = sz;
+            save();
+            sizeBtns.forEach((b, idx) => b.setAttribute('aria-pressed', A.taille === SIZES[idx] ? 'true' : 'false'));
+            if (sizeGrp.hasAttribute('aria-invalid')) flag(sizeGrp, sizeErr, '');
+          });
+          sizeGrp.append(chip);
+          return chip;
+        });
+        sizeWrap.append(sizeLabel, sizeGrp, sizeErr);
+        fields.append(sizeWrap);
+        tailleCheck = { grp: sizeGrp, err: sizeErr, firstBtn: sizeBtns[0] };
+
+        // Optional activity pills
         const sub = el('div', 'chat__sub');
         const subLabel = el('p', 'chat__sublabel');
         subLabel.id = 'chat-metier-l';
@@ -437,6 +504,7 @@
         TRADES.forEach((t) => {
           const chip = el('button', 'chat__chip', M.trades[t]);
           chip.type = 'button';
+          chip.dataset.trade = t;
           chip.setAttribute('aria-pressed', A.metier === t ? 'true' : 'false');
           chip.addEventListener('click', () => {
             A.metier = A.metier === t ? '' : t;
@@ -465,8 +533,8 @@
         });
         addInput(fields, {
           name: 'ice',
-          label: M.steps.location.iceLabel,
-          required: false,
+          label: M.labels.ice,
+          required: true,
           max: 30,
           im: 'numeric',
           dir: 'ltr',
@@ -511,7 +579,7 @@
         addInput(fields, {
           name: 'email',
           label: M.labels.email,
-          required: false,
+          required: true,
           type: 'email',
           dir: 'ltr',
           max: 254,
@@ -530,15 +598,21 @@
     }
 
     function validateCurrentStep() {
-      const bad = currentRows.filter(({ name, inp, err }) => {
+      let firstBadFocus = null;
+      currentRows.forEach(({ name, inp, err }) => {
         const m = validateField(name, inp.value);
         flag(inp, err, m);
-        return m !== '';
+        A[name] = inp.value.trim();
+        if (m && !firstBadFocus) firstBadFocus = inp;
       });
-      currentRows.forEach(({ name, inp }) => { A[name] = inp.value.trim(); });
+      if (tailleCheck) {
+        const m = validateField('taille', A.taille || '');
+        flag(tailleCheck.grp, tailleCheck.err, m);
+        if (m && !firstBadFocus) firstBadFocus = tailleCheck.firstBtn;
+      }
       save();
-      if (bad.length) {
-        bad[0].inp.focus();
+      if (firstBadFocus) {
+        firstBadFocus.focus();
         return false;
       }
       return true;
@@ -557,31 +631,17 @@
 
     function buildPayload() {
       const b = new URLSearchParams();
-      const tel = normPhone(A.telephone || '');
-      const typedIce = normIce(A.ice || '');
-      const typedEmail = (A.email || '').trim().toLowerCase();
-      // Live API & DB require valid email, 15-digit ICE, and company_size enum.
-      // When optional fields are left blank, send clean, deterministic defaults
-      // (phone-derived .invalid address prevents false 24h dedup collisions across prospects).
-      const emailOut = typedEmail || `wa.${tel.replace(/\D/g, '')}@no-email.invalid`;
-      const iceOut = typedIce || '000000000000000';
-
       b.set('prenom', (A.prenom || '').trim());
       b.set('nom', (A.nom || '').trim());
-      b.set('email', emailOut);
-      b.set('taille', '1-10');
+      b.set('email', (A.email || '').trim().toLowerCase());
+      b.set('taille', A.taille);
       b.set('entreprise', (A.entreprise || '').trim());
-      b.set('ice', iceOut);
-      b.set('telephone', tel);
+      b.set('ice', normIce(A.ice || ''));
+      b.set('telephone', normPhone(A.telephone || ''));
       b.set('ville', (A.ville || '').trim());
       if (A.metier && TRADES.includes(A.metier)) b.set('metier', A.metier);
       b.set('langue', lang);
-
-      const meta = [`page: ${location.pathname}`, 'form: short-3step', 'taille: par-email'];
-      if (!typedIce) meta.push('ice: non-fourni');
-      if (!typedEmail) meta.push('email: non-fourni');
-      b.set('source', meta.join(' | ').slice(0, 200));
-
+      b.set('source', `page: ${location.pathname} | form: short-3step`.slice(0, 200));
       b.set('site_web', (form.querySelector('input[name="site_web"]') || { value: '' }).value);
       b.set('js', '1');
       return b;
@@ -590,6 +650,7 @@
     function buildMailto() {
       const rows = [
         ['entreprise', (A.entreprise || '').trim()],
+        ['taille', A.taille && M.sizes[A.taille] ? M.sizes[A.taille] : ''],
         ['metier', A.metier && M.trades[A.metier] ? M.trades[A.metier] : ''],
         ['ville', (A.ville || '').trim()],
         ['ice', normIce(A.ice || '')],
@@ -645,6 +706,9 @@
         currentRows.forEach(({ name, inp, err }) => {
           if (names.includes(name)) flag(inp, err, validateField(name, inp.value) || M.fix);
         });
+        if (tailleCheck && names.includes('taille')) {
+          flag(tailleCheck.grp, tailleCheck.err, validateField('taille', A.taille || '') || M.fix);
+        }
         say(M.fix, true);
       } else if (res && res.status === 429) {
         showFallback(form, say, M.rate, buildMailto());
@@ -674,10 +738,13 @@
         wizard(form);
         return;
       } catch {
+        form.noValidate = false;
         form.classList.remove('form--chat');
         const c = form.querySelector('.chat');
         if (c) c.remove();
       }
+    } else {
+      form.noValidate = false;
     }
   }
 
