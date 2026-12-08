@@ -40,7 +40,7 @@ async function typePin(page: Page) {
 
 test.describe('P-01 Paramètres généraux', () => {
   test('people and devices, the links to the existing settings, no invitation by e-mail', async ({ page }) => {
-    await open(page, '/');
+    await open(page, '/apps');
     await page.getByRole('link', { name: 'Paramètres', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/parametres\/general$/);
     // one section at a time (2026-11-30): the sidebar (computer) or the list (phone) opens each
