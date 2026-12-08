@@ -1,5 +1,6 @@
 // Trade & vertical landing pages under /secteurs/ (French).
 // Strictly aligned with docs/seo/README.md honest-scope rules (no false claims on métrés, 3D CAD, fleet/fuel/GPS).
+import metiers from './metiers.mjs';
 const updated = '2026-12-06';
 const extraCss = ['outils.css'];
 
@@ -82,7 +83,7 @@ const SECTEURS = [
     h1: 'Logiciel de gestion pour ateliers (menuiserie, métallerie, mobilier)',
     lead: 'Pilotez votre atelier de fabrication au Maroc : devis sur mesure, ordres de fabrication, consommations de matières premières, chutes et calcul du prix de revient.',
     card: ['Ateliers & menuiserie', 'Ordres de fabrication, stock profilés/bois, chutes et prix de revient.'],
-    related: ['logiciel-gestion-production-atelier.html', 'outils/calculateur-devis-marge-btp-atelier.html', 'articles/cout-de-revient-atelier.html'],
+    related: ['logiciel-gestion-production-atelier.html', 'secteurs/logiciel-gestion-atelier-ferronnerie-construction-metallique-maroc.html', 'secteurs/logiciel-gestion-atelier-impression-enseignes-maroc.html', 'outils/calculateur-devis-marge-btp-atelier.html', 'articles/cout-de-revient-atelier.html'],
     sections: [
       {
         id: 'atelier-fabrication',
@@ -210,7 +211,7 @@ const HUB = {
   crumb: 'Secteurs et métiers',
   extraCss,
   title: 'Logiciel ERP par secteur au Maroc : BTP, atelier, négoce | Mosaid',
-  description: 'Découvrez comment Mosaid s’adapte à votre métier au Maroc : BTP second œuvre et gros œuvre, ateliers de fabrication, quincaillerie, négoce et transport.',
+  description: 'Découvrez comment Mosaid s’adapte à votre métier au Maroc : BTP, ateliers, ferronnerie, enseignes, agroalimentaire, quincaillerie, négoce et transport.',
   h1: 'Un logiciel de gestion adapté à votre secteur au Maroc',
   lead: 'Choisissez votre métier pour voir exactement ce que Mosaid couvre aujourd’hui pour vos devis, vos chantiers, votre atelier, votre stock, votre paie et vos encaissements.',
   card: ['Secteurs & métiers Maroc', 'BTP second/gros œuvre, ateliers, quincaillerie, négoce et transport.'],
@@ -218,12 +219,15 @@ const HUB = {
   sections: [
     {
       id: 'metiers',
-      h2: 'Six secteurs d’activité au Maroc',
+      h2: 'Neuf secteurs d’activité au Maroc',
       toc: 'Secteurs',
       body: `<ul class="outils-grid">
   <li><a class="outils-card" href="secteurs/logiciel-btp-second-oeuvre-maroc.html"><span class="outils-card__tag">BTP Second œuvre</span><strong>Plâtrerie, peinture, électricité, plomberie</strong><span>Devis rapides, pointage mobile sur téléphone et suivi matériaux.</span></a></li>
   <li><a class="outils-card" href="secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html"><span class="outils-card__tag">BTP Gros œuvre</span><strong>Suivi de chantier, décomptes et RG 7 %</strong><span>Main-d’œuvre, achats chantier, situations de travaux et marchés publics.</span></a></li>
   <li><a class="outils-card" href="secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html"><span class="outils-card__tag">Ateliers</span><strong>Menuiserie alu/bois, métallerie, mobilier</strong><span>Ordres de fabrication, consommations matières, chutes et prix de revient.</span></a></li>
+  <li><a class="outils-card" href="secteurs/logiciel-gestion-atelier-ferronnerie-construction-metallique-maroc.html"><span class="outils-card__tag">Ferronnerie</span><strong>Ferronnerie et construction métallique</strong><span>Devis au poids, achats de profilés, ordres de fabrication et pose.</span></a></li>
+  <li><a class="outils-card" href="secteurs/logiciel-gestion-atelier-impression-enseignes-maroc.html"><span class="outils-card__tag">Enseignes</span><strong>Impression, enseignes et découpe</strong><span>Devis rapides, matières, étapes d’atelier, pose et facturation.</span></a></li>
+  <li><a class="outils-card" href="secteurs/logiciel-gestion-production-agroalimentaire-pme-maroc.html"><span class="outils-card__tag">Agroalimentaire</span><strong>Petite industrie agroalimentaire</strong><span>Lots, dates de péremption, matières premières et prix de revient.</span></a></li>
   <li><a class="outils-card" href="secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html"><span class="outils-card__tag">Matériaux</span><strong>Quincaillerie, droguerie et négoce BTP</strong><span>Tarifs gros/détail, plafonds de crédit client, BL partiels et LCN.</span></a></li>
   <li><a class="outils-card" href="secteurs/logiciel-negoce-distribution-multi-depots-maroc.html"><span class="outils-card__tag">Distribution</span><strong>Négoce alimentaire et fournitures</strong><span>Stock multi-dépôts, lots et dates de péremption, achats et commerciaux.</span></a></li>
   <li><a class="outils-card" href="secteurs/logiciel-gestion-pme-transport-logistique-maroc.html"><span class="outils-card__tag">Transport</span><strong>PME de transport et logistique</strong><span>Facturation transport, impayés, LCN, dépenses et paie chauffeurs.</span></a></li>
@@ -235,4 +239,4 @@ const HUB = {
   ],
 };
 
-export default [HUB, ...SECTEURS];
+export default [HUB, ...SECTEURS, ...metiers];
