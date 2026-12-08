@@ -29,6 +29,8 @@ type Letter = z.infer<typeof BankLetterRow>;
 /** Dynamic keys (a failure code picks its sentence): the typed key list cannot see them. */
 const tr = i18n.t.bind(i18n) as (key: string, options: Record<string, unknown>) => string;
 const LOW_LEAVES = 5;
+const dash = (...parts: string[]) => parts.join(' — ');
+const colon = (a: string, b: string) => [a, b].join(' : ');
 
 /** Failure -> the sentence of its code (with the detail: supplier, account or number), never a server sentence. */
 function useFailureText() {
@@ -139,7 +141,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
     >
       {preview.isPending ? <Loading rows={3} /> : preview.isError ? <p role="alert">{failure(preview.error)}</p> : (
         <div className="o-money">
-          <p>{label(k('order.debit'))} : <strong>{preview.data.debit.label}</strong> — {preview.data.debit.bankName} (…{preview.data.debit.ribLast4})</p>
+          <p>{colon(label(k('order.debit')), dash(preview.data.debit.label, preview.data.debit.bankName, `…${preview.data.debit.ribLast4}`))}</p>
           <table className="o-list o-pf-table">
             <thead><tr>
               <th>{label(k('col.beneficiary'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.reference'))}</th><th data-num>{label(k('col.amount'))}</th>
@@ -162,7 +164,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
               ))}
             </tbody>
           </table>
-          <p><strong>{label(k('order.total'))} : <Money centimes={preview.data.totalCentimes} /></strong></p>
+          <p><strong>{colon(label(k('order.total')), '')}<Money centimes={preview.data.totalCentimes} /></strong></p>
           <p>{preview.data.totalWordsFr}</p>
           <label className="o-field o-money__row">{label(k('city'))}
             <input className="o-field__input" value={place} maxLength={120} onChange={(e) => setCity(e.target.value)} />
@@ -268,7 +270,7 @@ function BookDialog({ book, onClose }: { book: z.infer<typeof BookOverviews>[num
       ]}
     >
       <div className="o-money">
-        <p>{book.accountLabel} — {book.bankName}</p>
+        <p>{dash(book.accountLabel, book.bankName)}</p>
         <label className="o-field o-money__row">{label(k('book.quantity'))}
           <input className="o-field__input" dir="ltr" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </label>
@@ -306,7 +308,7 @@ function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' 
           <tr key={l.id} data-testid={`letter-${l.id}`}>
             <td dir="ltr">{l.displayNumber}</td>
             <td dir="ltr">{l.letterDate}</td>
-            <td>{l.accountLabel} — {l.bankName}</td>
+            <td>{dash(l.accountLabel, l.bankName)}</td>
             <td data-num>{kind === 'transfer_order' ? l.lineCount : l.quantity}</td>
             {kind === 'transfer_order' && <td data-num><Money centimes={l.totalCentimes ?? 0} /></td>}
             <td data-num>{l.printCount}</td>
@@ -403,7 +405,7 @@ export function LettresBanque() {
                     <tr key={b.id} data-testid={`book-${b.id}`}>
                       <td>{label(k(b.kind === 'cheque' ? 'kind.cheque' : 'kind.lcn'))}</td>
                       <td dir="ltr">{[b.series, b.firstNumber, b.lastNumber].filter(Boolean).join(' · ')}</td>
-                      <td>{b.accountLabel} — {b.bankName}</td>
+                      <td>{dash(b.accountLabel, b.bankName)}</td>
                       <td data-num>{b.freeLeaves}{b.suggest ? ` — ${label(k('books.low'))}` : ''}</td>
                       <td><button type="button" className="o-button" onClick={() => setBook(b)}>{label(k('books.request'))}</button></td>
                     </tr>
