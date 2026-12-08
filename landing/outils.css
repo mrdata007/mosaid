@@ -418,11 +418,6 @@
   line-height: 1.45;
 }
 
-/* Narrow phones (360 px): long button labels wrap instead of pushing the page wider than the screen. */
-@media (max-width: 420px) {
-  .btn.btn--lg { white-space: normal; text-align: center; max-width: 100%; }
-}
-
 /* Language entry of a page that exists in French only (no link: the Arabic homepage would lose the task). */
 .lang-na { color: var(--muted, #6b6b7b); cursor: default; }
 .lang-na small { font-size: .8em; }

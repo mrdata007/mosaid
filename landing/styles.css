@@ -61,8 +61,8 @@ h1, h2 { font-family: var(--head); font-stretch: var(--wide); letter-spacing: -0
 .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ---------- Buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 16px; border-radius: var(--r-s); font: 400 15px/1.2 var(--body); transition: color .2s ease, background-color .2s ease, border-color .2s ease; white-space: nowrap; }
-.btn--lg { min-height: 48px; padding: 15px 20px; font-size: 16px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-inline-size: 100%; min-height: 40px; padding: 10px 16px; border-radius: var(--r-s); font: 400 15px/1.2 var(--body); transition: color .2s ease, background-color .2s ease, border-color .2s ease; white-space: nowrap; }
+.btn--lg { min-height: 48px; padding: 15px 20px; font-size: 16px; white-space: normal; text-align: center; }
 .btn--primary { background: var(--indigo); color: #fff; }
 .btn--primary:hover { background: var(--indigo-hover); }
 .btn--primary:active { background: var(--indigo-press); }
@@ -721,19 +721,24 @@ html[dir="rtl"] .hero__vlink:hover .vlink__t, html[dir="rtl"] .hero__vlink:focus
 @media (prefers-reduced-motion: reduce) { .vlink__ring { animation: none; } .vlink__t { transition: none; } .hero__vlink:hover .vlink__t, .hero__vlink:focus-visible .vlink__t { transform: none; } }
 
 /* WhatsApp demo button: secondary next to the trial button (hero, final call, topic pages). */
-.cta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.cta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; max-inline-size: 100%; min-inline-size: 0; }
 .final .cta-row { justify-content: flex-start; }
-.btn--wa { background: #fff; color: var(--ink); border: 1px solid #C9C9D6; }
+.btn--wa { background: #fff; color: var(--ink); border: 1px solid #C9C9D6; white-space: normal; text-align: center; }
 .btn--wa:hover { background: #F4F4F8; border-color: var(--ink); }
 .btn--wa .wa-ico { flex: none; color: #1FA855; }
 .btn--wa-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .6); }
 .btn--wa-dark:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
 .btn--wa-dark .wa-ico { color: #fff; }
 .btn--wa-dark:focus-visible { outline-color: #fff; }
+.doc__end .btn, .doc__actions .btn, .cta-row .btn, .actions--wrap .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
 .doc__end .btn { margin-inline-end: 10px; margin-block-end: 6px; }
+.doc__end .btn:last-child { margin-inline-end: 0; }
 @media (max-width: 760px) {
   .cta-row { flex-direction: column; align-items: stretch; }
-  .cta-row .btn { width: 100%; }
+  .final .cta-row, .final .final__cta { align-self: stretch; inline-size: 100%; }
+  .cta-row .btn { inline-size: 100%; }
+  .doc__end .btn { display: flex; inline-size: 100%; margin-inline-end: 0; margin-block-end: 10px; }
+  .doc__end .btn:last-child { margin-block-end: 0; }
 }
 
 /* .mosaic i.r: the rounded tiles main.js marks (was an inline style: the site CSP has no 'unsafe-inline'). */
