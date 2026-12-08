@@ -7,7 +7,8 @@
 //   issued    supplier payment cheque 88888 due +3 (recorded); same kind 99999 due +3 then cleared;
 //             paper A 12000 given due +7 (open), B 13000 given due +7 then cashed, C 14000 prepared only due +7,
 //             D 15000 given due +7 then cancelled-by-outcome
-// Company Q holds its own cheque due +3. Weekend windows use fixed dates (2027-01-02 is a Saturday).
+// Company Q holds its own cheque due +3. `day` is the fixed Wednesday 2027-03-03. Weekend rule: a reminder day on a Saturday / Sunday is sent on the Friday
+// before (fixed dates around 2027-01-02, a Saturday). Paper P1 is a payroll cheque ('salaires') due +14.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
@@ -66,7 +67,8 @@ beforeAll(async () => {
   P = await seedInvoicing(t, 'Échéances P');
   Q = await seedInvoicing(t, 'Échéances Q');
   account = await instrumentAccount(t, P);
-  day = (await admin<{ d: string }>('SELECT app.today()::text AS d'))[0]!.d;
+  const realToday = (await admin<{ d: string }>('SELECT app.today()::text AS d'))[0]!.d;
+  day = '2027-03-03'; // a Wednesday: the windows below do not depend on the date the suite runs
   for (const c of [P, Q]) await admin('INSERT INTO mail_settings (company_id, master_on) VALUES ($1, true)', [c.co.companyId]);
   await verifiedEmail(P, 'owner', 'patron-p@exemple.ma');
   await verifiedEmail(Q, 'owner', 'patron-q@exemple.ma');
@@ -93,9 +95,9 @@ beforeAll(async () => {
   const book = await val<string>(P.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
     JSON.stringify({ client_event_id: randomUUID(), bank_account_id: account, kind: 'cheque', series: 'EC', first_number: '0009001', last_number: '0009010' }),
   ]);
-  const paper = (amount: number, d: string) =>
+  const paper = (amount: number, d: string, extra: object = {}) =>
     val<string>(P.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
-      JSON.stringify({ client_event_id: randomUUID(), book_id: book, payee_name: `Bénéficiaire ${amount}`, amount_centimes: amount, words_lang: 'fr', place: 'Rabat', issue_date: '2026-09-01', due_date: d }),
+      JSON.stringify({ client_event_id: randomUUID(), book_id: book, payee_name: `Bénéficiaire ${amount}`, amount_centimes: amount, words_lang: 'fr', place: 'Rabat', issue_date: '2026-09-01', due_date: d, ...extra }),
     ]);
   const give = (id: string, no: string) => asPin(P, 'SELECT app.instrument_give($1,$2,$3,true,NULL,NULL)', [randomUUID(), id, no]);
   const a = await paper(12000, plus(7));
@@ -105,8 +107,10 @@ beforeAll(async () => {
   await give(a, '0009001');
   await give(b, '0009002');
   await give(d, '0009004');
-  await asPin(P, `SELECT app.instrument_outcome($1,$2,'cashed',$3::date,NULL,NULL)`, [randomUUID(), b, day]);
-  await asPin(P, `SELECT app.instrument_outcome($1,$2,'cancelled',$3::date,NULL,NULL)`, [randomUUID(), d, day]);
+  const payroll = await paper(16000, plus(14), { non_supplier_category: 'salaires' });
+  await give(payroll, '0009005');
+  await asPin(P, `SELECT app.instrument_outcome($1,$2,'cashed',$3::date,NULL,NULL)`, [randomUUID(), b, realToday]);
+  await asPin(P, `SELECT app.instrument_outcome($1,$2,'cancelled',$3::date,NULL,NULL)`, [randomUUID(), d, realToday]);
 }, 300_000);
 afterAll(async () => {
   await t.db.close();
@@ -128,12 +132,12 @@ describe('the company switch (mail_settings.instruments_on)', () => {
 
   it('off (or the master switch off): nothing is due and nothing can be claimed', async () => {
     await admin('UPDATE mail_settings SET instruments_on = false WHERE company_id = $1', [P.co.companyId]);
-    expect(await due(P, plus(3))).toHaveLength(0);
+    expect(await due(P, plus(0))).toHaveLength(0);
     expect((await asMailer<{ v: string | null }>(`SELECT app.mail_instruments_claim($1, $2, 'k-off', 'sending')::text AS v`, [P.co.companyId, P.co.userIds.owner]))[0]!.v).toBeNull();
     await admin('UPDATE mail_settings SET instruments_on = true, master_on = false WHERE company_id = $1', [P.co.companyId]);
-    expect(await due(P, plus(3))).toHaveLength(0);
+    expect(await due(P, plus(0))).toHaveLength(0);
     await admin('UPDATE mail_settings SET master_on = true WHERE company_id = $1', [P.co.companyId]);
-    expect(await due(P, plus(3))).toHaveLength(1);
+    expect(await due(P, plus(0))).toHaveLength(1);
   });
 });
 
@@ -156,31 +160,62 @@ describe('app.mail_instruments_due', () => {
     expect(items.find((i) => i.amountCentimes === '88888')).toMatchObject({ direction: 'out', number: 'S-3' });
   });
 
-  it('only 7, 3 and 0 days before the due date remind: 1, 2, 4, 5, 6 days before give nothing', async () => {
-    expect(await amounts(P, plus(0))).toEqual([11111, 12000, 22222, 33333, 88888]);
-    expect(await amounts(P, plus(1))).toEqual([44444, 44446]); // due +1 (today) and +8 (7 days)
-    expect(await amounts(P, plus(2))).toEqual([44445]); // due +2 (today); 11111 is 5 days away, 22222 is 1 day away
-    expect(await amounts(P, plus(4))).toEqual([11111, 12000]); // due +7 is 3 days away; 22222 is already past
-    expect(await amounts(P, plus(5))).toEqual([44446]); // due +8 is 3 days away
-    expect(await amounts(P, plus(6))).toEqual([]); // nothing is 7, 3 or 0 days away
+  it('weekday: only 7, 3 and 0 days before the due date remind; a Friday also carries Saturday and Sunday; the weekend sends nothing', async () => {
+    expect(await amounts(P, plus(0))).toEqual([11111, 12000, 22222, 33333, 88888]); // Wednesday
+    expect(await amounts(P, plus(1))).toEqual([44444, 44446]); // Thursday: due +1 (today) and +8 (7 days)
+    // Friday +2 covers the reminder days Friday, Saturday (+3) and Sunday (+4): due +2 (0 days), due +3 (0 days, a Saturday),
+    // and the 3-day / 7-day reminders that fall on those days (due +5..+7, +9..+11)
+    expect(await amounts(P, plus(2))).toEqual([11111, 12000, 22222, 44445, 88888]);
+    expect(await amounts(P, plus(3))).toEqual([]); // Saturday
+    expect(await amounts(P, plus(4))).toEqual([]); // Sunday
+    expect(await amounts(P, plus(5))).toEqual([44446]); // Monday: due +8 is 3 days away
+    expect(await amounts(P, plus(6))).toEqual([]);
+    const fri = (await due(P, plus(2)))[0]!.items;
+    expect(fri.find((i) => i.amountCentimes === '22222')).toMatchObject({ daysLeft: 1, dueDate: plus(3) }); // real days left
+    expect(fri.find((i) => i.amountCentimes === '11111')).toMatchObject({ daysLeft: 5 });
   });
 
   it('closed items are left out: cleared, cancelled, bounced states, cashed / cancelled papers, never given papers, no due date', async () => {
     const all = new Set<number>();
-    for (const n of [0, 3, 7]) for (const a of await amounts(P, plus(n))) all.add(a);
-    for (const gone of [55555, 66666, 99999, 13000, 14000, 15000, 77777, 44444, 44445, 44446, 44447]) expect(all.has(gone)).toBe(false);
+    for (const n of [0, 2, 7]) for (const a of await amounts(P, plus(n))) all.add(a);
+    for (const gone of [55555, 66666, 99999, 13000, 14000, 15000, 77777, 44444, 44446, 44447]) expect(all.has(gone)).toBe(false);
   });
 
-  it('weekends are days like the others (due Saturday 2027-01-02 and Sunday 2027-01-03)', async () => {
+  it('weekends: a reminder day on Saturday or Sunday goes out on the Friday before, once; due Monday, Saturday, Sunday', async () => {
+    // Dec 2026: 25 Fri, 26 Sat, 27 Sun, 28 Mon, 29 Tue, 30 Wed, 31 Thu; Jan 2027: 1 Fri, 2 Sat, 3 Sun, 4 Mon
+    await payIn(P, 'cheque', 70100, 'W-MON', '2027-01-04');
     await payIn(P, 'cheque', 70101, 'W-SAT', '2027-01-02');
     await payIn(P, 'cheque', 70102, 'W-SUN', '2027-01-03');
-    expect(await amounts(P, '2026-12-26')).toContain(70101); // a Saturday, 7 days before
-    expect(await amounts(P, '2026-12-27')).toContain(70102); // a Sunday, 7 days before
-    expect(await amounts(P, '2026-12-30')).toContain(70101); // a Wednesday, 3 days before
-    expect(await amounts(P, '2026-12-31')).toContain(70102); // a Thursday, 3 days before
-    expect(await amounts(P, '2027-01-02')).toContain(70101); // the day itself, a Saturday
-    expect(await amounts(P, '2027-01-03')).toContain(70102); // the day itself, a Sunday
-    expect(await amounts(P, '2027-01-03')).not.toContain(70101); // the day after: late, no reminder
+    const days: [string, number[]][] = [
+      ['2026-12-25', [70101, 70102]], // Friday: Sat 7-day (Dec 26) and Sun 7-day (Dec 27) reminders
+      ['2026-12-26', []], // Saturday: nothing
+      ['2026-12-27', []], // Sunday: nothing
+      ['2026-12-28', [70100]], // Monday 7-day of the Monday cheque
+      ['2026-12-30', [70101]], // Wednesday: 3 days before Saturday
+      ['2026-12-31', [70102]], // Thursday: 3 days before Sunday
+      ['2027-01-01', [70100, 70101, 70102]], // Friday: 3 days before Monday, and the Saturday / Sunday same-day reminders
+      ['2027-01-02', []],
+      ['2027-01-03', []],
+      ['2027-01-04', [70100]], // Monday, same day
+    ];
+    for (const [d, want] of days) expect((await amounts(P, d)).filter((a) => a >= 70100 && a <= 70102), d).toEqual(want);
+    // Friday 2027-01-01: each item once, with its real days left
+    const fri = (await due(P, '2027-01-01'))[0]!.items.filter((i) => Number(i.amountCentimes) >= 70100 && Number(i.amountCentimes) <= 70102);
+    expect(fri.map((i) => [i.amountCentimes, i.daysLeft])).toEqual([['70101', 1], ['70102', 2], ['70100', 3]]);
+  });
+
+  it('payroll cheques: shown to an owner (who may read payroll); the rule itself refuses a user without the payroll right', async () => {
+    expect((await due(P, plus(7)))[0]!.items.find((i) => i.amountCentimes === '16000')).toMatchObject({ direction: 'out', daysLeft: 7 });
+    // The rule is not callable by sessions: run it as the admin with the member's context set, as the job does.
+    const allowed = (who: UserCtx, cat: string) =>
+      t.asAdmin(async (q: Qy) => {
+        await q("SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', '', true)", [who.userId, who.companyId]);
+        return (await q<{ v: boolean }>('SELECT app._cheque_payroll_allowed($1, false) AS v', [cat]))[0]!.v;
+      });
+    expect(await allowed(P.as('owner'), 'salaires')).toBe(true);
+    expect(await allowed(P.as('ventes'), 'salaires')).toBe(false);
+    expect(await allowed(P.as('finance'), 'salaires')).toBe(false);
+    expect(await allowed(P.as('ventes'), 'tva')).toBe(true);
   });
 
   it('company isolation: each company sees only its own instruments, whatever the recipient', async () => {

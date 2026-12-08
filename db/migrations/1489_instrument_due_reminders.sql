@@ -17,7 +17,10 @@
 --             issued: a payment out (cheque / lcn) recorded or deposited, or an issued paper handed over (state
 --             'given', no outcome yet: not cashed, rejected or cancelled) that has no payment.
 --      An instrument without a due date has no reminder; a past due date has none either (it is "late", not "due").
---      daysLeft is 7, 3 or 0. Weekends are days like the others (the job runs every day).
+--      Weekends: a reminder day (due - 7, due - 3, due) that falls on a Saturday or a Sunday is sent on the Friday
+--      before. So on a Friday the covered reminder days are Friday, Saturday and Sunday; on a Saturday or a Sunday
+--      nothing is due. An item that matches two windows the same Friday is listed once. daysLeft is the real number
+--      of days from `day` to the due date (7, 3, 0 on a weekday; 1 or 2 more or less on a Friday).
 -- 4. app.mail_instruments_claim(company, recipient, period_key, status): the outbox step, like app.mail_claim (0203)
 --    but for this kind: master_on AND instruments_on still on, the recipient still an active owner with a verified
 --    e-mail. UNIQUE (company, kind, recipient, period_key) with period_key = the day makes "once per day" true.
@@ -118,11 +121,19 @@ CREATE FUNCTION app.mail_instruments_due(p_company uuid, p_day date)
     v_in boolean;
     v_out boolean;
     v_items jsonb;
+    v_days date[];
   BEGIN
     IF p_company IS NULL OR p_day IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.mail_settings s WHERE s.company_id = p_company AND s.master_on AND s.instruments_on) THEN
+      RETURN;
+    END IF;
+    -- The reminder days this run covers: the day itself; on a Friday also the Saturday and the Sunday; nothing at the weekend.
+    v_days := CASE extract(isodow FROM p_day)::int WHEN 5 THEN ARRAY[p_day, p_day + 1, p_day + 2]
+                                                   WHEN 6 THEN ARRAY[]::date[] WHEN 7 THEN ARRAY[]::date[]
+                                                   ELSE ARRAY[p_day] END;
+    IF cardinality(v_days) = 0 THEN
       RETURN;
     END IF;
     FOR r IN
@@ -147,7 +158,7 @@ CREATE FUNCTION app.mail_instruments_due(p_company uuid, p_day date)
           FROM public.payments p
           LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
          WHERE v_in AND p.company_id = p_company AND p.direction = 'in' AND p.method IN ('cheque', 'lcn')
-           AND p.status IN ('recorded', 'deposited') AND p.due_date IN (p_day, p_day + 3, p_day + 7)
+           AND p.status IN ('recorded', 'deposited') AND (p.due_date = ANY (v_days) OR p.due_date - 3 = ANY (v_days) OR p.due_date - 7 = ANY (v_days))
         UNION ALL
         -- issued: a supplier payment by cheque / LCN not yet cashed
         SELECT 'out', p.method::text, coalesce(p.instrument_number, ''),
@@ -156,14 +167,14 @@ CREATE FUNCTION app.mail_instruments_due(p_company uuid, p_day date)
           LEFT JOIN public.suppliers s ON s.company_id = p.company_id AND s.id = p.supplier_id
           LEFT JOIN public.issued_instruments ii ON ii.company_id = p.company_id AND ii.payment_id = p.id
          WHERE v_out AND p.company_id = p_company AND p.direction = 'out' AND p.method IN ('cheque', 'lcn')
-           AND p.status IN ('recorded', 'deposited') AND p.due_date IN (p_day, p_day + 3, p_day + 7)
+           AND p.status IN ('recorded', 'deposited') AND (p.due_date = ANY (v_days) OR p.due_date - 3 = ANY (v_days) OR p.due_date - 7 = ANY (v_days))
         UNION ALL
         -- issued: a paper handed over that has no payment (expense, payroll...), no outcome yet
         SELECT 'out', ii.kind, coalesce(l.number, ''), ii.payee_name, ii.amount_centimes, ii.due_date
           FROM public.issued_instruments ii
           LEFT JOIN public.instrument_leaves l ON l.company_id = ii.company_id AND l.id = ii.leaf_id
          WHERE v_out AND ii.company_id = p_company AND ii.payment_id IS NULL AND ii.state = 'given' AND ii.outcome IS NULL
-           AND ii.kind IN ('cheque', 'lcn') AND ii.due_date IN (p_day, p_day + 3, p_day + 7)
+           AND ii.kind IN ('cheque', 'lcn') AND (ii.due_date = ANY (v_days) OR ii.due_date - 3 = ANY (v_days) OR ii.due_date - 7 = ANY (v_days))
            AND app._cheque_payroll_allowed(ii.non_supplier_category, false)
       )
       SELECT coalesce(jsonb_agg(jsonb_build_object(

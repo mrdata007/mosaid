@@ -495,7 +495,7 @@ export interface InstrumentDueItem {
   amountCentimes: string;
   /** YYYY-MM-DD. */
   dueDate: string;
-  /** 7, 3 or 0. */
+  /** Days from the run day to the due date: 7, 3, 0 (a Friday digest also holds the weekend reminders). */
   daysLeft: number;
 }
 
@@ -507,8 +507,6 @@ export interface InstrumentDueInput {
   link: string;
   lang?: MailLang;
 }
-
-const DUE_SECTIONS = [0, 3, 7] as const;
 
 export function renderInstrumentDue(i: InstrumentDueInput): Rendered {
   const lang: MailLang = i.lang ?? 'fr';
@@ -525,7 +523,7 @@ export function renderInstrumentDue(i: InstrumentDueInput): Rendered {
       : `- ${what}${part} : ${formatMad(x.amountCentimes)}, échéance le ${formatDay(x.dueDate)}`;
   };
   const heading = (d: number) =>
-    ar ? `${d === 0 ? 'اليوم' : `بعد ${d} أيام`}:` : `${d === 0 ? "Aujourd'hui" : `Dans ${d} jours`} :`;
+    ar ? `${d === 0 ? 'اليوم' : d === 1 ? 'غداً' : `بعد ${d} أيام`}:` : `${d === 0 ? "Aujourd'hui" : d === 1 ? 'Demain' : `Dans ${d} jours`} :`;
   const group = (xs: InstrumentDueItem[], dir: 'in' | 'out') => {
     const g = xs.filter((x) => x.direction === dir);
     if (g.length === 0) return [];
@@ -539,7 +537,8 @@ export function renderInstrumentDue(i: InstrumentDueInput): Rendered {
     return [title, ...capped(g, item, lang)];
   };
   const body: string[] = [];
-  for (const d of DUE_SECTIONS) {
+  // Days left: 0, 3, 7 on a weekday; a Friday digest also carries the weekend reminders (1, 2, 5, 6, 9...).
+  for (const d of [...new Set(i.items.map((x) => x.daysLeft))].sort((a, b) => a - b)) {
     const xs = i.items.filter((x) => x.daysLeft === d);
     if (xs.length === 0) continue;
     body.push('', heading(d), ...group(xs, 'out'), ...group(xs, 'in'));

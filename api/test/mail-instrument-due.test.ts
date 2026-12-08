@@ -10,7 +10,7 @@ import { runNotifications, type RunDeps } from '../src/mail/run.js';
 import type { Mailer, OutMail } from '../src/mail/types.js';
 
 let t: TestDb;
-let today = '';
+let today = ''; // the run day of the scenarios
 const SECRET = 'k'.repeat(40);
 const URL_ = 'https://mosaid.example';
 const APP = 'https://app.mosaid.example';
@@ -60,7 +60,7 @@ const to = (sent: OutMail[], addr: string) => sent.filter((m) => m.to === addr);
 
 beforeAll(async () => {
   t = await createTestDb();
-  today = (await admin<{ d: string }>(`SELECT to_char(app._casablanca_day(now()), 'YYYY-MM-DD') AS d`))[0]!.d;
+  today = '2027-03-03'; // a Wednesday: the reminder windows do not depend on the day the suite runs
 }, 120_000);
 afterAll(async () => {
   await t.db.close();
@@ -189,6 +189,33 @@ describe('runNotifications: cheque / LCN due dates', () => {
     const after = recordingMailer();
     await runNotifications(deps(after, noon(today)), { dryRun: false });
     expect(to(after.sent, B.owner)).toHaveLength(0);
+  });
+
+  it('weekend: a Saturday or Sunday reminder goes out on the Friday, once; Saturday and Sunday runs send nothing', async () => {
+    const A = await company();
+    const friday = shift(today, 2);
+    await payIn(A.L, 'cheque', 91000, 'WE-SAT', shift(friday, 1));
+    await payIn(A.L, 'cheque', 92000, 'WE-SUN', shift(friday, 2));
+    await payIn(A.L, 'cheque', 93000, 'WE-MON', shift(friday, 3)); // Monday: reminded on Friday (3 days) and again on Monday (the day)
+    const fri = recordingMailer();
+    await runNotifications(deps(fri, noon(friday)), { dryRun: false });
+    const mail = to(fri.sent, A.owner);
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.text.match(/n° WE-SAT/g)).toHaveLength(1);
+    expect(mail[0]!.text.match(/n° WE-SUN/g)).toHaveLength(1);
+    expect(mail[0]!.text).toContain('n° WE-MON'); // due Monday: its 3-day reminder is this Friday
+    expect(mail[0]!.text).toContain('Dans 3 jours');
+    expect(mail[0]!.text).toContain('Demain');
+    expect(mail[0]!.text).toContain('Dans 2 jours');
+    for (const d of [shift(friday, 1), shift(friday, 2)]) {
+      const wk = recordingMailer();
+      await runNotifications(deps(wk, noon(d)), { dryRun: false });
+      expect(to(wk.sent, A.owner)).toHaveLength(0);
+    }
+    const mon = recordingMailer();
+    await runNotifications(deps(mon, noon(shift(friday, 3))), { dryRun: false });
+    expect(to(mon.sent, A.owner)[0]!.text).toContain('WE-MON');
+    expect((await outbox(A.id)).map((r) => r.period_key)).toEqual([friday, shift(friday, 3)]);
   });
 
   it('Arabic owner: Arabic subject and text, Western digits; no link line without a web app origin', async () => {
