@@ -109,8 +109,8 @@ describe('payments.endorse', () => {
 
   it('asks both rights, refuses bad input, and the PIN above 10 000 DH', async () => {
     const p = await receive('cheque', 20000, 'API-CHQ-RIGHTS');
-    expect((await endorse('finance', { paymentId: p })).status).toBe(403);       // finance records customer payments, not supplier ones
-    expect((await endorse('ventes', { paymentId: p })).status).toBe(403);
+    expect((await endorse('office', { paymentId: p })).status).toBe(403);        // the office records customer payments, not supplier ones
+    expect((await endorse('magasin', { paymentId: p })).status).toBe(403);
     expect((await endorse('owner', { paymentId: p, endorsedOn: '2999-01-01' })).body.code).toBe('invalid_date');
     expect((await endorse('owner', { paymentId: p, supplierId: randomUUID() })).status).toBe(404);
     expect((await op('payments.endorse', tok('owner'), { clientEventId: randomUUID(), paymentId: p, supplierId: L.p.supplier, endorsedOn: day, extra: 1 })).status).toBe(400);
@@ -133,7 +133,7 @@ describe('payments.protest and payments.settle_bounced', () => {
     await setStatus(cheque, 'bounced', day);
     expect(await op('payments.protest', tok('finance'), { clientEventId: randomUUID(), paymentId: cheque, protestOn: later, costCentimes: 100 })).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
     expect((await op('payments.protest', tok('finance'), { clientEventId: randomUUID(), paymentId: lcn, protestOn: later, costCentimes: -5 })).status).toBe(400);
-    expect((await op('payments.protest', tok('ventes'), { clientEventId: randomUUID(), paymentId: lcn, protestOn: later, costCentimes: 5 })).status).toBe(403);
+    expect((await op('payments.protest', tok('magasin'), { clientEventId: randomUUID(), paymentId: lcn, protestOn: later, costCentimes: 5 })).status).toBe(403);
   });
 
   it('links a new payment to the bounced one: settled, replay-safe, refused when already settled', async () => {

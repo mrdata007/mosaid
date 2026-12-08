@@ -147,7 +147,7 @@ export const MONEY_ENTRIES = [
       JSON.stringify(i.allocations.map((a) => ({ document_id: a.documentId, amount_centimes: a.amountCentimes }))),
       i.note ?? null,
     ],
-    guard: { permission: 'payments.record' },
+    guard: { allOf: ['payments.record', 'supplier_payments.record'] },
     map: idOf,
   }),
   registerOp(paymentsProtest, {

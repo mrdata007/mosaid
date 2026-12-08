@@ -29,12 +29,12 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     '381d51bc197ddc9973c6a3168df7ac331b23fe3df3952d80a54131c5436c2d1a'],
   'app.ledger_close_checklist': ['income tax (67 accounts), production runs, stock movements',
     '04c1f16f5269e0c413536552902f55e8e1a9858c8aacb34d0be561d482d8d8fa'],
-  'app.ledger_checks_by_partner': ['customer / supplier partner lines only',
-    'bec860f3a3bb7845b979b3e087bf27f7fb282d0dbdd2fc3ba85dafbff7c527ff'],
-  'app._ledger_checks_sales': ['customer partner accounts, 7 accounts and VAT lines of invoices',
-    'ad2c295c4fd187f0b1dbec8e7b1f1758bb70f7ffe45879684278ff320997d60c'],
-  'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts',
-    'c10438249b9e99fca8312f28a2498aaf4155cce525e8e6aea962e81741e1509c'],
+  'app.ledger_checks_by_partner': ['customer / supplier partner lines only (re-reviewed 1485: endorsed joins the payment status lists, no new ledger read)',
+    '5ec56d8516661ae0c4e72c60b4a0e345a78f837b12e9d4e26659ab1c16fe0507'],
+  'app._ledger_checks_sales': ['customer partner accounts, 7 accounts and VAT lines of invoices (re-reviewed 1485: endorsed joins the payment status list, no new ledger read)',
+    'fead401821d5302a25eeb852517f99bc14ef119f7b5a6bd5af94ae3be10c474f'],
+  'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts (re-reviewed 1485: endorsed joins the payment status list, no new ledger read)',
+    '8a53365dedd89cd19c79f5714ff1f4e2cf0113e6fa697c9e2ab836157b41dccc'],
   // W4-4 (1031), W4-1 (1035), W4-5 (1166) & W4-7b (1189): a payroll or occasional payment's hidden entry credits
   // the bank / 51419; cheques_issued & notes_issued filter out app._ledger_ai_hidden_entries (so payroll cheques
   // on 51419 stay invisible to AI), and per-bank bank_vs_typed:<id> and total bank_vs_typed rows are left out for
