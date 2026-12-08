@@ -793,7 +793,7 @@ html:not(.js) .demo .x { display: none; }
 @media (max-width: 760px) {
   .ck { inset: auto 8px 8px; padding: 8px 10px; gap: 6px 10px; flex-wrap: nowrap; align-items: center; border-radius: 12px; font-size: 12px; line-height: 1.3; }
   .ck__t { flex: 1 1 auto; min-width: 0; }
-  .ck__t a { display: inline-flex; align-items: center; min-height: 24px; padding-block: 2px; }
+  .ck__t a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding-block: 10px; margin-block: -10px; }
   .ck__b { flex: none; gap: 6px; margin-inline-start: 0; }
   .ck .btn { min-height: 44px; padding: 8px 10px; font-size: 13px; }
   .ck .btn--ghost { padding-inline: 10px; }

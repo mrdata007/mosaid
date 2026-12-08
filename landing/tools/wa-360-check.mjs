@@ -139,6 +139,21 @@ try {
               issues.push(`cookie btn overflow: "${label}" L=${br.left.toFixed(1)} R=${br.right.toFixed(1)} vw=${vw}`);
             }
           }
+          const ckb = ck.querySelector('.ck__b');
+          const ckbr = ckb ? ckb.getBoundingClientRect() : null;
+          for (const link of ck.querySelectorAll('.ck__t a')) {
+            const lr = link.getBoundingClientRect();
+            const label = link.textContent.trim();
+            if (lr.height < 44 || lr.width < 44) {
+              issues.push(`cookie link < 44x44: "${label}" ${lr.width.toFixed(1)}x${lr.height.toFixed(1)}`);
+            }
+            if (lr.left < -0.5 || lr.right > vw + 0.5) {
+              issues.push(`cookie link overflow: "${label}" L=${lr.left.toFixed(1)} R=${lr.right.toFixed(1)} vw=${vw}`);
+            }
+            if (ckbr && lr.right > ckbr.left && lr.left < ckbr.right && lr.bottom > ckbr.top && lr.top < ckbr.bottom) {
+              issues.push(`cookie link overlaps .ck__b: "${label}"`);
+            }
+          }
           if (checkHero) {
             const heroBtns = [...document.querySelectorAll('.hero__cta .btn')];
             if (heroBtns.length === 0) {
@@ -238,6 +253,15 @@ try {
             }
             if (vw >= 1440 && r.height > 60) {
               issues.push(`unexpected desktop wrap: "${label}" H=${r.height.toFixed(1)}`);
+            }
+          }
+        }
+        if (vw <= 760) {
+          for (const m of document.querySelectorAll('.ck__m')) {
+            const mr = m.getBoundingClientRect();
+            if (mr.width === 0 && mr.height === 0) continue;
+            if (mr.height < 44) {
+              issues.push(`.ck__m height < 44: "${m.textContent.trim()}" H=${mr.height.toFixed(1)}`);
             }
           }
         }
