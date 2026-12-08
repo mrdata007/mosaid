@@ -111,7 +111,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     // Odoo 18: type « Biens » (consu) is stockable only when this box is ticked.
     aliases: ['is_storable', 'Suivre l’inventaire', "Suivre l'inventaire", 'Suivi de l’inventaire', "Suivi d'inventaire", 'Track Inventory', 'Is Storable', 'Storable'],
     kind: 'boolean',
-    example: 'oui',
+    example: 'non',
     help: "oui / non (Odoo 18). Avec le type « Biens » : oui = stockable, non = consommable.",
   },
 ];
