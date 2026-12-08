@@ -357,8 +357,10 @@ export function LettresBanque() {
               {candidates.data.map((c) => (
                 <tr key={c.paymentId} data-testid={`candidate-${c.paymentId}`}>
                   <td>
-                    <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={!canOrder || c.letterNumber !== null}
-                      checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
+                    {canOrder && (
+                      <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={c.letterNumber !== null}
+                        checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
+                    )}
                   </td>
                   <td dir="ltr">{c.number}</td>
                   <td dir="ltr">{c.paidOn}</td>
