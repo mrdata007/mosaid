@@ -28,8 +28,8 @@ const DEBIT = { id: ACC_A, label: 'Compte principal', bankName: 'Banque A', ribL
 const preview = (ribOk2: boolean) => ({
   debit: DEBIT,
   lines: [
-    { paymentId: P1, supplierId: S1, beneficiary: 'Atlas Bois', bankName: 'Banque X', rib: '011780000012345678901234', ribOk: true, amountCentimes: 1234567, paymentNumber: 'PF-2026-0001', reference: 'FF-77' },
-    { paymentId: P2, supplierId: S2, beneficiary: 'Quincaillerie Zaid', bankName: null, rib: ribOk2 ? '011780000098765432101233' : null, ribOk: ribOk2, amountCentimes: 50000, paymentNumber: 'PF-2026-0002', reference: 'FF-78' },
+    { paymentId: P1, supplierId: S1, beneficiary: 'Atlas Bois', bankName: 'Banque X', rib: '011780000012345678901234', ribLast4: '1234', ribOk: true, amountCentimes: 1234567, paymentNumber: 'PF-2026-0001', reference: 'FF-77' },
+    { paymentId: P2, supplierId: S2, beneficiary: 'Quincaillerie Zaid', bankName: null, rib: ribOk2 ? '011780000098765432101233' : null, ribLast4: ribOk2 ? '1233' : null, ribOk: ribOk2, amountCentimes: 50000, paymentNumber: 'PF-2026-0002', reference: 'FF-78' },
   ],
   totalCentimes: 1284567,
   totalWordsFr: 'douze mille huit cent quarante-cinq euros',

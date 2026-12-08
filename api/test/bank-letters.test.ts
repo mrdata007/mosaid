@@ -63,7 +63,7 @@ beforeAll(async () => {
   other = await seedCompany(db, 'Autre atelier');
   pool = poolFor(db);
   const ctx = (c: SeededCompany, role: keyof SeededCompany['userIds']) => ({ companyId: c.companyId, userId: c.userIds[role], deviceId: c.deviceId });
-  for (const [token, c, role] of [['owner', co, 'owner'], ['buyer', co, 'achats'], ['reader', co, 'comptable_lecture'], ['sales', co, 'ventes'], ['other', other, 'owner']] as const) {
+  for (const [token, c, role] of [['owner', co, 'owner'], ['buyer', co, 'achats'], ['reader', co, 'comptable_lecture'], ['sales', co, 'ventes'], ['other', other, 'owner'], ['nopin', co, 'owner']] as const) {
     await db.asAdmin((q) => q(`INSERT INTO auth.sessions (token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
       VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`, [sessionHash(token), c.companyId, c.userIds[role], c.deviceId]));
   }
@@ -75,6 +75,7 @@ beforeAll(async () => {
       reader: { ...ctx(co, 'comptable_lecture'), pinVerifiedAt: new Date(), customerSessionHash: sessionHash('reader') },
       sales: { ...ctx(co, 'ventes'), pinVerifiedAt: new Date(), customerSessionHash: sessionHash('sales') },
       other: { ...ctx(other, 'owner'), pinVerifiedAt: new Date(), customerSessionHash: sessionHash('other') },
+      nopin: { ...ctx(co, 'owner'), pinVerifiedAt: null, customerSessionHash: sessionHash('nopin') },
     }),
   });
   await app.ready();
@@ -103,8 +104,27 @@ it('validates a supplier RIB: 24 digits (spaces allowed) and a good key, nothing
   const ok = await post('supplier-rib', { supplierId: supplierA, rib: '011 519 0000012050005349 21', bankName: 'BMCE' });
   expect(ok.statusCode, ok.body).toBe(200);
   expect((await post('supplier-rib', { supplierId: supplierB, rib: RIB_S1 })).statusCode).toBe(200);
-  const stored = await db.asAdmin((q) => q<{ rib: string }>('SELECT rib FROM public.supplier_bank_details WHERE supplier_id = $1', [supplierA]));
-  expect(stored).toEqual([{ rib: RIB1 }]);
+  // Sealed like every RIB: the blob and the last 4 are stored, the 24 digits are not.
+  const stored = await db.asAdmin((q) => q<{ rib_last4: string; clear: boolean }>(
+    `SELECT rib_last4, position(convert_to($2, 'UTF8') in rib_enc) > 0 AS clear FROM public.supplier_bank_details WHERE supplier_id = $1`, [supplierA, RIB1]));
+  expect(stored).toEqual([{ rib_last4: RIB1.slice(-4), clear: false }]);
+});
+
+it('asks the PIN to REPLACE a supplier RIB, not to add the first one; the audit shows the last 4 change', async () => {
+  const fresh = await supplier(co, 'Fournisseur PIN');
+  const first = await post('supplier-rib', { supplierId: fresh, rib: RIB2 }, 'nopin');
+  expect(first.statusCode, first.body).toBe(200); // first RIB: no PIN
+  const replaced = await post('supplier-rib', { supplierId: fresh, rib: RIB_S1 }, 'nopin');
+  expect(replaced.statusCode).toBe(401);
+  expect(replaced.json()).toEqual({ code: 'pin_required' });
+  const still = await db.asAdmin((q) => q<{ rib_last4: string }>('SELECT rib_last4 FROM public.supplier_bank_details WHERE supplier_id = $1', [fresh]));
+  expect(still[0]!.rib_last4).toBe(RIB2.slice(-4)); // nothing changed without the PIN
+  const ok = await post('supplier-rib', { supplierId: fresh, rib: RIB_S1 }, 'owner'); // PIN verified
+  expect(ok.statusCode, ok.body).toBe(200);
+  const audit = await db.asAdmin((q) => q<{ old_row: Record<string, unknown> | null; new_row: Record<string, unknown> }>(
+    `SELECT old_row, new_row FROM public.audit_log WHERE company_id = $1 AND table_name = 'supplier_bank_details' AND new_row->>'supplier_id' = $2 ORDER BY id DESC LIMIT 1`, [co.companyId, fresh]));
+  expect(audit[0]!.old_row).toMatchObject({ rib_last4: RIB2.slice(-4) });
+  expect(audit[0]!.new_row).toMatchObject({ rib_last4: RIB_S1.slice(-4), rib_enc: '[masqué]' });
 });
 
 it('previews the order and makes the PDF: letterhead, bank, RIBs, 12 345,67 in figures and words, OV-YYYY-0001', async () => {
@@ -157,8 +177,11 @@ it('numbers gap-free: a refused order consumes nothing; a replay and a reprint k
   const again = await post('transfer-order', replayBody);
   expect(numberOf(first)).toBe(`OV-${year}-0003`);
   expect(numberOf(again)).toBe(`OV-${year}-0003`);
-  const prints = await db.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.bank_letter_prints WHERE letter_id = $1', [String(first.headers['x-bank-letter-id'])]));
-  expect(prints[0]!.n).toBe(1);
+  // The replay hands the PDF out again, but never silently: one more print row, reason « renvoi », same number.
+  const prints = await db.asAdmin((q) => q<{ reason: string | null }>('SELECT reason FROM public.bank_letter_prints WHERE letter_id = $1 ORDER BY printed_at, id', [String(first.headers['x-bank-letter-id'])]));
+  expect(prints).toEqual([{ reason: null }, { reason: 'renvoi' }]);
+  const counters = await db.asAdmin((q) => q<{ n: number }>(`SELECT last_number AS n FROM public.document_counters WHERE company_id = $1 AND doc_type = 'bank_letter_transfer'`, [co.companyId]));
+  expect(counters[0]!.n).toBe(3); // no number consumed by the replay
 
   // A payment already in an order cannot be ordered twice.
   const dup = await order(JSON.parse(JSON.stringify(replayBody.paymentIds)));
@@ -178,7 +201,7 @@ it('numbers gap-free: a refused order consumes nothing; a replay and a reprint k
   const list = await post('list', { kind: 'transfer_order' });
   expect(list.statusCode).toBe(200);
   expect(list.json().map((r: { displayNumber: string; printCount: number }) => [r.displayNumber, r.printCount])).toEqual([
-    [`OV-${year}-0003`, 1], [`OV-${year}-0002`, 2], [`OV-${year}-0001`, 1],
+    [`OV-${year}-0003`, 2], [`OV-${year}-0002`, 2], [`OV-${year}-0001`, 1],
   ]);
 });
 
@@ -284,4 +307,73 @@ it('refuses a reprint when the debit account RIB changed since the letter was ma
   const reprint = await post(`${id}/reprint`, { reason: 'Après changement de RIB' });
   expect(reprint.statusCode).toBe(409);
   expect(reprint.json()).toEqual({ code: 'rib_changed', detail: 'Compte secondaire' });
+});
+
+it('keys the debit-RIB fingerprint with an HMAC (not a bare SHA-256 of the RIB)', async () => {
+  const p = await transfer(supplierA, 3100, bank1);
+  const made = await order([p]);
+  expect(made.statusCode, made.body).toBe(200);
+  const row = await db.asAdmin((q) => q<{ debit_rib_fp: string }>('SELECT debit_rib_fp FROM public.bank_letters WHERE id = $1', [String(made.headers['x-bank-letter-id'])]));
+  const fp = row[0]!.debit_rib_fp;
+  expect(fp).toMatch(/^[0-9a-f]{64}$/);
+  for (const bare of [`${co.companyId}:${RIB1}`, RIB1]) expect(fp).not.toBe(createHash('sha256').update(bare).digest('hex'));
+});
+
+it('two orders at once: different payments both get a number (no gap, no duplicate); the same payment in two orders: one wins, the other gets already_in_letter', async () => {
+  const x = await transfer(supplierA, 1100, bank1);
+  const y = await transfer(supplierB, 1200, bank1);
+  const both = await Promise.all([order([x]), order([y])]);
+  expect(both.map((r) => r.statusCode), both.map((r) => r.body).join('|')).toEqual([200, 200]);
+  const nums = both.map((r) => Number(numberOf(r).split('-')[2])).sort((m, n) => m - n);
+  expect(nums[1]! - nums[0]!).toBe(1);
+
+  const same = await transfer(supplierA, 1300, bank1);
+  const race = await Promise.all([order([same]), order([same])]);
+  const codes = race.map((r) => r.statusCode).sort();
+  expect(codes, race.map((r) => r.body).join('|')).toEqual([200, 409]);
+  const loser = race.find((r) => r.statusCode === 409)!;
+  expect(loser.json()).toMatchObject({ code: 'already_in_letter' });
+  const links = await db.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.bank_letter_payments WHERE payment_id = $1', [same]));
+  expect(links[0]!.n).toBe(1);
+});
+
+it('an order of several lines: the PDF lists each beneficiary and the total is the sum, in figures and in words', async () => {
+  const ids = [await transfer(supplierA, 123456789, bank1), await transfer(supplierB, 25001, bank1), await transfer(supplierA, 9, bank1)];
+  const res = await order(ids);
+  expect(res.statusCode, res.body).toBe(200);
+  const text = pdfText(res.rawPayload);
+  expect(123456789 + 25001 + 9).toBe(123481799);
+  expect(text).toContain('Bois du Nord SARL');
+  expect(text).toContain('Quincaillerie Atlas');
+  expect(text).toContain('1 234 567,89'); // the biggest line
+  expect(text).toContain('1 234 817,99'); // the total: 1 234 567,89 + 250,01 + 0,09
+  expect(text.split('\n').join('')).toContain('un million deux cent trente-quatre mille huit cent dix-sept dirhams et quatre-vingt-dix-neuf centimes');
+});
+
+it('refuses a cancelled payment', async () => {
+  const p = await transfer(supplierA, 2222, bank1);
+  const cancelled = await op('supplier_payments.set_status', { clientEventId: randomUUID(), paymentId: p, status: 'cancelled', statusOn: today });
+  expect(cancelled.statusCode, cancelled.body).toBe(200);
+  const res = await post('transfer-order/preview', { paymentIds: [p] });
+  expect(res.statusCode).toBe(409);
+  expect(res.json()).toEqual({ code: 'not_a_transfer' });
+  expect((await order([p])).statusCode).toBe(409);
+});
+
+it('a letter that cannot be drawn gives its number back: an unreadable supplier RIB refuses the order and consumes nothing', async () => {
+  const bad = await supplier(co, 'Fournisseur au RIB illisible');
+  const key = await db.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM public.company_file_keys WHERE company_id = $1 AND retired_at IS NULL', [co.companyId]));
+  await db.asAdmin((q) => q(`INSERT INTO public.supplier_bank_details (company_id, supplier_id, rib_key_id, rib_enc, rib_last4, updated_by)
+    VALUES ($1,$2,$3,$4,'0000',$5)`, [co.companyId, bad, key[0]!.id, Buffer.alloc(80, 7), co.userIds.owner]));
+  const counter = () => db.asAdmin((q) => q<{ n: number }>(`SELECT last_number AS n FROM public.document_counters WHERE company_id = $1 AND doc_type = 'bank_letter_transfer'`, [co.companyId])).then((r) => r[0]!.n);
+  const before = await counter();
+  const p = await transfer(bad, 4000, bank1);
+  const refused = await order([p]);
+  expect(refused.statusCode).toBe(409);
+  expect(refused.json()).toEqual({ code: 'rib_invalid', detail: 'Fournisseur au RIB illisible' });
+  expect(await counter()).toBe(before); // the number taken inside the failed transaction went back
+  const links = await db.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.bank_letter_payments WHERE payment_id = $1', [p]));
+  expect(links[0]!.n).toBe(0);
+  const good = await order([await transfer(supplierA, 4100, bank1)]);
+  expect(Number(numberOf(good).split('-')[2])).toBe(before + 1);
 });
