@@ -37,6 +37,7 @@ export const TransferPreviewLine = z.strictObject({
   beneficiary: z.string(),
   bankName: z.string().nullable(),
   rib: z.string().nullable(),
+  ribLast4: z.string().nullable(),
   ribOk: z.boolean(),
   amountCentimes: z.number().int(),
   paymentNumber: z.string(),

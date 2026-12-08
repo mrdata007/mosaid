@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { withStepUp } from '../../auth/step-up';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -71,6 +72,7 @@ function RibEditor({ supplierId, current, onSaved }: { supplierId: string; curre
   const label = useLabel();
   const api = useLetterApi();
   const failure = useFailureText();
+  const session = useSession();
   const [rib, setRib] = useState(current ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -80,7 +82,7 @@ function RibEditor({ supplierId, current, onSaved }: { supplierId: string; curre
     try {
       const body = SupplierRibBody.safeParse({ supplierId, rib });
       if (!body.success) throw new ApiFailure(400, 'invalid_input');
-      await api.call('supplier-rib', { supplierId, rib }, z.strictObject({ ok: z.literal(true) }));
+      await withStepUp(session, () => api.call('supplier-rib', { supplierId, rib }, z.strictObject({ ok: z.literal(true) })));
       onSaved();
     } catch (e) {
       setError(failure(e));
@@ -109,6 +111,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
   });
   const [city, setCity] = useState<string | null>(null);
   const [agency, setAgency] = useState('');
+  const [eventId] = useState(() => crypto.randomUUID()); // one per form, not per click: a double click is a replay, not a second letter
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
@@ -119,7 +122,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
     setError(null);
     try {
       const blob = await api.pdf('transfer-order', {
-        clientEventId: crypto.randomUUID(), paymentIds, city: place.trim(), ...(agency.trim() ? { agency: agency.trim() } : {}),
+        clientEventId: eventId, paymentIds, city: place.trim(), ...(agency.trim() ? { agency: agency.trim() } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: ['bank-letters'] });
       setPdf(URL.createObjectURL(blob));
@@ -153,8 +156,8 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
                   <td dir="ltr">
                     {l.ribOk ? l.rib : (
                       <>
-                        <span role="alert">{label(k(l.rib ? 'ribInvalid' : 'ribMissing'))}</span>
-                        <RibEditor supplierId={l.supplierId} current={l.rib} onSaved={() => void preview.refetch()} />
+                        <span role="alert">{label(k(l.ribLast4 ? 'ribInvalid' : 'ribMissing'))}</span>
+                        <RibEditor supplierId={l.supplierId} current={null} onSaved={() => void preview.refetch()} />
                       </>
                     )}
                   </td>
@@ -237,6 +240,7 @@ function BookDialog({ book, onClose }: { book: z.infer<typeof BookOverviews>[num
   });
   const [city, setCity] = useState<string | null>(null);
   const [agency, setAgency] = useState('');
+  const [eventId] = useState(() => crypto.randomUUID()); // one per form, not per click: a double click is a replay, not a second letter
   const [quantity, setQuantity] = useState('25');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -249,7 +253,7 @@ function BookDialog({ book, onClose }: { book: z.infer<typeof BookOverviews>[num
     setError(null);
     try {
       const blob = await api.pdf('book-request', {
-        clientEventId: crypto.randomUUID(), bookId: book.id, quantity: qty, city: place.trim(), ...(agency.trim() ? { agency: agency.trim() } : {}),
+        clientEventId: eventId, bookId: book.id, quantity: qty, city: place.trim(), ...(agency.trim() ? { agency: agency.trim() } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: ['bank-letters'] });
       setPdf(URL.createObjectURL(blob));

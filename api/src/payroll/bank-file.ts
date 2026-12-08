@@ -108,7 +108,7 @@ function csvCell(v: string, sep: string): string {
 export async function unsealRib(
   masterKey: MasterKey,
   companyId: string,
-  scope: 'employee' | 'bank',
+  scope: 'employee' | 'bank' | 'supplier',
   targetId: string,
   keyId: string,
   wrappedKey: string,
@@ -116,9 +116,8 @@ export async function unsealRib(
 ): Promise<string> {
   const dataKey = unwrapKey(masterKey, companyId, keyId, wrappedKey);
   try {
-    const context = scope === 'employee'
-      ? ['mosaid-employee-rib-v1', companyId, targetId].join(':')
-      : ['mosaid-bank-rib-v1', companyId, targetId].join(':');
+    const prefix = scope === 'employee' ? 'mosaid-employee-rib-v1' : scope === 'supplier' ? 'mosaid-supplier-rib-v1' : 'mosaid-bank-rib-v1';
+    const context = [prefix, companyId, targetId].join(':');
     const enc = Buffer.from(encB64, 'base64');
     const parts: Buffer[] = [];
     for await (const part of decryptStream(Readable.from([enc]), dataKey, context)) {
