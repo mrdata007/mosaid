@@ -96,6 +96,33 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     bounced: ['Rejeté', 'مرفوض'],
     cancelled: ['Annulé', 'ملغى'],
   },
+  portfolioStatus: {
+    recorded: ['En portefeuille', 'في المحفظة'],
+    deposited: ['Déposé', 'مودع'],
+    cleared: ['Encaissé', 'محصّل'],
+    bounced: ['Impayé', 'غير مؤدى'],
+    cancelled: ['Annulé', 'ملغى'],
+  },
+  direction: {
+    in: ['Reçu (client)', 'مستلم (زبون)'],
+    out: ['Émis (fournisseur)', 'صادر (مورّد)'],
+  },
+  slipStatus: {
+    draft: ['Brouillon', 'مسودة'],
+    done: ['Remise faite', 'تم الإيداع'],
+    cancelled: ['Annulée', 'ملغاة'],
+  },
+  instrumentKind: {
+    cheque: ['Chèque', 'شيك'],
+    lcn: ['LCN', 'كمبيالة'],
+  },
+  issuedStatus: {
+    in_circulation: ['Remis (en circulation)', 'مسلَّم (متداول)'],
+    not_handed: ['Non remis', 'غير مسلَّم'],
+    cashed: ['Encaissé', 'مصروف'],
+    rejected: ['Rejeté', 'مرفوض'],
+    cancelled: ['Annulé', 'ملغى'],
+  },
   method: {
     cash: ['Espèces', 'نقداً'],
     cheque: ['Chèque', 'شيك'],

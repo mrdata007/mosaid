@@ -14,6 +14,7 @@ import {
   instrumentsAlerts,
   instrumentsList,
   instrumentsRejectionReasons,
+  instrumentsTotals,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, ok, str, strOrNull } from '../rows.js';
@@ -34,14 +35,35 @@ function slipJson(i: { id?: string; bankName?: string | null; bankAccount?: stri
   return JSON.stringify(o);
 }
 
+/** The portfolio filters as the database reads them (only the ones set). */
+function filterJson(i: {
+  bankName: string | null; bankAccountId: string | null; minCentimes: number | null; maxCentimes: number | null;
+  issueFrom: string | null; issueTo: string | null; dueFrom: string | null; dueTo: string | null;
+  depositFrom: string | null; depositTo: string | null;
+}): string {
+  const o: Record<string, unknown> = {};
+  if (i.bankName !== null) o.bank_name = i.bankName;
+  if (i.bankAccountId !== null) o.bank_account_id = i.bankAccountId;
+  if (i.minCentimes !== null) o.min_centimes = i.minCentimes;
+  if (i.maxCentimes !== null) o.max_centimes = i.maxCentimes;
+  if (i.issueFrom !== null) o.issue_from = i.issueFrom;
+  if (i.issueTo !== null) o.issue_to = i.issueTo;
+  if (i.dueFrom !== null) o.due_from = i.dueFrom;
+  if (i.dueTo !== null) o.due_to = i.dueTo;
+  if (i.depositFrom !== null) o.deposit_from = i.depositFrom;
+  if (i.depositTo !== null) o.deposit_to = i.depositTo;
+  return JSON.stringify(o);
+}
+
 export const PORTFOLIO_ENTRIES = [
   registerOp(instrumentsList, {
     sql: `SELECT x.payment_id::text AS payment_id, x.direction, x.method::text AS method, x.year, x.number, x.instrument_number,
                  x.bank_name, x.drawer_name, x.amount_centimes::text AS amount, x.paid_on::text AS paid_on, x.due_date::text AS due_date,
                  x.agreed_due_date::text AS agreed_due_date, x.status::text AS status, x.status_changed_on::text AS status_changed_on,
                  x.partner_id::text AS partner_id, x.partner_name, x.days_late, x.bank_deposit_id::text AS bank_deposit_id,
-                 x.bank_deposit_status, x.bank_deposit_number, x.reject_reason_code, x.reject_reason
-            FROM app.instruments_portfolio($1::jsonb) x`,
+                 x.bank_deposit_status, x.bank_deposit_number, x.reject_reason_code, x.reject_reason,
+                 x.deposited_on::text AS deposited_on, x.bank_account_id::text AS bank_account_id
+            FROM app.instruments_portfolio_filtered($1::jsonb, $2::jsonb) x`,
     params: (i) => [
       JSON.stringify({
         direction: i.direction,
@@ -52,6 +74,7 @@ export const PORTFOLIO_ENTRIES = [
         ...(i.supplierId !== null ? { supplier_id: i.supplierId } : {}),
         ...(i.asOf !== null ? { as_of: i.asOf } : {}),
       }),
+      filterJson(i),
     ],
     // Money out needs supplier_payments.view instead (checked by the database); the default body is "in".
     guard: { permission: 'payments.view' },
@@ -79,7 +102,25 @@ export const PORTFOLIO_ENTRIES = [
         bankDepositNumber: strOrNull(r.bank_deposit_number),
         rejectReasonCode: strOrNull(r.reject_reason_code) as never,
         rejectReason: strOrNull(r.reject_reason),
+        depositedOn: strOrNull(r.deposited_on),
+        bankAccountId: strOrNull(r.bank_account_id),
       })),
+  }),
+  registerOp(instrumentsTotals, {
+    sql: `SELECT app.instruments_totals($1::jsonb, $2::jsonb) AS v`,
+    params: (i) => [
+      JSON.stringify({
+        direction: i.direction,
+        ...(i.due !== null ? { due: i.due } : {}),
+        ...(i.customerId !== null ? { customer_id: i.customerId } : {}),
+        ...(i.supplierId !== null ? { supplier_id: i.supplierId } : {}),
+        ...(i.asOf !== null ? { as_of: i.asOf } : {}),
+      }),
+      filterJson(i),
+    ],
+    // Money out needs supplier_payments.view instead (checked by the database); the default body is "in".
+    guard: { permission: 'payments.view' },
+    map: (rows) => rows[0]?.v as never,
   }),
   registerOp(instrumentsRejectionReasons, {
     sql: `SELECT app.instrument_rejection_reasons_list($1) AS v`,
@@ -88,7 +129,7 @@ export const PORTFOLIO_ENTRIES = [
     map: (rows) => (rows[0]?.v ?? []) as never,
   }),
   registerOp(instrumentsAlerts, {
-    sql: `SELECT app.cheques_alerts($1::date) AS v`,
+    sql: `SELECT app.cheques_alerts($1::date) || jsonb_build_object('issuedFollowup', app.issued_followup($1::date)) AS v`,
     params: (i) => [i.asOf],
     guard: { anyOf: ['payments.view', 'supplier_payments.view'] },
     map: (rows) => rows[0]?.v as never,

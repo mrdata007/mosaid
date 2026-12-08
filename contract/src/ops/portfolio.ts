@@ -99,6 +99,30 @@ export const CirculationVsBalanceAlert = z.strictObject({
   accounts: z.array(BankAccountCirculationRow),
 });
 
+export const IssuedFollowupItem = z.strictObject({
+  id: Id,
+  kind: z.enum(['cheque', 'lcn']),
+  instrumentNumber: z.string().nullable(),
+  payeeName: z.string(),
+  dueDate: IsoDate,
+  amountCentimes: z.number().int(),
+  daysUntilDue: z.number().int(),
+});
+
+/** Count and total (centimes) of a group of issued cheques / LCN. */
+const IssuedTotal = z.strictObject({ count: z.number().int().nonnegative(), totalCentimes: z.number().int().nonnegative() });
+
+/**
+ * Issued cheques and LCN follow-up (read only): in circulation = handed over, not yet cashed or rejected;
+ * due within 3 days = a due day from asOf to asOf + 3; cashed this month = outcome cashed in asOf's month.
+ */
+export const IssuedFollowup = z.strictObject({
+  asOf: IsoDate,
+  inCirculation: IssuedTotal,
+  dueSoon: IssuedTotal.extend({ items: z.array(IssuedFollowupItem) }),
+  cashedThisMonth: IssuedTotal,
+});
+
 /**
  * payments.view or supplier_payments.view (never AI/shop). Server-date alerts:
  * - LCN falling due within 7 days ([asOf, asOf + 6]);
@@ -115,6 +139,8 @@ export const instrumentsAlerts = defineOp({
       incoming: LcnDueAlertGroup.nullable(),
     }),
     circulationVsBalance: CirculationVsBalanceAlert.nullable(),
+    /** Issued cheques / LCN follow-up (with supplier_payments.view; null otherwise). */
+    issuedFollowup: IssuedFollowup.nullable().optional(),
   }),
 });
 
@@ -148,7 +174,29 @@ export const InstrumentRow = z.strictObject({
   bankDepositNumber: z.string().nullable(),
   rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
   rejectReason: z.string().nullable().optional(),
+  /** The day of the live slip (the cheque went / goes to the bank that day), if any. */
+  depositedOn: IsoDate.nullable().optional(),
+  /** The company bank account of the live slip, or of the issued paper (money out), if any. */
+  bankAccountId: Id.nullable().optional(),
 });
+
+/**
+ * Portfolio filters (all optional, all server side). bankName: contains, any case. Amounts are integer
+ * centimes (min / max, both included). Issue = the day received / written, due = the agreed cashing day,
+ * deposit = the day of the live slip. Day ranges are included at both ends.
+ */
+const InstrumentFilters = {
+  bankName: z.string().trim().min(1).max(100).nullable().default(null),
+  bankAccountId: Id.nullable().default(null),
+  minCentimes: z.number().int().nonnegative().nullable().default(null),
+  maxCentimes: z.number().int().nonnegative().nullable().default(null),
+  issueFrom: IsoDate.nullable().default(null),
+  issueTo: IsoDate.nullable().default(null),
+  dueFrom: IsoDate.nullable().default(null),
+  dueTo: IsoDate.nullable().default(null),
+  depositFrom: IsoDate.nullable().default(null),
+  depositTo: IsoDate.nullable().default(null),
+};
 
 /**
  * Cheques and LCN of ONE direction: in = received from customers (payments.view), out = given to
@@ -166,8 +214,33 @@ export const instrumentsList = defineOp({
     supplierId: Id.nullable().default(null),
     depositable: z.boolean().default(false),
     asOf: IsoDate.nullable().default(null),
+    ...InstrumentFilters,
   }),
   output: z.array(InstrumentRow),
+});
+
+export const InstrumentTotalRow = z.strictObject({
+  status: PayStatus,
+  count: z.number().int().nonnegative(),
+  totalCentimes: z.number().int().nonnegative(),
+});
+
+/**
+ * Totals by status (count + integer centimes) of the cheques and LCN instruments.list would answer for the
+ * same input, the `statuses` filter left out (every status is always shown, in life order, zeros included).
+ * Same permissions as instruments.list (in: payments.view; out: supplier_payments.view).
+ */
+export const instrumentsTotals = defineOp({
+  name: 'instruments.totals',
+  input: z.strictObject({
+    direction: z.enum(['in', 'out']).default('in'),
+    due: z.enum(['week', 'late', 'bounced']).nullable().default(null),
+    customerId: Id.nullable().default(null),
+    supplierId: Id.nullable().default(null),
+    asOf: IsoDate.nullable().default(null),
+    ...InstrumentFilters,
+  }),
+  output: z.strictObject({ rows: z.array(InstrumentTotalRow) }),
 });
 
 // ---- bank deposit slip ------------------------------------------------------------------------
@@ -353,6 +426,7 @@ export const companySetLateBillDays = defineOp({
 
 export const PORTFOLIO_OPS = [
   instrumentsList,
+  instrumentsTotals,
   instrumentsRejectionReasons,
   instrumentsAlerts,
   bankDepositsList,

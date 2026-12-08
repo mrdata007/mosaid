@@ -499,6 +499,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'inbox_public.status',
   'install_app.status',
   'instruments.list',
+  'instruments.totals',
   'instruments.rejection_reasons',
   'instruments.alerts',
   'invoices.aggregate',
