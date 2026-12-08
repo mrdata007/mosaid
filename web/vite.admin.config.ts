@@ -56,6 +56,7 @@ export default defineConfig({
     rolldownOptions: {
       input: fileURLToPath(new URL('./admin.html', import.meta.url)),
       treeshake: { moduleSideEffects: contractSideEffects },
+      output: { codeSplitting: { groups: [{ name: 'zod-init', test: /[\\/]src[\\/]zod-init\.ts$/ }] } },
     },
   },
 });
