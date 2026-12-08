@@ -56,9 +56,11 @@ describe('which follow-up buttons a received paper gets', () => {
   it('offers Endosser on a recorded cheque or LCN only', () => {
     expect(ids({ ...base })).toEqual(['endorse']);
     expect(ids({ ...base, method: 'lcn' })).toEqual(['endorse']);
-    for (const status of ['deposited', 'cleared', 'cancelled', 'endorsed'] as const) {
+    for (const status of ['deposited', 'cleared', 'cancelled'] as const) {
       expect(ids({ ...base, status })).toEqual([]);
     }
+    // an endorsed paper can only be given back (never deposited, never endorsed again)
+    expect(ids({ ...base, status: 'endorsed' })).toEqual(['returnEndorsement']);
   });
 
   it('never offers anything on money out, cash or transfer', () => {
@@ -115,7 +117,7 @@ describe('the portfolio and the payment lists know « endossé »', () => {
       'paiements.actions.endorse', 'paiements.actions.protest', 'paiements.actions.settleBounced',
       'paiements.fields.endorsedTo', 'paiements.fields.protest', 'paiements.fields.settledBy',
       'money.endorse.title', 'money.endorse.confirm', 'money.protest.title', 'money.protest.invalidCost',
-      'money.settle.title', 'money.settle.none', 'money.refusal.instrument_unavailable',
+      'money.settle.title', 'money.settle.none', 'money.returnEndorsement.title', 'money.returnEndorsement.confirm', 'paiements.actions.returnEndorsement', 'money.refusal.instrument_unavailable',
     ];
     const at = (bundle: unknown, key: string): unknown => key.split('.').reduce<unknown>((n, part) => (n as Record<string, unknown> | undefined)?.[part], bundle);
     for (const [lng, bundle] of [['fr', fr], ['ar', ar]] as const) {
@@ -127,7 +129,7 @@ describe('the portfolio and the payment lists know « endossé »', () => {
         expect(text as string).not.toMatch(/[٠-٩۰-۹]/);
       }
     }
-    for (const key of NEW.filter((x) => x.startsWith('money.endorse') || x.startsWith('money.protest') || x.startsWith('money.settle'))) {
+    for (const key of NEW.filter((x) => x.startsWith('money.endorse') || x.startsWith('money.protest') || x.startsWith('money.settle') || x.startsWith('money.returnEndorsement'))) {
       expect(at(ar, key) as string, key).toMatch(/[؀-ۿ]/);
     }
   });

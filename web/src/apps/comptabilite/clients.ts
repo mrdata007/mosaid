@@ -16,7 +16,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
-import { EndorseDialog, ProtestDialog, SettleBouncedDialog } from './follow-up';
+import { EndorseDialog, ProtestDialog, ReturnEndorsementDialog, SettleBouncedDialog } from './follow-up';
 import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
@@ -265,6 +265,7 @@ export function paymentSmartButtons(direction: Direction, r: Payment): SmartButt
 /**
  * 1485: the follow-up buttons of a RECEIVED cheque / LCN, where « Marquer comme rejeté » is (money out has none):
  *   Endosser         a 'recorded' cheque / LCN (a deposited, cleared, bounced or cancelled one is never offered);
+ *   Endossement retourné  an endorsed paper: the endorsee sent it back unpaid (it becomes bounced);
  *   Protêt           a bounced LCN with no protest yet and not paid since;
  *   Solder l'impayé  a bounced cheque / LCN not paid since.
  * Shown from the record in hand; the database refuses the same moves again (409) if it changed meanwhile.
@@ -274,6 +275,7 @@ export function followUpActions(direction: Direction, r: Payment): FormAction<Pa
   const paid = r.followUp?.settlement?.effective === true;
   const out: FormAction<Payment>[] = [];
   if (r.status === 'recorded') out.push({ id: 'endorse', labelKey: p('actions.endorse'), needs: ['payments.record', 'supplier_payments.record'], dialog: EndorseDialog });
+  if (r.status === 'endorsed') out.push({ id: 'returnEndorsement', labelKey: p('actions.returnEndorsement'), needs: ['payments.record', 'supplier_payments.record'], destructive: true, dialog: ReturnEndorsementDialog });
   if (r.status === 'bounced' && r.method === 'lcn' && !r.followUp?.protest && !paid) out.push({ id: 'protest', labelKey: p('actions.protest'), needs: ['payments.record'], dialog: ProtestDialog });
   if (r.status === 'bounced' && !paid) out.push({ id: 'settle', labelKey: p('actions.settleBounced'), needs: ['payments.record'], dialog: SettleBouncedDialog });
   return out;
@@ -285,7 +287,8 @@ export function followUpText(kind: 'endorsement' | 'endorsedFrom' | 'protest' | 
   if (!u) return null;
   const d = (iso: string) => formatDateValue(iso);
   if (kind === 'endorsement' && u.endorsement) {
-    return `${u.endorsement.supplierName} · ${d(u.endorsement.endorsedOn)} · ${paymentNumber({ number: u.endorsement.supplierPaymentNumber, year: u.endorsement.supplierPaymentYear })}`;
+    const back = u.endorsement.returnedOn ? ` · ${i18n.t('paiements.endorsementReturned', { ns: 'compta', date: d(u.endorsement.returnedOn) })}` : '';
+    return `${u.endorsement.supplierName} · ${d(u.endorsement.endorsedOn)} · ${paymentNumber({ number: u.endorsement.supplierPaymentNumber, year: u.endorsement.supplierPaymentYear })}${back}`;
   }
   if (kind === 'endorsedFrom' && u.endorsedFrom) {
     return `${u.endorsedFrom.customerName ?? ''} · ${d(u.endorsedFrom.endorsedOn)} · ${paymentNumber({ number: u.endorsedFrom.paymentNumber, year: u.endorsedFrom.paymentYear })}`;

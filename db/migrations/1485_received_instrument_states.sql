@@ -19,7 +19,12 @@
 -- 3. « Impayé soldé »: a bounced paper later paid by a NEW customer payment of the same customer: one link row
 --    (bounced_settlements). The bounced payment is never rewritten; « settled » is read from the link while the paying
 --    payment is still alive (not bounced / cancelled). Several bounced papers may be settled by one bigger payment.
--- All three tables: forced RLS (owner policy only), no grant to app_user, immutable rows, audit trail. State changes are
+-- 4. « Endossement retourné » (review fix): the endorsee sent the paper back unpaid. PIN-gated op: reverses the endorsement entry
+--    (the supplier payment ends 'cancelled', its allocations are released, the bills reopen) and puts the received paper to
+--    'bounced' through app.set_payment_status (customer invoice reopens; protest / impayé soldé apply). Never back to 'recorded'.
+-- 5. VAT (review fix, default « accountant may change »): an endorsed paper counts for VAT on the ENDORSEMENT day (customer side;
+--    supplier side for a cheque); the supplier side of an LCN counts on the LATER of the endorsement day and the due date.
+-- All tables: forced RLS (owner policy only), no grant to app_user, immutable rows, audit trail. State changes are
 -- enforced by triggers (a deposited paper can never be endorsed, whoever writes). Written only by the definer functions.
 --
 -- Restated functions (APPLIED LAST sources):
@@ -29,6 +34,7 @@
 --   * app._ledger_checks_sales(date)                <- 0313_ledger_checks_union.sql:53          (patched in place, section 5)
 --   * app._ledger_checks_purchases(date)            <- 0329_settlement_journals_and_vat.sql:506 (patched in place, section 5)
 --   * app.ledger_checks_by_partner(text, date)      <- 0329_settlement_journals_and_vat.sql:685 (patched in place, section 5)
+--   * the 5 VAT readers of 1182 and app.set_payment_status (1320) and app.bank_proposals (1189): patched in place (sections 6, 7, 8)
 
 ALTER TYPE app.payment_status ADD VALUE IF NOT EXISTS 'endorsed';
 
@@ -89,10 +95,27 @@ CREATE TABLE public.bounced_settlements (
   FOREIGN KEY (company_id, created_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
 
+CREATE TABLE public.received_instrument_endorsement_returns (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  company_id      uuid NOT NULL REFERENCES public.companies (id),
+  endorsement_id  uuid NOT NULL,
+  payment_id      uuid NOT NULL,       -- the received paper that came back
+  returned_on     date NOT NULL,
+  note            text CHECK (note IS NULL OR (btrim(note) <> '' AND char_length(note) <= 500)),
+  created_by      uuid NOT NULL,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (company_id, id),
+  UNIQUE (company_id, endorsement_id),
+  UNIQUE (company_id, payment_id),
+  FOREIGN KEY (company_id, endorsement_id) REFERENCES public.received_instrument_endorsements (company_id, id),
+  FOREIGN KEY (company_id, payment_id) REFERENCES public.payments (company_id, id),
+  FOREIGN KEY (company_id, created_by) REFERENCES app.company_record_actors (company_id, user_id)
+);
+
 DO $$
 DECLARE tb text;
 BEGIN
-  FOREACH tb IN ARRAY ARRAY['received_instrument_endorsements', 'received_instrument_protests', 'bounced_settlements'] LOOP
+  FOREACH tb IN ARRAY ARRAY['received_instrument_endorsements', 'received_instrument_protests', 'bounced_settlements', 'received_instrument_endorsement_returns'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO app_owner', tb);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tb);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', tb);
@@ -149,6 +172,7 @@ CREATE FUNCTION app.tg_payments_endorsed_guard() RETURNS trigger
     e public.received_instrument_endorsements;
     rp public.payments;
     sp public.payments;
+    rr public.received_instrument_endorsement_returns;
   BEGIN
     IF TG_OP = 'INSERT' THEN
       IF NEW.status::text <> 'endorsed' THEN
@@ -174,6 +198,24 @@ CREATE FUNCTION app.tg_payments_endorsed_guard() RETURNS trigger
       RETURN NEW;
     END IF;
     IF OLD.status::text = 'endorsed' THEN
+      -- the only ways out: an endorsement returned (supplier payment -> cancelled, then the received paper -> bounced, same day)
+      IF OLD.direction = 'out' AND NEW.status::text = 'cancelled' THEN
+        SELECT r.* INTO rr FROM public.received_instrument_endorsement_returns r
+          JOIN public.received_instrument_endorsements x ON x.company_id = r.company_id AND x.id = r.endorsement_id
+         WHERE x.company_id = OLD.company_id AND x.supplier_payment_id = OLD.id;
+        IF FOUND AND rr.returned_on = NEW.status_changed_on THEN
+          RETURN NEW;
+        END IF;
+      ELSIF OLD.direction = 'in' AND NEW.status::text = 'bounced' THEN
+        SELECT r.* INTO rr FROM public.received_instrument_endorsement_returns r
+         WHERE r.company_id = OLD.company_id AND r.payment_id = OLD.id;
+        IF FOUND AND rr.returned_on = NEW.status_changed_on AND EXISTS (
+             SELECT 1 FROM public.received_instrument_endorsements x
+               JOIN public.payments spx ON spx.company_id = x.company_id AND spx.id = x.supplier_payment_id
+              WHERE x.company_id = OLD.company_id AND x.id = rr.endorsement_id AND spx.status::text = 'cancelled') THEN
+          RETURN NEW;
+        END IF;
+      END IF;
       RAISE EXCEPTION 'invalid_transition';
     END IF;
     IF NEW.status::text = 'endorsed' THEN
@@ -195,6 +237,33 @@ CREATE FUNCTION app.tg_payments_endorsed_guard() RETURNS trigger
   $$;
 CREATE TRIGGER payments_endorsed_guard BEFORE INSERT OR UPDATE OF status ON public.payments
   FOR EACH ROW EXECUTE FUNCTION app.tg_payments_endorsed_guard();
+
+-- A return: the received paper is still 'endorsed'; the day is from the endorsement to today.
+CREATE FUNCTION app.tg_endorsement_return_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    e  public.received_instrument_endorsements;
+    rp public.payments;
+  BEGIN
+    SELECT * INTO e FROM public.received_instrument_endorsements x
+     WHERE x.company_id = NEW.company_id AND x.id = NEW.endorsement_id AND x.payment_id = NEW.payment_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO rp FROM public.payments x WHERE x.company_id = e.company_id AND x.id = e.payment_id;
+    IF NOT FOUND OR rp.direction <> 'in' OR rp.status::text <> 'endorsed' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
+    IF NEW.returned_on IS NULL OR NEW.returned_on < e.endorsed_on OR NEW.returned_on > app.today() THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+CREATE TRIGGER endorsement_return_guard BEFORE INSERT ON public.received_instrument_endorsement_returns
+  FOR EACH ROW EXECUTE FUNCTION app.tg_endorsement_return_guard();
 
 -- A protest: a received LCN that is bounced, not paid since, not protested yet, on a day from the bounce to today.
 CREATE FUNCTION app.tg_protest_guard() RETURNS trigger
@@ -328,6 +397,41 @@ CREATE FUNCTION app._ledger_lines_endorsement(p_history_seq bigint) RETURNS json
   END
   $$;
 
+-- The reversal of an endorsement (the supplier payment ends 'cancelled'): the exact mirror of the endorsement entry, on the return day.
+CREATE FUNCTION app._ledger_lines_endorsement_return(p_history_seq bigint) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    h       public.payment_status_history;
+    v_entry uuid;
+    v_jrn   text;
+    v_lines jsonb;
+    v_label text;
+  BEGIN
+    SELECT * INTO h FROM public.payment_status_history x WHERE x.seq = p_history_seq;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT en.id, j.code INTO v_entry, v_jrn
+      FROM public.ledger_entries en JOIN public.ledger_journals j ON j.company_id = en.company_id AND j.id = en.journal_id
+      JOIN public.payment_status_history eh ON eh.company_id = en.company_id AND eh.payment_id = en.source_id AND eh.status::text = 'endorsed'
+                                           AND en.source_event = 'status:' || eh.seq::text
+     WHERE en.company_id = h.company_id AND en.source_type = 'payment' AND en.source_id = h.payment_id AND en.reverses_id IS NULL
+     ORDER BY eh.seq DESC LIMIT 1;
+    IF v_entry IS NULL THEN
+      RETURN jsonb_build_object('skip', 'no_endorsement_entry');
+    END IF;
+    v_label := 'Endossement retourné (règlement fournisseur annulé)';
+    SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('account_id', l.account_id, 'debit', l.credit_centimes, 'credit', l.debit_centimes,
+                                                         'supplier_id', l.supplier_id, 'customer_id', l.customer_id, 'label', v_label)) ORDER BY l.line_no)
+      INTO v_lines
+      FROM public.ledger_lines l WHERE l.company_id = h.company_id AND l.entry_id = v_entry;
+    RETURN jsonb_build_object('journal', v_jrn, 'date', h.on_day, 'doc_date', h.on_day, 'origin', 'auto', 'late', 'refuse',
+                              'label', v_label, 'lines', v_lines);
+  END
+  $$;
+
 -- The base builder keeps its body (1165): renamed, then wrapped.
 ALTER FUNCTION app._ledger_lines_payment_status(bigint) RENAME TO _ledger_lines_payment_status_base;
 
@@ -344,6 +448,10 @@ CREATE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint) RETURNS j
         RETURN jsonb_build_object('skip', 'covered_by_endorsement');   -- the supplier payment's entry is the endorsement
       END IF;
       RETURN app._ledger_lines_endorsement(p_history_seq);
+    END IF;
+    IF FOUND AND h.status::text = 'cancelled' AND h.direction = 'out' AND EXISTS (
+         SELECT 1 FROM public.received_instrument_endorsements e WHERE e.company_id = h.company_id AND e.supplier_payment_id = h.payment_id) THEN
+      RETURN app._ledger_lines_endorsement_return(p_history_seq);
     END IF;
     RETURN app._ledger_lines_payment_status_base(p_history_seq);
   END
@@ -377,8 +485,8 @@ DECLARE sig regprocedure;
 BEGIN
   FOREACH sig IN ARRAY ARRAY[
     'app.tg_endorsement_guard()'::regprocedure, 'app.tg_payments_endorsed_guard()'::regprocedure,
-    'app.tg_protest_guard()'::regprocedure, 'app.tg_bounced_settlement_guard()'::regprocedure,
-    'app._ledger_lines_endorsement(bigint)'::regprocedure, 'app._ledger_lines_payment_status(bigint)'::regprocedure,
+    'app.tg_protest_guard()'::regprocedure, 'app.tg_endorsement_return_guard()'::regprocedure, 'app.tg_bounced_settlement_guard()'::regprocedure,
+    'app._ledger_lines_endorsement(bigint)'::regprocedure, 'app._ledger_lines_endorsement_return(bigint)'::regprocedure, 'app._ledger_lines_payment_status(bigint)'::regprocedure,
     'app._ledger_lines_payment_status_base(bigint)'::regprocedure, 'app._ledger_from_payment_status(bigint)'::regprocedure
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', sig);
@@ -559,6 +667,60 @@ CREATE FUNCTION app.bounce_settle_once(p_event uuid, p_bounced_id uuid, p_settle
   END
   $$;
 
+-- payments.record + supplier_payments.record, PIN as endorsing. « Endossement retourné »: the endorsee sent the paper back unpaid.
+-- One transaction: the return row, the supplier payment's allocations released (the bills reopen), the supplier payment ->
+-- 'cancelled' (its ledger row reverses the endorsement entry on p_on), then the received paper -> 'bounced' by the existing
+-- bounce path (app.set_payment_status: the customer invoice reopens; protest / impayé soldé apply). Never back to 'recorded'.
+-- Day from the endorsement to today (invalid_date); a locked period refuses (period_locked from the ledger post). Returns the
+-- return id. invalid_transition: the paper is not 'endorsed' (never endorsed, already returned, deposited...).
+CREATE FUNCTION app.instrument_endorsement_return_once(p_event uuid, p_payment_id uuid, p_on date, p_note text DEFAULT NULL) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v      uuid;
+    h      text;
+    rp     public.payments;
+    e      public.received_instrument_endorsements;
+    v_note text := nullif(btrim(p_note), '');
+    v_id   uuid;
+  BEGIN
+    PERFORM app.require_permission('payments.record');
+    PERFORM app.require_permission('supplier_payments.record');
+    IF char_length(v_note) > 500 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    h := md5(jsonb_build_array(p_payment_id, p_on, v_note)::text);
+    v := app._event_begin(p_event, 'instrument_endorsement_return', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    rp := app._payment_for(p_payment_id);   -- locks the received paper
+    IF rp.direction <> 'in' THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO e FROM public.received_instrument_endorsements x WHERE x.company_id = rp.company_id AND x.payment_id = rp.id;
+    IF NOT FOUND OR rp.status::text <> 'endorsed' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
+    IF p_on IS NULL OR p_on < e.endorsed_on OR p_on > app.today() THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    PERFORM 1 FROM public.payments x WHERE x.company_id = e.company_id AND x.id = e.supplier_payment_id FOR UPDATE;
+    PERFORM app.pin_gate_amount('supplier_payment', rp.amount_centimes);
+    INSERT INTO public.received_instrument_endorsement_returns (company_id, endorsement_id, payment_id, returned_on, note, created_by)
+    VALUES (rp.company_id, e.id, rp.id, p_on, v_note, app.current_user_id())
+    RETURNING id INTO v_id;
+    UPDATE public.payment_allocations
+       SET released_at = now(), released_by = app.current_user_id(), released_on = p_on
+     WHERE company_id = e.company_id AND payment_id = e.supplier_payment_id AND released_at IS NULL;
+    UPDATE public.payments SET status = 'cancelled'::app.payment_status, status_changed_on = p_on
+     WHERE company_id = e.company_id AND id = e.supplier_payment_id;
+    PERFORM app.set_payment_status(rp.id, 'bounced'::app.payment_status, p_on, NULL, coalesce(v_note, 'Endossement retourné impayé'));
+    RETURN app._event_end(p_event, 'instrument_endorsement_return', h, v_id);
+  END
+  $$;
+
 -- Read side (payments.get / supplier_payments.get): what follows a payment. NULL when the payment is not found. The caller's
 -- permission is the one of the payment's direction.
 CREATE FUNCTION app.instrument_follow_up(p_payment_id uuid) RETURNS jsonb
@@ -582,13 +744,17 @@ CREATE FUNCTION app.instrument_follow_up(p_payment_id uuid) RETURNS jsonb
     RETURN jsonb_build_object(
       'endorsement', (SELECT jsonb_build_object('id', e.id, 'supplierId', e.supplier_id, 'supplierName', s.name, 'endorsedOn', e.endorsed_on,
                                                 'supplierPaymentId', e.supplier_payment_id, 'supplierPaymentYear', sp.year,
-                                                'supplierPaymentNumber', sp.number, 'note', e.note)
+                                                'supplierPaymentNumber', sp.number, 'note', e.note,
+                                                'returnedOn', (SELECT r.returned_on FROM public.received_instrument_endorsement_returns r
+                                                                WHERE r.company_id = e.company_id AND r.endorsement_id = e.id))
                         FROM public.received_instrument_endorsements e
                         JOIN public.suppliers s ON s.company_id = e.company_id AND s.id = e.supplier_id
                         JOIN public.payments sp ON sp.company_id = e.company_id AND sp.id = e.supplier_payment_id
                        WHERE e.company_id = v_company AND e.payment_id = p.id AND p.direction = 'in'),
       'endorsedFrom', (SELECT jsonb_build_object('id', e.id, 'paymentId', e.payment_id, 'paymentYear', rp.year, 'paymentNumber', rp.number,
-                                                 'customerName', c.name, 'endorsedOn', e.endorsed_on, 'note', e.note)
+                                                 'customerName', c.name, 'endorsedOn', e.endorsed_on, 'note', e.note,
+                                                 'returnedOn', (SELECT r.returned_on FROM public.received_instrument_endorsement_returns r
+                                                                 WHERE r.company_id = e.company_id AND r.endorsement_id = e.id))
                          FROM public.received_instrument_endorsements e
                          JOIN public.payments rp ON rp.company_id = e.company_id AND rp.id = e.payment_id
                          LEFT JOIN public.customers c ON c.company_id = rp.company_id AND c.id = rp.customer_id
@@ -619,6 +785,7 @@ BEGIN
     'app.instrument_endorse_once(uuid,uuid,uuid,date,jsonb,text)'::regprocedure,
     'app.instrument_protest_once(uuid,uuid,date,bigint,text)'::regprocedure,
     'app.bounce_settle_once(uuid,uuid,uuid,text)'::regprocedure,
+    'app.instrument_endorsement_return_once(uuid,uuid,date,text)'::regprocedure,
     'app.instrument_follow_up(uuid)'::regprocedure
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', sig);
@@ -654,5 +821,103 @@ BEGIN
     END IF;
     EXECUTE replace(replace(v_def, c_cust_o, c_cust_n), c_sup_o, c_sup_n);
   END LOOP;
+END
+$patch$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 6. VAT: the day an endorsed paper counts (default, the accountant may change it)
+-- ---------------------------------------------------------------------------------------------
+-- The five VAT readers (1182) date a paper's VAT by its 'cleared' history row (instrument_vat_date = 'cleared'). 'endorsed' rows
+-- join them: customer side (the received paper's row) = the endorsement day; supplier side (the supplier payment's row) = the
+-- endorsement day for a cheque, the LATER of the endorsement day and the due date for an LCN. A returned endorsement ends both
+-- payments (cancelled / bounced), which the readers already treat as the end of the payment.
+CREATE FUNCTION app._ledger_vat_hday(p_payment uuid, p_on date, p_status text) RETURNS date
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE WHEN p_status = 'endorsed'
+                THEN (SELECT CASE WHEN x.direction = 'out' AND x.method::text = 'lcn' AND x.due_date IS NOT NULL
+                                  THEN greatest(p_on, x.due_date) ELSE p_on END
+                        FROM public.payments x WHERE x.id = p_payment)
+                ELSE p_on END
+  $$;
+ALTER FUNCTION app._ledger_vat_hday(uuid, date, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_vat_hday(uuid, date, text) FROM PUBLIC, app_user;
+
+DO $patch$
+DECLARE
+  r     record;
+  v_def text;
+  v_new text;
+  k     integer;
+BEGIN
+  -- (signature, [old, new] pairs): each old phrase must appear exactly once in the installed body.
+  FOR r IN SELECT * FROM (VALUES
+      ('app._ledger_vat_pay_eff(uuid,uuid)',
+       'min(h.on_day) FROM public.payment_status_history h', 'min(app._ledger_vat_hday(h.payment_id, h.on_day, h.status::text)) FROM public.payment_status_history h',
+       'h.status::text = ''cleared''', 'h.status::text IN (''cleared'', ''endorsed'')'),
+      ('app._ledger_vat_pays(uuid)',
+       'min(h0.on_day) FILTER (WHERE h0.status = ''cleared''', 'min(app._ledger_vat_hday(h0.pid, h0.on_day, h0.status)) FILTER (WHERE h0.status IN (''cleared'', ''endorsed'')',
+       NULL, NULL),
+      ('app.vat_settled_summary_range(date,date)',
+       'min(h.on_day) FROM public.payment_status_history h', 'min(app._ledger_vat_hday(h.payment_id, h.on_day, h.status::text)) FROM public.payment_status_history h',
+       'h.status = ''cleared''', 'h.status::text IN (''cleared'', ''endorsed'')'),
+      ('app.vat_settled_opening_range(date,date)',
+       'min(h.on_day) FROM public.payment_status_history h', 'min(app._ledger_vat_hday(h.payment_id, h.on_day, h.status::text)) FROM public.payment_status_history h',
+       'h.status = ''cleared''', 'h.status::text IN (''cleared'', ''endorsed'')'),
+      ('app._ledger_vat_historical_state(uuid,date,timestamptz,uuid[])',
+       'min(s.on_day) FILTER (WHERE s.status = ''cleared''', 'min(app._ledger_vat_hday(s.payment_id, s.on_day, s.status::text)) FILTER (WHERE s.status::text IN (''cleared'', ''endorsed'')',
+       NULL, NULL)
+    ) AS x (sig, o1, n1, o2, n2) LOOP
+    -- a partial schema (an upgrade test that holds migrations back) may not have the function yet: it is created later
+    CONTINUE WHEN to_regprocedure(r.sig) IS NULL;
+    v_def := pg_get_functiondef(r.sig::regprocedure);
+    v_new := v_def;
+    FOR k IN 1 .. 2 LOOP
+      DECLARE
+        o text := CASE k WHEN 1 THEN r.o1 ELSE r.o2 END;
+        n text := CASE k WHEN 1 THEN r.n1 ELSE r.n2 END;
+      BEGIN
+        CONTINUE WHEN o IS NULL;
+        IF (length(v_new) - length(replace(v_new, o, ''))) / length(o) <> 1 THEN
+          RAISE EXCEPTION '1485: unexpected VAT reader body % (%)', r.sig, o;
+        END IF;
+        v_new := replace(v_new, o, n);
+      END;
+    END LOOP;
+    EXECUTE v_new;
+  END LOOP;
+END
+$patch$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 7. The existing bounce path takes a returned endorsement; bank matching never offers an endorsed paper
+-- ---------------------------------------------------------------------------------------------
+-- app.set_payment_status (1320): 'endorsed' -> 'bounced' becomes a legal source move. The payments guard trigger still refuses it
+-- unless a return row exists (so payments.set_status cannot bounce an endorsed paper on its own).
+DO $patch$
+DECLARE
+  v_def text := pg_get_functiondef('app.set_payment_status(uuid,app.payment_status,date,text,text)'::regprocedure);
+  c_old constant text := 'WHEN p.method IN (''cheque'', ''lcn'') AND p.status = ''cleared'' THEN p_status = ''bounced''';
+  c_new constant text := c_old || E'\n      WHEN p.method IN (''cheque'', ''lcn'') AND p.status::text = ''endorsed'' THEN p_status = ''bounced''';
+BEGIN
+  IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) <> 1 THEN
+    RAISE EXCEPTION '1485: unexpected body of app.set_payment_status';
+  END IF;
+  EXECUTE replace(v_def, c_old, c_new);
+END
+$patch$;
+
+-- app.bank_proposals (1189): the payments offered to a bank line leave out 'endorsed' like bounced / cancelled ones.
+DO $patch$
+DECLARE
+  v_def text := pg_get_functiondef('app.bank_proposals(uuid)'::regprocedure);
+  c_old constant text := 'p.method <> ''cash'' AND p.status NOT IN (''bounced'', ''cancelled'')';
+  c_new constant text := 'p.method <> ''cash'' AND p.status::text NOT IN (''bounced'', ''cancelled'', ''endorsed'')';
+BEGIN
+  IF (length(v_def) - length(replace(v_def, c_old, ''))) / length(c_old) <> 1 THEN
+    RAISE EXCEPTION '1485: unexpected body of app.bank_proposals';
+  END IF;
+  EXECUTE replace(v_def, c_old, c_new);
 END
 $patch$;

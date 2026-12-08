@@ -193,6 +193,26 @@ export const paymentsEndorse = defineOp({
 });
 
 /**
+ * « Endossement retourné » (payments.record + supplier_payments.record, PIN above 10 000 DH like endorsing): the endorsee sent the
+ * paper back unpaid. On `returnedOn` (from the endorsement day to today, not in a locked period): the endorsement entry is
+ * reversed, the supplier payment's allocations are released (the bills reopen) and the supplier payment ends 'cancelled'; the
+ * received paper goes to 'bounced' by the usual bounce path (the customer invoice reopens; protest and « impayé soldé » apply).
+ * It never returns to 'recorded'. Refusals: invalid_transition (not 'endorsed': never endorsed, already returned...), invalid_date,
+ * period_locked, not_found, forbidden_role, pin_required.
+ */
+export const paymentsReturnEndorsement = defineOp({
+  name: 'payments.return_endorsement',
+  input: z.strictObject({
+    clientEventId: Id,
+    paymentId: Id,
+    returnedOn: IsoDate,
+    note: z.string().trim().min(1).max(500).optional(),
+  }),
+  output: IdAnswer,
+  pinGate: 'amount',
+});
+
+/**
  * « Protêt » (payments.record, no PIN, nothing posted): the protest of a received LCN that came back unpaid (bounced). Its day
  * (from the bounce to today) and its cost (0 allowed). One per LCN: a second -> already_decided; not a bounced LCN, or paid
  * since -> invalid_transition; invalid_date, invalid_amount.
@@ -650,6 +670,7 @@ export const MONEY_OPS = [
   paymentsSetStatus,
   supplierPaymentsSetStatus,
   paymentsEndorse,
+  paymentsReturnEndorsement,
   paymentsProtest,
   paymentsSettleBounced,
   billsReject,

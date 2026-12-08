@@ -41,4 +41,6 @@ export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'ai_drafts.accept_transfer',
   // 1485: endorsing a received cheque / LCN to a supplier pays that supplier (AMOUNT, the supplier-payment line, 10 000 DH).
   'payments.endorse',
+  // 1485: giving an endorsement back reverses that supplier payment: same gate as endorsing (AMOUNT, supplier-payment line).
+  'payments.return_endorsement',
 ]);

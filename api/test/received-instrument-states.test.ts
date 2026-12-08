@@ -1,6 +1,9 @@
 // 1485 through the API: payments.endorse / payments.protest / payments.settle_bounced, their refusals, and the follow-up
 // the two payment reads carry. The database rules themselves are in db/test/received-instrument-states.test.ts.
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -15,6 +18,7 @@ let t: TestDb;
 let L: InvoicingCo;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
+let filesRoot = '';
 const day = '2026-09-10';
 const later = '2026-09-12';
 
@@ -58,7 +62,8 @@ beforeAll(async () => {
   t = await createTestDb();
   L = await seedInvoicing(t, 'API Etats Instruments', { live: true });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
+  filesRoot = await mkdtemp(join(tmpdir(), 'mosaid-endorse-pdf-'));
+  app = buildServer({ db: pool, config: { ...testConfig(), filesDir: filesRoot }, sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 
@@ -66,6 +71,7 @@ afterAll(async () => {
   await app?.close();
   await pool?.end();
   await t?.db.close();
+  if (filesRoot) await rm(filesRoot, { recursive: true, force: true });
 });
 
 describe('payments.endorse', () => {
@@ -152,5 +158,38 @@ describe('payments.protest and payments.settle_bounced', () => {
     expect((await data<{ followUp: { settles: unknown[] } }>('payments.get', tok('finance'), { paymentId: repay })).followUp.settles).toHaveLength(1);
     const live = await receive('cheque', 1000, 'API-CHQ-LIVE');
     expect(await op('payments.settle_bounced', tok('finance'), { clientEventId: randomUUID(), paymentId: live, settledByPaymentId: again })).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+  });
+});
+
+describe('payments.return_endorsement', () => {
+  it('gives the endorsement back: bounced paper, cancelled supplier payment, bill reopened; refused when not endorsed', async () => {
+    const paper = await receive('cheque', 80000, 'API-RET-1');
+    const bill = await instrumentBill(t, L, 80000, 13333);
+    const done = await op('payments.endorse', tok('owner'), { clientEventId: randomUUID(), paymentId: paper, supplierId: L.p.supplier, endorsedOn: day, allocations: [{ documentId: bill, amountCentimes: 80000 }] });
+    expect(done.status).toBe(200);
+    const supplierPayment = (done.body.data as { id: string }).id;
+    const ret = await op('payments.return_endorsement', tok('owner'), { clientEventId: randomUUID(), paymentId: paper, returnedOn: later });
+    expect(ret.status).toBe(200);
+    expect(await data('payments.get', tok('finance'), { paymentId: paper })).toMatchObject({ status: 'bounced', followUp: { endorsement: { returnedOn: later } } });
+    expect(await data('supplier_payments.get', tok('owner'), { paymentId: supplierPayment })).toMatchObject({ status: 'cancelled', allocatedCentimes: 0 });
+    expect(await op('payments.return_endorsement', tok('owner'), { clientEventId: randomUUID(), paymentId: paper, returnedOn: later })).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+    const recorded = await receive('cheque', 10000, 'API-RET-2');
+    expect(await op('payments.return_endorsement', tok('owner'), { clientEventId: randomUUID(), paymentId: recorded, returnedOn: later })).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+    expect((await op('payments.return_endorsement', tok('office'), { clientEventId: randomUUID(), paymentId: paper, returnedOn: later })).status).toBe(403);
+  });
+});
+
+describe('the deposit-slip PDF with an endorsed cheque', () => {
+  it('a cancelled slip whose cheque was endorsed afterwards still reads and prints', async () => {
+    const paper = await receive('cheque', 55000, 'API-SLIP-1');
+    const slip = (await data<{ id: string }>('bank_deposits.save', tok('finance'), { bankName: 'Banque Atlas', paymentIds: [paper] })).id;
+    await data('bank_deposits.cancel', tok('finance'), { id: slip });
+    expect((await endorse('owner', { paymentId: paper })).status).toBe(200);
+    const got = await data<{ status: string; lines: { paymentId: string; status: string }[] }>('bank_deposits.get', tok('finance'), { id: slip });
+    expect(got).toMatchObject({ status: 'cancelled' });
+    expect(got.lines.find((l) => l.paymentId === paper)?.status).toBe('endorsed');
+    const pdf = await app.inject({ method: 'POST', url: `/v1/documents/bank_deposit/${slip}/pdf`, headers: bearer(tok('finance')) });
+    expect(pdf.statusCode).toBe(200);
+    expect((pdf.json() as { fileId: string }).fileId).toBeTruthy();
   });
 });

@@ -1,8 +1,8 @@
 // 1485: « endossé », « protêt », « impayé soldé » on received cheques and LCN. MONEY: every move is tested, the refused ones too.
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
-import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { createTestDb, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 import { instrumentBill } from './fixtures/issued-instruments.js';
 
 let db: TestDb;
@@ -471,5 +471,250 @@ describe('4. Bounced then settled', () => {
       await expect(db.asAdmin((q) => q(`DELETE FROM ${t}`))).rejects.toThrow();
       await expect(db.asAdmin((q) => q(`UPDATE ${t} SET note = 'x'`))).rejects.toThrow();
     }
+  });
+});
+
+// ---- review fixes: VAT day, endorsement returned, meta -----------------------------------------------------------
+
+async function pinSession(c: InvoicingCo): Promise<string> {
+  await db.asAdmin(async (q) => {
+    await q('INSERT INTO auth.device_secrets (device_id, secret_hash, is_shop) VALUES ($1, $2, false) ON CONFLICT DO NOTHING', [c.co.deviceId, createHash('sha256').update(c.co.deviceId).digest('hex')]);
+    await q('INSERT INTO auth.credentials (user_id) SELECT m.user_id FROM memberships m WHERE m.company_id = $1 ON CONFLICT DO NOTHING', [c.co.companyId]);
+  });
+  const hash = createHash('sha256').update(randomUUID()).digest('hex');
+  await db.asAdmin((q) =>
+    q(
+      `INSERT INTO auth.sessions (token_hash, company_id, user_id, device_id, expires_at, pin_verified_at, step_up_renewed_at, shared)
+       VALUES ($1, $2, $3, $4, now() + interval '12 hours', now(), NULL, false)`,
+      [hash, c.co.companyId, c.co.userIds.owner, c.co.deviceId],
+    ),
+  );
+  return hash;
+}
+const openOfDoc = async (c: InvoicingCo, direction: 'in' | 'out', doc: string) =>
+  db.asAdmin(async (q) => {
+    await q(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true)`, [c.co.userIds.owner, c.co.companyId, c.co.deviceId]);
+    return (await q<{ v: string }>(`SELECT app._document_open($1, $2)::text AS v`, [direction, doc]))[0]!.v;
+  });
+async function postedInvoice(c: InvoicingCo, date: string, ht = 100000): Promise<string> {
+  await db.asAdmin((q) => q('UPDATE companies SET prices_include_vat=false WHERE id=$1', [c.co.companyId]));
+  const invoice = await createInvoice(db, c.as('office'), c.p.customer, [serviceLine(ht, 'Prestation')], date);
+  await approveInvoiceText(db, c, invoice);
+  await postInvoice(db, c.as('office'), invoice, c.cat.warehouse);
+  return invoice;
+}
+async function receiveOn(c: InvoicingCo, method: 'cheque' | 'lcn', centimes: number, number: string, paidOn: string, due: string, invoice: string | null): Promise<string> {
+  const instrument = method === 'lcn' ? { number, bank_name: 'BMCE', due_date: due } : { number, bank_name: 'CIH' };
+  const allocations = invoice ? [{ document_id: invoice, amount_centimes: centimes }] : [];
+  return (
+    await db.asUser(c.as('owner'), (q) =>
+      q<{ v: string }>(`SELECT app.record_customer_payment_once($1,$2,$3::app.payment_method,$4,$5,$6::jsonb,NULL,$7::jsonb)::text AS v`, [randomUUID(), c.p.customer, method, centimes, paidOn, JSON.stringify(instrument), JSON.stringify(allocations)]),
+    )
+  )[0]!.v;
+}
+
+describe('5. VAT: the day an endorsed paper counts (default, the accountant may change it)', () => {
+  let v: InvoicingCo;
+  const vat = async (from: string, to = from) => {
+    const rows = await db.asUser(v.as('owner'), (q) => q<{ side: string; vat_centimes: string }>(`SELECT side, vat_centimes::text FROM app.vat_settled_summary_range($1::date, $2::date)`, [from, to]));
+    return Object.fromEntries(rows.map((r) => [r.side, Number(r.vat_centimes)]));
+  };
+  const endorseV = (paper: string, on: string, bill: string | null) =>
+    val<string>(v.as('owner'), `SELECT app.instrument_endorse_once($1,$2,$3,$4,$5::jsonb,NULL) AS v`, [randomUUID(), paper, v.p.supplier, on, JSON.stringify(bill ? [{ document_id: bill, amount_centimes: 120000 }] : [])]);
+
+  beforeAll(async () => {
+    v = await seedInvoicing(db, 'VAT Endossement SARL');
+    await db.asAdmin((q) => q('UPDATE companies SET prices_include_vat=false WHERE id=$1', [v.co.companyId]));
+    await ledgerOn(db, v.co.companyId);
+  }, 120_000);
+
+  it('customer side, cheque: the collected VAT counts on the endorsement day, not before', async () => {
+    const inv = await postedInvoice(v, '2026-08-01');
+    const chq = await receiveOn(v, 'cheque', 120000, 'V-CHQ-1', '2026-08-05', '2026-08-05', inv);
+    await endorseV(chq, '2026-08-20', null);
+    expect((await vat('2026-08-19')).collected ?? 0).toBe(0);
+    expect((await vat('2026-08-05')).collected ?? 0).toBe(0);
+    expect((await vat('2026-08-20')).collected).toBe(20000);
+    expect((await vat('2026-08-21')).collected ?? 0).toBe(0);
+  });
+
+  it('customer side, LCN: the endorsement day, whether before or after the due date', async () => {
+    const before = await postedInvoice(v, '2026-08-01');
+    const l1 = await receiveOn(v, 'lcn', 120000, 'V-LCN-B', '2026-08-05', '2026-10-30', before);
+    await endorseV(l1, '2026-09-10', null);   // before the due date
+    expect((await vat('2026-09-10')).collected).toBe(20000);
+    expect((await vat('2026-10-30')).collected ?? 0).toBe(0);
+    const after = await postedInvoice(v, '2026-08-02');
+    const l2 = await receiveOn(v, 'lcn', 120000, 'V-LCN-A', '2026-08-05', '2026-08-10', after);
+    await endorseV(l2, '2026-09-14', null);   // after the due date
+    expect((await vat('2026-09-14')).collected).toBe(20000);
+  });
+
+  it('supplier side, cheque: the deductible VAT counts on the endorsement day', async () => {
+    const bill = await instrumentBill(db, v, 120000, 20000);
+    const chq = await receiveOn(v, 'cheque', 120000, 'V-CHQ-S', '2026-09-05', '2026-09-05', null);
+    await endorseV(chq, '2026-09-11', bill);
+    expect((await vat('2026-09-10')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-09-11')).deductible).toBe(20000);
+  });
+
+  it('supplier side, LCN before the due date: the VAT counts on the due date', async () => {
+    const bill = await instrumentBill(db, v, 120000, 20000);
+    const lcn = await receiveOn(v, 'lcn', 120000, 'V-LCN-SB', '2026-08-05', '2026-10-30', null);
+    await endorseV(lcn, '2026-09-12', bill);
+    expect((await vat('2026-09-12')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-10-29')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-10-30')).deductible).toBe(20000);
+  });
+
+  it('supplier side, LCN endorsed after the due date: the VAT counts on the endorsement day', async () => {
+    const bill = await instrumentBill(db, v, 120000, 20000);
+    const lcn = await receiveOn(v, 'lcn', 120000, 'V-LCN-SA', '2026-08-01', '2026-08-20', null);
+    await endorseV(lcn, '2026-09-16', bill);
+    expect((await vat('2026-08-20')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-09-15')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-09-16')).deductible).toBe(20000);
+  });
+
+  it('a returned endorsement ends the VAT too: the paper is bounced, nothing stays settled by it', async () => {
+    const inv = await postedInvoice(v, '2026-08-04');
+    const bill = await instrumentBill(db, v, 120000, 20000);
+    const chq = await receiveOn(v, 'cheque', 120000, 'V-CHQ-R', '2026-08-05', '2026-08-05', inv);
+    await endorseV(chq, '2026-09-17', bill);
+    expect((await vat('2026-09-17')).collected).toBe(20000);
+    await val(v.as('owner'), `SELECT app.instrument_endorsement_return_once($1,$2,$3,NULL) AS v`, [randomUUID(), chq, '2026-09-18']);
+    // released allocations: neither side keeps a live allocation from these payments
+    expect((await vat('2026-09-18')).deductible).toBe(-20000);   // given back on the return day, both sides
+    expect((await vat('2026-09-18')).collected).toBe(-20000);
+    expect((await vat('2026-09-19')).deductible ?? 0).toBe(0);
+    expect((await vat('2026-09-17')).deductible).toBe(20000);   // history keeps the day it counted
+  });
+});
+
+describe('6. Endorsement returned', () => {
+  const returnIt = (paper: string, on = later, who: UserCtx = owner(), event = randomUUID()) =>
+    val<string>(who, `SELECT app.instrument_endorsement_return_once($1,$2,$3,NULL) AS v`, [event, paper, on]);
+
+  it('reverses the entry, releases the bills, bounces the paper (invoice reopens) and never goes back to recorded', async () => {
+    const invoice = await postedInvoice(a, '2026-09-01');
+    const bill = await instrumentBill(db, a, 120000, 20000);
+    const paper = await receiveOn(a, 'cheque', 120000, 'RET-CHQ-1', day, day, invoice);
+    const sp = await endorse(paper, day, [{ document_id: bill, amount_centimes: 120000 }]);
+    expect(await openOf(bill)).toBe('0');
+    expect(await openOfDoc(a, 'in', invoice)).toBe('0');
+
+    const id = await returnIt(paper, later);
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await status(paper)).toMatchObject({ status: 'bounced', status_changed_on: later });
+    expect(await status(sp)).toMatchObject({ status: 'cancelled', status_changed_on: later });
+    expect(await openOf(bill)).toBe('120000');                       // the bill is open again
+    expect(await openOfDoc(a, 'in', invoice)).toBe('120000');        // the customer invoice is open again
+    const released = await db.asAdmin((q) => q<{ n: string; d: string }>(`SELECT count(*)::text AS n, min(released_on)::text AS d FROM payment_allocations WHERE payment_id = $1 AND released_at IS NOT NULL`, [sp]));
+    expect(released).toEqual([{ n: '1', d: later }]);
+
+    // entries: the endorsement, then its exact mirror on the return day
+    const out = await entriesOf(sp);
+    expect(out).toHaveLength(4);
+    const lines = out.map((r) => [r.account, r.debit, r.credit]);
+    expect(lines).toEqual(expect.arrayContaining([['4411', '120000', '0'], ['51111', '0', '120000'], ['51111', '120000', '0'], ['4411', '0', '120000']]));
+    expect(out.filter((r) => r.account === '4411').every((r) => r.supplier_id === a.p.supplier)).toBe(true);
+    // the paper: recorded, then the normal bounce (customer debited again, paper account credited)
+    const received = (await entriesOf(paper)).map((r) => [r.account, r.debit, r.credit]);
+    expect(received).toEqual(expect.arrayContaining([['51111', '120000', '0'], ['51111', '0', '120000']]));
+    expect((await checks()).filter((c) => c.diff_centimes !== '0')).toEqual([]);
+
+    // never back to recorded, never endorsed again, never returned twice
+    for (const s of ['recorded', 'deposited', 'cleared']) await expect(setStatus(paper, s, '2026-09-13')).rejects.toThrow('invalid_transition');
+    await expect(endorse(paper, '2026-09-13')).rejects.toThrow('invalid_transition');
+    await expect(returnIt(paper, '2026-09-13')).rejects.toThrow('invalid_transition');
+    await expect(db.asAdmin((q) => q(`UPDATE payments SET status = 'recorded', status_changed_on = $2 WHERE id = $1`, [paper, '2026-09-13']))).rejects.toThrow();
+    await expect(db.asAdmin((q) => q(`UPDATE payments SET status = 'endorsed', status_changed_on = $2 WHERE id = $1`, [sp, '2026-09-13']))).rejects.toThrow();
+    // the follow-up says it, on both sides
+    expect(((await followUp(paper)).endorsement as { returnedOn: string }).returnedOn).toBe(later);
+    expect(((await followUp(sp)).endorsedFrom as { returnedOn: string }).returnedOn).toBe(later);
+  });
+
+  it('protest and impayé soldé apply to a returned LCN', async () => {
+    const lcn = await receiveOn(a, 'lcn', 90000, 'RET-LCN-1', day, '2026-10-30', null);
+    await endorse(lcn, day);
+    await returnIt(lcn, later);
+    await protest(lcn, later, 3000);
+    const repay = await receive('cheque', 90000, 'RET-REPAY-1', later);
+    await settle(lcn, repay);
+    expect(await followUp(lcn)).toMatchObject({ protest: { costCentimes: 3000 }, settlement: { effective: true } });
+  });
+
+  it('is replay-safe', async () => {
+    const paper = await receive('cheque', 20000, 'RET-REPLAY');
+    await endorse(paper);
+    const ev = randomUUID();
+    const first = await returnIt(paper, later, owner(), ev);
+    expect(await returnIt(paper, later, owner(), ev)).toBe(first);
+    expect(await db.asAdmin((q) => q<{ n: string }>(`SELECT count(*)::text AS n FROM received_instrument_endorsement_returns WHERE payment_id = $1`, [paper]))).toEqual([{ n: '1' }]);
+  });
+
+  it('refuses: not endorsed, a day before the endorsement or after today, a supplier payment id, no right', async () => {
+    const recorded = await receive('cheque', 10000, 'RET-NOT-ENDORSED');
+    await expect(returnIt(recorded)).rejects.toThrow('invalid_transition');
+    const dep = await receive('cheque', 10000, 'RET-DEP');
+    await setStatus(dep, 'deposited', day);
+    await expect(returnIt(dep)).rejects.toThrow('invalid_transition');
+    const paper = await receive('cheque', 10000, 'RET-DATES');
+    const sp = await endorse(paper, later);
+    await expect(returnIt(paper, day)).rejects.toThrow('invalid_date');       // before the endorsement
+    await expect(returnIt(paper, '2999-01-01')).rejects.toThrow('invalid_date');
+    await expect(returnIt(sp)).rejects.toThrow('not_found');                  // the supplier-side id
+    await expect(returnIt(paper, later, a.as('office'))).rejects.toThrow('forbidden_role');
+    await expect(returnIt(randomUUID())).rejects.toThrow('not_found');
+    expect(await status(paper)).toMatchObject({ status: 'endorsed' });
+    expect(await status(sp)).toMatchObject({ status: 'endorsed' });
+    // a plain status call cannot bounce an endorsed paper: only the return can
+    await expect(setStatus(paper, 'bounced', '2026-09-13')).rejects.toThrow('invalid_transition');
+  });
+
+  it('asks the PIN above 10 000 DH like endorsing', async () => {
+    const hash = await pinSession(a);
+    const big = await receive('cheque', 2_000_000, 'RET-BIG');
+    const call = `SELECT app.instrument_endorse_once($1,$2,$3,$4,'[]'::jsonb,NULL)`;
+    expect(await asApi('owner', hash, call, [randomUUID(), big, a.p.supplier, day])).toBe('ok');
+    const ret = `SELECT app.instrument_endorsement_return_once($1,$2,$3,NULL)`;
+    expect(await asApi('owner', '', ret, [randomUUID(), big, later])).toContain('pin_required');
+    expect(await status(big)).toMatchObject({ status: 'endorsed' });
+    expect(await asApi('owner', hash, ret, [randomUUID(), big, later])).toBe('ok');
+    expect(await status(big)).toMatchObject({ status: 'bounced' });
+  });
+
+  it('refuses a return dated in a locked period, and changes nothing', async () => {
+    const paper = await receive('cheque', 30000, 'RET-LOCK', '2026-08-05');
+    const sp = await endorse(paper, '2026-08-10');
+    await lockPeriodForTest(db, a.co.companyId, 2026, 8);
+    await expect(returnIt(paper, '2026-08-12')).rejects.toThrow(/period_locked|year_closed/);
+    expect(await status(paper)).toMatchObject({ status: 'endorsed' });
+    expect(await status(sp)).toMatchObject({ status: 'endorsed' });
+    expect(await db.asAdmin((q) => q(`SELECT 1 FROM received_instrument_endorsement_returns WHERE payment_id = $1`, [paper]))).toEqual([]);
+    await returnIt(paper, later);   // September is open
+    expect(await status(paper)).toMatchObject({ status: 'bounced' });
+  });
+});
+
+describe('7. The ledger and bank hooks stay in place (a later restate cannot drop them silently)', () => {
+  const body = async (name: string) =>
+    (await db.asAdmin((q) => q<{ src: string }>(`SELECT string_agg(p.prosrc, E'\\n') AS src FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname = $1`, [name])))[0]!.src;
+
+  it('_ledger_lines_payment_status calls the endorsement builders; _ledger_from_payment_status records a skip', async () => {
+    const wrapper = await body('_ledger_lines_payment_status');
+    expect(wrapper).toContain('_ledger_lines_endorsement(');
+    expect(wrapper).toContain('_ledger_lines_endorsement_return(');
+    expect(wrapper).toContain('_ledger_lines_payment_status_base(');
+    expect(await body('_ledger_from_payment_status')).toContain("'skip'");
+  });
+
+  it('the VAT readers, the bounce path and the bank proposals know « endorsed »', async () => {
+    for (const fn of ['_ledger_vat_pay_eff', '_ledger_vat_pays', 'vat_settled_summary_range', 'vat_settled_opening_range', '_ledger_vat_historical_state']) {
+      expect(await body(fn), fn).toContain('_ledger_vat_hday(');
+    }
+    expect(await body('set_payment_status')).toContain("'endorsed'");
+    expect(await body('bank_proposals')).toContain("'endorsed'");
+    for (const fn of ['_ledger_checks_sales', '_ledger_checks_purchases', 'ledger_checks_by_partner']) expect(await body(fn), fn).toContain("'endorsed'");
   });
 });

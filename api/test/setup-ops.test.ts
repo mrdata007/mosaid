@@ -671,6 +671,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   // 1485: endorsed / protest / bounced then settled (unknown ids -> not_found past the guard).
   'payments.endorse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), supplierId: supplier, endorsedOn: '2026-01-15', allocations: [] }),
+  'payments.return_endorsement': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), returnedOn: '2026-01-15' }),
   'payments.protest': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), protestOn: '2026-01-15', costCentimes: 0 }),
   'payments.settle_bounced': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), settledByPaymentId: randomUUID() }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),

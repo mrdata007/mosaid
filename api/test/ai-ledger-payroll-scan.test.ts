@@ -19,8 +19,8 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 const REVIEWED: Record<string, [reason: string, sha256: string]> = {
   'app._ledger_vat_compute_filing': ['VAT return (finance agent letter): the vat_credit account and the VAT documents',
     '7030bcc93eaf497cb700602597a4ecce05f0c8e94b60e3ffea9d4c435b278b09'],
-  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only (re-reviewed 1050 #188 & 1182 W4-7a: ignores reverted clears in payment_status_history, no new ledger reads)',
-    'd3ba34457524875e8c1441ed31f561a02ce15a53240dc13d3bb405782bcd661d'],
+  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only (re-reviewed 1050 #188 & 1182 W4-7a: ignores reverted clears in payment_status_history, no new ledger reads; 1485: endorsed history rows date like cleared ones, via app._ledger_vat_hday, no new ledger read)',
+    'd52c3fe9a0b94abff78634a6192310c0847200c50c5ae3282c45e0a04e182fc3'],
   'app._ledger_posted_purchase_vat_assets': ['deductible VAT of bills and expenses (lines with a VAT rate and base)',
     '88336ea5a85a977c15be9b09634b973b0c519fbea8d4d6c96d0929fc14a169d3'],
   'app._ledger_zeroing_ids': ['ids of the yearly a-nouveaux zeroing entries, no amount',

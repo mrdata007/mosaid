@@ -2,7 +2,7 @@
 // Each dialog makes its clientEventId when it opens (money.tsx rules: the same id after a network failure, a new one
 // after a refusal that wrote nothing). Nothing is computed here: amounts are typed or copied from the server; the
 // database refuses every wrong move (a deposited paper cannot be endorsed), the screen only does not offer it.
-import { paymentsEndorse, paymentsList, paymentsProtest, paymentsSettleBounced, type OpOutput } from '@erp/contract';
+import { paymentsEndorse, paymentsList, paymentsProtest, paymentsReturnEndorsement, paymentsSettleBounced, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -135,6 +135,54 @@ export function EndorseDialog({ rec, onClose }: { rec: FollowUpPayment; onClose:
             {label(k(`new.invalid.${problem}`))}
           </p>
         )}
+        {w.busy && <p role="status">{label(k('working'))}</p>}
+        <RefusalLine refusal={w.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
+// ---- « Endossement retourné » -----------------------------------------------------------------------------------
+
+export function ReturnEndorsementDialog({ rec, onClose }: { rec: FollowUpPayment; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useMoneyWrite();
+  const ids = useId();
+  const [returnedOn, setReturnedOn] = useState<string | null>(todayIso());
+  const [note, setNote] = useState('');
+
+  function submit() {
+    if (!returnedOn) return;
+    void w.run(
+      (clientEventId) => client.callOp(paymentsReturnEndorsement, { clientEventId, paymentId: rec.id, returnedOn, ...(note.trim() ? { note: note.trim() } : {}) }),
+      onClose,
+      k('returnEndorsement.done'),
+    );
+  }
+
+  return (
+    <Dialog
+      title={label(k('returnEndorsement.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(w.retryable ? k('retry') : k('returnEndorsement.confirm')), primary: true, disabled: w.busy || w.blocked || !returnedOn, onClick: submit },
+        { label: label(k('cancel')), onClick: onClose },
+      ]}
+    >
+      <div className="o-money">
+        <p className="o-dialog__text">{label(k('returnEndorsement.body'))}</p>
+        <p className="o-dialog__text">
+          <strong dir="ltr">{rec.instrumentNumber}</strong>
+          {SP}
+          <Money centimes={rec.amountCentimes} />
+        </p>
+        <Row labelKey={k('returnEndorsement.date')} id={`${ids}-d`}>
+          <DateInput id={`${ids}-d`} value={returnedOn} onChange={setReturnedOn} invalid={!returnedOn} required />
+        </Row>
+        <Row labelKey={k('returnEndorsement.note')} id={`${ids}-n`}>
+          <textarea id={`${ids}-n`} className="o-field__input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Row>
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>

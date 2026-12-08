@@ -131,11 +131,11 @@ const PaymentRef = { year: z.number().int().nullable(), number: z.number().int()
 export const InstrumentFollowUp = z.strictObject({
   endorsement: z.strictObject({
     id: Id, supplierId: Id, supplierName: z.string(), endorsedOn: IsoDate, supplierPaymentId: Id,
-    supplierPaymentYear: PaymentRef.year, supplierPaymentNumber: PaymentRef.number, note: z.string().nullable(),
+    supplierPaymentYear: PaymentRef.year, supplierPaymentNumber: PaymentRef.number, note: z.string().nullable(), returnedOn: IsoDate.nullable().optional(),
   }).nullable(),
   endorsedFrom: z.strictObject({
     id: Id, paymentId: Id, paymentYear: PaymentRef.year, paymentNumber: PaymentRef.number, customerName: z.string().nullable(),
-    endorsedOn: IsoDate, note: z.string().nullable(),
+    endorsedOn: IsoDate, note: z.string().nullable(), returnedOn: IsoDate.nullable().optional(),
   }).nullable(),
   protest: z.strictObject({ id: Id, protestOn: IsoDate, costCentimes: z.number().int(), note: z.string().nullable() }).nullable(),
   settlement: z.strictObject({

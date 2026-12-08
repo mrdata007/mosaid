@@ -303,6 +303,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.release_allocation',
   'payments.protest',
   'payments.reject_proposal',
+  'payments.return_endorsement',
   'payments.set_status',
   'payments.settle_bounced',
   'payroll._transfer_batch_record',

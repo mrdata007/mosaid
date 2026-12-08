@@ -218,6 +218,7 @@ export const AUDITED_TABLES = [
   'received_instrument_endorsements',
   'received_instrument_protests',
   'bounced_settlements',
+  'received_instrument_endorsement_returns',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',

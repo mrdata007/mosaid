@@ -260,7 +260,8 @@
       "cancelled": "Annuler le paiement",
       "endorse": "Endosser",
       "protest": "Protêt",
-      "settleBounced": "Solder l'impayé"
+      "settleBounced": "Solder l'impayé",
+      "returnEndorsement": "Endossement retourné"
     },
     "smart": {
       "document": "Facture",
@@ -302,7 +303,8 @@
       "amount": "Montant"
     },
     "protestCost": "frais {{amount}}",
-    "settlementVoid": "ce paiement a été rejeté ou annulé"
+    "settlementVoid": "ce paiement a été rejeté ou annulé",
+    "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
     "draft": "Brouillon",
@@ -677,6 +679,14 @@
       "note": "Remarque (facultatif)",
       "confirm": "Marquer comme soldé",
       "done": "Impayé soldé."
+    },
+    "returnEndorsement": {
+      "title": "Endossement retourné",
+      "body": "Le fournisseur a renvoyé ce chèque ou cette LCN impayé. L'endossement est annulé (ses écritures sont contrepassées, les factures du fournisseur redeviennent dues) et le titre passe en impayé : la facture du client redevient due. Il ne retourne jamais au portefeuille.",
+      "date": "Date du retour",
+      "note": "Remarque (facultatif)",
+      "confirm": "Enregistrer le retour",
+      "done": "Endossement retourné : le titre est impayé."
     }
   },
   "attach": {
