@@ -83,6 +83,7 @@ const PAGES = [
 
 const VIEWPORTS = [
   { name: '360x640', width: 360, height: 640 },
+  { name: '360x800', width: 360, height: 800 },
   { name: '390x844', width: 390, height: 844 },
   { name: '768x1024', width: 768, height: 1024 },
   { name: '1440x900', width: 1440, height: 900 },
@@ -116,6 +117,50 @@ try {
       page.on('pageerror', onErr);
       await page.goto(`${base}${target.path}`, { waitUntil: 'load' });
       await page.evaluate(() => document.fonts.ready);
+
+      // Initial-load checks (before scrolling): cookie banner button tap heights on mobile,
+      // and hero CTA visibility without cookie banner obstruction on 360x800 / 390x844 home pages.
+      const isHome = target.path === '/index.html' || target.path === '/ar.html';
+      const topReport = await page.evaluate(({ vw, vh, checkHero }) => {
+        const issues = [];
+        const ck = document.querySelector('.ck');
+        if (ck && vw <= 760) {
+          const ckr = ck.getBoundingClientRect();
+          if (ckr.left < -0.5 || ckr.right > vw + 0.5) {
+            issues.push(`cookie banner overflow: L=${ckr.left.toFixed(1)} R=${ckr.right.toFixed(1)} vw=${vw}`);
+          }
+          for (const btn of ck.querySelectorAll('.btn')) {
+            const br = btn.getBoundingClientRect();
+            const label = btn.textContent.trim();
+            if (br.height < 44) {
+              issues.push(`cookie btn height < 44: "${label}" H=${br.height.toFixed(1)}`);
+            }
+            if (br.left < -0.5 || br.right > vw + 0.5) {
+              issues.push(`cookie btn overflow: "${label}" L=${br.left.toFixed(1)} R=${br.right.toFixed(1)} vw=${vw}`);
+            }
+          }
+          if (checkHero) {
+            const heroBtns = [...document.querySelectorAll('.hero__cta .btn')];
+            if (heroBtns.length === 0) {
+              issues.push('missing .hero__cta .btn');
+            } else {
+              const primary = heroBtns[0].getBoundingClientRect();
+              if (primary.top < 0 || primary.bottom > vh) {
+                issues.push(`hero primary CTA outside initial viewport: top=${primary.top.toFixed(1)} bottom=${primary.bottom.toFixed(1)} vh=${vh}`);
+              }
+              for (const btn of heroBtns) {
+                const br = btn.getBoundingClientRect();
+                const overlaps = br.bottom > ckr.top && br.top < ckr.bottom && br.right > ckr.left && br.left < ckr.right;
+                if (overlaps) {
+                  issues.push(`cookie banner obscures hero CTA "${btn.textContent.trim().slice(0, 30)}" (btn bottom=${br.bottom.toFixed(1)} > ck top=${ckr.top.toFixed(1)})`);
+                }
+              }
+            }
+          }
+        }
+        return { hasCk: !!ck, issues };
+      }, { vw: vp.width, vh: vp.height, checkHero: isHome && vp.height >= 800 && vp.width <= 760 });
+
       // Force layout of content-visibility:auto closing blocks by scrolling to the bottom.
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 
@@ -124,6 +169,28 @@ try {
         const dir = document.documentElement.dir || 'ltr';
         const waCount = document.querySelectorAll('.btn--wa').length;
         const issues = [];
+        // Closing CTA headings must stay strictly inside their purple card and viewport (UX-05).
+        for (const h of document.querySelectorAll('.final h2, .doc__end h2')) {
+          const r = h.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          const label = h.textContent.trim().slice(0, 40);
+          if (r.left < -0.5 || r.right > vw + 0.5) {
+            issues.push(`closing h2 viewport overflow: "${label}" L=${r.left.toFixed(1)} R=${r.right.toFixed(1)} vw=${vw}`);
+          }
+          const card = h.closest('.final, .doc__end');
+          if (card) {
+            const cr = card.getBoundingClientRect();
+            const ccs = getComputedStyle(card);
+            const cInnerL = cr.left + parseFloat(ccs.paddingLeft) + parseFloat(ccs.borderLeftWidth);
+            const cInnerR = cr.right - parseFloat(ccs.paddingRight) - parseFloat(ccs.borderRightWidth);
+            if (r.left < cInnerL - 0.5 || r.right > cInnerR + 0.5) {
+              issues.push(`closing h2 card overflow: "${label}" L=${r.left.toFixed(1)}..${r.right.toFixed(1)} card=${cInnerL.toFixed(1)}..${cInnerR.toFixed(1)}`);
+            }
+          }
+          if (h.scrollWidth > h.clientWidth + 1) {
+            issues.push(`closing h2 internal clip: "${label}" sw=${h.scrollWidth} cw=${h.clientWidth}`);
+          }
+        }
         const sel = '.btn--wa, .doc__end .btn, .doc__actions .btn, .cta-row .btn, .final .btn, .actions--wrap .btn';
         for (const el of document.querySelectorAll(sel)) {
           const r = el.getBoundingClientRect();
@@ -182,6 +249,7 @@ try {
       check(`${tag}: dir=${target.dir}`, report.dir === target.dir, report.dir);
       check(`${tag}: scrollWidth <= ${vp.width}`, report.sw <= vp.width, `scrollWidth=${report.sw}`);
       if (target.hasWa) check(`${tag}: has .btn--wa`, report.waCount > 0, `count=${report.waCount}`);
+      if (vp.width <= 760) check(`${tag}: mobile cookie banner & hero CTA fit cleanly`, topReport.issues.length === 0, topReport.issues.join(' ; '));
       check(`${tag}: CTA & WhatsApp buttons fit cleanly`, report.issues.length === 0, report.issues.join(' ; '));
       check(`${tag}: no pageerror`, errors.length === 0, errors.join(' | '));
     }

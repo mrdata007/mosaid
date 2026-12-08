@@ -389,7 +389,7 @@ body { padding-top: 0; }
 /* ---------- Closing CTA + footer ---------- */
 .end { position: sticky; top: 0; z-index: 0; background: #fff; padding-block: clamp(48px, 5.6vw, 81px); }
 .final { position: relative; background: var(--indigo); color: #fff; border-radius: var(--r-m); padding: clamp(22px, 2.1vw, 30px) clamp(16px, 1.54vw, 22px) clamp(22px, 1.54vw, 22px); min-height: clamp(300px, 25.8vw, 371px); display: flex; flex-direction: column; align-items: flex-start; }
-.final h2 { font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; text-transform: uppercase; max-width: 1300px; }
+.final h2 { font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; text-transform: uppercase; max-width: min(1300px, 100%); overflow-wrap: break-word; }
 .final p { margin: auto 0 16px; padding-top: 28px; font-size: clamp(18px, 1.53vw, 22px); line-height: 1.25; }
 .foot { position: relative; z-index: 1; background: #fff; padding-block: 0 32px; }
 .foot__cols { display: grid; grid-template-columns: repeat(6, 1fr); gap: 24px; border-top: 1px solid var(--border); padding-top: clamp(40px, 5.6vw, 81px); }
@@ -518,15 +518,16 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .announce a { font-size: 13px; min-height: 30px; }
   .hide-s { display: none; }
   .hero { padding-top: calc(var(--nav-h) + 50px); }
-  .hero__inner { padding-block: 24px 0; min-height: 515px; }
+  .hero__inner { padding-block: 14px 0; min-height: 440px; }
   .badge { font-size: 12px; }
-  .hero__h1 { margin-top: 28px; }
+  .hero__h1 { margin-top: 16px; }
   .hero__kicker { font-size: 24px; }
-  .hero__title { line-height: 1; margin-top: 10px; }
-  .hero__sub { font-size: 20px; line-height: 1.2; margin-top: 24px; }
-  .hero__lead { font-size: 20px; margin-top: 24px; }
-  .hero__lead + .hero__sub { font-size: 17px; line-height: 1.35; margin-top: 12px; }
-  .hero__cta { margin-top: 28px; }
+  .hero__title { line-height: 1; margin-top: 8px; }
+  .hero__sub { font-size: 18px; line-height: 1.25; margin-top: 16px; }
+  .hero__lead { font-size: 19px; margin-top: 14px; }
+  .hero__lead + .hero__sub { font-size: 15.5px; line-height: 1.35; margin-top: 8px; }
+  .hero__cta { margin-top: 16px; }
+  .hero__cta .btn--lg { padding: 12px 14px; font-size: 15px; }
   .hero__stage { padding: 0 var(--gutter) 14px; }
   /* the dashboard drawing keeps its desktop layout and is shown smaller, like a picture */
   .shot { width: 880px; max-width: none; zoom: .4; margin-inline: auto; }
@@ -571,15 +572,15 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .h2 br { display: none; }
   .h2.built { font-size: 30px; line-height: 1.08; hyphens: manual; -webkit-hyphens: manual; }
   .only-s { display: inline; }
-  .hero__inner { min-height: 480px; }
   .shot { width: 760px; zoom: .45; }
   .foot__base img { margin-inline-start: -15px; }
+  .final h2 { font-size: clamp(1.55rem, 6.8vw, 2.75rem); line-height: 0.98; font-stretch: 100%; }
 }
 
 @media (max-width: 760px) {
   html:lang(ar) .hero__title { font-size: clamp(40px, 12vw, 56px); }
   html:lang(ar) .story__big { font-size: 21px; }
-  html:lang(ar) .final h2 { font-size: 36px; }
+  html:lang(ar) .final h2 { font-size: clamp(1.6rem, 8.5vw, 2.25rem); line-height: 1.2; }
 }
 
 
@@ -737,11 +738,11 @@ html[dir="rtl"] .hero__vlink:hover .vlink__t, html[dir="rtl"] .hero__vlink:focus
 .btn--wa-dark:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
 .btn--wa-dark .wa-ico { color: #fff; }
 .btn--wa-dark:focus-visible { outline-color: #fff; }
-.cta-row .btn, .actions--wrap .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
+.cta-row .btn, .actions--wrap .btn, .final .btn { max-inline-size: 100%; box-sizing: border-box; white-space: normal; text-align: center; }
 @media (max-width: 760px) {
-  .cta-row { flex-direction: column; align-items: stretch; }
+  .cta-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .final .cta-row, .final .final__cta { align-self: stretch; inline-size: 100%; }
-  .cta-row .btn { inline-size: 100%; }
+  .cta-row .btn, .final .btn { inline-size: 100%; }
 }
 
 /* .mosaic i.r: the rounded tiles main.js marks (was an inline style: the site CSP has no 'unsafe-inline'). */
@@ -790,6 +791,12 @@ html:not(.js) .demo .x { display: none; }
 .ck__m { display: inline-flex; align-items: center; min-height: 32px; font: inherit; padding-block: 6px; padding-inline: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .ck__m:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 760px) {
+  .ck { inset: auto 8px 8px; padding: 8px 10px; gap: 6px 10px; flex-wrap: nowrap; align-items: center; border-radius: 12px; font-size: 12px; line-height: 1.3; }
+  .ck__t { flex: 1 1 auto; min-width: 0; }
+  .ck__t a { display: inline-flex; align-items: center; min-height: 24px; padding-block: 2px; }
+  .ck__b { flex: none; gap: 6px; margin-inline-start: 0; }
+  .ck .btn { min-height: 44px; padding: 8px 10px; font-size: 13px; }
+  .ck .btn--ghost { padding-inline: 10px; }
   .ck__m { min-height: 44px; }
 }
 @media (prefers-reduced-motion: no-preference) { .ck { animation: ck-in .25s ease-out; } }
