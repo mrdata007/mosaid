@@ -4,8 +4,9 @@
 // it moves no money and changes no payment status. The number is given at the first print; a reprint keeps it and
 // asks a reason. Figures, totals and words are the server's. No PIN. Screens in French and Arabic (RTL).
 import {
-  BankLetterRows, BookOverviews, SupplierRibBody, TransferCandidates, TransferPreview, z, type BankLetterRow,
+  BankLetterRows, BookOverviews, SupplierRibBody, TransferCandidates, TransferPreview, z, BankLetterRow,
 } from '@erp/contract';
+// (z comes from the contract package: one zod for the whole repo)
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { ApiFailure } from '../../api/errors';
@@ -24,18 +25,18 @@ import './portfolio.css';
 
 const k = (s: string) => `compta:bankLetters.${s}` as LabelKey;
 const PREFIX = '/v1/bank-letters/';
+type Letter = z.infer<typeof BankLetterRow>;
+/** Dynamic keys (a failure code picks its sentence): the typed key list cannot see them. */
+const tr = i18n.t.bind(i18n) as (key: string, options: Record<string, unknown>) => string;
 const LOW_LEAVES = 5;
 
 /** Failure -> the sentence of its code (with the detail: supplier, account or number), never a server sentence. */
 function useFailureText() {
-  const label = useLabel();
   return (e: unknown): string => {
     const code = e instanceof ApiFailure ? e.code : 'other';
     const detail = e instanceof ApiFailure ? (e.detail ?? '') : '';
-    const key = `compta:bankLetters.err.${code}`;
-    return i18n.exists(key.replace(':', ':')) || i18n.exists(`compta:bankLetters.err.${code}`)
-      ? i18n.t(`bankLetters.err.${code}`, { ns: 'compta', detail })
-      : label(k('err.other'));
+    const known = i18n.exists(`bankLetters.err.${code}`, { ns: 'compta' });
+    return tr(`bankLetters.err.${known ? code : 'other'}`, { ns: 'compta', detail });
   };
 }
 
@@ -179,7 +180,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
 
 // ---- reprint --------------------------------------------------------------------------------------------------
 
-function ReprintDialog({ letter, onClose }: { letter: BankLetterRow; onClose: () => void }) {
+function ReprintDialog({ letter, onClose }: { letter: Letter; onClose: () => void }) {
   const label = useLabel();
   const api = useLetterApi();
   const failure = useFailureText();
@@ -285,7 +286,7 @@ function BookDialog({ book, onClose }: { book: z.infer<typeof BookOverviews>[num
 
 // ---- the page -------------------------------------------------------------------------------------------------
 
-function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' | 'book_request'; canReprint: boolean; onReprint: (l: BankLetterRow) => void }) {
+function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' | 'book_request'; canReprint: boolean; onReprint: (l: Letter) => void }) {
   const label = useLabel();
   const api = useLetterApi();
   const q = useQuery({ queryKey: ['bank-letters', 'list', kind], retry: false, queryFn: () => api.call('list', { kind }, BankLetterRows) });
@@ -329,7 +330,7 @@ export function LettresBanque() {
   const books = useQuery({ queryKey: ['bank-letters', 'books'], retry: false, enabled: canBooks, queryFn: () => api.call('books', {}, BookOverviews) });
   const [selected, setSelected] = useState<string[]>([]);
   const [ordering, setOrdering] = useState(false);
-  const [reprint, setReprint] = useState<BankLetterRow | null>(null);
+  const [reprint, setReprint] = useState<Letter | null>(null);
   const [book, setBook] = useState<z.infer<typeof BookOverviews>[number] | null>(null);
 
   const chosen = useMemo(() => (candidates.data ?? []).filter((c) => selected.includes(c.paymentId)), [candidates.data, selected]);
@@ -386,7 +387,7 @@ export function LettresBanque() {
             <h2>{label(k('books.title'))}</h2>
             {suggested.length > 0 && (
               <p role="status" data-testid="book-suggestion">
-                {i18n.t('bankLetters.books.suggest', { ns: 'compta', count: LOW_LEAVES, name: suggested.map((b) => `${b.accountLabel} ${b.firstNumber}-${b.lastNumber}`).join(', ') })}
+                {i18n.t('bankLetters.books.suggest', { ns: 'compta', limit: LOW_LEAVES, name: suggested.map((b) => `${b.accountLabel} ${b.firstNumber}-${b.lastNumber}`).join(', ') })}
               </p>
             )}
             {books.isPending ? <Loading rows={2} /> : books.isError ? <p role="alert">{failure(books.error)}</p> : books.data.length === 0 ? <Empty help={label(k('books.empty'))} /> : (
