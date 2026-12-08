@@ -240,14 +240,16 @@
       "deposited": "Déposé",
       "cleared": "Comptabilisé",
       "bounced": "Rejeté",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "endorsed": "Endossé"
     },
     "filters": {
       "recorded": "Enregistré",
       "deposited": "Déposé",
       "cleared": "Comptabilisé",
       "bounced": "Rejeté",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "endorsed": "Endossé"
     },
     "actions": {
       "linkReturn": "Associer les lignes à la facture d’origine",
@@ -255,7 +257,10 @@
       "deposited": "Marquer comme déposé",
       "cleared": "Marquer comme encaissé",
       "bounced": "Marquer comme rejeté",
-      "cancelled": "Annuler le paiement"
+      "cancelled": "Annuler le paiement",
+      "endorse": "Endosser",
+      "protest": "Protêt",
+      "settleBounced": "Solder l'impayé"
     },
     "smart": {
       "document": "Facture",
@@ -263,7 +268,10 @@
       "customer": "Client",
       "supplier": "Fournisseur",
       "bill": "Facture fournisseur",
-      "bills": "Factures fournisseurs"
+      "bills": "Factures fournisseurs",
+      "supplierPayment": "Paiement fournisseur",
+      "receivedPaper": "Chèque / LCN reçu",
+      "settledBy": "Paiement qui solde"
     },
     "fields": {
       "type": "Type de paiement",
@@ -275,7 +283,12 @@
       "bank": "Banque",
       "drawer": "Tireur",
       "dueDate": "Échéance",
-      "rejectReason": "Motif de rejet"
+      "rejectReason": "Motif de rejet",
+      "endorsedTo": "Endossé à",
+      "endorsedFrom": "Chèque / LCN client endossé",
+      "protest": "Protêt",
+      "settledBy": "Impayé soldé par",
+      "settles": "Impayés soldés"
     },
     "receive": "Recevoir",
     "send": "Envoyer",
@@ -287,7 +300,9 @@
       "document": "Facture",
       "state": "État",
       "amount": "Montant"
-    }
+    },
+    "protestCost": "frais {{amount}}",
+    "settlementVoid": "ce paiement a été rejeté ou annulé"
   },
   "bills": {
     "draft": "Brouillon",
@@ -631,7 +646,37 @@
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
       "duplicate_document": "Ce numéro de facture est déjà comptabilisé pour ce fournisseur : rien n'a été enregistré. Ouvrez la facture existante, ou corrigez le numéro de ce brouillon.",
       "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques.",
-      "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques."
+      "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
+      "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré."
+    },
+    "endorse": {
+      "title": "Endosser à un fournisseur",
+      "body": "Le chèque ou la LCN est remis à ce fournisseur au lieu d'être déposé à la banque. Il quitte le portefeuille ; un paiement fournisseur est créé et peut régler ses factures.",
+      "supplier": "Fournisseur (endossataire)",
+      "date": "Date d'endossement",
+      "bills": "Factures du fournisseur réglées par cet endossement (facultatif)",
+      "note": "Remarque (facultatif)",
+      "confirm": "Endosser",
+      "done": "Endossement enregistré."
+    },
+    "protest": {
+      "title": "Protêt",
+      "body": "Enregistrer le protêt de cette LCN impayée : sa date et son coût. Aucune écriture comptable n'est passée.",
+      "date": "Date du protêt",
+      "cost": "Frais de protêt (DH)",
+      "note": "Remarque (facultatif)",
+      "invalidCost": "Saisissez les frais (0 s'il n'y en a pas).",
+      "confirm": "Enregistrer le protêt",
+      "done": "Protêt enregistré."
+    },
+    "settle": {
+      "title": "Solder l'impayé",
+      "body": "Choisissez le nouveau paiement de ce client qui règle cet impayé. L'impayé reste tel quel : il est seulement marqué comme soldé.",
+      "payment": "Nouveau paiement",
+      "none": "Aucun paiement de ce client à lier.",
+      "note": "Remarque (facultatif)",
+      "confirm": "Marquer comme soldé",
+      "done": "Impayé soldé."
     }
   },
   "attach": {
@@ -976,7 +1021,8 @@
       "deposited": "Déposé",
       "cleared": "Encaissé",
       "bounced": "Impayé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "endorsed": "Endossé"
     },
     "alerts": {
       "title": "Alertes chèques et effets",

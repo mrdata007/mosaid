@@ -34,9 +34,11 @@ export const INSTRUMENT_STATUS: Record<InstrumentStatus, { tone: BadgeTone; s: S
   cleared: { tone: 'success', s: 'ok', labelKey: k('status.cleared') },
   bounced: { tone: 'danger', s: 'danger', labelKey: k('status.bounced') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: k('status.cancelled') },
+  // 1485: handed on to a supplier (no longer in the portfolio)
+  endorsed: { tone: 'neutral', s: 'info', labelKey: k('status.endorsed') },
 };
 /** The kanban's columns, in the life of a cheque. */
-export const BOARD_STATES: readonly InstrumentStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled'];
+export const BOARD_STATES: readonly InstrumentStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'];
 
 export const PORTFOLIO_SEARCH: SearchDef = {
   filters: [
@@ -113,9 +115,9 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
     }),
 });
 
-/** The instruments of each board column, in the server's order (pure). Empty cancelled column: not drawn. */
+/** The instruments of each board column, in the server's order (pure). Empty cancelled / endorsed column: not drawn. */
 export function boardColumns(rows: readonly Instrument[]): { state: InstrumentStatus; rows: Instrument[] }[] {
-  return BOARD_STATES.map((state) => ({ state, rows: rows.filter((r) => r.status === state) })).filter((c) => c.state !== 'cancelled' || c.rows.length > 0);
+  return BOARD_STATES.map((state) => ({ state, rows: rows.filter((r) => r.status === state) })).filter((c) => (c.state !== 'cancelled' && c.state !== 'endorsed') || c.rows.length > 0);
 }
 
 function Card({ r }: { r: Instrument }) {

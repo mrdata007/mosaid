@@ -47,7 +47,7 @@ const k = (s: string) => `compta:money.${s}` as LabelKey;
 
 export type Direction = 'in' | 'out';
 export type Method = 'cash' | 'cheque' | 'transfer' | 'lcn';
-export type PaymentStatus = 'recorded' | 'deposited' | 'cleared' | 'bounced' | 'cancelled';
+export type PaymentStatus = 'recorded' | 'deposited' | 'cleared' | 'bounced' | 'cancelled' | 'endorsed';
 export type NewStatus = 'deposited' | 'cleared' | 'bounced' | 'cancelled';
 
 /** Today in Morocco (the database's day for payment and status dates), as YYYY-MM-DD. */
@@ -98,6 +98,8 @@ export const REFUSALS = [
   'issued_paper_managed',
   // 1189 (W4-7b): a category (salaries, VAT, rent...) on an LCN book; categories are for cheques only
   'category_not_on_lcn',
+  // 1485: endorsing a paper that sits on a live deposit slip
+  'instrument_unavailable',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -118,7 +120,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -210,7 +212,7 @@ export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
 }
 
 /** One labelled row of a money dialog. */
-function Row({ labelKey, children, id }: { labelKey: LabelKey; children: ReactNode; id: string }) {
+export function Row({ labelKey, children, id }: { labelKey: LabelKey; children: ReactNode; id: string }) {
   const label = useLabel();
   return (
     <div className="o-field">

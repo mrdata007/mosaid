@@ -8,6 +8,7 @@
 import { invoicesList, paymentsGet, paymentsList, supplierPaymentsGet, supplierPaymentsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
@@ -15,6 +16,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
+import { EndorseDialog, ProtestDialog, SettleBouncedDialog } from './follow-up';
 import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
@@ -22,6 +24,8 @@ const p = (s: string) => `compta:paiements.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 /** Comptabilité › Factures clients (a payment's invoices; sales.view). */
 const FACTURES_PATH = '/a/comptabilite/factures';
+const PAYMENT_PATH = '/a/comptabilite/paiements';
+const SUPPLIER_PAYMENT_PATH = '/a/comptabilite/paiements-fournisseurs';
 
 /** C-10 Statut pill: Brouillon info, Comptabilisé success, Annulé grey. */
 export const INVOICE_STATUS: Record<string, Badge> = {
@@ -149,6 +153,8 @@ export const PAYMENT_STATUS: Record<string, Badge> = {
   cleared: { tone: 'success', s: 'ok', labelKey: p('status.cleared') },
   bounced: { tone: 'danger', s: 'danger', labelKey: p('status.bounced') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: p('status.cancelled') },
+  // 1485: handed on to a supplier (a received paper) / the supplier payment made of it
+  endorsed: { tone: 'neutral', s: 'info', labelKey: p('status.endorsed') },
 };
 
 /** A payment's number as the database stores it (no printed form in payments.list: gaps C-15). */
@@ -179,6 +185,7 @@ function paymentsListDef(direction: Direction) {
         { id: 'cleared', labelKey: p('filters.cleared'), group: 1 },
         { id: 'bounced', labelKey: p('filters.bounced'), group: 1 },
         { id: 'cancelled', labelKey: p('filters.cancelled'), group: 1 },
+        { id: 'endorsed', labelKey: p('filters.endorsed'), group: 1 },
         { id: 'cash', labelKey: 'compta:money.method.cash', group: 2 },
         { id: 'cheque', labelKey: 'compta:money.method.cheque', group: 2 },
         { id: 'transfer', labelKey: 'compta:money.method.transfer', group: 2 },
@@ -238,6 +245,13 @@ export function paymentSmartButtons(direction: Direction, r: Payment): SmartButt
         ? { id: 'partner', labelKey: p('smart.customer'), count: null, icon: 'sales', fit: true, to: recordPath(CUSTOMER_PATH, r.partnerId), needs: NEEDS.customers }
         : { id: 'partner', labelKey: p('smart.supplier'), count: null, icon: 'sales', fit: true, to: recordPath(SUPPLIER_PATH, r.partnerId), needs: NEEDS.suppliers },
     );
+  // 1485: an endorsed paper opens the supplier payment made of it, and that payment opens the paper it comes from
+  const hand = r.followUp?.endorsement;
+  if (hand) out.push({ id: 'endorsement', labelKey: p('smart.supplierPayment'), count: null, icon: 'sales', fit: true, to: recordPath(SUPPLIER_PAYMENT_PATH, hand.supplierPaymentId), needs: NEEDS.supplierPayments });
+  const from = r.followUp?.endorsedFrom;
+  if (from) out.push({ id: 'endorsedFrom', labelKey: p('smart.receivedPaper'), count: null, icon: 'sales', fit: true, to: recordPath(PAYMENT_PATH, from.paymentId), needs: NEEDS.payments });
+  const settledBy = r.followUp?.settlement;
+  if (settledBy?.effective) out.push({ id: 'settledBy', labelKey: p('smart.settledBy'), count: null, icon: 'sales', fit: true, to: recordPath(PAYMENT_PATH, settledBy.settledByPaymentId), needs: NEEDS.payments });
   const docs = [...new Set(r.allocations.filter((a) => !a.released).map((a) => a.documentId))];
   if (docs.length > 0) {
     const base = inbound ? FACTURES_PATH : BILL_PATH;
@@ -246,6 +260,47 @@ export function paymentSmartButtons(direction: Direction, r: Payment): SmartButt
     out.push({ id: 'documents', labelKey: p(inbound ? (one ? 'smart.document' : 'smart.documents') : one ? 'smart.bill' : 'smart.bills'), count: docs.length, icon: 'invoice', to, needs: inbound ? NEEDS.sales : NEEDS.purchases });
   }
   return out;
+}
+
+/**
+ * 1485: the follow-up buttons of a RECEIVED cheque / LCN, where « Marquer comme rejeté » is (money out has none):
+ *   Endosser         a 'recorded' cheque / LCN (a deposited, cleared, bounced or cancelled one is never offered);
+ *   Protêt           a bounced LCN with no protest yet and not paid since;
+ *   Solder l'impayé  a bounced cheque / LCN not paid since.
+ * Shown from the record in hand; the database refuses the same moves again (409) if it changed meanwhile.
+ */
+export function followUpActions(direction: Direction, r: Payment): FormAction<Payment>[] {
+  if (direction !== 'in' || (r.method !== 'cheque' && r.method !== 'lcn')) return [];
+  const paid = r.followUp?.settlement?.effective === true;
+  const out: FormAction<Payment>[] = [];
+  if (r.status === 'recorded') out.push({ id: 'endorse', labelKey: p('actions.endorse'), needs: ['payments.record', 'supplier_payments.record'], dialog: EndorseDialog });
+  if (r.status === 'bounced' && r.method === 'lcn' && !r.followUp?.protest && !paid) out.push({ id: 'protest', labelKey: p('actions.protest'), needs: ['payments.record'], dialog: ProtestDialog });
+  if (r.status === 'bounced' && !paid) out.push({ id: 'settle', labelKey: p('actions.settleBounced'), needs: ['payments.record'], dialog: SettleBouncedDialog });
+  return out;
+}
+
+/** 1485: what followed this payment, in one plain line each (read-only fields of the form). */
+export function followUpText(kind: 'endorsement' | 'endorsedFrom' | 'protest' | 'settlement' | 'settles', r: Payment | null | undefined): string | null {
+  const u = r?.followUp;
+  if (!u) return null;
+  const d = (iso: string) => formatDateValue(iso);
+  if (kind === 'endorsement' && u.endorsement) {
+    return `${u.endorsement.supplierName} · ${d(u.endorsement.endorsedOn)} · ${paymentNumber({ number: u.endorsement.supplierPaymentNumber, year: u.endorsement.supplierPaymentYear })}`;
+  }
+  if (kind === 'endorsedFrom' && u.endorsedFrom) {
+    return `${u.endorsedFrom.customerName ?? ''} · ${d(u.endorsedFrom.endorsedOn)} · ${paymentNumber({ number: u.endorsedFrom.paymentNumber, year: u.endorsedFrom.paymentYear })}`;
+  }
+  if (kind === 'protest' && u.protest) {
+    return `${d(u.protest.protestOn)} · ${i18n.t('paiements.protestCost', { ns: 'compta', amount: formatMoney(u.protest.costCentimes) })}`;
+  }
+  if (kind === 'settlement' && u.settlement) {
+    const n = paymentNumber({ number: u.settlement.settledByNumber, year: u.settlement.settledByYear });
+    return `${n} · ${d(u.settlement.settledOn)}${u.settlement.effective ? '' : ` · ${i18n.t('paiements.settlementVoid', { ns: 'compta' })}`}`;
+  }
+  if (kind === 'settles' && u.settles.length > 0) {
+    return u.settles.map((s) => paymentNumber({ number: s.bouncedNumber, year: s.bouncedYear })).join(', ');
+  }
+  return null;
 }
 
 function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, AllocationLine> {
@@ -280,6 +335,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     extraSteps: [
       { id: 'bounced', labelKey: p('status.bounced') },
       { id: 'cancelled', labelKey: p('status.cancelled') },
+      { id: 'endorsed', labelKey: p('status.endorsed') },
     ],
     actions(r) {
       if (!r) return [];
@@ -287,7 +343,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       // the free part of a payment still in force may pay an open invoice / bill
       const free = r.amountCentimes > r.allocatedCentimes && r.status !== 'bounced' && r.status !== 'cancelled';
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];
-      return [...allocate, ...moves];
+      return [...allocate, ...moves, ...followUpActions(direction, r)];
     },
     smartButtons: (r) => paymentSmartButtons(direction, r),
     left: [
@@ -306,6 +362,11 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       { id: 'drawer', labelKey: p('fields.drawer'), widget: 'char', get: (_d, r) => r?.drawerName ?? null, readOnly: () => true, hidden: (r) => !r?.drawerName },
       { id: 'dueDate', labelKey: p('fields.dueDate'), widget: 'date', get: (_d, r) => r?.dueDate ?? null, readOnly: () => true, hidden: (r) => !r?.dueDate },
       { id: 'rejectReason', labelKey: p('fields.rejectReason'), widget: 'char', get: (_d, r) => r?.rejectReason ?? null, readOnly: () => true, hidden: (r) => !r?.rejectReason },
+      { id: 'endorsedTo', labelKey: p('fields.endorsedTo'), widget: 'char', get: (_d, r) => followUpText('endorsement', r), readOnly: () => true, hidden: (r) => !r?.followUp?.endorsement },
+      { id: 'endorsedFrom', labelKey: p('fields.endorsedFrom'), widget: 'char', get: (_d, r) => followUpText('endorsedFrom', r), readOnly: () => true, hidden: (r) => !r?.followUp?.endorsedFrom },
+      { id: 'protest', labelKey: p('fields.protest'), widget: 'char', get: (_d, r) => followUpText('protest', r), readOnly: () => true, hidden: (r) => !r?.followUp?.protest },
+      { id: 'settledBy', labelKey: p('fields.settledBy'), widget: 'char', get: (_d, r) => followUpText('settlement', r), readOnly: () => true, hidden: (r) => !r?.followUp?.settlement },
+      { id: 'settles', labelKey: p('fields.settles'), widget: 'char', get: (_d, r) => followUpText('settles', r), readOnly: () => true, hidden: (r) => !(r?.followUp?.settles.length) },
     ],
     // Mosaid: the allocations as lines (Odoo shows them only behind the "1 Facture" smart button)
     tabs: [{ id: 'allocations', labelKey: p('tabAllocations') }],
