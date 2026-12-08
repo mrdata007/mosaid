@@ -15,6 +15,7 @@ const CLUSTER = {
   erp: ['logiciel-erp-maroc.html', 'ERP pour PME : la vue d’ensemble'],
   stock: ['logiciel-gestion-stock-achats.html', 'Stock et achats : dépôts, lots, inventaires, commandes'],
   btp: ['logiciel-btp-suivi-chantier.html', 'BTP : chantiers, pointage, matériaux et situations'],
+  atelier: ['logiciel-gestion-production-atelier.html', 'Atelier et fabrication : ordres, poste d’atelier et coût de revient'],
   commercial: ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale et négoce : tarifs, crédit client, chèques et LCN'],
 };
 const cluster = (self) => ({
@@ -212,6 +213,18 @@ const EXTRA = {
       ['Quelle formule pour un grossiste ?', 'La formule Pro, à 499 DH HT par mois pour 12 comptes, contient les listes de prix, les plafonds de crédit, les chèques et LCN, les commerciaux, les retours et le CRM. La formule Atelier suffit pour vendre, acheter et suivre le stock sans ces fonctions.'],
     ],
   },
+  'logiciel-gestion-production-atelier.html': {
+    title: 'Logiciel GPAO Maroc : gestion de production atelier',
+    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 499 DH HT par mois.',
+    h1: 'Logiciel de gestion de production pour ateliers et petites usines au Maroc',
+    lead: 'Lancez un ordre de fabrication, laissez l’atelier pointer ses étapes et ses matières sur un téléphone, puis lisez ce que la commande a vraiment coûté, en dirhams.',
+    append: [
+      PRICE('La fabrication et l’écran d’atelier sont dans la formule Pro et dans la formule Marchés. Ils ne sont pas dans la formule Atelier, qui contient la facturation, les achats et le stock.', 'Un atelier qui veut les ordres de fabrication prend au moins la formule Pro, à 499 DH HT par mois.'),
+      cluster('atelier'),
+    ],
+    faq: [],
+  },
+
 };
 
 const insertAfter = (sections, id, extra) => {
