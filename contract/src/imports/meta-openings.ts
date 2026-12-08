@@ -18,7 +18,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'reference',
       labelFr: 'N° de facture',
       labelAr: 'رقم الفاتورة',
-      aliases: ['Numéro', 'N° facture', 'No facture', 'Numéro de facture', 'Numéro facture', 'Facture', 'Référence', 'Reference', 'Réf', 'Invoice', 'Invoice number', 'Number', 'الفاتورة'],
+      aliases: ['Numéro', 'N° facture', 'No facture', 'Numéro de facture', 'Numéro facture', 'Facture', 'Référence', 'Reference', 'Réf', 'Invoice', 'Invoice number', 'Number', 'name', 'الفاتورة'],
       required: true,
       kind: 'code',
       example: customer ? 'FA-2025-0142' : 'FF-2025-0077',
@@ -31,8 +31,8 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       labelFr: customer ? 'Client' : 'Fournisseur',
       labelAr: customer ? 'الزبون' : 'المورد',
       aliases: customer
-        ? ['Nom du client', 'Nom client', 'Customer', 'Partenaire', 'Partner', 'Raison sociale', 'العميل']
-        : ['Nom du fournisseur', 'Nom fournisseur', 'Supplier', 'Vendor', 'Partenaire', 'Partner', 'Raison sociale'],
+        ? ['Nom du client', 'Nom client', 'Customer', 'Partenaire', 'Partner', 'partner_id', 'Raison sociale', 'العميل']
+        : ['Nom du fournisseur', 'Nom fournisseur', 'Supplier', 'Vendor', 'Partenaire', 'Partner', 'partner_id', 'Raison sociale'],
       required: true,
       kind: 'text',
       example: customer ? 'Atlas Négoce' : 'Sud Matériaux',
@@ -61,7 +61,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'dueDate',
       labelFr: 'Échéance',
       labelAr: 'تاريخ الاستحقاق',
-      aliases: ['Date échéance', "Date d'échéance", 'Date limite', 'Due date', 'استحقاق'],
+      aliases: ['Date échéance', "Date d'échéance", 'Date limite', 'Due date', 'invoice_date_due', 'استحقاق'],
       kind: 'date',
       example: '2025-12-30',
       help: 'Pas avant la date de la facture.',
@@ -72,11 +72,58 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       labelAr: 'المبلغ المتبقي',
       // S2-2: never "Montant TTC" / "Total TTC" / "Net à payer" (OPEN_AMOUNT_TTC_HEADERS): the full
       // invoice, not what is still owed. Still choosable by hand in the column list.
-      aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'الباقي'],
+      aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'amount_residual', 'الباقي'],
       required: true,
       kind: 'money',
       example: '12 500,00',
       help: "Montant TTC encore dû (ce qui reste à payer), en dirhams, plus grand que 0. Une colonne « Montant TTC » / « Total TTC » / « Net à payer » ne convient que si rien n'a été réglé sur ces factures.",
+    },
+    // Odoo 18 account.move columns. Each one is optional; when mapped, a row that is not a posted, open,
+    // MAD invoice of the right side is refused (api/src/imports/targets/open-items.ts), never imported.
+    {
+      key: 'amountSigned',
+      labelFr: 'Reste dû signé',
+      labelAr: 'المتبقي بإشارته',
+      aliases: ['amount_residual_signed', 'Montant dû signé', 'Montant résiduel signé', 'Solde signé', 'Amount Due Signed', 'Residual signed'],
+      kind: 'money',
+      example: customer ? '12 500,00' : '-12 500,00',
+      help: 'Colonne signée d’Odoo : positive pour une facture client, négative pour une facture fournisseur. Le signe écarte les avoirs.',
+    },
+    {
+      key: 'docType',
+      labelFr: 'Type de pièce',
+      labelAr: 'نوع المستند',
+      aliases: ['move_type', 'Type', 'Type de facture', 'Type de document', 'Type de mouvement', 'Invoice type'],
+      kind: 'text',
+      example: customer ? 'Facture client' : 'Facture fournisseur',
+      help: customer ? 'Odoo : Facture client. Un avoir (out_refund) est refusé.' : 'Odoo : Facture fournisseur. Un avoir (in_refund) est refusé.',
+    },
+    {
+      key: 'state',
+      labelFr: 'Statut',
+      labelAr: 'الحالة',
+      aliases: ['state', 'État', 'Etat', 'Status', 'status_in_payment'],
+      kind: 'text',
+      example: 'Comptabilisé',
+      help: 'Odoo : seules les factures comptabilisées (posted) sont reprises, pas les brouillons ni les annulées.',
+    },
+    {
+      key: 'paymentState',
+      labelFr: 'Statut de paiement',
+      labelAr: 'حالة الأداء',
+      aliases: ['payment_state', 'État de paiement', 'Etat de paiement', 'Payment Status', 'Payment State'],
+      kind: 'text',
+      example: 'Non payé',
+      help: 'Odoo : non payé, en cours de paiement et partiellement payé restent à payer ; payé et inversé sont refusés.',
+    },
+    {
+      key: 'currency',
+      labelFr: 'Devise',
+      labelAr: 'العملة',
+      aliases: ['currency_id', 'Currency'],
+      kind: 'text',
+      example: 'MAD',
+      help: 'Seulement MAD : une autre devise est refusée.',
     },
   ];
   if (!customer) {

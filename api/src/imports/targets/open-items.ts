@@ -18,6 +18,20 @@
 // which refuses it (duplicate_document) and blocks the file. The op's clientEventId is derived from the
 // company and the same content.
 // existing(): none (no read exposes opening references; one typed by hand -> duplicate_document).
+//
+// Odoo 18 account.move rows (optional columns; when one is mapped it is enforced, never ignored):
+//   Devise (currency_id)      anything but MAD -> currency_not_mad (a EUR bill must not be booked as MAD)
+//   Statut (state)            only posted (« Comptabilisé »); draft / cancelled -> open_item_not_posted
+//   Statut de paiement        not_paid, partial, blocked and IN_PAYMENT (payment recorded, bank not yet
+//                             reconciled) are still open; paid / reversed -> open_item_not_open. Odoo shows 0
+//                             residual for an in_payment invoice: that row is refused with open_item_in_payment
+//                             (the amount owed is unknown), never read as paid.
+//   Type de pièce (move_type) a credit note (out_refund / in_refund, « Avoir ») -> credit_note_refused; a bill of
+//                             the other side -> open_item_wrong_type
+//   Reste dû signé            amount_residual_signed: + for customer invoices and supplier credit notes, - for
+//                             supplier bills and customer credit notes. The sign alone tells a credit note
+//                             apart, so a negative customer / positive supplier value is refused as a credit note.
+//   A negative « Reste à payer » is a credit note too: refused, never imported as a positive invoice.
 import { createHash } from 'node:crypto';
 import {
   cellText,
@@ -118,6 +132,40 @@ function openingAmount(cell: ImportCell) {
 
 const text = (v: ImportCell | undefined): string | null => cellText(v ?? null);
 
+/** A status word as compared: accents off, lower case, "_" and runs of spaces as one space. */
+const word = (s: string): string => fold(s).replace(/[_\s]+/g, ' ');
+
+const POSTED = new Set(['posted', 'comptabilise', 'comptabilisee', 'publie', 'publiee', 'مرحل']);
+const NOT_POSTED = new Set(['draft', 'brouillon', 'cancel', 'cancelled', 'canceled', 'annule', 'annulee', 'ملغى', 'مسودة']);
+// payment_state (and status_in_payment, which prints it once posted). in_payment is OPEN.
+const PAY_OPEN = new Set(['not paid', 'non paye', 'non payee', 'impaye', 'impayee', 'partial', 'partially paid', 'partiellement paye', 'partiellement payee', 'blocked', 'bloque', 'bloquee']);
+const PAY_IN_PAYMENT = new Set(['in payment', 'en cours de paiement', 'en paiement']);
+const PAY_CLOSED = new Set(['paid', 'paye', 'payee', 'reversed', 'inverse', 'inversee', 'extourne', 'extournee']);
+
+/** What a Statut / Statut de paiement cell says: posted?, and the payment state when it names one. */
+function readStatus(cell: ImportCell | undefined): { posted: boolean | null; pay: 'open' | 'in_payment' | 'closed' | null; known: boolean } | null {
+  const t = text(cell);
+  if (t === null) return null;
+  const w = word(t);
+  if (POSTED.has(w)) return { posted: true, pay: null, known: true };
+  if (NOT_POSTED.has(w)) return { posted: false, pay: null, known: true };
+  if (PAY_OPEN.has(w)) return { posted: null, pay: 'open', known: true };
+  if (PAY_IN_PAYMENT.has(w)) return { posted: null, pay: 'in_payment', known: true };
+  if (PAY_CLOSED.has(w)) return { posted: null, pay: 'closed', known: true };
+  return { posted: null, pay: null, known: false };
+}
+
+const MAD_WORDS = new Set(['mad', 'dh', 'dhs', 'dirham', 'dirhams', 'dirham marocain', 'dirhams marocains', 'moroccan dirham', 'درهم', 'درهم مغربي']);
+
+/** A Type de pièce cell: the kind of document, from Odoo's move_type or its French / English labels. */
+function readDocType(t: string): 'customer_invoice' | 'supplier_bill' | 'credit_note' | 'other' {
+  const w = word(t);
+  if (/\b(avoir|refund|credit note|note de credit)\b/.test(w) || w.includes('refund')) return 'credit_note';
+  if (['out invoice', 'facture client', 'customer invoice', 'facture de vente'].includes(w)) return 'customer_invoice';
+  if (['in invoice', 'facture fournisseur', 'vendor bill', 'supplier invoice', 'facture d achat', 'facture achat'].includes(w)) return 'supplier_bill';
+  return 'other';
+}
+
 /**
  * What each line's second step read back (stored amount), by record object, for verification in the same
  * transaction. A WeakMap: nothing outlives the request's records.
@@ -184,6 +232,25 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
       const partner = partnerOf(cells, l);
       if ('ok' in partner) return partner;
 
+      // Odoo account.move columns (optional): refuse what is not a posted, open, MAD invoice of this side
+      const currency = text(cells.currency);
+      if (currency !== null && !MAD_WORDS.has(word(currency))) return refused('currency_not_mad', { field: label('currency'), value: currency });
+      const state = readStatus(cells.state);
+      const paymentCell = readStatus(cells.paymentState);
+      const paymentText = text(cells.paymentState);
+      if (state && (!state.known || state.posted === false)) return refused('open_item_not_posted', { field: label('state'), value: text(cells.state) });
+      if (paymentCell && (!paymentCell.known || paymentCell.pay === null)) return refused('open_item_not_open', { field: label('paymentState'), value: paymentText });
+      // status_in_payment (« Statut ») can carry the payment state itself
+      const pay = paymentCell?.pay ?? state?.pay ?? null;
+      if (pay === 'closed') return refused('open_item_not_open', { field: label('paymentState'), value: paymentText ?? text(cells.state) });
+      const docTypeText = text(cells.docType);
+      if (docTypeText !== null) {
+        const kind = readDocType(docTypeText);
+        if (kind === 'credit_note') return refused('credit_note_refused', { field: label('docType'), value: docTypeText });
+        const expected = side === 'customer' ? 'customer_invoice' : 'supplier_bill';
+        if (kind !== expected) return refused('open_item_wrong_type', { field: label('docType'), value: docTypeText, expected: side === 'customer' ? 'factures clients' : 'factures fournisseurs' });
+      }
+
       const dateCell = cells.date ?? null;
       if (text(dateCell) === null) return refused('required_missing', { field: label('date') });
       const date = parseDate(dateCell);
@@ -200,10 +267,28 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
       }
 
       const amountCell = cells.amount ?? null;
-      if (text(amountCell) === null) return refused('required_missing', { field: label('amount') });
-      const amount = openingAmount(amountCell);
-      if (!amount.ok) return refused('invalid_value', { field: label('amount'), value: text(amountCell), reason: amount.reason });
-      if (amount.centimes <= 0) return refused('invalid_amount');
+      const signedCell = cells.amountSigned ?? null;
+      const hasAmount = text(amountCell) !== null;
+      const hasSigned = text(signedCell) !== null;
+      if (!hasAmount && !hasSigned) return refused('required_missing', { field: label('amount') });
+      // the signed column tells a credit note by its sign (customer: + invoice, - credit note; supplier: the reverse)
+      let signed: number | null = null;
+      if (hasSigned) {
+        const sg = openingAmount(signedCell);
+        if (!sg.ok) return refused('invalid_value', { field: label('amountSigned'), value: text(signedCell), reason: sg.reason });
+        signed = sg.centimes;
+        if (side === 'customer' ? signed < 0 : signed > 0) return refused('credit_note_refused', { field: label('amountSigned'), value: text(signedCell) });
+      }
+      let centimes: number;
+      if (hasAmount) {
+        const amount = openingAmount(amountCell);
+        if (!amount.ok) return refused('invalid_value', { field: label('amount'), value: text(amountCell), reason: amount.reason });
+        // a negative residual is a credit note: refused, never booked as a positive invoice
+        if (amount.centimes < 0) return refused('credit_note_refused', { field: label('amount'), value: text(amountCell) });
+        centimes = amount.centimes;
+      } else centimes = Math.abs(signed!);
+      if (centimes <= 0) return pay === 'in_payment' ? refused('open_item_in_payment') : refused('invalid_amount');
+      const amount = { centimes };
 
       const record: OpenItemRecord = {
         partnerId: partner.id,

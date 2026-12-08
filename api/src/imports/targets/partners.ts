@@ -23,6 +23,7 @@
 // ambiguous_match ("plusieurs fiches portent ce nom").
 import {
   cellText,
+  stripMaPrefix,
   normalizeNumberText,
   fold,
   ICE_DIGITS,
@@ -107,6 +108,59 @@ function parseInteger(v: ImportCell | undefined): number | null | 'bad' {
   return /^\d{1,9}$/.test(d) ? Number(d) : 'bad';
 }
 
+/** A value of only digits that fits neither the id of its column nor an ICE (11 to 14 digits, or 16+): say so. */
+function neitherReason(kind: Exclude<LegalIdKind, 'ice'>, raw: string): string | null {
+  if (kind !== 'tradeRegister' && kind !== 'taxId') return null;
+  const d = normalizeLegalId(raw);
+  if (!/^\d+$/.test(d) || d.length <= LEGAL_ID_RULES[kind].max || d.length === ICE_DIGITS) return null;
+  const r = LEGAL_ID_RULES[kind];
+  return `${d.length} chiffres : ni un ${r.label} (${r.min} à ${r.max} chiffres) ni un ICE (${ICE_DIGITS} chiffres), à corriger dans le fichier`;
+}
+
+/**
+ * Odoo 18 puts the ICE in company_registry / vat. Reads the ICE, RC and IF cells: strips an "MA" prefix, and moves a
+ * 15-digit value found in the RC or IF column to the ICE (warning ice_from_other_column). Two different 15-digit
+ * values (or one that differs from the ICE column) are refused, never guessed. The cells the caller must read
+ * for the IF and RC are returned (a moved one is emptied).
+ */
+function routeIceFromOtherColumns(
+  cells: FieldCells,
+  L: (key: string) => string,
+):
+  | { iceCell: ImportCell | undefined; cells: Record<'taxId' | 'tradeRegister', ImportCell | undefined>; warnings: ImportIssue[] }
+  | { refused: ImportIssue } {
+  const warnings: ImportIssue[] = [];
+  let iceCell: ImportCell | undefined = typeof cells.ice === 'string' ? stripMaPrefix(cells.ice) : cells.ice;
+  const out: Record<'taxId' | 'tradeRegister', ImportCell | undefined> = { taxId: cells.taxId, tradeRegister: cells.tradeRegister };
+  const fromIce = iceCell !== undefined && text(iceCell) !== null ? normalizeLegalId(String(iceCell)) : null;
+  let found: { kind: 'taxId' | 'tradeRegister'; ice: string; cell: string } | null = null;
+  for (const kind of ['tradeRegister', 'taxId'] as const) {
+    const raw = legalRaw(cells[kind]);
+    if (raw === null) continue;
+    const stripped = stripMaPrefix(raw);
+    const digits = normalizeLegalId(stripped);
+    if (/^\d{15}$/.test(digits)) {
+      if (found !== null && found.ice !== digits) {
+        return { refused: { code: 'invalid_value', params: { field: L(kind), value: raw, reason: `deux ICE différents (colonnes « ${L(found.kind)} » et « ${L(kind)} ») : gardez le bon` } } };
+      }
+      found ??= { kind, ice: digits, cell: raw };
+      out[kind] = null;
+    } else if (kind === 'taxId' && stripped !== raw) {
+      out[kind] = stripped; // "MA12345678" -> the IF
+    }
+  }
+  if (found !== null) {
+    if (fromIce !== null && fromIce !== found.ice) {
+      return { refused: { code: 'invalid_value', params: { field: L(found.kind), value: found.cell, reason: `un ICE de 15 chiffres différent de la colonne « ${L('ice')} » : gardez le bon` } } };
+    }
+    if (fromIce === null) {
+      iceCell = found.ice;
+      warnings.push({ code: 'ice_from_other_column', params: { field: L(found.kind), value: found.ice } });
+    }
+  }
+  return { iceCell, cells: out, warnings };
+}
+
 /** The partner rules for one table (customers.create or suppliers.create). */
 export function partnerTarget(cfg: {
   meta: ImportTargetMeta;
@@ -131,9 +185,16 @@ export function partnerTarget(cfg: {
     if (isCompany === 'bad') return refuse({ code: 'invalid_value', params: { field: L('isCompany'), value: text(cells.isCompany), reason: 'Société ou Particulier' } });
     const company = isCompany ?? true;
 
+    // Odoo 18 (l10n_ma): the ICE sits in company_registry (mapped to the RC column) or vat (mapped to the IF
+    // column), often as "MA001234567000089". A 15-digit value in the RC / IF column is the ICE (an RC has at most
+    // 10 digits, an IF 10): moved to the ICE, with a warning. Two different 15-digit values -> refused.
+    const rerouted = routeIceFromOtherColumns(cells, L);
+    if ('refused' in rerouted) return refuse(rerouted.refused);
+    warnings.push(...rerouted.warnings);
+
     // ICE: 15 digits; a number cell padded back with a warning
     let ice: string | null = null;
-    const iceCell = cells.ice;
+    const iceCell = rerouted.iceCell;
     if (iceCell !== undefined && iceCell !== null && text(iceCell) !== null) {
       const r = typeof iceCell === 'number' ? normalizeIce(iceCell) : { ice: /^\d{15}$/.test(normalizeLegalId(String(iceCell))) ? normalizeLegalId(String(iceCell)) : null };
       if (r.ice === null) {
@@ -149,7 +210,7 @@ export function partnerTarget(cfg: {
     const legal: Partial<Record<Exclude<LegalIdKind, 'ice'>, string | null>> = {};
     let splitCity: string | null = null;
     for (const kind of ['taxId', 'tradeRegister', 'professionalTax'] as const) {
-      const cell = cells[kind];
+      const cell = kind === 'professionalTax' ? cells[kind] : rerouted.cells[kind];
       let raw = legalRaw(cell);
       if (kind === 'tradeRegister' && raw !== null && legalIdProblem(kind, raw) !== null) {
         // "1001 Rabat", "RC 4567/Rabat": the number, and its court city
@@ -166,7 +227,7 @@ export function partnerTarget(cfg: {
         continue;
       }
       if (legalIdProblem(kind, raw) !== null) {
-        return refuse({ code: 'invalid_value', params: { field: L(kind), value: raw, reason: legalIdError(kind, raw) } });
+        return refuse({ code: 'invalid_value', params: { field: L(kind), value: raw, reason: neitherReason(kind, raw) ?? legalIdError(kind, raw) } });
       }
       const w = legalIdWarning(kind, raw);
       if (w) warnings.push({ code: 'legal_id_unusual', params: { field: L(kind), reason: w } });

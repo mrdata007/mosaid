@@ -771,6 +771,17 @@ function OptionInput({ target, field, value, options, activeRates, onChange }: {
       {activeRates.map((bp) => <option key={bp} value={bp}>{tk('options.ratePercent', { rate: bp / 100 })}</option>)}
     </select>
   );
+  else if (field.kind === 'goodsType')
+    input = (
+      <select id={id} className="o-import__select" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">{tk('options.none')}</option>
+        {(['stockable', 'consumable'] as const).map((k) => (
+          <option key={k} value={k}>
+            {tk(`options.goodsTypes.${k}`)}
+          </option>
+        ))}
+      </select>
+    );
   else if (field.kind === 'workerKind')
     input = (
       <select id={id} className="o-import__select" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>

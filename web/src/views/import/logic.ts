@@ -140,7 +140,7 @@ export function unimportedReason(meta: TargetMeta, header: string, choice: strin
  * describe them yet, so the screen knows them by target key; a target with none shows no option block.
  * 'record': filled from the page the import was opened on (the price list, the tender), never typed.
  */
-export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot' | 'vatRate' | 'text' | 'fileName';
+export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot' | 'vatRate' | 'goodsType' | 'text' | 'fileName';
 export interface OptionField {
   key: string;
   kind: OptionKind;
@@ -150,7 +150,7 @@ export interface OptionField {
 }
 
 export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = {
-  items: [{ key: 'createMissingUnits', kind: 'boolean' }, { key: 'defaultVatRateBp', kind: 'vatRate' }],
+  items: [{ key: 'createMissingUnits', kind: 'boolean' }, { key: 'defaultVatRateBp', kind: 'vatRate' }, { key: 'goodsType', kind: 'goodsType' }],
   stock_opening: [{ key: 'defaultLocationId', kind: 'location' }],
   customer_open_items: [
     { key: 'cutoverDate', kind: 'date', required: true },

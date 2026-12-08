@@ -41,6 +41,19 @@ export const IMPORT_ENGINE_CODES = [
   // S2-2 (whole file, opening invoices): "Reste à payer" read from a TTC column while a paid column is
   // left out ({column}, {paid})
   'open_amount_is_ttc',
+  // Odoo 18 export rules (items): a « Biens » row with no stockable flag ({value}, {field}); a serial-number
+  // article kept as lot tracking ({field}, {value})
+  'goods_type_unknown',
+  'serial_tracking_as_lot',
+  // partners: a 15-digit number found in the RC / IF column was taken as the ICE ({field}, {value})
+  'ice_from_other_column',
+  // opening invoices (Odoo account.move rows): why a row is not an open MAD invoice ({value}?, {field}?)
+  'currency_not_mad',
+  'open_item_not_posted',
+  'open_item_not_open',
+  'open_item_in_payment',
+  'open_item_wrong_type',
+  'credit_note_refused',
 ] as const;
 export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
 
@@ -102,6 +115,19 @@ const SENTENCES = {
   not_found_ref: (p) => `${label(p.field)} introuvable${p.value !== undefined && p.value !== null && p.value !== '' ? ` : « ${p.value} »` : ''}${p.hint ? ` — ${p.hint}` : ''}`,
   due_before_invoice: () => 'L’échéance est antérieure à la date de facturation.',
   unknown_product_type: (p) => `Type « ${p.value ?? ''} » inconnu. Choisissez stockable, service ou consommable.`,
+  goods_type_unknown: (p) =>
+    `Type « ${p.value ?? 'Biens'} » : Odoo 18 ne dit pas s'il est stockable ou consommable sans la colonne « ${p.field ?? "Suivi de l'inventaire"} ». Ajoutez cette colonne, ou choisissez le type des biens à l'étape Colonnes.`,
+  serial_tracking_as_lot: (p) =>
+    `${label(p.field)}${val(p)} : Mosaid suit les lots, pas chaque numéro de série. L'article est suivi par lot (un numéro de série = un lot), vérifiez.`,
+  ice_from_other_column: (p) => `${label(p.field)} : numéro de 15 chiffres repris comme ICE${p.value ? ` (${p.value})` : ''}, vérifiez`,
+  currency_not_mad: (p) => `Devise${val(p)} : Mosaid reprend seulement des montants en MAD. Convertissez la facture en dirhams avant l'import.`,
+  open_item_not_posted: (p) => `Statut${val(p)} : seules les factures comptabilisées sont reprises (pas les brouillons ni les annulées).`,
+  open_item_not_open: (p) => `Statut de paiement${val(p)} : cette facture n'est plus à payer, elle n'est pas reprise.`,
+  open_item_in_payment: () =>
+    "Facture « en cours de paiement » (paiement enregistré, pas encore rapproché en banque) : Odoo indique 0 restant dû, donc le montant à reprendre est inconnu. Mettez dans la colonne le montant TTC encore dû, ou retirez la ligne si le paiement est encaissé.",
+  open_item_wrong_type: (p) => `Type de pièce${val(p)} : ce fichier ne reprend que des ${p.expected ?? 'factures'}.`,
+  credit_note_refused: (p) =>
+    `Avoir${val(p)} : non repris. Mosaid ne reprend que des factures impayées, jamais un avoir en positif. Saisissez cet avoir dans Mosaid, ou déduisez-le de la facture concernée avant l'import.`,
   masked_value: (p) => `${label(p.field)} : valeur masquée (••), saisissez la vraie valeur`,
   blocked_by_other_line: () => "non importée : une autre ligne du fichier est refusée (import en bloc)",
   footer_skipped: (p) => `ligne ignorée : ligne de total ou de bas de tableau${p.value ? ` (« ${p.value} »)` : ''}, pas une fiche`,
@@ -235,6 +261,15 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   already_imported: () => 'سبق استيراد هذا السجل من ملف سابق.',
   due_before_invoice: () => 'تاريخ الاستحقاق يسبق تاريخ الفاتورة.',
   unknown_product_type: (p) => `نوع المنتج «${p.value ?? ''}» غير معروف. اختر منتجاً قابلاً للتخزين أو خدمة أو منتجاً استهلاكياً.`,
+  goods_type_unknown: (p) => `النوع «${p.value ?? 'Biens'}»: لا يحدّد أودو 18 هل المنتج قابل للتخزين أم استهلاكي من دون عمود «${p.field ?? 'تتبع المخزون'}». أضف هذا العمود، أو اختر نوع السلع في خطوة الأعمدة.`,
+  serial_tracking_as_lot: (p) => `${arField(p)}${val(p)}: يتتبّع موساعد الدفعات وليس كل رقم تسلسلي. سيُتتبَّع المنتج حسب الدفعة (رقم تسلسلي = دفعة)، فتحقّق منه.`,
+  ice_from_other_column: (p) => `${arField(p)}: رقم من 15 رقماً اعتُمد كمعرّف موحد للمقاولة (ICE)${val(p)}. تحقّق منه.`,
+  currency_not_mad: (p) => `العملة${val(p)}: يستورد موساعد المبالغ بالدرهم فقط. حوّل الفاتورة إلى الدرهم قبل الاستيراد.`,
+  open_item_not_posted: (p) => `الحالة${val(p)}: تُستورد الفواتير المرحَّلة فقط (دون المسودات والملغاة).`,
+  open_item_not_open: (p) => `حالة الأداء${val(p)}: لم تعد هذه الفاتورة مستحقة الأداء، فلن تُستورد.`,
+  open_item_in_payment: () => 'الفاتورة «قيد الأداء» (دُفعة مسجلة لم تُطابَق بعد مع البنك): يُظهر أودو أن المتبقي 0، فالمبلغ المطلوب استيراده مجهول. ضع في العمود المبلغ مع الضريبة الذي لا يزال مستحقاً، أو احذف السطر إذا تم تحصيل الدفعة.',
+  open_item_wrong_type: (p) => `نوع المستند${val(p)}: لا يستورد هذا الملف إلا ${p.expected ?? 'الفواتير'}.`,
+  credit_note_refused: (p) => `إشعار دائن${val(p)}: لا يُستورد. يستورد موساعد الفواتير غير المؤداة فقط، ولا يقبل إشعاراً دائناً بقيمة موجبة. سجّل هذا الإشعار في موساعد، أو اخصمه من الفاتورة المعنية قبل الاستيراد.`,
   invalid_input: (p) => p.max == null ? `قيمة غير مقبولة في ${arField(p)}` : `${arField(p)}: ${p.length} حرفاً، والحد الأقصى ${p.max}.`,
   invalid_value: (p) => `قيمة غير صالحة في ${arField(p)}${p.value == null ? '' : ` («${p.value}»)`}.`,
   invalid_rate: (p) => `نسبة الضريبة «${p.value ?? ''}» غير صالحة. اختر نسبة مفعّلة للشركة.`,
