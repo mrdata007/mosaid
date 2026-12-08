@@ -67,7 +67,7 @@ describe('filterFields (pure)', () => {
   });
 
   it('a bad amount or a minimum above the maximum applies no amount filter and says so', () => {
-    for (const [min, max] of [['abc', ''], ['', '12,345'], ['500', '100']]) {
+    for (const [min, max] of [['abc', ''], ['', '12,345'], ['500', '100']] as [string, string][]) {
       const r = filterFields({ ...NO_FILTERS, min, max, bankName: 'BMCE' });
       expect(r.badAmount).toBe(true);
       expect(r.fields).toEqual({ bankName: 'BMCE' });
@@ -198,8 +198,8 @@ describe('Chèques et effets émis', () => {
   });
 
   it('Arabic: the screen, the statuses and the banner all have an Arabic text', async () => {
-    const ar = (await import('../../../i18n/ar/compta.json')).default as Record<string, Record<string, unknown>>;
-    const fr = (await import('../../../i18n/fr/compta.json')).default as Record<string, Record<string, unknown>>;
+    const ar = (await import('../../../i18n/ar/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
+    const fr = (await import('../../../i18n/fr/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
     const keys = (o: unknown, p = ''): string[] => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}${k}.`)) : [p.slice(0, -1)]);
     expect(keys(ar.emis).sort()).toEqual(keys(fr.emis).sort());
     expect(keys((ar.portefeuille as Record<string, unknown>).filter).sort()).toEqual(keys((fr.portefeuille as Record<string, unknown>).filter).sort());

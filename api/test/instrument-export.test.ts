@@ -82,8 +82,7 @@ describe('Excel / CSV export of the cheque lists', () => {
   it('instruments.list: one CSV line per instrument, money as dirhams, the filter applied', async () => {
     const res = await post({ op: 'instruments.list', lang: 'fr', format: 'csv', query: { bankName: 'CIH' }, columns: ['instrument', 'amount', 'status'] }, 'finance');
     expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
-    const lines = res.body.trimEnd().split('
-');
+    const lines = res.body.trimEnd().split('\r\n');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toBe('A-2;2500,00;En portefeuille');
   });
@@ -91,8 +90,7 @@ describe('Excel / CSV export of the cheque lists', () => {
   it('instruments.list: the Arabic labels and the whole list when no filter', async () => {
     const res = await post({ op: 'instruments.list', lang: 'ar', format: 'csv', query: {}, columns: ['instrument', 'status'] }, 'finance');
     expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
-    const lines = res.body.trimEnd().split('
-');
+    const lines = res.body.trimEnd().split('\r\n');
     expect(lines).toHaveLength(3);
     expect(lines[1]).toBe('A-1;في المحفظة');
   });
