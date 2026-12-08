@@ -11,6 +11,7 @@ import './styles/customer.css';
 import './styles/customer-layout.css';
 import './styles/customer-motion.css';
 import { startAppearance } from './styles/appearance';
+import { preloadArabicFonts } from './styles/preload-ar-font';
 import { showStubs } from './views/replica';
 import { createQueryClient } from './api/query';
 import { cookieTransport } from './api/transport';
@@ -38,6 +39,7 @@ if (route && !showStubs()) {
 }
 
 const startLang = initialLanguage(window.location.search);
+if (startLang === 'ar') preloadArabicFonts(document);
 applyDirection(document, window.location.search, startLang);
 applyMoLayer(document);
 

@@ -103,10 +103,14 @@ test.describe('F8 Web Front-End Audit', () => {
     await expect(page.locator('button.mo-lang__link[lang="ar"]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
-    // Preload link points to hashed Archivo woff2
-    const preloadHref = await page.locator('link[rel="preload"][as="font"]').getAttribute('href');
-    expect(preloadHref).toMatch(/^\/assets\/archivo-latin-var-[^/]+\.woff2$/);
-    const preloadRes = await page.request.get(preloadHref!);
+    // Preload link points ONLY to hashed Archivo woff2 (0 Arabic font preloads on FR boot)
+    const preloadHrefs = await page
+      .locator('link[rel="preload"][as="font"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
+    expect(preloadHrefs).toHaveLength(1);
+    expect(preloadHrefs[0]).toMatch(/^\/assets\/archivo-latin-var-[^/]+\.woff2$/);
+    expect(preloadHrefs.some((h) => h.includes('ibm-plex-sans-arabic'))).toBe(false);
+    const preloadRes = await page.request.get(preloadHrefs[0]!);
     expect(preloadRes.status()).toBe(200);
 
     // Archivo loaded, IBM Plex Sans Arabic NOT requested on FR login
@@ -124,9 +128,20 @@ test.describe('F8 Web Front-End Audit', () => {
     expect(switchFont).not.toContain('IBM Plex Sans Arabic');
 
     expect(await readCspViolations(page)).toEqual([]);
+
+    // UX-10: Switching FR -> AR dynamically injects the Arabic font preloads and loads IBM Plex Sans Arabic
+    await page.locator('button.mo-lang__link[lang="ar"]').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await page.evaluate(() => document.fonts.ready);
+    const arPreloadsAfterSwitch = await page
+      .locator('link[rel="preload"][as="font"][type="font/woff2"]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? '').filter((h) => h.includes('ibm-plex-sans-arabic')));
+    expect(arPreloadsAfterSwitch).toHaveLength(2);
+    expect(arPreloadsAfterSwitch.some((h) => /^\/assets\/ibm-plex-sans-arabic-arabic-400-normal-[^/]+\.woff2$/.test(h))).toBe(true);
+    expect(arPreloadsAfterSwitch.some((h) => /^\/assets\/ibm-plex-sans-arabic-arabic-600-normal-[^/]+\.woff2$/.test(h))).toBe(true);
   });
 
-  test('Audit #2 & #7: AR login & invoice list load IBM Plex Sans Arabic with zero CSP violations', async ({ page }) => {
+  test('Audit #2, #7 & UX-10: AR boot preloads Arabic font subsets and loads IBM Plex Sans Arabic with zero CSP violations', async ({ page }) => {
     const fontRequests: { url: string; status: number }[] = [];
     page.on('response', (res) => {
       if (res.url().endsWith('.woff2')) {
@@ -139,6 +154,23 @@ test.describe('F8 Web Front-End Audit', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('button.mo-lang__link[lang="fr"]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
+
+    // UX-10: Arabic 400 and 600 woff2 subsets are preloaded with exact hashed /assets/ URLs (no duplicates)
+    const arPreloads = await page
+      .locator('link[rel="preload"][as="font"][type="font/woff2"]')
+      .evaluateAll((els) =>
+        els
+          .map((el) => ({ href: el.getAttribute('href') ?? '', crossOrigin: el.getAttribute('crossorigin') }))
+          .filter((x) => x.href.includes('ibm-plex-sans-arabic')),
+      );
+    expect(arPreloads).toHaveLength(2);
+    expect(arPreloads.some((x) => /^\/assets\/ibm-plex-sans-arabic-arabic-400-normal-[^/]+\.woff2$/.test(x.href))).toBe(true);
+    expect(arPreloads.some((x) => /^\/assets\/ibm-plex-sans-arabic-arabic-600-normal-[^/]+\.woff2$/.test(x.href))).toBe(true);
+    for (const p of arPreloads) {
+      expect(p.crossOrigin).not.toBeNull();
+      const res = await page.request.get(p.href);
+      expect(res.status()).toBe(200);
+    }
 
     const loadedFamilies = await page.evaluate(() =>
       Array.from(document.fonts)
