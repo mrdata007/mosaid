@@ -30,6 +30,8 @@ type Kind = Book['kind'];
 type Status = Book['status'];
 type Account = OpOutput<typeof instrumentBookAccounts>[number];
 
+const accountText = (a: Account) => `${a.bankName} — ${a.label}`;
+
 const ck = (s: string) => `compta:carnets.${s}` as LabelKey;
 const mk = (s: string) => `compta:money.${s}` as LabelKey;
 
@@ -188,7 +190,7 @@ export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onCl
             <option value="">{label(ck('chooseAccount'))}</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.bankName} — {a.label}
+                {accountText(a)}
               </option>
             ))}
           </select>,
@@ -288,7 +290,7 @@ export function Carnets() {
 
   const accountName = (id: string) => {
     const a = accounts.find((x) => x.id === id);
-    return a ? `${a.bankName} — ${a.label}` : '—';
+    return a ? accountText(a) : '—';
   };
   const rows = filterBooks(books.data ?? [], filters);
   const set = (patch: Partial<BookFilters>) => setFilters((f) => ({ ...f, ...patch }));
@@ -328,7 +330,7 @@ export function Carnets() {
                 <option value="">{label(ck('all'))}</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.bankName} — {a.label}
+                    {accountText(a)}
                   </option>
                 ))}
               </select>

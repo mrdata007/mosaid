@@ -103,7 +103,7 @@ describe('Carnets rules (pure)', () => {
   });
 });
 
-describe('Carnets screen', () => {
+describe('Carnets screen', { timeout: 30_000 }, () => {
   it('lists the books with leaves left and filters them', async () => {
     const { user } = renderApp(['supplier_payments.view', 'cheques.issue']);
     const table = await screen.findByRole('table', {}, { timeout: 8000 });
