@@ -427,3 +427,9 @@
 .lang-na { color: var(--muted, #6b6b7b); cursor: default; }
 .lang-na small { font-size: .8em; }
 .mpanel > .lang-na { display: block; padding: 16px 4px; border-bottom: 1px solid var(--line); font: 600 20px/1.2 var(--head); }
+
+/* Narrow phones: tables scroll inside their own box and the end-of-page buttons wrap, so the page never scrolls sideways. */
+@media (max-width: 700px) {
+  .doc__sec table { display: block; max-width: 100%; overflow-x: auto; }
+  .doc__end .btn { max-width: 100%; white-space: normal; text-align: center; }
+}

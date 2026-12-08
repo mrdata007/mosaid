@@ -6,6 +6,20 @@
   "language": "fr",
   "items": [
     {
+      "id": "https://mosaid.ma/comparatifs/alternative-odoo-maroc.html",
+      "url": "https://mosaid.ma/comparatifs/alternative-odoo-maroc.html",
+      "title": "Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point",
+      "summary": "Alternative à Odoo pour une PME marocaine : modèle de prix, mise en route, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.",
+      "date_published": "2026-12-08",
+      "tags": [
+        "comparatifs"
+      ],
+      "_mosaid": {
+        "section": "comparatifs",
+        "linkedin_text": "Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point\n\nVous utilisez Odoo ou vous le comparez à un autre ERP ? Voici ce qui diffère pour une PME marocaine, ce que Mosaid reprend d’un export Odoo, et les cas où Odoo reste le meilleur choix.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/alternative-odoo-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+      }
+    },
+    {
       "id": "https://mosaid.ma/articles/choisir-logiciel-facturation-maroc.html",
       "url": "https://mosaid.ma/articles/choisir-logiciel-facturation-maroc.html",
       "title": "Comment choisir un logiciel de facturation au Maroc pour une PME ?",
