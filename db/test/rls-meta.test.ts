@@ -180,6 +180,9 @@ describe('RLS meta', () => {
     'issued_instrument_bank_links', 'instrument_layouts', 'printer_profiles', 'print_jobs']) {
     OWNER_POLICY.add(name);
   }
+  // 1485: follow-up states of received cheques / LCN (endorsement link, protest, bounced-then-settled link), same rules: forced
+  // RLS, owner policy only, written by the definer functions only, rows immutable.
+  for (const name of ['received_instrument_endorsements', 'received_instrument_protests', 'bounced_settlements']) OWNER_POLICY.add(name);
   // Payroll C6 (0959): payslips and their lines, same rules.
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
