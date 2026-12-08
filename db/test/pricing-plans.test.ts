@@ -249,7 +249,7 @@ describe('Atelier AI budget is 5 USD (0912)', () => {
     const at = await createMinimalCompany('Atelier Budget SARL');
     const pro = await createMinimalCompany('Pro Budget SARL');
     const ma = await createMinimalCompany('Marches Budget SARL');
-    // 1481: paid/active companies use their own tier's monthly AI budget (trials use Atelier's cap).
+    // 1482: paid/active companies use their own tier's monthly AI budget (trials use Atelier's cap).
     await t.asAdmin((q) =>
       q(`UPDATE public.companies SET plan_state = 'active' WHERE id = ANY($1::uuid[])`, [[at.companyId, pro.companyId, ma.companyId]]),
     );
@@ -281,11 +281,11 @@ describe('Atelier AI budget is 5 USD (0912)', () => {
   });
 });
 
-describe('Trial AI budget matches Atelier plan (1481)', () => {
+describe('Trial AI budget matches Atelier plan (1482)', () => {
   const limit = (companyId: string) =>
     t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
   const setTier = (companyId: string, tier: string) =>
-    asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 1481']));
+    asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 1482']));
 
   it('gives real trial companies Atelier budget (5 USD) regardless of plan_tier, while active companies keep their tier budget', async () => {
     const trialPro = await createMinimalCompany('Trial Pro SARL');

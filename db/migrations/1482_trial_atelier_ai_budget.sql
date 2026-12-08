@@ -1,4 +1,4 @@
--- 1481: Trial companies receive the same monthly Mosaid IA budget as the Atelier plan (UX-03).
+-- 1482: Trial companies receive the same monthly Mosaid IA budget as the Atelier plan (UX-03).
 --   - Test / cloned companies (app.test_companies): stay capped at coalesce(b.monthly_limit_micro_usd, 0)
 --     so test copies never burn real API budget unless staff sets an explicit public.ai_budgets row.
 --   - Real trial companies (c.plan_state = 'trial', not in app.test_companies): default monthly cap is

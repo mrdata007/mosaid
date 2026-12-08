@@ -634,8 +634,8 @@ describe('UX-04: Phone FAB collision guard & bottom clearance CSS', () => {
     expect(fabCss).toContain('.o-pt-bar');
     expect(fabCss).toContain('.o-sticky-action');
     expect(fabCss).toContain('.o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary');
-    expect(fabCss).toContain('.o-dialog');
-    expect(fabCss).toMatch(/\.mo-asst-root\s*\{\s*display:\s*none;/);
+    expect(fabCss).toContain('body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog))');
+    expect(fabCss).toMatch(/display:\s*none;/);
     // Scrollable phone containers keep 84px + safe-area bottom clearance
     expect(fabCss).toContain('padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px))');
   });

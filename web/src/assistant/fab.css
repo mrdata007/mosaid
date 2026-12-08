@@ -144,9 +144,9 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
     .o-sticky-action,
     .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary,
     .o-calc-actions--wizard,
-    .o-verif__bulk,
-    .o-dialog
-  ) .mo-asst-root {
+    .o-verif__bulk
+  ) .mo-asst-root,
+  body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
     display: none;
   }
 

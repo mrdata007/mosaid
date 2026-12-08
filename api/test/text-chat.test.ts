@@ -532,7 +532,7 @@ describe('text chat server & database rules', () => {
     expect(got429).toBe(true);
   });
 
-  it('UX-03 (1481): real trial company gets Atelier AI budget (budgetBlocked: false), while test_companies stays capped at 0', async () => {
+  it('UX-03 (1482): real trial company gets Atelier AI budget (budgetBlocked: false), while test_companies stays capped at 0', async () => {
     await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, NULL)`, [C.co.companyId]));
     const trialStatus = await ownerWeb.post('/v1/op/text_chat.status', {});
     expect(trialStatus.status).toBe(200);
