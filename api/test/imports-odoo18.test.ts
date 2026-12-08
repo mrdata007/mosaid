@@ -17,6 +17,7 @@ import {
   type ImportTargetMeta,
 } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
+import { fileNotes } from '../src/imports/engine.js';
 import { suggestMapping } from '../src/imports/jobs.js';
 import { customersTarget } from '../src/imports/targets/customers.js';
 import { itemsTarget, parseVatBp, type ItemsLookups } from '../src/imports/targets/items.js';
@@ -436,5 +437,29 @@ describe('new import messages', () => {
     expect(ar).not.toBe('رفض موساعد القيمة المدخلة.');
     expect(ar).toMatch(/[؀-ۿ]/);
     expect(`${fr} ${ar}`).not.toMatch(/[٠-٩۰-۹]/);
+  });
+});
+
+describe('opening invoices: file-level warning when the file says nothing about currency, state or type', () => {
+  const unchecked = (meta: ImportTargetMeta, headers: string[]) => fileNotes({ target: meta.key, headers, mapping: mapped(meta, headers) }).map((n) => n.code);
+
+  it('a plain file (no devise, statut or type column) gets the warning, FR and AR', () => {
+    expect(unchecked(CUSTOMER_OPEN_ITEMS_IMPORT_META, ['N° de facture', 'Client', 'Date', 'Reste à payer'])).toEqual(['open_file_unchecked']);
+    expect(unchecked(SUPPLIER_OPEN_ITEMS_IMPORT_META, ['N° de facture', 'Fournisseur', 'Date', 'Reste à payer'])).toEqual(['open_file_unchecked']);
+    expect(importMessage('open_file_unchecked')).toBe("Ce fichier ne dit pas la devise ni l'état des factures : vérifiez qu'elles sont toutes en DH, validées et non payées.");
+    const ar = importMessage('open_file_unchecked', {}, 'ar');
+    expect(ar).toMatch(/[\u0600-\u06ff]/);
+    expect(ar).not.toBe('رفض موساعد القيمة المدخلة.');
+  });
+
+  it('any one of the three columns silences it; other targets never get it', () => {
+    for (const extra of ['Devise', 'Statut', 'Type']) {
+      expect(unchecked(CUSTOMER_OPEN_ITEMS_IMPORT_META, ['N° de facture', 'Client', 'Date', 'Reste à payer', extra]), extra).toEqual([]);
+    }
+    expect(unchecked(ITEMS_IMPORT_META, ['Nom', 'Unité'])).toEqual([]);
+  });
+
+  it('it is only a warning: the line itself still imports', () => {
+    expect(cents(customerRow(['N° de facture', 'Client', 'Date', 'Reste à payer'], ['FA-7', 'Atlas Négoce', '2026-10-01', '100,00']))).toBe(10000);
   });
 });

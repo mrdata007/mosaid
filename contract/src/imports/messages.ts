@@ -54,6 +54,8 @@ export const IMPORT_ENGINE_CODES = [
   'open_item_in_payment',
   'open_item_wrong_type',
   'credit_note_refused',
+  // whole file (opening invoices): no currency, state or document-type column
+  'open_file_unchecked',
 ] as const;
 export type ImportEngineCode = (typeof IMPORT_ENGINE_CODES)[number];
 
@@ -128,6 +130,7 @@ const SENTENCES = {
   open_item_wrong_type: (p) => `Type de pièce${val(p)} : ce fichier ne reprend que des ${p.expected ?? 'factures'}.`,
   credit_note_refused: (p) =>
     `Avoir${val(p)} : non repris. Mosaid ne reprend que des factures impayées, jamais un avoir en positif. Saisissez cet avoir dans Mosaid, ou déduisez-le de la facture concernée avant l'import.`,
+  open_file_unchecked: () => "Ce fichier ne dit pas la devise ni l'état des factures : vérifiez qu'elles sont toutes en DH, validées et non payées.",
   masked_value: (p) => `${label(p.field)} : valeur masquée (••), saisissez la vraie valeur`,
   blocked_by_other_line: () => "non importée : une autre ligne du fichier est refusée (import en bloc)",
   footer_skipped: (p) => `ligne ignorée : ligne de total ou de bas de tableau${p.value ? ` (« ${p.value} »)` : ''}, pas une fiche`,
@@ -264,6 +267,7 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   goods_type_unknown: (p) => `النوع «${p.value ?? 'Biens'}»: لا يحدّد أودو 18 هل المنتج قابل للتخزين أم استهلاكي من دون عمود «${p.field ?? 'تتبع المخزون'}». أضف هذا العمود، أو اختر نوع السلع في خطوة الأعمدة.`,
   serial_tracking_as_lot: (p) => `${arField(p)}${val(p)}: يتتبّع موساعد الدفعات وليس كل رقم تسلسلي. سيُتتبَّع المنتج حسب الدفعة (رقم تسلسلي = دفعة)، فتحقّق منه.`,
   ice_from_other_column: (p) => `${arField(p)}: رقم من 15 رقماً اعتُمد كمعرّف موحد للمقاولة (ICE)${val(p)}. تحقّق منه.`,
+  open_file_unchecked: () => 'لا يحدّد هذا الملف عملة الفواتير ولا حالتها. تحقّق من أنها كلها بالدرهم ومصادَق عليها وغير مؤداة.',
   currency_not_mad: (p) => `العملة${val(p)}: يستورد موساعد المبالغ بالدرهم فقط. حوّل الفاتورة إلى الدرهم قبل الاستيراد.`,
   open_item_not_posted: (p) => `الحالة${val(p)}: تُستورد الفواتير المرحَّلة فقط (دون المسودات والملغاة).`,
   open_item_not_open: (p) => `حالة الأداء${val(p)}: لم تعد هذه الفاتورة مستحقة الأداء، فلن تُستورد.`,

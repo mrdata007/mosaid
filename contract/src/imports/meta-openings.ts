@@ -171,6 +171,16 @@ export function isPaidHeader(header: string): boolean {
 }
 
 /**
+ * True for an opening-invoice file mapped with none of the Odoo currency, state and document-type columns: the file
+ * does not say whether the invoices are in MAD, posted and unpaid. A warning (message `open_file_unchecked`), never a
+ * refusal, so files from other software still import.
+ */
+export function openFileUnchecked(target: string, mapping: Readonly<Record<string, number | null | undefined>>): boolean {
+  if (target !== CUSTOMER_OPEN_ITEMS_IMPORT_META.key && target !== SUPPLIER_OPEN_ITEMS_IMPORT_META.key) return false;
+  return !['currency', 'state', 'docType'].some((k) => typeof mapping[k] === 'number');
+}
+
+/**
  * S2-2: the file-level warning of an opening-invoice file whose "Reste à payer" is mapped to a TTC
  * column ("Montant TTC", "Total TTC", "Net à payer") while a paid column ("Réglé", "Payé", "Acompte"...)
  * is left unmapped: the full TTC would be booked as still owed. Null otherwise (other targets too).
