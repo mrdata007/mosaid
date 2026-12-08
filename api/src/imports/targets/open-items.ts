@@ -38,6 +38,7 @@ import {
   CUSTOMER_OPEN_ITEMS_IMPORT_META,
   fold,
   normalizeIce,
+  stripMaPrefix,
   normalizeNumberText,
   parseDate,
   parseMoney,
@@ -185,7 +186,7 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
   function partnerOf(cells: FieldCells, l: OpenItemLookups): Partner | ParsedLine<OpenItemRecord> {
     const iceCell = cells.ice ?? null;
     if (text(iceCell) !== null) {
-      const n = normalizeIce(iceCell);
+      const n = normalizeIce(typeof iceCell === 'string' ? stripMaPrefix(iceCell) : iceCell);
       if (n.ice === null) return refused('invalid_value', { field: label('ice'), value: text(iceCell) });
       const found = l.byIce.get(n.ice) ?? [];
       if (found.length === 0) return refused('not_found_ref', { field: label('ice') });
@@ -225,6 +226,15 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
     },
 
     parseRow(cells, l, options) {
+      // An Odoo file (any of its status columns mapped) must say what kind of document each row is: the type, or the
+      // signed residual. Odoo's unsigned residual of a credit note is positive, so without either one a credit note
+      // would pass for an invoice. The whole file is refused row by row, never guessed.
+      const odooColumns = ['currency', 'state', 'paymentState', 'docType'].some((k) => k in cells);
+      if (odooColumns && !('docType' in cells) && !('amountSigned' in cells)) return refused('open_file_needs_type', { field: label('docType') });
+      // a mapped currency, state or type column with a blank cell proves nothing: refused, not passed
+      for (const k of ['currency', 'state', 'docType'] as const) {
+        if (k in cells && text(cells[k]) === null) return refused('required_missing', { field: label(k) });
+      }
       const no = text(cells.reference);
       if (no === null) return refused('required_missing', { field: label('reference') });
       if (no.length > (side === 'supplier' ? SUPPLIER_NO_MAX : REFERENCE_MAX)) return refused('invalid_value', { field: label('reference'), reason: 'trop long' });
@@ -286,6 +296,10 @@ export function openItemsTarget(side: Side, meta: ImportTargetMeta): ImportTarge
         // a negative residual is a credit note: refused, never booked as a positive invoice
         if (amount.centimes < 0) return refused('credit_note_refused', { field: label('amount'), value: text(amountCell) });
         centimes = amount.centimes;
+        // both residual columns: they must agree (a residual in the invoice currency differs from the company one)
+        if (signed !== null && centimes !== Math.abs(signed)) {
+          return refused('amount_mismatch', { field: label('amountSigned'), value: text(signedCell), expected: madText(centimes) });
+        }
       } else centimes = Math.abs(signed!);
       if (centimes <= 0) return pay === 'in_payment' ? refused('open_item_in_payment') : refused('invalid_amount');
       const amount = { centimes };

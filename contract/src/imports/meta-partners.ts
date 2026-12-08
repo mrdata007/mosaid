@@ -64,6 +64,8 @@ function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
     { key: 'address2', labelFr: 'Adresse 2', labelAr: 'تكملة العنوان', aliases: ['Complément d’adresse', "Complément d'adresse", 'Address 2'], kind: 'text', example: 'Quartier industriel' },
     { key: 'postalCode', labelFr: 'Code postal', labelAr: 'الرمز البريدي', aliases: ['CP', 'Code postale', 'Zip'], kind: 'code', example: '20250' },
     { key: 'city', labelFr: 'Ville', labelAr: 'المدينة', aliases: ['City', 'Localité'], kind: 'text', example: 'Casablanca' },
+    // Odoo country_id: only read to decide whether a 15-digit vat is an ICE (Morocco or blank); never stored
+    { key: 'country', labelFr: 'Pays', labelAr: 'البلد', aliases: ['country_id', 'Country', 'country_code', 'الدولة'], kind: 'text', example: 'Maroc' },
     {
       key: 'phone',
       labelFr: 'Téléphone',

@@ -109,6 +109,8 @@ function parseInteger(v: ImportCell | undefined): number | null | 'bad' {
 }
 
 /** A value of only digits that fits neither the id of its column nor an ICE (11 to 14 digits, or 16+): say so. */
+const MOROCCO_WORDS = new Set(['maroc', 'morocco', 'ma', 'mar', 'royaume du maroc', 'kingdom of morocco', 'المغرب', 'المملكة المغربية']);
+
 function neitherReason(kind: Exclude<LegalIdKind, 'ice'>, raw: string): string | null {
   if (kind !== 'tradeRegister' && kind !== 'taxId') return null;
   const d = normalizeLegalId(raw);
@@ -132,14 +134,21 @@ function routeIceFromOtherColumns(
   const warnings: ImportIssue[] = [];
   let iceCell: ImportCell | undefined = typeof cells.ice === 'string' ? stripMaPrefix(cells.ice) : cells.ice;
   const out: Record<'taxId' | 'tradeRegister', ImportCell | undefined> = { taxId: cells.taxId, tradeRegister: cells.tradeRegister };
-  const fromIce = iceCell !== undefined && text(iceCell) !== null ? normalizeLegalId(String(iceCell)) : null;
+  // an ICE typed as a number lost its leading zeros: padded back before it is compared
+  const fromIce =
+    iceCell !== undefined && text(iceCell) !== null
+      ? (typeof iceCell === 'number' ? normalizeIce(iceCell).ice : null) ?? normalizeLegalId(String(iceCell))
+      : null;
+  const country = text(cells.country);
+  const moroccan = country === null || MOROCCO_WORDS.has(foldName(country));
   let found: { kind: 'taxId' | 'tradeRegister'; ice: string; cell: string } | null = null;
   for (const kind of ['tradeRegister', 'taxId'] as const) {
     const raw = legalRaw(cells[kind]);
     if (raw === null) continue;
     const stripped = stripMaPrefix(raw);
     const digits = normalizeLegalId(stripped);
-    if (/^\d{15}$/.test(digits)) {
+    // a 15-digit vat is an ICE only for a Moroccan (or unknown) country; abroad it stays a plain vat number
+    if (/^\d{15}$/.test(digits) && (kind !== 'taxId' || moroccan)) {
       if (found !== null && found.ice !== digits) {
         return { refused: { code: 'invalid_value', params: { field: L(kind), value: raw, reason: `deux ICE différents (colonnes « ${L(found.kind)} » et « ${L(kind)} ») : gardez le bon` } } };
       }

@@ -393,11 +393,11 @@ describe('opening invoices: the Odoo columns are enforced (money)', () => {
   });
 
   it('status_in_payment under the header « Status »: its payment words count, a paid one refuses', () => {
-    const head = ['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Status'];
-    expect(cents(customerRow(head, ['F/40', 'Atlas Négoce', '2026-10-01', 400, 'In Payment']))).toBe(40000);
-    expect(cents(customerRow(head, ['F/41', 'Atlas Négoce', '2026-10-01', 400, 'Not Paid']))).toBe(40000);
-    expect(codes(customerRow(head, ['F/42', 'Atlas Négoce', '2026-10-01', 400, 'Paid']))).toEqual(['open_item_not_open']);
-    expect(codes(customerRow(head, ['F/43', 'Atlas Négoce', '2026-10-01', 400, 'Draft']))).toEqual(['open_item_not_posted']);
+    const head = ['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Status', 'Type'];
+    expect(cents(customerRow(head, ['F/40', 'Atlas Négoce', '2026-10-01', 400, 'In Payment', 'out_invoice']))).toBe(40000);
+    expect(cents(customerRow(head, ['F/41', 'Atlas Négoce', '2026-10-01', 400, 'Not Paid', 'out_invoice']))).toBe(40000);
+    expect(codes(customerRow(head, ['F/42', 'Atlas Négoce', '2026-10-01', 400, 'Paid', 'out_invoice']))).toEqual(['open_item_not_open']);
+    expect(codes(customerRow(head, ['F/43', 'Atlas Négoce', '2026-10-01', 400, 'Draft', 'out_invoice']))).toEqual(['open_item_not_posted']);
   });
 
   it('without the Odoo columns nothing changes (the plain template still imports)', () => {
@@ -409,7 +409,7 @@ describe('opening invoices: the Odoo columns are enforced (money)', () => {
 
   it('the key and the stored reference do not depend on the new columns (a re-sent line stays already_imported)', () => {
     const plain = customerRow(['N° de facture', 'Client', 'Date', 'Reste à payer'], ['FA-9', 'Atlas Négoce', '2026-10-01', '100,00']);
-    const odoo = customerRow(['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Statut', 'Devise'], ['FA-9', 'Atlas Négoce', '2026-10-01', '100,00', 'posted', 'MAD']);
+    const odoo = customerRow(['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Statut', 'Devise', 'Type'], ['FA-9', 'Atlas Négoce', '2026-10-01', '100,00', 'posted', 'MAD', 'out_invoice']);
     expect(plain.ok && odoo.ok && plain.key === odoo.key).toBe(true);
   });
 });
@@ -461,5 +461,68 @@ describe('opening invoices: file-level warning when the file says nothing about 
 
   it('it is only a warning: the line itself still imports', () => {
     expect(cents(customerRow(['N° de facture', 'Client', 'Date', 'Reste à payer'], ['FA-7', 'Atlas Négoce', '2026-10-01', '100,00']))).toBe(10000);
+  });
+});
+
+describe('opening invoices: money-review fixes', () => {
+  const NEEDS = ['open_file_needs_type'];
+
+  it('an Odoo file with a status column but neither the type nor the signed residual is refused (a credit note must not pass as an invoice)', () => {
+    for (const extra of ['Devise', 'Statut', 'Statut de paiement']) {
+      const head = ['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', extra];
+      const value = extra === 'Devise' ? 'MAD' : extra === 'Statut' ? 'posted' : 'not_paid';
+      expect(codes(customerRow(head, ['AV/9', 'Atlas Négoce', '2026-10-01', 500, value])), extra).toEqual(NEEDS);
+      expect(codes(supplierRow(head, ['AV/9', 'Sud Matériaux', '2026-10-01', 500, value])), extra).toEqual(NEEDS);
+    }
+    // the type, or the signed residual, lifts it
+    expect(cents(customerRow(['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Devise', 'Type'], ['F/1', 'Atlas Négoce', '2026-10-01', 500, 'MAD', 'out_invoice']))).toBe(50000);
+    expect(cents(customerRow(['Numéro', 'Partenaire', 'Date de facturation', 'amount_residual_signed', 'Devise'], ['F/2', 'Atlas Négoce', '2026-10-01', 500, 'MAD']))).toBe(50000);
+    // a plain non-Odoo file keeps working (only the file warning)
+    expect(cents(customerRow(['N° de facture', 'Client', 'Date', 'Reste à payer'], ['F/3', 'Atlas Négoce', '2026-10-01', 500]))).toBe(50000);
+    expect(importMessage('open_file_needs_type')).toContain('avoir');
+    expect(importMessage('open_file_needs_type', {}, 'ar')).toMatch(/[\u0600-\u06ff]/);
+  });
+
+  it('both residual columns must agree: a foreign-currency residual is caught', () => {
+    const head = ['Numéro', 'Partenaire', 'Date de facturation', 'Montant résiduel', 'Reste dû signé', 'Type'];
+    expect(cents(customerRow(head, ['F/4', 'Atlas Négoce', '2026-10-01', 500, 500, 'out_invoice']))).toBe(50000);
+    expect(cents(supplierRow(head, ['B/4', 'Sud Matériaux', '2026-10-01', 500, -500, 'in_invoice']))).toBe(50000);
+    expect(codes(customerRow(head, ['F/5', 'Atlas Négoce', '2026-10-01', 50, 500, 'out_invoice']))).toEqual(['amount_mismatch']);
+    expect(codes(supplierRow(head, ['B/5', 'Sud Matériaux', '2026-10-01', 50, -500, 'in_invoice']))).toEqual(['amount_mismatch']);
+    expect(importMessage('amount_mismatch', { field: 'Reste dû signé', value: '500', expected: '50,00' }, 'ar')).toMatch(/[\u0600-\u06ff]/);
+  });
+
+  it('a blank cell in a mapped currency, state or type column is refused, not passed', () => {
+    const base = ['F/6', 'Atlas Négoce', '2026-10-01', 500];
+    expect(codes(customerRow(FR_MOVE_HEAD, ['F/6', 'Atlas Négoce', '2026-10-01', null, 500, 'posted', 'not_paid', null, 'out_invoice']))).toEqual(['required_missing']);
+    expect(codes(customerRow(FR_MOVE_HEAD, ['F/6', 'Atlas Négoce', '2026-10-01', null, 500, null, 'not_paid', 'MAD', 'out_invoice']))).toEqual(['required_missing']);
+    expect(codes(customerRow(FR_MOVE_HEAD, ['F/6', 'Atlas Négoce', '2026-10-01', null, 500, 'posted', 'not_paid', 'MAD', null]))).toEqual(['required_missing']);
+    expect(base.length).toBe(4);
+  });
+
+  it('the ICE lookup of an opening invoice strips an MA prefix', () => {
+    const l: OpenItemLookups = { ...lookupsFor(CLIENT), byIce: new Map([[ICE, [CLIENT]]]) };
+    const [cells] = cellsOf(CUSTOMER_OPEN_ITEMS_IMPORT_META, ['N° de facture', 'Client', 'ICE', 'Date', 'Reste à payer'], [['FA-1', 'Inconnu', 'MA001234567000089', '2026-10-01', '100,00']]);
+    expect(customerOpenItemsTarget.parseRow(cells!, l, OPTIONS).ok).toBe(true);
+  });
+});
+
+describe('partners: money-review fixes', () => {
+  it('a 15-digit vat is an ICE only when the country is Morocco or blank', () => {
+    const head = ['Nom', 'vat', 'country_id'];
+    expect(rec(partner(head, ['Atlas', 'MA001234567000089', 'Maroc']))).toMatchObject({ ice: ICE, taxId: null });
+    expect(rec(partner(head, ['Atlas', ICE, null]))).toMatchObject({ ice: ICE });
+    expect(rec(partner(head, ['Atlas', ICE, 'Morocco']))).toMatchObject({ ice: ICE });
+    const abroad = partner(head, ['Atlas', ICE, 'France']);
+    expect(abroad.ok).toBe(false);
+    expect(codes(abroad)).toEqual(['invalid_value']);
+    // an explicit ICE column is never gated
+    expect(rec(partner(['Nom', 'ICE', 'country_id'], ['Atlas', ICE, 'France']))?.ice).toBe(ICE);
+  });
+
+  it('an ICE that lost its leading zeros is padded back before it is compared with company_registry', () => {
+    const r = partner(['Nom', 'ICE', 'company_registry'], ['Atlas', 1234567000089, ICE]);
+    expect(rec(r)).toMatchObject({ ice: ICE, tradeRegister: null });
+    expect(codes(partner(['Nom', 'ICE', 'company_registry'], ['Atlas', 1234567000089, '009999999000012']))).toEqual(['invalid_value']);
   });
 });
