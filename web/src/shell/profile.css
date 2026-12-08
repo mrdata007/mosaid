@@ -1,6 +1,9 @@
 /* UX-01: /profil (Mon profil) — single-column cards with full-width inputs and phone clearance above the FAB.
    Imported after settings.css and auth.css so it always overrides the two-column / horizontal-flex settings rules
-   in both LTR (FR) and RTL (AR). */
+   in both LTR (FR) and RTL (AR).
+   Note: html font-size is 14px (--o-font-size), so px-exact tokens (--design-hit = 44px, --mo-s-9 + --mo-s-2 = 44px,
+   --mo-s-11 + --mo-s-6 = 84px) are used instead of rem to keep exact 44px touch targets and 84px FAB clearance while
+   staying compliant with stylelint's no-raw-px rule for src/shell/*.css. */
 .mo-profile {
   box-sizing: border-box;
   inline-size: 100%;
@@ -102,7 +105,7 @@
   inline-size: 100%;
   min-inline-size: 0;
   max-inline-size: 100%;
-  min-block-size: var(--mo-tap-min, 2.75rem);
+  min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
 }
 
 .mo-profile .mo-auth__help,
@@ -123,7 +126,8 @@
 @media (width <= 48em) {
   .mo-profile {
     padding: var(--mo-s-4);
-    padding-block-end: 5.25rem;
+    /* 64px + 20px = 84px clearance above the floating FAB */
+    padding-block-end: calc(var(--mo-s-11) + var(--mo-s-6));
   }
 
   .mo-profile .o-settings__boxes.mo-profile__boxes {
@@ -143,17 +147,18 @@
     inline-size: 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
-    min-block-size: 2.75rem;
+    /* 44px exact touch target (--design-hit = 44px, fallback 40px + 4px = 44px) */
+    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
     box-sizing: border-box;
   }
 
   .mo-profile .o-btn {
     align-self: stretch;
     inline-size: 100%;
-    min-block-size: 2.75rem;
+    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   }
 
   .mo-profile .mo-lang__btn {
-    min-block-size: 2.75rem;
+    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   }
 }

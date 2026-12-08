@@ -162,7 +162,7 @@
   }
 
   .o-menu__item {
-    min-block-size: var(--mo-tap-min);
+    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   }
 
   .o-navbar__sections {
@@ -671,8 +671,14 @@
 }
 
 .design-heading .o-navbar__brand {
-  display: block;
   margin-inline-end: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.design-heading .o-navbar__brand-text {
+  display: block;
   min-inline-size: 0;
   max-inline-size: 100%;
   overflow: hidden;

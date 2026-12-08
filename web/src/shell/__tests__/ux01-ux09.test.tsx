@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../api/transport';
 import { companyServer, PLAN_ACTIVE } from '../../apps/fixtures';
+import { APPS, type AppDef } from '../../apps/registry';
 import { SessionGate } from '../../auth/SessionGate';
 import { setLanguage } from '../../i18n';
 import '../../i18n';
@@ -26,6 +27,16 @@ const OWNER_PERMS = ['users.manage', 'sales.view', 'partners.view', 'attendance.
 const MOCK_VIEWS: ViewRenderers = {
   list: () => <div data-testid="mock-list-view">list</div>,
 };
+
+// Lightweight screen stubs for Accueil / Pointage so routing tests exercise the real HomeStart, HomeGrid,
+// ActionPage and CustomerNav without importing heavy chart.js bundles in jsdom.
+const TEST_APPS: readonly AppDef[] = APPS.map((app) =>
+  app.id === 'accueil'
+    ? { ...app, screenLoaders: undefined, loadScreens: async () => ({ accueil: { page: () => <div data-testid="accueil-screen">Accueil</div> } }) }
+    : app.id === 'pointage'
+      ? { ...app, screenLoaders: undefined, loadScreens: async () => ({ appel: { page: () => <div data-testid="pointage-screen">Pointage</div> } }) }
+      : app,
+);
 
 function stubViewport(phone: boolean) {
   vi.stubGlobal(
@@ -67,7 +78,7 @@ function renderShell(
   const user = userEvent.setup();
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
-      <ShellConfigProvider views={MOCK_VIEWS}>
+      <ShellConfigProvider apps={TEST_APPS} views={MOCK_VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
@@ -99,15 +110,25 @@ afterEach(async () => {
 });
 
 describe('UX-01: /profil single-column phone layout', () => {
-  it('profile.css stacks sections to 1fr on <= 48em with full-width inputs, 44px touch targets and 84px bottom FAB clearance', () => {
+  it('profile.css stacks sections to 1fr on <= 48em with full-width inputs, exact 44px touch targets and 84px bottom FAB clearance (immune to 1rem=14px)', () => {
     const css = readFileSync(join(process.cwd(), 'src/shell/profile.css'), 'utf8');
+    const tokens = readFileSync(join(process.cwd(), 'src/styles/tokens.css'), 'utf8');
+    const customer = readFileSync(join(process.cwd(), 'src/styles/customer.css'), 'utf8');
+    const pxOf = (src: string, name: string) => Number(new RegExp(`${name}:\\s*(\\d+)px`).exec(src)?.[1] ?? NaN);
+
+    // Prove the referenced tokens resolve to exact 44px and 84px regardless of 1rem = 14px
+    expect(pxOf(customer, '--design-hit')).toBe(44);
+    expect(pxOf(tokens, '--mo-s-9') + pxOf(tokens, '--mo-s-2')).toBe(44);
+    expect(pxOf(tokens, '--mo-s-11') + pxOf(tokens, '--mo-s-6')).toBe(84);
+
     expect(css).toContain('grid-template-columns: 1fr');
     expect(css).toContain('flex-direction: column');
+    expect(css).not.toMatch(/2\.75rem|5\.25rem/);
     expect(css).toMatch(/\.mo-profile\s+\.mo-auth__input\s*\{[^}]*min-inline-size:\s*0/);
     expect(css).toMatch(/\.mo-profile\s+\.mo-auth__input\s*\{[^}]*max-inline-size:\s*100%/);
     expect(css).toMatch(/\.mo-profile\s+\.mo-auth__input\s*\{[^}]*box-sizing:\s*border-box/);
-    expect(css).toMatch(/@media\s*\(width\s*<=\s*48em\)[\s\S]*padding-block-end:\s*5\.25rem/);
-    expect(css).toMatch(/@media\s*\(width\s*<=\s*48em\)[\s\S]*min-block-size:\s*2\.75rem/);
+    expect(css).toMatch(/@media\s*\(width\s*<=\s*48em\)[\s\S]*padding-block-end:\s*calc\(var\(--mo-s-11\)\s*\+\s*var\(--mo-s-6\)\)/);
+    expect(css).toMatch(/@media\s*\(width\s*<=\s*48em\)[\s\S]*min-block-size:\s*var\(--design-hit,\s*calc\(var\(--mo-s-9\)\s*\+\s*var\(--mo-s-2\)\)\)/);
   });
 
   it('renders all profile sections with responsive single-column classes in FR and AR', async () => {
@@ -149,8 +170,9 @@ describe('UX-01: /profil single-column phone layout', () => {
 describe('UX-09: Owner default = Accueil', () => {
   it('routes an authenticated Owner landing on / to /a/accueil/accueil while keeping /apps reachable', async () => {
     const { router, user } = renderShell('/', { perms: OWNER_PERMS, isOwner: true });
-    await waitFor(() => expect(router.state.location.pathname).toBe('/a/accueil/accueil'));
-    // Applications button still opens /apps directly
+    expect(await screen.findByTestId('accueil-screen')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/a/accueil/accueil');
+    // Applications button still opens /apps directly without redirecting back
     await user.click(screen.getByRole('link', { name: /^Menu d'accueil/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
     const grid = await screen.findByRole('region', { name: 'Applications' });
@@ -206,6 +228,13 @@ describe('UX-09: Phone navbar declutter (< 480px) & Profile menu utilities', () 
       extraOps: activityFixtures,
     });
     const header = (await screen.findByRole('banner')) as HTMLElement;
+    // App title uses an inner block truncation span so ellipsis works inside customer.css's inline-flex brand link
+    const brandText = header.querySelector('.design-heading .o-navbar__brand > .o-navbar__brand-text');
+    expect(brandText).not.toBeNull();
+    expect(brandText).toHaveTextContent('Ventes');
+    const shellCss = readFileSync(join(process.cwd(), 'src/shell/shell.css'), 'utf8');
+    expect(shellCss).toMatch(/\.design-heading\s+\.o-navbar__brand-text\s*\{[^}]*display:\s*block[^}]*text-overflow:\s*ellipsis/);
+
     // Company name carries dir="auto" so RTL does not clip the leading word of Latin company names
     const companyText = await within(header).findByText('Atelier Démo');
     const company = companyText.closest('.design-company');

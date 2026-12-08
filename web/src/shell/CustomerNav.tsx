@@ -147,10 +147,10 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
           <strong title={title}>
             {app ? (
               <Link className="o-navbar__brand" title={title} to={`/a/${app.id}/${firstAction(app, granted)}`}>
-                {title}
+                <span className="o-navbar__brand-text">{title}</span>
               </Link>
             ) : (
-              title
+              <span className="o-navbar__brand-text">{title}</span>
             )}
           </strong>
           {companyName && (
