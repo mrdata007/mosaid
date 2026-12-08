@@ -87,7 +87,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       aliases: ['amount_residual_signed', 'Montant dû signé', 'Montant résiduel signé', 'Solde signé', 'Amount Due Signed', 'Residual signed'],
       kind: 'money',
       example: customer ? '12 500,00' : '-12 500,00',
-      help: 'Colonne signée d’Odoo : positive pour une facture client, négative pour une facture fournisseur. Le signe écarte les avoirs.',
+      help: 'Colonne signée : positive pour une facture client, négative pour une facture fournisseur. Le signe écarte les avoirs.',
     },
     {
       key: 'docType',
@@ -96,7 +96,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       aliases: ['move_type', 'Type', 'Type de facture', 'Type de document', 'Type de mouvement', 'Invoice type'],
       kind: 'text',
       example: customer ? 'Facture client' : 'Facture fournisseur',
-      help: customer ? 'Odoo : Facture client. Un avoir (out_refund) est refusé.' : 'Odoo : Facture fournisseur. Un avoir (in_refund) est refusé.',
+      help: customer ? 'Facture client. Un avoir (out_refund) est refusé.' : 'Facture fournisseur. Un avoir (in_refund) est refusé.',
     },
     {
       key: 'state',
@@ -105,7 +105,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       aliases: ['state', 'État', 'Etat', 'Status', 'status_in_payment'],
       kind: 'text',
       example: 'Comptabilisé',
-      help: 'Odoo : seules les factures comptabilisées (posted) sont reprises, pas les brouillons ni les annulées.',
+      help: 'Seules les factures comptabilisées (posted) sont reprises, pas les brouillons ni les annulées.',
     },
     {
       key: 'paymentState',
@@ -114,7 +114,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       aliases: ['payment_state', 'État de paiement', 'Etat de paiement', 'Payment Status', 'Payment State'],
       kind: 'text',
       example: 'Non payé',
-      help: 'Odoo : non payé, en cours de paiement et partiellement payé restent à payer ; payé et inversé sont refusés.',
+      help: 'Non payé, en cours de paiement et partiellement payé restent à payer ; payé et inversé sont refusés.',
     },
     {
       key: 'currency',

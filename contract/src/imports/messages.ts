@@ -121,7 +121,7 @@ const SENTENCES = {
   due_before_invoice: () => 'L’échéance est antérieure à la date de facturation.',
   unknown_product_type: (p) => `Type « ${p.value ?? ''} » inconnu. Choisissez stockable, service ou consommable.`,
   goods_type_unknown: (p) =>
-    `Type « ${p.value ?? 'Biens'} » : Odoo 18 ne dit pas s'il est stockable ou consommable sans la colonne « ${p.field ?? "Suivi de l'inventaire"} ». Ajoutez cette colonne, ou choisissez le type des biens à l'étape Colonnes.`,
+    `Type « ${p.value ?? 'Biens'} » : Le fichier ne dit pas s'il est stockable ou consommable sans la colonne « ${p.field ?? "Suivi de l'inventaire"} ». Ajoutez cette colonne, ou choisissez le type des biens à l'étape Colonnes.`,
   serial_tracking_as_lot: (p) =>
     `${label(p.field)}${val(p)} : Mosaid suit les lots, pas chaque numéro de série. L'article est suivi par lot (un numéro de série = un lot), vérifiez.`,
   ice_from_other_column: (p) => `${label(p.field)} : numéro de 15 chiffres repris comme ICE${p.value ? ` (${p.value})` : ''}, vérifiez`,
@@ -129,13 +129,13 @@ const SENTENCES = {
   open_item_not_posted: (p) => `Statut${val(p)} : seules les factures comptabilisées sont reprises (pas les brouillons ni les annulées).`,
   open_item_not_open: (p) => `Statut de paiement${val(p)} : cette facture n'est plus à payer, elle n'est pas reprise.`,
   open_item_in_payment: () =>
-    "Facture « en cours de paiement » (paiement enregistré, pas encore rapproché en banque) : Odoo indique 0 restant dû, donc le montant à reprendre est inconnu. Mettez dans la colonne le montant TTC encore dû, ou retirez la ligne si le paiement est encaissé.",
+    "Facture « en cours de paiement » (paiement enregistré, pas encore rapproché en banque) : le fichier indique 0 restant dû, donc le montant à reprendre est inconnu. Mettez dans la colonne le montant TTC encore dû, ou retirez la ligne si le paiement est encaissé.",
   open_item_wrong_type: (p) => `Type de pièce${val(p)} : ce fichier ne reprend que des ${p.expected ?? 'factures'}.`,
   credit_note_refused: (p) =>
     `Avoir${val(p)} : non repris. Mosaid ne reprend que des factures impayées, jamais un avoir en positif. Saisissez cet avoir dans Mosaid, ou déduisez-le de la facture concernée avant l'import.`,
   open_file_unchecked: () => "Ce fichier ne dit pas la devise ni l'état des factures : vérifiez qu'elles sont toutes en DH, validées et non payées.",
   open_file_needs_type: () =>
-    "Ce fichier Odoo n'a ni « Type de pièce » (move_type) ni « Reste dû signé » (amount_residual_signed) : sans l'un des deux, un avoir passerait pour une facture. Ajoutez une de ces colonnes à l'export et rechargez le fichier.",
+    "Ce fichier n'a ni « Type de pièce » (move_type) ni « Reste dû signé » (amount_residual_signed) : sans l'un des deux, un avoir passerait pour une facture. Ajoutez une de ces colonnes à l'export et rechargez le fichier.",
   amount_mismatch: (p) => `Le reste dû${p.expected ? ` (${p.expected})` : ''} diffère de « ${label(p.field)} »${val(p)} : probablement une facture en devise étrangère. Corrigez-la en dirhams avant l'import.`,
   masked_value: (p) => `${label(p.field)} : valeur masquée (••), saisissez la vraie valeur`,
   blocked_by_other_line: () => "non importée : une autre ligne du fichier est refusée (import en bloc)",

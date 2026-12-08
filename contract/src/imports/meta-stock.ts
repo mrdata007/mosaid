@@ -52,7 +52,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     aliases: ['TVA', 'Taux TVA', 'Taux de TVA', 'VAT', 'Tax', 'taxes_id', 'Taxes à la vente', 'Taxes clients', 'Taxes client', 'Customer Taxes', 'Sales Taxes', 'الضريبة'],
     kind: 'decimal',
     example: '20',
-    help: 'Un taux actif de la société (20, 14, 10, 7, 0…). Un libellé Odoo « 20% 80 » donne 20.',
+    help: 'Un taux actif de la société (20, 14, 10, 7, 0…). Un libellé « 20% 80 » donne 20.',
     needs: ['sale_prices.view'],
   },
   {
@@ -71,7 +71,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     aliases: ['Suivi par lots', 'Par lot', 'Suivi lot', 'Lot', 'Tracks batches', 'Batch', 'tracking', 'Suivi', 'Tracking'],
     kind: 'boolean',
     example: 'non',
-    help: "oui / non, ou Odoo : Aucun suivi / Par lots / Par numéro de série. Un article suivi par lot n'accepte pas de stock d'ouverture importé.",
+    help: "oui / non, ou : Aucun suivi / Par lots / Par numéro de série. Un article suivi par lot n'accepte pas de stock d'ouverture importé.",
   },
   {
     key: 'weightGrams',
@@ -90,7 +90,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     aliases: ['Poids', 'Poids kg', 'Poids en kg', 'Poids en kilogrammes', 'Poids net', 'Weight', 'Weight (kg)', 'Weight in kg', 'الوزن', 'الوزن بالكيلوغرام'],
     kind: 'decimal',
     example: '2,5',
-    help: 'En kilogrammes (décimal, comme Odoo) : converti en grammes. « Poids (g) » reste en grammes.',
+    help: 'En kilogrammes (décimal) : converti en grammes. « Poids (g) » reste en grammes.',
   },
   {
     key: 'barcode',
@@ -112,7 +112,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     aliases: ['is_storable', 'Suivre l’inventaire', "Suivre l'inventaire", 'Suivi de l’inventaire', "Suivi d'inventaire", 'Track Inventory', 'Is Storable', 'Storable'],
     kind: 'boolean',
     example: 'non',
-    help: "oui / non (Odoo 18). Avec le type « Biens » : oui = stockable, non = consommable.",
+    help: "oui / non. Avec le type « Biens » : oui = stockable, non = consommable.",
   },
 ];
 

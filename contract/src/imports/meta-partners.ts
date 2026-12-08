@@ -18,13 +18,13 @@ const LEGAL_SHORT: Readonly<Record<LegalIdKind, readonly string[]>> = {
  * Odoo 18 spellings (res.partner). `company_registry` (« Company ID ») holds the ICE of a Moroccan firm (l10n_ma:
  * 15 digits) or an RC; `vat` holds the IF. The importer routes each value by its digit count (partners.ts).
  */
-const ODOO_ALIASES: Partial<Record<LegalIdKind, readonly string[]>> = {
+const EXPORT_ALIASES: Partial<Record<LegalIdKind, readonly string[]>> = {
   taxId: ['vat', 'Tax ID', 'Numéro de TVA', 'N° TVA', 'Numéro TVA', 'Identifiant TVA'],
   tradeRegister: ['company_registry', 'Company Registry', 'Company ID', 'ID de société', "ID d'entreprise", 'ID entreprise'],
 };
 
 function legalAliases(kind: LegalIdKind): string[] {
-  const out = new Set<string>([...LEGAL_ID_HEADER_SYNONYMS[kind], ...(ODOO_ALIASES[kind] ?? [])]);
+  const out = new Set<string>([...LEGAL_ID_HEADER_SYNONYMS[kind], ...(EXPORT_ALIASES[kind] ?? [])]);
   for (const s of LEGAL_SHORT[kind]) for (const p of ['No', 'N', 'Nº', 'Num.', 'Numero', 'N°']) out.add(`${p} ${s}`);
   return [...out];
 }
