@@ -1166,6 +1166,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
   'issued.non_supplier_categories': async () => ({}),
+  'issued.duplicate_candidates': async () => ({ bookId: randomUUID() }),
   'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
   'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
   'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),
