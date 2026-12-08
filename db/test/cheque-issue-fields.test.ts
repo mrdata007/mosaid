@@ -288,3 +288,50 @@ it('keeps the new fields behind the same rights, in the audit trail and out of r
   await expect(db.asUser(a.as('achats'), (q) => q('UPDATE issued_instruments SET remarks=$2 WHERE id=$1', [paper, 'direct']))).rejects.toThrow(/permission denied/);
   await expect(query(b.as('achats'), 'SELECT app.issued_get($1)', [paper])).rejects.toThrow('not_found');
 });
+
+async function withoutTriggers(run: (q: (sql: string, args?: unknown[]) => Promise<unknown[]>) => Promise<void>) {
+  await db.asAdmin(async (q) => {
+    await q('ALTER TABLE public.issued_instruments DISABLE TRIGGER USER');
+    await q('ALTER TABLE public.instrument_leaves DISABLE TRIGGER USER');
+    try { await run((sql, args) => q(sql, args)); } finally {
+      await q('ALTER TABLE public.issued_instruments ENABLE TRIGGER USER');
+      await q('ALTER TABLE public.instrument_leaves ENABLE TRIGGER USER');
+    }
+  });
+}
+
+it('refuses a spoiled leaf whose paper was reprinted on a new leaf, in the save and in the candidates', async () => {
+  const id = await book({ first_number: '0000800', last_number: '0000806' });
+  const [l1, l2] = await leaves(id);
+  const x = await save(draft(id)); // X on 0000800
+  expect((await get(x)).leafId).toBe(l1!.id);
+  // X was printed on 0000800, which was spoiled, and X was reprinted on 0000801: the old leaf keeps pointing at X.
+  await withoutTriggers(async (q) => {
+    await q("UPDATE public.instrument_leaves SET state='spoiled',spoiled_reason='Bourrage',spoiled_by=$2,spoiled_at=now() WHERE id=$1", [l1!.id, a.co.userIds.achats]);
+    await q("UPDATE public.instrument_leaves SET state='reserved',issued_instrument_id=$2 WHERE id=$1", [l2!.id, x]);
+    await q('UPDATE public.issued_instruments SET leaf_id=$2 WHERE id=$1', [x, l2!.id]);
+  });
+  expect((await get(x)).leafId).toBe(l2!.id);
+  expect((await candidates(id)).map((c) => c.number)).not.toContain('0000800');
+  await expect(save(draft(id, { duplicate_of_leaf_id: l1!.id }))).rejects.toThrow('invalid_transition');
+  // Once X itself is cancelled, its old leaf can be replaced.
+  await query(a.as('achats'), "SELECT app.issued_cancel($1,'Annulé')", [x]);
+  expect((await candidates(id)).map((c) => c.number)).toContain('0000800');
+  await expect(save(draft(id, { duplicate_of_leaf_id: l1!.id }))).resolves.toBeTruthy();
+});
+
+it('applies the payroll wall through the leaf\'s own paper link, even when the paper no longer sits on the leaf', async () => {
+  const id = await book({ first_number: '0000900', last_number: '0000906' });
+  const salary = await value<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [JSON.stringify(draft(id, { non_supplier_category: 'salaires', payee_name: 'Employé Confidentiel' }))]);
+  const leaf = (await value<Paper>(a.as('owner'), 'SELECT app.issued_get($1) AS v', [salary])).leafId!;
+  await withoutTriggers(async (q) => {
+    await q("UPDATE public.issued_instruments SET state='cancelled',cancelled_by=prepared_by,cancelled_at=now(),cancel_reason='Essai',leaf_id=NULL WHERE id=$1", [salary]);
+    await q("UPDATE public.instrument_leaves SET state='spoiled',spoiled_reason='Essai',spoiled_by=$2,spoiled_at=now() WHERE id=$1", [leaf, a.co.userIds.achats]);
+  });
+  // The paper is only reachable through leaf.issued_instrument_id now. Achats may not replace it nor see it.
+  await expect(save(draft(id, { duplicate_of_leaf_id: leaf }))).rejects.toThrow('forbidden_role');
+  expect((await candidates(id)).map((c) => c.leafId)).not.toContain(leaf);
+  // The owner may.
+  expect((await candidates(id, a.as('owner'))).map((c) => [c.leafId, c.state, c.payeeName])).toContainEqual([leaf, 'spoiled', 'Employé Confidentiel']);
+  await expect(save(draft(id, { duplicate_of_leaf_id: leaf }), a.as('owner'))).resolves.toBeTruthy();
+});

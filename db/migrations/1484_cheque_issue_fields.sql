@@ -120,13 +120,17 @@ BEGIN
     IF dup.kind<>b.kind OR dup.bank_account_id<>b.bank_account_id OR (paper IS NOT NULL AND dup.issued_instrument_id = paper) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    SELECT i.* INTO dup_paper FROM public.issued_instruments i WHERE i.company_id=c AND i.leaf_id=dup.id;
+    -- The paper of the leaf: the one the leaf points to (a reprinted paper has moved to a new leaf but the old leaf keeps
+    -- pointing to it), else the one sitting on it.
+    SELECT i.* INTO dup_paper FROM public.issued_instruments i WHERE i.company_id=c
+       AND (i.id=dup.issued_instrument_id OR i.leaf_id=dup.id) ORDER BY (i.id=dup.issued_instrument_id) DESC LIMIT 1;
     IF dup_paper.id IS NOT NULL AND NOT app._cheque_payroll_allowed(dup_paper.non_supplier_category,true) THEN RAISE EXCEPTION 'forbidden_role'; END IF;
-    -- coalesce: a live paper has a NULL outcome, and NOT NULL would let it through.
-    IF NOT coalesce(dup.state IN ('spoiled','lost')
-        OR (dup_paper.id IS NOT NULL AND (dup_paper.state='cancelled' OR coalesce(dup_paper.outcome='cancelled',false)
-            OR EXISTS (SELECT 1 FROM public.payments pm WHERE (pm.company_id,pm.id)=(c,dup_paper.payment_id) AND pm.status='cancelled'))),false)
+    -- A paper that is still alive (for example reprinted on a new leaf) is not replaced by a duplicate of its old leaf.
+    IF dup_paper.id IS NOT NULL AND NOT (dup_paper.state='cancelled' OR coalesce(dup_paper.outcome='cancelled',false)
+        OR EXISTS (SELECT 1 FROM public.payments pm WHERE (pm.company_id,pm.id)=(c,dup_paper.payment_id) AND pm.status='cancelled'))
       THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+    -- Without a paper, only a spoiled or lost leaf qualifies (a free or reserved leaf does not).
+    IF dup_paper.id IS NULL AND dup.state NOT IN ('spoiled','lost') THEN RAISE EXCEPTION 'invalid_transition'; END IF;
     IF EXISTS (SELECT 1 FROM public.issued_instruments x WHERE x.company_id=c AND x.duplicate_of_leaf_id=dup.id
                   AND x.state<>'cancelled' AND x.id IS DISTINCT FROM paper) THEN RAISE EXCEPTION 'invalid_event'; END IF;
   END IF;
@@ -367,10 +371,10 @@ BEGIN
             'state', CASE WHEN l.state IN ('spoiled', 'lost') THEN l.state ELSE 'cancelled' END,
             'payeeName', i.payee_name, 'amountCentimes', i.amount_centimes) ORDER BY l.number COLLATE "C", l.id), '[]')
     FROM public.instrument_leaves l
-    LEFT JOIN public.issued_instruments i ON (i.company_id, i.leaf_id) = (l.company_id, l.id)
+    LEFT JOIN public.issued_instruments i ON (i.company_id, i.id) = (l.company_id, l.issued_instrument_id)
     LEFT JOIN public.payments pm ON (pm.company_id, pm.id) = (i.company_id, i.payment_id)
    WHERE l.company_id = c AND l.bank_account_id = b.bank_account_id AND l.kind = b.kind
-     AND (l.state IN ('spoiled', 'lost')
+     AND ((i.id IS NULL AND l.state IN ('spoiled', 'lost'))
           OR (i.id IS NOT NULL AND (i.state = 'cancelled' OR i.outcome = 'cancelled' OR pm.status = 'cancelled')))
      AND app._cheque_payroll_allowed(i.non_supplier_category, true)
      AND NOT EXISTS (SELECT 1 FROM public.issued_instruments x
