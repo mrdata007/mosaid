@@ -22,9 +22,11 @@ import {
   renderC3,
   renderCollectionReminder,
   renderI1,
+  renderInstrumentDue,
   renderM1,
   renderM2,
   type I1Input,
+  type InstrumentDueItem,
   type MailLang,
   type Rendered,
 } from './templates.js';
@@ -38,6 +40,8 @@ export interface RunDeps {
   publicUrl: string;
   /** MAIL_UNSUBSCRIBE_SECRET. */
   secret: string;
+  /** Public origin of the web app (WEB_APP_URL), for the link in the cheque / LCN reminders. No link line when empty. */
+  appUrl?: string;
   /** The run's moment (tests); default now. */
   at?: Date;
   /** A company's run stopped: its id (a uuid, not personal data) and an error code only (QA 5). */
@@ -95,12 +99,14 @@ async function call<T>(db: Db, sql: string, params: unknown[] = []): Promise<T[]
   }
 }
 
-const SWITCH: Record<MailKind, keyof CompanyRow> = {
+/** null = no switch in mail_companies: the kind's own function reads its setting (instruments_on) and returns nothing when off. */
+const SWITCH: Record<MailKind, keyof CompanyRow | null> = {
   c1_reminder: 'c1_on',
   c2_quote: 'c2_on',
   c3_statement: 'c3_on',
   m1_new: 'm1_on',
   m2_deadlines: 'm2_on',
+  instrument_due: null,
   i1_owner: 'i1_on',
 };
 
@@ -338,7 +344,9 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
     return lang === 'ar' ? `${base}&lang=ar` : base;
   };
   const claim = async (kind: MailKind, rkind: 'customer' | 'member', rid: string, period: string, status: string): Promise<string | null> =>
-    (await call<{ v: string | null }>(db, 'SELECT app.mail_claim($1, $2, $3, $4, $5, $6)::text AS v', [company, kind, rkind, rid, period, status]))[0]!.v;
+    kind === 'instrument_due'
+      ? (await call<{ v: string | null }>(db, 'SELECT app.mail_instruments_claim($1, $2, $3, $4)::text AS v', [company, rid, period, status]))[0]!.v
+      : (await call<{ v: string | null }>(db, 'SELECT app.mail_claim($1, $2, $3, $4, $5, $6)::text AS v', [company, kind, rkind, rid, period, status]))[0]!.v;
   const finish = (id: string, status: 'sent' | 'failed' | 'unknown', error: string | null) =>
     call(db, 'SELECT app.mail_finish($1, $2, $3)', [id, status, error]);
 
@@ -382,7 +390,8 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
   }
 
   for (const kind of MAIL_KINDS) {
-    if (!co[SWITCH[kind]]) continue;
+    const sw = SWITCH[kind];
+    if (sw !== null && !co[sw]) continue;
     const onlyQueued = !due.has(kind);
     if (onlyQueued && !catchUp.has(kind)) continue;
     let queued: Set<string> | null = null;
@@ -465,6 +474,20 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
           if (v.items.length === 0) continue;
           await deliver(kind, 'member', m.user_id, period, m.address, () => renderM2({ company: co.legal_name, person: m.name, items: v.items, unsubUrl, lang }), false);
         }
+      }
+    } else if (kind === 'instrument_due') {
+      // One digest per owner per day (period = the day): every item due in 7 / 3 / 0 days, in a single e-mail.
+      const owners = await call<{ user_id: string; name: string; address: string; preferred_language: string | null; items: InstrumentDueItem[] }>(
+        db,
+        'SELECT user_id::text, name, address, preferred_language, items FROM app.mail_instruments_due($1, $2::date)',
+        [company, day.iso],
+      );
+      const appBase = (deps.appUrl ?? '').replace(/\/+$/, '');
+      const screen = /^https?:\/\//.test(appBase) ? `${appBase}/a/comptabilite/portefeuille` : '';
+      for (const o of owners) {
+        if (o.items.length === 0) continue;
+        const lang = normalizeMailLang(o.preferred_language) ?? 'fr';
+        await deliver(kind, 'member', o.user_id, day.iso, o.address, () => renderInstrumentDue({ company: co.legal_name, person: o.name, items: o.items, link: screen, lang }), false);
       }
     } else if (kind === 'i1_owner') {
       const owners = await call<{ user_id: string; address: string; preferred_language: string | null }>(db, 'SELECT user_id::text, address, preferred_language FROM app.mail_owners($1)', [company]);

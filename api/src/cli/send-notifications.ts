@@ -7,6 +7,7 @@
 //   RECOVERY_EMAIL_*         Ali's Brevo settings (the same as the owner-recovery codes). Absent = preview.
 //   MAIL_UNSUBSCRIBE_SECRET  signs the unsubscribe links (32+ characters). Absent = preview.
 //   MAIL_PUBLIC_URL          the API's public origin for those links (https). Absent = preview.
+//   WEB_APP_URL              the web app's origin, for the link in the cheque / LCN reminders (default https://app.mosaid.ma).
 // --dry-run: everything is read and the outbox rows become 'preview'; nothing is sent.
 // A company whose master switch is off is never touched. Prints counts only (never an address or a name).
 // Exit code 0 = ran; 1 = configuration error; 2 = something failed, is unknown, or a company stopped on an
@@ -58,6 +59,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         mailer,
         publicUrl,
         secret: (process.env.MAIL_UNSUBSCRIBE_SECRET ?? '').trim(),
+        appUrl: (process.env.WEB_APP_URL ?? 'https://app.mosaid.ma').trim(),
         onError: (company, code) => console.error(`send-notifications: company ${company} stopped: ${code}`),
       },
       args,

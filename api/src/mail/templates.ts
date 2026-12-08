@@ -312,6 +312,7 @@ const KIND_LABEL_FR: Record<string, string> = {
   c3_statement: 'relevés de compte',
   m1_new: 'résumés des marchés',
   m2_deadlines: 'échéances des marchés',
+  instrument_due: 'rappels d’échéance de chèques et LCN',
   i1_owner: 'résumés quotidiens',
 };
 
@@ -322,6 +323,7 @@ const KIND_LABEL_AR: Record<string, string> = {
   c3_statement: 'كشوفات الحساب',
   m1_new: 'ملخصات الصفقات العمومية',
   m2_deadlines: 'آجال الصفقات العمومية',
+  instrument_due: 'تذكيرات باستحقاق الشيكات وكمبيالات LCN',
   i1_owner: 'ملخصات يومية',
 };
 
@@ -478,6 +480,91 @@ export function renderM2(i: M2Input): Rendered {
       ? ['- aucune']
       : capped(i.items, (n) => `- ${formatDay(n.deadline)} : ${oneLine(n.reference)}, ${oneLine(n.object)} (${oneLine(n.buyer)})\n  ${n.url}`)),
     ...memberFooter(i.unsubUrl, 'fr'),
+  ]);
+}
+
+// ---- Cheque / LCN due-date reminders (one digest per owner per day) -------------------------------------------
+
+export interface InstrumentDueItem {
+  /** 'in' = received (to cash), 'out' = issued (to cover). */
+  direction: 'in' | 'out';
+  kind: 'cheque' | 'lcn';
+  number: string;
+  /** Beneficiary (issued) or drawer (received). */
+  party: string;
+  amountCentimes: string;
+  /** YYYY-MM-DD. */
+  dueDate: string;
+  /** 7, 3 or 0. */
+  daysLeft: number;
+}
+
+export interface InstrumentDueInput {
+  company: string;
+  person: string;
+  items: InstrumentDueItem[];
+  /** The Portefeuille screen ('' = no link line). */
+  link: string;
+  lang?: MailLang;
+}
+
+const DUE_SECTIONS = [0, 3, 7] as const;
+
+export function renderInstrumentDue(i: InstrumentDueInput): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
+  const ar = lang === 'ar';
+  const item = (x: InstrumentDueItem) => {
+    const num = x.number === '' ? '' : ` ${oneLine(x.number)}`;
+    const what = ar
+      ? `${x.kind === 'lcn' ? 'كمبيالة LCN' : 'شيك'}${num ? ` رقم${num}` : ''}`
+      : `${x.kind === 'lcn' ? 'LCN' : 'Chèque'}${num ? ` n°${num}` : ''}`;
+    const who = oneLine(x.party);
+    const part = who === '' ? '' : ar ? ` ${x.direction === 'out' ? 'لفائدة' : 'من'} ${who}` : ` ${x.direction === 'out' ? 'à' : 'de'} ${who}`;
+    return ar
+      ? `- ${what}${part} : ${formatMad(x.amountCentimes, 'ar')}، الاستحقاق ${formatDay(x.dueDate)}`
+      : `- ${what}${part} : ${formatMad(x.amountCentimes)}, échéance le ${formatDay(x.dueDate)}`;
+  };
+  const heading = (d: number) =>
+    ar ? `${d === 0 ? 'اليوم' : `بعد ${d} أيام`}:` : `${d === 0 ? "Aujourd'hui" : `Dans ${d} jours`} :`;
+  const group = (xs: InstrumentDueItem[], dir: 'in' | 'out') => {
+    const g = xs.filter((x) => x.direction === dir);
+    if (g.length === 0) return [];
+    const title = ar
+      ? dir === 'out'
+        ? 'صادرة (يجب توفير الرصيد):'
+        : 'واردة (للتحصيل):'
+      : dir === 'out'
+        ? 'Émis (à provisionner) :'
+        : 'Reçus (à encaisser) :';
+    return [title, ...capped(g, item, lang)];
+  };
+  const body: string[] = [];
+  for (const d of DUE_SECTIONS) {
+    const xs = i.items.filter((x) => x.daysLeft === d);
+    if (xs.length === 0) continue;
+    body.push('', heading(d), ...group(xs, 'out'), ...group(xs, 'in'));
+  }
+  const n = i.items.length;
+  const co = oneLine(i.company);
+  if (ar) {
+    return done(`استحقاقات الشيكات وكمبيالات LCN: ${n} - ${co}`, [
+      `مرحباً ${oneLine(i.person)}،`,
+      '',
+      'الشيكات وكمبيالات LCN التالية على وشك الاستحقاق:',
+      ...body,
+      ...(i.link ? ['', `للاطلاع على المحفظة: ${i.link}`] : []),
+      '',
+      'أُرسلت هذه الرسالة تلقائياً من Mosaid. يمكنكم إيقاف هذه التذكيرات من الإعدادات > الرسائل الإلكترونية التلقائية.',
+    ]);
+  }
+  return done(`Échéances de chèques et LCN : ${n} - ${co}`, [
+    `Bonjour ${oneLine(i.person)},`,
+    '',
+    'Ces chèques et LCN arrivent à échéance :',
+    ...body,
+    ...(i.link ? ['', `Voir le portefeuille : ${i.link}`] : []),
+    '',
+    'Envoyé automatiquement par Mosaid. Vous pouvez arrêter ces rappels dans Paramètres > E-mails automatiques.',
   ]);
 }
 
