@@ -105,7 +105,7 @@ function csvCell(v: string, sep: string): string {
   return safe;
 }
 
-async function unsealRib(
+export async function unsealRib(
   masterKey: MasterKey,
   companyId: string,
   scope: 'employee' | 'bank',

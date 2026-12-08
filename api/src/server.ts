@@ -35,6 +35,7 @@ import { registerCalcAiRoutes } from './ai/calc-routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { fileCalcAnnexes, registerCalcPdfRoutes, type CalcPdfDeps } from './pdf/calc-routes.js';
+import { registerBankLetterRoutes } from './pdf/bank-letter-routes.js';
 import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
 import { registerOccasionalRoutes } from './payroll/occasional-routes.js';
 import { registerCnssRoutes } from './payroll/cnss-routes.js';
@@ -508,6 +509,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     // Calculateur phase 2b: the customer-safe annex (filed with the quote) and the internal sheet (never stored)
     registerCalcPdfRoutes(scope, calcPdfDeps);
     registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
+    // 1483: ordre de virement / demande de chéquier letters to the bank (PDF streamed, the letter itself is a numbered row)
+    registerBankLetterRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // W4-4: occasional payment voucher and yearly list (streamed, never stored)
     registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
     // 1120: the month's CNSS BDS file (streamed, never stored)
