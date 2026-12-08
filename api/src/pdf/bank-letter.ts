@@ -48,7 +48,7 @@ const frDate = (iso: string): string => iso.slice(0, 10).split('-').reverse().jo
 
 /** "011519000001205000534921" -> "011 519 0000012050005349 21" (bank, city, account, key). */
 export function formatRib(rib: string): string {
-  return /^[0-9]{24}$/.test(rib) ? `${rib.slice(0, 3)} ${rib.slice(3, 6)} ${rib.slice(6, 22)} ${rib.slice(22)}` : rib;
+  return /^[0-9]{24}$/.test(rib) ? [rib.slice(0, 3), rib.slice(3, 6), rib.slice(6, 22), rib.slice(22)].join(' ') : rib; // non-breaking spaces: a RIB never breaks across two lines
 }
 
 function drawBox(doc: PDFDocument, x: number, y: number, w: number, h: number, color: string): void {

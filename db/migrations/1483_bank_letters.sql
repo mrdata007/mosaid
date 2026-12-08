@@ -22,7 +22,8 @@ CREATE TABLE public.supplier_bank_details (
   company_id  uuid NOT NULL REFERENCES public.companies (id),
   supplier_id uuid NOT NULL,
   rib_key_id  uuid NOT NULL,
-  rib_enc     bytea NOT NULL CHECK (octet_length(rib_enc) BETWEEN 16 AND 512),
+  rib_enc     bytea NOT NULL CHECK (
+    octet_length(rib_enc) BETWEEN 44 AND 552 AND substring(rib_enc FROM 1 FOR 8) = decode('4d53445256310000', 'hex')),
   rib_last4   text NOT NULL CHECK (rib_last4 ~ '^[0-9]{4}$'),
   bank_name   text CHECK (bank_name IS NULL OR (bank_name = btrim(bank_name) AND char_length(bank_name) BETWEEN 1 AND 120)),
   updated_by  uuid NOT NULL,
@@ -302,7 +303,7 @@ CREATE FUNCTION app.bank_letters_supplier_rib_exists(p_supplier uuid) RETURNS bo
   $$;
 
 -- Stores the SEALED RIB the API made (it checked the 24 digits and the MOD 97 key before sealing).
-CREATE FUNCTION app.bank_letters_supplier_rib_set(p_supplier uuid, p_key uuid, p_enc bytea, p_last4 text, p_bank text) RETURNS void
+CREATE FUNCTION app.bank_letters_supplier_rib_set(p_supplier uuid, p_key uuid, p_enc bytea, p_last4 text, p_bank text, p_replace boolean) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -311,7 +312,7 @@ CREATE FUNCTION app.bank_letters_supplier_rib_set(p_supplier uuid, p_key uuid, p
     v_bank text := nullif(btrim(coalesce(p_bank, '')), '');
   BEGIN
     PERFORM app.require_permission('supplier_payments.record');
-    IF p_last4 IS NULL OR p_last4 !~ '^[0-9]{4}$' OR p_enc IS NULL OR octet_length(p_enc) NOT BETWEEN 16 AND 512 OR p_key IS NULL THEN
+    IF p_last4 IS NULL OR p_last4 !~ '^[0-9]{4}$' OR p_enc IS NULL OR octet_length(p_enc) NOT BETWEEN 44 AND 552 OR p_key IS NULL THEN
       RAISE EXCEPTION 'rib_invalid';
     END IF;
     IF v_bank IS NOT NULL AND char_length(v_bank) > 120 THEN
@@ -319,6 +320,12 @@ CREATE FUNCTION app.bank_letters_supplier_rib_set(p_supplier uuid, p_key uuid, p
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.suppliers s WHERE s.company_id = c AND s.id = p_supplier) THEN
       RAISE EXCEPTION 'not_found';
+    END IF;
+    -- Replacing an existing RIB is the PIN-gated act: the API passes p_replace = true only once the step-up was met. The
+    -- row is locked, so a RIB added by someone else between the API's probe and this call is caught here (no PIN race).
+    PERFORM 1 FROM public.supplier_bank_details d WHERE d.company_id = c AND d.supplier_id = p_supplier FOR UPDATE;
+    IF FOUND AND p_replace IS NOT TRUE THEN
+      RAISE EXCEPTION 'pin_required';
     END IF;
     INSERT INTO public.supplier_bank_details AS d (company_id, supplier_id, rib_key_id, rib_enc, rib_last4, bank_name, updated_by)
     VALUES (c, p_supplier, p_key, p_enc, p_last4, v_bank, app.current_user_id())
@@ -673,7 +680,7 @@ BEGIN
     'app._bank_letter_supplier_key(uuid, text)',
     'app._bank_letter_wrapped_keys(jsonb)',
     'app.bank_letters_supplier_rib_exists(uuid)',
-    'app.bank_letters_supplier_rib_set(uuid, uuid, bytea, text, text)',
+    'app.bank_letters_supplier_rib_set(uuid, uuid, bytea, text, text, boolean)',
     'app.bank_letters_transfer_candidates()',
     'app._bank_letter_transfer_envelope(uuid[])',
     'app._bank_letter_transfer_preview(uuid[])',

@@ -46,9 +46,9 @@ async function transfer(c: SeededCompany, supplierId: string, amount: number, ba
   return r!.id;
 }
 // The API seals the RIB (and checks the 24 digits + MOD 97 key); the database stores the sealed blob + last4.
-const setRib = (c: SeededCompany, supplierId: string, rib: string, role: Role = 'owner', opts: { enc?: Buffer; last4?: string } = {}) =>
-  q(as(c, role), 'SELECT app.bank_letters_supplier_rib_set($1,$2,$3,$4,$5)',
-    [supplierId, c === a ? keyA : keyB, opts.enc ?? encrypted, opts.last4 ?? rib.slice(-4), 'Banque du fournisseur']);
+const setRib = (c: SeededCompany, supplierId: string, rib: string, role: Role = 'owner', opts: { enc?: Buffer; last4?: string; replace?: boolean } = {}) =>
+  q(as(c, role), 'SELECT app.bank_letters_supplier_rib_set($1,$2,$3,$4,$5,$6)',
+    [supplierId, c === a ? keyA : keyB, opts.enc ?? encrypted, opts.last4 ?? rib.slice(-4), 'Banque du fournisseur', opts.replace ?? true]);
 const issue = (c: SeededCompany, ids: string[], opts: { event?: string; role?: Role; city?: string | null } = {}) =>
   q<{ v: { id: string; replay: boolean } }>(
     as(c, opts.role ?? 'owner'),
@@ -218,6 +218,19 @@ it('keeps the tables and the audit log private: no app_user privilege, letters a
   expect(ribAudit[0]!.new_row.rib_enc).toBe('[masqué]');
   expect(ribAudit[0]!.new_row.rib_last4).toMatch(/^[0-9]{4}$/); // the last 4 stay visible: a change reads …1234 -> …5678
   await expect(t.asAdmin((run) => run('UPDATE public.bank_letters SET total_centimes = 1'))).rejects.toThrow('immutable_row');
+});
+
+it('refuses to replace an existing supplier RIB unless the caller says the PIN was met (no PIN race), row unchanged', async () => {
+  const s = await supplier(a, 'Fournisseur course PIN');
+  await setRib(a, s, RIB_OK, 'owner', { replace: false }); // first RIB: nothing to replace, no PIN
+  const read = () => t.asAdmin((run) => run<{ rib_last4: string }>('SELECT rib_last4 FROM public.supplier_bank_details WHERE supplier_id = $1', [s])).then((r) => r[0]!.rib_last4);
+  expect(await read()).toBe(RIB_OK.slice(-4));
+  await expect(setRib(a, s, RIB_OK_2, 'owner', { replace: false })).rejects.toThrow('pin_required');
+  expect(await read()).toBe(RIB_OK.slice(-4)); // unchanged
+  await setRib(a, s, RIB_OK_2, 'owner', { replace: true });
+  expect(await read()).toBe(RIB_OK_2.slice(-4));
+  // The seal must carry the MSDRV1 header like bank_accounts.rib_enc
+  await expect(setRib(a, s, RIB_OK, 'owner', { enc: Buffer.alloc(64, 1) })).rejects.toThrow();
 });
 
 it('keeps no clear RIB in a letter: the snapshot holds each line sealed (blob + last4)', async () => {

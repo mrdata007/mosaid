@@ -252,7 +252,7 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
     return inTransaction(deps.pool, async (conn) => {
       const { session } = await enterAsCaller(conn, deps, token, { name: 'bank_letters.supplier_rib', shop: false, stepUp: replacing }, {});
       const [keyId, enc, last4] = await sealSupplierRib(conn, master, session.companyId, p.supplierId, p.rib);
-      await conn.query('SELECT app.bank_letters_supplier_rib_set($1,$2,$3,$4,$5)', [p.supplierId, keyId, enc, last4, p.bankName ?? null]);
+      await conn.query('SELECT app.bank_letters_supplier_rib_set($1,$2,$3,$4,$5,$6)', [p.supplierId, keyId, enc, last4, p.bankName ?? null, replacing]);
       return BankLetterOk.parse({ ok: true });
     });
   });

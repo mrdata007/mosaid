@@ -147,7 +147,8 @@ it('previews the order and makes the PDF: letterhead, bank, RIBs, 12 345,67 in f
   expect(text).toContain('Banque test');
   expect(text).toContain('Agence : Maarif');
   expect(text).toContain(`Objet : Ordre de virement N° OV-${year}-0001`);
-  expect(text).toContain('Par le débit de notre compte n° 011 519 0000012050005349 21');
+  // The RIB is written with non-breaking spaces so it never breaks across two lines.
+  expect(text).toContain('Par le débit de notre compte n° 011 519 0000012050005349 21');
   expect(text).toContain('Bois du Nord SARL');
   expect(text).toContain('12 345,67');
   expect(text).toContain('douze mille trois cent quarante-cinq dirhams et soixante-sept centimes');
@@ -279,7 +280,8 @@ it('makes the book request DC-YYYY-NNNN, suggests a new book when few leaves rem
   const text = pdfText(res.rawPayload);
   expect(text).toContain(`Objet : Demande de chéquier N° DC-${year}-0001`);
   expect(text).toContain('25 formules de chèque');
-  expect(text).toContain('011 519 0000012050005349 21');
+  expect(text).toContain('011 519 0000012050005349 21');
+  expect(text).not.toContain('011 519'); // never a plain space inside the RIB
   expect(text).toContain('Le gérant');
   const lcnRes = await request(lcn.json().data.id);
   expect(numberOf(lcnRes)).toBe(`DC-${year}-0002`);
@@ -364,7 +366,7 @@ it('a letter that cannot be drawn gives its number back: an unreadable supplier 
   const bad = await supplier(co, 'Fournisseur au RIB illisible');
   const key = await db.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM public.company_file_keys WHERE company_id = $1 AND retired_at IS NULL', [co.companyId]));
   await db.asAdmin((q) => q(`INSERT INTO public.supplier_bank_details (company_id, supplier_id, rib_key_id, rib_enc, rib_last4, updated_by)
-    VALUES ($1,$2,$3,$4,'0000',$5)`, [co.companyId, bad, key[0]!.id, Buffer.alloc(80, 7), co.userIds.owner]));
+    VALUES ($1,$2,$3,$4,'0000',$5)`, [co.companyId, bad, key[0]!.id, Buffer.concat([Buffer.from([0x4d, 0x53, 0x44, 0x52, 0x56, 0x31, 0, 0]), Buffer.alloc(72, 7)]), co.userIds.owner]));
   const counter = () => db.asAdmin((q) => q<{ n: number }>(`SELECT last_number AS n FROM public.document_counters WHERE company_id = $1 AND doc_type = 'bank_letter_transfer'`, [co.companyId])).then((r) => r[0]!.n);
   const before = await counter();
   const p = await transfer(bad, 4000, bank1);
