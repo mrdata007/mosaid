@@ -49,6 +49,9 @@ declare module 'pdfkit' {
     restore(): this;
     transform(a: number, b: number, c: number, d: number, e: number, f: number): this;
     rect(x: number, y: number, width: number, height: number): this;
+    roundedRect(x: number, y: number, width: number, height: number, radius?: number): this;
+    fill(color?: string): this;
+    image(src: string | Buffer, x: number, y: number, options?: { fit?: [number, number]; align?: string; valign?: string }): this;
     clip(rule?: 'even-odd' | 'non-zero'): this;
     lineWidth(width: number): this;
     rotate(angle: number, options?: { origin?: [number, number] }): this;
