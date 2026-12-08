@@ -427,3 +427,65 @@
 .lang-na { color: var(--muted, #6b6b7b); cursor: default; }
 .lang-na small { font-size: .8em; }
 .mpanel > .lang-na { display: block; padding: 16px 4px; border-bottom: 1px solid var(--line); font: 600 20px/1.2 var(--head); }
+
+/* Narrow phones: tables scroll inside their own box and the end-of-page buttons wrap, so the page never scrolls sideways. */
+@media (max-width: 700px) {
+  .doc__sec table { display: block; max-width: 100%; overflow-x: auto; }
+  .doc__end .btn { max-width: 100%; white-space: normal; text-align: center; }
+}
+
+/* Prix de revient d'atelier: grouped fields and material rows (stacked at phone width, 44 px targets). */
+.calc__set {
+  margin: 0 0 20px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-s);
+  min-inline-size: 0;
+}
+
+.calc__set legend {
+  padding-inline: 6px;
+  font: 600 16px/1.3 var(--head);
+  color: var(--ink);
+}
+
+.calc__mat {
+  margin-block-end: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px dashed var(--border);
+}
+
+.calc__mat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.calc__mat-del {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+.calc__mat-del:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.calc__sub {
+  margin-block: 24px 6px;
+  font: 600 18px/1.3 var(--head);
+}
+
+.calc__set .calc__actions {
+  margin-block: 4px 10px;
+}
+
+@media (max-width: 640px) {
+  .calc__mat-grid {
+    grid-template-columns: 1fr;
+  }
+  .calc__mat-del {
+    inline-size: 100%;
+  }
+}

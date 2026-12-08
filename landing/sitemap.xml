@@ -95,7 +95,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-gestion-production-atelier.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tasnii-warcha.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
@@ -721,6 +721,10 @@
     <lastmod>2026-12-06</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/outils/calculateur-prix-de-revient-atelier.html</loc>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/modeles/</loc>
     <lastmod>2026-12-06</lastmod>
   </url>
@@ -809,6 +813,18 @@
     <lastmod>2026-12-06</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/secteurs/logiciel-gestion-atelier-ferronnerie-construction-metallique-maroc.html</loc>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/secteurs/logiciel-gestion-atelier-impression-enseignes-maroc.html</loc>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/secteurs/logiciel-gestion-production-agroalimentaire-pme-maroc.html</loc>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/comparatifs/</loc>
     <lastmod>2026-12-06</lastmod>
   </url>
@@ -829,8 +845,16 @@
     <lastmod>2026-12-06</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/comparatifs/alternative-odoo-maroc.html</loc>
+    <lastmod>2026-12-08</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/maroc/</loc>
     <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/maroc/logiciel-gestion-pme-casablanca.html</loc>
+    <lastmod>2026-12-08</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html</loc>
