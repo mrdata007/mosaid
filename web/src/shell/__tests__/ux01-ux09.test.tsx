@@ -233,7 +233,7 @@ describe('UX-09: Phone navbar declutter (< 480px) & Profile menu utilities', () 
     expect(brandText).not.toBeNull();
     expect(brandText).toHaveTextContent('Ventes');
     const shellCss = readFileSync(join(process.cwd(), 'src/shell/shell.css'), 'utf8');
-    expect(shellCss).toMatch(/\.design-heading\s+\.o-navbar__brand-text\s*\{[^}]*display:\s*block[^}]*text-overflow:\s*ellipsis/);
+    expect(shellCss).toMatch(/\.design-heading\s+\.o-navbar__brand-text\s*\{[^}]*display:\s*block[^}]*text-overflow:\s*ellipsis[^}]*color:\s*inherit[^}]*font:\s*inherit/);
 
     // Company name carries dir="auto" so RTL does not clip the leading word of Latin company names
     const companyText = await within(header).findByText('Atelier Démo');
