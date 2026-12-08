@@ -218,19 +218,20 @@ describe('S2-2: "Montant TTC" taken for the open amount beside a paid column', (
     await h.mapJob(owner, id, { reference: 0, partner: 1, date: 2, amount: 3 }, options);
     const checked = await h.checkAll(owner, id);
     const totalNote = { code: 'totals_mismatch', params: { fileTotal: '0,00', expected: '1 000,00' } }; // unresolved customer
-    expect(checked.fileNotes).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Montant TTC', paid: 'Réglé' } }, totalNote]);
+    // no devise / statut / type column in the file: the file note says so too (open_file_unchecked)
+    expect(checked.fileNotes).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Montant TTC', paid: 'Réglé' } }, { code: 'open_file_unchecked', params: null }, totalNote]);
     expect(importMessage('open_amount_is_ttc', checked.fileNotes![0]!.params!)).toMatch(/^attention : « Reste à payer » est lu dans la colonne « Montant TTC »/);
     // the same file mapped on the remaining column (a new upload: unmapped cells are dropped at the first test): no note
     const id2 = randomUUID();
     expect((await h.upload(owner, id2, file, 'customer_open_items', 'ouverture-2.csv')).status).toBe(200);
     await h.mapJob(owner, id2, { reference: 0, partner: 1, date: 2, amount: 5 }, options);
-    expect((await h.checkAll(owner, id2)).fileNotes).toEqual([totalNote]);
+    expect((await h.checkAll(owner, id2)).fileNotes).toEqual([{ code: 'open_file_unchecked', params: null }, totalNote]);
   });
 
   it('fileNotes: only for the opening-invoice targets', () => {
     const headers = ['N° facture', 'Client', 'Date', 'Total TTC', 'Payé'];
     const mapping = { reference: 0, partner: 1, date: 2, amount: 3 };
-    expect(fileNotes({ target: 'customer_open_items', headers, mapping })).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Total TTC', paid: 'Payé' } }]);
+    expect(fileNotes({ target: 'customer_open_items', headers, mapping })).toEqual([{ code: 'open_amount_is_ttc', params: { column: 'Total TTC', paid: 'Payé' } }, { code: 'open_file_unchecked', params: null }]);
     expect(fileNotes({ target: 'customers', headers, mapping })).toEqual([]);
   });
 });
