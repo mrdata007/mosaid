@@ -249,6 +249,10 @@ describe('Atelier AI budget is 5 USD (0912)', () => {
     const at = await createMinimalCompany('Atelier Budget SARL');
     const pro = await createMinimalCompany('Pro Budget SARL');
     const ma = await createMinimalCompany('Marches Budget SARL');
+    // 1481: paid/active companies use their own tier's monthly AI budget (trials use Atelier's cap).
+    await t.asAdmin((q) =>
+      q(`UPDATE public.companies SET plan_state = 'active' WHERE id = ANY($1::uuid[])`, [[at.companyId, pro.companyId, ma.companyId]]),
+    );
     await setTier(at.companyId, 'atelier');
     await setTier(ma.companyId, 'marches');
     expect(await limit(at.companyId)).toBe('5000000');
@@ -274,6 +278,84 @@ describe('Atelier AI budget is 5 USD (0912)', () => {
     // Back to the default: the plan's 5 USD applies.
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [co.companyId]));
     expect(await limit(co.companyId)).toBe('5000000');
+  });
+});
+
+describe('Trial AI budget matches Atelier plan (1481)', () => {
+  const limit = (companyId: string) =>
+    t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
+  const setTier = (companyId: string, tier: string) =>
+    asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 1481']));
+
+  it('gives real trial companies Atelier budget (5 USD) regardless of plan_tier, while active companies keep their tier budget', async () => {
+    const trialPro = await createMinimalCompany('Trial Pro SARL');
+    const trialMarches = await createMinimalCompany('Trial Marches SARL');
+    await setTier(trialMarches.companyId, 'marches');
+
+    // Real trial companies (plan_state = 'trial', not in app.test_companies) get Atelier's 5 000 000 micro-USD.
+    expect(await limit(trialPro.companyId)).toBe('5000000');
+    expect(await limit(trialMarches.companyId)).toBe('5000000');
+
+    // Downstream consumers (plan_summary, text_chat_status) see 5 000 000 and budget_blocked = false.
+    const summary = await t.asUser(trialPro.ownerCtx, (q) => q<{ ai_budget_micro_usd: string }>('SELECT ai_budget_micro_usd::text FROM app.plan_summary()'));
+    expect(summary[0]!.ai_budget_micro_usd).toBe('5000000');
+    const chatStatus = await t.asUser(trialPro.ownerCtx, (q) =>
+      q<{ budget_blocked: boolean }>(`SELECT budget_blocked FROM app.text_chat_status('gemini-4-neon')`),
+    );
+    expect(chatStatus[0]!.budget_blocked).toBe(false);
+
+    // Extra AI packs still add on top of the trial Atelier cap (5 + 4 = 9 USD).
+    await asStaff((q) =>
+      q('SELECT staff.add_ai_doc_pack_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), trialPro.companyId, 1, 'pack essai 100 docs']),
+    );
+    expect(await limit(trialPro.companyId)).toBe('9000000');
+
+    // Explicit staff ai_budgets override still takes precedence on trial companies, and NULL reverts to Atelier (5 USD).
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 8000000)', [trialMarches.companyId]));
+    expect(await limit(trialMarches.companyId)).toBe('8000000');
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 0)', [trialMarches.companyId]));
+    expect(await limit(trialMarches.companyId)).toBe('0');
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [trialMarches.companyId]));
+    expect(await limit(trialMarches.companyId)).toBe('5000000');
+
+    // Moving a company from trial to active unlocks its own plan tier budget (pro = 12 USD, marches = 24 USD).
+    await t.asAdmin((q) => q(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [trialMarches.companyId]));
+    expect(await limit(trialMarches.companyId)).toBe('24000000');
+    const activePro = await createMinimalCompany('Active Pro SARL');
+    await t.asAdmin((q) => q(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [activePro.companyId]));
+    expect(await limit(activePro.companyId)).toBe('12000000');
+  });
+
+  it('keeps app.test_companies capped at 0 unless an explicit ai_budgets override is set, and keeps _ai_limit owned by app_owner / revoked from PUBLIC', async () => {
+    const testCo = await createMinimalCompany('Clone Test SARL');
+    await t.asAdmin((q) => q('INSERT INTO app.test_companies (company_id) VALUES ($1)', [testCo.companyId]));
+
+    // Test company gets 0 without override (even in trial), so text_chat_status reports budget_blocked = true.
+    expect(await limit(testCo.companyId)).toBe('0');
+    const chatStatus = await t.asUser(testCo.ownerCtx, (q) =>
+      q<{ budget_blocked: boolean }>(`SELECT budget_blocked FROM app.text_chat_status('gemini-4-neon')`),
+    );
+    expect(chatStatus[0]!.budget_blocked).toBe(true);
+
+    // Explicit staff override still works on a test company.
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 2500000)', [testCo.companyId]));
+    expect(await limit(testCo.companyId)).toBe('2500000');
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [testCo.companyId]));
+    expect(await limit(testCo.companyId)).toBe('0');
+
+    // Owner and grants on app._ai_limit(uuid) remain strict.
+    const meta = await t.asAdmin((q) =>
+      q<{ owner: string; pub: boolean; usr: boolean; auth: boolean }>(
+        `SELECT pg_get_userbyid(p.proowner) AS owner,
+                has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
+                has_function_privilege('app_user', p.oid, 'EXECUTE') AS usr,
+                has_function_privilege('app_auth', p.oid, 'EXECUTE') AS auth
+           FROM pg_proc p
+           JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'app' AND p.proname = '_ai_limit'`,
+      ),
+    );
+    expect(meta).toEqual([{ owner: 'app_owner', pub: false, usr: false, auth: false }]);
   });
 });
 

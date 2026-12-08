@@ -87,7 +87,7 @@
 }
 
 /* The button is mounted (Shell Frame): every screen's scroller ends with the reserved room. */
-.o-webclient:has(.mo-asst-root) .o-content {
+.o-webclient:has(.mo-asst-root) :is(.o-content, .o-home, .o-offers) {
   padding-block-end: calc(20px + 56px + 12px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -117,20 +117,41 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   50% { transform: translateY(-4px); }
 }
 
-/* On phone (375 px), lift above bottom status bars, Save buttons and toasts. */
+/* UX-04: On phone (< 48em):
+   - Hide the floating Mosaid IA FAB on screens with a sticky bottom action bar (Pointage roll call,
+     record forms with a pinned primary action, Calculateur wizard, Vérification bulk bar, or any
+     open modal dialog) so it never covers Signer / Enregistrer / Confirmer / modal actions.
+   - On all other scrollable phone screens (lists, Accueil, Balance âgée, /apps, /abonnement, /profil),
+     keep the FAB tucked in the bottom-end corner and reserve 84 px + safe-area bottom clearance so
+     scrolling reveals every last money figure and KPI card cleanly above the FAB. */
 @media (width < 48em) {
   .mo-asst-root {
-    inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px));
+    inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
     inset-inline-end: 14px;
   }
 
-  .o-webclient:has(.mo-asst-root) .o-content {
-    padding-block-end: calc(76px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+  .o-webclient:has(.mo-asst-root) :is(.o-content, .o-home, .o-offers) {
+    padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
   .mo-asst-root[data-side="start"] {
     inset-inline-end: auto;
     inset-inline-start: 14px;
+  }
+
+  body:has(
+    .o-pt-bar,
+    .o-sticky-action,
+    .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary,
+    .o-calc-actions--wizard,
+    .o-verif__bulk,
+    .o-dialog
+  ) .mo-asst-root {
+    display: none;
+  }
+
+  .o-webclient:has(.o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary) .o-content {
+    padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

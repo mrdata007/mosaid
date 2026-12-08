@@ -6,6 +6,9 @@
 //   - reader-off message ("Reçu dans la Boîte de réception. Un membre de l'équipe le traitera." + link)
 //   - off-switch message ("Bientôt disponible pour votre société") while Fichier still works
 //   - Parler uses the EXISTING shared voice session (mock) with Accueil's TalkToSaid (never two at once)
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -150,6 +153,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await setLanguage('fr', document, '');
   vi.restoreAllMocks();
 });
@@ -158,24 +162,24 @@ describe('AssistantWidget visibility and positioning', () => {
   it('shows the floating logo on app pages, and hides it on login/PIN, shared/shop device, /a/poste, and for users with no right', async () => {
     // 1. Signed-in app page -> shown
     const appView = renderInShell({ path: '/a/ventes/devis' });
-    expect(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' })).toBeInTheDocument();
     appView.unmount();
 
     // 2. Login / PIN screen -> hidden
     const loginView = renderInShell({ session: { state: 'signed_out', displayName: 'Samir' } });
-    await waitFor(() => expect(screen.queryByRole('button', { name: "Ouvrir l'assistant Mosaid" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ouvrir Mosaid IA' })).not.toBeInTheDocument());
     loginView.unmount();
 
     // 3. Shared / shop device -> hidden
     const shopView = renderInShell({ session: { state: 'signed_in', displayName: 'Atelier', shared: true } });
     await waitFor(() => expect(screen.getByText('App Page')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: "Ouvrir l'assistant Mosaid" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ouvrir Mosaid IA' })).not.toBeInTheDocument();
     shopView.unmount();
 
     // 4. Shop floor route /a/poste/travail -> hidden
     const posteView = renderInShell({ path: '/a/poste/travail' });
     await waitFor(() => expect(screen.getByText('App Page')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: "Ouvrir l'assistant Mosaid" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ouvrir Mosaid IA' })).not.toBeInTheDocument();
     posteView.unmount();
 
     // 5. User with NO right (not owner/admin, no inbox.submit) -> hidden
@@ -189,25 +193,25 @@ describe('AssistantWidget visibility and positioning', () => {
     await waitFor(() => expect(screen.getByText('App Page')).toBeInTheDocument());
     // Wait for status queries to settle
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByRole('button', { name: "Ouvrir l'assistant Mosaid" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ouvrir Mosaid IA' })).not.toBeInTheDocument();
     noRightView.unmount();
   });
 
   it('positions on inline-end (bottom-right in FR, bottom-left in AR) and supports swapping side, opening, closing and Escape', async () => {
     const user = userEvent.setup();
     renderInShell();
-    const fab = await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" });
+    const fab = await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' });
     expect(fab.closest('.mo-asst-root')).toHaveAttribute('data-side', 'end');
 
     // Switch to Arabic (RTL): root stays data-side="end" (logical inset-inline-end = left in RTL!)
     await setLanguage('ar', document, '');
     expect(document.documentElement.dir).toBe('rtl');
-    const arFab = await screen.findByRole('button', { name: 'فتح مساعد Mosaid' });
+    const arFab = await screen.findByRole('button', { name: 'فتح Mosaid IA' });
     expect(arFab.closest('.mo-asst-root')).toHaveAttribute('data-side', 'end');
 
-    // Open panel (first lazy import of AssistantPanel may take >1s under load)
+    // Open panel (first lazy import of AssistantPanel may take >1s under load); header is "Mosaid IA" in AR too!
     await user.click(arFab);
-    const dialog = await screen.findByRole('dialog', { name: 'مساعد' }, { timeout: 10_000 });
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     expect(dialog).toBeInTheDocument();
 
     // Swap side button moves it to start
@@ -217,7 +221,7 @@ describe('AssistantWidget visibility and positioning', () => {
     // Escape closes the panel and returns focus
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(await screen.findByRole('button', { name: 'فتح مساعد Mosaid' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'فتح Mosaid IA' })).toBeInTheDocument();
   });
 });
 
@@ -231,8 +235,8 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
         text: { available: false, on: false, allowed: false, inboxReaderAvailable: true },
       }),
     });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' });
     expect(within(dialog).getByText('Bientôt disponible pour votre société')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Fichier' })).toBeEnabled();
   });
@@ -251,8 +255,8 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
         },
       },
     });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const input = await screen.findByLabelText('Message à Mosaid');
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const input = await screen.findByLabelText('Message à Mosaid IA');
     await user.type(input, 'Solde ?{Enter}');
 
     expect(await screen.findByText(/Facture en attente/)).toBeInTheDocument();
@@ -282,7 +286,7 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
       }),
     });
 
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(fileInput).not.toBeNull();
 
@@ -291,7 +295,7 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
 
     // Verified inbox.upload called + "Lu : facture fournisseur Atlas Négoce, 1 200,00 DH" rendered with <bdi dir="ltr">
     await waitFor(() => expect(transport.calls.some((c) => c.name === 'inbox.upload')).toBe(true));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' });
     expect(await within(dialog).findByText(/Atlas Négoce/)).toBeInTheDocument();
     const amountBdi = dialog.querySelector('.mo-asst-file-card bdi[dir="ltr"]');
     expect(amountBdi).not.toBeNull();
@@ -307,7 +311,7 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
       }),
     });
 
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     const img = new File(['fake-jpeg'], 'recu.jpg', { type: 'image/jpeg' });
     fireEvent.change(fileInput, { target: { files: [img] } });
@@ -395,8 +399,8 @@ describe('Shared voice chat session (Parler in panel + TalkToSaid on Accueil)', 
     );
 
     // Open assistant panel and click Parler
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' });
     await user.click(within(dialog).getByRole('button', { name: 'Parler' }));
 
     // Both Accueil's TalkToSaid AND the panel reflect the live listening session; only ONE start call was made
@@ -428,10 +432,10 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
   it('is non-modal (aria-modal false), the button stays visible and toggles it, and the old Parler / Écrire / Fichier tabs are gone', async () => {
     const user = userEvent.setup();
     renderInShell();
-    const fab = await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" });
+    const fab = await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' });
     expect(fab).toHaveAttribute('aria-expanded', 'false');
     await user.click(fab);
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     expect(dialog).toHaveAttribute('aria-modal', 'false');
     expect(fab).toHaveAttribute('aria-expanded', 'true');
     // The page behind is still there and usable.
@@ -439,7 +443,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     expect(within(dialog).queryByRole('button', { name: 'Écrire' })).not.toBeInTheDocument();
     expect(dialog.querySelector('.mo-asst-modes')).toBeNull();
     // Focus goes into the composer on open.
-    await waitFor(() => expect(within(dialog).getByLabelText('Message à Mosaid')).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByLabelText('Message à Mosaid IA')).toHaveFocus());
     // Tapping the button again closes the window and keeps the focus on the button.
     await user.click(fab);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -449,8 +453,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
   it('empty state shows the greeting and 4 suggestions; tapping one sends it', async () => {
     const user = userEvent.setup();
     const { transport } = renderInShell({ routes: ANSWER });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     expect(within(dialog).getByText('Comment puis-je vous aider ?')).toBeInTheDocument();
     const group = within(dialog).getByRole('group', { name: 'Idées de questions' });
     const chips = within(group).getAllByRole('button');
@@ -471,9 +475,9 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
   it('composer: send disabled when empty, Shift+Enter makes a new line, Enter sends', async () => {
     const user = userEvent.setup();
     const { transport } = renderInShell({ routes: ANSWER });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
-    const input = within(dialog).getByLabelText('Message à Mosaid');
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    const input = within(dialog).getByLabelText('Message à Mosaid IA');
     expect(input.tagName).toBe('TEXTAREA');
     const send = within(dialog).getByRole('button', { name: 'Envoyer' });
     expect(send).toBeDisabled();
@@ -493,8 +497,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
   it('paperclip (Fichier) and microphone (Parler) live inside the composer; the paperclip opens the file picker', async () => {
     const user = userEvent.setup();
     renderInShell();
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     const composer = dialog.querySelector('.mo-asst-composer') as HTMLElement;
     expect(composer).not.toBeNull();
     const clip = within(composer).getByRole('button', { name: 'Fichier' });
@@ -511,8 +515,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     renderInShell({
       ops: baseOps({ permissions: ['sales.view'], voice: { available: true, on: false, isOwner: true } }),
     });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     const composer = dialog.querySelector('.mo-asst-composer') as HTMLElement;
     expect(within(composer).getByRole('button', { name: 'Fichier' })).toBeDisabled();
     const mic = within(composer).getByRole('button', { name: 'Parler' });
@@ -524,11 +528,11 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
   it('Nouvelle conversation clears the thread and brings the suggestions back', async () => {
     const user = userEvent.setup();
     const { transport } = renderInShell({ routes: ANSWER });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     const newChat = within(dialog).getByRole('button', { name: 'Nouvelle conversation' });
     expect(newChat).toBeDisabled();
-    await user.type(within(dialog).getByLabelText('Message à Mosaid'), 'Solde ?{Enter}');
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Solde ?{Enter}');
     expect(await within(dialog).findByText(/Clients qui doivent/)).toBeInTheDocument();
     const firstConversation = (textCalls(transport)[0]!.input as { conversationId: string }).conversationId;
 
@@ -536,7 +540,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     expect(within(dialog).queryByText(/Clients qui doivent/)).not.toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: 'Idées de questions' })).toBeInTheDocument();
 
-    await user.type(within(dialog).getByLabelText('Message à Mosaid'), 'Encore ?{Enter}');
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Encore ?{Enter}');
     await waitFor(() => expect(textCalls(transport)).toHaveLength(2));
     const second = textCalls(transport)[1]!.input as { conversationId: string; history: unknown[] };
     expect(second.conversationId).not.toBe(firstConversation);
@@ -547,14 +551,92 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const user = userEvent.setup();
     const recordId = '00000000-0000-4000-8000-0000000000ab';
     const { transport } = renderInShell({ routes: ANSWER, path: `/a/ventes/devis/${recordId}` });
-    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
-    await user.type(within(dialog).getByLabelText('Message à Mosaid'), "C'est quoi ce devis ?{Enter}");
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), "C'est quoi ce devis ?{Enter}");
     await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
     const body = textCalls(transport)[0]!.input as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
     expect(body.page).toEqual({ app: 'ventes', action: 'devis', recordId });
     // Nothing from the screen itself goes out.
     expect(JSON.stringify(body)).not.toContain('Record Page');
+  });
+});
+
+describe('UX-03: Mosaid IA budget-reached state & naming (FR & AR)', () => {
+  it('FR: shows one clear line (no duplicate placeholder) + Choisir une formule (/abonnement) + WhatsApp button', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
+    const user = userEvent.setup();
+    renderInShell({
+      ops: baseOps({ text: { available: true, on: true, allowed: true, budgetBlocked: true } }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+
+    // Single budget line — never repeated twice (and NOT duplicated in the disabled textarea placeholder).
+    expect(within(dialog).getAllByText('Budget Mosaid IA du mois atteint.')).toHaveLength(1);
+    const input = within(dialog).getByLabelText('Message à Mosaid IA') as HTMLTextAreaElement;
+    expect(input).toBeDisabled();
+    expect(input.placeholder).toBe('');
+
+    // Two clear action buttons: Choisir une formule (/abonnement) + WhatsApp (wa.me)
+    const planLink = within(dialog).getByRole('link', { name: 'Choisir une formule' });
+    expect(planLink).toHaveAttribute('href', '/abonnement');
+    const waLink = within(dialog).getByRole('link', { name: 'WhatsApp' });
+    expect(waLink).toHaveAttribute('href', 'https://wa.me/212600000000');
+    expect(waLink).toHaveAttribute('target', '_blank');
+  });
+
+  it('AR: keeps "Mosaid IA" header, shows one clear Arabic budget line + اختيار صيغة + واتساب', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
+    const user = userEvent.setup();
+    await setLanguage('ar', document, '');
+    renderInShell({
+      ops: baseOps({ text: { available: true, on: true, allowed: true, budgetBlocked: true } }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+
+    expect(within(dialog).getByRole('heading', { name: 'Mosaid IA' })).toBeInTheDocument();
+    expect(within(dialog).getAllByText('بلغت ميزانية Mosaid IA لهذا الشهر حدها.')).toHaveLength(1);
+    const input = within(dialog).getByLabelText('رسالة إلى Mosaid IA') as HTMLTextAreaElement;
+    expect(input).toBeDisabled();
+    expect(input.placeholder).toBe('');
+
+    expect(within(dialog).getByRole('link', { name: 'اختيار صيغة' })).toHaveAttribute('href', '/abonnement');
+    expect(within(dialog).getByRole('link', { name: 'واتساب' })).toHaveAttribute('href', 'https://wa.me/212600000000');
+  });
+
+  it('switches cleanly to the single budget-reached card when POST /v1/text-chat/message returns ai_budget_exceeded', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
+    const user = userEvent.setup();
+    renderInShell({
+      routes: {
+        'POST /v1/text-chat/message': { status: 403, body: { code: 'ai_budget_exceeded' } },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Test{Enter}');
+
+    await waitFor(() => expect(within(dialog).getAllByText('Budget Mosaid IA du mois atteint.')).toHaveLength(1));
+    expect(within(dialog).getByRole('link', { name: 'Choisir une formule' })).toHaveAttribute('href', '/abonnement');
+    expect(within(dialog).getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212600000000');
+  });
+});
+
+describe('UX-04: Phone FAB collision guard & bottom clearance CSS', () => {
+  it('hides .mo-asst-root on phone screens with sticky bottom bars/dialogs and reserves 84px+safe-area bottom clearance', () => {
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const fabCss = readFileSync(resolve(dir, '../fab.css'), 'utf8');
+    // Phone media query (< 48em) hides FAB when Pointage bar, sticky form action, wizard bar, bulk bar, or dialog is present
+    expect(fabCss).toMatch(/@media\s*\(width\s*<\s*48em\)/);
+    expect(fabCss).toContain('.o-pt-bar');
+    expect(fabCss).toContain('.o-sticky-action');
+    expect(fabCss).toContain('.o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary');
+    expect(fabCss).toContain('.o-dialog');
+    expect(fabCss).toMatch(/\.mo-asst-root\s*\{\s*display:\s*none;/);
+    // Scrollable phone containers keep 84px + safe-area bottom clearance
+    expect(fabCss).toContain('padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px))');
   });
 });

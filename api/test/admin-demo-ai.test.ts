@@ -56,8 +56,8 @@ beforeAll(async () => {
     ids[p.ice] = r[0]!.id;
   }
   co = await seedCompany(t, 'IA Gamma SARL');
-  // 0422: with no budget row the limit is the plan's (Pro: 12 USD); pinned, the usage tests count on it
-  await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'pro' WHERE id = $1`, [co.companyId]));
+  // 0422 / 1481: active company with no budget row uses its plan's limit (Pro: 12 USD); pinned, the usage tests count on it
+  await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'pro', plan_state = 'active' WHERE id = $1`, [co.companyId]));
   await t.asAdmin(async (q) => {
     await q('SET LOCAL session_replication_role = replica');
     for (const [task, model, cost, outcome] of [

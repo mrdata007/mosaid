@@ -377,8 +377,8 @@ describe('T28: AI usage per company — numbers only, never proposal_id / user_i
   beforeAll(async () => {
     A = await seedCompany(t, 'IA Alpha SARL');
     B = await seedCompany(t, 'IA Beta SARL');
-    // 0422: with no budget row the limit is the plan's (Pro: 12 USD); pinned, the by-company test counts on it
-    await t.db.query(`UPDATE companies SET plan_tier = 'pro' WHERE id = $1`, [B.companyId]);
+    // 0422 / 1481: active company with no budget row uses its plan's limit (Pro: 12 USD); pinned, the by-company test counts on it
+    await t.db.query(`UPDATE companies SET plan_tier = 'pro', plan_state = 'active' WHERE id = $1`, [B.companyId]);
     await usage(A, 'tender_read', 'claude-sonnet-5-5', 2_000_000, 'ok');
     await usage(A, 'tender_read', 'claude-sonnet-5-5', 1_000_000, 'echec');
     await usage(A, 'tender_go', 'claude-haiku-5-5', 500_000, 'ok');

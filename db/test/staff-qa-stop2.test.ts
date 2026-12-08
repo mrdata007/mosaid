@@ -224,8 +224,8 @@ describe('reason', () => {
 describe('bounds', () => {
   it('budget: -1, 1e12+1 refused; 0 and 1e12 ok; NULL = default; quota negative refused', async () => {
     const C = await seedCompany(t, 'QA2 bounds');
-    // 0422: NULL = the plan's default limit (Pro: 12 USD), pinned here
-    await t.db.query(`UPDATE companies SET plan_tier = 'pro' WHERE id = $1`, [C.companyId]);
+    // 0422 / 1481: active company NULL = the plan's default limit (Pro: 12 USD), pinned here
+    await t.db.query(`UPDATE companies SET plan_tier = 'pro', plan_state = 'active' WHERE id = $1`, [C.companyId]);
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [1_000_000_000_001]))).toBe('invalid_input');
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [9223372036854775807n.toString()]))).toBe('invalid_input');
