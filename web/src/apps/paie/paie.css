@@ -684,3 +684,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* UX-07(c): CNSS month prev/next chevrons mirror horizontally in RTL (prev points right = past, next points left = future). */
+.o-pa-cnss-chevron {
+  display: block;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+[dir='rtl'] .o-pa-cnss-chevron {
+  transform: scaleX(-1);
+}
