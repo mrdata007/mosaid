@@ -1,5 +1,5 @@
 import { meCompany } from '@erp/contract';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../api/query';
@@ -57,6 +57,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const loc = useLocation();
   const navigate = useNavigate();
   const wide = !useMediaQuery('(width < 64em)');
+  const phone = useMediaQuery('(width < 30em)');
   const companyName = useOp(meCompany, {}, { retry: false }).data?.name?.trim() || null;
   const match = useMatch('/a/:app/:action/*');
   const allowed = visibleApps(apps, granted);
@@ -68,6 +69,33 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     (app ? label(app.nameKey) : undefined) ??
     (loc.pathname === '/profil' ? t('profile') : loc.pathname === '/abonnement' ? t('subscription') : t('apps'));
   const [folded, setFolded] = useState(false);
+  const destinationsRef = useRef<HTMLElement>(null);
+  const [scrollCue, setScrollCue] = useState({ top: false, bottom: false });
+  const syncScrollCue = useCallback(() => {
+    const el = destinationsRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight > 2;
+    setScrollCue((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
+  }, []);
+  useEffect(() => {
+    const nav = destinationsRef.current;
+    if (!nav || grid || !app?.id) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: 'nearest' });
+  }, [grid, app?.id]);
+  useEffect(() => {
+    const nav = destinationsRef.current;
+    if (!nav) return;
+    const raf = window.requestAnimationFrame(syncScrollCue);
+    if (typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(raf);
+    const ro = new ResizeObserver(syncScrollCue);
+    ro.observe(nav);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [syncScrollCue, allowed.length, folded]);
   const base = app && action ? `/a/${app.id}/${action}` : '/apps';
   const from = loc.state?.from;
   // A smart button can open a record from a different app. Check its origin against current grants.
@@ -106,7 +134,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       to={`/a/${a.id}/${firstAction(a, granted)}`}
       title={label(a.nameKey)}
       aria-label={t('openApp', { name: label(a.nameKey) })}
-      aria-current={a.id === app?.id ? 'page' : undefined}
+      aria-current={!grid && a.id === app?.id ? 'page' : undefined}
     >
       <AppIcon app={a} />
       <span>{label(a.nameKey)}</span>
@@ -116,9 +144,9 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     <>
       <header className="o-navbar design-header">
         <div className="design-heading">
-          <strong>
+          <strong title={title}>
             {app ? (
-              <Link className="o-navbar__brand" to={`/a/${app.id}/${firstAction(app, granted)}`}>
+              <Link className="o-navbar__brand" title={title} to={`/a/${app.id}/${firstAction(app, granted)}`}>
                 {title}
               </Link>
             ) : (
@@ -126,7 +154,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             )}
           </strong>
           {companyName && (
-            <span className="design-company" title={companyName} aria-label={companyName}>
+            <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
               <bdi>{companyName}</bdi>
             </span>
           )}
@@ -136,7 +164,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
           <span>{t('searchShort')}</span>
         </button>
         <div className="o-navbar__systray">
-          <Appearance />
+          {!phone && <Appearance />}
           {utilities}
         </div>
       </header>
@@ -180,9 +208,15 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             <SidebarIcon />
           </button>
         </div>
-        <nav className="design-destinations" aria-label={t('sections')}>
-          {allowed.filter((a) => a.id !== 'parametres').map(renderApp)}
-        </nav>
+        <div
+          className="design-destinations-wrap"
+          data-scroll-top={scrollCue.top || undefined}
+          data-scroll-more={scrollCue.bottom || undefined}
+        >
+          <nav ref={destinationsRef} className="design-destinations" aria-label={t('sections')} onScroll={syncScrollCue}>
+            {allowed.filter((a) => a.id !== 'parametres').map(renderApp)}
+          </nav>
+        </div>
         {wide && (
           <div className="design-review">
             <CheckerBadge />
