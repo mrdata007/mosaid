@@ -24,6 +24,7 @@ import { RelancesPage } from './relances';
 import { REMISE_FORM, REMISES_LIST } from './remises';
 
 import { BankAccounts } from './bank-accounts';
+import { Carnets } from './carnets';
 import { BankStatements } from './bank-statements';
 import { FinanceAlertsPage } from './finance/FinanceAlertsPage';
 import { FinanceLettersPage } from './finance/FinanceLettersPage';
@@ -33,6 +34,7 @@ import { CashForecastPage } from './cash-forecast/CashForecastPage';
 export const SCREENS: AppScreens = {
   rapprocher: { page: BankStatements },
   'comptes-bancaires': { page: BankAccounts },
+  carnets: { page: Carnets },
   'lettres-finance': { page: FinanceLettersPage },
   'alertes-finance': { page: FinanceAlertsPage },
   'reglages-finance': { page: FinanceSettingsPage },
