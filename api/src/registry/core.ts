@@ -47,17 +47,20 @@ function costBasisOf(v: unknown) {
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
-    // The web shows only the codes available with this plan and the company's enabled modules.
+    // The web shows only the codes available with this plan and the company's enabled modules (the construction pack, payroll,
+    // and the staff's per-company module switches, migration 1494: app.company_disabled_codes()).
     sql: `WITH cfg AS MATERIALIZED (
             SELECT app.construction_pack_on() AS pack_on,
                    (app.payroll_enabled() AND NOT app._payroll_ai_channel()) AS payroll_on,
                    app.construction_pack_codes() AS pack_codes,
-                   app.plan_excluded_codes() AS plan_excluded
+                   app.plan_excluded_codes() AS plan_excluded,
+                   app.company_disabled_codes() AS module_off
           )
           SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n), cfg
                         WHERE (cfg.pack_on OR u.c <> ALL (cfg.pack_codes))
                           AND (cfg.payroll_on OR u.c NOT LIKE 'payroll.%')
                           AND u.c <> ALL (cfg.plan_excluded)
+                          AND NOT EXISTS (SELECT 1 FROM unnest(cfg.module_off) AS p (pat) WHERE u.c LIKE p.pat)
                         ORDER BY u.n) AS codes`,
     params: () => [],
     guard: 'member',

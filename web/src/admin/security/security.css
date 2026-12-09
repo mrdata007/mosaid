@@ -1,0 +1,232 @@
+/* Staff PIN boxes, PIN dialog, module switches. Tokens only (DESIGN.md): 1px borders, quiet neutral surfaces. */
+.mo-pin {
+  display: flex;
+  gap: var(--mo-s-3);
+  justify-content: center;
+}
+
+.mo-pin__box {
+  inline-size: 44px;
+  block-size: 52px;
+  padding: 0;
+  text-align: center;
+  font: inherit;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--o-color-text);
+  background: var(--o-color-surface);
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+}
+
+.mo-pin__box:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 1px;
+}
+
+.mo-pin[data-invalid] .mo-pin__box {
+  border-color: var(--mo-danger);
+}
+
+.mo-pin__box:disabled {
+  background: var(--o-color-surface-2);
+}
+
+@media (max-width: 400px) {
+  .mo-pin {
+    gap: var(--mo-s-2);
+  }
+
+  .mo-pin__box {
+    inline-size: 40px;
+  }
+}
+
+.mo-pin-dialog__intro,
+.mo-pin-dialog__help {
+  margin: 0 0 var(--mo-s-5);
+  color: var(--o-color-muted);
+}
+
+.mo-pin-dialog__error {
+  min-block-size: 1.5em;
+  margin: var(--mo-s-4) 0 0;
+  text-align: center;
+  color: var(--mo-danger-ink);
+}
+
+.mo-pin-dialog__field {
+  margin-block-end: var(--mo-s-5);
+}
+
+.mo-pin-dialog__field label,
+.mo-pin-dialog__label {
+  display: block;
+  margin-block-end: var(--mo-s-3);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.mo-pin-dialog__input {
+  inline-size: 100%;
+  padding: var(--mo-s-4);
+  font: inherit;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+}
+
+/* PIN settings card */
+.mo-pin-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--mo-s-5);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-pin-card__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mo-pin-card__line {
+  margin: var(--mo-s-2) 0 0;
+  color: var(--o-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Module switches */
+.mo-flags {
+  display: grid;
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-flags__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--mo-s-5);
+  align-items: center;
+  padding: var(--mo-s-4) var(--mo-s-5);
+}
+
+.mo-flags__row + .mo-flags__row {
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.mo-flags__name {
+  margin: 0;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.mo-flags__help {
+  margin: var(--mo-s-1) 0 0;
+  color: var(--o-color-muted);
+}
+
+.mo-flags__switch {
+  position: relative;
+  inline-size: 44px;
+  block-size: 24px;
+  padding: 0;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: 999px;
+  background: var(--o-color-surface-2);
+  cursor: pointer;
+}
+
+.mo-flags__switch::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--o-color-muted);
+  transition: transform 120ms ease;
+}
+
+.mo-flags__switch[aria-checked='true'] {
+  background: var(--mo-ok-bg);
+  border-color: var(--mo-ok-ink);
+}
+
+.mo-flags__switch[aria-checked='true']::after {
+  background: var(--mo-ok-ink);
+  transform: translateX(20px);
+}
+
+[dir='rtl'] .mo-flags__switch[aria-checked='true']::after {
+  transform: translateX(-20px);
+}
+
+.mo-flags__switch:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.mo-flags__switch:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-flags__switch::after {
+    transition: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .mo-flags__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mo-flags__row .o-badge {
+    grid-column: 1;
+    justify-self: start;
+    grid-row: 2;
+  }
+}
+
+/* Cross-company matrix */
+.mo-flags-matrix__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-4);
+  align-items: center;
+  margin-block-end: var(--mo-s-5);
+}
+
+.mo-flags-matrix__bar input[type='search'] {
+  flex: 1 1 220px;
+  max-inline-size: 360px;
+  padding: var(--mo-s-3) var(--mo-s-4);
+  font: inherit;
+  border: 1px solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-flags-matrix__count,
+.mo-flags-matrix__pager {
+  color: var(--o-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mo-flags-matrix__pager {
+  display: flex;
+  gap: var(--mo-s-4);
+  align-items: center;
+  justify-content: flex-end;
+  margin-block-start: var(--mo-s-5);
+}
+
+.mo-flags-matrix__cell {
+  text-align: center;
+}
