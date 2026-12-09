@@ -125,10 +125,31 @@ describe('Carnets screen', { timeout: 30_000 }, () => {
     expect(within(screen.getByRole('table')).getByText('100')).toBeVisible();
   });
 
-  it('without cheques.issue: sees the list, no « Nouveau carnet »', async () => {
-    renderApp(['supplier_payments.view']);
-    expect(await screen.findByText('0000001', {}, { timeout: 8000 })).toBeVisible();
+  it('without cheques.issue: sees bank account names & filter, no « Nouveau carnet » (#509)', async () => {
+    const { user, calls } = renderApp(['supplier_payments.view']);
+    const table = await screen.findByRole('table', {}, { timeout: 8000 });
+    expect(table.closest('.o-pf-scroll')).not.toBeNull();
+    expect(table).toHaveClass('o-list', 'o-pf-table', 'o-carnets-table');
+    const first = (await within(table).findByText('0000001')).closest('tr')!;
+    expect(within(first).getByText('Attijariwafa — Compte courant')).toBeVisible();
+    expect(within(table).getByText('CIH — Compte LCN')).toBeVisible();
+    expect(calls(instrumentBookAccounts.name).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole('button', { name: 'Nouveau carnet' })).toBeNull();
+
+    // Filter by bank account works for read-only users too
+    const accountFilter = screen.getByLabelText('Compte bancaire');
+    await user.selectOptions(accountFilter, OTHER_ACCOUNT);
+    expect(within(screen.getByRole('table')).queryByText('0000001')).toBeNull();
+    expect(within(screen.getByRole('table')).getByText('100')).toBeVisible();
+    await user.selectOptions(accountFilter, '');
+
+    // Actions cell & stubs button carry the non-clipping responsive hooks
+    const actionsCell = first.querySelector('td.o-carnets-actions');
+    expect(actionsCell).not.toBeNull();
+    expect(actionsCell?.querySelector('button.o-carnets-stubs-btn')).toHaveTextContent('Imprimer les talons');
+    for (const td of first.querySelectorAll('td')) {
+      expect(td.getAttribute('data-label')).toBeTruthy();
+    }
   });
 
   it('creates a cheque book with the existing op and refuses a bad length before sending', async () => {
@@ -164,6 +185,7 @@ describe('Carnets screen', { timeout: 30_000 }, () => {
     const dialog = await screen.findByRole('dialog', { name: 'Talons du carnet' });
     await waitFor(() => expect(dialog.querySelectorAll('.o-carnets-stub')).toHaveLength(4));
     expect(within(dialog).getByText('A 0000004')).toBeVisible();
+    expect(within(dialog).getAllByText('Attijariwafa — Compte courant')).toHaveLength(4);
   });
 
   it('says the same in Arabic with Western digits only', async () => {

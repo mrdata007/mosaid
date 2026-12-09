@@ -13,7 +13,7 @@ const bankReconcile = { permission: 'bank.reconcile' } as const;
 
 export const ISSUED_INSTRUMENT_ENTRIES = [
   registerOp(instrumentBookAccounts, {
-    sql: 'SELECT app.instrument_book_accounts() AS v', params: () => [], guard: issue, map: (rows) => rows[0]?.v as never,
+    sql: 'SELECT app.instrument_book_accounts() AS v', params: () => [], guard: read, map: (rows) => rows[0]?.v as never,
   }),
   registerOp(instrumentBooksCreate, {
     sql: 'SELECT app.instrument_book_create($1::jsonb)::text AS id',

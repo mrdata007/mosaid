@@ -263,8 +263,8 @@ export function Carnets() {
   const granted = usePermissions();
   const canIssue = grants(granted, ['cheques.issue']);
   const books = useOp(instrumentBooksList, {});
-  // the account names come from an op reserved to the issuer (cheques.issue): the others see no account name
-  const accountsQ = useOp(instrumentBookAccounts, {}, { enabled: canIssue, retry: false });
+  // active bank account labels (id, label, bankName) are readable with supplier_payments.view, same as the list
+  const accountsQ = useOp(instrumentBookAccounts, {}, { retry: false });
   const accounts = accountsQ.data ?? [];
   const [filters, setFilters] = useState<BookFilters>(NO_FILTERS);
   const [modal, setModal] = useState<{ kind: 'new' } | { kind: 'stubs'; book: Book } | null>(null);
@@ -310,7 +310,7 @@ export function Carnets() {
         }
       />
       <div className="o-content o-pf-content">
-        <div className="o-pf-bar">
+        <div className="o-pf-bar o-carnets-bar">
           <div className="o-field">
             <label className="o-field__label" htmlFor="carnets-f-kind">
               {label(ck('kind'))}
@@ -321,21 +321,19 @@ export function Carnets() {
               <option value="lcn">{label(ck('kindLcn'))}</option>
             </select>
           </div>
-          {canIssue && (
-            <div className="o-field">
-              <label className="o-field__label" htmlFor="carnets-f-account">
-                {label(ck('account'))}
-              </label>
-              <select id="carnets-f-account" className="o-field__input" value={filters.accountId} onChange={(e) => set({ accountId: e.target.value })}>
-                <option value="">{label(ck('all'))}</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {accountText(a)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="o-field">
+            <label className="o-field__label" htmlFor="carnets-f-account">
+              {label(ck('account'))}
+            </label>
+            <select id="carnets-f-account" className="o-field__input" value={filters.accountId} onChange={(e) => set({ accountId: e.target.value })}>
+              <option value="">{label(ck('all'))}</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {accountText(a)}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="o-field">
             <label className="o-field__label" htmlFor="carnets-f-status">
               {label(ck('status'))}
@@ -363,8 +361,8 @@ export function Carnets() {
         ) : !rows.length ? (
           <Empty help={label(ck('noMatch'))} />
         ) : (
-          <div className="o-table-wrap">
-            <table className="o-list">
+          <div className="o-pf-scroll">
+            <table className="o-list o-pf-table o-carnets-table">
               <thead>
                 <tr>
                   <th>{label(ck('kind'))}</th>
@@ -375,22 +373,32 @@ export function Carnets() {
                   <th>{label(ck('leavesLeft'))}</th>
                   <th>{label(ck('status'))}</th>
                   <th>{label(ck('receivedOn'))}</th>
-                  <th>{label(ck('actions'))}</th>
+                  <th className="o-carnets-actions-head">{label(ck('actions'))}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((b) => (
                   <tr key={b.id}>
-                    <td>{label(ck(b.kind === 'cheque' ? 'kindCheque' : 'kindLcn'))}</td>
-                    <td>{accountName(b.bankAccountId)}</td>
-                    <td dir="ltr">{b.series || '—'}</td>
-                    <td dir="ltr">{b.firstNumber}</td>
-                    <td dir="ltr">{b.lastNumber}</td>
-                    <td dir="ltr">{leftOf.has(b.id) ? String(leftOf.get(b.id)) : '…'}</td>
-                    <td>{label(ck(STATUS_KEY[b.status]))}</td>
-                    <td>{formatDateValue(b.receivedOn)}</td>
-                    <td>
-                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setModal({ kind: 'stubs', book: b })}>
+                    <td data-label={label(ck('kind'))}>{label(ck(b.kind === 'cheque' ? 'kindCheque' : 'kindLcn'))}</td>
+                    <td className="o-carnets-account" data-label={label(ck('account'))}>
+                      {accountName(b.bankAccountId)}
+                    </td>
+                    <td data-label={label(ck('series'))} dir="ltr">
+                      {b.series || '—'}
+                    </td>
+                    <td data-label={label(ck('firstLeaf'))} dir="ltr">
+                      {b.firstNumber}
+                    </td>
+                    <td data-label={label(ck('lastLeaf'))} dir="ltr">
+                      {b.lastNumber}
+                    </td>
+                    <td data-label={label(ck('leavesLeft'))} dir="ltr">
+                      {leftOf.has(b.id) ? String(leftOf.get(b.id)) : '…'}
+                    </td>
+                    <td data-label={label(ck('status'))}>{label(ck(STATUS_KEY[b.status]))}</td>
+                    <td data-label={label(ck('receivedOn'))}>{formatDateValue(b.receivedOn)}</td>
+                    <td className="o-carnets-actions" data-label={label(ck('actions'))}>
+                      <button type="button" className="o-btn o-btn--secondary o-carnets-stubs-btn" onClick={() => setModal({ kind: 'stubs', book: b })}>
                         {label(ck('stubs'))}
                       </button>
                     </td>

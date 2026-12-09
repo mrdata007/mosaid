@@ -209,7 +209,16 @@ export const MATRIX: readonly Probe[] = [
       issue_date: '2026-01-02', place: 'Rabat',
     })]),
   },
-  { code: 'cheques.issue', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.instrument_book_accounts()') },
+  // 1491: app.instrument_book_accounts() also opens to supplier_payments.view, so the probe calls
+  // issued_cancel on an unknown id (cheques.issue first, then not_found swallowed).
+  {
+    code: 'cheques.issue',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.issued_cancel(gen_random_uuid(), 'probe');
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
   { code: 'cash_forecast.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.cash_recurring_list(false)') },
   {
     code: 'expenses.draft',
