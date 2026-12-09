@@ -4,15 +4,23 @@ import { describe, expect, it } from 'vitest';
 import {
   CUSTOMER_OPEN_ITEMS_IMPORT_META,
   CUSTOMERS_IMPORT_META,
+  ImportTargetMetaSchema,
   OPEN_AMOUNT_TTC_HEADERS,
   SUPPLIER_OPEN_ITEMS_IMPORT_META,
   importMessage,
+  isFieldSatisfied,
   isPaidHeader,
   openAmountWarning,
   resolveColumns,
 } from '../../src/index.js';
 
-const specs = (meta: typeof CUSTOMER_OPEN_ITEMS_IMPORT_META) => meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required }));
+const specs = (meta: typeof CUSTOMER_OPEN_ITEMS_IMPORT_META) =>
+  meta.fields.map((f) => ({
+    key: f.key,
+    aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases],
+    required: f.required,
+    ...(f.satisfiedBy ? { satisfiedBy: f.satisfiedBy } : {}),
+  }));
 
 describe('S2-2: TTC columns and the open amount', () => {
   it('"Montant TTC" / "Total TTC" / "Net à payer" are never suggested as "Reste à payer"; "Reste dû" / "Solde" still are', () => {
@@ -51,5 +59,42 @@ describe('S2-2: TTC columns and the open amount', () => {
     expect(openAmountWarning('customer_open_items', headers, { ...mapping, dueDate: 4 })).toBeNull();
     // no open amount mapped yet
     expect(openAmountWarning('customer_open_items', headers, { reference: 0 })).toBeNull();
+  });
+});
+
+describe('#505: Odoo 18 amount_residual_signed satisfies required amount', () => {
+  it('both open-items metas declare amount.satisfiedBy = ["amountSigned"] and pass ImportTargetMetaSchema', () => {
+    for (const meta of [CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META]) {
+      const amount = meta.fields.find((f) => f.key === 'amount')!;
+      expect(amount.required).toBe(true);
+      expect(amount.satisfiedBy).toEqual(['amountSigned']);
+      expect(ImportTargetMetaSchema.parse(meta).key).toBe(meta.key);
+      expect(isFieldSatisfied(amount, new Set(['amount']))).toBe(true);
+      expect(isFieldSatisfied(amount, new Set(['amountSigned']))).toBe(true);
+      expect(isFieldSatisfied(amount, new Set(['amount', 'amountSigned']))).toBe(true);
+      expect(isFieldSatisfied(amount, new Set(['reference', 'partner', 'date']))).toBe(false);
+    }
+  });
+
+  it('resolveColumns: amountSigned-only satisfies amount (missing=[]); neither amount nor amountSigned still reports amount missing', () => {
+    for (const meta of [CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META]) {
+      const signedOnly = resolveColumns(['name', 'partner_id', 'invoice_date', 'amount_residual_signed', 'move_type'], specs(meta));
+      expect(signedOnly.index.amount).toBeUndefined();
+      expect(signedOnly.index.amountSigned).toBe(3);
+      expect(signedOnly.missing).toEqual([]);
+
+      const amountOnly = resolveColumns(['name', 'partner_id', 'invoice_date', 'amount_residual'], specs(meta));
+      expect(amountOnly.index.amount).toBe(3);
+      expect(amountOnly.index.amountSigned).toBeUndefined();
+      expect(amountOnly.missing).toEqual([]);
+
+      const both = resolveColumns(['name', 'partner_id', 'invoice_date', 'amount_residual', 'amount_residual_signed'], specs(meta));
+      expect(both.index.amount).toBe(3);
+      expect(both.index.amountSigned).toBe(4);
+      expect(both.missing).toEqual([]);
+
+      const neither = resolveColumns(['name', 'partner_id', 'invoice_date', 'move_type'], specs(meta));
+      expect(neither.missing).toEqual(['amount']);
+    }
   });
 });

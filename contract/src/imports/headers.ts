@@ -6,6 +6,13 @@ export interface HeaderSpec {
   key: string;
   aliases: readonly string[];
   required?: boolean;
+  /** Other field keys whose mapping satisfies this required field (e.g. amountSigned for amount). */
+  satisfiedBy?: readonly string[];
+}
+
+/** True when a field's own key or any alternative in `satisfiedBy` is present in `mapped`. */
+export function isFieldSatisfied(field: Pick<HeaderSpec, 'key' | 'satisfiedBy'>, mapped: ReadonlySet<string>): boolean {
+  return mapped.has(field.key) || (field.satisfiedBy ?? []).some((alt) => mapped.has(alt));
 }
 
 export interface ColumnMap {
@@ -63,7 +70,8 @@ export function resolveColumns(headers: readonly string[], fields: readonly Head
       }
     }
   }
-  const missing = fields.filter((f) => f.required && index[f.key] === undefined).map((f) => f.key);
+  const mapped = new Set(Object.keys(index));
+  const missing = fields.filter((f) => f.required && !isFieldSatisfied(f, mapped)).map((f) => f.key);
   const unused = headers.filter((_, j) => !taken.has(j) && (headers[j] ?? '').trim() !== '');
   return { index, missing, unused };
 }

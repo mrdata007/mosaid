@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS } from '@erp/contract';
+import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS, SUPPLIER_OPEN_ITEMS_IMPORT_META } from '@erp/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { CUSTOMERS_META } from '../fixtures';
@@ -248,5 +248,22 @@ describe('S2-2: "Montant TTC" as the open amount', () => {
     expect(mappingWarning(meta, headers, ['reference', 'partner', 'date', '', ''])).toBeNull();
     expect(mappingWarning(meta, ['N° facture', 'Client', 'Date', 'Reste dû', 'Réglé'], choices)).toBeNull();
     expect(mappingWarning(CUSTOMERS_META, headers, ['', '', '', '', ''])).toBeNull();
+  });
+});
+
+describe('#505: open-items amountSigned satisfies required amount', () => {
+  it('missingRequired accepts amountSigned alone, amount alone, or both, and still blocks when neither is mapped', () => {
+    for (const meta of [CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META]) {
+      expect(missingRequired(meta, ['reference', 'partner', 'date', 'amountSigned'])).toEqual([]);
+      expect(missingRequired(meta, ['reference', 'partner', 'date', 'amount'])).toEqual([]);
+      expect(missingRequired(meta, ['reference', 'partner', 'date', 'amount', 'amountSigned'])).toEqual([]);
+      expect(missingRequired(meta, ['reference', 'partner', 'date', '']).map((f) => f.key)).toEqual(['amount']);
+
+      const headers = ['name', 'partner_id', 'invoice_date', 'amount_residual_signed', 'move_type'];
+      const suggested = suggestMapping(meta, headers);
+      expect(suggested.amount).toBeUndefined();
+      expect(suggested.amountSigned).toBe(3);
+      expect(missingRequired(meta, choicesFromMapping(meta, headers.length, suggested))).toEqual([]);
+    }
   });
 });

@@ -9,6 +9,7 @@ import {
   ImportUploadAnswer,
   ImportUploadFileInfo,
   importMessage,
+  isFieldSatisfied,
   isFormulaNoValue,
   isNotImportedHeader,
   isPersonalHeader,
@@ -42,6 +43,7 @@ export interface FieldMeta {
   labelAr?: string | undefined;
   aliases: readonly string[];
   required?: boolean | undefined;
+  satisfiedBy?: readonly string[] | undefined;
   kind: string;
   pii?: boolean | undefined;
   example: string;
@@ -60,7 +62,12 @@ export type ColumnChoice = string[];
 export function suggestMapping(meta: TargetMeta, headers: readonly string[]): Record<string, number> {
   const r = resolveColumns(
     headers,
-    meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required ?? false })),
+    meta.fields.map((f) => ({
+      key: f.key,
+      aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases],
+      required: f.required ?? false,
+      ...(f.satisfiedBy ? { satisfiedBy: f.satisfiedBy } : {}),
+    })),
   );
   return { ...r.index };
 }
@@ -91,9 +98,10 @@ export function chooseField(choices: ColumnChoice, column: number, field: string
   return choices.map((c, i) => (i === column ? field : field !== '' && c === field ? '' : c));
 }
 
-/** Required fields with no column (the "Tester" button stays locked while one is left). */
+/** Required fields with no column (and no alternative in `satisfiedBy` mapped; "Tester" stays locked while one is left). */
 export function missingRequired(meta: TargetMeta, choices: ColumnChoice): FieldMeta[] {
-  return meta.fields.filter((f) => f.required && !choices.includes(f.key));
+  const mapped = new Set(choices.filter((c) => c !== ''));
+  return meta.fields.filter((f) => f.required && !isFieldSatisfied(f, mapped));
 }
 
 /**

@@ -18,7 +18,7 @@ import {
 } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
 import { fileNotes } from '../src/imports/engine.js';
-import { suggestMapping } from '../src/imports/jobs.js';
+import { checkMapping, suggestMapping } from '../src/imports/jobs.js';
 import { customersTarget } from '../src/imports/targets/customers.js';
 import { itemsTarget, parseVatBp, type ItemsLookups } from '../src/imports/targets/items.js';
 import { customerOpenItemsTarget, supplierOpenItemsTarget, type OpenItemLookups } from '../src/imports/targets/open-items.js';
@@ -360,6 +360,13 @@ describe('opening invoices: the Odoo columns are enforced (money)', () => {
   it('a signed supplier bill (negative in Odoo) is imported as a positive amount owed', () => {
     expect(cents(supplierRow(FR_MOVE_HEAD, ['BILL/9', 'Sud Matériaux', '2026-10-01', '2026-11-01', '-12 500,00', 'Comptabilisé', 'Non payé', 'MAD', 'Facture fournisseur']))).toBe(1_250_000);
     expect(cents(supplierRow(TECH_MOVE_HEAD, ['BILL/10', 'Sud Matériaux', '2026-10-01', '2026-11-01', -80, 'posted', 'partial', 'MAD', 'in_invoice']))).toBe(8000);
+    // #505: amount_residual_signed without amount_residual passes suggestMapping + checkMapping and converts -45678.90 to exact centimes
+    const s = suggestMapping(SUPPLIER_OPEN_ITEMS_IMPORT_META, TECH_MOVE_HEAD);
+    expect(s.missing).toEqual([]);
+    expect(s.suggested.amount).toBeUndefined();
+    expect(s.suggested.amountSigned).toBe(4);
+    expect(() => checkMapping(SUPPLIER_OPEN_ITEMS_IMPORT_META, s.suggested, TECH_MOVE_HEAD.length, new Set(['purchases.post']))).not.toThrow();
+    expect(cents(supplierRow(TECH_MOVE_HEAD, ['BILL/2026/0505', 'Sud Matériaux', '2026-10-01', '2026-11-01', '-45678.90', 'posted', 'not_paid', 'MAD', 'in_invoice']))).toBe(4_567_890);
   });
 
   it('an invoice of the other side is refused (a vendor bill in the customer file, and the reverse)', () => {

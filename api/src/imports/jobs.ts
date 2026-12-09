@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import {
   IMPORT_CHUNK_ROWS,
   isCinShaped,
+  isFieldSatisfied,
   isMasked,
   maskValue,
   neverPersonalKeys,
@@ -31,19 +32,26 @@ export function suggestMapping(
   const offered = meta.fields.filter((f) => !permissions || (f.needs ?? []).every((c) => permissions.has(c)));
   const r = resolveColumns(
     headers,
-    offered.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases], required: f.required ?? false })),
+    offered.map((f) => ({
+      key: f.key,
+      aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases],
+      required: f.required ?? false,
+      ...(f.satisfiedBy ? { satisfiedBy: f.satisfiedBy } : {}),
+    })),
   );
   return { suggested: { ...r.index }, missing: r.missing, unused: r.unused };
 }
 
 /**
  * A mapping the engine may run: every key a field of the target (400 invalid_input), every required
- * field mapped (400 invalid_input), no column twice (400 invalid_input), no field whose `needs` the
- * caller lacks (403 forbidden_role: the wage columns are not offered, and refused if forced).
+ * field mapped (or satisfied by one of its `satisfiedBy` alternatives: 400 invalid_input), no column
+ * twice (400 invalid_input), no field whose `needs` the caller lacks (403 forbidden_role: the wage
+ * columns are not offered, and refused if forced).
  */
 export function checkMapping(meta: ImportTargetMeta, mapping: Mapping, headerCount: number, permissions: ReadonlySet<string>): void {
   const fields = new Map(meta.fields.map((f) => [f.key, f]));
   const used = new Set<number>();
+  const mapped = new Set<string>();
   for (const [key, col] of Object.entries(mapping)) {
     const f = fields.get(key);
     if (!f) throw new ApiError(400, 'invalid_input');
@@ -51,8 +59,9 @@ export function checkMapping(meta: ImportTargetMeta, mapping: Mapping, headerCou
     if (col < 0 || col >= headerCount || used.has(col)) throw new ApiError(400, 'invalid_input');
     used.add(col);
     if (!(f.needs ?? []).every((c) => permissions.has(c))) throw new ApiError(403, 'forbidden_role');
+    mapped.add(key);
   }
-  for (const f of meta.fields) if (f.required && typeof mapping[f.key] !== 'number') throw new ApiError(400, 'invalid_input');
+  for (const f of meta.fields) if (f.required && !isFieldSatisfied(f, mapped)) throw new ApiError(400, 'invalid_input');
 }
 
 /** One line's cells by field key (mapped fields only); a cell past the line's end is null. */

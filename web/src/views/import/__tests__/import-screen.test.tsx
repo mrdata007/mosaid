@@ -472,4 +472,35 @@ describe('Wave 2 importer controls', () => {
     await user.click(run);
     await waitFor(() => expect(server.calls.run).toEqual([0]));
   });
+
+  it('#505: Odoo 18 open-items file with only amount_residual_signed unlocks Tester and clears the missing indicator until unmapped', async () => {
+    const meta = IMPORT_TARGET_METAS.supplier_open_items!;
+    const headers = ['name', 'partner_id', 'invoice_date', 'amount_residual_signed', 'move_type'];
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs?import=${DEMO_JOB}`, {
+      meta,
+      permissions: ['purchases.view', 'purchases.post', 'payments.view', 'data.import'],
+      start: {
+        status: 'uploaded',
+        nextRow: 0,
+        headers,
+        mapping: {},
+      },
+    });
+    const signedSelect = await screen.findByRole('combobox', { name: 'Champ pour la colonne amount_residual_signed' });
+    expect(signedSelect).toHaveValue('amountSigned');
+    await user.type(screen.getByLabelText('Date de reprise *'), '31/12/2025');
+    await user.type(screen.getByLabelText('Total attendu (DH), à taper *'), '45 678,90');
+
+    const fieldsList = screen.getByRole('list', { name: 'Champs de Mosaid' });
+    const amountChip = within(fieldsList).getByText(/Reste à payer/).closest('li')!;
+    expect(amountChip).not.toHaveAttribute('data-missing');
+    expect(screen.queryByText(/Colonnes obligatoires sans correspondance/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tester' })).toBeEnabled();
+
+    // Unmapping amountSigned without mapping amount locks Tester and highlights Reste à payer as missing
+    await user.selectOptions(signedSelect, '');
+    expect(amountChip).toHaveAttribute('data-missing', 'true');
+    expect(screen.getByText(/Colonnes obligatoires sans correspondance/)).toHaveTextContent('Reste à payer');
+    expect(screen.getByRole('button', { name: 'Tester' })).toBeDisabled();
+  });
 });
