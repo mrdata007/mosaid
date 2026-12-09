@@ -243,7 +243,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'Où se situe Mosaid', toc: 'Mosaid',
-        body: `<p>Mosaid couvre les devis et factures, les achats, le stock et les règlements ; selon la formule, la fabrication, les chantiers, le négoce et les marchés publics, ces derniers uniquement avec la formule Marchés. Il ne couvre pas aujourd’hui la paie, la comptabilité générale, la télédéclaration de TVA ni la facturation électronique avec la DGI. Appliquez-lui la même grille qu’aux autres : <a href="logiciel-erp-maroc.html">logiciel ERP au Maroc</a>.</p>`,
+        body: `<p>Mosaid couvre les devis et factures, les achats, le stock et les règlements ; selon la formule, la fabrication, les chantiers, le négoce et les marchés publics, ces derniers uniquement avec la formule Marchés. La paie est incluse dans les formules Pro et Marchés (voir la <a href="logiciel-paie-maroc.html">page paie</a>). Il ne couvre pas aujourd’hui la comptabilité générale, la télédéclaration de TVA ni la facturation électronique avec la DGI. Appliquez-lui la même grille qu’aux autres : <a href="logiciel-erp-maroc.html">logiciel ERP au Maroc</a>.</p>`,
       },
     ],
     faq: [

@@ -474,6 +474,160 @@ const TOOLS = [
       ['Peut-on imprimer un chèque avec le montant en lettres en arabe ou en français dans Mosaid ?', 'Oui. Le module Chèques et LCN (inclus dans les formules Pro et Marchés) génère un PDF à taille réelle calibré pour votre imprimante, avec le montant en chiffres et en toutes lettres en français ou en arabe.'],
     ],
   },
+  {
+    file: 'outils/calculateur-prix-de-revient-atelier.html',
+    lang: 'fr',
+    updated,
+    parent: 'outils/index.html',
+    crumb: 'Prix de revient atelier',
+    extraCss,
+    extraJs: ['words.js', 'cost.js', 'outils.js'],
+    webApp: true,
+    title: 'Calculateur prix de revient atelier (coût de revient) | Mosaid',
+    description: 'Calculez le prix de revient d’un lot : matières avec chutes, main-d’œuvre, machine, frais généraux, prix de vente selon la marge visée et prix TTC. Gratuit.',
+    h1: 'Calculateur de prix de revient d’atelier (coût de revient par lot et par unité)',
+    lead: 'Saisissez les matières, la main-d’œuvre, la machine, les frais généraux, la sous-traitance et l’emballage d’un lot : l’outil donne le coût total HT, le coût par unité, le prix de vente pour la marge visée et le prix TTC. Gratuit, sans inscription, tout se calcule dans votre navigateur.',
+    card: ['Prix de revient atelier', 'Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.'],
+    related: ['logiciel-gestion-production-atelier.html', 'outils/calculateur-devis-marge-btp-atelier.html', 'articles/calcul-marge-commerciale.html'],
+    sections: [
+      {
+        id: 'calculateur',
+        h2: 'Calculer le coût de revient d’un lot et le prix de vente',
+        toc: 'Calculateur',
+        body: `<div class="calc" id="calc-pr">
+  <p class="calc__hint">Les valeurs affichées au départ sont un exemple aux chiffres inventés : remplacez-les par les vôtres. Montants en dirhams hors taxes, virgule ou point acceptés.</p>
+  <noscript><p class="calc__status calc__status--warn"><strong>JavaScript est nécessaire</strong> pour que le calcul s’affiche.</p></noscript>
+  <fieldset class="calc__set">
+    <legend>Le lot</legend>
+    <div class="calc__grid">
+      <div class="calc__field">
+        <label for="pr2-qty">Quantité produite (unités)</label>
+        <input id="pr2-qty" type="text" inputmode="decimal" autocomplete="off" value="12">
+        <span class="calc__hint">Le coût par unité est le coût total divisé par cette quantité.</span>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="calc__set">
+    <legend>Matières premières</legend>
+    <div id="pr2-mats"></div>
+    <div class="calc__actions"><button type="button" class="calc__btn" id="pr2-add">+ Ajouter une matière</button></div>
+    <span class="calc__hint">Chute : pourcentage de matière achetée en plus de la quantité utile (8 % de chute sur 24 unités = 25,92 unités payées).</span>
+  </fieldset>
+  <fieldset class="calc__set">
+    <legend>Main-d’œuvre, machine et autres coûts</legend>
+    <div class="calc__grid">
+      <div class="calc__field">
+        <label for="pr2-lmode">Main-d’œuvre comptée en</label>
+        <select id="pr2-lmode"><option value="heures">Heures</option><option value="jours" selected>Jours</option></select>
+      </div>
+      <div class="calc__field">
+        <label for="pr2-lqty" id="pr2-lqty-l">Nombre de jours pour le lot</label>
+        <input id="pr2-lqty" type="text" inputmode="decimal" autocomplete="off" value="2">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-lrate" id="pr2-lrate-l">Coût par jour chargé (DH)</label>
+        <input id="pr2-lrate" type="text" inputmode="decimal" autocomplete="off" value="480">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-machine">Machine et énergie pour le lot (DH)</label>
+        <input id="pr2-machine" type="text" inputmode="decimal" autocomplete="off" value="150">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-sub">Sous-traitance (DH)</label>
+        <input id="pr2-sub" type="text" inputmode="decimal" autocomplete="off" value="300">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-pack">Emballage et transport (DH)</label>
+        <input id="pr2-pack" type="text" inputmode="decimal" autocomplete="off" value="120">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-omode">Frais généraux saisis en</label>
+        <select id="pr2-omode"><option value="pct" selected>Pourcentage des coûts directs</option><option value="fixed">Montant fixe (DH)</option></select>
+      </div>
+      <div class="calc__field">
+        <label for="pr2-oval" id="pr2-oval-l">Frais généraux (% des coûts directs)</label>
+        <input id="pr2-oval" type="text" inputmode="decimal" autocomplete="off" value="12">
+        <span class="calc__hint">Coûts directs : matières, main-d’œuvre, machine, sous-traitance, emballage.</span>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="calc__set">
+    <legend>Prix de vente</legend>
+    <div class="calc__grid">
+      <div class="calc__field">
+        <label for="pr2-mmode">Le pourcentage visé est un</label>
+        <select id="pr2-mmode"><option value="margin" selected>Taux de marge sur le prix de vente</option><option value="markup">Taux de majoration sur le coût de revient</option></select>
+        <span class="calc__hint">Sur le prix de vente : 25 % veut dire que 25 % du prix HT est votre bénéfice. Sur le coût : 25 % veut dire coût × 1,25.</span>
+      </div>
+      <div class="calc__field">
+        <label for="pr2-m">Pourcentage visé (%)</label>
+        <input id="pr2-m" type="text" inputmode="decimal" autocomplete="off" value="25">
+      </div>
+      <div class="calc__field">
+        <label for="pr2-tva">Taux de TVA appliqué au prix</label>
+        <select id="pr2-tva">
+          <option value="20" selected>20 %</option>
+          <option value="14">14 %</option>
+          <option value="10">10 %</option>
+          <option value="7">7 %</option>
+          <option value="0">0 %</option>
+        </select>
+        <span class="calc__hint">Vous choisissez le taux : l’outil ne dit pas lequel s’applique à votre produit.</span>
+      </div>
+    </div>
+  </fieldset>
+  <div class="calc__results" id="pr2-out" aria-live="polite"></div>
+  ${EST}
+</div>`,
+      },
+      {
+        id: 'methode',
+        h2: 'Comment calculer un prix de revient en atelier',
+        toc: 'Méthode',
+        body: `<p>Le prix de revient (ou coût de revient) est ce que coûte une fabrication avant tout bénéfice. Le calculateur le construit en cinq étapes, que vous pouvez aussi refaire dans une fiche de coût de revient sur Excel.</p>
+<ol><li><strong>Les matières avec leurs chutes.</strong> Pour chaque matière, multipliez la quantité utile par le prix d’achat hors taxes, puis ajoutez le pourcentage de chute. Une plaque découpée ou un profilé coupé laisse des déchets que vous avez pourtant payés.</li><li><strong>La main-d’œuvre.</strong> Nombre d’heures (ou de jours) du lot multiplié par le coût horaire (ou journalier) chargé : salaire, charges sociales et part de congés, pas seulement le salaire net.</li><li><strong>La machine et l’énergie, la sous-traitance, l’emballage et le transport.</strong> Ce sont des coûts directs du lot : ajoutez-les tels quels.</li><li><strong>Les frais généraux.</strong> Loyer, électricité du local, véhicule, bureau : répartissez-les sur vos fabrications, soit par un pourcentage des coûts directs, soit par un montant fixe par lot.</li><li><strong>Le total, puis le coût par unité.</strong> Le coût total du lot divisé par la quantité produite donne votre coût de revient unitaire. Si la quantité est zéro, l’outil n’affiche pas de coût par unité.</li></ol>
+<h3>Marge sur le prix de vente ou majoration sur le coût</h3>
+<p>Deux manières de lire un même pourcentage donnent deux prix différents. Un <strong>taux de marge sur le prix de vente</strong> (appelé aussi taux de marque) divise le bénéfice par le prix de vente HT : prix = coût ÷ (1 − taux). Un <strong>taux de majoration sur le coût</strong> (le « taux de marge » au sens commercial courant) divise le bénéfice par le coût de revient : prix = coût × (1 + taux). Avec un coût de 200 DH et 20 %, le premier donne 250 DH et le second 240 DH. L’outil montre les deux prix côte à côte, ainsi que l’autre taux équivalent pour le prix retenu, afin d’éviter de confondre une marge de 25 % et un coefficient de 1,25.</p>
+<p>La TVA s’ajoute en dernier sur le prix hors taxes, au taux que vous choisissez. Toutes les lignes sont arrondies au centime.</p>
+<h3>Les oublis qui faussent un prix de revient</h3>
+<p>Trois oublis reviennent souvent dans les ateliers. Le premier est la chute : acheter 24 profilés pour en utiliser 24 n’arrive jamais. Le deuxième est le coût horaire : un salaire net divisé par les heures sous-estime ce que coûte vraiment une personne, car les charges sociales et les jours non travaillés pèsent aussi. Le troisième est le petit coût de fin de chaîne : le transport, l’emballage ou un passage chez un sous-traitant, que l’on retrouve seulement au moment de la facture. Relisez votre dernier lot terminé avec ces trois questions, puis comparez le coût calculé au coût réellement dépensé : l’écart indique quel poste corriger.</p>`,
+      },
+      {
+        id: 'exemple',
+        h2: 'Exemple chiffré : un lot de 12 portes d’atelier (chiffres inventés)',
+        toc: 'Exemple',
+        body: `<p class="doc__note">Chiffres inventés pour l’exemple. Ils ne décrivent aucun client réel ni aucun prix du marché.</p>
+<div class="calc__table-wrap"><table class="calc__table">
+<thead><tr><th>Poste</th><th class="num">Montant (DH HT)</th></tr></thead>
+<tbody>
+<tr><td>Profilés : 24 × 85 DH, chute 8 %</td><td class="num">2 203,20</td></tr>
+<tr><td>Quincaillerie : 30 × 14 DH, chute 5 %</td><td class="num">441,00</td></tr>
+<tr><td>Main-d’œuvre : 2 jours × 480 DH</td><td class="num">960,00</td></tr>
+<tr><td>Machine et énergie</td><td class="num">150,00</td></tr>
+<tr><td>Sous-traitance (laquage)</td><td class="num">300,00</td></tr>
+<tr><td>Emballage et transport</td><td class="num">120,00</td></tr>
+<tr><td>Coûts directs</td><td class="num">4 174,20</td></tr>
+<tr><td>Frais généraux 12 % des coûts directs</td><td class="num">500,90</td></tr>
+<tr><td><strong>Coût total du lot</strong></td><td class="num"><strong>4 675,10</strong></td></tr>
+<tr><td><strong>Coût par unité (12 portes)</strong></td><td class="num"><strong>389,59</strong></td></tr>
+<tr><td>Prix de vente HT, marge de 25 % sur le prix</td><td class="num">6 233,47</td></tr>
+<tr><td>Prix de vente HT, majoration de 25 % sur le coût</td><td class="num">5 843,88</td></tr>
+<tr><td>TVA 20 % sur 6 233,47</td><td class="num">1 246,69</td></tr>
+<tr><td><strong>Prix TTC du lot (marge de 25 %)</strong></td><td class="num"><strong>7 480,16</strong></td></tr>
+</tbody></table></div>
+<p>Le même 25 % donne donc 6 233,47 DH ou 5 843,88 DH selon qu’on le lit sur le prix ou sur le coût. Dans le premier cas, la porte coûte 389,59 DH et se vend 519,46 DH HT. Un prix de revient juste ne dit rien sur le marché : comparez-le ensuite aux prix de vos concurrents.</p>
+<p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="logiciel-erp-maroc.html">l’essayer gratuitement pendant 30 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Quelle est la différence entre prix de revient et prix de vente ?', 'Le prix de revient est ce que coûte la fabrication (matières, main-d’œuvre, machine, frais généraux). Le prix de vente ajoute votre bénéfice, puis la TVA pour obtenir le prix TTC.'],
+      ['Comment intégrer les chutes de matière dans le coût de revient ?', 'Pour chaque matière, ajoutez au coût de la quantité utile le pourcentage de matière perdue à la découpe. Dans l’outil, une chute de 8 % sur une matière à 1 000 DH donne 1 080 DH.'],
+      ['Taux de marge ou taux de majoration : lequel saisir ?', 'Les deux sont proposés. Le taux de marge sur le prix de vente rapporte le bénéfice au prix HT ; la majoration rapporte le bénéfice au coût de revient. Pour un même pourcentage, le prix obtenu est plus élevé avec la marge sur le prix. L’outil affiche les deux résultats.'],
+      ['Comment répartir les frais généraux sur un lot ?', 'Deux options sont disponibles : un pourcentage des coûts directs (méthode simple) ou un montant fixe par lot. Le bon pourcentage se déduit de vos dépenses annuelles de structure divisées par vos coûts directs annuels : demandez conseil à votre comptable.'],
+      ['Quel taux de TVA choisir ?', 'Le calculateur propose 20 %, 14 %, 10 %, 7 % et 0 % et applique celui que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
+      ['Mes chiffres sont-ils enregistrés ?', 'Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.'],
+    ],
+  },
 ];
 
 const HUB = {
@@ -483,10 +637,10 @@ const HUB = {
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '6 calculateurs gratuits sans inscription pour les PME au Maroc : prix de référence 2-22-431, retenue de garantie 7 %, salaire 2026, loi 69-21, devis et ICE.',
+  description: '7 calculateurs gratuits pour les PME au Maroc : prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, ICE.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Six outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '6 calculateurs Maroc : marchés publics, BTP, paie 2026, loi 69-21, devis et ICE.'],
+  lead: 'Sept outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '7 calculateurs Maroc : marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient et ICE.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -500,6 +654,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/simulateur-salaire-net-brut-maroc.html"><span class="outils-card__tag">Paie Maroc 2026</span><strong>Simulateur salaire net / brut, CNSS, AMO et IR 2026</strong><span>Conversion brut ↔ net, ancienneté, charges de famille et coût total employeur.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-amendes-loi-69-21.html"><span class="outils-card__tag">Facturation &amp; DGI</span><strong>Calculateur d’amendes loi 69-21 (délais de paiement)</strong><span>Estimez l’amende de retard avec des taux modifiables (hypothèses à vérifier).</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
+  <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
 </ul>`,
     },
@@ -512,7 +667,7 @@ const HUB = {
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces calculateurs ?', 'Non. Les six calculateurs sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces calculateurs ?', 'Non. Les sept calculateurs sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };

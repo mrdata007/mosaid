@@ -170,7 +170,7 @@ describe('T20: one journal row per write, same transaction', () => {
       set_construction_pack_once: { action: 'company.set_construction_pack', target: null, before: { constructionPack: true }, after: { constructionPack: true } },
       add_sector_once: { action: 'company.add_sector', target: 'negoce', before: { sectors: [] }, after: { sectors: ['negoce'] } },
       set_ai_switch_once: { action: 'company.set_ai_switch', target: 'facture', before: null, after: { enabled: true, model: 'claude-sonnet-5-5', packVersion: '1.0.0', sector: null } },
-      set_ai_budget_once: { action: 'company.set_ai_budget', target: null, before: { limitMicroUsd: 24_000_000 }, after: { limitMicroUsd: 5_000_000, default: false } },
+      set_ai_budget_once: { action: 'company.set_ai_budget', target: null, before: { limitMicroUsd: 5_000_000 }, after: { limitMicroUsd: 5_000_000, default: false } },
       set_storage_quota_once: { action: 'company.set_storage_quota', target: null, before: { quotaBytes: 1_073_741_824 }, after: { quotaBytes: 2_147_483_648 } },
     };
     for (const fn of NEW_FNS) {
@@ -402,8 +402,8 @@ describe('sector, AI, quota rules', () => {
     const C = await seedCompany(t, 'Budget SARL');
     await write('set_ai_budget_once', expl, randomUUID(), C.companyId, [20_000_000]);
     const e = randomUUID();
-    expect(await write('set_ai_budget_once', expl, e, C.companyId, [null])).toEqual({ companyId: C.companyId, limitMicroUsd: 24_000_000 });
-    expect((await auditRows(e))[0]).toMatchObject({ before: { limitMicroUsd: 20_000_000 }, after: { limitMicroUsd: 24_000_000, default: true } });
+    expect(await write('set_ai_budget_once', expl, e, C.companyId, [null])).toEqual({ companyId: C.companyId, limitMicroUsd: 5_000_000 });
+    expect((await auditRows(e))[0]).toMatchObject({ before: { limitMicroUsd: 20_000_000 }, after: { limitMicroUsd: 5_000_000, default: true } });
     expect(await t.db.query('SELECT 1 FROM public.ai_budgets WHERE company_id = $1', [C.companyId])).toHaveLength(0);
     expect(await codeOf(write('set_ai_budget_once', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
     expect(await codeOf(write('set_storage_quota_once', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
