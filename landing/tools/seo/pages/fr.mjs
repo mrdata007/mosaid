@@ -2,16 +2,10 @@
 // (docs/seo/README.md, "What the pages may claim"). After a change: node landing/tools/seo/build.mjs
 const updated = '2026-12-02';
 
-const shot = {
-  home: { src: 'img/shots/hero-fr.webp', width: 1600, height: 1000, alt: 'Écran d’accueil de Mosaid : sommes dues, trésorerie, ventes HT sur douze mois et prochaines dates des marchés publics (données fictives)' },
-  tender: { src: 'img/shots/feat-marches-fr.webp', width: 720, height: 540, alt: 'Avis de marché public dans Mosaid avec son estimation, sa caution et le nombre de jours restants (données fictives)' },
-  invoice: { src: 'img/shots/feat-tva-fr.webp', width: 720, height: 540, alt: 'Facture client numérotée dans Mosaid, avec le client et les lignes de facture (données fictives)' },
-  stock: { src: 'img/shots/feat-stock-fr.webp', width: 720, height: 540, alt: 'Liste des articles en stock dans Mosaid : carreaux, ciment, robinetterie et plinthes (données fictives)' },
-  site: { src: 'img/shots/feat-pointage-fr.webp', width: 585, height: 438, alt: 'Pointage de chantier sur téléphone : chaque ouvrier est marqué présent, en demi-journée ou absent (données fictives)' },
-};
-const fig = (name, caption) => ({ ...shot[name], caption });
+import { fig } from './shots.mjs';
+import { enrichMoney } from './fr-money.mjs';
 
-export default [
+export default enrichMoney([
   {
     file: 'logiciel-erp-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'ERP pour PME',
     alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
@@ -176,7 +170,7 @@ export default [
       {
         id: 'factures', h2: 'Devis et facture au Maroc : le même fil', toc: 'Devis et factures',
         body: `<p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF prêt à envoyer.</p>
-<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal (IF), le registre du commerce (RC) et la patente que vous renseignez sont imprimés automatiquement sur chaque facture marocaine. La liste des mentions obligatoires d’une facture au Maroc doit être confirmée avec votre comptable, selon votre activité et votre régime fiscal.</p>
+<p>L’identifiant commun de l’entreprise (ICE), l’identifiant fiscal (IF), le registre du commerce (RC) et la patente que vous renseignez sont imprimés automatiquement sur chaque facture marocaine. Les mentions habituelles d’une facture au Maroc sont à confirmer avec votre comptable, selon votre activité et votre régime fiscal.</p>
 <p>Cette application de facturation au Maroc s’utilise directement dans le navigateur de votre ordinateur ou de votre téléphone, pour une facturation en ligne au Maroc sans installation lourde ni sauvegarde manuelle.</p>`,
         image: fig('invoice', 'Une facture client numérotée (Données fictives).'),
       },
@@ -203,7 +197,7 @@ export default [
       {
         id: 'ressources', h2: 'Guides pratiques sur la facturation au Maroc', toc: 'Guides pratiques',
         body: `<p>Pour approfondir vos obligations et structurer votre cycle de vente, consultez nos dossiers dédiés :</p>
-<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions obligatoires d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
+<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions habituelles d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
       },
     ],
     faq: [
@@ -324,35 +318,80 @@ export default [
   },
   {
     file: 'logiciel-gestion-production-atelier.html', lang: 'fr', updated, crumb: 'Fabrication et atelier',
+    extraCss: ['outils.css'],
     alternates: { ar: 'ar-tasnii-warcha.html' },
-    title: 'Logiciel de gestion de production pour atelier | Mosaid',
-    description: 'Gestion de production au Maroc pour ateliers et petites usines : étapes de fabrication, matières consommées, coût de revient et poste d’atelier.',
-    h1: 'Logiciel de gestion de production pour ateliers et petites usines',
-    lead: 'Voyez quelle étape est terminée, quelles matières sont consommées et ce que coûte réellement la fabrication.',
-    card: ['Fabrication et atelier', 'Étapes, matières consommées, coût de revient et écran d’atelier.'],
-    related: ['logiciel-gestion-stock-achats.html', 'logiciel-erp-maroc.html', 'logiciel-gestion-commerciale-negoce.html'],
+    title: 'Logiciel GPAO Maroc : gestion de production atelier',
+    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 499 DH HT par mois.',
+    h1: 'Logiciel de gestion de production pour ateliers et petites usines au Maroc',
+    lead: 'Lancez un ordre de fabrication, laissez l’atelier pointer ses étapes et ses matières sur un téléphone, puis lisez ce que la commande a vraiment coûté, en dirhams.',
+    card: ['Fabrication et atelier', 'Ordres de fabrication, poste d’atelier, matières et coût de revient.'],
+    related: ['logiciel-gestion-stock-achats.html', 'logiciel-erp-maroc.html', 'articles/cout-de-revient-atelier.html'],
     sections: [
       {
-        id: 'etapes', h2: 'Gestion de production au Maroc : des étapes claires', toc: 'Étapes',
-        body: `<p>Pour chaque produit, décrivez les étapes : découpe, assemblage, finition. Une fabrication avance étape par étape ; l’atelier indique qu’une étape commence, puis qu’elle est terminée. Le bureau voit ce qui attend avant de promettre une date de livraison.</p>`,
+        id: 'produits', h2: 'Produits fabriqués et étapes de travail', toc: 'Produits et étapes',
+        body: `<p>Un logiciel GPAO Maroc de grande usine demande des mois de paramétrage. Pour la gestion de production Maroc d’un atelier, le point de départ est plus simple : la liste de ce que vous fabriquez et, pour chaque produit, ses étapes dans l’ordre (par exemple découpe, soudure, finition). Chaque étape a un nom et une photo, parce que l’écran de l’atelier montre des images plutôt que des mots.</p>
+<p>Chaque produit fabriqué peut être relié à un article de stock : à la clôture d’un ordre, la quantité produite entre dans ce stock. Une étape que vous retirez n’est jamais supprimée : elle est désactivée et ses minutes déjà enregistrées restent.</p>`,
+      },
+      {
+        id: 'matieres', h2: 'Matières : pas de nomenclature figée, des consommations réelles', toc: 'Matières',
+        body: `<p>Mosaid n’a pas de table de nomenclature (BOM) : vous ne décrivez pas à l’avance « 1 porte = tant de kilos de profilé ». Les matières d’un ordre sont les lignes réellement consommées. L’atelier propose une ligne depuis le téléphone (l’article, la quantité sur un pavé numérique, « utilisé » ou « retourné au stock »). Le bureau la valide dans l’écran « Consommations à valider », en corrigeant la quantité si besoin, ou la rejette. Il peut aussi saisir lui-même une ligne, validée tout de suite.</p>
+<p>Seule la validation fait sortir la matière du stock, valorisée au coût moyen pondéré. Une ligne validée peut être annulée avec un motif. Pour les articles suivis par lot, vous choisissez le lot dont la matière est sortie.</p>
+<p>L’avantage est que le coût reflète ce qui a été consommé, chutes comprises. Le revers est qu’il n’y a pas de calcul automatique des besoins en matière avant le lancement : voir plus bas « Ce que Mosaid ne fait pas ».</p>`,
+      },
+      {
+        id: 'ordres', h2: 'Ordres de fabrication pour une PME', toc: 'Ordres de fabrication',
+        body: `<p>Un ordre de fabrication PME se crée en quelques champs : le produit, la quantité, le dépôt où l’atelier prend ses matières et, si besoin, le projet ou chantier concerné. Les ordres s’affichent en liste ou en tableau par état :</p>
+<ul><li><strong>en cours</strong> : l’atelier travaille dessus ;</li><li><strong>fait</strong> : l’ordre est clôturé, la quantité réellement produite entre en stock ;</li><li><strong>annulé</strong> : l’ordre lancé par erreur est annulé avec un motif, tant qu’aucune matière n’a été validée dessus (sinon, annulez d’abord la ligne).</li></ul>
+<p>Un ordre peut être marqué « anormal », puis l’anomalie levée. L’écran « Atelier en direct » montre les ordres ouverts, les étapes dans l’ordre et qui travaille sur quelle étape en ce moment. L’écran de vue d’ensemble d’un ordre donne les minutes par étape et par employé.</p>`,
       },
       {
         id: 'poste', h2: 'Un poste d’atelier à gros boutons et photos', toc: 'Poste d’atelier',
-        body: `<p>Sur une tablette ou un téléphone partagé, chacun choisit sa photo, tape son code PIN et ouvre son travail. Les écrans de l’atelier utilisent de grands boutons et des photos. Mosaid enregistre le début et la fin des étapes, pas un compte de pièces par étape.</p>`,
+        body: `<p>Sur un téléphone ou une tablette partagés à l’atelier, chacun touche son visage, puis voit son travail : les ordres ouverts, leurs étapes (à faire, en cours, terminée) et de gros boutons avec une icône et un mot court : commencer, pause, reprendre, terminé. Pour la matière, l’ouvrier cherche l’article par sa photo, tape la quantité et envoie.</p>
+<p>Cet écran ne montre aucun prix, aucun coût et aucune quantité en stock. Après une minute sans toucher l’écran, il revient au choix du visage, pour qu’un autre puisse prendre le téléphone. Si une étape a déjà été pointée sur un autre téléphone, l’écran le dit au lieu de l’enregistrer deux fois. Mosaid enregistre le début et la fin des étapes, pas un compte de pièces par étape.</p>`,
       },
       {
-        id: 'cout', h2: 'Calcul du prix de revient de fabrication', toc: 'Coût de revient',
-        body: `<p>Les matières consommées sortent du stock et alimentent le calcul du prix de revient de fabrication. Comparez ce coût au prix du devis pour repérer les produits qui rognent votre marge.</p>`,
+        id: 'stock', h2: 'Sortie de matières, rebut et produits finis', toc: 'Stock et rebut',
+        body: `<p>Le stock suit le travail sans ressaisie. La matière sort à la validation des consommations. Le produit fini entre en stock à la clôture de l’ordre, dans le dépôt choisi par défaut ou un autre. Pour un produit suivi par lot, la clôture demande le numéro de lot et, si vous en avez besoin, la date de péremption.</p>
+<p>Le rebut a son propre écran : une mise au rebut sort la quantité du stock utilisable et exige un motif. Les chutes et pièces ratées ne restent donc pas dans vos quantités disponibles.</p>`,
       },
       {
-        id: 'metiers-atelier', h2: 'Menuiserie, métal, aluminium : le même besoin', toc: 'Métiers',
-        body: `<p>Mosaid convient comme logiciel de gestion d’atelier pour une menuiserie, un atelier métallique ou une petite usine : devis, achats de matières, stock, fabrication et facture. Si vous cherchez un logiciel de menuiserie aluminium, notez qu’il couvre la gestion et non le dessin des ouvrages. La fabrication fait partie de la formule Pro, à 499 DH HT par mois.</p>`,
+        id: 'cout', h2: 'Coût de revient atelier : calcul du prix de revient de fabrication', toc: 'Coût de revient',
+        body: `<p>Le coût de revient d’atelier d’un ordre clôturé est la somme de deux choses :</p>
+<ul><li>les <strong>matières</strong> validées sur l’ordre, au coût moyen pondéré du stock, moins celles retournées au stock ;</li><li>la <strong>main-d’œuvre</strong> : les minutes pointées par chaque employé sur chaque étape, multipliées par son coût horaire, que vous saisissez dans sa fiche. Le coût horaire est copié au moment du pointage : changer un salaire plus tard ne réécrit pas les ordres passés.</li></ul>
+<p>Les minutes sont figées à la clôture. Si un employé travaille sur deux ordres en même temps, son temps est partagé à parts égales entre eux. Le coût de revient n’inclut pas de frais généraux : loyer, électricité et amortissement des machines restent à ajouter par vous dans votre prix de vente. Les montants de main-d’œuvre et la valeur du produit fini ne sont visibles que par les personnes qui ont le droit de voir les coûts.</p>
+<p>Si vous clôturez un ordre sans aucune matière ni minute enregistrée, Mosaid refuse de stocker le produit à 0 DH. Il vous demande de saisir le coût total, qui est marqué comme saisi à la main. Pour aller plus loin, lisez l’article <a href="articles/cout-de-revient-atelier.html">Calculer le coût de revient d’un atelier</a>.</p>`,
+      },
+      {
+        id: 'exemple', h2: 'Exemple chiffré : 10 portes métalliques', toc: 'Exemple en DH',
+        body: `<p>Voici un ordre de fabrication de 10 portes métalliques, avec des <strong>chiffres inventés</strong> pour l’exemple.</p>
+<table><thead><tr><th scope="col">Poste</th><th scope="col">Calcul</th><th scope="col">Montant</th></tr></thead><tbody><tr><th scope="row">Profilés acier</th><td>180 kg à 12 DH</td><td>2 160 DH</td></tr><tr><th scope="row">Tôle</th><td>60 kg à 10 DH</td><td>600 DH</td></tr><tr><th scope="row">Serrures et quincaillerie</th><td>10 à 85 DH</td><td>850 DH</td></tr><tr><th scope="row">Peinture</th><td>4 pots à 120 DH</td><td>480 DH</td></tr><tr><th scope="row">Total matières</th><td></td><td>4 090 DH</td></tr><tr><th scope="row">Découpe</th><td>6 h à 40 DH</td><td>240 DH</td></tr><tr><th scope="row">Soudure</th><td>14 h à 55 DH</td><td>770 DH</td></tr><tr><th scope="row">Finition</th><td>8 h à 45 DH</td><td>360 DH</td></tr><tr><th scope="row">Total main-d’œuvre</th><td>28 h</td><td>1 370 DH</td></tr><tr><th scope="row">Coût de revient de l’ordre</th><td></td><td>5 460 DH</td></tr></tbody></table>
+<p>À la clôture, les 10 portes entrent en stock pour 5 460 DH, soit 546 DH l’unité. Le devis était à 780 DH HT la porte, soit 7 800 DH HT. Il reste 2 340 DH avant frais généraux, environ 30 % du prix de vente. Si le coût réel de l’ordre suivant monte à 650 DH la porte, vous le voyez avant de refaire le même devis. Pour le calcul de la marge, voir l’article <a href="articles/calcul-marge-commerciale.html">Calcul de la marge commerciale</a>.</p>`,
+      },
+      {
+        id: 'metiers-atelier', h2: 'Quels ateliers peuvent l’utiliser ?', toc: 'Métiers',
+        body: `<p>Le besoin est le même dans beaucoup de petites unités de production : des étapes à suivre, des matières à sortir du stock et un coût à connaître. Comme logiciel gestion atelier et ERP de petite usine au Maroc, Mosaid sert pour :</p>
+<ul><li><strong>menuiserie aluminium et bois</strong> : devis, profilés et vitrages en stock, étapes de coupe, d’assemblage et de pose ;</li><li><strong>métallerie et ferronnerie</strong> : portes, grilles et structures, avec le suivi des heures de soudure et de finition ;</li><li><strong>enseignes et impression</strong> : support, impression, découpe, pose, avec les consommables sortis du stock ;</li><li><strong>emballage</strong> : cartons, films et étiquettes en stock, ordres de série courte ;</li><li><strong>petite agroalimentaire</strong> : matières suivies par lot et produit fini enregistré avec son lot et sa date de péremption.</li></ul>
+<p>Ce sont des exemples de métiers, pas des références clients. Essayez avec un de vos produits réels pendant les 30 jours d’essai.</p>`,
+      },
+      {
+        id: 'liens', h2: 'Relié aux achats, à la facturation, aux LCN et à la paie', toc: 'Reliée au reste',
+        body: `<p>La fabrication n’est pas un îlot. Les matières viennent de vos <a href="logiciel-gestion-stock-achats.html">achats et de votre stock</a> : une réception fournisseur alimente le stock que l’atelier consomme. Le devis accepté et la <a href="comptabilite-facturation-maroc.html">facture du client</a> restent dans la même base que l’ordre. Les chèques et les LCN reçus en règlement se suivent dans le <a href="logiciel-cheques-lcn-maroc.html">portefeuille de chèques et LCN</a>. La <a href="logiciel-paie-maroc.html">paie</a> est un module distinct de la même formule.</p>
+<p>Ces modules partagent les mêmes articles, clients et fournisseurs. Pour choisir l’ensemble, lisez aussi <a href="articles/choisir-erp-pme.html">Comment choisir un ERP pour une PME</a> et <a href="articles/planifier-ordres-fabrication-atelier.html">Planifier les ordres de fabrication d’un atelier</a>.</p>`,
+      },
+      {
+        id: 'limites', h2: 'Ce que Mosaid ne fait pas', toc: 'Limites',
+        body: `<p>Soyons clairs avant que vous testiez. Mosaid ne fait ni dessin ni DAO/CAO : il ne dessine pas vos ouvrages et n’optimise pas les découpes. Il ne pilote pas de machine à commande numérique. Il ne fait ni planification de capacité, ni calcul des besoins en matière (MRP), ni maintenance des machines, ni compte de pièces par étape. Il n’y a pas de nomenclature : un produit fabriqué n’est pas une recette qui calcule à l’avance les matières d’un ordre. Les frais généraux ne sont pas répartis automatiquement.</p>
+<p>Mosaid ne tient pas la comptabilité générale et n’est pas relié à la facturation électronique de la DGI. Ce n’est pas un logiciel de gestion de production industrielle. Si vous avez besoin d’une GPAO complète, d’une planification fine ou d’un pilotage de machines, il vous faudra un autre outil.</p>`,
       },
     ],
     faq: [
-      ['Est-ce un logiciel de menuiserie avec dessin en 3D ?', 'Non. Comme logiciel de menuiserie, Mosaid gère les devis, les matières, la fabrication et la facturation. Il ne dessine pas les ouvrages et n’optimise pas les découpes, y compris en menuiserie aluminium.'],
-      ['Mosaid planifie-t-il les machines ?', 'Non. Ce n’est pas un logiciel de gestion de production industrielle avec planification. Il suit les étapes, les matières et le coût. Il ne fait ni planification de capacité ni maintenance des machines.'],
-      ['Peut-on importer les articles existants ?', 'Oui, depuis Excel ou CSV, avec le stock de départ.'],
+      ['Mosaid est-il un logiciel GPAO complet ?', 'Non. C’est un outil de gestion de production pour atelier et petite usine : produits et étapes, ordres de fabrication, matières consommées, stock, rebut et coût de revient. Il ne planifie pas la capacité, ne calcule pas les besoins en matière et ne gère pas de nomenclature.'],
+      ['Faut-il saisir une nomenclature (BOM) pour chaque produit ?', 'Non, et il n’y en a pas dans Mosaid. Les matières d’un ordre sont les lignes consommées, proposées par l’atelier puis validées par le bureau. Le coût est celui de ce qui a vraiment été utilisé.'],
+      ['Quelle formule faut-il pour la fabrication ?', 'La fabrication et l’écran d’atelier sont dans la formule Pro (499 DH HT par mois, 12 comptes) et dans la formule Marchés (899 DH HT par mois, 25 comptes). Elles ne sont pas dans la formule Atelier à 249 DH HT par mois.'],
+      ['Comment le coût de revient d’un ordre est-il calculé ?', 'À la clôture : les matières validées au coût moyen pondéré, moins les retours, plus les minutes pointées de chaque employé multipliées par son coût horaire. Il n’y a pas de frais généraux, que vous ajoutez à votre prix de vente.'],
+      ['Mes ouvriers doivent-ils savoir lire ?', 'L’écran de l’atelier utilise des visages, des photos d’articles et d’étapes, de gros boutons avec une icône et un mot court. Il ne montre ni prix ni coût.'],
+      ['Est-ce un logiciel menuiserie aluminium avec dessin en 3D ?', 'Non. Comme logiciel de menuiserie, Mosaid gère les devis, les matières, la fabrication et la facturation. Il ne dessine pas les ouvrages et n’optimise pas les découpes, y compris en menuiserie aluminium.'],
+      ['Peut-on importer les articles existants ?', 'Oui, depuis Excel ou CSV, avec le stock de départ. Les ordres de fabrication déjà passés ne s’importent pas.'],
     ],
   },
   {
@@ -438,7 +477,7 @@ export default [
     h1: 'Importer vos fichiers Excel, Odoo et relevés bancaires dans Mosaid',
     lead: 'Gardez vos fichiers de départ pour démarrer vite : reprise guidée depuis Excel, CSV ou un export Odoo, import du relevé bancaire et pièces PDF, sans liaison cachée.',
     card: ['Imports et connecteurs', 'Import Excel, CSV, export Odoo, relevé bancaire et limites actuelles.'],
-    related: ['articles/passer-excel-erp.html', 'articles/choisir-erp-pme.html', 'articles/tva-maroc-preparer-declaration.html'],
+    related: ['comparatifs/alternative-odoo-maroc.html', 'articles/passer-excel-erp.html', 'articles/choisir-erp-pme.html'],
     sections: [
       {
         id: 'excel-csv', h2: 'Import guidé Excel et CSV pour démarrer proprement', toc: 'Import Excel et CSV',
@@ -448,7 +487,7 @@ export default [
       {
         id: 'odoo', h2: 'Reprise depuis un export Odoo', toc: 'Export Odoo',
         body: `<p>Si votre entreprise travaille aujourd’hui sur Odoo ou sur des feuilles de calcul exportées d’un autre outil, la reprise d’export Odoo fonctionne avec le même contrôle avant validation : vous exportez vos clients, vos fournisseurs, votre catalogue d’articles et vos factures clients encore ouvertes, puis vous les importez dans Mosaid.</p>
-<p>Il s’agit d’une reprise par fichier pour basculer proprement, et non d’une synchronisation permanente entre deux logiciels. Avant la bascule, comparez le nombre de fiches et les totaux de créances avec votre ancien fichier pour repartir sur des chiffres justes. Vous retrouvez la vue d’ensemble du produit sur la <a href="./">page d’accueil</a>.</p>`,
+<p>Il s’agit d’une reprise par fichier pour basculer proprement, et non d’une synchronisation permanente entre deux logiciels. Avant la bascule, comparez le nombre de fiches et les totaux de créances avec votre ancien fichier pour repartir sur des chiffres justes. Pour comparer les deux logiciels, lisez <a href="comparatifs/alternative-odoo-maroc.html">Alternative à Odoo au Maroc</a>. Vous retrouvez la vue d’ensemble du produit sur la <a href="./">page d’accueil</a>.</p>`,
       },
       {
         id: 'banque-pieces', h2: 'Import du relevé bancaire, PDF et boîte de réception', toc: 'Relevé bancaire et PDF',
@@ -545,4 +584,4 @@ export default [
       ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (499 DH HT/mois) et Marchés (899 DH HT/mois).'],
     ],
   },
-];
+]);

@@ -27,9 +27,6 @@
 .post__back { margin: 22px 0 0; }
 .post__back a { display: inline-block; padding-block: 12px; }
 
-/* The shared closing block: its WhatsApp button is wider than 360 px minus the margins (also on articles/index.html); let its label wrap. */
-.doc__end .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
-
 @media (max-width: 560px) {
   .posts__body { padding: 14px; }
   .post__text p, .post__text li { font-size: 17px; }
