@@ -27,7 +27,7 @@
     inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0rem));
     z-index: 40;
     box-sizing: border-box;
-    min-block-size: 2.75rem;
+    min-block-size: max(var(--mo-control-h), var(--o-btn-h));
     block-size: auto;
     inline-size: auto;
     white-space: normal;

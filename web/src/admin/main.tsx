@@ -1,5 +1,6 @@
 // Entry of the admin dashboard (web/admin.html, built by vite.admin.config.ts to dist-admin; plan D4).
 // Its own i18n instance, session and API client: nothing of the customer app's session, router or API.
+import '../zod-init';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';

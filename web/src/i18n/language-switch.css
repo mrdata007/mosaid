@@ -57,3 +57,9 @@
 .mo-lang__globe {
   display: none;
 }
+
+/* On French pages, render the FR->AR language switch ("العربية") with the system font so the
+   single Arabic word never downloads the 45 kB Arabic webfont on French screens. */
+html[lang="fr"] :is(.mo-lang__link, .mo-lang__btn, .o-menu__item)[lang="ar"] {
+  font-family: system-ui, sans-serif;
+}
