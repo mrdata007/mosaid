@@ -549,3 +549,6 @@
     inline-size: 100%;
   }
 }
+
+/* The [hidden] attribute must win over .calc__field display. */
+.calc [hidden] { display: none !important; }
