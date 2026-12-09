@@ -1,6 +1,6 @@
 import {
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksGet, instrumentBooksList,
-  issuedBankLineCandidates, issuedCancel, issuedDocumentReserved, issuedGet, issuedLinkBankLine,
+  issuedBankLineCandidates, issuedCancel, issuedDocumentReserved, issuedDuplicateCandidates, issuedGet, issuedLinkBankLine,
   issuedList, issuedNonSupplierCategories, issuedSave, issuedUnlinkBankLine, leavesVoid,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -27,8 +27,13 @@ export const ISSUED_INSTRUMENT_ENTRIES = [
   }),
   registerOp(issuedSave, {
     sql: 'SELECT app.issued_save_for_api($1::jsonb)::text AS id',
-    params: (input) => [JSON.stringify({
+    params: ({ printOptions, ...input }) => [JSON.stringify({
       ...snakeKeys(input),
+      // The ticked print options travel as flat columns; absent means off.
+      ...(printOptions && snakeKeys({
+        printCrossed: printOptions.crossed, printPayableAtSight: printOptions.payableAtSight,
+        printAcceptanceDate: printOptions.acceptanceDate ?? undefined, printBonPourAval: printOptions.bonPourAval,
+      })),
       allocations: input.allocations.map((line) => ({
         ...snakeKeys(line), ...(line.fiscal && { fiscal: snakeKeys(line.fiscal) }),
       })),
@@ -55,6 +60,10 @@ export const ISSUED_INSTRUMENT_ENTRIES = [
   registerOp(issuedNonSupplierCategories, {
     sql: 'SELECT app.cheque_non_supplier_categories_list() AS v',
     params: () => [], guard: read, map: (rows) => (rows[0]?.v ?? []) as never,
+  }),
+  registerOp(issuedDuplicateCandidates, {
+    sql: 'SELECT app.issued_duplicate_candidates($1) AS v', params: (input) => [input.bookId],
+    guard: { permission: 'cheques.prepare' }, map: (rows) => (rows[0]?.v ?? []) as never,
   }),
   registerOp(issuedBankLineCandidates, {
     sql: `SELECT line_id::text AS "lineId", statement_id::text AS "statementId", booked_on::text AS date,
