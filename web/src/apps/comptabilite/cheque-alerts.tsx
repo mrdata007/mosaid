@@ -1,4 +1,4 @@
-// W4-7b: Treasury alerts for cheques & LCN (LCN falling due this week + issued cheques in circulation
+// W4-7b: Treasury alerts for cheques & LCN (issued cheques / LCN to be debited within 3 days, LCN falling due this week + issued cheques in circulation
 // vs available bank balance). Server computes every figure (instruments.alerts); FR + AR RTL, 375 px.
 import { instrumentsAlerts, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
@@ -11,6 +11,7 @@ import type { LabelKey } from '../registry';
 const ak = (s: string) => `compta:portefeuille.alerts.${s}` as LabelKey;
 type AlertsData = OpOutput<typeof instrumentsAlerts>;
 type LcnGroup = NonNullable<AlertsData['lcnDueThisWeek']['outgoing']>;
+type IssuedDue = NonNullable<NonNullable<AlertsData['issuedFollowup']>['dueSoon']>;
 
 function dueText(days: number): string {
   if (days <= 0) return i18n.t('portefeuille.alerts.lcnDueToday', { ns: 'compta' });
@@ -34,6 +35,37 @@ function LcnCard({ group, titleKey }: { group: LcnGroup; titleKey: 'lcnOutTitle'
         {group.items.slice(0, 5).map((item) => (
           <li key={item.id} className="o-cheque-alert__item">
             <span className="o-cheque-alert__partner">{item.partnerName}</span>
+            <span className="o-cheque-alert__meta">
+              {item.instrumentNumber && <bdi>{item.instrumentNumber}</bdi>}
+              <span>{formatDateValue(item.dueDate)}</span>
+              <span>{dueText(item.daysUntilDue)}</span>
+            </span>
+            <span className="o-cheque-alert__amount">
+              <Money centimes={item.amountCentimes} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Issued cheques / LCN to be debited within 3 days (server: instruments.alerts issuedFollowup.dueSoon), with the amount. */
+export function IssuedDueCard({ group }: { group: IssuedDue }) {
+  const label = useLabel();
+  if (group.count === 0) return null;
+  return (
+    <section className="o-cheque-alert o-cheque-alert--warning" role="status" data-testid="issued-due-alert">
+      <header className="o-cheque-alert__head">
+        <strong className="o-cheque-alert__title">{i18n.t('portefeuille.alerts.issuedDueTitle', { ns: 'compta', count: group.count })}</strong>
+        <span className="o-cheque-alert__total">
+          {label(ak('lcnDueTotal'))} <Money centimes={group.totalCentimes} />
+        </span>
+      </header>
+      <ul className="o-cheque-alert__list">
+        {group.items.slice(0, 5).map((item) => (
+          <li key={item.id} className="o-cheque-alert__item">
+            <span className="o-cheque-alert__partner">{item.payeeName}</span>
             <span className="o-cheque-alert__meta">
               {item.instrumentNumber && <bdi>{item.instrumentNumber}</bdi>}
               <span>{formatDateValue(item.dueDate)}</span>
@@ -130,10 +162,13 @@ export function ChequeAlertsBanner() {
   const circ = q.data.circulationVsBalance;
   const hasLcn = (outLcn?.count ?? 0) > 0 || (inLcn?.count ?? 0) > 0;
   const hasCirc = (circ?.inCirculationCount ?? 0) > 0;
-  if (!hasLcn && !hasCirc) return null;
+  const issuedDue = q.data.issuedFollowup?.dueSoon ?? null;
+  const hasIssuedDue = (issuedDue?.count ?? 0) > 0;
+  if (!hasLcn && !hasCirc && !hasIssuedDue) return null;
 
   return (
     <div className="o-cheque-alerts" aria-label={label(ak('title'))}>
+      {issuedDue && <IssuedDueCard group={issuedDue} />}
       {outLcn && <LcnCard group={outLcn} titleKey="lcnOutTitle" />}
       {inLcn && <LcnCard group={inLcn} titleKey="lcnInTitle" />}
       {circ && <CirculationAlertCard circ={circ} />}

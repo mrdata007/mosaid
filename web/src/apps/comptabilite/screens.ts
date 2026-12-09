@@ -16,6 +16,7 @@ import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEUR
 import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
 import { PaiementsProposes } from './paiements-proposes';
+import { ChequesEmis } from './cheques-emis';
 import { LettresBanque } from './lettres-banque';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
@@ -54,6 +55,7 @@ export const SCREENS: AppScreens = {
   taxes: { list: TAXES_LIST },
   portefeuille: { list: PORTEFEUILLE_LIST, kanban: PORTEFEUILLE_KANBAN },
   remises: { list: REMISES_LIST, form: REMISE_FORM },
+  'cheques-emis': { page: ChequesEmis },
   'releve-client': { page: ReleveClient },
   relances: { page: RelancesPage },
   'factures-hors-delai': { page: FacturesHorsDelai },

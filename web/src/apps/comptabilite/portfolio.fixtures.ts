@@ -15,6 +15,7 @@ import {
   instrumentsAlerts,
   instrumentsList,
   instrumentsRejectionReasons,
+  instrumentsTotals,
   issuedNonSupplierCategories,
   type OpInput,
   type OpOutput,
@@ -184,16 +185,32 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
       bankDepositId: slip?.id ?? null,
       bankDepositStatus: slip?.status ?? null,
       bankDepositNumber: slip?.displayNumber ?? null,
+      depositedOn: slip?.depositedOn ?? null,
+      bankAccountId: null,
     };
   }
 
-  function list(i: OpInput<typeof instrumentsList>): DemoInstrument[] {
+  type Filters = Omit<OpInput<typeof instrumentsList>, 'statuses' | 'depositable'> & { statuses?: OpInput<typeof instrumentsList>['statuses']; depositable?: boolean };
+  function list(i: Filters): DemoInstrument[] {
     const asOf = i.asOf ?? today;
     const weekEnd = sundayOf(asOf);
     const direction = i.direction ?? 'in';
     return [...instruments.values()]
       .filter((x) => x.direction === direction)
       .filter((x) => !i.statuses || i.statuses.includes(x.status))
+      .filter((x) => !i.bankName || (x.bankName ?? '').toLowerCase().includes(i.bankName.toLowerCase()))
+      .filter(() => !i.bankAccountId)
+      .filter((x) => i.minCentimes == null || x.amountCentimes >= i.minCentimes)
+      .filter((x) => i.maxCentimes == null || x.amountCentimes <= i.maxCentimes)
+      .filter((x) => !i.issueFrom || x.paidOn >= i.issueFrom)
+      .filter((x) => !i.issueTo || x.paidOn <= i.issueTo)
+      .filter((x) => !i.dueFrom || (x.agreedDueDate ?? x.paidOn) >= i.dueFrom)
+      .filter((x) => !i.dueTo || (x.agreedDueDate ?? x.paidOn) <= i.dueTo)
+      .filter((x) => {
+        if (!i.depositFrom && !i.depositTo) return true;
+        const on = onSlip.has(x.paymentId) ? slips.get(onSlip.get(x.paymentId)!)!.depositedOn : null;
+        return on !== null && (!i.depositFrom || on >= i.depositFrom) && (!i.depositTo || on <= i.depositTo);
+      })
       .filter((x) => !i.customerId || x.partnerId === i.customerId)
       .filter((x) => !i.depositable || (x.direction === 'in' && x.status === 'recorded' && !onSlip.has(x.paymentId)))
       .filter((x) => {
@@ -380,10 +397,26 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
       alertLevel: 'ok',
       accounts: [],
     },
+    issuedFollowup: {
+      asOf: today,
+      inCirculation: { count: 0, totalCentimes: 0 },
+      dueSoon: { count: 0, totalCentimes: 0, items: [] },
+      cashedThisMonth: { count: 0, totalCentimes: 0 },
+    },
   };
 
   const entries: FixtureEntry[] = [
     fixture(instrumentsList, (i) => list(i)),
+    // stands in for the database: one line per status (zeros included), the list's filters without `statuses`
+    fixture(instrumentsTotals, (i) => {
+      const rows = list(i);
+      return {
+        rows: (['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'] as const).map((status) => {
+          const of = rows.filter((r) => r.status === status);
+          return { status, count: of.length, totalCentimes: of.reduce((n, r) => n + r.amountCentimes, 0) };
+        }),
+      };
+    }),
     fixture(instrumentsRejectionReasons, (i) =>
       DEMO_REJECTION_REASONS.filter((r) => !i.kind || r.appliesTo === 'both' || r.appliesTo === i.kind),
     ),

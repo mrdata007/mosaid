@@ -1151,6 +1151,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // Wholesale G5 (0167) + W4-7b (1185-1187)
   'instruments.list': async () => ({}),
   'instruments.rejection_reasons': async () => ({}),
+  'instruments.totals': async () => ({}),
   'instruments.alerts': async () => ({}),
   'bank_deposits.list': async () => ({}),
   'bank_deposits.get': async () => ({ id: await newSlip() }),

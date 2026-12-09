@@ -5,8 +5,8 @@ import { ALL_OPS, DB_CODES, PORTFOLIO_OPS, bankDepositsDone, bankDepositsSave, b
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('portfolio contract', () => {
-  it('11 ops, all in ALL_OPS, none for the shop phone; only bank_deposits.done asks a PIN', () => {
-    expect(PORTFOLIO_OPS.length).toBe(11);
+  it('12 ops, all in ALL_OPS, none for the shop phone; only bank_deposits.done asks a PIN', () => {
+    expect(PORTFOLIO_OPS.length).toBe(12);
     for (const o of PORTFOLIO_OPS) {
       expect(ALL_OPS).toContain(o);
       expect(o.shop).toBe(false);
@@ -26,6 +26,16 @@ describe('portfolio contract', () => {
       supplierId: null,
       depositable: false,
       asOf: null,
+      bankName: null,
+      bankAccountId: null,
+      minCentimes: null,
+      maxCentimes: null,
+      issueFrom: null,
+      issueTo: null,
+      dueFrom: null,
+      dueTo: null,
+      depositFrom: null,
+      depositTo: null,
     });
     expect(instrumentsList.input.safeParse({ direction: 'both' }).success).toBe(false);
     expect(instrumentsList.input.safeParse({ due: 'soon' }).success).toBe(false);
