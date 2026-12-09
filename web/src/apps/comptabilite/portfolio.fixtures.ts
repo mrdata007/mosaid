@@ -411,7 +411,7 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
     fixture(instrumentsTotals, (i) => {
       const rows = list(i);
       return {
-        rows: (['recorded', 'deposited', 'cleared', 'bounced', 'cancelled'] as const).map((status) => {
+        rows: (['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'] as const).map((status) => {
           const of = rows.filter((r) => r.status === status);
           return { status, count: of.length, totalCentimes: of.reduce((n, r) => n + r.amountCentimes, 0) };
         }),

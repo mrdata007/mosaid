@@ -212,7 +212,7 @@ async function walkStates(page: Page, panel: Locator, prefix: string, w: Words) 
 }
 
 const FR: Words = {
-  input: 'Message à Mosaid',
+  input: 'Message à Mosaid IA',
   send: 'Envoyer',
   question: 'Quel est le solde ?',
   amount: '24 500,00 DH',
@@ -223,7 +223,7 @@ const FR: Words = {
 };
 
 const AR: Words = {
-  input: 'رسالة إلى مساعد',
+  input: 'رسالة إلى Mosaid IA',
   send: 'إرسال',
   question: 'ما هو الرصيد؟',
   amount: '24 500,00 DH',
@@ -240,40 +240,26 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await fakeVoice(page);
   const seen = await mockApi(page, { ops: assistantOps(), routes: ROUTES });
 
-  // Form page with status bar & action buttons: the closed logo must not cover them.
+  // UX-04: Form page with sticky primary action button: the floating FAB is hidden on phone so it never overlaps.
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.draft}`);
   await settle(page);
   const fab = page.locator('.mo-asst-fab');
-  await expect(fab).toBeVisible();
-  const fabBox = await fab.boundingBox();
-  expect(fabBox).not.toBeNull();
-  // Bottom-right in French LTR, lifted above bottom bar (>= 60px from bottom edge)
-  expect(fabBox!.x + fabBox!.width / 2).toBeGreaterThan(375 / 2);
-  expect(812 - (fabBox!.y + fabBox!.height)).toBeGreaterThanOrEqual(60);
-  const statusbar = page.locator('.o-statusbar').first();
-  if (await statusbar.isVisible()) {
-    const sbBox = await statusbar.boundingBox();
-    if (sbBox) {
-      const overlaps =
-        fabBox!.x < sbBox.x + sbBox.width &&
-        fabBox!.x + fabBox!.width > sbBox.x &&
-        fabBox!.y < sbBox.y + sbBox.height &&
-        fabBox!.y + fabBox!.height > sbBox.y;
-      expect(overlaps).toBe(false);
-    }
-  }
+  await expect(fab).toBeHidden();
 
-  // A real list page behind the window.
+  // A real list page behind the window: FAB is visible in the bottom-end corner.
   await page.goto('/a/ventes/devis');
   await settle(page);
   await expect(fab).toBeVisible();
+  const fabBox = await fab.boundingBox();
+  expect(fabBox).not.toBeNull();
+  expect(fabBox!.x + fabBox!.width / 2).toBeGreaterThan(375 / 2);
   await saveShot(page, 'phone-fr-closed.png');
 
   await fab.click();
-  const panel = page.getByRole('dialog', { name: 'Mosaid' });
+  const panel = page.getByRole('dialog', { name: 'Mosaid IA' });
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-modal', 'false');
-  await expect(panel.getByLabel('Message à Mosaid')).toBeFocused();
+  await expect(panel.getByLabel('Message à Mosaid IA')).toBeFocused();
   // Small floating window: 12 px from each side, ~60 % of the height (min 420, max 75 %), above the button.
   const box = (await panel.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(345);
@@ -298,7 +284,7 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await expect(page).toHaveScreenshot('assistant-panel-phone-fr.png');
 
   // Escape closes; focus goes back to the button.
-  await panel.getByLabel('Message à Mosaid').focus();
+  await panel.getByLabel('Message à Mosaid IA').focus();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(fab).toBeFocused();
@@ -314,7 +300,7 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await saveShot(page, 'phone-ar-closed.png');
 
   await arFab.click();
-  const arPanel = page.getByRole('dialog', { name: 'مساعد' });
+  const arPanel = page.getByRole('dialog', { name: 'Mosaid IA' });
   await expect(arPanel).toBeVisible();
   const arBox = (await arPanel.boundingBox())!;
   expect(arBox.x).toBeGreaterThanOrEqual(11);
@@ -336,7 +322,7 @@ test('desktop: ~380 px floating window above the button, page behind usable; hid
   await expect(fab).toBeVisible();
   await saveShot(page, 'desktop-fr-closed.png');
   await fab.click();
-  const panel = page.getByRole('dialog', { name: 'Mosaid' });
+  const panel = page.getByRole('dialog', { name: 'Mosaid IA' });
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-modal', 'false');
   const box = (await panel.boundingBox())!;

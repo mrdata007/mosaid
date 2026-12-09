@@ -358,6 +358,7 @@ export const READ_OPS = new Set([
   'issued.list',
   'issued.document_reserved',
   'issued.non_supplier_categories', // W4-7b (1186)
+  'issued.duplicate_candidates', // 1484
   // Wholesale G3 (0165)
   'customers.exposure',
   'customers.credit_check',

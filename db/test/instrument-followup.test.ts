@@ -127,6 +127,7 @@ describe('instruments_totals', () => {
       { status: 'cleared', count: 1, totalCentimes: 30000 },
       { status: 'bounced', count: 0, totalCentimes: 0 },
       { status: 'cancelled', count: 0, totalCentimes: 0 },
+      { status: 'endorsed', count: 0, totalCentimes: 0 },
     ]);
   });
 
@@ -138,6 +139,7 @@ describe('instruments_totals', () => {
       ['cleared', 1, 30000],
       ['bounced', 0, 0],
       ['cancelled', 0, 0],
+      ['endorsed', 0, 0],
     ]);
     expect((await totals({ direction: 'out' })).rows[0]).toEqual({ status: 'recorded', count: 1, totalCentimes: 500000 });
     await expect(totals({ direction: 'out' }, {}, c.as('ventes'))).rejects.toThrow('forbidden_role');

@@ -1,16 +1,18 @@
 {
-  "title": "مساعد",
-  "close": "إغلاق المساعد",
+  "title": "Mosaid IA",
+  "close": "إغلاق Mosaid IA",
   "swapSide": "نقل إلى الجهة الأخرى",
   "newChat": "محادثة جديدة",
-  "modesLabel": "طرق التواصل مع مساعد",
+  "modesLabel": "طرق التواصل مع Mosaid IA",
   "talk": "تحدّث",
   "write": "اكتب",
   "file": "ملف",
   "comingSoon": "قريباً لشركتكم",
   "noFileRight": "ليس لديك صلاحية إرسال الملفات.",
-  "budgetReached": "بلغت ميزانية الذكاء الاصطناعي لهذا الشهر حدها.",
-  "welcome": "اطرح سؤالاً، تحدّث مع مساعد أو أرسل صورة أو ملف PDF.",
+  "budgetReached": "بلغت ميزانية Mosaid IA لهذا الشهر حدها.",
+  "budgetChoosePlan": "اختيار صيغة",
+  "budgetWhatsapp": "واتساب",
+  "welcome": "اطرح سؤالاً، تحدّث مع Mosaid IA أو أرسل صورة أو ملف PDF.",
   "greeting": "كيف يمكنني مساعدتك؟",
   "suggestionsLabel": "أفكار لأسئلة",
   "suggestions": {
@@ -19,11 +21,11 @@
     "lowStock": "مخزون منخفض",
     "monthSales": "مبيعات هذا الشهر"
   },
-  "threadLabel": "المحادثة مع مساعد",
+  "threadLabel": "المحادثة مع Mosaid IA",
   "inputPlaceholder": "اكتب سؤالك…",
-  "inputLabel": "رسالة إلى مساعد",
+  "inputLabel": "رسالة إلى Mosaid IA",
   "send": "إرسال",
-  "thinking": "مساعد يفكّر…",
+  "thinking": "Mosaid IA يفكّر…",
   "voice": {
     "turnDone": "انتهى التبادل الصوتي.",
     "ended": "انتهت المحادثة الصوتية."
@@ -58,13 +60,13 @@
   "error": {
     "text_chat_off": "قريباً لشركتكم",
     "forbidden_role": "قريباً لشركتكم",
-    "ai_budget_exceeded": "بلغت ميزانية الذكاء الاصطناعي لهذا الشهر حدها.",
+    "ai_budget_exceeded": "بلغت ميزانية Mosaid IA لهذا الشهر حدها.",
     "ai_data_not_accepted": "الذكاء الاصطناعي متوقف: يجب على المالك قبول وثيقة « البيانات والذكاء الاصطناعي » في الإعدادات › الوثائق المقبولة.",
     "rate_limited": "أسئلة كثيرة في وقت قصير. أعد المحاولة بعد دقيقة.",
-    "ai_busy": "مساعد يجيب عن سؤال آخر حالياً. أعد المحاولة بعد لحظة.",
+    "ai_busy": "Mosaid IA يجيب عن سؤال آخر حالياً. أعد المحاولة بعد لحظة.",
     "account_read_only": "حسابك للقراءة فقط.",
     "account_blocked": "حسابك محظور.",
     "no_session": "انتهت جلستك. سجّل الدخول من جديد.",
-    "generic": "تعذّر على مساعد الإجابة. أعد المحاولة."
+    "generic": "تعذّر على Mosaid IA الإجابة. أعد المحاولة."
   }
 }

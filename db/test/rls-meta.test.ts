@@ -180,6 +180,9 @@ describe('RLS meta', () => {
     'issued_instrument_bank_links', 'instrument_layouts', 'printer_profiles', 'print_jobs']) {
     OWNER_POLICY.add(name);
   }
+  // 1485: follow-up states of received cheques / LCN (endorsement link, protest, bounced-then-settled link), same rules: forced
+  // RLS, owner policy only, written by the definer functions only, rows immutable.
+  for (const name of ['received_instrument_endorsements', 'received_instrument_protests', 'bounced_settlements', 'received_instrument_endorsement_returns']) OWNER_POLICY.add(name);
   // Payroll C6 (0959): payslips and their lines, same rules.
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
@@ -213,6 +216,10 @@ describe('RLS meta', () => {
   // 1320 (PIN reduction): the PIN-free day totals and the ONCE grants, forced RLS, written only by the gates (definer).
   OWNER_POLICY.add('pin_free_totals');
   OWNER_POLICY.add('pin_grants');
+  // 1483 (bank letters): the suppliers' RIBs and the ordre de virement / demande de chéquier letters (their lines carry
+  // beneficiary RIBs and amounts), their prints and the payment-to-letter links: forced RLS, one policy TO app_owner,
+  // no app_user privilege, definer functions only (the permission is checked there and again in the policy).
+  for (const name of ['supplier_bank_details', 'bank_letters', 'bank_letter_prints', 'bank_letter_payments']) OWNER_POLICY.add(name);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

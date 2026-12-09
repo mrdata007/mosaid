@@ -81,7 +81,7 @@ describe('Portefeuille totals and filters', () => {
     const { user, calls } = renderAt('/a/comptabilite/portefeuille');
     const totals = within(await screen.findByTestId('portfolio-totals'));
     const tiles = totals.getAllByRole('button');
-    expect(tiles.map((t) => t.getAttribute('data-status'))).toEqual(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']);
+    expect(tiles.map((t) => t.getAttribute('data-status'))).toEqual(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']);
     // in the invented portfolio: 3 recorded cheques / LCN in, 1 deposited, 1 cleared, 1 bounced, none cancelled
     expect(within(tiles[0]!).getByText('3 pièces')).toBeVisible();
     expect(within(tiles[4]!).getByText('0 pièce')).toBeVisible();

@@ -96,9 +96,9 @@ describe('instruments.list filters', () => {
 });
 
 describe('instruments.totals', () => {
-  it('integer centimes by status, all five statuses, following the filters', async () => {
+  it('integer centimes by status, all six statuses, following the filters', async () => {
     const all = await data<Totals>('instruments.totals', tok('ventes'));
-    expect(all.rows.map((r) => r.status)).toEqual(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']);
+    expect(all.rows.map((r) => r.status)).toEqual(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']);
     expect(all.rows[0]).toEqual({ status: 'recorded', count: 3, totalCentimes: 750000 });
     expect(all.rows.slice(1).every((r) => r.count === 0 && r.totalCentimes === 0)).toBe(true);
     const bmce = await data<Totals>('instruments.totals', tok('ventes'), { bankName: 'BMCE' });

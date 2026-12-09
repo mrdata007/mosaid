@@ -14,7 +14,8 @@ import { Id, IdAnswer, Ok } from './common.js';
 import { IsoDate } from './sales.js';
 
 const Method = z.enum(['cash', 'cheque', 'transfer', 'lcn']);
-const PayStatus = z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']);
+/** 'endorsed' (1485): a received cheque / LCN handed on to a supplier; also the status of the supplier payment made of it. */
+export const PayStatus = z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']);
 const SlipStatus = z.enum(['draft', 'done', 'cancelled']);
 
 // ---- structured rejection reasons (W4-7b, 1185: BAM 5/G/97 + common LCN + Autre) ---------------
@@ -144,6 +145,34 @@ export const instrumentsAlerts = defineOp({
   }),
 });
 
+/**
+ * What follows a payment (1485), read with payments.get / supplier_payments.get (`followUp`):
+ *   endorsement   a received cheque / LCN handed on: the supplier, the day, the supplier payment made of it;
+ *   endorsedFrom  on that supplier payment: the received paper it comes from;
+ *   protest       a bounced LCN: the protest day and cost;
+ *   settlement    a bounced paper paid since: the paying payment (`effective` false when that payment bounced / was cancelled);
+ *   settles       on the paying payment: the bounced papers it settles.
+ */
+const PaymentRef = { year: z.number().int().nullable(), number: z.number().int().nullable() };
+export const InstrumentFollowUp = z.strictObject({
+  endorsement: z.strictObject({
+    id: Id, supplierId: Id, supplierName: z.string(), endorsedOn: IsoDate, supplierPaymentId: Id,
+    supplierPaymentYear: PaymentRef.year, supplierPaymentNumber: PaymentRef.number, note: z.string().nullable(), returnedOn: IsoDate.nullable().optional(),
+  }).nullable(),
+  endorsedFrom: z.strictObject({
+    id: Id, paymentId: Id, paymentYear: PaymentRef.year, paymentNumber: PaymentRef.number, customerName: z.string().nullable(),
+    endorsedOn: IsoDate, note: z.string().nullable(), returnedOn: IsoDate.nullable().optional(),
+  }).nullable(),
+  protest: z.strictObject({ id: Id, protestOn: IsoDate, costCentimes: z.number().int(), note: z.string().nullable() }).nullable(),
+  settlement: z.strictObject({
+    id: Id, settledByPaymentId: Id, settledByYear: PaymentRef.year, settledByNumber: PaymentRef.number, settledOn: IsoDate,
+    amountCentimes: z.number().int(), note: z.string().nullable(), effective: z.boolean(),
+  }).nullable(),
+  settles: z.array(z.strictObject({
+    id: Id, bouncedPaymentId: Id, bouncedYear: PaymentRef.year, bouncedNumber: PaymentRef.number, amountCentimes: z.number().int(), settledOn: IsoDate,
+  })),
+});
+
 // ---- portfolio --------------------------------------------------------------------------------
 
 export const InstrumentRow = z.strictObject({
@@ -208,7 +237,7 @@ export const instrumentsList = defineOp({
   name: 'instruments.list',
   input: z.strictObject({
     direction: z.enum(['in', 'out']).default('in'),
-    statuses: z.array(PayStatus).max(5).nullable().default(null),
+    statuses: z.array(PayStatus).max(6).nullable().default(null),
     due: z.enum(['week', 'late', 'bounced']).nullable().default(null),
     customerId: Id.nullable().default(null),
     supplierId: Id.nullable().default(null),

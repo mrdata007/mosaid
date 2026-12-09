@@ -419,6 +419,15 @@ export const DB_CODES = [
   'calc_purchase_incomplete',
   'calc_unit_unknown',
   'calc_unallocated_cost',
+  // 1483 (bank letters, 409): the payments of one ordre de virement are debited from different bank accounts; a payment
+  // that is not a supplier transfer; a payment with no debit account; a payment already in an ordre de virement
+  // (its number is the detail). A missing / wrong RIB reuses rib_missing / rib_invalid (the supplier is the detail).
+  'mixed_debit_accounts',
+  'not_a_transfer',
+  'debit_account_missing',
+  'already_in_letter',
+  // 1483: a reprint when the debit account's RIB is no longer the one the letter was made with (409; the account label is the detail).
+  'rib_changed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

@@ -161,6 +161,10 @@
     min-block-size: var(--mo-tap-min);
   }
 
+  .o-menu__item {
+    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
+  }
+
   .o-navbar__sections {
     display: none;
   }
@@ -451,6 +455,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
   white-space: nowrap;
 }
 
@@ -467,7 +473,12 @@
 }
 
 .o-breadcrumbs__title {
-  display: inline;
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font: inherit;
   color: inherit;
@@ -642,4 +653,99 @@
   justify-content: center;
   align-items: center;
   gap: var(--mo-s-2);
+}
+
+/* UX-09: phone navbar titles & company name truncation, phone profile menu utilities, desktop sidebar scroll cue */
+.design-heading {
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.design-heading strong {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.design-heading .o-navbar__brand {
+  margin-inline-end: 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.design-heading .o-navbar__brand-text {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font: inherit;
+}
+
+.design-company {
+  max-inline-size: 100%;
+}
+
+.o-menu__badge {
+  margin-inline-start: auto;
+  padding: var(--o-counter-pad-block) var(--o-counter-pad-inline);
+  border-radius: var(--o-badge-radius);
+  background: var(--o-color-counter-bg);
+  color: var(--o-color-badge-text);
+  font-size: var(--o-counter-font);
+  font-weight: var(--o-font-weight-strong);
+  line-height: 1;
+}
+
+[data-theme="dark"] .o-menu__theme-icon {
+  filter: invert(1);
+}
+
+.o-activity-dialog {
+  min-inline-size: 0;
+  max-block-size: 60dvh;
+  overflow-y: auto;
+}
+
+.design-destinations-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+.design-destinations-wrap > .design-destinations {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  scroll-behavior: smooth;
+  scroll-padding-block: 2rem;
+  padding-block-end: var(--mo-s-2);
+}
+
+.design-destinations-wrap[data-scroll-more]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 1.75rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--design-sheet, var(--o-color-surface)));
+}
+
+.design-destinations-wrap[data-scroll-top]::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 1rem;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to top, transparent, var(--design-sheet, var(--o-color-surface)));
 }

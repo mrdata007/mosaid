@@ -1,3 +1,5 @@
 *.sql text eol=lf
 # Preserve the OASIS distribution byte-for-byte, including whitespace in its notices.
 api/src/einvoice/schemas/**/*.xsd -whitespace
+# Sample PDFs are binary: never rewrite line endings
+docs/launch/samples/*.pdf binary

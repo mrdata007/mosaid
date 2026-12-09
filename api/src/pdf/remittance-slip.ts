@@ -4,6 +4,7 @@
 // Deterministic bytes (compress: false, fixed CreationDate). Never claims certification or CNDP compliance.
 import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
+import { drawBankMark, findBankMark } from './bank-marks.js';
 import { heightOf as arHeight, text as arText } from './arabic.js';
 import { CURRENCY_LABEL, money, type PdfParty } from './render.js';
 
@@ -142,20 +143,25 @@ export function renderRemittanceSlip(d: RemittanceSlipDoc): Promise<Buffer> {
     if (lcnCount > 0) countParts.push(`${lcnCount} LCN`);
     const countSummary = countParts.length > 0 ? `${d.lines.length} (${countParts.join(', ')})` : `${d.lines.length}`;
 
-    drawBox(doc, left, y, contentW, 54, '#d1d5db');
+    // Bank mark at the top of the box: our own coloured text mark for the main Moroccan banks.
+    // Unknown bank: no box, the "Banque destinataire" line below already prints the name as text.
+    const hasMark = findBankMark(d.bankName, d.bankAccount) !== null;
+    const markH = hasMark ? 40 : 0;
+    drawBox(doc, left, y, contentW, 54 + markH, '#d1d5db');
+    if (hasMark) drawBankMark(doc, d.bankName, d.bankAccount, left + 10, y + 6, 150, 30);
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#111827');
-    arText(doc, `Banque destinataire : ${d.bankName ?? '—'}`, left + 10, y + 9, { width: 290 });
+    arText(doc, `Banque destinataire : ${d.bankName ?? '—'}`, left + 10, y + 9 + markH, { width: 290 });
     doc.font('Helvetica').fontSize(9).fillColor('#374151');
-    arText(doc, `Compte / RIB : ${d.bankAccount ?? '—'}`, left + 10, y + 25, { width: 290 });
-    doc.text(`Nombre de valeurs : ${countSummary}`, left + 10, y + 39, { width: 290 });
+    arText(doc, `Compte / RIB : ${d.bankAccount ?? '—'}`, left + 10, y + 25 + markH, { width: 290 });
+    doc.text(`Nombre de valeurs : ${countSummary}`, left + 10, y + 39 + markH, { width: 290 });
 
     doc.font('Helvetica-Bold').fontSize(10.5).fillColor('#111827');
-    doc.text(`Total : ${money(d.totalCentimes)} ${CURRENCY_LABEL}`, left + 305, y + 18, {
+    doc.text(`Total : ${money(d.totalCentimes)} ${CURRENCY_LABEL}`, left + 305, y + 18 + markH, {
       width: contentW - 315,
       align: 'right',
     });
 
-    y += 66;
+    y += 66 + markH;
     y = drawTableHeader(y);
 
     // Lines

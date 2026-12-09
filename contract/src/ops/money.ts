@@ -166,6 +166,87 @@ export const supplierPaymentsSetStatus = defineOp({
   pinGate: 'amount',
 });
 
+// ---- follow-up states of received cheques / LCN (1485, MONEY) -------------------------------------------------
+
+/**
+ * « Endossé » (payments.record + supplier_payments.record): hand a RECEIVED cheque / LCN on to a supplier instead of
+ * depositing it. The paper goes recorded -> endorsed on `endorsedOn` (not before its last change, not in the future:
+ * invalid_date) and a supplier payment of the same paper is born 'endorsed' (output id), optionally on the supplier's
+ * confirmed bills (`allocations`, as for any supplier payment). Books: Dr supplier / Cr the cheques-in-hand (or notes) account.
+ * The PIN is asked above 10 000 DH (like paying that supplier). Replay with the same clientEventId -> the same id.
+ * Refusals: invalid_transition (the paper is not 'recorded': deposited, cleared, bounced, cancelled, already endorsed; or
+ * cash / transfer), instrument_unavailable (on a live deposit slip), not_found (not a received paper / unknown supplier or
+ * bill), over_allocated, partner_mismatch, forbidden_role.
+ */
+export const paymentsEndorse = defineOp({
+  name: 'payments.endorse',
+  input: z.strictObject({
+    clientEventId: Id,
+    paymentId: Id,
+    supplierId: Id,
+    endorsedOn: IsoDate,
+    allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().positive().max(1_000_000_000_000) })).max(20).default([]),
+    note: z.string().trim().min(1).max(500).optional(),
+  }),
+  output: IdAnswer,
+  pinGate: 'amount',
+});
+
+/**
+ * « Endossement retourné » (payments.record + supplier_payments.record, PIN above 10 000 DH like endorsing): the endorsee sent the
+ * paper back unpaid. On `returnedOn` (from the endorsement day to today, not in a locked period): the endorsement entry is
+ * reversed, the supplier payment's allocations are released (the bills reopen) and the supplier payment ends 'cancelled'; the
+ * received paper goes to 'bounced' by the usual bounce path (the customer invoice reopens; protest and « impayé soldé » apply).
+ * It never returns to 'recorded'. Refusals: invalid_transition (not 'endorsed': never endorsed, already returned...), invalid_date,
+ * period_locked, not_found, forbidden_role, pin_required.
+ */
+export const paymentsReturnEndorsement = defineOp({
+  name: 'payments.return_endorsement',
+  input: z.strictObject({
+    clientEventId: Id,
+    paymentId: Id,
+    returnedOn: IsoDate,
+    note: z.string().trim().min(1).max(500).optional(),
+  }),
+  output: IdAnswer,
+  pinGate: 'amount',
+});
+
+/**
+ * « Protêt » (payments.record, no PIN, nothing posted): the protest of a received LCN that came back unpaid (bounced). Its day
+ * (from the bounce to today) and its cost (0 allowed). One per LCN: a second -> already_decided; not a bounced LCN, or paid
+ * since -> invalid_transition; invalid_date, invalid_amount.
+ */
+export const paymentsProtest = defineOp({
+  name: 'payments.protest',
+  input: z.strictObject({
+    clientEventId: Id,
+    paymentId: Id,
+    protestOn: IsoDate,
+    costCentimes: z.number().int().min(0).max(1_000_000_000_000),
+    note: z.string().trim().min(1).max(500).optional(),
+  }),
+  output: IdAnswer,
+});
+
+/**
+ * « Impayé soldé » (payments.record, no PIN, nothing posted): a bounced received paper (`paymentId`) is paid by a NEW payment of
+ * the same customer (`settledByPaymentId`, received on or after the bounce day, not bounced / cancelled). The bounced payment
+ * is not rewritten; the link says it is settled. Refusals: invalid_transition (not bounced / the paying payment is bounced or
+ * cancelled), already_decided (settled already), partner_mismatch, invalid_date, over_allocated (the paying payment is too
+ * small for all the papers it settles), not_found.
+ */
+export const paymentsSettleBounced = defineOp({
+  name: 'payments.settle_bounced',
+  input: z.strictObject({
+    clientEventId: Id,
+    paymentId: Id,
+    settledByPaymentId: Id,
+    note: z.string().trim().min(1).max(500).optional(),
+  }),
+  output: IdAnswer,
+});
+
 /**
  * Reject a proposed vendor bill (app.reject_supplier_invoice, purchases.manage; 0026): proposed /
  * needs_check -> rejected, its AI proposal too. Moves no money or stock, no clientEventId; a second
@@ -588,6 +669,10 @@ export const MONEY_OPS = [
   creditNotesPost,
   paymentsSetStatus,
   supplierPaymentsSetStatus,
+  paymentsEndorse,
+  paymentsReturnEndorsement,
+  paymentsProtest,
+  paymentsSettleBounced,
   billsReject,
   paymentsAllocate,
   supplierPaymentsAllocate,

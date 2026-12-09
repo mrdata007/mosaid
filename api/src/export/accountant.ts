@@ -29,10 +29,10 @@ const members: readonly {
 }[] = [
   { op: 'invoices.list', fr: 'Factures clients', ar: 'فواتير الزبناء', date: 'invoiceDate', filters: ['posted', 'invoices'], keep: (r) => r.kind === 'invoice' },
   { op: 'invoices.list', fr: 'Avoirs clients', ar: 'إشعارات دائنة للزبناء', date: 'invoiceDate', filters: ['posted', 'credit_notes'] },
-  { op: 'payments.list', fr: 'Paiements clients', ar: 'أداءات الزبناء', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+  { op: 'payments.list', fr: 'Paiements clients', ar: 'أداءات الزبناء', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared', 'endorsed'] },
   { op: 'bills.list', fr: 'Factures fournisseurs', ar: 'فواتير الموردين', date: 'invoiceDate', filters: ['confirmed', 'invoices'], keep: (r) => r.kind === 'invoice' },
   { op: 'bills.list', fr: 'Avoirs fournisseurs', ar: 'إشعارات دائنة من الموردين', date: 'invoiceDate', filters: ['confirmed', 'credit_notes'] },
-  { op: 'supplier_payments.list', fr: 'Paiements fournisseurs', ar: 'أداءات الموردين', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
+  { op: 'supplier_payments.list', fr: 'Paiements fournisseurs', ar: 'أداءات الموردين', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared', 'endorsed'] },
 ];
 
 /**

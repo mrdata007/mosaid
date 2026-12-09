@@ -102,6 +102,7 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     cleared: ['Encaissé', 'محصّل'],
     bounced: ['Impayé', 'غير مؤدى'],
     cancelled: ['Annulé', 'ملغى'],
+    endorsed: ['Endossé', 'مُظَهَّر'],
   },
   direction: {
     in: ['Reçu (client)', 'مستلم (زبون)'],

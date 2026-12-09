@@ -1,16 +1,18 @@
 {
-  "title": "Mosaid",
-  "close": "Fermer l'assistant",
+  "title": "Mosaid IA",
+  "close": "Fermer Mosaid IA",
   "swapSide": "Déplacer de l'autre côté",
   "newChat": "Nouvelle conversation",
-  "modesLabel": "Comment parler à Mosaid",
+  "modesLabel": "Comment parler à Mosaid IA",
   "talk": "Parler",
   "write": "Écrire",
   "file": "Fichier",
   "comingSoon": "Bientôt disponible pour votre société",
   "noFileRight": "Vous n'avez pas le droit d'envoyer des fichiers.",
-  "budgetReached": "Budget IA du mois atteint.",
-  "welcome": "Posez une question, parlez à Mosaid ou envoyez une photo ou un PDF.",
+  "budgetReached": "Budget Mosaid IA du mois atteint.",
+  "budgetChoosePlan": "Choisir une formule",
+  "budgetWhatsapp": "WhatsApp",
+  "welcome": "Posez une question, parlez à Mosaid IA ou envoyez une photo ou un PDF.",
   "greeting": "Comment puis-je vous aider ?",
   "suggestionsLabel": "Idées de questions",
   "suggestions": {
@@ -19,11 +21,11 @@
     "lowStock": "Stock bas",
     "monthSales": "Ventes de ce mois"
   },
-  "threadLabel": "Conversation avec Mosaid",
+  "threadLabel": "Conversation avec Mosaid IA",
   "inputPlaceholder": "Écrivez votre question…",
-  "inputLabel": "Message à Mosaid",
+  "inputLabel": "Message à Mosaid IA",
   "send": "Envoyer",
-  "thinking": "Mosaid réfléchit…",
+  "thinking": "Mosaid IA réfléchit…",
   "voice": {
     "turnDone": "Échange vocal terminé.",
     "ended": "Conversation vocale terminée."
@@ -58,13 +60,13 @@
   "error": {
     "text_chat_off": "Bientôt disponible pour votre société",
     "forbidden_role": "Bientôt disponible pour votre société",
-    "ai_budget_exceeded": "Budget IA du mois atteint.",
+    "ai_budget_exceeded": "Budget Mosaid IA du mois atteint.",
     "ai_data_not_accepted": "IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.",
     "rate_limited": "Trop de questions en peu de temps. Réessayez dans une minute.",
-    "ai_busy": "Mosaid répond déjà à une autre question. Réessayez dans un instant.",
+    "ai_busy": "Mosaid IA répond déjà à une autre question. Réessayez dans un instant.",
     "account_read_only": "Votre compte est en lecture seule.",
     "account_blocked": "Votre compte est bloqué.",
     "no_session": "Votre session a pris fin. Reconnectez-vous.",
-    "generic": "Mosaid n'a pas pu répondre. Réessayez."
+    "generic": "Mosaid IA n'a pas pu répondre. Réessayez."
   }
 }

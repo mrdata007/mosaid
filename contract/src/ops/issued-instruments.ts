@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, Timestamp } from './common.js';
+import { PrintOptionsSchema } from '../instrument-print.js';
 import { PaymentAllocation, SettlementEvidence } from './money.js';
 import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
@@ -105,16 +106,37 @@ export const issuedSave = defineOp({
     payeeName: Text.max(200).optional(), amountCentimes: Amount, wordsLang: Language.default('fr'), place: Text.max(120), issueDate: IsoDate,
     dueDate: IsoDate.optional(), cause: Text.max(250).optional(), drawerName: Text.max(200).optional(), drawerAddress: Text.max(500).optional(),
     reserveLeaf: z.boolean().default(true), allocations: z.array(PaymentAllocation).max(100).default([]),
+    /** Free remarks, the invoice this paper pays (date) and its payment delay in days. Informational, never printed. */
+    remarks: Text.max(500).optional(), invoiceDate: IsoDate.optional(), paymentDelayDays: z.number().int().min(0).max(3650).optional(),
+    /** LCN only: the drawee (tiré) and the bank branch where it is domiciled. */
+    draweeName: Text.max(200).optional(), draweeAddress: Text.max(500).optional(), draweeBranch: Text.max(200).optional(),
+    /** « Duplicata de »: a spoiled, lost or cancelled leaf of the same company, bank account and kind that this paper replaces. */
+    duplicateOfLeafId: Id.optional(),
+    /** Ticked print options, all off by default. A cheque takes crossed / payableAtSight; an LCN takes acceptanceDate / bonPourAval. */
+    printOptions: PrintOptionsSchema.partial().optional(),
   }).refine((draft) => !(draft.supplierId && draft.expenseId)
     && (!draft.allocations.length || !!draft.supplierId)
     && (!draft.nonSupplierCategory || (!draft.supplierId && !draft.expenseId)), { path: ['supplierId'] })
     .refine((draft) => !!(draft.supplierId || draft.payeeName), { path: ['payeeName'] }),
   output: IdAnswer,
 });
+export const DuplicateCandidate = z.strictObject({
+  leafId: Id, bookId: Id, number: Digits, state: z.enum(['spoiled', 'lost', 'cancelled']),
+  payeeName: z.string().nullable(), amountCentimes: Amount.nullable(),
+});
+/** Leaves a new paper on this book's account and kind can replace (« Duplicata de »): spoiled, lost or cancelled, not yet replaced. */
+export const issuedDuplicateCandidates = defineOp({
+  name: 'issued.duplicate_candidates', input: z.strictObject({ bookId: Id }), output: z.array(DuplicateCandidate),
+});
 export const issuedGet = defineOp({
   name: 'issued.get', input: ById,
   output: Issued.extend({
     cause: z.string().nullable(), drawerName: z.string().nullable(), drawerAddress: z.string().nullable(),
+    remarks: z.string().nullable().optional(), invoiceDate: IsoDate.nullable().optional(),
+    paymentDelayDays: z.number().int().nullable().optional(),
+    duplicateOfLeafId: Id.nullable().optional(), duplicateOfLeafNumber: Digits.nullable().optional(),
+    drawee: z.strictObject({ name: z.string().nullable(), address: z.string().nullable(), branch: z.string().nullable() }).optional(),
+    printOptions: PrintOptionsSchema.optional(),
     wordsText: z.string().nullable(), paymentId: Id.nullable(), ledgerEntryId: Id.nullable().optional(),
     givenTo: z.string().nullable().optional(), rejectReason: z.string().nullable().optional(), noticeReceivedOn: IsoDate.nullable().optional(),
     bankLink: BankLinkDetail.nullable().optional(),
@@ -166,6 +188,6 @@ export const issuedUnlinkBankLine = defineOp({
 export const ISSUED_INSTRUMENT_OPS = [
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksList, instrumentBooksGet,
   issuedSave, issuedGet, issuedList, issuedCancel, leavesVoid, issuedDocumentReserved,
-  issuedNonSupplierCategories,
+  issuedNonSupplierCategories, issuedDuplicateCandidates,
   issuedBankLineCandidates, issuedLinkBankLine, issuedUnlinkBankLine,
 ] as const;

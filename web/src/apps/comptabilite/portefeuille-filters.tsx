@@ -21,7 +21,7 @@ import './portfolio.css';
 const k = (s: string) => `compta:portefeuille.${s}` as LabelKey;
 type Totals = OpOutput<typeof instrumentsTotals>;
 export type PortfolioStatus = Totals['rows'][number]['status'];
-export const PORTFOLIO_STATUSES: readonly PortfolioStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled'];
+export const PORTFOLIO_STATUSES: readonly PortfolioStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'];
 
 /** What is typed in the filter panel (strings as typed; empty = no filter). */
 export interface PortfolioFilters {
