@@ -4,8 +4,8 @@
   'use strict';
 
   const W = window.MosaidWords;
-  const nf = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const nf0 = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 });
+  const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
   const fmt = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} DH`;
   const pct = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} %`;
   const num = (el) => {
@@ -740,7 +740,7 @@
     const priceEl = $('tm-price');
     const vatEl = $('tm-vat');
     const outEl = $('tm-out');
-    const nfCoef = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    const nfCoef = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
     const MODES = {
       margin: { label: 'Taux de marge visé (%)', hint: 'Marge divisée par le prix d’achat. 25 % sur 80 DH donne 100 DH HT.' },
       markup: { label: 'Taux de marque visé (%)', hint: 'Marge divisée par le prix de vente HT, toujours sous 100 %. 20 % sur un achat à 80 DH donne 100 DH HT.' },
