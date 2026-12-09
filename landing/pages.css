@@ -11,6 +11,7 @@
 .doc h1 { margin: 0; font: 600 clamp(32px, 4.6vw, 60px)/1.08 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; text-wrap: balance; }
 .doc__lead { max-width: 720px; margin-top: 22px; font-size: clamp(18px, 1.53vw, 21px); line-height: 1.5; }
 .doc__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 28px; }
+.doc__actions .btn { max-inline-size: 100%; white-space: normal; text-align: center; }
 
 .toc { margin-top: 36px; padding: 18px 22px; border: 1px solid var(--border); border-radius: var(--r-m); }
 .toc__h { font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -18,7 +19,7 @@
 .toc a { display: inline-block; min-height: 32px; padding: 5px 0; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 
 .doc__sec { padding-top: var(--sec); }
-.doc__sec h2, .doc__end h2 { margin: 0 0 18px; font: 600 clamp(24px, 2.4vw, 34px)/1.2 var(--head); font-stretch: 112%; letter-spacing: -0.4px; text-wrap: balance; }
+.doc__sec h2, .doc__end h2 { margin: 0 0 18px; font: 600 clamp(24px, 2.4vw, 34px)/1.2 var(--head); font-stretch: 112%; letter-spacing: -0.4px; text-wrap: balance; max-inline-size: 100%; overflow-wrap: break-word; }
 .doc__sec h3 { margin: 26px 0 8px; font: 600 clamp(18px, 1.4vw, 20px)/1.35 var(--head); }
 .doc__sec p, .doc__sec li { font-size: 17px; line-height: 1.65; color: var(--ink-2); text-wrap: pretty; }
 .doc__sec p + p { margin-top: 14px; }
@@ -47,6 +48,8 @@
 .doc__end { margin: var(--sec) 0; padding: clamp(22px, 3vw, 36px); border-radius: var(--r-m); background: var(--indigo); color: #fff; }
 .doc__end p { margin: 0 0 20px; font-size: 18px; }
 .doc__end :focus-visible { outline-color: #fff; }
+.doc__end .btn { max-inline-size: 100%; box-sizing: border-box; white-space: normal; text-align: center; margin-inline-end: 10px; margin-block-end: 6px; }
+.doc__end .btn:last-child { margin-inline-end: 0; }
 
 html:lang(ar) .doc h1, html:lang(ar) .doc__sec h2, html:lang(ar) .doc__end h2 { font-weight: 700; line-height: 1.45; }
 html:lang(ar) .doc__sec p, html:lang(ar) .doc__sec li { font-size: 18px; line-height: 1.85; }
@@ -54,6 +57,8 @@ html:lang(ar) .doc__sec p, html:lang(ar) .doc__sec li { font-size: 18px; line-he
 @media (max-width: 760px) {
   .doc__head { padding-top: calc(var(--nav-h) + 62px); }
   .toc ul { columns: 1; }
+  .doc__end .btn { display: flex; inline-size: 100%; margin-inline-end: 0; margin-block-end: 10px; }
+  .doc__end .btn:last-child { margin-block-end: 0; }
 }
 
 /* Articles */

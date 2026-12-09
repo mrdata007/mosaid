@@ -102,7 +102,8 @@
     "h-analytique": "Comptabilité analytique",
     "modeles-distribution": "Modèles de distribution analytique",
     "comptes-analytiques": "Comptes analytiques",
-    "plans-analytiques": "Plans analytiques"
+    "plans-analytiques": "Plans analytiques",
+    "lettres-banque": "Lettres à la banque"
   },
   "dashboard": {
     "title": "Tableau de bord de la comptabilité",
@@ -291,6 +292,7 @@
   },
   "bills": {
     "draft": "Brouillon",
+    "opening": "Solde d'ouverture",
     "sansPiece": "Sans pièce",
     "fileAttached": "Pièce jointe",
     "subtitle": "Facture fournisseur",
@@ -1651,7 +1653,9 @@
     "openSettings": "Réglages des relances",
     "emptyTitle": "Aucun client en retard",
     "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
-    "daysBadge": "{{count}} j",
+    "daysBadge_one": "{{count}} j",
+    "daysBadge_other": "{{count}} j",
+    "openingBalance": "Solde antérieur",
     "lastReminder": "Dernière relance :",
     "neverReminded": "Aucune relance envoyée",
     "dueOn": "Échéance",
@@ -1712,5 +1716,94 @@
       "next": "Fait — suivant"
     },
     "marked": "Relance enregistrée."
+  },
+  "bankLetters": {
+    "note": "Lettres à la banque : un PDF à imprimer, signer et tamponner. Rien ne bouge sur le compte et aucun paiement ne change de statut. Le numéro est donné à la première impression ; une réimpression garde le même numéro et demande un motif.",
+    "orders": {
+      "title": "Ordres de virement",
+      "empty": "Aucun virement fournisseur à mettre en ordre.",
+      "make": "Faire l’ordre de virement"
+    },
+    "books": {
+      "title": "Demande de chéquier / carnet d’effets",
+      "empty": "Aucun chéquier ni carnet d’effets.",
+      "low": "presque fini",
+      "request": "Demander un nouveau carnet",
+      "suggest": "Il reste {{limit}} feuilles ou moins : {{name}}. Pensez à demander un nouveau carnet."
+    },
+    "col": {
+      "beneficiary": "Bénéficiaire",
+      "rib": "RIB",
+      "reference": "Référence",
+      "amount": "Montant",
+      "number": "N°",
+      "date": "Date",
+      "bank": "Banque",
+      "lines": "Virements",
+      "quantity": "Quantité",
+      "prints": "Impressions",
+      "actions": "Actions",
+      "payment": "Paiement",
+      "supplier": "Fournisseur",
+      "account": "Compte débité",
+      "order": "Ordre",
+      "type": "Type",
+      "book": "Carnet",
+      "free": "Feuilles libres"
+    },
+    "select": "Choisir",
+    "ribOk": "RIB complet",
+    "ribMissing": "RIB manquant",
+    "ribInvalid": "RIB invalide (24 chiffres, clé incluse)",
+    "ribField": "RIB du fournisseur",
+    "ribSave": "Enregistrer le RIB",
+    "city": "Ville",
+    "agency": "Agence",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "emptyLetters": "Aucune lettre pour le moment.",
+    "done": {
+      "title": "Lettre prête",
+      "text": "La lettre est faite. Ouvrez le PDF, imprimez, signez et tamponnez.",
+      "open": "Ouvrir le PDF"
+    },
+    "order": {
+      "title": "Ordre de virement",
+      "make": "Faire la lettre",
+      "debit": "Compte à débiter",
+      "total": "Total",
+      "note": "Seule une lettre est créée : aucun argent ne bouge et les paiements gardent leur statut."
+    },
+    "reprint": {
+      "title": "Réimprimer",
+      "go": "Réimprimer",
+      "sameNumber": "La lettre garde le même numéro. Dites pourquoi vous l’imprimez à nouveau.",
+      "reason": "Motif",
+      "button": "Réimprimer"
+    },
+    "book": {
+      "titleCheque": "Demande de chéquier",
+      "titleLcn": "Demande de carnet d’effets",
+      "make": "Faire la lettre",
+      "quantity": "Nombre de feuilles demandées"
+    },
+    "kind": {
+      "cheque": "Chèques",
+      "lcn": "LCN"
+    },
+    "err": {
+      "mixed_debit_accounts": "Ces paiements ne sortent pas du même compte bancaire : faites un ordre par compte.",
+      "not_a_transfer": "Seuls les paiements par virement peuvent être mis dans un ordre de virement.",
+      "debit_account_missing": "Le paiement n’a pas de compte bancaire à débiter.",
+      "already_in_letter": "Un de ces paiements est déjà dans l’ordre {{detail}}.",
+      "rib_changed": "Le RIB du compte {{detail}} a changé depuis l’aperçu : rouvrez l’aperçu.",
+      "rib_missing": "Le RIB de {{detail}} est manquant : saisissez-le d’abord.",
+      "rib_invalid": "Le RIB de {{detail}} n’est pas valide (24 chiffres, clé incluse).",
+      "reason_required": "Dites pourquoi vous réimprimez (3 caractères au moins).",
+      "invalid_input": "Vérifiez les champs : un RIB compte 24 chiffres.",
+      "forbidden": "Vous n’avez pas le droit de faire cette lettre.",
+      "not_found": "Introuvable.",
+      "other": "Impossible de faire la lettre pour le moment. Réessayez."
+    }
   }
 }
