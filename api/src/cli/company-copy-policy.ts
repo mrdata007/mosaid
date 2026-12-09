@@ -17,6 +17,7 @@ item_barcodes item_catalog_costs item_costs item_default_sale_vat item_sale_pric
 ledger_entries ledger_item_natures ledger_journals ledger_line_accounts ledger_lines ledger_opening_vat ledger_settings
 ledger_source_events ledger_source_line_postings ledger_vat_settings_history ledger_vat_withholdings locations material_usages
 opportunities opportunity_tags payment_allocations payment_clock_suspensions payment_clocks payment_status_history payments
+bounced_settlements received_instrument_endorsement_returns received_instrument_endorsements received_instrument_protests
 price_list_rules price_lists product_steps production_runs products project_budget_lines project_budgets project_cost_lots
 project_lots project_tag_links project_tags project_task_assignees project_task_stages project_task_tag_links project_tasks
 projects purchase_order_lines purchase_orders quote_lines quotes receipt_lines receipts record_activities record_notes
@@ -150,6 +151,14 @@ export const skippedTables = {
     'issued_instruments',
     'issued_instrument_allocations',
     'issued_instrument_bank_links',
+  ],
+  // 1483 Bank letters: the numbered OV / DC series, their prints and the suppliers' RIBs belong to the source company
+  // (real bank details; a test copy makes its own letters and starts a new series).
+  'Bank letters (numbered series and supplier RIBs)': [
+    'supplier_bank_details',
+    'bank_letters',
+    'bank_letter_prints',
+    'bank_letter_payments',
   ],
   // Payroll C2 (0952-0954): personal pay data and the sealed RIB never enter a copy. The copy starts
   // with payroll off; turning it on seeds the rubrics again.

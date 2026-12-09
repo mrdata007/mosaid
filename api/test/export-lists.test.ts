@@ -21,7 +21,13 @@ it('covers every registered ListQuery with distinct bilingual column definitions
 
 it('the executor’s internal export page covers exactly the lists with column definitions', async () => {
   const { EXPORT_PAGED_OPS } = await import('../src/executor.js');
-  expect([...EXPORT_PAGED_OPS].sort()).toEqual([...lists.keys()].sort());
+  const { ARRAY_LISTS } = await import('../src/export/lists/index.js');
+  // lists answering a plain array are read once (not paged): the only ones left out of EXPORT_PAGED_OPS
+  for (const op of ARRAY_LISTS) {
+    expect(lists.has(op), op).toBe(true);
+    expect(EXPORT_PAGED_OPS.has(op), op).toBe(false);
+  }
+  expect([...EXPORT_PAGED_OPS].sort()).toEqual([...lists.keys()].filter((k) => !ARRAY_LISTS.has(k)).sort());
 });
 
 it('stock.items damaged = all minus usable, exact to the thousandth', async () => {

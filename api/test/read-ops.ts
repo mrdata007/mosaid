@@ -344,6 +344,7 @@ export const READ_OPS = new Set([
   // Wholesale G5 (0167)
   'instruments.list',
   'instruments.rejection_reasons', // W4-7b (1185)
+  'instruments.totals', // 1486
   'instruments.alerts', // W4-7b (1187)
   'bank_deposits.list',
   'bank_deposits.get',
@@ -357,6 +358,7 @@ export const READ_OPS = new Set([
   'issued.list',
   'issued.document_reserved',
   'issued.non_supplier_categories', // W4-7b (1186)
+  'issued.duplicate_candidates', // 1484
   // Wholesale G3 (0165)
   'customers.exposure',
   'customers.credit_check',

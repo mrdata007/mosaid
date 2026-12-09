@@ -168,6 +168,8 @@ services:
       SELF_SIGNUP_PENDING_MAX: ${SELF_SIGNUP_PENDING_MAX:-200}
       # 1459 « Actualités » blog: the n8n workflow 11 posts the weekly product posts with this key (header X-Mosaid-Key). NOT the lifecycle key. Empty = POST /v1/public/site-posts answers 404.
       N8N_SITE_POSTS_KEY: ${N8N_SITE_POSTS_KEY:-}
+      # 1481 Ops status: the n8n workflow 16 polls GET /v1/public/ops-status with this key (header X-Mosaid-Key). Separate from N8N_LIFECYCLE_KEY and N8N_SITE_POSTS_KEY. Empty = route answers 404.
+      N8N_OPS_STATUS_KEY: ${N8N_OPS_STATUS_KEY:-}
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}

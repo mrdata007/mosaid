@@ -143,7 +143,7 @@ export const DocumentPayment = z.strictObject({
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
   method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
-  status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']),
+  status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']),
   paidOn: IsoDate,
   amountCentimes: z.number().int(),
   /** Released (by hand, or by a bounce / cancel): it no longer pays the document. */

@@ -588,3 +588,139 @@
     margin-inline-start: 0;
   }
 }
+
+/* Instrument follow-up: portfolio totals by status, filter panel, issued cheques screen (logical properties: FR + AR RTL) */
+.o-pf-header {
+  display: grid;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-3) var(--mo-s-7) 0;
+}
+
+.o-pf-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--mo-s-3);
+}
+
+.o-pf-totals__tile,
+.o-pf-card {
+  display: grid;
+  gap: var(--mo-s-1);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  text-align: start;
+  font: inherit;
+}
+
+.o-pf-totals__tile {
+  cursor: pointer;
+}
+
+.o-pf-totals__tile[aria-pressed='true'] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+}
+
+.o-pf-totals__name,
+.o-pf-card__name {
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+}
+
+.o-pf-totals__amount,
+.o-pf-card__amount {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+  white-space: nowrap;
+}
+
+.o-pf-totals__count,
+.o-pf-card__count {
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+}
+
+.o-pf-filters > summary {
+  cursor: pointer;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-pf-filters__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin-block-start: var(--mo-s-3);
+}
+
+.o-pf-filters__grid .o-field {
+  min-inline-size: 150px;
+}
+
+.o-pf-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-3);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.o-pf-range > legend {
+  inline-size: 100%;
+  padding: 0;
+}
+
+.o-pf-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}
+
+.o-pf-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--mo-s-3);
+  margin-block-end: var(--mo-s-4);
+}
+
+.o-pf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  margin-block-end: var(--mo-s-4);
+}
+
+.o-pf-chips button {
+  padding: var(--mo-s-2) var(--mo-s-4);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.o-pf-chips button[aria-pressed='true'] {
+  border-color: var(--o-color-action);
+  background: var(--o-color-action-bg);
+}
+
+@media (max-width: 640px) {
+  .o-pf-header {
+    padding-inline: var(--mo-s-4);
+  }
+}
+
+/* Carnets: the stubs sheet (talons), one label per leaf; only the sheet is printed. */
+.o-carnets-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.o-carnets-stub { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem; border: 1px dashed currentColor; font-size: 0.8125rem; break-inside: avoid; }
+@media print {
+  body * { visibility: hidden; }
+  .o-carnets-sheet, .o-carnets-sheet * { visibility: visible; }
+  .o-carnets-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
+}

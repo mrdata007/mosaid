@@ -114,20 +114,32 @@ test('phone header popovers fit the viewport in both reading directions', async 
   await mockApi(page, { ops: [notice, ...defaultOps().filter(entry => entry.op !== noticesMine)] });
   await page.setViewportSize({ width: 375, height: 812 });
   for (const [lang, labels] of Object.entries({
-    fr: ["Activités", "Alertes des comptes"],
-    ar: ["الأنشطة", "تنبيهات الحسابات"],
+    fr: { notices: 'Alertes des comptes', user: /^Menu utilisateur/, activities: 'Activités', theme: 'Mode sombre' },
+    ar: { notices: 'تنبيهات الحسابات', user: /^قائمة المستخدم/, activities: 'الأنشطة', theme: 'الوضع الداكن' },
   })) {
     await ready(page, '/a/ventes/devis?lang=' + lang);
-    for (const name of labels) {
-      await page.getByRole('button', { name, exact: true }).click();
-      const menu = page.locator('.design-header .o-activity-menu');
-      await expect(menu).toBeVisible();
-      const bounds = await menu.boundingBox();
-      expect(bounds).not.toBeNull();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(375);
-      await page.keyboard.press('Escape');
-    }
+    // UX-09: Alerts stay in the phone top bar and its popover fits the viewport
+    await page.getByRole('button', { name: labels.notices, exact: true }).click();
+    const menu = page.locator('.design-header .o-activity-menu');
+    await expect(menu).toBeVisible();
+    const bounds = await menu.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(375);
+    await page.keyboard.press('Escape');
+
+    // UX-09: Theme toggle & Activités live inside the phone Profile menu
+    await page.getByRole('button', { name: labels.user }).click();
+    const profileMenu = page.locator('.design-header .o-dropdown__menu');
+    await expect(profileMenu.getByRole('menuitem', { name: labels.theme })).toBeVisible();
+    await profileMenu.getByRole('menuitem', { name: labels.activities }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const dlgBounds = await dialog.boundingBox();
+    expect(dlgBounds).not.toBeNull();
+    expect(dlgBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(dlgBounds!.x + dlgBounds!.width).toBeLessThanOrEqual(375);
+    await page.keyboard.press('Escape');
   }
 });
 

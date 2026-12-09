@@ -174,7 +174,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   );
 }
 
-function DocRow({ doc, value, disabled, onChange, amountLabel }: { doc: OpenDocument; value: string; disabled: boolean; onChange: (v: string) => void; amountLabel: string }) {
+export function DocRow({ doc, value, disabled, onChange, amountLabel }: { doc: OpenDocument; value: string; disabled: boolean; onChange: (v: string) => void; amountLabel: string }) {
   return (
     <div className="o-money__doc">
       <span className="o-money__doc-number">{doc.number}</span>

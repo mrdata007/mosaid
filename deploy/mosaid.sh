@@ -121,7 +121,15 @@ beat() {
   local job="$1" ok="$2" detail="$3"
   local sql="SELECT staff.record_heartbeat(:'job', :'ok'::boolean, :'detail');"
   "${COMPOSE[@]}" run --rm -T ops sh -c \
-    'psql -X -q -v ON_ERROR_STOP=1 --no-password -d "$DATABASE_ADMIN_URL" -v job="$1" -v ok="$2" -v detail="$3" -f -' \
+    'job="$1"; ok="$2"; detail="$3"
+     # 1481: enrich successful backup heartbeat with dump size & sha256 from /backup/last-meta (numbers + hex only).
+     if [ "$job" = backup ] && [ "$ok" = true ] && [ "$detail" = "exit=0" ] && [ -r /backup/last-meta ]; then
+       meta="$(tr -d "\r\n" < /backup/last-meta 2>/dev/null || true)"
+       if printf "%s" "$meta" | grep -Eq "^size=[0-9]{1,18} sha256=[0-9a-fA-F]{64}$"; then
+         detail="exit=0 $meta"
+       fi
+     fi
+     psql -X -q -v ON_ERROR_STOP=1 --no-password -d "$DATABASE_ADMIN_URL" -v job="$job" -v ok="$ok" -v detail="$detail" -f -' \
     beat "$job" "$ok" "$detail" <<<"$sql" >/dev/null \
     || echo "warning: heartbeat not recorded for $job" >&2
 }

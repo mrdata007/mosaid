@@ -112,7 +112,7 @@ export const ACCOUNTING_ENTRIES = [
               FROM public.payments p
               LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
              WHERE p.company_id = app.current_company_id() AND p.direction = 'in'
-               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']) OR p.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']) OR p.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(c.name, '')), lower($4::text)) > 0)
@@ -163,7 +163,7 @@ export const ACCOUNTING_ENTRIES = [
               FROM public.payments p
               LEFT JOIN public.suppliers s ON s.company_id = p.company_id AND s.id = p.supplier_id
              WHERE p.company_id = app.current_company_id() AND p.direction = 'out'
-               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']) OR p.status::text = ANY ($1::text[]))
+               AND (NOT ($1::text[] && ARRAY['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']) OR p.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
@@ -215,6 +215,7 @@ export const ACCOUNTING_ENTRIES = [
                            'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
                            'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
                            'rejectReasonCode', p.reject_reason_code, 'rejectReason', p.reject_reason,
+                           'followUp', app.instrument_follow_up(p.id),
                            'createdAt', p.created_at,
                            'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),
@@ -246,6 +247,7 @@ export const ACCOUNTING_ENTRIES = [
                            'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
                            'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
                            'rejectReasonCode', p.reject_reason_code, 'rejectReason', p.reject_reason,
+                           'followUp', app.instrument_follow_up(p.id),
                            'createdAt', p.created_at,
                            'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),

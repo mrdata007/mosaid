@@ -6,7 +6,8 @@ import { IsoDate } from './ops/sales.js';
 export const InstrumentKind = z.enum(['cheque', 'lcn']);
 export const PrintLanguage = z.enum(['fr', 'ar']);
 export const PrintFieldKey = z.enum(['amount_digits', 'amount_words', 'payee', 'place', 'date', 'place_date',
-  'due_date', 'cause', 'drawer_name', 'drawer_address', 'drawee_name', 'drawee_address', 'drawee_branch', 'non_endossable']);
+  'due_date', 'cause', 'drawer_name', 'drawer_address', 'drawee_name', 'drawee_address', 'drawee_branch', 'non_endossable',
+  'payable_at_sight', 'acceptance_date', 'bon_pour_aval']);
 const integer = z.number().int();
 const size = z.number().min(6).max(24);
 export const FormBox = z.tuple([integer, integer, integer.positive(), integer.positive()]);
@@ -24,12 +25,23 @@ export const PrintProfileSchema = z.strictObject({
   align: z.enum(['left', 'centre', 'right']), rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   dx: offset, dy: offset, nudges: z.partialRecord(PrintFieldKey, z.tuple([offset, offset])), nonEndossable: z.boolean()
 });
+/**
+ * Print options ticked on the issue form, next to the printer's `nonEndossable`. All are off by default.
+ * `crossed` (« barré », two parallel lines across the face) and `payableAtSight` (« payable à vue ») are for a cheque;
+ * `acceptanceDate` (an ISO day, null = not printed) and `bonPourAval` are for an LCN.
+ */
+export const PrintOptionsSchema = z.strictObject({
+  crossed: z.boolean(), payableAtSight: z.boolean(), acceptanceDate: IsoDate.nullable(), bonPourAval: z.boolean(),
+});
+export const DEFAULT_PRINT_OPTIONS: z.output<typeof PrintOptionsSchema> = {
+  crossed: false, payableAtSight: false, acceptanceDate: null, bonPourAval: false,
+};
 export const PrintPaperSchema = z.strictObject({
   kind: InstrumentKind, lang: PrintLanguage, arabicWordsConfirmed: z.boolean().optional(),
   amountCentimes: integer.min(1).max(1_000_000_000_000), words: z.string().min(1).max(1000), payee: z.string().min(1).max(200),
   place: z.string().min(1).max(120), issueDate: IsoDate, dueDate: IsoDate.nullable(), drawerName: z.string().nullable(),
   drawerAddress: z.string().nullable(), cause: z.string().nullable(), draweeName: z.string().optional(),
-  draweeAddress: z.string().optional(), draweeBranch: z.string().optional()
+  draweeAddress: z.string().optional(), draweeBranch: z.string().optional(), options: PrintOptionsSchema.optional()
 });
 export const PrintMode = z.enum(['live', 'scale', 'position']);
 export const PrintSnapshot = z.strictObject({

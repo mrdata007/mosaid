@@ -669,6 +669,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customer_open_items.add': async () => ({ clientEventId: randomUUID(), customerId: customer, reference: `OUV-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
   'supplier_open_items.add': async () => ({ clientEventId: randomUUID(), supplierId: supplier, reference: `OUVF-${uniq()}`, amountCentimes: 1000, date: '2026-01-15' }),
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
+  // 1485: endorsed / protest / bounced then settled (unknown ids -> not_found past the guard).
+  'payments.endorse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), supplierId: supplier, endorsedOn: '2026-01-15', allocations: [] }),
+  'payments.return_endorsement': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), returnedOn: '2026-01-15' }),
+  'payments.protest': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), protestOn: '2026-01-15', costCentimes: 0 }),
+  'payments.settle_bounced': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), settledByPaymentId: randomUUID() }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
   // 1300: proposed customer payments (unknown proposal -> not_found past the guard).
@@ -1146,6 +1151,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // Wholesale G5 (0167) + W4-7b (1185-1187)
   'instruments.list': async () => ({}),
   'instruments.rejection_reasons': async () => ({}),
+  'instruments.totals': async () => ({}),
   'instruments.alerts': async () => ({}),
   'bank_deposits.list': async () => ({}),
   'bank_deposits.get': async () => ({ id: await newSlip() }),
@@ -1166,6 +1172,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
   'issued.non_supplier_categories': async () => ({}),
+  'issued.duplicate_candidates': async () => ({ bookId: randomUUID() }),
   'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
   'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
   'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),

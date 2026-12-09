@@ -2,6 +2,7 @@ import { EXPORT_PAGED_OPS, type BatchTx } from '../executor.js';
 import { ApiError } from '../errors.js';
 import { REGISTRY } from '../registry/index.js';
 import type { ExportRow } from './columns.js';
+import { ARRAY_LISTS } from './lists/index.js';
 
 export const MAX_ROWS = 50_000;
 export function tooLarge(): never {
@@ -24,6 +25,13 @@ export async function* pages(tx: BatchTx, op: string, query: Record<string, unkn
   const entry = REGISTRY.get(op);
   if (!entry) return unavailable();
   if (!entry.op.input.safeParse(query).success) throw new ApiError(400, 'invalid_input');
+  if (ARRAY_LISTS.has(op)) {
+    // A plain array: one read with the query as the op takes it, then the same row cap.
+    const all = (await tx.run(entry, query)) as ExportRow[];
+    if (limitTotal && all.length > MAX_ROWS) tooLarge();
+    for (const row of all) yield row;
+    return;
+  }
   // The executor's internal export page (1,000 rows) for the registered paged lists; the public input
   // keeps limit 80 and passes every check as sent. The offset advances by the rows really returned.
   const exportPage = EXPORT_PAGED_OPS.has(op);

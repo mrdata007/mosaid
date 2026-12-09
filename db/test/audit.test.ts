@@ -43,6 +43,12 @@ export const AUDITED_TABLES = [
   'payroll_ir_remittances',
   // 1177: the opening year to date of a mid-year start (amounts and note masked)
   'payroll_opening_ytd',
+  // 1483 (bank letters): supplier RIBs (rib masked), the letters (content and debit-RIB fingerprint masked; number, kind,
+  // who and when kept), each print and the payment-to-letter link.
+  'supplier_bank_details',
+  'bank_letters',
+  'bank_letter_prints',
+  'bank_letter_payments',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
@@ -214,6 +220,11 @@ export const AUDITED_TABLES = [
   'issued_instruments',
   'issued_instrument_allocations',
   'issued_instrument_bank_links',
+  // 1485: endorsement link, protest (cost) and bounced-then-settled link of received cheques / LCN (immutable rows)
+  'received_instrument_endorsements',
+  'received_instrument_protests',
+  'bounced_settlements',
+  'received_instrument_endorsement_returns',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',
