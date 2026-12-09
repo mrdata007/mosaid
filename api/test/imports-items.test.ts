@@ -293,7 +293,7 @@ describe('rights', () => {
     const who = h.tok(h.A, 'magasin');
     const targets = (await h.op('imports.targets', who)).body.data as { key: string; fields: { key: string }[] }[];
     const items = targets.find((x) => x.key === 'items')!;
-    expect(items.fields.map((f) => f.key)).toEqual(['code', 'name', 'unit', 'minQty', 'tracksBatches', 'weightGrams', 'barcode', 'category', 'itemType']);
+    expect(items.fields.map((f) => f.key)).toEqual(['code', 'name', 'unit', 'minQty', 'tracksBatches', 'weightGrams', 'weightKg', 'barcode', 'category', 'itemType', 'isStorable']);
     const tpl = await h.app.inject({ method: 'GET', url: '/v1/imports/templates/items', headers: bearer(who) });
     expect((await parseUpload(tpl.rawPayload, { maxRows: 10 })).headers).not.toContain('Prix de vente');
     const id = randomUUID();

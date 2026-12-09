@@ -515,7 +515,12 @@
         "tacheron": "Tâcheron"
       },
       "ratePercent": "{{rate}} %",
+      "goodsTypes": {
+        "stockable": "Stockable",
+        "consumable": "Consommable"
+      },
       "items": {
+        "goodsType": "Type des « Biens » sans colonne « Suivi de l'inventaire »",
         "defaultVatRateBp": "TVA par défaut pour les lignes sans taux",
         "createMissingUnits": "Créer les unités manquantes"
       },

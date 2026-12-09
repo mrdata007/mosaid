@@ -514,7 +514,12 @@
         "tacheron": "مقاول بالقطعة"
       },
       "ratePercent": "{{rate}} ٪",
+      "goodsTypes": {
+        "stockable": "قابل للتخزين",
+        "consumable": "استهلاكي"
+      },
       "items": {
+        "goodsType": "نوع منتجات «Biens» عند غياب عمود «تتبع المخزون»",
         "defaultVatRateBp": "نسبة الضريبة الافتراضية للأسطر التي لا تتضمن نسبة",
         "createMissingUnits": "إنشاء الوحدات الناقصة"
       },

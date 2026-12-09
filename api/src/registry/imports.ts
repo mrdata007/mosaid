@@ -30,6 +30,7 @@ import {
   fold,
   maskCells,
   openAmountWarning,
+  openFileUnchecked,
   partnersIndex,
   visibleTargets,
   type ImportCell,
@@ -109,6 +110,7 @@ export const IMPORTS_ENTRIES = [
         ? openingTotalNote(summary?.eligibleTotalCentimes, options.expectedTotalCentimes) : [];
       const warning = openAmountWarning(job.target, job.headers, job.mapping);
       if (job.status === 'checked' && warning) fileNotes.push({ code: 'open_amount_is_ttc', params: warning });
+      if (job.status === 'checked' && openFileUnchecked(job.target, job.mapping)) fileNotes.push({ code: 'open_file_unchecked', params: null });
       return { ...job, fileNotes, sample: job.sample.map((c) => mask(job.target, job.mapping, c, job.headers)) } as never;
     },
   }),

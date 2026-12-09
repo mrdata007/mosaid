@@ -59,9 +59,11 @@ test('the built bundle never contains the reference product name', async ({ brow
       return statSync(p).isDirectory() ? files(p) : [p];
     });
   const dist = join(process.cwd(), 'dist');
-  const banned = new RegExp(['o', 'd', 'o', 'o'].join(''), 'i'); // built from letters so this file stays clean
+  // built from letters so this file stays clean; the Arabic spelling (alef-hamza, waw, dal, waw) too: the name must not appear in any language
+  const arabic = String.fromCharCode(0x623, 0x648, 0x62f, 0x648);
+  const banned = new RegExp(`${['o', 'd', 'o', 'o'].join('')}|${arabic}`, 'i');
   const hits = files(dist)
     .filter((f) => !f.split(/[\\/]/).includes('replica-spec'))
-    .filter((f) => banned.test(f) || banned.test(readFileSync(f).toString('latin1')));
+    .filter((f) => banned.test(f) || banned.test(readFileSync(f).toString('latin1')) || banned.test(readFileSync(f).toString('utf8')));
   expect(hits).toEqual([]);
 });

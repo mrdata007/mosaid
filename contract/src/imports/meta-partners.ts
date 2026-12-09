@@ -14,8 +14,17 @@ const LEGAL_SHORT: Readonly<Record<LegalIdKind, readonly string[]>> = {
   professionalTax: ['Patente', 'TP', 'Taxe professionnelle'],
 };
 
+/**
+ * Odoo 18 spellings (res.partner). `company_registry` (« Company ID ») holds the ICE of a Moroccan firm (l10n_ma:
+ * 15 digits) or an RC; `vat` holds the IF. The importer routes each value by its digit count (partners.ts).
+ */
+const EXPORT_ALIASES: Partial<Record<LegalIdKind, readonly string[]>> = {
+  taxId: ['vat', 'Tax ID', 'Numéro de TVA', 'N° TVA', 'Numéro TVA', 'Identifiant TVA'],
+  tradeRegister: ['company_registry', 'Company Registry', 'Company ID', 'ID de société', "ID d'entreprise", 'ID entreprise'],
+};
+
 function legalAliases(kind: LegalIdKind): string[] {
-  const out = new Set<string>(LEGAL_ID_HEADER_SYNONYMS[kind]);
+  const out = new Set<string>([...LEGAL_ID_HEADER_SYNONYMS[kind], ...(EXPORT_ALIASES[kind] ?? [])]);
   for (const s of LEGAL_SHORT[kind]) for (const p of ['No', 'N', 'Nº', 'Num.', 'Numero', 'N°']) out.add(`${p} ${s}`);
   return [...out];
 }
@@ -55,6 +64,8 @@ function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
     { key: 'address2', labelFr: 'Adresse 2', labelAr: 'تكملة العنوان', aliases: ['Complément d’adresse', "Complément d'adresse", 'Address 2'], kind: 'text', example: 'Quartier industriel' },
     { key: 'postalCode', labelFr: 'Code postal', labelAr: 'الرمز البريدي', aliases: ['CP', 'Code postale', 'Zip'], kind: 'code', example: '20250' },
     { key: 'city', labelFr: 'Ville', labelAr: 'المدينة', aliases: ['City', 'Localité'], kind: 'text', example: 'Casablanca' },
+    // Odoo country_id: only read to decide whether a 15-digit vat is an ICE (Morocco or blank); never stored
+    { key: 'country', labelFr: 'Pays', labelAr: 'البلد', aliases: ['country_id', 'Country', 'country_code', 'الدولة'], kind: 'text', example: 'Maroc' },
     {
       key: 'phone',
       labelFr: 'Téléphone',

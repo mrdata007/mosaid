@@ -10,8 +10,15 @@
 //     with a TVA; the rate must be an ACTIVE rate of vat.rates (invalid_rate, the form's code) — read when
 //     the caller holds sale_prices.view, else the database judges it (same code). A percent cell (0,2) = 20 %.
 //   - Stock minimum (3 decimals; below 0 -> invalid_quantity, the database's code), Suivi par lot (oui /
-//     non; a lot-tracked article is created, but T3 refuses its opening stock), Poids (g) integer,
-//     Code-barres (one, base unit; used by another article -> code_taken, the database's code).
+//     non, or Odoo's none / lot / serial and « Aucun suivi » / « Par lots » / « Par numéro de série »;
+//     serial is kept as lot tracking with a warning; a lot-tracked article is created, but T3 refuses its
+//     opening stock), Poids (g) integer or Poids (kg) decimal (Odoo's own weight is in kg: a plain
+//     « Poids » / « Weight » column is kg, converted to integer grams), Code-barres (one, base unit; used
+//     by another article -> code_taken, the database's code).
+//   - Type (Odoo 18): « Biens » / Goods / consu is stockable only with « Suivi de l'inventaire » (is_storable)
+//     ticked, else consumable. Without that column (or with it blank) the type is NOT guessed: the screen's
+//     option « Type des biens » decides, else the line is refused (goods_type_unknown).
+//   - TVA: an Odoo l10n_ma tax label (« 20% 80 », « 14% 88 », « 10% 89 », « 7% … ») gives the rate before the %.
 //   - Key code:<folded code>, else name:<folded name>. In the ERP: same code (exact, else the one folded
 //     match) -> "exists"; no code and exactly one article of that name -> "exists"; several -> refused
 //     (ambiguous_match). In the file: the same key or barcode twice -> the second refused.
@@ -53,14 +60,21 @@ export interface ItemsLookups {
 
 type ItemType = 'stockable' | 'service' | 'consumable';
 const ODOO_TYPES = new Map<string, ItemType>([
-  ...['stockable', 'produit stockable', 'biens', 'bien', 'goods', 'product', 'storable product', 'قابل للتخزين'].map((v) => [v, 'stockable'] as const),
+  ...['stockable', 'produit stockable', 'product', 'storable product', 'قابل للتخزين'].map((v) => [v, 'stockable'] as const),
   ...['service', 'services', 'خدمة'].map((v) => [v, 'service'] as const),
-  ...['consommable', 'consumable', 'consu', 'مستهلك'].map((v) => [v, 'consumable'] as const),
+  ...['consommable', 'consumable', 'مستهلك'].map((v) => [v, 'consumable'] as const),
 ]);
-const Options = z.strictObject({ createMissingUnits: z.boolean().optional(), defaultVatRateBp: z.number().int().min(0).max(10000).optional() });
+/** Odoo 18 type 'consu' (« Biens » / Goods): stockable or consumable depending on is_storable. */
+const ODOO_GOODS = new Set(['biens', 'bien', 'goods', 'consu', 'سلع']);
+const Options = z.strictObject({
+  createMissingUnits: z.boolean().optional(),
+  defaultVatRateBp: z.number().int().min(0).max(10000).optional(),
+  /** The type of « Biens » rows when the file has no usable « Suivi de l'inventaire » (is_storable). */
+  goodsType: z.enum(['stockable', 'consumable']).optional(),
+});
 type Options = z.infer<typeof Options>;
 
-const F = { code: 'Code', name: 'Désignation', unit: 'Unité', price: 'Prix de vente', vat: 'TVA %', min: 'Stock minimum', lot: 'Suivi par lot', weight: 'Poids (g)', barcode: 'Code-barres' };
+const F = { code: 'Code', name: 'Désignation', unit: 'Unité', price: 'Prix de vente', vat: 'TVA %', min: 'Stock minimum', lot: 'Suivi par lot', weight: 'Poids (g)', weightKg: 'Poids (kg)', storable: "Suivi de l'inventaire", barcode: 'Code-barres' };
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => m.set(k, [...(m.get(k) ?? []), v]);
 
@@ -83,8 +97,15 @@ export function parseVatBp(v: ImportCell | undefined): number | null {
     pct = v > 0 && v < 1 ? v * 100 : v;
   } else {
     const s = normalizeNumberText(v).replace(/[\s %]/g, '').replace(',', '.');
-    if (!/^\d+(\.\d+)?$/.test(s)) return null;
-    pct = Number(s);
+    // text after the % (« 20% 80 ») makes it a label: the digits after it are an Odoo tax code, not decimals
+    if (!/%\s*\S/.test(v) && /^\d+(\.\d+)?$/.test(s)) pct = Number(s);
+    else {
+      // an Odoo l10n_ma tax label: 20% 80, 14% 88, 10% 89, 7% ...: the rate before the %. Two different rates in
+      // one cell (several taxes) are no single rate -> null.
+      const rates = [...new Set([...normalizeNumberText(v).matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map((m) => Number(m[1]!.replace(',', '.'))))];
+      if (rates.length !== 1) return null;
+      pct = rates[0]!;
+    }
   }
   const bp = Math.round(pct * 100);
   if (Math.abs(pct * 100 - bp) > 1e-6 || bp > 10000) return null;
@@ -98,6 +119,32 @@ function parseWeight(v: ImportCell | undefined): number | null | 'bad' {
   if (!/^-?\d+$/.test(t)) return 'bad';
   const n = Number(t);
   return Number.isSafeInteger(n) ? n : 'bad';
+}
+
+/** Odoo's weight column (kg, decimal, 3 decimals at most) -> integer grams; 'bad' when unreadable or negative. */
+function parseWeightKg(v: ImportCell | undefined): number | null | 'bad' {
+  if (cellString(v) === null) return null;
+  const q = parseQty(v);
+  if (!q.ok || q.milli < 0n) return 'bad';
+  const g = Number(q.milli);
+  return Number.isSafeInteger(g) ? g : 'bad';
+}
+
+const TRACK_NONE = new Set(['none', 'aucun suivi', 'aucun', 'sans suivi', 'pas de suivi', 'no tracking', 'by quantity', 'par quantite']);
+const TRACK_LOT = new Set(['lot', 'lots', 'par lot', 'par lots', 'by lot', 'by lots']);
+const TRACK_SERIAL = new Set(['serial', 'par numero de serie', 'par numero de serie unique', 'par numero unique', 'by unique serial number', 'by serial number']);
+
+/** Suivi par lot: oui / non, or Odoo's tracking (none / lot / serial and their labels). */
+function parseTracking(v: ImportCell | undefined): { batches: boolean; serial: boolean } | null | 'bad' {
+  const text = cellString(v);
+  if (text === null) return null;
+  const b = parseBool(v ?? null);
+  if (b !== null) return { batches: b, serial: false };
+  const f = fold(text);
+  if (TRACK_NONE.has(f)) return { batches: false, serial: false };
+  if (TRACK_LOT.has(f)) return { batches: true, serial: false };
+  if (TRACK_SERIAL.has(f)) return { batches: true, serial: true };
+  return 'bad';
 }
 
 function bad(field: string, value: string | null, reason?: string): ParsedLine<ItemRecord> {
@@ -207,8 +254,18 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
       if (!cost.ok) return bad('Coût', costText, cost.reason);
       costCentimes = cost.centimes;
     }
+    const warnings: ImportIssue[] = [];
     const typeText = cellString(cells.itemType);
-    const itemType = typeText === null ? null : ODOO_TYPES.get(fold(typeText));
+    const storableText = cellString(cells.isStorable);
+    const storable = storableText === null ? null : parseBool(cells.isStorable ?? null);
+    if (storableText !== null && storable === null) return bad(F.storable, storableText, 'oui ou non');
+    let itemType: ItemType | null | undefined;
+    if (typeText === null) itemType = storable === true ? 'stockable' : null;
+    else if (ODOO_GOODS.has(fold(typeText))) {
+      // Odoo 18: 'consu' + is_storable = stockable, 'consu' without it = consumable. Never guessed.
+      itemType = storable === true ? 'stockable' : storable === false ? 'consumable' : (options.goodsType ?? undefined);
+      if (itemType === undefined) return { ok: false, issues: [{ code: 'goods_type_unknown', params: { value: typeText, field: F.storable } }] };
+    } else itemType = ODOO_TYPES.get(fold(typeText));
     if (itemType === undefined) return { ok: false, issues: [{ code: 'unknown_product_type', params: { value: typeText } }] };
 
     let minQty: number | null = null;
@@ -221,11 +278,19 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
     let tracksBatches: boolean | null = null;
     const lotText = cellString(cells.tracksBatches);
     if (lotText !== null) {
-      tracksBatches = parseBool(cells.tracksBatches ?? null);
-      if (tracksBatches === null) return bad(F.lot, lotText, 'oui ou non');
+      const tracking = parseTracking(cells.tracksBatches);
+      if (tracking === 'bad') return bad(F.lot, lotText, 'oui, non, Aucun suivi, Par lots ou Par numéro de série');
+      tracksBatches = tracking?.batches ?? null;
+      // a serial number is a lot of one unit: Mosaid tracks batches, not single units, so say it
+      if (tracking?.serial) warnings.push({ code: 'serial_tracking_as_lot', params: { field: F.lot, value: lotText } });
     }
-    const weight = parseWeight(cells.weightGrams);
+    // grams in « Poids (g) » (wins when both are filled), kilograms (Odoo's own column) in « Poids (kg) »
+    let weight = parseWeight(cells.weightGrams);
     if (weight === 'bad') return bad(F.weight, cellString(cells.weightGrams), 'nombre entier de grammes');
+    if (weight === null) {
+      weight = parseWeightKg(cells.weightKg);
+      if (weight === 'bad') return bad(F.weightKg, cellString(cells.weightKg), 'poids en kg, 3 décimales au plus');
+    }
 
     if (code === null) {
       const named = lookups.byName.get(fold(name)) ?? [];
@@ -238,6 +303,7 @@ export const itemsTarget: ImportTarget<ItemRecord, ItemsLookups, Options> = {
       ok: true,
       record: { code, name, unitId, newUnit, costCentimes, category: cellString(cells.category), itemType, salePriceCentimes, vatRateBp, minQty, tracksBatches, weightGrams: weight, barcode: cellString(cells.barcode) },
       key,
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 

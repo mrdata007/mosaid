@@ -219,7 +219,7 @@ describe('customer opening invoices', () => {
     const note = { code: 'totals_mismatch', params: { fileTotal: '300,00', expected: '300,01' } };
     expect(checked.counts).toEqual({ ok: 2 });
     expect(checked.fileNotes).toContainEqual(note);
-    expect(await data('imports.get', owner, { jobId: id })).toMatchObject({ fileNotes: [note] });
+    expect(await data('imports.get', owner, { jobId: id })).toMatchObject({ fileNotes: [note, { code: 'open_file_unchecked', params: null }] });
     expect(await codes(owner, id)).toEqual([[2, 'ok', null], [3, 'ok', null]]);
     const run = await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash });
     expect([run.status, run.body.code]).toEqual([409, 'totals_mismatch']);
@@ -482,7 +482,7 @@ describe('Wave 2 Odoo customer openings', () => {
     const { mappingHash } = await data<{ mappingHash: string }>('imports.set_mapping', owner, {
       jobId: id, mapping: upload.suggested, options: { cutoverDate: today, expectedTotalCentimes: 7_253_405 },
     });
-    expect((await checkAll(owner, id)).fileNotes).toEqual([]);
+    expect((await checkAll(owner, id)).fileNotes).toEqual([{ code: 'open_file_unchecked', params: null }]);
     expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash })).body).toMatchObject({ done: true, counts: { created: 2, error: 2 } });
     expect(await openings(L)).toBe(before + 2);
   });
@@ -495,7 +495,7 @@ it('rounds high-precision amounts consistently at the half-centime and preserves
     `W2-T2;Client 1;;${today};;1.1250`,
     `W2-T3;Client 1;;${today};;1,234`,
   ]), { cutoverDate: today, expectedTotalCentimes: 214 });
-  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 2, error: 1 }, fileNotes: [] });
+  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 2, error: 1 }, fileNotes: [{ code: 'open_file_unchecked', params: null }] });
   await cancel(owner, id);
 });
 
@@ -505,7 +505,7 @@ it('keeps a checked refusal when the customer is created between check and run',
     `W2-F1;Client 1;;${today};;5`,
     `W2-F2;W2-LATE-PARENT;;${today};;2`,
   ]), { cutoverDate: today, expectedTotalCentimes: 500 });
-  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 1, error: 1 }, fileNotes: [] });
+  expect(await checkAll(owner, id)).toMatchObject({ counts: { ok: 1, error: 1 }, fileNotes: [{ code: 'open_file_unchecked', params: null }] });
   expect((await op('customers.create', owner, { name: 'W2-LATE-PARENT', legal: {} })).status).toBe(200);
   expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash })).body).toMatchObject({ counts: { created: 1, error: 1 } });
   expect(await codes(owner, id)).toEqual([[2, 'created', null], [3, 'error', 'not_found_ref']]);
