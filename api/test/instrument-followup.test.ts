@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { instrumentAccount } from '../../db/test/fixtures/issued-instruments.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
@@ -122,5 +123,100 @@ describe('instruments.alerts issuedFollowup', () => {
     expect(out.issuedFollowup).toMatchObject({ inCirculation: { count: 0 }, dueSoon: { items: [] }, cashedThisMonth: { count: 0 } });
     const ventes = await data<{ issuedFollowup: unknown }>('instruments.alerts', tok('ventes'));
     expect(ventes.issuedFollowup ?? null).toBeNull();
+  });
+
+  it('reflects supplier cheque/LCN and non-supplier outcomes recorded via /v1/instrument-print/outcome (#504)', async () => {
+    const owner = tok('owner');
+    const day = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const plus = (n: number) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86_400_000).toISOString().slice(0, 10);
+    const bankAccountId = await instrumentAccount(t, L);
+
+    const chequeBook = (
+      await data<{ id: string }>('instrument_books.create', owner, {
+        clientEventId: randomUUID(),
+        bankAccountId,
+        kind: 'cheque',
+        series: 'AFU',
+        firstNumber: '0009001',
+        lastNumber: '0009020',
+      })
+    ).id;
+    const lcnBook = (
+      await data<{ id: string }>('instrument_books.create', owner, {
+        clientEventId: randomUUID(),
+        bankAccountId,
+        kind: 'lcn',
+        series: 'AFL',
+        firstNumber: '0000000201',
+        lastNumber: '0000000220',
+      })
+    ).id;
+
+    const savePaper = async (fields: object) =>
+      (
+        await data<{ id: string }>('issued.save', owner, {
+          clientEventId: randomUUID(),
+          wordsLang: 'fr',
+          place: 'Rabat',
+          issueDate: day,
+          ...fields,
+        })
+      ).id;
+    const printPost = async (path: string, payload: object) => {
+      const res = await app.inject({ method: 'POST', url: `/v1/instrument-print/${path}`, headers: bearer(owner), payload });
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json();
+    };
+    const give = (paperId: string, number: string) =>
+      printPost('give', { clientEventId: randomUUID(), paperId, number, handwritten: true });
+    const outcome = (paperId: string, kind: 'cashed' | 'rejected' | 'cancelled', reason?: string) =>
+      printPost('outcome', { clientEventId: randomUUID(), paperId, outcome: kind, on: day, ...(reason ? { reason } : {}) });
+
+    type IssuedFollowup = {
+      inCirculation: { count: number; totalCentimes: number };
+      dueSoon: { count: number; totalCentimes: number; items: { id: string; instrumentNumber: string }[] };
+      cashedThisMonth: { count: number; totalCentimes: number };
+    };
+    const alerts = async () =>
+      (await data<{ issuedFollowup: IssuedFollowup }>('instruments.alerts', tok('achats'), { asOf: day })).issuedFollowup;
+
+    // Supplier cheque (cashed), supplier LCN (rejected), supplier cheque (cancelled)
+    const s1 = await savePaper({ bookId: chequeBook, supplierId: L.p.supplier, amountCentimes: 110000, dueDate: plus(1) });
+    const s2 = await savePaper({ bookId: lcnBook, supplierId: L.p.supplier, amountCentimes: 120000, dueDate: plus(2) });
+    const s3 = await savePaper({ bookId: chequeBook, supplierId: L.p.supplier, amountCentimes: 130000, dueDate: plus(1) });
+    await give(s1, '0009001');
+    await give(s2, '0000000201');
+    await give(s3, '0009002');
+
+    const beforeOutcomes = await alerts();
+    expect(beforeOutcomes.inCirculation).toEqual({ count: 3, totalCentimes: 360000 });
+    expect(beforeOutcomes.dueSoon.count).toBe(3);
+    expect(beforeOutcomes.dueSoon.totalCentimes).toBe(360000);
+    expect(beforeOutcomes.cashedThisMonth).toEqual({ count: 0, totalCentimes: 0 });
+
+    await outcome(s1, 'cashed');
+    await outcome(s2, 'rejected', 'Provision insuffisante');
+    await outcome(s3, 'cancelled');
+
+    const afterSupplier = await alerts();
+    expect(afterSupplier.inCirculation).toEqual({ count: 0, totalCentimes: 0 });
+    expect(afterSupplier.dueSoon).toEqual({ count: 0, totalCentimes: 0, items: [] });
+    expect(afterSupplier.cashedThisMonth).toEqual({ count: 1, totalCentimes: 110000 });
+
+    // Non-supplier cheques: cashed, rejected, cancelled
+    const n1 = await savePaper({ bookId: chequeBook, payeeName: 'Tiers 1', amountCentimes: 140000, dueDate: plus(1) });
+    const n2 = await savePaper({ bookId: chequeBook, payeeName: 'Tiers 2', amountCentimes: 150000, dueDate: plus(2) });
+    const n3 = await savePaper({ bookId: chequeBook, payeeName: 'Tiers 3', amountCentimes: 160000, dueDate: plus(2) });
+    await give(n1, '0009003');
+    await give(n2, '0009004');
+    await give(n3, '0009005');
+    await outcome(n1, 'cashed');
+    await outcome(n2, 'rejected', 'Signature non conforme');
+    await outcome(n3, 'cancelled');
+
+    const afterNonSupplier = await alerts();
+    expect(afterNonSupplier.inCirculation).toEqual({ count: 0, totalCentimes: 0 });
+    expect(afterNonSupplier.dueSoon).toEqual({ count: 0, totalCentimes: 0, items: [] });
+    expect(afterNonSupplier.cashedThisMonth).toEqual({ count: 2, totalCentimes: 250000 });
   });
 });
