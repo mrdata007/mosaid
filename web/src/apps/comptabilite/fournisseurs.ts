@@ -59,11 +59,12 @@ export const BILL_STATUS: Record<string, Badge> = {
 
 const SANS_PIECE: Badge = { tone: 'warning', s: 'info', labelKey: b('sansPiece') };
 const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.overdueDays > 0;
+const lateTitle = (r: BillRow) => late(r) && r.kind !== 'opening' && r.number !== null;
 const draftRow = (r: BillRow) => r.status === 'proposed' || r.status === 'needs_check';
 
 function billsListDef(kind: 'invoices' | 'credit_notes') {
   const columns: ColumnDef<BillRow>[] = [
-    { id: 'number', labelKey: b('columns.number'), widget: 'text', value: (r) => billNumber(r), strong: true, width: 139, danger: late, info: draftRow },
+    { id: 'number', labelKey: b('columns.number'), widget: 'text', value: (r) => billNumber(r), strong: true, width: 139, danger: lateTitle, info: draftRow },
     { id: 'supplier', labelKey: b('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
     { id: 'invoiceDate', labelKey: b('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
     { id: 'dueDate', labelKey: b('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 120, danger: late, info: draftRow },

@@ -7,11 +7,11 @@ import arCompta from '../../../i18n/ar/compta.json';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -22,7 +22,8 @@ import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
-import { art193Warns, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId } from '../fixtures';
+import { art193Warns, billId, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId, type DemoBill } from '../fixtures';
+import { billNumber } from '../money';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -32,8 +33,8 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['sales.view', 'partners.view', 'partners.edit', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'supplier_payments.view', 'supplier_payments.record'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
-  const compta = comptaServer();
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; extraBills?: DemoBill[] } = {}) {
+  const compta = comptaServer({ extraBills: opts.extraBills });
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, 'POST /v1/files': fileUploadRoute },
@@ -550,4 +551,87 @@ it('preserves the original TTC and unknown VAT when only the legacy line descrip
   const saved = billUpdateLines([line], rec);
   expect(saved?.[0]).toMatchObject({ description: line.description, lineTotalCentimes: 12000, vatRateBp: 2000 });
   expect(saved?.[0]).not.toHaveProperty('vatCentimes');
+});
+
+describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
+  afterEach(async () => {
+    await setLanguage('fr');
+  });
+
+  const openingWithRef: DemoBill = {
+    ...bill('overdue'),
+    id: billId(51),
+    kind: 'opening',
+    status: 'confirmed',
+    number: null,
+    year: null,
+    supplierRef: 'TM-2026-0094',
+    overdueDays: 233,
+  };
+  const openingNoRef: DemoBill = {
+    ...bill('overdue'),
+    id: billId(52),
+    kind: 'opening',
+    status: 'confirmed',
+    number: null,
+    year: null,
+    supplierRef: null,
+    overdueDays: 234,
+  };
+
+  it('billNumber never returns Brouillon / مسودة for opening or confirmed bills; genuine drafts still do', async () => {
+    expect(billNumber(openingWithRef)).toBe('TM-2026-0094');
+    expect(billNumber(openingNoRef)).toBe("Solde d'ouverture");
+    expect(billNumber({ number: null, year: null, kind: 'invoice', status: 'confirmed', supplierRef: 'OLD-FF-2026-0081' })).toBe('OLD-FF-2026-0081');
+    expect(billNumber({ number: null, year: null, kind: 'invoice', status: 'confirmed', supplierRef: null })).toBe("Solde d'ouverture");
+    expect(billNumber({ number: null, year: null, kind: 'invoice', status: 'proposed', supplierRef: 'F-DRAFT' })).toBe('Brouillon');
+    expect(billNumber({ number: null, year: null, kind: 'invoice', status: 'needs_check', supplierRef: 'F-CHECK' })).toBe('Brouillon');
+    expect(billNumber({ number: 3, year: 2026, kind: 'invoice', status: 'confirmed', supplierRef: 'F-226' })).toBe('2026/0003');
+
+    await setLanguage('ar');
+    expect(billNumber(openingWithRef)).toBe('TM-2026-0094');
+    expect(billNumber(openingNoRef)).toBe('رصيد افتتاحي');
+    expect(billNumber({ number: null, year: null, kind: 'invoice', status: 'proposed', supplierRef: 'F-DRAFT' })).toBe('مسودة');
+  });
+
+  it('Factures fournisseurs list renders opening bills with supplierRef or Solde d\'ouverture in neutral text (never red Brouillon)', async () => {
+    renderAt('/a/comptabilite/factures-fournisseurs', { extraBills: [openingWithRef, openingNoRef] });
+
+    const openingRefCell = (await screen.findAllByText('TM-2026-0094'))[0]!;
+    const openingRefRow = openingRefCell.closest('tr')!;
+    expect(within(openingRefRow).queryByText('Brouillon')).toBeNull();
+    expect(within(openingRefRow).getByText('Comptabilisé')).toBeInTheDocument();
+    // Title cell (first data column) must NOT be styled red (data-danger) on opening bills
+    expect(openingRefCell.closest('td')).not.toHaveAttribute('data-danger');
+
+    const openingLabelCell = screen.getByText("Solde d'ouverture");
+    const openingLabelRow = openingLabelCell.closest('tr')!;
+    expect(within(openingLabelRow).queryByText('Brouillon')).toBeNull();
+    expect(within(openingLabelRow).getByText('Comptabilisé')).toBeInTheDocument();
+    expect(openingLabelCell.closest('td')).not.toHaveAttribute('data-danger');
+
+    // Genuine draft row still displays Brouillon
+    const draftRow = screen.getByText('F-221').closest('tr')!;
+    expect(within(draftRow).getAllByText('Brouillon').length).toBeGreaterThan(0);
+  });
+
+  it('Factures fournisseurs list & detail in Arabic show supplierRef / رصيد افتتاحي and never مسودة for opening bills', async () => {
+    await setLanguage('ar');
+    renderAt('/a/comptabilite/factures-fournisseurs', { extraBills: [openingWithRef, openingNoRef] });
+
+    const openingArCell = await screen.findByText('رصيد افتتاحي');
+    const openingArRow = openingArCell.closest('tr')!;
+    expect(within(openingArRow).queryByText('مسودة')).toBeNull();
+    expect(within(openingArRow).getByText('مصادق عليه')).toBeInTheDocument();
+    expect(openingArCell.closest('td')).not.toHaveAttribute('data-danger');
+
+    const refArCell = screen.getAllByText('TM-2026-0094')[0]!;
+    expect(within(refArCell.closest('tr')!).queryByText('مسودة')).toBeNull();
+  });
+
+  it('Opening bill detail form shows supplierRef / Solde d\'ouverture as its title (never Brouillon)', async () => {
+    renderAt(`/a/comptabilite/factures-fournisseurs/${openingNoRef.id}`, { extraBills: [openingNoRef] });
+    expect(await screen.findByRole('heading', { name: "Solde d'ouverture" })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Brouillon' })).toBeNull();
+  });
 });

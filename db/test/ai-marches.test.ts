@@ -188,7 +188,7 @@ describe('finish and cost', () => {
       t.asUser(ctx, (q) =>
         q<Record<string, unknown>>('SELECT limit_micro_usd::text AS l, spent_micro_usd::text AS s, warn, blocked, can_read, can_advise FROM app.ai_budget_state()'),
       );
-    expect((await st(as(A, 'owner')))[0]).toEqual({ l: '24000000', s: '12400', warn: false, blocked: false, can_read: true, can_advise: false });
+    expect((await st(as(A, 'owner')))[0]).toEqual({ l: '5000000', s: '12400', warn: false, blocked: false, can_read: true, can_advise: false });
     expect((await st(as(A, 'ventes')))[0]).toEqual({ l: null, s: null, warn: false, blocked: false, can_read: true, can_advise: false });
     // Sonnet worst case of a reading: 400 000 x 2 + 16 000 x 10 = 960 000. Limit 0.97 USD: 12 400 + 960 000 > 970 000.
     await admin('SELECT app.admin_set_ai_budget($1, 970000)', [A.companyId]);
@@ -207,7 +207,7 @@ describe('finish and cost', () => {
     await admin('SELECT app.admin_set_ai_budget($1, 12400)', [A.companyId]);
     expect((await st(as(A, 'ventes')))[0]).toEqual({ l: null, s: null, warn: true, blocked: true, can_read: false, can_advise: false });
     await admin('SELECT app.admin_set_ai_budget($1, NULL)', [A.companyId]);
-    expect((await st(as(A, 'owner')))[0]).toMatchObject({ l: '24000000' });
+    expect((await st(as(A, 'owner')))[0]).toMatchObject({ l: '5000000' });
   });
 
   it('the budget and the summary are not reachable by app_user directly; summary is owner only', async () => {

@@ -146,6 +146,8 @@ const EnvSchema = z.object({
   MAIL_UNSUBSCRIBE_SECRET: z.string().optional(),
   // 1459 « Actualités »: shared key of the n8n workflow 11 (header X-Mosaid-Key on POST /v1/public/site-posts). NOT the lifecycle key. Empty = the route answers 404.
   N8N_SITE_POSTS_KEY: z.string().optional(),
+  // 1481 Ops status: shared key of the n8n workflow 16 (header X-Mosaid-Key on GET /v1/public/ops-status). Separate from N8N_LIFECYCLE_KEY and N8N_SITE_POSTS_KEY. Empty = the route answers 404.
+  N8N_OPS_STATUS_KEY: z.string().optional(),
   // Optional public API origin for List-Unsubscribe header on collection e-mails (https, or http on loopback).
   MAIL_PUBLIC_URL: z.string().optional(),
   // Parler à Said (0225, plan 2026-11-21-voice-chat-gemini-live.md §3.3): 'off' (default): no
@@ -301,6 +303,8 @@ export interface Config {
   mailUnsubscribeSecret?: string;
   /** 1459 Key of the n8n site-posts workflow (N8N_SITE_POSTS_KEY); absent = POST /v1/public/site-posts answers 404. */
   siteWriteKey?: string;
+  /** 1481 Key of the n8n ops-status monitor (N8N_OPS_STATUS_KEY); absent = GET /v1/public/ops-status answers 404. */
+  opsStatusKey?: string;
   /** Public API origin for List-Unsubscribe header on collection e-mails; absent = header omitted. */
   mailPublicUrl?: string;
   /** Parler à Said (VOICE_CHAT); absent = off. */
@@ -479,6 +483,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   const siteWriteKey = e.N8N_SITE_POSTS_KEY?.trim() ? e.N8N_SITE_POSTS_KEY.trim() : undefined;
   if (siteWriteKey !== undefined && siteWriteKey.length < MIN_SECRET_LENGTH) bad.push('N8N_SITE_POSTS_KEY');
+  const opsStatusKey = e.N8N_OPS_STATUS_KEY?.trim() ? e.N8N_OPS_STATUS_KEY.trim() : undefined;
+  if (opsStatusKey !== undefined && (opsStatusKey.length < MIN_SECRET_LENGTH || opsStatusKey === siteWriteKey)) bad.push('N8N_OPS_STATUS_KEY');
   const inboxLinkSecret = e.INBOX_LINK_SECRET?.trim() ? e.INBOX_LINK_SECRET.trim() : undefined;
   if (inboxLinkSecret !== undefined && inboxLinkSecret.length < MIN_INBOX_LINK_SECRET_LENGTH) bad.push('INBOX_LINK_SECRET');
   if (e.INBOX_PUBLIC === 'on' && !inboxLinkSecret) bad.push('INBOX_LINK_SECRET');
@@ -578,6 +584,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
     ...(siteWriteKey !== undefined ? { siteWriteKey } : {}),
+    ...(opsStatusKey !== undefined ? { opsStatusKey } : {}),
     ...(mailPublicUrl !== undefined ? { mailPublicUrl } : {}),
   };
 }

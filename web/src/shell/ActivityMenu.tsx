@@ -15,12 +15,51 @@ import { ErrorState, Loading } from '../views/states/states';
 const loadSummary = () => import('./activity-op').then((m) => m.activitiesMySummary);
 const ActivityRecords = lazy(() => import('./ActivityRecords'));
 
-export function ActivityMenu() {
-  const { t } = useTranslation('shell');
-  const { t: tv } = useTranslation('views');
+export function useActivitySummary() {
   const q = useLazyOp<typeof activitiesMySummary>('activities.my_summary', loadSummary, {});
   const rows = q.data ?? [];
   const due = rows.reduce((n, r) => n + r.overdue + r.today, 0);
+  return { q, rows, due };
+}
+
+export function ActivityMenuContent({ onClose }: { onClose: () => void }) {
+  const { t: tv } = useTranslation('views');
+  const { q, rows } = useActivitySummary();
+  return (
+    <>
+      {q.isPending && <Loading rows={1} />}
+      {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+      {q.data && rows.length === 0 && <p className="o-activity-menu__empty">{tv('chatter.systray.none')}</p>}
+      {rows.map((r) => (
+        <div key={r.recordType}>
+          <div className="o-activity-menu__group" role="menuitem" tabIndex={-1} data-menu-focus>
+            <ClockIcon className="o-activity-menu__icon" />
+            <div>
+              <div className="o-activity-menu__title">{tv(`chatter.recordTypes.${r.recordType}`)}</div>
+              <div className="o-activity-menu__counts">
+                <span data-due="overdue">{tv('chatter.systray.late', { count: r.overdue })}</span>
+                <span>{tv('chatter.systray.today', { count: r.today })}</span>
+                <span>{tv('chatter.systray.future', { count: r.planned })}</span>
+              </div>
+            </div>
+          </div>
+          <Suspense fallback={null}>
+            <ActivityRecords recordType={r.recordType} onOpen={onClose} />
+          </Suspense>
+        </div>
+      ))}
+      {showStubs() && (
+        <span role="menuitem" aria-disabled="true" className="o-menu__item o-activity-menu__footer">
+          {tv('chatter.systray.requestDocument')}
+        </span>
+      )}
+    </>
+  );
+}
+
+export function ActivityMenu() {
+  const { t } = useTranslation('shell');
+  const { due } = useActivitySummary();
   return (
     <Dropdown
       label={t('systray.activities')}
@@ -35,36 +74,7 @@ export function ActivityMenu() {
         </>
       }
     >
-      {(close) => (
-        <>
-          {q.isPending && <Loading rows={1} />}
-          {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-          {q.data && rows.length === 0 && <p className="o-activity-menu__empty">{tv('chatter.systray.none')}</p>}
-          {rows.map((r) => (
-            <div key={r.recordType}>
-            <div className="o-activity-menu__group" role="menuitem" tabIndex={-1} data-menu-focus>
-              <ClockIcon className="o-activity-menu__icon" />
-              <div>
-                <div className="o-activity-menu__title">{tv(`chatter.recordTypes.${r.recordType}`)}</div>
-                <div className="o-activity-menu__counts">
-                  <span data-due="overdue">{tv('chatter.systray.late', { count: r.overdue })}</span>
-                  <span>{tv('chatter.systray.today', { count: r.today })}</span>
-                  <span>{tv('chatter.systray.future', { count: r.planned })}</span>
-                </div>
-              </div>
-            </div>
-            <Suspense fallback={null}>
-              <ActivityRecords recordType={r.recordType} onOpen={close} />
-            </Suspense>
-            </div>
-          ))}
-          {showStubs() && (
-            <span role="menuitem" aria-disabled="true" className="o-menu__item o-activity-menu__footer">
-              {tv('chatter.systray.requestDocument')}
-            </span>
-          )}
-        </>
-      )}
+      {(close) => <ActivityMenuContent onClose={close} />}
     </Dropdown>
   );
 }

@@ -2,23 +2,26 @@
 // the customer (partner-pick.tsx), may give the invoice and due dates (left empty: the posting day is used), and
 // types the lines: an optional item, a description, the quantity, an optional unit, the unit price and the VAT rate
 // (from vat.rates, active ones). invoices.create makes the draft (sales.manage) and it opens; posting stays the
-// form's Confirmer (invoices.post, sales.post, PIN). No amount is shown or computed here: HT / VAT / TTC are the
-// database's, read on the draft. The event id and the fixed body follow factures.draft.ts (NewInvoiceWrite).
-// FW1 (UX audit 2026-12-01):
-// - MOS-UX-001: typed work is never lost by accident. While a customer or a line is filled, Échap, the close button,
-//   Annuler, an in-app link or Back ask first ("Enregistrer le brouillon / Ne pas enregistrer / Rester", as the quote
-//   form's leave guard), and a reload or a tab close gets the browser's own warning (beforeunload).
+// form's Confirmer (invoices.post, sales.post, PIN). Live HT / TVA / TTC totals preview uses exact BigInt half-up
+// per-rate VAT math matching the backend (factures.draft.ts previewNewInvoiceTotals); saved totals come from the draft.
+// The event id and the fixed body follow factures.draft.ts (NewInvoiceWrite).
+// FW1 (UX audit 2026-12-01) & UX-02 (UX audit 2026-12):
+// - MOS-UX-001 / UX-02: typed work is never lost by accident. While any field (customer, search text, dates, or any
+//   line field) is modified, Échap, backdrop click, the close button, Annuler, an in-app link or Back ask first
+//   ("Enregistrer le brouillon / Ne pas enregistrer / Rester", matching the quote form's leave guard), and a reload or
+//   a tab close gets the browser's own warning (beforeunload). Clean empty modals close immediately with no prompt.
 // - MOS-UX-013: the quote form's defaults. A new line has VAT 20 %; the dates show today and today + the customer's
 //   payment terms. Left as shown they are sent empty, exactly as before (the database takes the posting day and the
 //   customer's terms: app._resolved_due), so a draft confirmed another day is never back-dated.
 // - MOS-UX-008: every problem at once, each under its own line and field (aria-invalid + aria-describedby), a
 //   summary line, the focus on the first one. Untouched empty lines are left out, as on the quote form.
-import { customersGet } from '@erp/contract';
+import { customersGet, meCompany } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useBlocker, useLocation, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
@@ -37,11 +40,12 @@ import {
   checkNewInvoice,
   createRetryable,
   descriptionAfterItemChange,
+  lineModified,
   linesToSend,
   MAX_LINES,
   NewInvoiceWrite,
   planNewInvoice,
-  untouchedLine,
+  previewNewInvoiceTotals,
   type CreateRefusal,
   type FieldProblem,
   type LineField,
@@ -55,6 +59,9 @@ import './factures.css';
 const SP = ' ';
 const k = (s: string) => `ventes:newInvoice.${s}` as LabelKey;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
+/** Western digits (0-9) rate formatter for mixed-VAT breakdown (2000 -> "20", 1250 -> "12,5"). */
+const rateFmt = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 });
+const formatRate = (bp: number) => rateFmt.format(bp / 100);
 
 interface Row extends TypedLine {
   key: string;
@@ -105,15 +112,19 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   const [customer, setCustomer] = useState<Partner | null>(null);
   const [invoiceDateField, setInvoiceDateField] = useState<DateField>({ auto: true });
   const [dueDateField, setDueDateField] = useState<DateField>({ auto: true });
+  const [invoiceDateTyping, setInvoiceDateTyping] = useState(false);
+  const [dueDateTyping, setDueDateTyping] = useState(false);
   const [lines, setLines] = useState<Row[]>(() => [blank()]);
   // after a refused "Créer": every problem is drawn (and follows the typing until it is fixed)
   const [showProblems, setShowProblems] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
-  // MOS-UX-001: Échap / close / Annuler asked to leave; the router blocker covers links and Back
+  // MOS-UX-001 / UX-02: Échap / backdrop / close / Annuler asked to leave; the router blocker covers links and Back
   const [askLeave, setAskLeave] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const locked = busy || fixed;
 
+  const company = useOp(meCompany, {});
+  const pricesIncludeVat = company.data?.pricesIncludeVat ?? false;
   const terms = useCustomerTerms(customer);
   const today = todayIso();
   // what the fields show; what is sent stays empty while a field is still the proposal (the database decides then)
@@ -121,9 +132,18 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   const shownDueDate = dueDateField.auto ? (terms !== null ? addDays(shownInvoiceDate ?? today, terms) : null) : dueDateField.value;
   const sentDates = { invoiceDate: invoiceDateField.auto ? null : invoiceDateField.value, dueDate: dueDateField.auto ? null : dueDateField.value };
   const problems = showProblems && !locked ? checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, lines) : null;
+  const preview = previewNewInvoiceTotals(lines, pricesIncludeVat);
 
-  // typed work worth a question before it goes (a customer picked, or a line touched)
-  const dirty = customer !== null || lines.some((l) => !untouchedLine(l));
+  // typed work worth a question before it goes (customer picked/typed, dates edited, extra line added, or any line field changed)
+  const dirty =
+    customer !== null ||
+    text.trim() !== '' ||
+    !invoiceDateField.auto ||
+    !dueDateField.auto ||
+    invoiceDateTyping ||
+    dueDateTyping ||
+    lines.length > 1 ||
+    lines.some((l) => lineModified(l, DEFAULT_VAT_BP));
   // the leave guard reads this at navigation time (set after each render; cleared at once when the draft is made)
   const dirtyRef = useRef(dirty);
   useEffect(() => {
@@ -147,8 +167,12 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
     if (unsure.current) void queryClient.invalidateQueries();
     onClose();
   };
-  /** Échap, the close button, Annuler: ask first while typed work would be lost. */
-  const requestClose = () => (dirty && !busy ? setAskLeave(true) : close());
+  /** Échap, backdrop click, the close button, Annuler: ask first while typed work would be lost. */
+  const requestClose = () => {
+    if (busy) return;
+    if (dirty) setAskLeave(true);
+    else close();
+  };
 
   async function create() {
     if (sending.current) return;
@@ -202,6 +226,75 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
     void create();
   };
 
+  // Latest callbacks for backdrop-click and document-level Escape listeners (no stale closures).
+  const leavingRef = useRef(leaving);
+  const requestCloseRef = useRef(requestClose);
+  const stayRef = useRef(stay);
+  useEffect(() => {
+    leavingRef.current = leaving;
+    requestCloseRef.current = requestClose;
+    stayRef.current = stay;
+  });
+
+  // UX-02: clicking the modal backdrop requests close (closes clean modal, prompts leave-guard when dirty).
+  // Dragging from inside the dialog out onto the backdrop never triggers close.
+  useEffect(() => {
+    const backdrop = box.current?.closest('.o-dialog-backdrop');
+    if (!(backdrop instanceof HTMLElement)) return;
+    let startedInside = false;
+    const onDown = (e: Event) => {
+      startedInside = e.target !== backdrop;
+    };
+    const onClick = (e: MouseEvent) => {
+      const ignore = startedInside;
+      startedInside = false;
+      if (!ignore && e.target === backdrop && !leavingRef.current) {
+        requestCloseRef.current();
+      }
+    };
+    backdrop.addEventListener('pointerdown', onDown);
+    backdrop.addEventListener('mousedown', onDown);
+    backdrop.addEventListener('click', onClick);
+    return () => {
+      backdrop.removeEventListener('pointerdown', onDown);
+      backdrop.removeEventListener('mousedown', onDown);
+      backdrop.removeEventListener('click', onClick);
+    };
+  }, []);
+
+  // UX-02: if focus drifted outside .o-dialog (e.g. after removing a line or clicking backdrop), Escape still works.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest('.o-dialog')) return;
+      e.preventDefault();
+      if (leavingRef.current) stayRef.current();
+      else requestCloseRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // UX-02: when closing the confirm guard via Rester or Escape, keep focus cleanly inside the form dialog.
+  const wasLeaving = useRef(false);
+  useEffect(() => {
+    const prev = wasLeaving.current;
+    wasLeaving.current = leaving;
+    if (prev && !leaving) {
+      const dialog = box.current?.closest('.o-dialog');
+      if (dialog && !dialog.contains(document.activeElement)) {
+        box.current?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)')?.focus();
+      }
+    }
+  }, [leaving]);
+
+  // Prevent Chromium from natively clearing <input type="search"> when Escape triggers the leave-guard.
+  const onBodyKeyDownCapture = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape' && e.target instanceof HTMLInputElement && e.target.type === 'search') {
+      e.preventDefault();
+    }
+  };
+
   const retry = refusal !== null && createRetryable(refusal);
   // a refusal the dialog cannot settle (no session, an unknown code, invalid_event): a way out to the list, read again
   const stuck = refusal === 'other' || refusal === 'invalid_event';
@@ -229,7 +322,7 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
             : [{ label: label(k('cancel')), onClick: requestClose }]),
         ]}
       >
-        <div className="o-new-invoice" ref={box}>
+        <div className="o-new-invoice" ref={box} onKeyDownCapture={onBodyKeyDownCapture}>
           <p className="o-dialog__text">{label(k('intro'))}</p>
           {customer ? (
             <p className="o-dialog__text">
@@ -271,7 +364,19 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
                 {label(k('invoiceDate'))}
               </label>
               <div className="o-field__value">
-                {locked ? <span>{dateText(shownInvoiceDate)}</span> : <DateInput id={`${ids}-d`} value={shownInvoiceDate} onChange={(v) => setInvoiceDateField({ auto: false, value: v })} />}
+                {locked ? (
+                  <span>{dateText(shownInvoiceDate)}</span>
+                ) : (
+                  <DateInput
+                    id={`${ids}-d`}
+                    value={shownInvoiceDate}
+                    onChange={(v) => {
+                      setInvoiceDateTyping(false);
+                      setInvoiceDateField({ auto: false, value: v });
+                    }}
+                    onDraftChange={(v) => setInvoiceDateTyping(v !== shownInvoiceDate)}
+                  />
+                )}
               </div>
             </div>
             <div className="o-field">
@@ -282,7 +387,17 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
                 {locked ? (
                   <span>{dateText(shownDueDate)}</span>
                 ) : (
-                  <DateInput id={`${ids}-e`} value={shownDueDate} onChange={(v) => setDueDateField({ auto: false, value: v })} invalid={problems?.dates === true || problem === 'dates'} describedBy={problems?.dates ? err('dates') : undefined} />
+                  <DateInput
+                    id={`${ids}-e`}
+                    value={shownDueDate}
+                    onChange={(v) => {
+                      setDueDateTyping(false);
+                      setDueDateField({ auto: false, value: v });
+                    }}
+                    onDraftChange={(v) => setDueDateTyping(v !== shownDueDate)}
+                    invalid={problems?.dates === true || problem === 'dates'}
+                    describedBy={problems?.dates ? err('dates') : undefined}
+                  />
                 )}
                 {problems?.dates && (
                   <p className="o-field__error" id={err('dates')}>
@@ -326,6 +441,49 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
               </button>
             )}
           </fieldset>
+          <section className="o-new-invoice__totals" aria-label={label(k('totals.label'))} data-testid="new-invoice-totals">
+            <dl className="o-new-invoice__totals-list">
+              <div className="o-new-invoice__totals-row" data-total="ht">
+                <dt>{label(k('totals.ht'))}</dt>
+                <dd>
+                  <Money centimes={preview.htCentimes} />
+                </dd>
+              </div>
+              <div className="o-new-invoice__totals-row" data-total="vat">
+                <dt>{label(k('totals.vat'))}</dt>
+                <dd>
+                  <Money centimes={preview.vatCentimes} />
+                </dd>
+              </div>
+              {preview.byRate.length > 1 &&
+                preview.byRate.map((b) => {
+                  const rate = formatRate(b.vatRateBp);
+                  return (
+                    <Fragment key={b.vatRateBp}>
+                      <div className="o-new-invoice__totals-row o-new-invoice__totals-row--rate" data-rate-base={b.vatRateBp}>
+                        <dt>{i18n.t('newInvoice.totals.rateBase', { ns: 'ventes', rate })}</dt>
+                        <dd>
+                          <Money centimes={b.htCentimes} />
+                        </dd>
+                      </div>
+                      <div className="o-new-invoice__totals-row o-new-invoice__totals-row--rate" data-rate-tax={b.vatRateBp}>
+                        <dt>{i18n.t('newInvoice.totals.rateTax', { ns: 'ventes', rate })}</dt>
+                        <dd>
+                          <Money centimes={b.vatCentimes} />
+                        </dd>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+              <div className="o-new-invoice__totals-row" data-big data-total="ttc">
+                <dt>{label(k('totals.ttc'))}</dt>
+                <dd>
+                  <Money centimes={preview.ttcCentimes} />
+                </dd>
+              </div>
+            </dl>
+            {preview.incomplete && <p className="o-new-invoice__totals-note">{label(k('totals.incomplete'))}</p>}
+          </section>
           {busy && (
             <p className="o-dialog__text" role="status">
               {label(k('working'))}
