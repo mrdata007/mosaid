@@ -231,6 +231,41 @@ describe('French + Arabic on one page', () => {
     expect(await text(payslipDoc({ status: 'annule', cancelledAt: '2026-04-10T08:00:00.000Z' }))).toContain('ANNULÉ');
     expect(await text()).not.toContain('ANNULÉ');
   });
+
+  it('wrapped Emploi / catégorie (e.g. Conducteur de travaux) advances y cleanly above Date d\'embauche (#508)', async () => {
+    const decodeWin = (hexes: string[]) => hexes.map((h) => Buffer.from(h, 'hex').toString('latin1')).join('');
+    for (const job of ['Conducteur de travaux', 'Chef de chantier principal gros œuvre et finitions']) {
+      const bytes = await renderPayslip(payslipDoc({}, { employeeJob: job }));
+      expect(pdfPages(bytes)).toBe(1);
+      const pieces = pdfPieces(bytes);
+      expect(hasArabic(pieces, 'الشغل / الفئة المهنية')).toBe(true);
+      expect(hasArabic(pieces, 'تاريخ التشغيل')).toBe(true);
+      expect(hasArabic(pieces, 'رقم التسجيل في الصندوق الوطني للضمان الاجتماعي')).toBe(true);
+      // Extract positioned Latin text runs (PDF y increases upward).
+      const runs = [...bytes.toString('latin1').matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm\n\/F\d+ [\d.]+ Tf\n\[((?:<[0-9a-fA-F]*>\s*-?[\d.]*\s*)+)\] TJ/g)]
+        .map((m) => ({
+          x: Number(m[1]),
+          y: Number(m[2]),
+          text: decodeWin([...m[3]!.matchAll(/<([0-9a-fA-F]*)>/g)].map((h) => h[1]!)),
+        }));
+      const jobStartIdx = runs.findIndex((r) => r.text.startsWith('Emploi / cat'));
+      const hireIdx = runs.findIndex((r) => r.text.startsWith("Date d'embauche"));
+      const depIdx = runs.findIndex((r) => r.text.startsWith('Personnes'));
+      expect(jobStartIdx).toBeGreaterThan(-1);
+      expect(hireIdx).toBeGreaterThan(jobStartIdx);
+      expect(depIdx).toBeGreaterThan(hireIdx);
+      // Collect all wrapped lines belonging to the Salarié job field (same x as Emploi / catégorie, strictly before Date d'embauche).
+      const jobX = runs[jobStartIdx]!.x;
+      const jobLines = runs.slice(jobStartIdx, hireIdx).filter((r) => Math.abs(r.x - jobX) < 1);
+      expect(jobLines.length).toBeGreaterThanOrEqual(2);
+      const lowestJobLineY = Math.min(...jobLines.map((r) => r.y));
+      const hireY = runs[hireIdx]!.y;
+      const depY = runs[depIdx]!.y;
+      // In PDF bottom-up coords, the last line of Emploi / catégorie must stay strictly above Date d'embauche with >= 10 pt spacing.
+      expect(lowestJobLineY - hireY, job).toBeGreaterThanOrEqual(10);
+      expect(hireY - depY, job).toBeGreaterThanOrEqual(10);
+    }
+  });
 });
 
 describe('a re-print is the same document', () => {

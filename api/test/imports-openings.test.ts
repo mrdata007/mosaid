@@ -510,3 +510,46 @@ it('keeps a checked refusal when the customer is created between check and run',
   expect((await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash })).body).toMatchObject({ counts: { created: 1, error: 1 } });
   expect(await codes(owner, id)).toEqual([[2, 'created', null], [3, 'error', 'not_found_ref']]);
 });
+
+describe('#505: Odoo 18 amount_residual_signed without amount_residual', () => {
+  it('imports a negative Odoo 18 supplier bill via amountSigned-only to the exact centime, and still rejects mappings with neither amount nor amountSigned', async () => {
+    const owner = tok(B, 'owner');
+    const before = await supOpenings(B);
+    const file = csv('name;partner_id;invoice_date;invoice_date_due;amount_residual_signed;state;payment_state;currency_id;move_type', [
+      `BILL/2026/0505;Fournisseur 1;${today};${today};-45678.90;posted;not_paid;MAD;in_invoice`,
+    ]);
+    const options = { cutoverDate: today, expectedTotalCentimes: 4_567_890 };
+    const { id, hash, upload } = await prepare(owner, 'supplier_open_items', file, options);
+    expect(upload.missing).toEqual([]);
+    expect(upload.suggested.amount).toBeUndefined();
+    expect(upload.suggested.amountSigned).toBe(4);
+    expect((await checkAll(owner, id)).counts).toEqual({ ok: 1 });
+    const run = await post(`/v1/imports/${id}/run`, owner, { fromRow: 0, mappingHash: hash });
+    expect(run.status, JSON.stringify(run.body)).toBe(200);
+    expect(run.body).toMatchObject({ done: true, counts: { created: 1 } });
+    expect(await supOpenings(B)).toBe(before + 1);
+    const stored = await t.asAdmin((q) =>
+      q<{ opening_ref: string; total_centimes: string }>(
+        `SELECT opening_ref, total_centimes::text FROM supplier_invoices WHERE company_id = $1 AND opening_ref = 'BILL/2026/0505'`,
+        [B.co.companyId],
+      ),
+    );
+    expect(stored).toEqual([{ opening_ref: 'BILL/2026/0505', total_centimes: '4567890' }]);
+
+    // Mapping with neither amount nor amountSigned is still rejected with 400 invalid_input on /check
+    const badId = randomUUID();
+    const badRes = await app.inject({
+      method: 'POST',
+      url: `/v1/imports?id=${badId}&target=supplier_open_items&name=no-amount.csv`,
+      headers: { ...bearer(owner), 'content-type': 'text/csv' },
+      payload: csv('name;partner_id;invoice_date;move_type', [`BILL/2026/0506;Fournisseur 1;${today};in_invoice`]),
+    });
+    expect(badRes.statusCode).toBe(200);
+    const badUpload = badRes.json() as ImportUploadAnswer;
+    expect(badUpload.missing).toEqual(['amount']);
+    await data('imports.set_mapping', owner, { jobId: badId, mapping: badUpload.suggested, options });
+    const badCheck = await post(`/v1/imports/${badId}/check`, owner, { fromRow: 0 });
+    expect([badCheck.status, badCheck.body.code]).toEqual([400, 'invalid_input']);
+    await cancel(owner, badId);
+  });
+});

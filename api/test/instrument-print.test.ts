@@ -120,4 +120,36 @@ describe('BAM PDF at actual size', () => {
     expect((await renderInstrument(l, profile, approved, 'position')).toString('latin1')).toContain('/FontFile2');
     expect(pdfText(await renderInstrument(l, profile, paper, 'scale'))).toContain('100 mm');
   });
+  it('gives Courier amount_digits ample clip headroom above and below the baseline on cheques and LCNs (#506)', async () => {
+    for (const kind of ['cheque', 'lcn'] as const) {
+      const l = layoutFor(kind);
+      const pageH = pt(formGeometry(kind)[1]);
+      for (const amountCentimes of [123456, 98765432100]) {
+        const buf = await renderInstrument(l, profile, { ...paper, kind, amountCentimes }, 'live');
+        const s = stream(buf);
+        const blocks = [...s.matchAll(/q\n([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+) re\nW n\nq\n[\s\S]*?1 0 0 1 ([\d.-]+) ([\d.-]+) Tm\n\/\w+ ([\d.]+) Tf\n(\[[\s\S]*?\]) TJ\nET\nQ\nQ/g)];
+        const amountBlock = blocks.find(b => {
+          const decoded = [...b[8]!.matchAll(/<([0-9a-f]+)>/gi)].map(h => Buffer.from(h[1]!, 'hex').toString('latin1')).join('');
+          return decoded.includes(',');
+        });
+        expect(amountBlock, `${kind} ${amountCentimes}`).toBeDefined();
+        const clipYTopDown = Number(amountBlock![2]);
+        const clipH = Number(amountBlock![4]);
+        const baselinePdf = Number(amountBlock![6]);
+        const fontSize = Number(amountBlock![7]);
+        const clipTopPdf = pageH - clipYTopDown;
+        const clipBottomPdf = pageH - (clipYTopDown + clipH);
+        const headroomAboveBaseline = clipTopPdf - baselinePdf;
+        const roomBelowBaseline = baselinePdf - clipBottomPdf;
+        // Must clear Courier AFM bbox top (0.805 em) & substituted monospace digit cap height (~0.75 em).
+        expect(headroomAboveBaseline, `${kind} headroom`).toBeGreaterThanOrEqual(0.805 * fontSize);
+        // Must clear Courier AFM bbox bottom (-0.25 em) including comma descender.
+        expect(roomBelowBaseline, `${kind} descender`).toBeGreaterThanOrEqual(0.25 * fontSize);
+        // Clip box must still stay strictly inside the declared layout box.
+        const fieldBox = l.fields.amount_digits!.box;
+        expect(clipYTopDown).toBeGreaterThanOrEqual(pt(fieldBox[1]) - 1e-4);
+        expect(clipYTopDown + clipH).toBeLessThanOrEqual(pt(fieldBox[1] + fieldBox[3]) + 1e-4);
+      }
+    }
+  });
 });

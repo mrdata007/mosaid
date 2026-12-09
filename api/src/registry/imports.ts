@@ -56,7 +56,12 @@ export const IMPORTS_ENTRIES = [
       return visibleTargets(Object.values(IMPORT_TARGET_METAS), new Set(c.permissions), c.packOn).map((m) => ({
         ...m,
         needs: [...m.needs],
-        fields: m.fields.map(({ aliases, needs, ...f }) => ({ ...f, aliases: [...aliases], ...(needs ? { needs: [...needs] } : {}) })),
+        fields: m.fields.map(({ aliases, needs, satisfiedBy, ...f }) => ({
+          ...f,
+          aliases: [...aliases],
+          ...(needs ? { needs: [...needs] } : {}),
+          ...(satisfiedBy ? { satisfiedBy: [...satisfiedBy] } : {}),
+        })),
       }));
     },
   }),

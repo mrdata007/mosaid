@@ -42,6 +42,8 @@ export interface ImportFieldDef extends HeaderSpec {
   /** Header spellings recognised (folded by normHeader: accents, case, Arabic variants). The French label is always one. */
   aliases: readonly string[];
   required?: boolean;
+  /** Other field keys whose mapping satisfies this required field (e.g. amountSigned for amount). */
+  satisfiedBy?: readonly string[];
   kind: ImportFieldKind;
   /** Personal data (CIN…): masked in every preview, message and report, never logged. */
   pii?: boolean;

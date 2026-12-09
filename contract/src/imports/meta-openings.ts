@@ -74,6 +74,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       // invoice, not what is still owed. Still choosable by hand in the column list.
       aliases: ['Reste dû', 'Restant dû', 'Montant dû', 'Montant restant', 'Solde', 'Solde dû', 'Reste', 'Amount due', 'Residual', 'Montant résiduel', 'amount_residual', 'الباقي'],
       required: true,
+      satisfiedBy: ['amountSigned'],
       kind: 'money',
       example: '12 500,00',
       help: "Montant TTC encore dû (ce qui reste à payer), en dirhams, plus grand que 0. Une colonne « Montant TTC » / « Total TTC » / « Net à payer » ne convient que si rien n'a été réglé sur ces factures.",
