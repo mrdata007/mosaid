@@ -5,22 +5,27 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { AppGlyph, ChatIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
+import { AppGlyph, ChatIcon, ChevronIcon, ClockIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { INSTALL_PATH } from '../pwa/install';
-import { ActivityMenu } from './ActivityMenu';
+import { currentTheme, selectTheme } from '../styles/appearance';
+import { useMediaQuery } from '../styles/useMediaQuery';
+import sun from '../assets/theme/sun.svg';
+import moon from '../assets/theme/moon.svg';
+import { ActivityMenu, useActivitySummary } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './HomeGrid';
 import { CustomerNav } from './CustomerNav';
-import { ChevronIcon } from '../views/icons-shell';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
+// phone (< 480 px) Activités dialog loads only when opened from the Profile menu
+const ActivityDialog = lazy(() => import('./ActivityDialog'));
 
 const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
   devis: InvoiceIcon, commandes: InvoiceIcon, factures: InvoiceIcon, paiements: InvoiceIcon,
@@ -108,7 +113,57 @@ function PhoneMenu({ app }: { app: AppDef }) {
   );
 }
 
-function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extended?: boolean }) {
+/** Phone (< 480 px): Theme toggle moved out of the cramped top bar into the Profile menu (UX-09). */
+function PhoneThemeMenuItem({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation('shell');
+  const [active, setActive] = useState(currentTheme);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setActive(currentTheme()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  const next = active === 'dark' ? 'light' : 'dark';
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="o-menu__item"
+      onClick={() => {
+        selectTheme(next);
+        setActive(next);
+        onDone();
+      }}
+    >
+      <img src={next === 'light' ? sun : moon} alt={''} className="o-menu__icon o-menu__theme-icon" />
+      <span>{t(next)}</span>
+    </button>
+  );
+}
+
+/** Phone (< 480 px): Activités / History moved out of the cramped top bar into the Profile menu (UX-09). */
+function PhoneActivitiesMenuItem({ onOpen }: { onOpen: () => void }) {
+  const { t } = useTranslation('shell');
+  const { due } = useActivitySummary();
+  return (
+    <button type="button" role="menuitem" className="o-menu__item" onClick={onOpen}>
+      <ClockIcon className="o-menu__icon" />
+      <span>{t('systray.activities')}</span>
+      {due > 0 && <span className="o-menu__badge">{due}</span>}
+    </button>
+  );
+}
+
+function UserMenu({
+  onSearch,
+  extended = false,
+  phone = false,
+  onActivities,
+}: {
+  onSearch: () => void;
+  extended?: boolean;
+  phone?: boolean;
+  onActivities?: () => void;
+}) {
   const { t } = useTranslation('shell');
   const s = useSession();
   const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
@@ -145,6 +200,19 @@ function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extend
           >
             {t('search.menu')}
           </button>
+          {phone && (
+            <>
+              <hr className="o-menu__sep" />
+              <PhoneActivitiesMenuItem
+                onOpen={() => {
+                  close();
+                  onActivities?.();
+                }}
+              />
+              <PhoneThemeMenuItem onDone={close} />
+              <hr className="o-menu__sep" />
+            </>
+          )}
           <LanguageMenuItem onDone={close} />
           <button
             type="button"
@@ -171,7 +239,9 @@ export function Navbar() {
   const label = useLabel();
   const app = match ? apps.find((a) => a.id === match.params.app) : undefined;
   const first = app ? firstAction(app, granted) : null;
+  const phone = useMediaQuery('(width < 30em)');
   const [searching, setSearching] = useState(false);
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
   // Ctrl+K / Cmd+K opens the search from any screen
   useEffect(() => {
     const open = (e: KeyboardEvent) => {
@@ -189,7 +259,19 @@ export function Navbar() {
   if (!showStubs()) return <>
     <CustomerNav search={() => setSearching(true)}
       sections={app && app.id !== 'accueil' && <><AppSections app={app} /><PhoneMenu app={app} /></>}
-      utilities={<><ActivityMenu /><NoticeMenu /><UserMenu extended onSearch={() => setSearching(true)} /></>} />
+      utilities={
+        <>
+          {!phone && <ActivityMenu />}
+          <NoticeMenu />
+          <UserMenu
+            extended
+            phone={phone}
+            onSearch={() => setSearching(true)}
+            onActivities={() => setActivitiesOpen(true)}
+          />
+        </>
+      } />
+    {phone && activitiesOpen && <Suspense fallback={null}><ActivityDialog onClose={() => setActivitiesOpen(false)} /></Suspense>}
     {searching && <Suspense fallback={null}><GlobalSearch onClose={() => setSearching(false)} /></Suspense>}
   </>;
   return (

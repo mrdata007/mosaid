@@ -2,7 +2,7 @@
 // DRAFT invoice from its form (invoices.update). The pure parts (what is sent, the refusals, the event id) are tested
 // alone; the dialog and the form against the invented server: one event id survives a lost answer (same body), a
 // refusal that wrote nothing renews it, nothing is sent while a field is invalid, a posted invoice stays read-only.
-import { invoicesCreate, invoicesUpdate, mePermissions } from '@erp/contract';
+import { invoicesCreate, invoicesUpdate, mePermissions, vatRates } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -28,8 +28,10 @@ import {
   createRetryable,
   descriptionAfterItemChange,
   editableInvoice,
+  lineModified,
   NewInvoiceWrite,
   planNewInvoice,
+  previewNewInvoiceTotals,
   textChanged,
   typedLinesOf,
   updateInput,
@@ -449,6 +451,270 @@ describe('Nouveau on Factures clients (dialog)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
     expect(await within(dialog).findByText(/3 décimales au plus/)).toBeInTheDocument();
     expect(calls(invoicesCreate.name)).toHaveLength(0);
+  });
+
+  it('UX-02 leave-guard: clean modal closes immediately on Escape and backdrop click', async () => {
+    const { user } = renderAt('/a/ventes/factures');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    const backdrop = dialog.closest('.o-dialog-backdrop') as HTMLElement;
+    await user.click(backdrop);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull();
+  });
+
+  it('UX-02 leave-guard: dirty modal intercepts Escape, backdrop, close, and Annuler; Escape on guard returns focus without losing lines; Enregistrer saves; Ne pas enregistrer discards', async () => {
+    const { user, router, calls } = renderAt('/a/ventes/factures');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+
+    // Typing only in Client searchbox (no customer picked yet) still triggers the leave-guard and keeps text intact on Escape.
+    const clientBox = within(dialog).getByRole('searchbox', { name: 'Client' });
+    await user.type(clientBox, 'Atelier');
+    await user.keyboard('{Escape}');
+    const guard1 = await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    expect(within(guard1).getByRole('button', { name: 'Enregistrer le brouillon' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull();
+    expect(clientBox).toHaveValue('Atelier');
+    expect(clientBox).toHaveFocus();
+
+    // Pick customer and fill a line.
+    await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
+    const desc = within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' });
+    await user.type(desc, 'Pose sur chantier');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' }), '250,00');
+
+    // Escape from line field -> confirm dialog -> Escape returns focus to line field and keeps typed line.
+    await user.click(desc);
+    await user.keyboard('{Escape}');
+    await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull();
+    expect(desc).toHaveValue('Pose sur chantier');
+    expect(desc).toHaveFocus();
+
+    // Backdrop click on dirty modal -> prompts leave-guard -> Rester keeps lines.
+    const backdrop = dialog.closest('.o-dialog-backdrop') as HTMLElement;
+    await user.click(backdrop);
+    const guard2 = await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    await user.click(within(guard2).getByRole('button', { name: 'Rester' }));
+    expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull();
+    expect(desc).toHaveValue('Pose sur chantier');
+
+    // Close button (×) -> prompts leave-guard -> Enregistrer le brouillon saves the draft.
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    const guard3 = await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    await user.click(within(guard3).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    expect(calls(invoicesCreate.name)).toHaveLength(1);
+  });
+
+  it('UX-02 leave-guard: changing only qty or VAT marks modal dirty; Ne pas enregistrer discards', async () => {
+    const { user } = renderAt('/a/ventes/factures');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' }), '0');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    const guard = await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    await user.click(within(guard).getByRole('button', { name: 'Ne pas enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull());
+  });
+
+  it('UX-02 live preview: replaces server placeholder with live HT / TVA / TTC across mixed VAT rates matching created draft to the centime', async () => {
+    const { user, router, inv } = renderAt('/a/ventes/factures', {
+      first: [
+        fixture(vatRates, [
+          { rateBp: 2000, label: null, active: true },
+          { rateBp: 1000, label: null, active: true },
+          { rateBp: 0, label: 'Exonéré', active: true },
+        ]),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+
+    // No technical "serveur" / "base de données" placeholder.
+    expect(dialog.textContent).not.toMatch(/calculés par le serveur|base de données/i);
+
+    const totals = within(dialog).getByTestId('new-invoice-totals');
+    const rowPair = (attr: string, value: string) => {
+      const row = totals.querySelector(`[data-${attr}="${value}"]`);
+      return [row?.querySelector('dt')?.textContent?.trim(), row?.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim()];
+    };
+    expect(rowPair('total', 'ht')).toEqual(['Total HT', '0,00 DH']);
+    expect(rowPair('total', 'vat')).toEqual(['TVA', '0,00 DH']);
+    expect(rowPair('total', 'ttc')).toEqual(['Total TTC', '0,00 DH']);
+
+    // Pick customer and enter 3 lines across mixed VAT rates (20 %, 10 %, 0 %) with fractional qty/price.
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Client' }), 'Atelier');
+    await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
+
+    // Line 1: 0,5 × 33,33 DH at 20 % -> HT 16,67 DH (half-up), VAT 3,33 DH
+    await user.type(within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' }), 'Découpe');
+    const qty1 = within(dialog).getByRole('textbox', { name: 'Quantité, ligne 1' });
+    await user.clear(qty1);
+    await user.type(qty1, '0,5');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' }), '33,33');
+    expect(rowPair('total', 'ht')).toEqual(['Total HT', '16,67 DH']);
+    expect(rowPair('total', 'vat')).toEqual(['TVA', '3,33 DH']);
+    expect(rowPair('total', 'ttc')).toEqual(['Total TTC', '20,00 DH']);
+
+    // Line 2: 2 × 100,05 DH at 10 % -> HT 200,10 DH, VAT 20,01 DH
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter une ligne' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Libellé, ligne 2' }), 'Transport');
+    const qty2 = within(dialog).getByRole('textbox', { name: 'Quantité, ligne 2' });
+    await user.clear(qty2);
+    await user.type(qty2, '2');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 2' }), '100,05');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 2' }), '1000');
+
+    // Line 3: 1 × 50,00 DH at 0 % -> HT 50,00 DH, VAT 0,00 DH
+    await user.click(within(dialog).getByRole('button', { name: 'Ajouter une ligne' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Libellé, ligne 3' }), 'Exonéré');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 3' }), '50');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 3' }), '0');
+
+    // Totals: HT = 16,67 + 200,10 + 50,00 = 266,77 DH; VAT = 3,33 + 20,01 + 0,00 = 23,34 DH; TTC = 290,11 DH
+    expect(rowPair('total', 'ht')).toEqual(['Total HT', '266,77 DH']);
+    expect(rowPair('total', 'vat')).toEqual(['TVA', '23,34 DH']);
+    expect(rowPair('total', 'ttc')).toEqual(['Total TTC', '290,11 DH']);
+    // Per-rate breakdown rendered in ascending order with Western digits only.
+    expect(rowPair('rate-base', '0')).toEqual(['Base HT à 0 %', '50,00 DH']);
+    expect(rowPair('rate-tax', '0')).toEqual(['TVA à 0 %', '0,00 DH']);
+    expect(rowPair('rate-base', '1000')).toEqual(['Base HT à 10 %', '200,10 DH']);
+    expect(rowPair('rate-tax', '1000')).toEqual(['TVA à 10 %', '20,01 DH']);
+    expect(rowPair('rate-base', '2000')).toEqual(['Base HT à 20 %', '16,67 DH']);
+    expect(rowPair('rate-tax', '2000')).toEqual(['TVA à 20 %', '3,33 DH']);
+    expect(totals.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
+
+    // Create the draft and verify client preview matched the server draft to the exact centime!
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    const createdId = router.state.location.pathname.split('/').pop()!;
+    const created = inv.invoices.get(createdId)!;
+    expect([created.htCentimes, created.vatCentimes, created.ttcCentimes]).toEqual([26677, 2334, 29011]);
+  });
+
+  it('UX-02 live preview: Arabic-Indic numerals still display Western digits 0-9 only', async () => {
+    const { user } = renderAt('/a/ventes/factures');
+    const dialog = await openAndFill(user, { qty: '٢', price: '١٢٫٥٠' });
+    const totals = within(dialog).getByTestId('new-invoice-totals');
+    const dd = (k: string) => totals.querySelector(`[data-total="${k}"] dd`)?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(dd('ht')).toBe('25,00 DH');
+    expect(dd('vat')).toBe('5,00 DH');
+    expect(dd('ttc')).toBe('30,00 DH');
+    expect(totals.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
+  });
+});
+
+describe('UX-02 live preview & dirty-state helpers (pure)', () => {
+  const blank = (patch: Partial<TypedLine> = {}): TypedLine => ({
+    itemId: null,
+    description: '',
+    qty: '1',
+    unitId: null,
+    price: '',
+    vatRateBp: '2000',
+    ...patch,
+  });
+
+  it('lineModified detects any user change including qty, unit, and VAT rate', () => {
+    expect(lineModified(blank(), '2000')).toBe(false);
+    expect(lineModified(blank({ description: 'Pose' }), '2000')).toBe(true);
+    expect(lineModified(blank({ price: '10' }), '2000')).toBe(true);
+    expect(lineModified(blank({ itemId: ITEM }), '2000')).toBe(true);
+    expect(lineModified(blank({ qty: '2' }), '2000')).toBe(true);
+    expect(lineModified(blank({ unitId: 'u1' }), '2000')).toBe(true);
+    expect(lineModified(blank({ vatRateBp: '1000' }), '2000')).toBe(true);
+  });
+
+  it('previewNewInvoiceTotals computes exact half-up centime totals and per-rate VAT rounding', () => {
+    expect(previewNewInvoiceTotals([blank()])).toEqual({
+      htCentimes: 0,
+      vatCentimes: 0,
+      ttcCentimes: 0,
+      byRate: [],
+      computedCount: 0,
+      incomplete: false,
+    });
+
+    // Exact half-up line amount: 0.5 * 3333 = 1666.5 -> 1667; VAT 20 % = round(333.4) = 333
+    expect(previewNewInvoiceTotals([blank({ description: 'A', qty: '0,5', price: '33,33', vatRateBp: '2000' })])).toEqual({
+      htCentimes: 1667,
+      vatCentimes: 333,
+      ttcCentimes: 2000,
+      byRate: [{ vatRateBp: 2000, htCentimes: 1667, vatCentimes: 333, ttcCentimes: 2000 }],
+      computedCount: 1,
+      incomplete: false,
+    });
+
+    // Per-rate VAT rounding (0735): 3 lines × 10,02 DH at 20 % -> base 3006, VAT = round(601.2) = 601 (NOT 3 × 200 = 600)
+    const three1002 = [1, 2, 3].map((n) => blank({ description: `L${n}`, qty: '1', price: '10,02', vatRateBp: '2000' }));
+    expect(previewNewInvoiceTotals(three1002)).toEqual({
+      htCentimes: 3006,
+      vatCentimes: 601,
+      ttcCentimes: 3607,
+      byRate: [{ vatRateBp: 2000, htCentimes: 3006, vatCentimes: 601, ttcCentimes: 3607 }],
+      computedCount: 3,
+      incomplete: false,
+    });
+
+    // Mixed VAT rates (0 %, 7 %, 10 %, 14 %, 20 %) with fractional quantities
+    const mixed = [
+      blank({ description: 'Exonéré', qty: '1', price: '100', vatRateBp: '0' }),
+      blank({ description: 'Taux 7', qty: '1,5', price: '33,33', vatRateBp: '700' }), // round(4999.5) = 5000; 7% = 350
+      blank({ description: 'Taux 10', qty: '1,235', price: '10,01', vatRateBp: '1000' }), // round(1236.235) = 1236; 10% = 124
+      blank({ description: 'Taux 14', qty: '2', price: '50,25', vatRateBp: '1400' }), // 10050; 14% = 1407
+      blank({ description: 'Taux 20', qty: '3', price: '10,02', vatRateBp: '2000' }), // 3006; 20% = 601
+    ];
+    expect(previewNewInvoiceTotals(mixed)).toEqual({
+      htCentimes: 10000 + 5000 + 1236 + 10050 + 3006,
+      vatCentimes: 0 + 350 + 124 + 1407 + 601,
+      ttcCentimes: 29292 + 2482,
+      byRate: [
+        { vatRateBp: 0, htCentimes: 10000, vatCentimes: 0, ttcCentimes: 10000 },
+        { vatRateBp: 700, htCentimes: 5000, vatCentimes: 350, ttcCentimes: 5350 },
+        { vatRateBp: 1000, htCentimes: 1236, vatCentimes: 124, ttcCentimes: 1360 },
+        { vatRateBp: 1400, htCentimes: 10050, vatCentimes: 1407, ttcCentimes: 11457 },
+        { vatRateBp: 2000, htCentimes: 3006, vatCentimes: 601, ttcCentimes: 3607 },
+      ],
+      computedCount: 5,
+      incomplete: false,
+    });
+
+    // TTC mode (pricesIncludeVat = true): 3 lines × 0,03 DH at 20 % -> TTC 9, VAT = round(9 * 2000 / 12000) = 2, HT = 7
+    const ttcThree = [1, 2, 3].map((n) => blank({ description: `T${n}`, qty: '1', price: '0,03', vatRateBp: '2000' }));
+    expect(previewNewInvoiceTotals(ttcThree, true)).toEqual({
+      htCentimes: 7,
+      vatCentimes: 2,
+      ttcCentimes: 9,
+      byRate: [{ vatRateBp: 2000, htCentimes: 7, vatCentimes: 2, ttcCentimes: 9 }],
+      computedCount: 3,
+      incomplete: false,
+    });
+
+    // Incomplete lines flag `incomplete: true` while valid lines still sum; untouched lines are ignored
+    const partial = [
+      blank({ description: 'Valide', qty: '2', price: '50', vatRateBp: '2000' }),
+      blank({ description: 'Sans prix', qty: '1', price: '', vatRateBp: '2000' }),
+      blank({ description: 'Ambigu', qty: '1', price: '12.500', vatRateBp: '2000' }),
+      blank(),
+    ];
+    expect(previewNewInvoiceTotals(partial)).toEqual({
+      htCentimes: 10000,
+      vatCentimes: 2000,
+      ttcCentimes: 12000,
+      byRate: [{ vatRateBp: 2000, htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000 }],
+      computedCount: 1,
+      incomplete: true,
+    });
   });
 });
 

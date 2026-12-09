@@ -345,8 +345,8 @@ describe('cost ops', () => {
   it('ai.budget: flags for everyone, amounts for the owner; ai.usage_summary owner only', async () => {
     expect(await data('ai.budget', key(A, 'ventes'))).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: null, spentMicroUsd: null });
     const own = await data<{ limitMicroUsd: number; spentMicroUsd: number }>('ai.budget', key(A, 'owner'));
-    // 7000 (reading) + 600 (failed call) + bad answer 7000 + advice 800 x 0.1 + 200 x 0.5 = 180
-    expect(own).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: 24000000, spentMicroUsd: 14780 });
+    // 7000 (reading) + 600 (failed call) + bad answer 7000 + advice 800 x 0.1 + 200 x 0.5 = 180; trial company cap = Atelier (5 USD)
+    expect(own).toEqual({ warn: false, blocked: false, canRead: true, canAdvise: true, limitMicroUsd: 5000000, spentMicroUsd: 14780 });
     expect((await op('ai.usage_summary', key(A, 'ventes'))).status).toBe(403);
     const s = await data<{ spentMicroUsd: number; recent: unknown[] }>('ai.usage_summary', key(A, 'owner'));
     expect(s.spentMicroUsd).toBe(14780);
