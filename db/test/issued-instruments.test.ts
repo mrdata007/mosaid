@@ -87,9 +87,37 @@ it('defaults preparation to admin, finance and achats; issue follows the existin
   expect(await value(a.as('achats'), 'SELECT app.instrument_book_accounts() AS v')).toEqual([
     { id: account, label: 'Compte essai', bankName: 'Banque essai' },
   ]);
+  expect(await value(a.as('comptable_lecture'), 'SELECT app.instrument_book_accounts() AS v')).toEqual([
+    { id: account, label: 'Compte essai', bankName: 'Banque essai' },
+  ]);
   await expect(query(a.as('achats'), 'SELECT * FROM app.bank_accounts_list()')).rejects.toThrow('forbidden_role');
-  await expect(query(a.as('comptable_lecture'), 'SELECT app.instrument_book_accounts()')).rejects.toThrow('forbidden_role');
+  await expect(query(a.as('comptable_lecture'), 'SELECT * FROM app.bank_accounts_list()')).rejects.toThrow('forbidden_role');
+  await expect(query(a.as('office'), 'SELECT app.instrument_book_accounts()')).rejects.toThrow('forbidden_role');
+  await expect(book({}, a.as('comptable_lecture'))).rejects.toThrow('forbidden_role');
   await expect(book({}, a.as('office'))).rejects.toThrow('forbidden_role');
+});
+
+it('lets a custom role with only supplier_payments.view read active bank account labels without cheques.issue or bank.view (#509)', async () => {
+  const customUser = await db.asAdmin(async (q) => {
+    const roleId = (await q<{ id: string }>(
+      `INSERT INTO company_roles(company_id, name, template_key) VALUES ($1, 'Lecture paiements seuls', NULL) RETURNING id`,
+      [a.co.companyId],
+    ))[0]!.id;
+    await q(
+      `INSERT INTO role_permissions(company_id, role_id, permission_code) VALUES ($1, $2, 'purchases.view'), ($1, $2, 'supplier_payments.view')`,
+      [a.co.companyId, roleId],
+    );
+    const userId = (await q<{ id: string }>(
+      `INSERT INTO users(display_name) VALUES ('Lecteur paiements') RETURNING id`,
+    ))[0]!.id;
+    await q(`INSERT INTO memberships(company_id, user_id, role_id) VALUES ($1, $2, $3)`, [a.co.companyId, userId, roleId]);
+    return { userId, companyId: a.co.companyId, deviceId: a.co.deviceId };
+  });
+  const accounts = await value<Array<Record<string, unknown>>>(customUser, 'SELECT app.instrument_book_accounts() AS v');
+  expect(accounts).toEqual([{ id: account, label: 'Compte essai', bankName: 'Banque essai' }]);
+  expect(Object.keys(accounts[0]!).sort()).toEqual(['bankName', 'id', 'label']);
+  await expect(query(customUser, 'SELECT * FROM app.bank_accounts_list()')).rejects.toThrow('forbidden_role');
+  await expect(book({}, customUser)).rejects.toThrow('forbidden_role');
 });
 
 it('preserves leading zeros, rejects overlapping ranges across widths, permits distinct series and counts at most 500 leaves', async () => {

@@ -716,6 +716,58 @@
   }
 }
 
+/* Carnets (#509): auto layout via .o-pf-table so « Imprimer les talons » is never clipped at 1280px,
+   clean wrapping for long bank names and multi-word headers, stacked cards with 44px phone tap targets. */
+.o-carnets-table thead th {
+  block-size: auto;
+  padding-block: var(--mo-s-2);
+  white-space: normal;
+  vertical-align: bottom;
+  line-height: 1.25;
+}
+
+.o-carnets-table .o-carnets-account {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.o-carnets-table .o-carnets-actions-head,
+.o-carnets-table .o-carnets-actions {
+  white-space: nowrap;
+  text-align: end;
+}
+
+.o-carnets-stubs-btn {
+  white-space: nowrap;
+}
+
+@media (width < 48em) {
+  .o-carnets-bar .o-field {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .o-carnets-bar .o-field__input {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+  }
+
+  .o-carnets-table tbody .o-carnets-actions {
+    padding-block-start: var(--mo-s-2);
+  }
+
+  .o-carnets-table tbody .o-carnets-actions::before {
+    display: none;
+  }
+
+  .o-carnets-stubs-btn {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
+}
+
 /* Carnets: the stubs sheet (talons), one label per leaf; only the sheet is printed. */
 .o-carnets-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .o-carnets-stub { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem; border: 1px dashed currentColor; font-size: 0.8125rem; break-inside: avoid; }

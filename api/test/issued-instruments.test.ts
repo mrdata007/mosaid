@@ -70,7 +70,14 @@ it('returns the centime-exact RAS reservation and identifies the paper blocking 
 });
 
 it('allows the accountant to read the book, honours issuer and shop restrictions and exposes only bank labels', async () => {
-  expect(await op('instrument_books.accounts', 'buyer')).toEqual({ status: 200, body: { data: [{ id: account, label: 'Compte essai', bankName: 'Banque essai' }] } });
+  const expectedAccounts = { status: 200, body: { data: [{ id: account, label: 'Compte essai', bankName: 'Banque essai' }] } };
+  expect(await op('instrument_books.accounts', 'buyer')).toEqual(expectedAccounts);
+  // #509: read-only user with supplier_payments.view sees bank labels on Carnets, still 403 on create/edit.
+  expect(await op('instrument_books.accounts', 'reader')).toEqual(expectedAccounts);
+  expect(await op('instrument_books.accounts', 'office')).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  expect(await op('instrument_books.accounts', 'shop')).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  expect(await op('instrument_books.create', 'reader', { ...empty, clientEventId: randomUUID(), bankAccountId: account, series: 'DENY' }))
+    .toEqual({ status: 403, body: { code: 'forbidden_role' } });
   const id = await createBook('VOID');
   const first = await op('instrument_books.get', 'reader', { id });
   expect(first.status).toBe(200);
