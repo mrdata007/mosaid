@@ -576,4 +576,136 @@
     [tvaModeEl, tvaAmtEl, tvaRateEl].forEach((el) => el.addEventListener('input', runTva));
     runTva();
   }
+
+  // =========================================================================
+  // 7. PRIX DE REVIENT D'ATELIER (cost.js: pure function, integer centimes)
+  // =========================================================================
+  const elPr = document.getElementById('calc-pr');
+  if (elPr && window.MosaidCost) {
+    const $ = (id) => document.getElementById(id);
+    const matsEl = $('pr2-mats');
+    const outEl = $('pr2-out');
+    const f = (c) => fmt(c / 100);
+    const dash = '—';
+    let seq = 0;
+
+    const addRow = (q, p, s) => {
+      const k = ++seq;
+      const row = document.createElement('div');
+      row.className = 'calc__mat';
+      row.setAttribute('role', 'group');
+      row.dataset.mat = String(k);
+      row.innerHTML = `
+        <div class="calc__mat-grid">
+          <div class="calc__field"><label for="pr2-m${k}-q">Quantité utile</label><input id="pr2-m${k}-q" type="text" inputmode="decimal" autocomplete="off" value="${q}"></div>
+          <div class="calc__field"><label for="pr2-m${k}-p">Prix unitaire (DH HT)</label><input id="pr2-m${k}-p" type="text" inputmode="decimal" autocomplete="off" value="${p}"></div>
+          <div class="calc__field"><label for="pr2-m${k}-s">Chute (%)</label><input id="pr2-m${k}-s" type="text" inputmode="decimal" autocomplete="off" value="${s}"></div>
+          <button type="button" class="calc__btn calc__mat-del">Supprimer</button>
+        </div>`;
+      matsEl.appendChild(row);
+    };
+    const renumber = () => {
+      [...matsEl.children].forEach((row, i) => {
+        row.setAttribute('aria-label', `Matière ${i + 1}`);
+        row.querySelector('.calc__mat-del').setAttribute('aria-label', `Supprimer la matière ${i + 1}`);
+        row.querySelector('.calc__mat-del').disabled = matsEl.children.length < 2;
+      });
+    };
+
+    const run = () => {
+      const unitL = $('pr2-lmode').value === 'jours' ? 'jour' : 'heure';
+      $('pr2-lqty-l').textContent = `Nombre de ${unitL}s pour le lot`;
+      $('pr2-lrate-l').textContent = `Coût par ${unitL} chargé (DH)`;
+      $('pr2-oval-l').textContent = $('pr2-omode').value === 'fixed' ? 'Frais généraux (DH pour le lot)' : 'Frais généraux (% des coûts directs)';
+
+      const r = window.MosaidCost.compute({
+        qty: $('pr2-qty').value,
+        materials: [...matsEl.children].map((row) => {
+          const k = row.dataset.mat;
+          return { qty: $(`pr2-m${k}-q`).value, price: $(`pr2-m${k}-p`).value, scrap: $(`pr2-m${k}-s`).value };
+        }),
+        labourQty: $('pr2-lqty').value,
+        labourRate: $('pr2-lrate').value,
+        machine: $('pr2-machine').value,
+        subcontract: $('pr2-sub').value,
+        packaging: $('pr2-pack').value,
+        overheadMode: $('pr2-omode').value,
+        overheadValue: $('pr2-oval').value,
+        marginMode: $('pr2-mmode').value,
+        marginPct: $('pr2-m').value,
+        vatPct: $('pr2-tva').value,
+      });
+
+      const unit = (c) => (c === null ? dash : f(c));
+      const warns = [];
+      if (!r.hasQty) warns.push('Saisissez une quantité produite supérieure à zéro pour obtenir le coût et le prix par unité.');
+      if (!r.valid) warns.push('Une marge de 100 % ou plus sur le prix de vente n’a pas de prix de vente : choisissez un pourcentage inférieur à 100.');
+      const m = r.marginPriceCents === null ? dash : f(r.marginPriceCents);
+      const kept = $('pr2-mmode').value === 'margin';
+      outEl.innerHTML = `
+        ${warns.map((w) => `<p class="calc__status calc__status--warn"><strong>${esc(w)}</strong></p>`).join('')}
+        <div class="calc__kpis">
+          <div class="calc__kpi"><span class="calc__kpi-label">Coût de revient total (lot, HT)</span><span class="calc__kpi-val">${f(r.totalCents)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Coût de revient par unité (HT)</span><span class="calc__kpi-val">${unit(r.unitCostCents)}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Prix de vente du lot HT</span><span class="calc__kpi-val">${unit(r.priceHtCents)}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Prix de vente du lot TTC (TVA ${nf0.format(num($('pr2-tva')))} %)</span><span class="calc__kpi-val">${unit(r.priceTtcCents)}</span></div>
+        </div>
+        <div class="calc__table-wrap">
+          <table class="calc__table">
+            <caption class="sr-only">Détail du coût de revient du lot</caption>
+            <thead><tr><th scope="col">Poste</th><th scope="col" class="num">Montant</th></tr></thead>
+            <tbody>
+              <tr><td>Matières premières (dont chutes : ${f(r.scrapCents)})</td><td class="num">${f(r.materialsCents)}</td></tr>
+              <tr><td>Main-d’œuvre</td><td class="num">${f(r.labourCents)}</td></tr>
+              <tr><td>Machine et énergie</td><td class="num">${f(r.machineCents)}</td></tr>
+              <tr><td>Sous-traitance</td><td class="num">${f(r.subcontractCents)}</td></tr>
+              <tr><td>Emballage et transport</td><td class="num">${f(r.packagingCents)}</td></tr>
+              <tr><td>Coûts directs</td><td class="num">${f(r.directCents)}</td></tr>
+              <tr><td>Frais généraux</td><td class="num">${f(r.overheadCents)}</td></tr>
+              <tr><td><strong>Coût de revient total</strong></td><td class="num"><strong>${f(r.totalCents)}</strong></td></tr>
+              <tr><td>Bénéfice sur le prix retenu</td><td class="num">${unit(r.profitCents)}</td></tr>
+              <tr><td>Prix de vente HT par unité</td><td class="num">${unit(r.unitPriceHtCents)}</td></tr>
+              <tr><td>Prix de vente TTC par unité</td><td class="num">${unit(r.unitPriceTtcCents)}</td></tr>
+              <tr><td>TVA sur le lot</td><td class="num">${unit(r.vatCents)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 class="calc__sub">Marge sur le prix de vente ou majoration sur le coût</h3>
+        <p class="calc__hint">Le même pourcentage (${pct(Math.max(0, num($('pr2-m'))))}) donne deux prix de vente HT différents pour le lot :</p>
+        <div class="calc__table-wrap">
+          <table class="calc__table">
+            <caption class="sr-only">Les deux lectures du pourcentage visé</caption>
+            <thead><tr><th scope="col">Lecture du pourcentage</th><th scope="col" class="num">Prix de vente HT du lot</th></tr></thead>
+            <tbody>
+              <tr><td>Marge sur le prix de vente (prix = coût ÷ (1 − taux))${kept ? ' · retenu' : ''}</td><td class="num">${m}</td></tr>
+              <tr><td>Majoration sur le coût (prix = coût × (1 + taux))${kept ? '' : ' · retenu'}</td><td class="num">${f(r.markupPriceCents)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        ${r.valid ? `<p>Pour le prix retenu : <strong>taux de marge sur le prix de vente ${r.marginRatePct === null ? dash : pct(r.marginRatePct)}</strong> · <strong>taux de majoration sur le coût ${r.markupRatePct === null ? dash : pct(r.markupRatePct)}</strong>.</p>` : ''}
+      `;
+    };
+
+    addRow('24', '85', '8');
+    addRow('30', '14', '5');
+    renumber();
+    $('pr2-add').addEventListener('click', () => {
+      addRow('0', '0', '0');
+      renumber();
+      const last = matsEl.lastElementChild;
+      last.querySelector('input').focus();
+      run();
+    });
+    matsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.calc__mat-del');
+      if (!btn || matsEl.children.length < 2) return;
+      btn.closest('.calc__mat').remove();
+      renumber();
+      $('pr2-add').focus();
+      run();
+    });
+    elPr.addEventListener('input', run);
+    elPr.addEventListener('change', run);
+    run();
+  }
 })();

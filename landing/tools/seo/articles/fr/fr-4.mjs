@@ -119,7 +119,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'L’appel sur téléphone avec Mosaid', toc: 'Mosaid',
-        body: `<p>Dans Mosaid, formules Pro et Marchés, le chef fait l’appel sur son téléphone avec la photo de chaque ouvrier, signe avec son code PIN et le bureau valide ; l’outil compte les journées. Il ne fait pas de reconnaissance faciale et ne calcule pas la paie. Une connexion internet est nécessaire. Voir le <a href="logiciel-btp-suivi-chantier.html">suivi de chantier</a>.</p>`,
+        body: `<p>Dans Mosaid, formules Pro et Marchés, le chef fait l’appel sur son téléphone avec la photo de chaque ouvrier, signe avec son code PIN et le bureau valide ; l’outil compte les journées. Il ne fait pas de reconnaissance faciale et le pointage lui-même ne calcule pas la paie : la paie est un module à part, inclus dans les formules Pro et Marchés. Une connexion internet est nécessaire. Voir le <a href="logiciel-btp-suivi-chantier.html">suivi de chantier</a>.</p>`,
       },
     ],
     faq: [
