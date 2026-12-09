@@ -3,7 +3,7 @@
 //   GET  /admin/v1/tenants/filters                  lecture      the cities seen in the directory
 //   GET  /admin/v1/tenants/search?q=                lecture      command palette: top 8
 //   GET  /admin/v1/tenants/:id/overview             lecture      profile, seats, modules, billing timeline, price grid
-//   POST /admin/v1/tenants/:id/activate-virement    admin        plan choice + payment + renewal date, one transaction
+//   POST /admin/v1/tenants/:id/activate-virement    admin        plan choice + payment, one transaction
 //   GET  /admin/v1/renewals?days=14                 lecture      expiring soon or overdue, oldest first
 //   GET  /admin/v1/executive                        lecture      KPIs with the previous period
 // Every route calls one staff.* function with the session token hash: the database checks the session and the role
@@ -156,14 +156,13 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
     // no invoice (so no payment) while RISMA's RC / ICE / IF are not set (same rule as the payment route)
     if (!invoiceIdentityComplete(identity)) throw new AdminError(409, 'seller_identity_incomplete');
     const rows = await staffCall(pool, th, (c) =>
-      c.query<{ r: Rec }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) AS r', [
+      c.query<{ r: Rec }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS r', [
         th,
         b.clientEventId,
         id,
         b.tier,
         b.period,
         b.receivedOn,
-        b.paidUntil,
         b.amountTtcCentimes,
         b.reference,
         JSON.stringify(sellerRecord(identity)),
@@ -183,7 +182,6 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
         graceUntil: r.graceUntil,
         ttcCentimes: num(r.ttcCentimes),
         reference: r.reference,
-        renewalAdjusted: r.renewalAdjusted === true,
       },
     });
   });

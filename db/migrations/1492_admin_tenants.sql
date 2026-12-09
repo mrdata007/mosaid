@@ -51,8 +51,9 @@ CREATE FUNCTION staff._tenant_owner(p_company uuid)
 ALTER FUNCTION staff._tenant_owner(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION staff._tenant_owner(uuid) FROM PUBLIC;
 
--- Which field of a company a typed text matches: 'name', 'ice', 'email', 'city', or NULL. Case-insensitive, no wildcard
--- (strpos, never LIKE); an ICE is compared without spaces; an e-mail is the owner's.
+-- Which field of a company a typed text matches: 'name' or 'city' (part of the text, case-insensitive, strpos, never LIKE),
+-- 'ice' (the FULL ICE, spaces ignored) or 'email' (the FULL owner e-mail, case-insensitive), else NULL. An ICE or an e-mail
+-- is never found by a fragment: staff cannot probe for identity data letter by letter.
 CREATE FUNCTION staff._tenant_match(p_company uuid, p_name text, p_q text) RETURNS text
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -70,11 +71,11 @@ CREATE FUNCTION staff._tenant_match(p_company uuid, p_name text, p_q text) RETUR
       RETURN 'name';
     END IF;
     SELECT * INTO d FROM public.company_legal_details x WHERE x.company_id = p_company;
-    IF FOUND AND qn <> '' AND strpos(regexp_replace(coalesce(d.ice, ''), '\s', '', 'g'), qn) > 0 THEN
+    IF FOUND AND qn <> '' AND regexp_replace(lower(coalesce(d.ice, '')), '\s', '', 'g') = qn THEN
       RETURN 'ice';
     END IF;
     SELECT * INTO o FROM staff._tenant_owner(p_company);
-    IF FOUND AND o.owner_email IS NOT NULL AND strpos(lower(o.owner_email), q) > 0 THEN
+    IF FOUND AND o.owner_email IS NOT NULL AND lower(btrim(o.owner_email)) = q THEN
       RETURN 'email';
     END IF;
     IF d.city IS NOT NULL AND strpos(lower(d.city), q) > 0 THEN
@@ -174,7 +175,7 @@ REVOKE ALL ON FUNCTION staff.tenants_list(text, text, text, text, text, text, te
 GRANT EXECUTE ON FUNCTION staff.tenants_list(text, text, text, text, text, text, text, text, integer) TO app_staff;
 
 CREATE FUNCTION staff.tenants_filters(p_token_hash text) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
@@ -196,7 +197,7 @@ GRANT EXECUTE ON FUNCTION staff.tenants_filters(text) TO app_staff;
 -- Command palette: at most 8 companies, names that start with the text first.
 CREATE FUNCTION staff.tenants_search(p_token_hash text, p_search text)
   RETURNS TABLE (id uuid, name text, city text, status text, matched text, owner_email_masked text)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   #variable_conflict use_column
@@ -234,7 +235,7 @@ GRANT EXECUTE ON FUNCTION staff.tenants_search(text, text) TO app_staff;
 CREATE FUNCTION staff.renewals_list(p_token_hash text, p_days integer)
   RETURNS TABLE (id uuid, name text, kind text, due_on date, days_left integer, grace_until date, status text, plan_tier text, city text,
                  owner_name text, owner_email_masked text, period text, amount_ttc_centimes bigint, last_payment_on date, total bigint)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   #variable_conflict use_column
@@ -281,7 +282,7 @@ GRANT EXECUTE ON FUNCTION staff.renewals_list(text, integer) TO app_staff;
 -- One company, for the slide-over: profile, seats, modules, billing. Counts only for people (no employee name).
 -- ---------------------------------------------------------------------------------------------
 CREATE FUNCTION staff.tenant_overview(p_token_hash text, p_company uuid) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
@@ -377,13 +378,17 @@ GRANT EXECUTE ON FUNCTION staff.tenant_overview(text, uuid) TO app_staff;
 
 -- ---------------------------------------------------------------------------------------------
 -- Executive KPIs. "Previous" = the same figure computed for a date one month back (MRR, paying) or seven days back (the rest).
---   MRR      sum, over the payments whose period covers the date, of the amount HT per month (quarterly / 3, yearly / 12)
---   paying   companies with such a payment
+--   MRR / paying  see staff._mrr_at (the grace counts as paying; never before the period starts)
 --   trials   trial companies whose trial has not ended (a trial that was extended since is counted with its present end date)
 --   expiring paid companies ending in 14 days (inclusive) + trials ending in 14 days
 --   weekly   share of non-suspended companies that had a login in the 7 days up to the date
 -- Suspended companies and test copies are never counted.
 -- ---------------------------------------------------------------------------------------------
+-- A company is PAYING on a day when it has a payment whose period has started (period_start <= day, received on or before the day)
+-- and it is still inside its paid time plus the grace: TODAY that is plan_state = 'active' AND paid_until + grace days >= today (the
+-- company row, so a corrected paid-until counts); a PAST day uses the payment: period_end + grace days >= day. The grace counts as
+-- paying. A payment is never counted before its period starts (a payment made during a trial counts from the end of the trial).
+-- MRR = those companies' latest started payment, HT per month (quarterly / 3, yearly / 12). Test copies and suspended companies are left out.
 CREATE FUNCTION staff._mrr_at(p_day date) RETURNS TABLE (mrr bigint, payers integer)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -393,10 +398,13 @@ CREATE FUNCTION staff._mrr_at(p_day date) RETURNS TABLE (mrr bigint, payers inte
                    CASE p.period WHEN 'monthly' THEN 1 WHEN 'quarterly' THEN 3 ELSE 12 END AS months
               FROM app.subscription_payments p
               JOIN public.companies c ON c.id = p.company_id
-             WHERE p.period_end >= p_day AND p.received_on <= p_day
+             WHERE p.period_start <= p_day AND p.received_on <= p_day
                AND c.plan_state <> 'locked'
+               AND CASE WHEN p_day >= app._casablanca_day(now())
+                        THEN c.plan_state = 'active' AND c.paid_until IS NOT NULL AND c.paid_until + app._subscription_grace_days() >= p_day
+                        ELSE p.period_end + app._subscription_grace_days() >= p_day END
                AND NOT EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = p.company_id)
-             ORDER BY p.company_id, p.received_on DESC, p.recorded_at DESC) x
+             ORDER BY p.company_id, p.period_start DESC, p.received_on DESC, p.recorded_at DESC) x
   $$;
 ALTER FUNCTION staff._mrr_at(date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION staff._mrr_at(date) FROM PUBLIC;
@@ -455,7 +463,7 @@ ALTER FUNCTION staff._weekly_active_at(date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION staff._weekly_active_at(date) FROM PUBLIC;
 
 CREATE FUNCTION staff.executive_kpis(p_token_hash text) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
@@ -484,13 +492,13 @@ GRANT EXECUTE ON FUNCTION staff.executive_kpis(text) TO app_staff;
 -- One-click manual transfer activation (admin: it records money). In ONE transaction it reuses the existing functions:
 --   1. staff.record_plan_choice_once  when the company has no plan yet or another tier / period (the grid price)
 --   2. staff.record_payment_once      the payment, its RISMA invoice, the plan state and tier, paid_until and the grace
---   3. staff.set_paid_until_once      only when the wanted renewal date differs from the date the payment computed
--- The start of the period is the one record_payment_once decides (right after the old period, the end of a trial, else the day
--- received); a recorded payment is final, so the start date cannot be typed. Replay of the same event: the first answer.
--- Each step has its own event id, derived from p_event, so a retry never double-records.
--- ---------------------------------------------------------------------------------------------
+-- No date is typed: the period starts and ends where record_payment_once decides (right after the old period, the end of a trial,
+-- else the day received), so this form can never give free days. A correction of paid-until is the separate, reasoned action
+-- staff.set_paid_until_once. The company row is locked first (the same lock order as the reused functions) and the recorded payment
+-- must carry the tier and period asked for. Replay of the same event: the first answer. Each step has its own event id derived
+-- from p_event, so a retry never double-records.
 CREATE FUNCTION staff.activate_virement_once(p_token_hash text, p_event uuid, p_company uuid, p_tier text, p_period text, p_received_on date,
-                                             p_paid_until date, p_amount_ttc_centimes bigint, p_reference text, p_seller jsonb, p_note text)
+                                             p_amount_ttc_centimes bigint, p_reference text, p_seller jsonb, p_note text)
   RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -498,18 +506,17 @@ CREATE FUNCTION staff.activate_virement_once(p_token_hash text, p_event uuid, p_
   DECLARE
     v uuid := staff._require(p_token_hash, 'admin');
     h text := staff._sha256(jsonb_build_object('company', p_company, 'tier', p_tier, 'period', p_period, 'on', p_received_on,
-                                               'until', p_paid_until, 'amount', p_amount_ttc_centimes, 'ref', p_reference,
+                                               'amount', p_amount_ttc_centimes, 'ref', p_reference,
                                                'seller', p_seller, 'note', p_note)::text);
     r jsonb;
     pay jsonb;
+    c public.companies;
     s app.company_subscriptions;
     v_note text := nullif(btrim(coalesce(p_note, '')), '');
     v_reason text;
     v_ttc bigint;
-    v_end date;
     v_choice uuid := md5(p_event::text || ':choice')::uuid;
     v_pay uuid := md5(p_event::text || ':pay')::uuid;
-    v_until uuid := md5(p_event::text || ':until')::uuid;
   BEGIN
     r := staff._event_begin(p_event, 'activate_virement', h, v);
     IF r IS NOT NULL THEN
@@ -519,31 +526,29 @@ CREATE FUNCTION staff.activate_virement_once(p_token_hash text, p_event uuid, p_
        OR length(coalesce(v_note, '')) > 300 OR v_note ~ '[[:cntrl:]]' THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
-    IF p_paid_until IS NOT NULL AND p_paid_until < p_received_on THEN
-      RAISE EXCEPTION 'invalid_input';
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
     END IF;
     v_reason := 'Activation par virement' || coalesce(' : ' || v_note, '');
-    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company FOR UPDATE;
     IF NOT FOUND OR s.plan_tier <> p_tier OR s.period <> p_period THEN
       PERFORM staff.record_plan_choice_once(p_token_hash, v_choice, p_company, p_tier, p_period, NULL, NULL, v_reason);
       SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
     END IF;
     v_ttc := s.amount_ht_centimes + app._vat_centimes(s.amount_ht_centimes, app._platform_vat_bp());
     pay := staff.record_payment_once(p_token_hash, v_pay, p_company, p_received_on, coalesce(p_amount_ttc_centimes, v_ttc), p_reference, p_seller, v_reason);
-    v_end := (pay->>'paidUntil')::date;
-    IF p_paid_until IS NOT NULL AND p_paid_until <> v_end THEN
-      PERFORM staff.set_paid_until_once(p_token_hash, v_until, p_company, p_paid_until, v_reason);
-      v_end := p_paid_until;
+    IF pay->>'planTier' IS DISTINCT FROM p_tier OR pay->>'period' IS DISTINCT FROM p_period THEN
+      RAISE EXCEPTION 'invalid_input'; -- the payment must be for the plan asked for: all rolled back
     END IF;
-    r := pay || jsonb_build_object('paidUntil', v_end, 'graceUntil', (v_end + app._subscription_grace_days()),
-                                   'renewalAdjusted', p_paid_until IS NOT NULL AND p_paid_until <> (pay->>'paidUntil')::date);
+    r := pay;
     -- one summary line for the whole activation (each reused step journals itself too)
     PERFORM staff._audit('staff', v, 'company.activate_virement', p_company, pay->>'invoiceNumber', v_reason, NULL,
-                         jsonb_build_object('planTier', p_tier, 'period', p_period, 'paidUntil', v_end, 'invoiceNumber', pay->>'invoiceNumber',
+                         jsonb_build_object('planTier', p_tier, 'period', p_period, 'paidUntil', pay->>'paidUntil', 'invoiceNumber', pay->>'invoiceNumber',
                                             'reference', pay->>'reference', 'ttcCentimes', (pay->>'ttcCentimes')::bigint), p_event);
     RETURN staff._event_done(p_event, 'activate_virement', h, v, r);
   END
   $$;
-ALTER FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, date, bigint, text, jsonb, text) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, date, bigint, text, jsonb, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, date, bigint, text, jsonb, text) TO app_staff;
+ALTER FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, bigint, text, jsonb, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, bigint, text, jsonb, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION staff.activate_virement_once(text, uuid, uuid, text, text, date, bigint, text, jsonb, text) TO app_staff;

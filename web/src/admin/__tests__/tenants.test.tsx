@@ -9,7 +9,9 @@ import { ToastProvider } from '../../views/states/states';
 import { adminI18n } from '../i18n';
 import { AdminSessionProvider, useAdminSession } from '../session';
 import { CommandPalette, OverviewPage, RenewalsPage, TenantsPage } from '../tenants';
+import { todayIso } from '../tenants/ActivationForm';
 import { addDays, dhToCentimes, periodEnd, periodStart, ttcOf } from '../tenants/model';
+import { formatDay } from '../format';
 import { TableSkeleton } from '../tenants/parts';
 import { fakeServer, newId, ok, sessionAs, type Handler } from './kit';
 
@@ -217,45 +219,77 @@ describe('tenants directory', () => {
     expect(dlg.contains(document.activeElement)).toBe(true);
   });
 
-  it('activation by transfer: one POST with plan, amount, dates, reference and note; toast; list and overview reload', async () => {
+  const rel = () => {
+    const T = todayIso();
+    const start = addDays(T, 31);
+    return { T, paidUntil: addDays(T, 30), graceUntil: addDays(T, 40), start, end: periodEnd(start, 'quarterly') };
+  };
+  const answer = (end: string) => ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'quarterly', periodStart: end, paidUntil: end, graceUntil: end, ttcCentimes: 179640, reference: 'VIR 777' } });
+
+  it('activation by transfer: one POST with plan, amount, reference and note, no typed date; toast; list and overview reload', async () => {
+    const d = rel();
     const posted: unknown[] = [];
     const routes = {
       ...base(),
-      [`POST /tenants/${A}/activate-virement`]: [
-        ((body: unknown) => (posted.push(body), ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'quarterly', periodStart: '2027-01-16', paidUntil: '2027-04-15', graceUntil: '2027-04-25', ttcCentimes: 179640, reference: 'VIR 777', renewalAdjusted: false } }))) as Handler,
-      ],
+      [`GET /tenants/${A}/overview`]: [ok(overview({ paidUntil: d.paidUntil, graceUntil: d.graceUntil }))],
+      [`POST /tenants/${A}/activate-virement`]: [((body: unknown) => (posted.push(body), answer(d.end))) as Handler],
     };
     const { user, calls } = renderTenants(routes, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
-    expect(within(form).getByLabelText('Montant TTC (DH)')).toHaveValue('1796,40');
-    // the start is the day after the old period (paid until 15/01/2027, grace not over on the day received)
-    await user.clear(within(form).getByLabelText('Date du virement'));
-    await user.type(within(form).getByLabelText('Date du virement'), '2026-12-09');
-    expect(within(form).getByLabelText('Début de la période')).toHaveValue('16/01/2027');
-    expect(within(form).getByLabelText('Renouvellement (payé jusqu\'au)')).toHaveValue('2027-04-15');
+    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveAttribute('readonly');
+    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveValue('1796,40');
+    expect(within(form).getByLabelText('Début de la période')).toHaveValue(formatDay(d.start));
+    expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveAttribute('readonly');
+    expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveValue(formatDay(d.end));
     await user.type(within(form).getByLabelText('Référence du virement'), 'VIR 777');
     await user.type(within(form).getByLabelText('Note interne'), 'Reçu par la banque');
     await user.click(within(form).getByRole('button', { name: 'Activer' }));
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'quarterly', receivedOn: '2026-12-09', paidUntil: null, amountTtcCentimes: 179640, reference: 'VIR 777', note: 'Reçu par la banque' });
-    expect(typeof (posted[0] as { clientEventId: string }).clientEventId).toBe('string');
-    expect(await screen.findByText(/Virement enregistré : accès payé jusqu'au 15\/04\/2027/)).toBeInTheDocument();
+    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'quarterly', receivedOn: d.T, amountTtcCentimes: 179640, reference: 'VIR 777', note: 'Reçu par la banque' });
+    expect(posted[0]).not.toHaveProperty('paidUntil');
+    expect(await screen.findByText(/Virement enregistré : accès payé jusqu'au/)).toBeInTheDocument();
     await waitFor(() => expect(listCalls(calls)).toBe(2));
     await waitFor(() => expect(screen.getByTestId('url').textContent).not.toContain('act=1'));
   });
 
-  it('a typed renewal date is sent; a wrong amount comes back as a clear message', async () => {
+  it('a retry of the same form reuses the same event id; after an unknown outcome it waits for a fresh overview and says so', async () => {
+    const ids: string[] = [];
+    let overviewCalls = 0;
     const routes = {
       ...base(),
-      [`POST /tenants/${A}/activate-virement`]: [{ status: 409, body: { code: 'amount_mismatch' } }],
+      [`GET /tenants/${A}/overview`]: [(() => (overviewCalls++, ok(overview()))) as Handler],
+      [`POST /tenants/${A}/activate-virement`]: [
+        ((b: unknown) => (ids.push((b as { clientEventId: string }).clientEventId), { status: 503, body: { code: 'busy' } })) as Handler,
+        ((b: unknown) => (ids.push((b as { clientEventId: string }).clientEventId), answer('2027-04-15'))) as Handler,
+      ],
     };
-    const { user, calls } = renderTenants(routes, `/abonnements?open=${A}&act=1`);
+    const { user } = renderTenants(routes, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
-    fireDate(within(form).getByLabelText('Renouvellement (payé jusqu\'au)'), '2027-06-30');
     await user.click(within(form).getByRole('button', { name: 'Activer' }));
-    expect(await within(form).findByRole('alert')).toHaveTextContent(/montant/i);
-    const post = calls.find((c) => c.method === 'POST')!;
-    expect(post.body).toMatchObject({ paidUntil: '2027-06-30' });
+    expect(await within(form).findByRole('alert')).toHaveTextContent("Vérifiez d'abord la liste des paiements");
+    await waitFor(() => expect(overviewCalls).toBe(2));
+    const again = () => within(screen.getByRole('form', { name: 'Activer un virement' })).getByRole('button', { name: 'Activer' });
+    await waitFor(() => expect(again()).toBeEnabled());
+    await user.click(again());
+    await waitFor(() => expect(ids).toHaveLength(2));
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it('the transfer date cannot be older than 31 days: a clear message and no submit', async () => {
+    renderTenants(base(), `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    fireDate(within(form).getByLabelText('Date du virement'), addDays(todayIso(), -40));
+    expect(await within(form).findByText(/doit être comprise entre le/)).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Activer' })).toBeDisabled();
+  });
+
+  it('changing plan while the agreed price was below the grid warns that the discount is dropped', async () => {
+    const o = overview({ subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, amountTtcCentimes: 120000 } });
+    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+    await user.selectOptions(within(form).getByLabelText('Offre'), 'atelier');
+    expect(within(form).getByText(/cette remise est abandonnée/)).toBeInTheDocument();
   });
 
   it('lecture sees no activation button anywhere', async () => {

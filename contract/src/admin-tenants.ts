@@ -174,7 +174,8 @@ export const AdminExecutiveAnswer = z.strictObject({
 
 /**
  * POST /admin/v1/tenants/:id/activate-virement (admin): plan choice + payment + renewal date in one transaction.
- * amountTtcCentimes null = the TTC amount of the plan; paidUntil null = the end of the period the payment opens;
+ * amountTtcCentimes null = the TTC amount of the plan (a typed amount must equal it); no date can be typed: the period start and
+ * end are decided by the database (a correction is POST /companies/:id/paid-until, with a reason);
  * reference null = the one given to the client; note is optional (journal).
  */
 export const AdminActivateVirementBody = z.strictObject({
@@ -182,7 +183,6 @@ export const AdminActivateVirementBody = z.strictObject({
   tier: PlanTier,
   period: SubscriptionPeriod,
   receivedOn: Day,
-  paidUntil: Day.nullable().default(null),
   amountTtcCentimes: z.number().int().min(1).max(100_000_000).nullable().default(null),
   reference: z.string().trim().regex(PAYMENT_REFERENCE_RE).nullable().default(null),
   note: z.string().trim().max(300).refine(noNul).refine((s) => !/[\u0000-\u001f\u007f]/.test(s)).nullable().default(null),
@@ -199,6 +199,5 @@ export const AdminActivateVirementAnswer = z.strictObject({
     graceUntil: Day,
     ttcCentimes: z.number().int(),
     reference: z.string(),
-    renewalAdjusted: z.boolean(),
   }),
 });
