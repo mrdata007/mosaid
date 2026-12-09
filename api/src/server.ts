@@ -58,6 +58,7 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerSitePostsRoutes } from './public/site-posts.js';
+import { registerOpsStatusRoutes } from './public/ops-status.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
@@ -202,9 +203,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     logger: {
       level: config.logLevel,
       ...(deps.logStream ? { stream: deps.logStream } : {}),
-      // Bodies are never logged by Fastify; headers that carry a session are masked anyway.
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
-      // A request line's URL never carries a user's file name (imports: ?name=…): masked.
+      // Bodies are never logged by Fastify; headers that carry a session or shared key are masked anyway.
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-mosaid-key"]'],
+      // A request line's URL never carries a user's file name (imports: ?name=…) or secret query param: masked.
       serializers: {
         req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
           method: req.method,
@@ -212,6 +213,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
             ? req.url
                 .replace(/([?&]name=)[^&]*/g, '$1[masqué]')
                 .replace(/([?&]token=)[^&]*/g, '$1[masqué]')
+                .replace(/([?&]key=)[^&]*/gi, '$1[masqué]')
                 .replace(/(\/v1\/public\/inbox-upload\/)[^/?#]*/g, '$1[masqué]')
             : req.url,
           hostname: req.hostname,
@@ -564,6 +566,18 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       writeKey: config.siteWriteKey ?? null,
       writeIpMaxPerHour: 60,
       readIpMaxPerMin: 120,
+    });
+  });
+
+  // 1481 Ops status (/v1/public/ops-status): read-only operational health for n8n workflow 16
+  // (X-Mosaid-Key = N8N_OPS_STATUS_KEY, empty = 404). Own scope: no CORS, Cache-Control: no-store, no cookies/sessions.
+  void app.register(async (scope) => {
+    registerOpsStatusRoutes(scope, {
+      pool: deps.db,
+      opsStatusKey: config.opsStatusKey ?? null,
+      ipMaxPerMin: 60,
+      issueRegisterHealthDir: config.issueRegisterHealthDir,
+      now,
     });
   });
 
