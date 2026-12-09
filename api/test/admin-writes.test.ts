@@ -9,6 +9,7 @@ import { parseSetAiSwitchArgs, setAiSwitch } from '../src/cli/set-ai-switch.js';
 import { parseSetPlanArgs, setPlan } from '../src/cli/set-plan.js';
 import type { DbPool } from '../src/db.js';
 import { mapStaffError } from '../src/admin/tx.js';
+import { grantPin } from './admin-sec-helpers.js';
 import { poolFor } from './helpers.js';
 import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
 
@@ -35,6 +36,8 @@ beforeAll(async () => {
   admCookie = await login(A.app, t, adm);
   explCookie = await login(A.app, t, expl);
   lectCookie = await login(A.app, t, lect);
+  // suspending a company and the payment account ask the staff PIN (migration 1494): this admin typed his
+  await grantPin(t, adm, admCookie);
   co = await seedCompany(t, 'Atelier Écritures');
 });
 
