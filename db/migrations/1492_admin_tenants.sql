@@ -537,6 +537,10 @@ CREATE FUNCTION staff.activate_virement_once(p_token_hash text, p_event uuid, p_
     END IF;
     r := pay || jsonb_build_object('paidUntil', v_end, 'graceUntil', (v_end + app._subscription_grace_days()),
                                    'renewalAdjusted', p_paid_until IS NOT NULL AND p_paid_until <> (pay->>'paidUntil')::date);
+    -- one summary line for the whole activation (each reused step journals itself too)
+    PERFORM staff._audit('staff', v, 'company.activate_virement', p_company, pay->>'invoiceNumber', v_reason, NULL,
+                         jsonb_build_object('planTier', p_tier, 'period', p_period, 'paidUntil', v_end, 'invoiceNumber', pay->>'invoiceNumber',
+                                            'reference', pay->>'reference', 'ttcCentimes', (pay->>'ttcCentimes')::bigint), p_event);
     RETURN staff._event_done(p_event, 'activate_virement', h, v, r);
   END
   $$;
