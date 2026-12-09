@@ -78,6 +78,9 @@ export const skippedTables = {
     // 1455: the log of the billing e-mails sent to the owner (one row per company and event): never copied
     'app.billing_mail_log',
   ],
+  // 1494 (module switches): which modules Mosaid staff turned off for the live company is a platform setting of that
+  // company, not business data; a test copy starts with every module on (no row = ON).
+  'Platform settings set by Mosaid staff': ['company_modules'],
   'Raw import staging, queues and commercial leads': [
     'import_jobs',
     'import_job_rows',

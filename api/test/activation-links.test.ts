@@ -18,6 +18,7 @@ import { openToken, parseSealPrivateKey, parseSealPublicKey, sealToken } from '.
 import { brevoBody, httpActivationMailer, plainText, recordingActivationMailer } from '../src/auth/activation-mail.js';
 import { runActivationSender } from '../src/auth/activation-sender.js';
 import { loadAdminConfig } from '../src/admin/config.js';
+import { grantPin } from './admin-sec-helpers.js';
 import { makePasswordHasher } from '../src/auth/password.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import { sha256hex } from '../src/auth/session.js';
@@ -70,7 +71,10 @@ beforeAll(async () => {
     }),
   });
   await customer.ready();
-  admC = await login(A.app, t, await newStaff(t, 'act_adm', 'admin', { temporary: false }));
+  const actAdm = await newStaff(t, 'act_adm', 'admin', { temporary: false });
+  admC = await login(A.app, t, actAdm);
+  // 1494: a new access sheet is behind the staff PIN; this admin typed it in this session.
+  await grantPin(t, actAdm, admC);
   lectC = await login(A.app, t, await newStaff(t, 'act_lect', 'lecture', { temporary: false }));
   noMailC = await login(noMail.app, t, await newStaff(t, 'act_adm2', 'admin', { temporary: false }));
 }, 600_000);
