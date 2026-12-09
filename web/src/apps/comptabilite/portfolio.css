@@ -588,3 +588,12 @@
     margin-inline-start: 0;
   }
 }
+
+/* Carnets: the stubs sheet (talons), one label per leaf; only the sheet is printed. */
+.o-carnets-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.o-carnets-stub { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem; border: 1px dashed currentColor; font-size: 0.8125rem; break-inside: avoid; }
+@media print {
+  body * { visibility: hidden; }
+  .o-carnets-sheet, .o-carnets-sheet * { visibility: visible; }
+  .o-carnets-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
+}
