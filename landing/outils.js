@@ -4,8 +4,8 @@
   'use strict';
 
   const W = window.MosaidWords;
-  const nf = new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const nf0 = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 0 });
+  const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
   const fmt = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} DH`;
   const pct = (n) => `${nf.format(Number.isFinite(n) ? n : 0)} %`;
   const num = (el) => {
@@ -706,6 +706,83 @@
     });
     elPr.addEventListener('input', run);
     elPr.addEventListener('change', run);
+    run();
+  }
+
+  // =========================================================================
+  // 8. TVA ET MARGE COMMERCIALE (margin.js: pure functions, integer centimes)
+  // =========================================================================
+  const elTv = document.getElementById('calc-tva');
+  if (elTv) {
+    const modeEl = document.getElementById('tv-mode');
+    const amtEl = document.getElementById('tv-amt');
+    const rateEl = document.getElementById('tv-rate');
+    const outEl = document.getElementById('tv-out');
+    const run = () => {
+      const { ht, tva, ttc } = W.vatSplit(amtEl.value, rateEl.value, modeEl.value);
+      outEl.innerHTML = `
+        <div class="calc__kpis">
+          <div class="calc__kpi"><span class="calc__kpi-label">Montant HT</span><span class="calc__kpi-val">${fmt(ht)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">TVA (${nf0.format(num(rateEl))} %)</span><span class="calc__kpi-val">${fmt(tva)}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Montant TTC</span><span class="calc__kpi-val">${fmt(ttc)}</span></div>
+        </div>`;
+    };
+    [modeEl, amtEl, rateEl].forEach((el) => el.addEventListener('input', run));
+    run();
+  }
+
+  const elTm = document.getElementById('calc-tm');
+  if (elTm && window.MosaidMargin) {
+    const $ = (id) => document.getElementById(id);
+    const modeEl = $('tm-mode');
+    const costEl = $('tm-cost');
+    const valueEl = $('tm-value');
+    const priceEl = $('tm-price');
+    const vatEl = $('tm-vat');
+    const outEl = $('tm-out');
+    const nfCoef = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+    const MODES = {
+      margin: { label: 'Taux de marge visé (%)', hint: 'Marge divisée par le prix d’achat. 25 % sur 80 DH donne 100 DH HT.' },
+      markup: { label: 'Taux de marque visé (%)', hint: 'Marge divisée par le prix de vente HT, toujours sous 100 %. 20 % sur un achat à 80 DH donne 100 DH HT.' },
+      coef: { label: 'Coefficient visé', hint: 'Prix de vente divisé par prix d’achat. 1,25 sur 80 DH donne 100 DH HT.' },
+    };
+    const rate = (bp) => (bp === null ? '—' : pct(bp / 100));
+    const dash = '—';
+
+    const run = () => {
+      const mode = modeEl.value;
+      const known = mode === 'prices';
+      $('tm-value-field').hidden = known;
+      $('tm-price-field').hidden = !known;
+      if (!known) {
+        $('tm-value-label').textContent = MODES[mode].label;
+        $('tm-value-hint').textContent = MODES[mode].hint;
+      }
+      const r = known
+        ? window.MosaidMargin.fromPrices({ cost: costEl.value, price: priceEl.value, vatPct: vatEl.value })
+        : window.MosaidMargin.priceFromCost({ cost: costEl.value, mode, value: valueEl.value, vatPct: vatEl.value });
+      if (!r.ok) {
+        outEl.innerHTML = '<p class="calc__status calc__status--warn">Un taux de marque doit rester inférieur à 100 % : la marge ne peut pas égaler le prix de vente.</p>';
+        return;
+      }
+      const f = (c) => fmt(c / 100);
+      const neg = r.marginCents < 0;
+      outEl.innerHTML = `
+        <div class="calc__kpis">
+          <div class="calc__kpi"><span class="calc__kpi-label">Prix de vente HT</span><span class="calc__kpi-val">${f(r.htCents)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">TVA (${nf0.format(num(vatEl))} %)</span><span class="calc__kpi-val">${f(r.tvaCents)}</span></div>
+          <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">Prix de vente TTC</span><span class="calc__kpi-val">${f(r.ttcCents)}</span></div>
+        </div>
+        <div class="calc__kpis">
+          <div class="calc__kpi"><span class="calc__kpi-label">Marge en DH (HT)</span><span class="calc__kpi-val">${f(r.marginCents)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Taux de marge (sur l’achat)</span><span class="calc__kpi-val">${rate(r.marginRateBp)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Taux de marque (sur la vente)</span><span class="calc__kpi-val">${rate(r.markupRateBp)}</span></div>
+          <div class="calc__kpi"><span class="calc__kpi-label">Coefficient</span><span class="calc__kpi-val">${r.coefficient4 === null ? dash : nfCoef.format(r.coefficient4 / 10000)}</span></div>
+        </div>
+        ${neg ? '<p class="calc__status calc__status--warn">Le prix de vente est inférieur au prix d’achat : vous vendez à perte.</p>' : ''}`;
+    };
+    elTm.addEventListener('input', run);
+    elTm.addEventListener('change', run);
     run();
   }
 })();
