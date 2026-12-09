@@ -34,6 +34,17 @@ export async function staffLogin(page: Page, s: StaffLogin): Promise<void> {
   await expect(page.getByRole('navigation', { name: "Menu de l'administration" })).toBeVisible();
 }
 
+/** Goes to a screen from the header menu: a top-level link, or an entry of the « Plus » / « Diagnostics » menu button. */
+export async function goTo(page: Page, name: string, group?: 'Plus' | 'Diagnostics'): Promise<void> {
+  const nav = page.getByRole('navigation', { name: "Menu de l'administration" });
+  if (group) {
+    await nav.getByRole('button', { name: group, exact: true }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  } else {
+    await nav.getByRole('link', { name, exact: true }).click();
+  }
+}
+
 /** Opens a company from the Entreprises list (search by name, then the row's link). */
 export async function openCompany(page: Page, name: string): Promise<void> {
   await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'Entreprises', exact: true }).click();

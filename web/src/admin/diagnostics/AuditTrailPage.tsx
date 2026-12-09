@@ -8,6 +8,7 @@ import { ErrorState } from '../../views/states/states';
 import type { z } from '@erp/contract';
 import type { AdminAuditFacetsAnswer, AdminAuditSearchAnswer } from '@erp/contract';
 import { adminErrorKey } from '../api';
+import { useActionLabel } from '../auditAction';
 import { formatDateTime } from '../i18n';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
@@ -39,13 +40,14 @@ export function diffOf(before: unknown, after: unknown): { key: string; before: 
 
 function Detail({ r }: { r: Row }) {
   const { t } = useDx();
+  const actionLabel = useActionLabel();
   const diff = diffOf(r.before, r.after);
   const nothing = r.before === null && r.after === null;
   return (
     <>
       <dl className="mo-dx-kv">
         <dt>{t('audit.col_action')}</dt>
-        <dd>{r.action}</dd>
+        <dd>{actionLabel(r.action)}</dd>
         <dt>{t('audit.col_at')}</dt>
         <dd>
           <time dateTime={r.at}>{formatDateTime(r.at)}</time>
@@ -96,6 +98,7 @@ function Detail({ r }: { r: Row }) {
 
 export function AuditTrailPage() {
   const { t } = useDx();
+  const actionLabel = useActionLabel();
   const f = useUrlFilters(DEFAULTS);
   const [typed, setTyped] = useState(f.values.q);
   const [open, setOpen] = useState<Row | null>(null);
@@ -125,7 +128,7 @@ export function AuditTrailPage() {
   );
 
   const openBtn = (r: Row, label: string) => (
-    <button type="button" className="mo-dx-link" aria-label={`${t('audit.open')} : ${r.action}`} onClick={() => setOpen(r)}>
+    <button type="button" className="mo-dx-link" aria-label={`${t('audit.open')} : ${actionLabel(r.action)}`} onClick={() => setOpen(r)}>
       {label}
     </button>
   );
@@ -153,7 +156,7 @@ export function AuditTrailPage() {
               <option value="">{t('audit.allActions')}</option>
               {(facets.data?.actions ?? []).map((a) => (
                 <option key={a} value={a}>
-                  {a}
+                  {actionLabel(a)}
                 </option>
               ))}
             </select>
@@ -228,7 +231,7 @@ export function AuditTrailPage() {
                       <time dateTime={r.at}>{formatDateTime(r.at)}</time>
                     </td>
                     <td>{r.actor === 'cli' ? t('audit.cli') : (r.staffEmail ?? DASH)}</td>
-                    <td>{openBtn(r, r.action)}</td>
+                    <td>{openBtn(r, actionLabel(r.action))}</td>
                     <td>{r.companyName ?? DASH}</td>
                     <td dir="ltr">{r.ip ?? DASH}</td>
                     <td title={r.reason}>{r.reason.length > 60 ? `${r.reason.slice(0, 60)}…` : r.reason}</td>
@@ -245,10 +248,10 @@ export function AuditTrailPage() {
                 <ol className="mo-dx-timeline">
                   {d.rows.map((r) => (
                     <li key={r.id}>
-                      <button type="button" className="mo-dx-event" aria-label={`${t('audit.open')} : ${r.action}`} onClick={() => setOpen(r)}>
+                      <button type="button" className="mo-dx-event" aria-label={`${t('audit.open')} : ${actionLabel(r.action)}`} onClick={() => setOpen(r)}>
                         <time dateTime={r.at}>{casaTime(r.at)}</time>
                         <span>
-                          <strong>{r.action}</strong>
+                          <strong>{actionLabel(r.action)}</strong>
                           <span className="mo-dx-event__meta">
                             <br />
                             {meta(r)}

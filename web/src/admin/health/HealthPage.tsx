@@ -191,7 +191,7 @@ export function HealthPage() {
     </button>
   );
   return (
-    <AdminPage title={t('menu.health')} end={reload}>
+    <AdminPage title={t('menu.health')} plainTitle={!!q.data} end={reload}>
       {q.loading && !q.data ? (
         <Loading />
       ) : q.error && !q.data ? (

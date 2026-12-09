@@ -89,6 +89,8 @@ export interface AdminApiOptions {
 export interface WriteOptions {
   /** 10 to 500 characters, written to the journal. */
   reason: string;
+  /** Reuse an id to retry the SAME write after an unclear failure (the server answers a replay with the first answer). */
+  clientEventId?: string;
 }
 
 export interface AdminApi {
@@ -161,10 +163,10 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
       return request<T>('POST', path, body ?? {});
     },
     write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<T>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) });
+      return request<T>('POST', path, { ...body, clientEventId: o.clientEventId ?? newId(), reason: cleanReason(o.reason) });
     },
     writeText(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<string>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) }, true);
+      return request<string>('POST', path, { ...body, clientEventId: o.clientEventId ?? newId(), reason: cleanReason(o.reason) }, true);
     },
     postBlob(path: string, body?: Record<string, unknown>) {
       return request<Blob>('POST', path, body ?? {}, false, true);

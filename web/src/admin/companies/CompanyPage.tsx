@@ -300,7 +300,7 @@ export function CompanyPage() {
   const q = useAdminGet<Company>(`/companies/${encodeURIComponent(id)}`);
   const parent = { label: t('menu.companies'), to: '/entreprises' };
   return (
-    <AdminPage title={q.data?.name ?? t('company.loading')} parent={parent}>
+    <AdminPage title={q.data?.name ?? t('company.loading')} plainTitle={!!q.data} parent={parent}>
       {q.loading && !q.data ? (
         <Loading />
       ) : q.error && !q.data ? (

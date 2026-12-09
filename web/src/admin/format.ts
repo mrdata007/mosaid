@@ -39,8 +39,12 @@ export function formatDh(centimes: number): string {
   return `${n}\u00a0DH`;
 }
 
+/** 3600 -> '3 600' (narrow no-break space between thousands, like the money; fr-MA would show a dot). */
 export function formatCount(n: number): string {
-  return new Intl.NumberFormat(ADMIN_LOCALE).format(n);
+  return new Intl.NumberFormat(ADMIN_LOCALE)
+    .formatToParts(n)
+    .map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
+    .join('');
 }
 
 export const GIB = 1024 ** 3;

@@ -246,6 +246,55 @@ describe('company page: subscription section', () => {
     expect(body).toMatchObject({ receivedOn: '2026-12-01', amountTtcCentimes: 89640, reference: 'VIR 4411', reason: REASON });
   });
 
+  it('an unclear failure (server error): the payments are read again first, then the retry reuses the SAME clientEventId', async () => {
+    const { user, calls } = renderAdmin(
+      {
+        'GET /session': [sessionAs('admin')],
+        [GET]: [ok(companyPage())],
+        [SUB]: [ok(sub()), ok(sub()), ok(sub())],
+        [`POST /companies/${COMPANY_ID}/payment`]: [fail(500, 'internal'), ok({ data: { companyId: COMPANY_ID, paymentId: PAYMENT_ID, invoiceNumber: 'FAC-2026-0002' } })],
+      },
+      PAGE,
+    );
+    const pay = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
+      const d = await screen.findByRole('dialog');
+      await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
+      await user.click(within(d).getByRole('button', { name: 'Continuer' }));
+    };
+    await pay();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vérifiez d’abord la liste des paiements');
+    // the subscription was read again before anything can be sent once more
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === `/companies/${COMPANY_ID}/subscription`).length).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Paiement reçu' })).toBeEnabled());
+    await pay();
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/payment')).length).toBe(2));
+    const posts = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/payment')).map((c) => (c.body as Record<string, unknown>).clientEventId);
+    expect(typeof posts[0]).toBe('string');
+    expect(posts[1]).toBe(posts[0]);
+  });
+
+  it('a clear refusal is a new action: the next try gets a new clientEventId', async () => {
+    const { user, calls } = renderAdmin(
+      {
+        'GET /session': [sessionAs('admin')],
+        [GET]: [ok(companyPage())],
+        [SUB]: [ok(sub())],
+        [`POST /companies/${COMPANY_ID}/payment`]: [fail(409, 'amount_mismatch'), fail(409, 'amount_mismatch')],
+      },
+      PAGE,
+    );
+    for (let i = 0; i < 2; i++) {
+      await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
+      const d = await screen.findByRole('dialog');
+      await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
+      await user.click(within(d).getByRole('button', { name: 'Continuer' }));
+      await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.path.endsWith('/payment')).length).toBe(i + 1));
+    }
+    const ids = calls.filter((c) => c.method === 'POST' && c.path.endsWith('/payment')).map((c) => (c.body as Record<string, unknown>).clientEventId);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
   it('a refusal of the server (amount not matching) is said in plain words, never a code', async () => {
     const { user } = renderAdmin(
       {

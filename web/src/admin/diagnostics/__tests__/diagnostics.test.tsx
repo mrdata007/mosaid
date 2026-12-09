@@ -104,7 +104,7 @@ const ev = (over: Record<string, unknown> = {}) => ({
   actor: 'staff',
   staffId: newId(),
   staffEmail: 'ali@mosaid.ma',
-  action: 'company.plan_set',
+  action: 'company.set_plan',
   companyId: newId(),
   companyName: 'Menuiserie Atlas',
   target: 'cible',
@@ -115,7 +115,7 @@ const ev = (over: Record<string, unknown> = {}) => ({
   result: 'ok',
   ...over,
 });
-const FACETS = { actions: ['company.plan_set', 'staff.disable'], staff: [{ id: newId(), email: 'ali@mosaid.ma' }], companies: [{ id: newId(), name: 'Menuiserie Atlas' }] };
+const FACETS = { actions: ['company.set_plan', 'staff.disable', 'foo.bar_baz'], staff: [{ id: newId(), email: 'ali@mosaid.ma' }], companies: [{ id: newId(), name: 'Menuiserie Atlas' }] };
 
 describe('journal', () => {
   it('diffOf puts changed fields first and handles nothing recorded', () => {
@@ -126,8 +126,13 @@ describe('journal', () => {
   it('table, drawer with IP and the diff; « — » where nothing was recorded', async () => {
     const rows = [ev(), ev({ action: 'staff.disable', ip: null, before: null, after: null, companyId: null, companyName: null })];
     const { user } = renderDx({ 'GET /diagnostics/audit': [ok({ total: 2, rows })], 'GET /diagnostics/audit/facets': [ok(FACETS)] }, '/diagnostics/journal');
-    expect(await screen.findByRole('button', { name: /company\.plan_set/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Voir le détail : company\.plan_set/ }));
+    expect(await screen.findByRole('button', { name: /Abonnement modifié/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    // French labels everywhere (table, filter options, aria-labels); a code nobody labelled shows as words; never the raw code
+    expect(screen.getByRole('option', { name: 'Membre de l’équipe désactivé' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Foo bar baz' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/company\.set_plan|staff\.disable|foo\.bar_baz/);
+    await user.click(screen.getByRole('button', { name: /Voir le détail : Abonnement modifié/ }));
     const drawer = screen.getByRole('dialog', { name: 'Détail de l\'action' });
     expect(drawer).toHaveTextContent('203.0.113.9');
     const planRow = within(drawer).getByText('planState').closest('tr') as HTMLElement;
@@ -137,7 +142,7 @@ describe('journal', () => {
     expect(within(drawer).getByText('tier').closest('tr')).not.toHaveAttribute('data-changed');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Voir le détail : staff\.disable/ }));
+    await user.click(screen.getByRole('button', { name: /Voir le détail : Membre de l’équipe désactivé/ }));
     const d2 = screen.getByRole('dialog');
     expect(d2).toHaveTextContent("Aucun avant / après n'est enregistré");
     expect(within(d2).getByText('Adresse IP').nextSibling).toHaveTextContent('—');
@@ -148,7 +153,7 @@ describe('journal', () => {
       { 'GET /diagnostics/audit': [ok({ total: 1, rows: [ev()] })], 'GET /diagnostics/audit/facets': [ok(FACETS)] },
       '/diagnostics/journal?vue=timeline&since=2026-12-01',
     );
-    expect(await screen.findByRole('button', { name: /Voir le détail : company\.plan_set/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Voir le détail : Abonnement modifié/ })).toBeInTheDocument();
     expect(document.querySelectorAll('.mo-dx-timeline h3, section > h3').length).toBeGreaterThan(0);
     expect(calls.find((c) => c.path === '/diagnostics/audit')!.query.get('since')).toBe('2026-12-01');
     await user.selectOptions(await screen.findByLabelText("Type d'action"), 'staff.disable');

@@ -164,3 +164,70 @@
 .mo-adm-badge-gap {
   margin-inline-start: 6px;
 }
+
+/* ---------- header: the nav never overflows (F1) ---------- */
+#admin .o-navbar__nav {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+#admin .mo-adm-sections {
+  min-inline-size: 0;
+}
+#admin .mo-adm-sections > li {
+  flex: none;
+}
+#admin .o-navbar__systray {
+  flex: none;
+}
+#admin .o-navbar__brand {
+  flex: none;
+}
+#admin .mo-adm-caret {
+  inline-size: var(--o-icon-sm);
+  block-size: var(--o-icon-sm);
+  transform: rotate(90deg);
+}
+#admin .mo-adm-current,
+#admin .o-navbar__item[aria-current="page"] {
+  background: var(--o-color-navbar-hover);
+}
+#admin .o-dropdown__menu .o-menu__item[aria-current="page"] {
+  font-weight: var(--o-font-weight-strong);
+}
+/* below 1200 px the seven entries no longer fit beside the brand and the search button: the one menu button takes over */
+@media (width < 75em) {
+  #admin .o-navbar__sections {
+    display: none;
+  }
+  #admin .o-navbar__burger {
+    display: block;
+  }
+}
+@media (width < 48em) {
+  #admin .o-navbar__brand {
+    display: none;
+  }
+}
+
+/* ---------- one page gutter for every admin page (F4) ---------- */
+#admin .o-content {
+  padding: var(--mo-s-4) var(--o-cp-pad-inline);
+}
+/* the older full-width lists keep their own cell padding: they run edge to edge under the title bar */
+#admin .o-content > .o-list__scroll {
+  margin: calc(-1 * var(--mo-s-4)) calc(-1 * var(--o-cp-pad-inline));
+}
+#admin .o-content > .o-form-bg {
+  margin-inline: calc(-1 * var(--o-cp-pad-inline));
+}
+
+/* ---------- tabular figures on numbers, dates, ICE, amounts (F3) ---------- */
+#admin .o-list,
+#admin .o-sheet,
+#admin .o-pager__value,
+#admin [data-num],
+#admin [dir="ltr"],
+#admin time,
+#admin .mo-adm-num {
+  font-variant-numeric: tabular-nums;
+}

@@ -45,7 +45,9 @@
     "health": "Santé du système",
     "audit": "Journal",
     "staff": "Équipe",
-    "payment": "Paiement"
+    "payment": "Paiement",
+    "diagnostics": "Diagnostics",
+    "more": "Plus"
   },
   "user": {
     "logout": "Se déconnecter",
@@ -604,6 +606,51 @@
     "fixPaidUntil": "Corriger la date payé jusqu'au",
     "fixPaidUntilTitle": "Corriger la date payé jusqu'au",
     "fixPaidUntilHelp": "Pour une correction (mauvais paiement, mois offert). La grâce repart à 10 jours après cette date. Il n'y a pas d'avoir : la facture déjà émise reste telle quelle.",
-    "fixPaidUntilLabel": "Payé jusqu'au (dernier jour payé)"
+    "fixPaidUntilLabel": "Payé jusqu'au (dernier jour payé)",
+    "checkFirst": "Vérifiez d’abord la liste des paiements : l’action a peut-être déjà été enregistrée."
+  },
+  "auditAction": {
+    "company": {
+      "activate_virement": "Activation par virement",
+      "activation_resend": "Lien d’activation renvoyé",
+      "add_ai_doc_pack": "Pack de documents IA ajouté",
+      "add_sector": "Secteur ajouté",
+      "create": "Entreprise créée",
+      "extend_grace": "Délai de grâce prolongé",
+      "issue_sheet": "Nouvelle fiche d’accès",
+      "record_payment": "Paiement enregistré",
+      "record_plan_choice": "Formule choisie enregistrée",
+      "reveal_phone": "Numéro de téléphone affiché",
+      "set_ai_budget": "Budget IA modifié",
+      "set_ai_switch": "Interrupteur IA modifié",
+      "set_construction_pack": "Pack chantier modifié",
+      "set_module": "Module activé ou désactivé",
+      "set_paid_until": "Date de fin de paiement modifiée",
+      "set_plan": "Abonnement modifié",
+      "set_plan_tier": "Niveau de formule modifié",
+      "set_storage_quota": "Quota de stockage modifié",
+      "set_subscription_rib": "RIB d’abonnement modifié"
+    },
+    "demo": {
+      "export": "Demandes de démo exportées",
+      "set_status": "Statut d’une demande de démo modifié"
+    },
+    "platform": {
+      "set_payment_account": "Compte de paiement modifié"
+    },
+    "self_signup": {
+      "approve": "Inscription acceptée",
+      "block": "Inscription bloquée",
+      "reject": "Inscription refusée"
+    },
+    "staff": {
+      "create": "Membre de l’équipe créé",
+      "disable": "Membre de l’équipe désactivé",
+      "enable": "Membre de l’équipe réactivé",
+      "password_changed": "Mot de passe modifié",
+      "pin_locked": "PIN bloqué",
+      "pin_set": "PIN défini ou modifié",
+      "reset": "Mot de passe réinitialisé"
+    }
   }
 }

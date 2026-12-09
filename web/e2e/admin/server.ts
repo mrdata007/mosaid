@@ -162,6 +162,12 @@ const config = loadAdminConfig({
   ADMIN_LOGIN_IP_MAX_PER_MIN: '1000',
   ADMIN_LOGIN_EMAIL_MAX_PER_MIN: '1000',
   ADMIN_IP_MAX_PER_MIN: '100000',
+  // Invented seller identity so the virement activation / payment success path works (the gate refuses without RC, ICE and IF).
+  RISMA_RC: '000001',
+  RISMA_ICE: '000000000000099',
+  RISMA_IF: '00000099',
+  RISMA_PATENTE: '00000001',
+  RISMA_CNSS: '0000001',
 });
 const onboarding = await makeCredentialOnboarding(config.pinPepper);
 const admin = buildAdminServer({ db: pool, config, hasher: staffHasher, onboarding });

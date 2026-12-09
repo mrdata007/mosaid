@@ -2,7 +2,7 @@
 // the download exists, starts with the UTF-8 BOM (French Excel), its header row is right and a formula is neutralised.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { confirmWithReason, staffLogin, state } from './helpers';
+import { confirmWithReason, goTo, staffLogin, state } from './helpers';
 
 const BOM = '﻿';
 const HEADER = '"Reçue le";"Prénom";"Nom";"Email";"Taille";"Entreprise";"ICE";"Rôle";"Source"';
@@ -10,7 +10,7 @@ const HEADER = '"Reçue le";"Prénom";"Nom";"Email";"Taille";"Entreprise";"ICE";
 test('5. demo requests: mark contacted, export the CSV', async ({ page }) => {
   const s = state();
   await staffLogin(page, s.staff.admin);
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'Demandes de démo', exact: true }).click();
+  await goTo(page, 'Demandes de démo', 'Plus');
 
   const nadia = page.getByRole('row').filter({ hasText: 'nadia.prospect@exemple.test' });
   await expect(nadia).toContainText('Nouvelle');

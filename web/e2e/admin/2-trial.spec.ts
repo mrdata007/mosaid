@@ -1,7 +1,7 @@
 // §9.2 Companies list -> one company -> extend its trial with a written reason -> its status changes -> the journal
 // shows the line (who, action, reason).
 import { expect, test } from '@playwright/test';
-import { confirmWithReason, openCompany, staffLogin, state } from './helpers';
+import { confirmWithReason, goTo, openCompany, staffLogin, state } from './helpers';
 
 const REASON = 'Client rappelé, essai prolongé pour finir la mise en place';
 
@@ -24,7 +24,7 @@ test('2. extend a trial with a reason -> status changes -> journal line', async 
   // the plan history holds the move with its reason
   await expect(page.getByRole('cell', { name: REASON })).toBeVisible();
 
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'Journal', exact: true }).click();
+  await goTo(page, 'Journal', 'Plus');
   const line = page.getByRole('row').filter({ hasText: REASON });
   await expect(line).toHaveCount(1);
   await expect(line).toContainText(s.staff.admin.email);

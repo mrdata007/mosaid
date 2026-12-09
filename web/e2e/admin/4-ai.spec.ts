@@ -1,12 +1,12 @@
 // §9.4 AI: the usage table shows the seeded numbers; on the company page, switch a document type on and set a
 // monthly budget (each with a written reason); the company page and the usage table follow.
 import { expect, test } from '@playwright/test';
-import { confirmWithReason, staffLogin, state } from './helpers';
+import { confirmWithReason, goTo, staffLogin, state } from './helpers';
 
 test('4. AI usage numbers, switch a document type on, set a budget', async ({ page }) => {
   const s = state();
   await staffLogin(page, s.staff.admin);
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'IA', exact: true }).click();
+  await goTo(page, 'IA', 'Plus');
 
   // seeded: 2 calls (1 ok, 1 failed), 2 x (1 500 + 300) tokens, 4 + 1 USD, Marchés budget 24 USD -> 20.8 %
   const row = page.getByRole('row').filter({ hasText: 'IA Gamma E2E' });
@@ -47,7 +47,7 @@ test('4. AI usage numbers, switch a document type on, set a budget', async ({ pa
   await expect(page.locator('.o-field').filter({ has: page.getByText('IA ce mois', { exact: true }) })).toContainText(/5,00\s?\$(?:US)? sur 25,00\s?\$(?:US)?/);
 
   // the usage table follows the new budget: 5 of 25 = 20 %
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'IA', exact: true }).click();
+  await goTo(page, 'IA', 'Plus');
   const after = page.getByRole('row').filter({ hasText: 'IA Gamma E2E' }).getByRole('cell');
   await expect(after.nth(6)).toHaveText(/^25,00\s?\$(?:US)?$/);
   await expect(after.nth(7)).toHaveText(/^20\s?%$/);

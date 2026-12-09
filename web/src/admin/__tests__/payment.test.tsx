@@ -8,12 +8,15 @@ const ACCOUNT = { last4: '4921', holder: 'RISMA Technologies SASU', bank: 'Banqu
 
 describe('Admin payment account page', () => {
   it('shows the holder, the bank and the last 4 digits only; the menu entry is for admins', async () => {
-    renderAdmin({ 'GET /session': [sessionAs('admin')], 'GET /payment-account': [ok(ACCOUNT)] }, '/paiement');
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('admin')], 'GET /payment-account': [ok(ACCOUNT)] }, '/paiement');
     expect(await screen.findByText('RISMA Technologies SASU')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Paiement' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByText('Banque test')).toBeInTheDocument();
     expect(screen.getByText('•••• 4921')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(VALID);
-    expect(screen.getAllByRole('link', { name: 'Paiement' }).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Plus' }));
+    expect(screen.getByRole('menuitem', { name: 'Paiement' })).toBeInTheDocument();
   });
 
   it('empty: no RIB yet says what owners see', async () => {
@@ -22,9 +25,10 @@ describe('Admin payment account page', () => {
   });
 
   it('error: a refused read shows the error state, and no menu entry for other roles', async () => {
-    renderAdmin({ 'GET /session': [sessionAs('exploitation')], 'GET /payment-account': [fail(403, 'forbidden_role')] }, '/paiement');
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('exploitation')], 'GET /payment-account': [fail(403, 'forbidden_role')] }, '/paiement');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Paiement' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Plus' }));
+    expect(screen.queryByRole('menuitem', { name: 'Paiement' })).toBeNull();
   });
 
   it('saves a valid RIB (spaces allowed), refuses a wrong key, never shows the number back', async () => {
