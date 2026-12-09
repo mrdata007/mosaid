@@ -1,0 +1,97 @@
+// Types and the small pure rules of the tenants screens (no React): answer shapes from the contract, the activation preview
+// (it mirrors record_payment_once so the dialog shows what the database will decide), KPI deltas, sorting keys.
+import type { z } from '@erp/contract';
+import type {
+  AdminExecutiveAnswer,
+  AdminRenewalsAnswer,
+  AdminTenantOverviewAnswer,
+  AdminTenantSearchAnswer,
+  AdminTenantsAnswer,
+} from '../../../../contract/src/admin-tenants';
+
+export type TenantsAnswer = z.output<typeof AdminTenantsAnswer>;
+export type TenantRow = TenantsAnswer['rows'][number];
+export type TenantOverview = z.output<typeof AdminTenantOverviewAnswer>;
+export type RenewalsAnswer = z.output<typeof AdminRenewalsAnswer>;
+export type SearchAnswer = z.output<typeof AdminTenantSearchAnswer>;
+export type ExecutiveAnswer = z.output<typeof AdminExecutiveAnswer>;
+
+export const PLAN_TIERS = ['atelier', 'pro', 'marches'] as const;
+export const STATUS_FILTERS = ['active', 'trial', 'expired', 'suspended', 'dormant'] as const;
+export const SECTORS = ['btp', 'amenagement', 'negoce', 'fabrication'] as const;
+export const SORTS = ['name', 'plan', 'status', 'paid_until', 'users', 'activity', 'created'] as const;
+export type Sort = (typeof SORTS)[number];
+
+const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** 'YYYY-MM-DD' + n days, in UTC so the browser's time zone never moves the day. */
+export function addDays(day: string, n: number): string {
+  const m = DAY_RE.exec(day);
+  if (!m) return day;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Last day of a period that starts on `start` (inclusive): quarterly 3 months, yearly 12 months, minus one day. Same rule as the database. */
+export function periodEnd(start: string, period: 'quarterly' | 'yearly'): string {
+  const m = DAY_RE.exec(start);
+  if (!m) return start;
+  const months = period === 'yearly' ? 12 : 3;
+  const target = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(Number(m[3]), lastDay));
+  return addDays(target.toISOString().slice(0, 10), -1);
+}
+
+/** Where the period a payment opens starts (record_payment_once): after the old period while it, with its grace, is not over; the end of a running trial; else the day received. */
+export function periodStart(o: { receivedOn: string; planState: string; paidUntil: string | null; graceUntil: string | null; trialEndsOn: string | null }): string {
+  if (o.paidUntil && o.graceUntil && o.graceUntil >= o.receivedOn) return addDays(o.paidUntil, 1);
+  if (o.planState === 'trial' && o.trialEndsOn && o.trialEndsOn > o.receivedOn) return o.trialEndsOn;
+  return o.receivedOn;
+}
+
+/** TTC of an HT amount in centimes, VAT rounded half up (app._vat_centimes). */
+export function ttcOf(htCentimes: number, vatBp: number): number {
+  return htCentimes + Math.floor((htCentimes * vatBp + 5000) / 10000);
+}
+
+/** The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null. */
+export function gridTtc(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
+  if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.amountTtcCentimes;
+  const row = o.priceGrid.find((g) => g.planTier === tier);
+  if (!row) return null;
+  return ttcOf(period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes, o.vatBp);
+}
+
+/** '1 234,56' or '1234.5' -> centimes; null when it is not an amount. Western digits only. */
+export function dhToCentimes(raw: string): number | null {
+  const v = raw.replace(/[\s  ]/g, '');
+  if (!/^\d{1,9}([.,]\d{1,2})?$/.test(v)) return null;
+  const [whole = '0', frac = ''] = v.replace(',', '.').split('.');
+  return Number(whole) * 100 + Number((frac + '00').slice(0, 2));
+}
+
+/** Centimes -> '896,40' for a field (no currency, no group). */
+export function centimesField(c: number): string {
+  return `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+}
+
+export type Direction = 'up' | 'down' | 'flat';
+export function direction(value: number, previous: number): Direction {
+  return value > previous ? 'up' : value < previous ? 'down' : 'flat';
+}
+
+/** Whole-percent change, null when there is no base to compare with. */
+export function percentChange(value: number, previous: number): number | null {
+  if (previous === 0) return null;
+  return Math.round(((value - previous) / previous) * 100);
+}
+
+/** The pills a row shows besides its status. */
+export function extraPills(r: Pick<TenantRow, 'billing' | 'dormant'>): ('overdue' | 'dormant')[] {
+  const out: ('overdue' | 'dormant')[] = [];
+  if (r.billing === 'overdue') out.push('overdue');
+  if (r.dormant) out.push('dormant');
+  return out;
+}
