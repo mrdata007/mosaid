@@ -210,6 +210,7 @@ export function TenantDrawer({ id, name, activate, onActivate, onClose, onChange
                     <ActivationForm
                       overview={o}
                       onCancel={() => onActivate(false)}
+                      onRecheck={q.reload}
                       onDone={() => {
                         setAnnounce(t('activate.submit'));
                         onActivate(false);

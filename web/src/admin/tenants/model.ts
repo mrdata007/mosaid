@@ -56,6 +56,12 @@ export function ttcOf(htCentimes: number, vatBp: number): number {
   return htCentimes + Math.floor((htCentimes * vatBp + 5000) / 10000);
 }
 
+/** The grid price HT (centimes) of a plan and period, or null. */
+export function gridHt(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
+  const row = o.priceGrid.find((g) => g.planTier === tier);
+  return row ? (period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes) : null;
+}
+
 /** The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null. */
 export function gridTtc(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
   if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.amountTtcCentimes;

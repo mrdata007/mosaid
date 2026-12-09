@@ -112,8 +112,12 @@ describe('tenants: directory', () => {
     const a = await company('Zellige Dir', { city: 'Fès', ice: '001234567000089', email: 'karim.zellige@example.ma' });
     const hit = async (q: string) => ((await get(lectCookie, `/admin/v1/tenants?search=${encodeURIComponent(q)}`)).body.rows as { id: string }[]).map((r) => r.id);
     expect(await hit('zellige dir')).toEqual([a.companyId]);
-    expect(await hit('0012345 67000')).toEqual([a.companyId]);
-    expect(await hit('karim.zellige@')).toEqual([a.companyId]);
+    expect(await hit('001 234 567 000 089')).toEqual([a.companyId]);
+    expect(await hit('KARIM.Zellige@example.ma')).toEqual([a.companyId]);
+    // an ICE or an e-mail is found by its full value only, never by a fragment
+    expect(await hit('0012345')).toEqual([]);
+    expect(await hit('karim.zellige@')).toEqual([]);
+    expect(await hit('karim.zellige')).toEqual([]);
     expect(await hit('fès')).toContain(a.companyId);
     expect(await hit('introuvable-xyz')).toEqual([]);
     const r = await get(lectCookie, '/admin/v1/tenants?search=zellige');
@@ -162,7 +166,7 @@ describe('tenants: command palette search, overview, renewals', () => {
     expect((r.body.rows as { matched: string }[]).every((x) => x.matched === 'name')).toBe(true);
     expect((await get(lectCookie, '/admin/v1/tenants/search?q=')).body.rows).toEqual([]);
     const byEmail = await company('Palette Mail', { email: 'unique.palette.mail@example.ma' });
-    const m = await get(lectCookie, '/admin/v1/tenants/search?q=unique.palette.mail');
+    const m = await get(lectCookie, '/admin/v1/tenants/search?q=unique.palette.mail%40example.ma');
     expect(m.body.rows).toMatchObject([{ id: byEmail.companyId, matched: 'email' }]);
   });
 
@@ -207,6 +211,12 @@ describe('tenants: command palette search, overview, renewals', () => {
 describe('tenants: executive KPIs', () => {
   it('counts MRR, payers, trials and the previous period', async () => {
     const a = await company('Kpi Payeur');
+    const before0 = (await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number }; trials: { value: number } };
+    // a trial that has not ended: the payment is recorded but its period starts at the end of the trial, so it is not paying yet
+    const early = await company('Kpi Essai Paye');
+    expect((await post(admCookie, `/admin/v1/tenants/${early.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() })).status).toBe(200);
+    expect(((await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number } }).paying.value).toBe(before0.paying.value);
+    await sql(`UPDATE companies SET trial_ends_on = app._casablanca_day(now()) - 1 WHERE id = $1`, [a.companyId]);
     const choice = await post(admCookie, `/admin/v1/tenants/${a.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() });
     expect(choice.status).toBe(200);
     const before = await get(lectCookie, '/admin/v1/executive');
@@ -215,8 +225,14 @@ describe('tenants: executive KPIs', () => {
     // 74 700 centimes HT a quarter = 24 900 a month
     expect(k.mrr.value).toBeGreaterThanOrEqual(24900);
     expect(k.paying.value).toBeGreaterThanOrEqual(1);
+    expect(k.paying.value).toBe(before0.paying.value + 1);
     expect(k.paying.previous).toBeLessThan(k.paying.value);
     expect(k.trials.value).toBeGreaterThan(0);
+    // the grace counts as paying: paid-until 5 days ago is inside the 10 days of grace, 15 days ago is not
+    await sql(`UPDATE companies SET paid_until = app._casablanca_day(now()) - 5, grace_until = app._casablanca_day(now()) + 5 WHERE id = $1`, [a.companyId]);
+    expect(((await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number } }).paying.value).toBe(k.paying.value);
+    await sql(`UPDATE companies SET paid_until = app._casablanca_day(now()) - 15, grace_until = app._casablanca_day(now()) - 5 WHERE id = $1`, [a.companyId]);
+    expect(((await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number } }).paying.value).toBe(k.paying.value - 1);
     expect(k.asOf).toBe(await today());
   });
 });
@@ -230,7 +246,7 @@ describe('tenants: activate by transfer', () => {
     const body = { clientEventId: ev, tier: 'pro', period: 'yearly', receivedOn: day, reference: 'VIR 2026/12', note: NOTE };
     const r = await post(admCookie, url, body);
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ planTier: 'pro', period: 'yearly', ttcCentimes: 598800, reference: 'VIR 2026/12', renewalAdjusted: false });
+    expect(r.body.data).toMatchObject({ planTier: 'pro', period: 'yearly', ttcCentimes: 598800, reference: 'VIR 2026/12' });
     const again = await post(admCookie, url, body);
     expect(again.body).toEqual(r.body);
     const o = await get(lectCookie, `/admin/v1/tenants/${co.companyId}/overview`);
@@ -245,14 +261,15 @@ describe('tenants: activate by transfer', () => {
     expect((second.body.data as { periodStart: string }).periodStart).toBe(await plusDaysOf((r.body.data as { paidUntil: string }).paidUntil, 1));
   });
 
-  it('a chosen renewal date moves paid-until and its grace', async () => {
+  it('no date can be typed: a renewal date is refused, paid-until is the computed end', async () => {
     const co = await company('Activ Date');
-    const want = await plusDays(120);
-    const r = await post(admCookie, `/admin/v1/tenants/${co.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today(), paidUntil: want });
+    const url = `/admin/v1/tenants/${co.companyId}/activate-virement`;
+    const refused = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today(), paidUntil: await plusDays(400) });
+    expect(refused.status).toBe(400);
+    const r = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() });
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ paidUntil: want, renewalAdjusted: true });
-    const rows = await sql<{ paid_until: string; grace_until: string }>(`SELECT paid_until::text, grace_until::text FROM companies WHERE id = $1`, [co.companyId]);
-    expect(rows[0]).toMatchObject({ paid_until: want, grace_until: await plusDays(130) });
+    const rows = await sql<{ paid_until: string; end: string }>(`SELECT c.paid_until::text, p.period_end::text AS end FROM companies c JOIN app.subscription_payments p ON p.company_id = c.id WHERE c.id = $1`, [co.companyId]);
+    expect(rows[0]!.paid_until).toBe(rows[0]!.end);
   });
 
   it('is all or nothing: a wrong amount records no plan and no payment', async () => {
