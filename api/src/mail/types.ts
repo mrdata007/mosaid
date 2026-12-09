@@ -1,8 +1,8 @@
 // Automatic e-mails (design docs/superpowers/specs/2026-11-20-email-notifications-design.md).
 import type { MailTemplate } from './brevo.js';
 
-/** The six automatic e-mails, in send order inside one run (the owner summary last: it reports the run). */
-export const MAIL_KINDS = ['c1_reminder', 'c2_quote', 'c3_statement', 'm1_new', 'm2_deadlines', 'i1_owner'] as const;
+/** The automatic e-mails, in send order inside one run (the owner summary last: it reports the run). */
+export const MAIL_KINDS = ['c1_reminder', 'c2_quote', 'c3_statement', 'm1_new', 'm2_deadlines', 'instrument_due', 'i1_owner'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 /**

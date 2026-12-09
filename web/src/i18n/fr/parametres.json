@@ -779,7 +779,8 @@
       "c3_statement": "Relevés de compte (le 1er du mois)",
       "i1_owner": "Résumé quotidien du propriétaire",
       "m1_new": "Nouveaux avis des marchés (jours ouvrés)",
-      "m2_deadlines": "Dates limites des marchés (le lundi)"
+      "m2_deadlines": "Dates limites des marchés (le lundi)",
+      "instrument_due": "Échéances des chèques et LCN (à 7 jours, 3 jours et le jour même)"
     },
     "cap": "Plafond d'envois par jour",
     "capSave": "Enregistrer le plafond",

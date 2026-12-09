@@ -14,7 +14,7 @@ import { MailSection } from '../notifications';
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Prefs = OpOutput<typeof mailPrefsGet>;
 const SESSION = { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } };
-const OFF: Settings = { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, dailyCap: 200 };
+const OFF: Settings = { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: true, dailyCap: 200 };
 const ROWS: OpOutput<typeof mailOutboxList> = [
   {
     id: '11111111-1111-4111-8111-111111111111',
@@ -69,6 +69,14 @@ describe('E-mails automatiques (owner)', () => {
     expect(c1).not.toBeChecked();
     await user.click(c1);
     await waitFor(() => expect(calls('mail.settings_set')).toEqual([{ fields: { c1On: true } }]));
+  });
+
+  it('the cheque / LCN due-date reminders switch is on by default and one click turns exactly it off', async () => {
+    const { user, calls } = mount();
+    const sw = await screen.findByRole('checkbox', { name: /Échéances des chèques et LCN/ });
+    expect(sw).toBeChecked();
+    await user.click(sw);
+    await waitFor(() => expect(calls('mail.settings_set')).toEqual([{ fields: { instrumentsOn: false } }]));
   });
 
   it('the master switch asks first; nothing is saved until "Oui, activer"', async () => {

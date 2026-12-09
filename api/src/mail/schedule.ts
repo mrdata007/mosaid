@@ -18,9 +18,9 @@ export function casaDayFromIso(iso: string): CasaDay {
   return { iso, weekday: (((d.getUTCDay() + 6) % 7) + 1) as CasaDay['weekday'], dom: d.getUTCDate() };
 }
 
-/** Monday: C1, C2, M2. The 1st: C3. Monday to Friday: M1. Every day: I1. In send order (I1 last). */
+/** Monday: C1, C2, M2. The 1st: C3. Monday to Friday: M1. Every day: I1 and the cheque / LCN due-date reminders (instrument_due). In send order (I1 last). */
 export function dueKinds(d: CasaDay): MailKind[] {
-  const due = new Set<MailKind>(['i1_owner']);
+  const due = new Set<MailKind>(['i1_owner', 'instrument_due']);
   if (d.weekday === 1) ['c1_reminder', 'c2_quote', 'm2_deadlines'].forEach((k) => due.add(k as MailKind));
   if (d.dom === 1) due.add('c3_statement');
   if (d.weekday <= 5) due.add('m1_new');

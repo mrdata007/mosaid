@@ -4,19 +4,19 @@ import { casaDayFromIso, dueKinds, isoWeekKey, monthKey } from '../src/mail/sche
 
 describe('dueKinds', () => {
   it('a Monday: the weekly customer e-mails, both Marchés e-mails, the owner summary last', () => {
-    expect(dueKinds(casaDayFromIso('2026-11-16'))).toEqual(['c1_reminder', 'c2_quote', 'm1_new', 'm2_deadlines', 'i1_owner']);
+    expect(dueKinds(casaDayFromIso('2026-11-16'))).toEqual(['c1_reminder', 'c2_quote', 'm1_new', 'm2_deadlines', 'instrument_due', 'i1_owner']);
   });
-  it('a Tuesday: the daily Marchés e-mail and the owner summary', () => {
-    expect(dueKinds(casaDayFromIso('2026-11-17'))).toEqual(['m1_new', 'i1_owner']);
+  it('a Tuesday: the daily Marchés e-mail, the cheque / LCN due dates and the owner summary', () => {
+    expect(dueKinds(casaDayFromIso('2026-11-17'))).toEqual(['m1_new', 'instrument_due', 'i1_owner']);
   });
-  it('a Saturday: only the owner summary (no Marchés digest at the weekend)', () => {
-    expect(dueKinds(casaDayFromIso('2026-11-21'))).toEqual(['i1_owner']);
+  it('a Saturday: the cheque / LCN due dates and the owner summary (no Marchés digest at the weekend)', () => {
+    expect(dueKinds(casaDayFromIso('2026-11-21'))).toEqual(['instrument_due', 'i1_owner']);
   });
   it('the 1st of the month (a Tuesday) adds the statement', () => {
-    expect(dueKinds(casaDayFromIso('2026-12-01'))).toEqual(['c3_statement', 'm1_new', 'i1_owner']);
+    expect(dueKinds(casaDayFromIso('2026-12-01'))).toEqual(['c3_statement', 'm1_new', 'instrument_due', 'i1_owner']);
   });
   it('a Monday that is the 1st: everything', () => {
-    expect(dueKinds(casaDayFromIso('2027-02-01'))).toEqual(['c1_reminder', 'c2_quote', 'c3_statement', 'm1_new', 'm2_deadlines', 'i1_owner']);
+    expect(dueKinds(casaDayFromIso('2027-02-01'))).toEqual(['c1_reminder', 'c2_quote', 'c3_statement', 'm1_new', 'm2_deadlines', 'instrument_due', 'i1_owner']);
   });
 });
 
