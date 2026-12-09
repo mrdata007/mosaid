@@ -523,7 +523,9 @@ export function renderInstrumentDue(i: InstrumentDueInput): Rendered {
       : `- ${what}${part} : ${formatMad(x.amountCentimes)}, échéance le ${formatDay(x.dueDate)}`;
   };
   const heading = (d: number) =>
-    ar ? `${d === 0 ? 'اليوم' : d === 1 ? 'غداً' : `بعد ${d} أيام`}:` : `${d === 0 ? "Aujourd'hui" : d === 1 ? 'Demain' : `Dans ${d} jours`} :`;
+    ar
+      ? `${d === 0 ? 'اليوم' : d === 1 ? 'غداً' : d === 2 ? 'بعد يومين' : `بعد ${d} أيام`}:`
+      : `${d === 0 ? "Aujourd'hui" : d === 1 ? 'Demain' : `Dans ${d} jours`} :`;
   const group = (xs: InstrumentDueItem[], dir: 'in' | 'out') => {
     const g = xs.filter((x) => x.direction === dir);
     if (g.length === 0) return [];

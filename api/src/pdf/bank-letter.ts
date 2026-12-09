@@ -228,6 +228,7 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) {
       doc.switchToPage(range.start + i);
+      doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor('#6b7280');
       doc.text(`${d.displayNumber} — page ${i + 1} / ${range.count}`, left, H - 34, { width: contentW, align: 'right', lineBreak: false });
     }

@@ -203,19 +203,31 @@ export function renderSheet(d: SheetDoc): Promise<Buffer> {
     if (ind?.belowMinimumMargin) facts.push([w.belowMin, '!']);
     if (keyPrice) facts.push([w.keyUnit, keyPrice]);
     const colW = USABLE / 2;
+    const labelW = colW * 0.48;
+    const valueW = colW * 0.52;
     for (let i = 0; i < facts.length; i += 2) {
-      ensure(16);
+      let rowH = 15;
+      for (let j = 0; j < 2; j++) {
+        const f = facts[i + j];
+        if (!f) continue;
+        doc.font('Helvetica').fontSize(9);
+        const lh = heightOf(doc, f[0], { width: labelW - 6 });
+        doc.font('Helvetica-Bold').fontSize(9);
+        const vh = heightOf(doc, f[1], { width: valueW - 8 });
+        rowH = Math.max(rowH, Math.max(lh, vh) + 4);
+      }
+      ensure(rowH);
       const rowTop = y;
       for (let j = 0; j < 2; j++) {
         const f = facts[i + j];
         if (!f) continue;
         const x0 = j * colW;
         doc.font('Helvetica').fontSize(9);
-        arText(doc, f[0], edge(x0, colW * 0.55), rowTop, { width: colW * 0.55 - 6, align: startAlign });
+        arText(doc, f[0], edge(x0, labelW), rowTop, { width: labelW - 6, align: startAlign });
         doc.font('Helvetica-Bold');
-        arText(doc, f[1], edge(x0 + colW * 0.55, colW * 0.45 - 8), rowTop, { width: colW * 0.45 - 8, align: endAlign });
+        arText(doc, f[1], edge(x0 + labelW, valueW - 8), rowTop, { width: valueW - 8, align: endAlign });
       }
-      y = rowTop + 15;
+      y = rowTop + rowH;
     }
     y += 6;
 

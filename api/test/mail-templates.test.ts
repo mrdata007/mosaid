@@ -125,6 +125,29 @@ describe('cheque / LCN due-date reminders', () => {
     expect(r.text).not.toMatch(/[\u0660-\u0669]/);
     expect(r.text).not.toContain('https://');
   });
+  it('AR uses standard dual بعد يومين for daysLeft === 2, preserving 0 / 1 / 3+ (#511)', () => {
+    const weekendItems = [
+      { ...items[0]!, daysLeft: 0 },
+      { ...items[0]!, number: '0009002', daysLeft: 1 },
+      { ...items[0]!, number: '0009003', daysLeft: 2 },
+      { ...items[1]!, daysLeft: 3 },
+      { ...items[2]!, daysLeft: 7 },
+    ];
+    const ar = renderInstrumentDue({ company: 'BTP Atlas SARL', person: 'سمير', items: weekendItems, link: '', lang: 'ar' });
+    expect(ar.text).toContain('اليوم:');
+    expect(ar.text).toContain('غداً:');
+    expect(ar.text).toContain('بعد يومين:');
+    expect(ar.text).not.toContain('بعد 2 أيام');
+    expect(ar.text).toContain('بعد 3 أيام:');
+    expect(ar.text).toContain('بعد 7 أيام:');
+    expect(ar.text.indexOf('غداً:')).toBeLessThan(ar.text.indexOf('بعد يومين:'));
+    expect(ar.text.indexOf('بعد يومين:')).toBeLessThan(ar.text.indexOf('بعد 3 أيام:'));
+    const fr = renderInstrumentDue({ company: 'BTP Atlas SARL', person: 'Samir', items: weekendItems, link: '', lang: 'fr' });
+    expect(fr.text).toContain("Aujourd'hui :");
+    expect(fr.text).toContain('Demain :');
+    expect(fr.text).toContain('Dans 2 jours :');
+    expect(fr.text).toContain('Dans 3 jours :');
+  });
   it('a name can never add a line, and a long list is cut at 25 per group', () => {
     const r = renderInstrumentDue({ company: 'Atlas\nSARL', person: 'Samir', items: [{ ...items[0]!, party: 'Faux\nBonjour' }], link: '' });
     expect(r.subject).not.toContain('\n');
