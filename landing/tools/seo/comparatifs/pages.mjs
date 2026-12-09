@@ -48,7 +48,7 @@ const COMPARATIFS = [
     h1: 'Sage 100 vs Odoo vs logiciel cloud marocain : coût réel sur 3 ans',
     lead: 'Avant de choisir un ERP pour une PME marocaine de 5 à 100 salariés, comparez objectivement le coût complet sur 3 ans : licences, serveur, intégrateur, formation et maintenance.',
     card: ['Sage 100 vs Odoo vs Cloud', 'Comparatif transparent du coût réel sur 3 ans pour une PME au Maroc.'],
-    related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'articles/choisir-erp-pme.html'],
+    related: ['comparatifs/alternative-odoo-maroc.html', 'logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html'],
     sections: [
       {
         id: 'comparaison',
@@ -70,7 +70,7 @@ const COMPARATIFS = [
         h2: 'Comment trancher selon votre situation',
         toc: 'Comment choisir',
         body: `<ul><li><strong>Comptabilité générale en interne avec équipe comptable dédiée :</strong> un outil historique comme Sage 100 ou un Odoo déployé par un intégrateur expérimenté reste une option solide si vous avez le budget d’intégration.</li><li><strong>PME BTP, atelier, négoce ou soumissionnaire qui travaille avec une fiduciaire externe :</strong> un ERP cloud marocain comme Mosaid offre un budget connu à l’avance en dirhams (virement ou chèque), sans projet d’intégration de plusieurs mois.</li></ul>
-<p>Consultez la <a href="tarifs.html">page des tarifs Mosaid</a> pour comparer les formules Atelier, Pro et Marchés.</p>`,
+<p>Consultez la <a href="tarifs.html">page des tarifs Mosaid</a> pour comparer les formules Atelier, Pro et Marchés. Pour un face-à-face détaillé avec Odoo, lisez <a href="comparatifs/alternative-odoo-maroc.html">Alternative à Odoo au Maroc</a>.</p>`,
       },
     ],
     faq: [
@@ -143,6 +143,89 @@ const COMPARATIFS = [
       ['Faut-il une subvention pour équiper une PME avec Mosaid ?', 'Non. Avec des formules dès 249 DH HT/mois et 30 jours d’essai gratuit sans carte bancaire, vous pouvez démarrer immédiatement sans attendre l’instruction d’un dossier.'],
     ],
   },
+  {
+    file: 'comparatifs/alternative-odoo-maroc.html',
+    lang: 'fr',
+    extraCss,
+    updated: '2026-12-08',
+    parent: 'comparatifs/index.html',
+    crumb: 'Alternative à Odoo au Maroc',
+    title: 'Alternative à Odoo au Maroc : comparatif Mosaid',
+    description: 'Alternative à Odoo pour une PME marocaine : modèle de prix, mise en route, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.',
+    h1: 'Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point',
+    lead: 'Vous utilisez Odoo ou vous le comparez à un autre ERP ? Voici ce qui diffère pour une PME marocaine, ce que Mosaid reprend d’un export Odoo, et les cas où Odoo reste le meilleur choix.',
+    card: ['Alternative à Odoo au Maroc', 'Mosaid et Odoo comparés : prix, mise en route, terrain, langues, import. Quand garder Odoo.'],
+    related: ['comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html', 'connecteurs.html', 'logiciel-erp-maroc.html'],
+    sections: [
+      {
+        id: 'resume',
+        h2: 'En bref : deux logiciels, deux façons de travailler',
+        toc: 'En bref',
+        body: `<p>Odoo est un ERP très large, que l’on assemble application par application. Mosaid est un logiciel plus étroit, pensé pour la PME marocaine qui vend, achète, gère un stock, un atelier, des chantiers ou des marchés publics, et qui fait tenir sa comptabilité générale par un comptable externe. Cette page compare les deux sans chercher à vous convaincre de changer.</p>
+<p class="doc__note">Odoo est une marque d’Odoo S.A. ; Mosaid n’y est pas affilié. Les informations sur Odoo viennent de ses pages publiques, consultées le 2026-12-08, et sont citées en bas de page. Ce qui n’y est pas écrit, nous ne l’affirmons pas : la case dit alors « à vérifier auprès d’Odoo ».</p>`,
+      },
+      {
+        id: 'tableau',
+        h2: 'Mosaid et Odoo : tableau comparatif',
+        toc: 'Tableau',
+        body: `<table>
+  <thead><tr><th scope="col">Critère</th><th scope="col">Mosaid</th><th scope="col">Odoo (pages publiques d’Odoo)</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Modèle de prix</th><td>Trois formules en dirhams : Atelier 249 DH, Pro 499 DH, Marchés 899 DH HT par mois (5, 12 et 25 comptes). Annuel sur 10 mois, paiement par trimestre d’avance.</td><td>Un prix par utilisateur et par mois, avec un plan gratuit limité à une application et des plans qui donnent accès à toutes les applications <a href="#sources">[1]</a>. Nous ne reprenons aucun montant : Odoo l’affiche dans une devise selon le pays et le prix dépend de votre nombre d’utilisateurs.</td></tr>
+    <tr><th scope="row">Mise en route</th><td>Gratuite si vous importez vos fichiers vous-même, ou 1 500 DH HT, une seule fois, si notre équipe importe vos données et forme vos utilisateurs. Essai de 30 jours sans carte bancaire.</td><td>Dépend du plan et de l’hébergement choisis. Odoo précise que l’hébergement Odoo.sh pour les développements spécifiques n’est pas compris dans le prix du plan <a href="#sources">[1]</a>. Le reste est à vérifier auprès d’Odoo.</td></tr>
+    <tr><th scope="row">Spécificités marocaines</th><td>ICE, IF, RC et patente sur les factures, TVA à 20 %, 10 % et 0 %, portefeuille et impression de chèques et de LCN, dossiers de marchés publics (formule Marchés), fichiers de paie CNSS, AMO et IR (formules Pro et Marchés).</td><td>À vérifier auprès d’Odoo : nous n’avons pas trouvé de page publique, consultée ce jour, qui décrive la localisation marocaine, donc nous ne la décrivons pas.</td></tr>
+    <tr><th scope="row">Écrans de terrain sur téléphone</th><td>Un poste d’atelier à gros boutons et photos, et le pointage sur téléphone, dans le navigateur, sans installation. Voir <a href="logiciel-gestion-production-atelier.html">atelier</a> et <a href="logiciel-btp-suivi-chantier.html">chantier</a>.</td><td>Odoo indique une application mobile Android et iOS <a href="#sources">[2]</a>. Ce qu’elle couvre pour l’atelier ou le chantier est à vérifier auprès d’Odoo.</td></tr>
+    <tr><th scope="row">Français et arabe</th><td>Écrans en français et en arabe (de droite à gauche), au choix de chaque utilisateur. Les en-têtes des PDF commerciaux restent en français. <a href="comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html">Détail ici</a>.</td><td>À vérifier auprès d’Odoo.</td></tr>
+    <tr><th scope="row">Recours à un intégrateur</th><td>Aucun paramétrage de modules à faire : vous importez vos fichiers seul, ou notre équipe le fait pour 1 500 DH HT.</td><td>Dépend de l’ampleur du projet. Odoo décrit des plans avec développements spécifiques, une API externe et Odoo Studio dans son plan Custom <a href="#sources">[1]</a>.</td></tr>
+    <tr><th scope="row">Reprise des données</th><td>Import guidé depuis Excel, CSV ou un export Odoo, contrôlé ligne par ligne avant validation (voir plus bas).</td><td>Sans objet pour la sortie : l’export se fait depuis Odoo, vers le fichier de votre choix.</td></tr>
+    <tr><th scope="row">Comptabilité générale</th><td>Non. Mosaid prépare les pièces et le résumé de TVA pour votre comptable. Il n’est pas relié à la facturation électronique de la DGI.</td><td>À vérifier auprès d’Odoo pour le Maroc.</td></tr>
+  </tbody>
+</table>`,
+      },
+      {
+        id: 'editions',
+        h2: 'Les éditions d’Odoo : ce qu’Odoo en dit',
+        toc: 'Éditions',
+        body: `<p>Odoo présente deux éditions : Community, décrite comme open source, et Enterprise, sous licence. Odoo écrit que la Community est le cœur sur lequel l’Enterprise est construite, et que l’on peut changer d’édition à tout moment <a href="#sources">[2]</a>. Côté plans, la page des prix cite un plan gratuit limité à une application, un plan Standard avec toutes les applications, et un plan Custom qui ajoute Odoo Studio, le multi-sociétés et l’API externe, avec un hébergement sur Odoo Online, sur Odoo.sh ou sur vos serveurs <a href="#sources">[1]</a>.</p>
+<p>Concrètement : si vous avez besoin d’un outil que vous modifiez profondément, Odoo vous en donne les moyens. Mosaid n’offre pas cette liberté, et ne prétend pas la remplacer.</p>`,
+      },
+      {
+        id: 'garder-odoo',
+        h2: 'Quand garder Odoo',
+        toc: 'Quand garder Odoo',
+        body: `<p>Mosaid n’est pas la bonne réponse à tous les cas. Gardez Odoo, ou comparez sérieusement, dans ces situations :</p>
+<ul><li><strong>Comptabilité générale tenue dans l’ERP.</strong> Mosaid ne tient pas la comptabilité générale. Si votre équipe comptable veut saisir et clôturer dans le même outil, vérifiez ce qu’Odoo propose pour le Maroc.</li><li><strong>Plusieurs sociétés ou une activité internationale.</strong> Odoo cite le multi-sociétés dans son plan Custom <a href="#sources">[1]</a>. Mosaid est pensé pour une PME marocaine.</li><li><strong>Boutique en ligne.</strong> Mosaid n’a pas de site de vente en ligne. Si l’e-commerce est central, regardez la liste des applications sur odoo.com.</li><li><strong>Développements sur mesure importants.</strong> Si vos processus sont très particuliers et que vous avez un budget et un prestataire de confiance, un ERP modifiable est plus adapté.</li><li><strong>Un Odoo qui fonctionne bien.</strong> Si vos équipes l’utilisent chaque jour sans friction, un changement a un coût réel : formation, reprise, risque pendant la bascule. Ne le faites pas pour la seule économie.</li></ul>`,
+      },
+      {
+        id: 'quand-mosaid',
+        h2: 'Quand Mosaid est une alternative sensée',
+        toc: 'Quand choisir Mosaid',
+        body: `<p>Mosaid convient mieux quand votre priorité est un budget connu à l’avance en dirhams, un démarrage en quelques jours sans paramétrer des modules, et des écrans que l’atelier ou le chantier utilisent sur un téléphone. Il convient à une PME qui travaille avec une fiduciaire externe et dont les besoins sont la vente, les achats, le stock, la fabrication, les chantiers, les chèques et LCN, la paie ou les marchés publics. Pour le détail, lisez la page <a href="logiciel-erp-maroc.html">ERP pour PME au Maroc</a> et les <a href="tarifs.html">tarifs</a>.</p>`,
+      },
+      {
+        id: 'migration',
+        h2: 'Migrer depuis Odoo : ce que l’import reprend vraiment',
+        toc: 'Migration',
+        body: `<p>La reprise se fait par fichier, pas par connexion. Vous exportez vos données depuis Odoo en Excel ou CSV, puis vous les importez dans Mosaid avec l’import guidé. Chaque fichier est contrôlé ligne par ligne avant validation, dans la limite de 20 000 lignes, et une liste des rejets indique les erreurs à corriger dans votre fichier.</p>
+<ul><li><strong>Ce qui s’importe :</strong> clients, fournisseurs, articles (les types d’article d’Odoo, comme stockable, service ou consommable, sont reconnus), quantités de stock de départ, factures clients encore ouvertes, règles de prix, salariés.</li><li><strong>Ce qui ne s’importe pas :</strong> tout ce qui n’est pas dans cette liste, par exemple l’historique des factures soldées, les écritures comptables, les ordres de fabrication passés ou les développements spécifiques. Mosaid n’a pas de nomenclature à recevoir.</li><li><strong>Pas de synchronisation :</strong> les deux logiciels ne restent pas reliés. Avant la bascule, comparez le nombre de fiches et le total des créances avec votre export.</li></ul>
+<p>L’import fait par vous est gratuit. Si notre équipe le fait et forme vos utilisateurs : 1 500 DH HT, une seule fois. Détails sur la page <a href="connecteurs.html">Imports et connecteurs</a>, et méthode pas à pas dans <a href="comparatifs/quitter-excel-migration-erp-pme-maroc.html">le plan en 30 jours</a>. Gardez votre Odoo en consultation pendant le premier mois.</p>`,
+      },
+      {
+        id: 'sources',
+        h2: 'Sources sur Odoo, consultées le 2026-12-08',
+        toc: 'Sources',
+        body: `<ol><li><a href="https://www.odoo.com/pricing-plan" rel="noopener">Odoo, page des plans et prix</a> (odoo.com/pricing-plan), consultée le 2026-12-08 : prix par utilisateur et par mois, plan gratuit à une application, plans Standard et Custom, Odoo Studio, multi-sociétés et API externe dans Custom, hébergements Odoo Online, Odoo.sh et sur serveur, Odoo.sh non compris dans le prix du plan.</li><li><a href="https://www.odoo.com/page/editions" rel="noopener">Odoo, page des éditions</a> (odoo.com/page/editions), consultée le 2026-12-08 : éditions Community (open source) et Enterprise (sous licence), Community comme cœur de l’Enterprise, application mobile Android et iOS.</li></ol>
+<p>Les prix d’Odoo changent et s’affichent dans la devise du visiteur : vérifiez-les sur la page d’Odoo avant toute décision. Odoo est une marque d’Odoo S.A. ; Mosaid n’y est pas affilié.</p>`,
+      },
+    ],
+    faq: [
+      ['Mosaid est-il une alternative à Odoo pour une PME marocaine ?', 'Oui pour une PME qui vend, achète, gère un stock, un atelier, des chantiers ou des marchés publics et fait tenir sa comptabilité générale par un comptable externe. Non si vous voulez la comptabilité générale, le multi-sociétés ou une boutique en ligne dans le même outil.'],
+      ['Puis-je reprendre mes données d’Odoo dans Mosaid ?', 'Oui, par fichier. Vous exportez vos clients, fournisseurs, articles, stocks de départ et factures clients ouvertes depuis Odoo, puis vous les importez avec contrôle avant validation. Il n’y a pas de synchronisation, et l’historique soldé et les écritures comptables ne sont pas repris.'],
+      ['Combien coûte Mosaid par rapport à Odoo ?', 'Mosaid coûte 249, 499 ou 899 DH HT par mois selon la formule, avec 5, 12 ou 25 comptes. Odoo facture par utilisateur et par mois, dans une devise qui dépend du pays : consultez sa page des prix. Nous ne comparons pas de chiffres, qui dépendent de votre nombre d’utilisateurs.'],
+      ['Mosaid tient-il ma comptabilité générale ?', 'Non. Mosaid prépare les factures, les règlements et le résumé de TVA du mois pour votre comptable. Il ne tient pas la comptabilité générale et n’est pas relié à la facturation électronique de la DGI.'],
+      ['Faut-il un intégrateur pour installer Mosaid ?', 'Non. Il n’y a pas de modules à assembler : vous importez vos fichiers vous-même gratuitement, ou notre équipe le fait et forme vos utilisateurs pour 1 500 DH HT, une seule fois.'],
+    ],
+  },
 ];
 
 const HUB = {
@@ -154,8 +237,8 @@ const HUB = {
   title: 'Comparatifs ERP Maroc, quitter Excel et Mowakaba | Mosaid',
   description: 'Comparez les solutions ERP au Maroc : quitter Excel en 30 jours, Sage 100 vs Odoo vs ERP cloud marocain, gestion bilingue AR/FR et subvention Mowakaba 2026.',
   h1: 'Comparatifs ERP et migration pour les PME au Maroc',
-  lead: 'Quatre dossiers concrets pour évaluer le coût réel d’un ERP au Maroc, quitter Excel sereinement et équiper vos équipes bilingues arabe et français.',
-  card: ['Comparatifs & migration', 'Quitter Excel, Sage 100 vs Odoo vs Cloud, bilingue AR/FR et Mowakaba.'],
+  lead: 'Cinq dossiers concrets pour évaluer le coût réel d’un ERP au Maroc, quitter Excel sereinement et équiper vos équipes bilingues arabe et français.',
+  card: ['Comparatifs & migration', 'Quitter Excel, Sage 100 vs Odoo vs Cloud, alternative à Odoo, bilingue AR/FR et Mowakaba.'],
   related: ['logiciel-erp-maroc.html', 'secteurs/index.html', 'maroc/index.html'],
   sections: [
     {
@@ -165,6 +248,7 @@ const HUB = {
       body: `<ul class="outils-grid">
   <li><a class="outils-card" href="comparatifs/quitter-excel-migration-erp-pme-maroc.html"><span class="outils-card__tag">Migration</span><strong>Quitter Excel et les cahiers en 30 jours</strong><span>Coût caché des tableurs et feuille de route d’import sans rupture.</span></a></li>
   <li><a class="outils-card" href="comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html"><span class="outils-card__tag">Comparatif 3 ans</span><strong>Sage 100 vs Odoo vs ERP cloud marocain</strong><span>Coût total sur 3 ans pour une PME de 5 à 100 salariés.</span></a></li>
+  <li><a class="outils-card" href="comparatifs/alternative-odoo-maroc.html"><span class="outils-card__tag">Comparatif Odoo</span><strong>Alternative à Odoo au Maroc</strong><span>Mosaid et Odoo point par point, reprise d’un export Odoo, et quand garder Odoo.</span></a></li>
   <li><a class="outils-card" href="comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html"><span class="outils-card__tag">Bilingue AR/FR</span><strong>Logiciel de gestion bilingue arabe et français</strong><span>Un seul outil pour le bureau en français et le terrain en arabe RTL.</span></a></li>
   <li><a class="outils-card" href="comparatifs/subvention-mowakaba-maroc-pme-digitalisation.html"><span class="outils-card__tag">Financement</span><strong>Subvention Mowakaba (Maroc PME) 2026</strong><span>Comprendre la prise en charge de la digitalisation TPME au Maroc.</span></a></li>
 </ul>`,
