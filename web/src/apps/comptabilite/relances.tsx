@@ -34,6 +34,12 @@ type QueueRow = OpOutput<typeof collectionQueue>[number];
 type Prepared = OpOutput<typeof collectionPrepare>;
 
 const SP = ' ';
+const OPENING_FALLBACK = 'Solde antérieur';
+
+function isOpeningFallback(inv: { kind: 'invoice' | 'opening'; number: string }): boolean {
+  const trimmed = inv.number.trim();
+  return trimmed === OPENING_FALLBACK || (inv.kind === 'opening' && trimmed === '');
+}
 
 function ClockAlertIcon({ urgent }: { urgent: boolean }) {
   return urgent ? (
@@ -358,7 +364,7 @@ export function RelancesPage() {
                     <div className="mo-rel-card__meta">
                       <span className="mo-rel-badge" data-tone={tone}>
                         <ClockAlertIcon urgent={urgent} />
-                        <bdi dir="ltr">{t('relances.daysBadge', { count: row.oldestDaysLate })}</bdi>
+                        <span>{t('relances.daysBadge', { count: row.oldestDaysLate })}</span>
                       </span>
                       {row.paused && (
                         <span className="mo-rel-badge" data-tone="paused">
@@ -414,14 +420,18 @@ export function RelancesPage() {
                   {row.invoices.map((inv) => (
                     <li key={inv.invoiceId} className="mo-rel-invoice">
                       <span className="mo-rel-invoice__left">
-                        <bdi dir="ltr">{inv.number}</bdi>
+                        {isOpeningFallback(inv) ? (
+                          <span>{t('relances.openingBalance')}</span>
+                        ) : (
+                          <bdi dir="ltr">{inv.number}</bdi>
+                        )}
                         <span>
                           {t('relances.dueOn')}
                           {SP}
                           <bdi dir="ltr">{formatDateValue(inv.dueDate)}</bdi>
                         </span>
                         <span className="mo-rel-sub">
-                          <bdi dir="ltr">{t('relances.daysBadge', { count: inv.daysLate })}</bdi>
+                          {t('relances.daysBadge', { count: inv.daysLate })}
                         </span>
                         {inv.paused && (
                           <span className="mo-rel-badge" data-tone="paused">

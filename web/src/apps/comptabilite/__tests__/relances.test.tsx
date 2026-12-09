@@ -26,7 +26,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { i18n } from '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -207,7 +207,7 @@ function renderRoute(
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  await i18n.changeLanguage('fr');
+  await setLanguage('fr');
 });
 
 describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
@@ -329,7 +329,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
   }, 20_000);
 
   it('renders cleanly in Arabic RTL with <bdi dir="ltr"> around numbers and dates', async () => {
-    await i18n.changeLanguage('ar');
+    await setLanguage('ar');
     renderRoute('/a/comptabilite/relances', [
       fixture(collectionSettingsGet, SETTINGS_ON),
       fixture(collectionQueue, QUEUE_ROWS),
@@ -337,6 +337,48 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy(), { timeout: 15_000 });
     const bdis = document.querySelectorAll('bdi[dir="ltr"]');
     expect(bdis.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('UX-07(b): translates Solde antérieur to رصيد سابق and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {
+    await setLanguage('ar');
+    const openingQueue: OpOutput<typeof collectionQueue> = [
+      {
+        ...QUEUE_ROWS[0]!,
+        preferredLanguage: 'ar',
+        oldestDaysLate: 214,
+        invoices: [
+          {
+            ...QUEUE_ROWS[0]!.invoices[0]!,
+            kind: 'opening',
+            number: 'Solde antérieur',
+            daysLate: 214,
+          },
+        ],
+      },
+    ];
+    renderRoute('/a/comptabilite/relances', [
+      fixture(collectionSettingsGet, SETTINGS_ON),
+      fixture(collectionQueue, openingQueue),
+    ]);
+    const card = await screen.findByTestId(`relance-card-${CUST_1}`, {}, { timeout: 15_000 });
+    // Opening fallback localized to Arabic (no French leakage)
+    expect(within(card).getByText('رصيد سابق')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('Solde antérieur');
+    expect(within(card).getByText('رصيد سابق').closest('bdi[dir="ltr"]')).toBeNull();
+
+    // Delay badge & per-invoice delay render "214 يوماً" (Western digits, NOT wrapped in dir="ltr" which reversed it to يوم 214)
+    const delayTexts = within(card).getAllByText('214 يوماً');
+    expect(delayTexts).toHaveLength(2);
+    for (const el of delayTexts) {
+      expect(el.closest('[dir="ltr"]')).toBeNull();
+      expect(el.textContent).not.toMatch(/[٠-٩]/);
+    }
+
+    // WhatsApp link also localizes opening fallback to رصيد سابق in Arabic
+    const waHref = within(card).getByRole('link', { name: 'واتساب' }).getAttribute('href')!;
+    const waDecoded = decodeURIComponent(waHref.split('?text=')[1]!);
+    expect(waDecoded).toContain('رصيد سابق');
+    expect(waDecoded).not.toContain('Solde antérieur');
   });
 
   it('warns on card, email preview, and share dialog when customer has unallocated credit (onAccountCentimes > 0)', async () => {

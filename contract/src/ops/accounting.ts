@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
-import { InstrumentRejectionReasonCode } from './portfolio.js';
+import { InstrumentFollowUp, InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 
 export const PaymentRow = z.strictObject({
@@ -14,7 +14,7 @@ export const PaymentRow = z.strictObject({
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
   method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
-  status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']),
+  status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']),
   amountCentimes: z.number().int(),
   /** Sum of the allocations still in force. */
   allocatedCentimes: z.number().int(),
@@ -31,7 +31,7 @@ export const PaymentRow = z.strictObject({
  */
 const paymentsQuery = () =>
   listQuery({
-    filters: ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'cash', 'cheque', 'transfer', 'lcn'],
+    filters: ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed', 'cash', 'cheque', 'transfer', 'lcn'],
     groupBys: ['partner', 'status', 'method'],
     searchFields: ['partner', 'number'],
     sortFields: ['date', 'amount', 'partner', 'status'],
@@ -55,6 +55,8 @@ export const paymentsGet = defineOp({
     note: z.string().nullable(),
     rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
     rejectReason: z.string().nullable().optional(),
+    /** 1485: endorsement / protest / settlement of this payment (see InstrumentFollowUp). */
+    followUp: InstrumentFollowUp.nullable().optional(),
     createdAt: Timestamp,
     allocations: z.array(
       z.strictObject({

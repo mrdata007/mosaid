@@ -1,7 +1,8 @@
 // N2 (REVIEW STOP: money): a free-form draft invoice ("Nouveau" on Factures clients, invoices.create) and the edit
 // of a DRAFT invoice from its form (invoices.update). What is sent, kept apart from the screens so it can be tested.
-// Nothing is computed here: quantities and prices are only parsed from what the person typed (views/form/parse.ts);
-// HT, VAT and TTC are the database's (read back with invoices.get). Both ops need sales.manage.
+// Quantities and prices are parsed from what the person typed (views/form/parse.ts); live preview totals use the
+// exact same BigInt half-away-from-zero per-rate VAT allocation as the database (wholesale/pricing.ts documentTotalsOf
+// and lineAmountOf), and authoritative saved totals are read back with invoices.get. Both ops need sales.manage.
 //
 // Money-event rule (as comptabilite/money.tsx): one clientEventId per "Nouvelle facture" dialog, made when it opens.
 // The first click fixes the request body; after a lost answer (network, 5xx, a broken answer) "Réessayer" sends the
@@ -19,6 +20,7 @@ import { invoicesCreate, QTY_MAX, type invoicesGet, type invoicesUpdate, type Op
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { parseMoney, parseQty, normalizeNumberText } from '../../views/form/parse';
+import { documentTotalsOf, lineAmountOf, type DocumentVatLineInput } from './wholesale/pricing';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 export type NewInvoiceInput = Omit<OpInput<typeof invoicesCreate>, 'clientEventId'>;
@@ -139,6 +141,74 @@ export type FieldProblem = Exclude<LineProblem, 'noLines' | 'tooMany'> | 'priceN
  * defaults). As on the quote form (devis.form.ts isBlankLine), it is left out instead of blocking the creation.
  */
 export const untouchedLine = (l: TypedLine): boolean => !l.itemId && !l.description.trim() && !l.price.trim();
+
+/**
+ * UX-02: whether a line has ANY user edit compared to a fresh blank line (including quantity, unit, or VAT rate).
+ * Used by the leave-guard so changing qty / unit / VAT is never silently discarded on Escape or cancel.
+ */
+export const lineModified = (l: TypedLine, defaultVatRateBp: string): boolean =>
+  !untouchedLine(l) || l.qty.trim() !== '1' || l.unitId !== null || l.vatRateBp !== defaultVatRateBp;
+
+export interface NewInvoiceTotalsPreview {
+  htCentimes: number;
+  vatCentimes: number;
+  ttcCentimes: number;
+  byRate: Array<{ vatRateBp: number; htCentimes: number; vatCentimes: number; ttcCentimes: number }>;
+  /** Number of lines included in the preview (valid qty, price, and VAT rate). */
+  computedCount: number;
+  /** True when at least one touched line is missing or has an invalid qty, price, or VAT rate. */
+  incomplete: boolean;
+}
+
+/**
+ * UX-02: live HT / TVA / TTC preview for "Nouvelle facture", using exact integer-centimes half-away-from-zero math
+ * and per-rate VAT rounding (wholesale/pricing.ts lineAmountOf + documentTotalsOf) matching app.create_invoice
+ * (0735 app._doc_vat_allocate) to the centime. Untouched empty lines are ignored; partially filled or invalid lines
+ * flag `incomplete` without breaking the preview of valid lines.
+ */
+export function previewNewInvoiceTotals(lines: readonly TypedLine[], pricesIncludeVat = false): NewInvoiceTotalsPreview {
+  const entries: DocumentVatLineInput[] = [];
+  let incomplete = false;
+  for (const l of lines) {
+    if (untouchedLine(l)) continue;
+    const qty = qtyOf(l.qty);
+    if (qty === null || priceDotAmbiguous(l.price)) {
+      incomplete = true;
+      continue;
+    }
+    const price = parseMoney(l.price);
+    if (price === null || l.vatRateBp === null || !/^\d+$/.test(l.vatRateBp)) {
+      incomplete = true;
+      continue;
+    }
+    const vatRateBp = Number(l.vatRateBp);
+    if (vatRateBp > 10000) {
+      incomplete = true;
+      continue;
+    }
+    const amountCentimes = lineAmountOf(qty, price);
+    if (!Number.isSafeInteger(amountCentimes)) {
+      incomplete = true;
+      continue;
+    }
+    entries.push({ amountCentimes, vatRateBp });
+  }
+  if (entries.length === 0) {
+    return { htCentimes: 0, vatCentimes: 0, ttcCentimes: 0, byRate: [], computedCount: 0, incomplete };
+  }
+  const doc = documentTotalsOf(entries, pricesIncludeVat);
+  if (!Number.isSafeInteger(doc.htCentimes) || !Number.isSafeInteger(doc.vatCentimes) || !Number.isSafeInteger(doc.ttcCentimes)) {
+    return { htCentimes: 0, vatCentimes: 0, ttcCentimes: 0, byRate: [], computedCount: 0, incomplete: true };
+  }
+  return {
+    htCentimes: doc.htCentimes,
+    vatCentimes: doc.vatCentimes,
+    ttcCentimes: doc.ttcCentimes,
+    byRate: doc.byRate,
+    computedCount: entries.length,
+    incomplete,
+  };
+}
 
 /** Every problem of one typed line, by field (empty = the line is valid); the same rules as lineInput. */
 export function lineFieldProblems(l: TypedLine): Partial<Record<LineField, FieldProblem>> {

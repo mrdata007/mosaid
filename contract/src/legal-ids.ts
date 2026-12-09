@@ -67,6 +67,15 @@ export function normalizeLegalId(raw: string): string {
   return normalizeDigits(raw).replace(/[\s.\-\u00a0\u202f]/g, '');
 }
 
+/**
+ * Import only: Odoo (l10n_ma) and some exports print Moroccan ids with the country code, "MA001234567000089". The "MA" prefix
+ * (any case, then optional spaces / dots / dashes, then a digit) is dropped; anything else is left untouched, so a name
+ * that starts with "MA" is never cut. Forms and the server keep their own rule (digits only).
+ */
+export function stripMaPrefix(raw: string): string {
+  return raw.replace(/^\s*MA[\s.\-\u00a0\u202f]*(?=[0-9\u0660-\u0669\u06f0-\u06f9])/i, '');
+}
+
 export type LegalIdProblem = 'not_digits' | 'too_short' | 'too_long' | 'repeated_digit';
 
 /** The hard rule (the server refuses the same values): null = acceptable. An empty value is not checked here (it means "none"). */

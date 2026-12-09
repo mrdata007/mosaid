@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { InstrumentLayoutSchema, PrintProfileSchema, PrintPaperSchema, type z, type PrintFieldKey } from '@erp/contract';
+import { DEFAULT_PRINT_OPTIONS, InstrumentLayoutSchema, PrintOptionsSchema, PrintProfileSchema, PrintPaperSchema, type z, type PrintFieldKey } from '@erp/contract';
 import { text, textWidth } from './arabic.js';
 import { chequeWordFiller, printableChequeWords } from './cheque-words.js';
 
@@ -17,6 +17,29 @@ export const formGeometry = (kind: PrintPaper['kind']): [number, number] => kind
 const chequeKeys: Key[] = ['amount_digits', 'amount_words', 'payee', 'place', 'date'];
 const lcnKeys: Key[] = ['drawer_name', 'drawer_address', 'payee', 'place_date', 'due_date', 'amount_digits', 'amount_words', 'cause'];
 const invalid = (): never => { throw new Error('invalid_layout'); };
+export type PrintOptions = z.infer<typeof PrintOptionsSchema>;
+// Boxes used when a bank layout has no field of its own for an option. They sit in free space on the generic BAM forms
+// (cheque 175 x 80 mm: above the amount in words; LCN 200 x 105 mm: under the cause, left of the amount in words) and go
+// through the same bounds, protected-zone and offset checks as every other field.
+const optionFields: Partial<Record<Key, Field>> = {
+  payable_at_sight: { box: [350, 60, 900, 60], fontSize: 10, minFontSize: 7, maxLines: 1 },
+  acceptance_date: { box: [830, 575, 590, 52], fontSize: 9, minFontSize: 7, maxLines: 1 },
+  bon_pour_aval: { box: [830, 645, 590, 52], fontSize: 9, minFontSize: 7, maxLines: 1 },
+};
+/** The options a paper asks for, refused (invalid_layout) when they do not belong to its kind. Absent means all off. */
+export function paperOptions(paper: PrintPaper): PrintOptions {
+  const o = paper.options ?? DEFAULT_PRINT_OPTIONS;
+  if (paper.kind === 'cheque' ? o.acceptanceDate !== null || o.bonPourAval : o.crossed || o.payableAtSight) invalid();
+  return o;
+}
+/** The layout with a default box added for each ticked option the bank layout does not place itself. */
+export function withOptionFields(layout: InstrumentLayout, paper: PrintPaper): InstrumentLayout {
+  const o = paperOptions(paper);
+  const wanted: Key[] = [o.payableAtSight && 'payable_at_sight', o.acceptanceDate !== null && 'acceptance_date', o.bonPourAval && 'bon_pour_aval']
+    .filter((k): k is Key => !!k);
+  const missing = wanted.filter(k => !layout.fields[k]);
+  return missing.length ? { ...layout, fields: { ...layout.fields, ...Object.fromEntries(missing.map(k => [k, optionFields[k]])) } } : layout;
+}
 const intersects = ([x, y, w, h]: Box, [a, b, c, d]: Box) => x < a + c && a < x + w && y < b + d && b < y + h;
 
 function orientation(p: PrintProfile) {
@@ -35,7 +58,8 @@ export function placeFields(layout: InstrumentLayout, profile: PrintProfile) {
   if (!InstrumentLayoutSchema.safeParse(layout).success || !PrintProfileSchema.safeParse(profile).success) invalid();
   const cheque = layout.kind === 'cheque';
   const required = cheque ? chequeKeys : lcnKeys;
-  const allowed = new Set([...required, ...(cheque ? ['non_endossable'] : ['drawee_name', 'drawee_address', 'drawee_branch'])]);
+  const allowed = new Set([...required, ...(cheque ? ['non_endossable', 'payable_at_sight']
+    : ['drawee_name', 'drawee_address', 'drawee_branch', 'acceptance_date', 'bon_pour_aval'])]);
   const zones = cheque ? ['10'] : ['10', '14', '17'];
   if (required.some(key => !layout.fields[key]) || zones.some(zone => !layout.protectedZones[zone])) invalid();
   const [width, height] = formGeometry(layout.kind);
@@ -91,8 +115,25 @@ function values(p: PrintPaper): Partial<Record<Key, string>> {
     payee: p.payee, place: p.place, date: date(p.issueDate), place_date: p.place + '  ' + date(p.issueDate),
     due_date: p.dueDate ? date(p.dueDate) : '', drawer_name: p.drawerName ?? '', drawer_address: p.drawerAddress ?? '',
     cause: p.cause ?? '', drawee_name: p.draweeName ?? '', drawee_address: p.draweeAddress ?? '', drawee_branch: p.draweeBranch ?? '',
-    non_endossable: p.lang === 'ar' ? 'غير قابل للتظهير' : 'non endossable'
+    non_endossable: p.lang === 'ar' ? 'غير قابل للتظهير' : 'non endossable',
+    // The three option texts exist only when ticked, so a layout field for an option that is off draws nothing.
+    ...(p.options?.payableAtSight && { payable_at_sight: p.lang === 'ar' ? 'واجب الأداء عند الاطلاع' : 'payable à vue' }),
+    ...(p.options?.acceptanceDate && { acceptance_date: (p.lang === 'ar' ? 'تاريخ القبول: ' : 'Accepté le ') + date(p.options.acceptanceDate) }),
+    ...(p.options?.bonPourAval && { bon_pour_aval: p.lang === 'ar' ? 'صالح كضمان احتياطي' : 'bon pour aval' }),
   };
+}
+// « Barré »: two parallel oblique lines across the lower left of the face, clear of the text boxes of the generic BAM form.
+// They are clipped to the printable area and never reach a protected zone (the magnetic band), whatever the offset.
+const crossLines: [number, number, number, number][] = [[60, 615, 380, 355], [130, 615, 450, 355]];
+function drawCrossing(doc: Doc, layout: InstrumentLayout, profile: PrintProfile) {
+  const [w, h] = formGeometry(layout.kind), safeHeight = h - 170, [dx, dy] = formOffset(profile);
+  doc.save().rect(0, 0, pt(w), pt(safeHeight)).clip();
+  for (const [x, y, width, height] of Object.values(layout.protectedZones)) {
+    doc.rect(0, 0, pt(w), pt(safeHeight)).rect(pt(x), pt(y), pt(width), pt(height)).clip('even-odd');
+  }
+  doc.lineWidth(0.8);
+  for (const [x1, y1, x2, y2] of crossLines) doc.moveTo(pt(x1 + dx), pt(y1 + dy)).lineTo(pt(x2 + dx), pt(y2 + dy)).stroke();
+  doc.restore();
 }
 function fit(doc: Doc, f: Placed, value: string) {
   const tokens = value.trim().split(/\s+/u);
@@ -177,7 +218,8 @@ export async function renderInstrumentPages(pages: InstrumentPage[]): Promise<Bu
   const complete = new Promise<Buffer>((resolve, reject) => { doc.on('data', b => chunks.push(b)); doc.on('error', reject); doc.on('end', () => resolve(Buffer.concat(chunks))); });
   for (const { layout, profile, paper, mode } of pages) {
     if (!PrintPaperSchema.safeParse(paper).success || layout.kind !== paper.kind) invalid();
-    const fields = placeFields(layout, profile);
+    const options = paperOptions(paper), placed = withOptionFields(layout, paper);
+    const fields = placeFields(placed, profile);
     pageSetup(doc, paper.kind, profile);
     if (mode !== 'live') specimen(doc, layout, mode, paper.lang);
     if (mode === 'scale') continue;
@@ -187,6 +229,7 @@ export async function renderInstrumentPages(pages: InstrumentPage[]): Promise<Bu
       const v = data[f.key];
       if (v) drawField(doc, f, v, paper.lang === 'ar');
     }
+    if (options.crossed) drawCrossing(doc, layout, profile);
   }
   doc.end();
   return complete;

@@ -2,7 +2,7 @@
 // /assets/... (relative paths broke them). Capacitor serves the app from its own origin root, so '/' works there too.
 // Dev: /v1 goes to the local API, so the browser talks to one origin (plan W-D3).
 import { fileURLToPath } from 'node:url';
-import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { ALL_OPS } from '../contract/src/index.js';
 import { i18nLabels } from './tools/i18n-labels.mjs';
@@ -40,6 +40,34 @@ export const I18N_LABELS = i18nLabels(fileURLToPath(new URL('./src', import.meta
 // so the first load holds only the shell's ops and each app's chunk its own (bundle budget, W10b-8).
 const contractSideEffects = (id: string) => !/[\\/]contract[\\/]src[\\/]/.test(id);
 
+// Keep zod-init in its own chunk so ESM evaluates z.config({ jitless: true }) before any static schema chunk.
+const ZOD_INIT_CODE_SPLITTING = { groups: [{ name: 'zod-init', test: /[\\/]src[\\/]zod-init\.ts$/ }] };
+
+// Preload the hashed Archivo variable font emitted into dist/assets/ so FR text paints without waiting for CSS.
+function preloadArchivo(): Plugin {
+  return {
+    name: 'mosaid-preload-archivo',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle) return html;
+        const font = Object.keys(ctx.bundle).find((k) => /(^|\/)archivo-latin-var-[^/]+\.woff2$/.test(k));
+        if (!font) return html;
+        return {
+          html,
+          tags: [
+            {
+              tag: 'link',
+              attrs: { rel: 'preload', href: `/${font}`, as: 'font', type: 'font/woff2', crossorigin: '' },
+              injectTo: 'head',
+            },
+          ],
+        };
+      },
+    },
+  };
+}
+
 // MOSAID_API_TARGET (playwright.reco-api.config.ts) or MOSAID_API_PROXY: another local API address (a worktree's own real-API e2e)
 const API_PROXY = { '/v1': { target: process.env.MOSAID_API_TARGET ?? process.env.MOSAID_API_PROXY ?? 'http://127.0.0.1:8080', changeOrigin: false } };
 
@@ -50,10 +78,19 @@ export default defineConfig(({ mode }) => ({
     ...CONTRACT_DEFINES,
     ...(mode === 'replica' ? { 'import.meta.env.VITE_REPLICA': JSON.stringify('1') } : {}),
   },
-  plugins: [react(), I18N_LABELS],
+  plugins: [react(), I18N_LABELS, preloadArchivo()],
   server: { proxy: API_PROXY, fs: { allow: SPEECH_FS_ALLOW } },
   // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).
   preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS, proxy: API_PROXY },
   // assetsInlineLimit 0: fonts and images stay files, so the CSP needs no data: font source.
-  build: { outDir: 'dist', sourcemap: false, emptyOutDir: true, assetsInlineLimit: 0, rolldownOptions: { treeshake: { moduleSideEffects: contractSideEffects } } },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      treeshake: { moduleSideEffects: contractSideEffects },
+      output: { codeSplitting: ZOD_INIT_CODE_SPLITTING },
+    },
+  },
 }));

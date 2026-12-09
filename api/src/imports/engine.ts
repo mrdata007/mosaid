@@ -19,6 +19,7 @@ import {
   maskCells,
   maskHeader,
   openAmountWarning,
+  openFileUnchecked,
   type ImportCell,
   type ImportChunkAnswer,
   type ImportChunkState,
@@ -729,7 +730,9 @@ async function chunk(deps: EngineDeps, token: string, jobId: string, phase: 'che
 /** Warnings about the whole file and its mapping, from the job head (S2-2: TTC read as the open amount). */
 export function fileNotes(head: Pick<ImportJobHead, 'target' | 'headers' | 'mapping'>): ImportFileNote[] {
   const ttc = openAmountWarning(head.target, head.headers, head.mapping);
-  return ttc ? [{ code: 'open_amount_is_ttc', params: ttc }] : [];
+  const notes: ImportFileNote[] = ttc ? [{ code: 'open_amount_is_ttc', params: ttc }] : [];
+  if (openFileUnchecked(head.target, head.mapping)) notes.push({ code: 'open_file_unchecked', params: null });
+  return notes;
 }
 
 /** One check chunk (dry run): `fromRow` 0 (re)starts the test. */

@@ -140,7 +140,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);
 
   return (
-    <div className="o-lines">
+    <div className="o-lines" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
       {editable && !fixed && !def.noAdd && def.scan && <LinesScan def={def} draft={draft} onChange={onChange} />}
       <table className="o-list o-lines__table">
         <colgroup>

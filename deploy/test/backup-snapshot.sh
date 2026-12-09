@@ -280,6 +280,8 @@ name=mosaid-20200101T030000Z.dump.age
 grep -Fxq -- "{\"version\":1,\"files\":[],\"databaseDump\":\"$name\"}" "$manifest"
 (cd "$BACKUP_REMOTE/db/paired" && sha256sum -c "$name.sha256")
 [[ "$(cat "$FIXTURE/volume/last-ok")" != 123 ]]
+expected_meta="size=$(stat -c %s "$FIXTURE/volume/db/$name") sha256=$(awk 'NR==1 { print $1 }' "$FIXTURE/volume/db/$name.sha256")"
+[[ "$(cat "$FIXTURE/volume/last-meta")" == "$expected_meta" ]]
 cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
 cmp "$manifest" "$FIXTURE/volume/db/$name.manifest.json"
 cmp "$manifest" "$BACKUP_REMOTE/db/paired/$name.manifest.json"
