@@ -113,7 +113,7 @@ export const documentsBankDepositPdf = defineOp({
             dueDate: z.string().nullable(),
             paidOn: z.string(),
             amountCentimes: z.number().int(),
-            status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']),
+            status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed']),
             customerId: z.uuid(),
             customerName: z.string(),
           }),

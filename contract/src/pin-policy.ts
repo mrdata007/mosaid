@@ -2,7 +2,8 @@
 // reduction, frozen. A connector, voice or any AI tool never runs one of these, whatever its PIN mode today (a DROP
 // never opens an op to a connector by accident). Never remove a name; a new PIN op does not need to be added (its
 // stepUp / pinGate already refuses it), but may be.
-// 142 names of the review (section 2) + ai_drafts.accept_transfer (added on main after the review, 1310; KEEP).
+// 142 names of the review (section 2) + ai_drafts.accept_transfer (added on main after the review, 1310; KEEP)
+// + payments.endorse (1485, AMOUNT: a received paper handed to a supplier is a supplier payment).
 export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'cash.create_register', 'cash.set_default_register', 'cash.move', 'cash.count', 'cash.bank_balance_set',
   'attendance.sheet_sign', 'attendance.day_correct', 'devices.revoke', 'enrolments.cancel',
@@ -38,4 +39,8 @@ export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'enrolments.create', 'people.issue_credentials', 'connectors.approve', 'payroll._transfer_data', 'payroll._transfer_batch_record',
   'customer_open_items.add', 'supplier_open_items.add', 'payments.confirm_proposal',
   'ai_drafts.accept_transfer',
+  // 1485: endorsing a received cheque / LCN to a supplier pays that supplier (AMOUNT, the supplier-payment line, 10 000 DH).
+  'payments.endorse',
+  // 1485: giving an endorsement back reverses that supplier payment: same gate as endorsing (AMOUNT, supplier-payment line).
+  'payments.return_endorsement',
 ]);
