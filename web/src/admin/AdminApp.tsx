@@ -9,13 +9,17 @@ import { AiUsagePage } from './ai/AiUsagePage';
 import { AuditPage } from './audit/AuditPage';
 import { CompaniesPage } from './companies/CompaniesPage';
 import { CompanyPage } from './companies/CompanyPage';
+import { AuditTrailPage, InfraPage, RadarPage } from './diagnostics';
 import { DemoPage } from './demo/DemoPage';
+import { FlagsMatrixPage } from './flags/FlagsMatrix';
 import { HealthPage } from './health/HealthPage';
 import { ChangePasswordPage, LoginPage } from './LoginPage';
 import { PaymentPage } from './payment/PaymentPage';
+import { PinGateProvider } from './security/PinGate';
 import { useAdminSession } from './session';
 import { AdminShell } from './Shell';
 import { StaffPage } from './staff/StaffPage';
+import { OverviewPage, RenewalsPage, TenantsPage } from './tenants';
 
 function Gate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
@@ -30,6 +34,13 @@ function Gate({ children }: { children: ReactNode }) {
 export function AdminRoutes() {
   return (
     <Routes>
+      <Route path="/apercu" element={<OverviewPage />} />
+      <Route path="/abonnements" element={<TenantsPage />} />
+      <Route path="/renouvellements" element={<RenewalsPage />} />
+      <Route path="/diagnostics/activite" element={<RadarPage />} />
+      <Route path="/diagnostics/journal" element={<AuditTrailPage />} />
+      <Route path="/diagnostics/infrastructure" element={<InfraPage />} />
+      <Route path="/modules" element={<FlagsMatrixPage />} />
       <Route path="/entreprises" element={<CompaniesPage />} />
       <Route path="/entreprises/:id" element={<CompanyPage />} />
       <Route path="/demandes" element={<DemoPage />} />
@@ -39,7 +50,7 @@ export function AdminRoutes() {
       <Route path="/journal" element={<AuditPage />} />
       <Route path="/equipe" element={<StaffPage />} />
       <Route path="/paiement" element={<PaymentPage />} />
-      <Route path="*" element={<Navigate to="/entreprises" replace />} />
+      <Route path="*" element={<Navigate to="/apercu" replace />} />
     </Routes>
   );
 }
@@ -48,11 +59,13 @@ export function AdminRoutes() {
 export function AdminApp() {
   return (
     <ToastProvider>
-      <Gate>
-        <AdminShell>
-          <AdminRoutes />
-        </AdminShell>
-      </Gate>
+      <PinGateProvider>
+        <Gate>
+          <AdminShell>
+            <AdminRoutes />
+          </AdminShell>
+        </Gate>
+      </PinGateProvider>
     </ToastProvider>
   );
 }

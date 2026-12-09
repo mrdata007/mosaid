@@ -25,6 +25,7 @@ import { newToken, sha256hex } from '../auth/session.js';
 import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
 import { newPasswordOk, normalizePassword, type StaffHasher } from './secrets.js';
+import { requireStaffPin } from './pin-gate.js';
 import { AdminError, staffCall, staffTx } from './tx.js';
 
 export interface AdminAuthDeps {
@@ -211,7 +212,7 @@ export function registerAdminAuthRoutes(app: FastifyInstance, deps: AdminAuthDep
     });
   });
 
-  app.post<{ Params: { id: string } }>('/admin/v1/staff/:id/disable', { config: loginLimit }, async (req) => {
+  app.post<{ Params: { id: string } }>('/admin/v1/staff/:id/disable', { config: loginLimit, preHandler: requireStaffPin(pool, { minRole: 'admin' }) }, async (req) => {
     const th = tokenHashOf(req);
     const b = parse(AdminStaffDisableBody, req.body);
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) throw new AdminError(404, 'not_found');

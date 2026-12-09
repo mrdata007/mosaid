@@ -31,6 +31,14 @@
   },
   "menu": {
     "label": "Menu de l'administration",
+    "overview": "Aperçu",
+    "tenants": "Abonnements",
+    "renewals": "Renouvellements",
+    "radar": "Activité des entreprises",
+    "trail": "Journal des actions",
+    "infra": "Infrastructure",
+    "modules": "Modules",
+    "search": "Rechercher ⌘K",
     "companies": "Entreprises",
     "demo": "Demandes de démo",
     "ai": "IA",
@@ -109,7 +117,12 @@
     "duplicate_payment": "Ce paiement est déjà enregistré (même référence, même date).",
     "seller_identity_incomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : aucun paiement ne peut être enregistré (la facture serait invalide).",
     "test_company": "Entreprise de test : aucun paiement ne peut y être enregistré.",
-    "no_payment_yet": "Enregistrez d'abord un paiement : cette entreprise n'a pas encore de date « payé jusqu'au » à corriger."
+    "no_payment_yet": "Enregistrez d'abord un paiement : cette entreprise n'a pas encore de date « payé jusqu'au » à corriger.",
+    "pin_required": "Cette action demande votre code PIN. Saisissez-le puis recommencez.",
+    "pin_not_set": "Créez d'abord votre code PIN (page Équipe) pour faire cette action.",
+    "pin_locked": "Trop d'essais : votre code PIN est bloqué pour un moment. Réessayez plus tard.",
+    "bad_pin": "Code PIN incorrect.",
+    "weak_pin": "Ce code PIN est trop simple. Choisissez-en un autre."
   },
   "onboarding": {
     "create": "Créer une entreprise",

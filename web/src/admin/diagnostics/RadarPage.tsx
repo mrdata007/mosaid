@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Pager } from '../../views/Pager';
 import { ErrorState } from '../../views/states/states';
-import { RADAR_PAGE_SIZE, RADAR_SORTS, RADAR_TABS, type AdminRadarAnswer } from '../../../../contract/src/admin-diagnostics';
+import { RADAR_PAGE_SIZE, RADAR_SORTS, RADAR_TABS, type AdminRadarAnswer } from '@erp/contract';
 import type { z } from '@erp/contract';
 import { adminErrorKey } from '../api';
 import { formatCount, formatDay } from '../format';

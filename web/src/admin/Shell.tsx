@@ -9,13 +9,21 @@ import { Dropdown } from '../views/Dropdown';
 import { ChevronIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { Empty } from '../views/states/states';
 import { useAdminSession } from './session';
+import { CommandPalette, PALETTE_EVENT } from './tenants';
 
 export const ADMIN_MENU = [
+  { path: '/apercu', key: 'menu.overview' },
+  { path: '/abonnements', key: 'menu.tenants' },
+  { path: '/renouvellements', key: 'menu.renewals' },
   { path: '/entreprises', key: 'menu.companies' },
   { path: '/demandes', key: 'menu.demo' },
   { path: '/ia', key: 'menu.ai' },
   { path: '/sante', key: 'menu.health' },
   { path: '/journal', key: 'menu.audit' },
+  { path: '/diagnostics/activite', key: 'menu.radar' },
+  { path: '/diagnostics/journal', key: 'menu.trail' },
+  { path: '/diagnostics/infrastructure', key: 'menu.infra' },
+  { path: '/modules', key: 'menu.modules' },
   { path: '/equipe', key: 'menu.staff' },
   { path: '/paiement', key: 'menu.payment', adminOnly: true },
 ] as const;
@@ -66,7 +74,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div id="admin" className="o-webclient" data-role={s.session?.role}>
       <header className="o-navbar">
         <nav className="o-navbar__nav" aria-label={t('menu.label')}>
-          <NavLink className="o-navbar__item o-navbar__home" to="/entreprises" aria-label={t('brand')}>
+          <NavLink className="o-navbar__item o-navbar__home" to="/apercu" aria-label={t('brand')}>
             <MosaidMark className="o-navbar__mark" />
           </NavLink>
           <span className="o-navbar__item o-navbar__brand">{t('brand')}</span>
@@ -92,10 +100,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </nav>
         <div className="o-navbar__systray">
+          <button type="button" className="o-navbar__item" onClick={() => window.dispatchEvent(new Event(PALETTE_EVENT))}>
+            {t('menu.search')}
+          </button>
           {!s.canWrite && <span className="o-navbar__item mo-adm-readonly">{t('user.readOnly')}</span>}
           <UserMenu />
         </div>
       </header>
+      <CommandPalette />
       <main className="o-action-manager">{children}</main>
     </div>
   );

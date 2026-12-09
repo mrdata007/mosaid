@@ -23,7 +23,7 @@ import {
   AdminTenantSearchQuery,
   AdminTenantsAnswer,
   AdminTenantsQuery,
-} from '../../../contract/src/admin-tenants.js';
+} from '@erp/contract';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';

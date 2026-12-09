@@ -8,7 +8,7 @@
 // Answers are { code } (plus the few numbers the page needs). No body is ever logged.
 import type { z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { AdminPinSetBody, AdminPinStatusAnswer, AdminPinVerifyBody } from '../../../contract/src/admin-flags.js';
+import { AdminPinSetBody, AdminPinStatusAnswer, AdminPinVerifyBody } from '@erp/contract';
 import { isWeakPin } from '../auth/pin.js';
 import type { DbPool } from '../db.js';
 import type { AdminConfig } from './config.js';

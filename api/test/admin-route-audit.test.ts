@@ -167,8 +167,8 @@ describe('public routes', () => {
 });
 
 describe('PIN-gated actions are listed', () => {
-  it('the PIN-gated list names the suspend, the module OFF and the payment account', () => {
-    expect(ADMIN_PIN_GATED).toHaveLength(3);
+  it('the PIN-gated list names the suspend, the module OFF, the payment account, a new access sheet and a staff disable', () => {
+    expect(ADMIN_PIN_GATED).toHaveLength(5);
     for (const g of ADMIN_PIN_GATED) expect(ADMIN_ROUTE_ROLES[g.split(' (')[0] as string]).toBeDefined();
   });
 });

@@ -7,7 +7,7 @@ import type {
   AdminTenantOverviewAnswer,
   AdminTenantSearchAnswer,
   AdminTenantsAnswer,
-} from '../../../../contract/src/admin-tenants';
+} from '@erp/contract';
 
 export type TenantsAnswer = z.output<typeof AdminTenantsAnswer>;
 export type TenantRow = TenantsAnswer['rows'][number];

@@ -3,7 +3,6 @@
 // checks the session and the role (staff._require, 'lecture' for all four) and returns counts, dates and fixed
 // metadata only. Answers go through strict schemas: a column the database would add is refused, never passed on.
 import { ADMIN_COOKIE, type z } from '@erp/contract';
-// TODO(contract-index): import from '@erp/contract' once contract/src/index.ts re-exports admin-diagnostics.
 import {
   AdminAuditFacetsAnswer,
   AdminAuditSearchAnswer,
@@ -11,7 +10,7 @@ import {
   AdminInfraAnswer,
   AdminRadarAnswer,
   AdminRadarQuery,
-} from '../../../contract/src/admin-diagnostics.js';
+} from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';

@@ -1,20 +1,16 @@
-// Helpers for the staff PIN / module switch / route audit tests (migration 1494). The shared server.ts is not
-// edited by this slice, so the new routes and the role gate are added here, on the built server, before it is
-// ready: exactly the lines the lead adds to server.ts.
+// Helpers for the staff PIN / module switch / route audit tests (migration 1494). server.ts now registers the
+// PIN routes, the module routes and the central role gate itself.
 import { Writable } from 'node:stream';
-import type { FastifyInstance } from 'fastify';
 import { sha256hex } from '../src/auth/session.js';
 import type { DbPool } from '../src/db.js';
-import { registerAdminFlagsRoutes } from '../src/admin/flags-routes.js';
-import { pinInput, registerAdminPinRoutes } from '../src/admin/pin-routes.js';
-import { registerAdminRoleGate } from '../src/admin/role-gate.js';
+import { pinInput } from '../src/admin/pin-routes.js';
 import { buildAdminServer, type AdminServerDeps } from '../src/admin/server.js';
 import type { TestDb } from '../../db/src/testing.js';
 import { adminTestConfig, fastHasher, testHasher, type AdminApp, type Staff } from './admin-helpers.js';
 
 export const PIN = '583920';
 
-/** The admin server with the PIN routes, the module routes and the central role gate (as server.ts will have them). */
+/** The admin server (PIN routes, module routes and the central role gate come from server.ts). */
 export async function secApp(pool: DbPool, over: Parameters<typeof adminTestConfig>[0] = {}, extra: Partial<AdminServerDeps> = {}): Promise<AdminApp> {
   const logs: string[] = [];
   const hasher = fastHasher();
@@ -30,11 +26,6 @@ export async function secApp(pool: DbPool, over: Parameters<typeof adminTestConf
         cb();
       },
     }),
-  });
-  registerAdminRoleGate(app, { pool });
-  void app.register(async (scope: FastifyInstance) => {
-    registerAdminPinRoutes(scope, { pool, hasher, config });
-    registerAdminFlagsRoutes(scope, { pool, config });
   });
   await app.ready();
   return { app, hasher, logs };

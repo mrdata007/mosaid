@@ -22,6 +22,11 @@ import type { OnboardingPort } from './onboarding-port.js';
 import { registerAdminOnboardingRoutes } from './onboarding-routes.js';
 import { makeLeadAlert, type LeadAlert } from '../lead-alert.js';
 import { adminGuardPlugin, HEALTHZ } from './guard.js';
+import { registerAdminDiagnosticsRoutes } from './diagnostics-routes.js';
+import { registerAdminFlagsRoutes } from './flags-routes.js';
+import { registerAdminPinRoutes } from './pin-routes.js';
+import { registerAdminRoleGate } from './role-gate.js';
+import { registerAdminTenantsRoutes } from './tenants-routes.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
 import { mapStaffError, staffTx } from './tx.js';
@@ -95,6 +100,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
   // The guard first: nothing (cookies, rate limits, body parsing, database) runs for a refused request.
   void app.register(adminGuardPlugin, { domain: config.adminDomain, origin: config.adminOrigin, allowIps: config.allowIps });
   void app.register(cookie);
+  registerAdminRoleGate(app, { pool: deps.db });
 
   app.addHook('onSend', async (_req, reply) => {
     for (const [k, v] of Object.entries(ADMIN_SECURITY_HEADERS)) reply.header(k, v);
@@ -137,6 +143,10 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
     });
     registerAdminActivationRoutes(scope, { pool: deps.db, config });
+    registerAdminDiagnosticsRoutes(scope, { pool: deps.db, config });
+    registerAdminTenantsRoutes(scope, { pool: deps.db, config });
+    registerAdminPinRoutes(scope, { pool: deps.db, hasher, config });
+    registerAdminFlagsRoutes(scope, { pool: deps.db, config });
   });
 
   return app;

@@ -8,7 +8,6 @@ import { seedCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadRismaIdentity } from '../src/admin/risma.js';
 import { buildAdminServer } from '../src/admin/server.js';
-import { registerAdminTenantsRoutes } from '../src/admin/tenants-routes.js';
 import type { DbPool } from '../src/db.js';
 import { adminTestConfig, call, fastHasher, login, newStaff, type Staff } from './admin-helpers.js';
 import { poolFor } from './helpers.js';
@@ -42,8 +41,6 @@ function server(withRisma: boolean) {
     hasher: fastHasher(),
     logStream: new Writable({ write: (_c, _e, cb) => cb() }),
   });
-  // the real registration goes in server.ts; here it joins the same instance before ready()
-  void s.register(async (scope) => registerAdminTenantsRoutes(scope, { pool, config: adminTestConfig(withRisma ? { risma: RISMA } : {}) }));
   return s;
 }
 

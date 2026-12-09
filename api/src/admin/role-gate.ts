@@ -32,6 +32,19 @@ export const ADMIN_ROUTE_ROLES: Readonly<Record<string, AdminRouteRole>> = Objec
   'GET /admin/v1/pin/status': 'lecture',
   'POST /admin/v1/pin/verify': 'lecture',
   'POST /admin/v1/pin/set': 'lecture',
+  // support & diagnostics (migration 1493)
+  'GET /admin/v1/diagnostics/companies': 'lecture',
+  'GET /admin/v1/diagnostics/audit': 'lecture',
+  'GET /admin/v1/diagnostics/audit/facets': 'lecture',
+  'GET /admin/v1/diagnostics/infra': 'lecture',
+  // tenants, renewals, executive overview (migration 1492)
+  'GET /admin/v1/tenants': 'lecture',
+  'GET /admin/v1/tenants/filters': 'lecture',
+  'GET /admin/v1/tenants/search': 'lecture',
+  'GET /admin/v1/tenants/:id/overview': 'lecture',
+  'GET /admin/v1/renewals': 'lecture',
+  'GET /admin/v1/executive': 'lecture',
+  'POST /admin/v1/tenants/:id/activate-virement': 'admin',
   // companies: reads
   'GET /admin/v1/companies': 'lecture',
   'GET /admin/v1/companies/:id': 'lecture',
@@ -86,6 +99,8 @@ export const ADMIN_PIN_GATED: readonly string[] = Object.freeze([
   'POST /admin/v1/companies/:id/plan (state "locked": suspend)',
   'POST /admin/v1/companies/:id/modules (enabled false: module OFF)',
   'POST /admin/v1/payment-account',
+  'POST /admin/v1/companies/:id/sheet (new access sheet = account reset)',
+  'POST /admin/v1/staff/:id/disable',
 ]);
 
 export interface AdminRoleGateDeps {

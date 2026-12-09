@@ -1,7 +1,5 @@
 // Admin support & diagnostics (migration 1493): company activity radar, searchable staff journal, infrastructure pulse.
 // Counts, dates and fixed metadata only: no document content ever crosses these schemas (strict objects).
-// TODO(contract-index): add `export * from './admin-diagnostics.js';` to contract/src/index.ts (a shared file this branch
-// does not edit); until then api and web import this file by its relative path.
 import { z } from 'zod';
 
 export const RADAR_TABS = ['all', 'active', 'at_risk', 'dormant'] as const;

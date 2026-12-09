@@ -15,6 +15,7 @@ import { makePasswordHasher } from '../src/auth/password.js';
 import type { DbPool } from '../src/db.js';
 import { buildServer } from '../src/server.js';
 import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
+import { grantPin, markPinTyped } from './admin-sec-helpers.js';
 import { PEPPER } from './auth-helpers.js';
 import { poolFor, testConfig } from './helpers.js';
 
@@ -56,6 +57,7 @@ beforeAll(async () => {
   expl = await newStaff(t, 'onb_expl', 'exploitation', { temporary: false });
   lect = await newStaff(t, 'onb_lect', 'lecture', { temporary: false });
   admC = await login(A.app, t, adm);
+  await grantPin(t, adm, admC);
   explC = await login(A.app, t, expl);
   lectC = await login(A.app, t, lect);
   // one live session per staff member: the other two programs get their own admins
@@ -237,6 +239,20 @@ describe('a new sheet (owner seat after a call-back)', () => {
     expect(await call(A.app, 'POST', `/admin/v1/companies/${c.companyId}/sheet`, { cookie: admC, body: { ...sb, clientEventId: randomUUID(), userId: other.userIds.owner } })).toMatchObject({
       status: 404,
     });
+  });
+});
+
+describe('a new sheet asks the staff PIN (account reset)', () => {
+  it('no fresh PIN -> 403 pin_required, no sheet issued; a typed PIN lets the same call through', async () => {
+    const owner = { name: 'Samir Sans Pin', phone: phone() };
+    const c = dataOf(await createCo(admC, body({ companyName: 'Atelier Sans Pin', owner })));
+    const sb = { clientEventId: randomUUID(), reason: OWNER_REASON, userId: c.ownerUserId };
+    await markPinTyped(t, adm, admC, 120); // typed two hours ago: expired
+    const refused = await call(A.app, 'POST', `/admin/v1/companies/${c.companyId}/sheet`, { cookie: admC, body: sb });
+    expect(refused).toMatchObject({ status: 403, body: { code: 'pin_required' } });
+    expect((await t.db.query('SELECT 1 FROM staff.audit_log WHERE client_event_id = $1', [sb.clientEventId])).length).toBe(0);
+    await markPinTyped(t, adm, admC); // the PIN typed again
+    expect((await call(A.app, 'POST', `/admin/v1/companies/${c.companyId}/sheet`, { cookie: admC, body: sb })).status).toBe(200);
   });
 });
 

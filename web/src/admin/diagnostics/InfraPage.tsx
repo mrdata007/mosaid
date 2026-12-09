@@ -2,7 +2,7 @@
 // backup check, the database (size, last migration, server time) and the background jobs. Honest by design: a job or a
 // backup that never reported is « Inconnu », never green.
 import type { z } from '@erp/contract';
-import { BACKUP_STALE_HOURS, type AdminInfraAnswer } from '../../../../contract/src/admin-diagnostics';
+import { BACKUP_STALE_HOURS, type AdminInfraAnswer } from '@erp/contract';
 import { ErrorState } from '../../views/states/states';
 import { adminErrorKey } from '../api';
 import { formatBytes } from '../format';

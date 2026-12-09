@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ADMIN_MODULES } from '../../../../contract/src/admin-flags';
+import { ADMIN_MODULES } from '@erp/contract';
 import { ToastProvider } from '../../views/states/states';
 import { CompanyFlags } from '../flags/CompanyFlags';
 import { FlagsMatrixPage } from '../flags/FlagsMatrix';

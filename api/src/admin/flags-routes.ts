@@ -14,7 +14,7 @@ import {
   AdminModulesQuery,
   AdminSetModuleAnswer,
   AdminSetModuleBody,
-} from '../../../contract/src/admin-flags.js';
+} from '@erp/contract';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';

@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { Pager } from '../../views/Pager';
 import { ErrorState } from '../../views/states/states';
 import type { z } from '@erp/contract';
-import type { AdminAuditFacetsAnswer, AdminAuditSearchAnswer } from '../../../../contract/src/admin-diagnostics';
+import type { AdminAuditFacetsAnswer, AdminAuditSearchAnswer } from '@erp/contract';
 import { adminErrorKey } from '../api';
 import { formatDateTime } from '../i18n';
 import { AdminPage } from '../Shell';

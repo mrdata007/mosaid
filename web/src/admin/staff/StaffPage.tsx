@@ -8,6 +8,8 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { AdminFailure, adminErrorKey } from '../api';
 import { formatDateTime } from '../i18n';
 import { ReasonDialog } from '../ReasonDialog';
+import { PinCancelled, usePinGate } from '../security/PinGate';
+import { PinSettings } from '../security/PinSettings';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
@@ -18,6 +20,7 @@ type Row = Answer['rows'][number];
 export function StaffPage() {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
+  const { withPin } = usePinGate();
   const toast = useToast();
   const q = useAdminGet<Answer>('/staff');
   const [disabling, setDisabling] = useState<Row | null>(null);
@@ -27,11 +30,11 @@ export function StaffPage() {
     setDisabling(null);
     setFailure(null);
     try {
-      await s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason });
+      await withPin(() => s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason }));
       toast.success(t('staff.disabledToast', { name: row.displayName }));
       q.reload();
     } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
+      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
       setFailure(t(adminErrorKey(e)));
     }
   }
@@ -92,6 +95,7 @@ export function StaffPage() {
           </table>
         </div>
       )}
+      <PinSettings />
       {disabling && (
         <ReasonDialog title={t('staff.disableTitle', { name: disabling.displayName })} onClose={() => setDisabling(null)} onConfirm={(reason) => void disable(disabling, reason)} />
       )}
