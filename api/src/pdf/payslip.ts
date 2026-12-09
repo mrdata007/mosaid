@@ -26,7 +26,7 @@
 // [Docs: pdfkit.org/docs (Text, Vector graphics), pdfkit 0.20.2]
 import { CANCELLED_MARK, PAYSLIP_PDF_LAYOUT, type PayslipDocument } from '@erp/contract';
 import PDFDocument from 'pdfkit';
-import { text as arText } from './arabic.js';
+import { heightOf as arHeight, text as arText } from './arabic.js';
 import { CURRENCY_LABEL, money } from './render.js';
 
 /** The layout a first print freezes (contract PAYSLIP_PDF_LAYOUTS). */
@@ -230,13 +230,26 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
       [`Date d'embauche : ${frDate(m.employeeHiredOn)}`, 'تاريخ التشغيل'],
       [`Personnes à charge : ${d.dependents}`, 'الأشخاص المتكفل بهم'],
     );
+    const headerPair = (fr: string, ar: string, x: number, yPos: number, width: number, bold = false): number => {
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica');
+      const frW = ar === '' ? width : width * 0.58;
+      if (ar === '') {
+        const h = fr ? arHeight(doc, fr, { width: frW }) : 0;
+        if (fr) arText(doc, fr, x, yPos, { width: frW });
+        return h > 11.5 ? h + 2 : 11.5;
+      }
+      const h = fr ? arHeight(doc, fr, { width: frW }) : 0;
+      if (fr) arText(doc, fr, x, yPos, { width: frW });
+      arText(doc, ar, x + width * 0.58, yPos, { width: width * 0.42, align: 'right', lineBreak: false });
+      return h > 11.5 ? h + 2 : 11.5;
+    };
     const rows = Math.max(employer.length, employee.length);
     for (let i = 0; i < rows; i++) {
       const e = employer[i];
       const s = employee[i];
-      if (e) pair(e[0], e[1], xE, y, half, i === 0);
-      if (s) pair(s[0], s[1], xS, y, half, i === 0);
-      y += 11.5;
+      const eH = e ? headerPair(e[0], e[1], xE, y, half, i === 0) : 11.5;
+      const sH = s ? headerPair(s[0], s[1], xS, y, half, i === 0) : 11.5;
+      y += Math.max(11.5, eH, sH);
     }
     y += 3;
     rule(y);

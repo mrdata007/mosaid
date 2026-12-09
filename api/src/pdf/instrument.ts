@@ -149,25 +149,31 @@ function fit(doc: Doc, f: Placed, value: string) {
     }
     lines.push(line);
     if (lines.length <= f.maxLines && lines.length * height <= pt(f.box[3]) &&
-      lines.every((s, i) => textWidth(doc, s) <= pt(i ? f.secondWidth : f.box[2]))) return { lines, height };
+      lines.every((s, i) => textWidth(doc, s) <= pt(i ? f.secondWidth : f.box[2]))) return { lines, height, size };
     if (size === f.minFontSize) break;
   }
   throw new Error(f.key === 'amount_words' ? 'words_too_long' : f.key === 'payee' ? 'payee_too_long' : 'print_field_too_long');
 }
 function drawField(doc: Doc, f: Placed, value: string, rtl: boolean) {
   doc.font(f.key === 'amount_digits' ? 'Courier' : 'Helvetica');
-  const { lines, height } = fit(doc, f, value);
+  const { lines, height, size } = fit(doc, f, value);
+  // Courier's AFM ascender (629/1000 em) is shorter than its glyph bbox top (805/1000 em) and the ~750/1000 em
+  // digit cap height of substituted monospace fonts. Shift Courier slightly downward inside the field box so
+  // the top clip edge leaves ample headroom above the baseline while staying strictly inside f.box.
+  const desiredTopPad = f.key === 'amount_digits' ? 0.25 * size : 0;
   lines.forEach((line, i) => {
     const x = pt(i ? f.secondLeft : f.box[0]), y = pt(f.box[1]) + height * i;
     const w = pt(i ? f.secondWidth : f.box[2]), measured = textWidth(doc, line);
+    const clipH = Math.min(height + desiredTopPad, pt(f.box[3]) - i * height);
+    const topPad = Math.min(desiredTopPad, Math.max(0, clipH - 0.85 * size));
     // Clip the glyph overhang too, including Arabic descenders and the scaled final em dash.
-    doc.save().rect(x, y, w, Math.min(height, pt(f.box[3]) - i * height)).clip();
+    doc.save().rect(x, y, w, clipH).clip();
     const right = rtl && f.key !== 'amount_digits';
-    text(doc, line, right ? x + w - measured : x, y, { lineBreak: false });
+    text(doc, line, right ? x + w - measured : x, y + topPad, { lineBreak: false });
     if (f.key === 'amount_words' && i === lines.length - 1) {
       doc.font('Helvetica');
       const fill = chequeWordFiller(Math.max(0, w - measured), s => doc.widthOfString(s));
-      if (fill.text) doc.text(fill.text, right ? x : x + measured, y, { lineBreak: false, horizontalScaling: fill.horizontalScaling });
+      if (fill.text) doc.text(fill.text, right ? x : x + measured, y + topPad, { lineBreak: false, horizontalScaling: fill.horizontalScaling });
     }
     doc.restore();
   });

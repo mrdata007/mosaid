@@ -199,6 +199,102 @@ describe('issued_followup', () => {
     expect(f.cashedThisMonth).toEqual({ count: 1, totalCentimes: 50000 });
   });
 
+  it('tracks supplier cheque/LCN outcomes stored on public.payments alongside non-supplier outcomes (#504)', async () => {
+    const chq = await book('cheque', 'SUPC', '0008001', '0008020');
+    const lcn = await book('lcn', 'SUPL', '0000000101', '0000000120');
+    const saveSupplier = (bookId: string, amount: number, due: string) =>
+      val<string>(c.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+        JSON.stringify({
+          client_event_id: randomUUID(),
+          book_id: bookId,
+          supplier_id: c.p.supplier,
+          amount_centimes: amount,
+          words_lang: 'fr',
+          place: 'Rabat',
+          issue_date: day,
+          due_date: due,
+        }),
+      ]);
+    const outcome = (id: string, kind: 'cashed' | 'rejected' | 'cancelled', reason: string | null = null) =>
+      asPin(`SELECT app.instrument_outcome($1,$2,$3,$4::date,$5,NULL)`, [randomUUID(), id, kind, day, reason]);
+
+    const base = (await follow())!;
+
+    // Supplier papers (payment_id IS NOT NULL after handover):
+    // s1 cheque cashed, s2 LCN rejected, s3 cheque cancelled
+    const s1 = await saveSupplier(chq, 110000, plus(1));
+    const s2 = await saveSupplier(lcn, 120000, plus(2));
+    const s3 = await saveSupplier(chq, 130000, plus(1));
+    await give(s1, '0008001');
+    await give(s2, '0000000101');
+    await give(s3, '0008002');
+
+    // Before outcomes, all 3 supplier papers are in circulation and due soon
+    const beforeSupplierOutcomes = (await follow())!;
+    expect(beforeSupplierOutcomes.inCirculation).toEqual({
+      count: base.inCirculation.count + 3,
+      totalCentimes: base.inCirculation.totalCentimes + 360000,
+    });
+    expect(beforeSupplierOutcomes.dueSoon.count).toBe(base.dueSoon.count + 3);
+    expect(beforeSupplierOutcomes.dueSoon.totalCentimes).toBe(base.dueSoon.totalCentimes + 360000);
+    expect(beforeSupplierOutcomes.dueSoon.items.map((x) => x.instrumentNumber)).toEqual(
+      expect.arrayContaining(['0008001', '0000000101', '0008002']),
+    );
+
+    // Record outcomes via app.instrument_outcome -> updates payments.status, leaves issued_instruments.outcome NULL
+    await outcome(s1, 'cashed');
+    await outcome(s2, 'rejected', 'Provision insuffisante');
+    await outcome(s3, 'cancelled');
+
+    const supplierDb = await t.asAdmin((q) =>
+      q<{ id: string; payment_id: string | null; outcome: string | null; p_status: string }>(
+        `SELECT ii.id, ii.payment_id, ii.outcome, p.status::text AS p_status
+           FROM public.issued_instruments ii
+           JOIN public.payments p ON p.id = ii.payment_id
+          WHERE ii.id = ANY($1::uuid[])`,
+        [[s1, s2, s3]],
+      ),
+    );
+    expect(supplierDb.every((r) => r.payment_id !== null && r.outcome === null)).toBe(true);
+    expect(Object.fromEntries(supplierDb.map((r) => [r.id, r.p_status]))).toEqual({
+      [s1]: 'cleared',
+      [s2]: 'bounced',
+      [s3]: 'cancelled',
+    });
+
+    const afterSupplierOutcomes = (await follow())!;
+    expect(afterSupplierOutcomes.inCirculation).toEqual(base.inCirculation);
+    expect(afterSupplierOutcomes.dueSoon.count).toBe(base.dueSoon.count);
+    expect(afterSupplierOutcomes.dueSoon.totalCentimes).toBe(base.dueSoon.totalCentimes);
+    expect(afterSupplierOutcomes.dueSoon.items.map((x) => x.instrumentNumber)).not.toContain('0008001');
+    expect(afterSupplierOutcomes.dueSoon.items.map((x) => x.instrumentNumber)).not.toContain('0000000101');
+    expect(afterSupplierOutcomes.dueSoon.items.map((x) => x.instrumentNumber)).not.toContain('0008002');
+    expect(afterSupplierOutcomes.cashedThisMonth).toEqual({
+      count: base.cashedThisMonth.count + 1,
+      totalCentimes: base.cashedThisMonth.totalCentimes + 110000,
+    });
+
+    // Non-supplier cheques (payment_id IS NULL): cashed, rejected, cancelled still work identically
+    const n1 = await paper(chq, 'N1', 140000, plus(1));
+    const n2 = await paper(chq, 'N2', 150000, plus(2));
+    const n3 = await paper(chq, 'N3', 160000, plus(2));
+    await give(n1, '0008003');
+    await give(n2, '0008004');
+    await give(n3, '0008005');
+    await outcome(n1, 'cashed');
+    await outcome(n2, 'rejected', 'Signature non conforme');
+    await outcome(n3, 'cancelled');
+
+    const afterNonSupplier = (await follow())!;
+    expect(afterNonSupplier.inCirculation).toEqual(base.inCirculation);
+    expect(afterNonSupplier.dueSoon.count).toBe(base.dueSoon.count);
+    expect(afterNonSupplier.dueSoon.totalCentimes).toBe(base.dueSoon.totalCentimes);
+    expect(afterNonSupplier.cashedThisMonth).toEqual({
+      count: base.cashedThisMonth.count + 2,
+      totalCentimes: base.cashedThisMonth.totalCentimes + 250000,
+    });
+  });
+
   it('writes nothing: payment and issued states are unchanged by the reads', async () => {
     const snap = async () =>
       t.asAdmin((q) =>
