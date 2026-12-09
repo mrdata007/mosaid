@@ -5,6 +5,14 @@ const extraCss = ['outils.css'];
 const extraJs = ['words.js', 'outils.js'];
 const EST = '<p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>';
 
+// One field of the free invoice generator form (outils/generateur-facture-gratuit.html). The ids are read by landing/outils-facture.js.
+const fa = (id, label, { type = 'text', ph = '', full = false, req = false, mode = '', max = 120, area = false, hint = '' } = {}) =>
+  `<div class="calc__field${full ? ' calc__field--full' : ''}"><label for="fa-${id}">${label}</label>${
+    area
+      ? `<textarea id="fa-${id}" data-f="${id}" rows="2" maxlength="${max}" autocomplete="off" placeholder="${ph}"${req ? ' data-req' : ''}></textarea>`
+      : `<input id="fa-${id}" data-f="${id}" type="${type}" maxlength="${max}" autocomplete="off"${mode ? ` inputmode="${mode}"` : ''} placeholder="${ph}"${req ? ' data-req' : ''}>`
+  }<span class="calc__hint inv-hint" id="fa-${id}-h">${hint}</span></div>`;
+
 const TOOLS = [
   {
     file: 'outils/simulateur-prix-reference-marches-publics.html',
@@ -628,19 +636,158 @@ const TOOLS = [
       ['Mes chiffres sont-ils enregistrés ?', 'Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.'],
     ],
   },
+  {
+    file: 'outils/generateur-facture-gratuit.html',
+    lang: 'fr',
+    updated: '2026-12-09',
+    parent: 'outils/index.html',
+    crumb: 'Générateur de facture',
+    extraCss: ['outils.css', 'outils-facture.css'],
+    extraJs: ['words.js', 'invoice.js', 'outils-facture.js'],
+    webApp: true,
+    title: 'Générateur de facture gratuit (Maroc) | Mosaid',
+    description: 'Créez une facture avec ICE, IF, RC, TVA par taux et montant en lettres, puis imprimez-la ou enregistrez-la en PDF. Gratuit, sans compte, dans votre navigateur.',
+    h1: 'Générateur de facture gratuit (Maroc)',
+    lead: 'Remplissez votre facture avec les mentions habituelles (ICE, IF, RC…), ajoutez vos lignes avec leur TVA, puis imprimez-la ou enregistrez-la en PDF. Gratuit, sans compte : tout se fait dans votre navigateur et rien n’est envoyé.',
+    card: ['Générateur de facture gratuit', 'Facture avec ICE, IF, RC, TVA par taux et montant en lettres, à imprimer ou à enregistrer en PDF.'],
+    related: ['comptabilite-facturation-maroc.html', 'articles/mentions-facture-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    sections: [
+      {
+        id: 'generateur',
+        h2: 'Remplir et imprimer votre facture',
+        toc: 'Générateur',
+        body: `<div class="calc inv" id="calc-facture">
+  <div class="inv__form">
+    <p class="calc__hint">Tout se passe dans votre navigateur : rien n’est envoyé, aucun cookie n’est ajouté par cet outil et il ne contacte aucun autre site. Votre brouillon reste sur cet appareil, vous pouvez l’effacer à tout moment.</p>
+    <noscript><p class="calc__status calc__status--warn"><strong>JavaScript est nécessaire</strong> pour que le générateur fonctionne.</p></noscript>
+
+    <fieldset class="calc__set">
+      <legend>Vendeur (vous)</legend>
+      <div class="calc__grid">
+        ${fa('s-name', 'Raison sociale ou nom', { req: true, full: true, ph: 'Ex. Société Exemple SARL' })}
+        ${fa('s-addr', 'Adresse', { area: true, full: true, max: 240, ph: 'Rue, ville' })}
+        ${fa('s-ice', 'ICE (15 chiffres)', { mode: 'numeric', max: 24, ph: '15 chiffres', hint: 'Identifiant commun de l’entreprise.' })}
+        ${fa('s-if', 'Identifiant fiscal (IF)', { mode: 'numeric', max: 20 })}
+        ${fa('s-rc', 'Registre du commerce (RC)', { max: 30, ph: 'Numéro' })}
+        ${fa('s-rcville', 'Ville du RC', { max: 40, ph: 'Ex. Casablanca' })}
+        ${fa('s-tp', 'Taxe professionnelle (patente)', { max: 30 })}
+        ${fa('s-cnss', 'CNSS', { max: 30 })}
+        ${fa('s-tel', 'Téléphone (facultatif)', { type: 'tel', max: 30 })}
+        ${fa('s-mail', 'E-mail (facultatif)', { type: 'email', max: 80 })}
+        <div class="calc__field calc__field--full">
+          <label for="fa-logo">Logo (facultatif)</label>
+          <input id="fa-logo" type="file" accept="image/png,image/jpeg,image/webp">
+          <span class="calc__hint" id="fa-logo-h">Lu dans votre navigateur depuis votre disque, jamais envoyé. PNG, JPEG ou WebP, 2 Mo au maximum.</span>
+          <div class="calc__actions inv__logo-actions"><button type="button" class="calc__btn" id="fa-logo-clear" hidden>Retirer le logo</button></div>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="calc__set">
+      <legend>Client</legend>
+      <div class="calc__grid">
+        ${fa('c-name', 'Nom ou raison sociale', { req: true, full: true })}
+        ${fa('c-addr', 'Adresse', { area: true, full: true, max: 240 })}
+        ${fa('c-ice', 'ICE du client (15 chiffres)', { mode: 'numeric', max: 24, ph: '15 chiffres', hint: 'Demandez-le au client, sur un document officiel.' })}
+      </div>
+    </fieldset>
+
+    <fieldset class="calc__set">
+      <legend>La facture</legend>
+      <div class="calc__grid">
+        ${fa('i-num', 'Numéro de facture', { req: true, max: 30, ph: 'Ex. FA-2026-0001', hint: 'Une série continue, sans trou.' })}
+        ${fa('i-date', 'Date', { type: 'date', req: true, max: 10 })}
+        ${fa('i-due', 'Échéance (facultatif)', { type: 'date', max: 10 })}
+        <div class="calc__field">
+          <label for="fa-i-pay">Mode de règlement</label>
+          <select id="fa-i-pay" data-f="i-pay">
+            <option value="">Non précisé</option>
+            <option value="Virement bancaire">Virement bancaire</option>
+            <option value="Chèque">Chèque</option>
+            <option value="Espèces">Espèces</option>
+            <option value="LCN (lettre de change normalisée)">LCN (lettre de change normalisée)</option>
+          </select>
+          <span class="calc__hint inv-hint" id="fa-i-pay-h"></span>
+        </div>
+        ${fa('i-rib', 'RIB du vendeur (facultatif)', { full: true, mode: 'numeric', max: 40, ph: '24 chiffres', hint: 'Affiché sous le mode de règlement.' })}
+      </div>
+    </fieldset>
+
+    <fieldset class="calc__set">
+      <legend>Lignes de la facture</legend>
+      <div id="fa-lines"></div>
+      <div class="calc__actions"><button type="button" class="calc__btn" id="fa-add">+ Ajouter une ligne</button></div>
+      <p class="calc__hint">Montants en dirhams hors taxes, virgule ou point acceptés. Vous choisissez le taux de TVA de chaque ligne : l’outil ne dit pas lequel s’applique à votre produit ou service.</p>
+    </fieldset>
+
+    <fieldset class="calc__set">
+      <legend>Note et options</legend>
+      <div class="calc__grid">
+        ${fa('i-note', 'Note sous la facture (facultatif)', { area: true, full: true, max: 400, ph: 'Conditions de paiement, mention d’exonération… à vérifier avec votre comptable', hint: '' })}
+        <div class="calc__field calc__field--full"><label class="inv__check"><input type="checkbox" id="fa-ar" data-f="ar"> Ajouter aussi le montant en lettres en arabe</label></div>
+      </div>
+    </fieldset>
+
+    <div class="calc__actions">
+      <button type="button" class="calc__btn calc__btn--primary" id="fa-print">Imprimer / Enregistrer en PDF</button>
+      <button type="button" class="calc__btn" id="fa-clear">Effacer</button>
+    </div>
+    <p class="inv__status" id="fa-status" role="status" aria-live="polite"></p>
+  </div>
+
+  <h3 class="inv__prev-h">Aperçu de la facture</h3>
+  <div class="inv-sheet" id="fa-sheet" role="region" aria-label="Aperçu de la facture"></div>
+
+  <aside class="inv-cta" aria-label="Mosaid">
+    <p class="inv-cta__q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
+    <a class="btn btn--primary btn--lg" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
+    <p class="inv-cta__note">30 jours gratuits, sans carte bancaire.</p>
+  </aside>
+  ${EST}
+</div>`,
+      },
+      {
+        id: 'mentions',
+        h2: 'Ce que contient la facture générée',
+        toc: 'Contenu',
+        body: `<p>La facture porte les informations qu’une facture de vente au Maroc affiche en général : l’identité du vendeur avec son ICE, son identifiant fiscal (IF), son registre du commerce (RC) avec la ville et sa taxe professionnelle ; le nom, l’adresse et l’ICE du client ; le numéro et la date ; chaque ligne avec sa quantité, son prix hors taxes et sa TVA ; le total hors taxes, la TVA par taux et le total toutes taxes comprises ; le montant en lettres ; le mode de règlement.</p>
+<p>L’ICE doit compter 15 chiffres : l’outil vérifie leur nombre et la clé de contrôle, ce qui repère une faute de frappe. Il ne vérifie pas que l’entreprise existe : pour cela, consultez le portail public ice.gov.ma. Il ne choisit pas le taux de TVA, ne tient pas votre série de numéros et ne transmet rien à l’administration.</p>
+<p>La liste détaillée, ligne par ligne, est dans l’article <a href="articles/mentions-facture-maroc.html">les mentions d’une facture au Maroc</a>. Faites relire votre modèle par votre comptable avant de l’envoyer à vos clients : les mentions dépendent de votre statut et de l’opération.</p>`,
+      },
+      {
+        id: 'confidentialite',
+        h2: 'Vos données restent sur votre appareil',
+        toc: 'Confidentialité',
+        body: `<p>Cette page calcule et affiche la facture dans votre navigateur. Ni les montants, ni les noms, ni les numéros saisis ne sont envoyés à Mosaid ou à un autre site. Le logo choisi sur votre disque est lu sur place, puis réduit pour l’aperçu.</p>
+<p>Pour que vous retrouviez votre brouillon à la prochaine visite, la page le garde dans le stockage local de ce navigateur, sur cet appareil seulement (pas de cookie). Le bouton « Effacer » supprime ce brouillon. Sur un ordinateur partagé, cliquez dessus avant de partir.</p>
+<p>Pour enregistrer un PDF, cliquez sur « Imprimer / Enregistrer en PDF », puis choisissez « Enregistrer au format PDF » comme imprimante. Seule la facture est imprimée, pas le reste de la page.</p>`,
+      },
+      {
+        id: 'automatiser',
+        h2: 'Quand une facture saisie à la main ne suffit plus',
+        toc: 'Aller plus loin',
+        body: `<p>Un modèle rempli à chaque vente reste un travail répété : ressaisir le client, recopier les prix, tenir la numérotation à la main. Quand vos factures se comptent par dizaines, Mosaid garde vos fiches clients, vos devis, vos bons de livraison et vos factures au même endroit, avec une numérotation continue : voir la page <a href="comptabilite-facturation-maroc.html">comptabilité et facturation au Maroc</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Faut-il créer un compte pour faire une facture ?', 'Non. Le générateur est gratuit, sans inscription et sans carte bancaire : vous remplissez les champs, puis vous imprimez ou vous enregistrez la facture en PDF.'],
+      ['Mes informations sont-elles envoyées quelque part ?', 'Non. Tout se calcule dans votre navigateur. Le brouillon est gardé dans le stockage local de cet appareil, et le bouton « Effacer » le supprime.'],
+      ['Comment obtenir la facture en PDF ?', 'Cliquez sur « Imprimer / Enregistrer en PDF », puis choisissez « Enregistrer au format PDF » à la place de l’imprimante. Seule la facture, au format A4, est imprimée.'],
+    ],
+  },
 ];
 
 const HUB = {
   file: 'outils/index.html',
   lang: 'fr',
-  updated,
+  updated: '2026-12-09',
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '7 calculateurs gratuits pour les PME au Maroc : prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, ICE.',
+  description: '8 outils gratuits pour les PME au Maroc : facture, prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, ICE.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Sept outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '7 calculateurs Maroc : marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient et ICE.'],
+  lead: 'Huit outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '8 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient et ICE.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -656,6 +803,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
+  <li><a class="outils-card" href="outils/generateur-facture-gratuit.html"><span class="outils-card__tag">Facturation</span><strong>Générateur de facture gratuit (Maroc)</strong><span>Facture avec ICE, IF, RC, TVA par taux et montant en lettres, à imprimer ou à enregistrer en PDF.</span></a></li>
 </ul>`,
     },
     {
@@ -667,7 +815,7 @@ const HUB = {
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces calculateurs ?', 'Non. Les sept calculateurs sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les huit outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };

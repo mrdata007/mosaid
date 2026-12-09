@@ -1,0 +1,377 @@
+/* Free invoice generator (outils/generateur-facture-gratuit.html), loaded after outils.css and only by this page.
+   Logical CSS, 44 px targets, status = colour + words. Print: A4, only the invoice (.inv-sheet) prints. */
+
+.inv__status {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.inv__status:empty {
+  display: none;
+}
+
+.inv__check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-block-size: 44px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.inv__check input {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+}
+
+.inv__logo-actions {
+  margin-block-start: 4px;
+}
+
+.inv__prev-h {
+  margin-block: 28px 12px;
+  font: 600 20px/1.3 var(--head);
+}
+
+/* Gentle highlights: amber, never red, with words in the hint under the field. */
+.inv-missing input,
+.inv-missing textarea,
+.inv-missing select,
+.inv-warn input,
+.inv-warn textarea {
+  border-color: #C77700;
+  background: #FFF9F0;
+}
+
+.inv-missing .inv-hint,
+.inv-warn .inv-hint {
+  color: var(--warn-ink);
+}
+
+/* Lines */
+.inv-line {
+  margin-block-end: 14px;
+  padding-block-end: 14px;
+  border-block-end: 1px dashed var(--border);
+}
+
+.inv-line__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr) 44px;
+  gap: 12px;
+  align-items: end;
+}
+
+.inv-line__tot {
+  display: grid;
+  gap: 6px;
+  align-content: end;
+  min-block-size: 44px;
+}
+
+.inv-line__tot-l {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.inv-line__tot output {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.inv-line__del:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .inv-line__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .inv-line__desc,
+  .inv-line__del {
+    grid-column: 1 / -1;
+  }
+  .inv-line__del {
+    inline-size: 100%;
+  }
+}
+
+/* Calls to action under the preview */
+.inv-cta {
+  margin-block-start: 24px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-m);
+  background: var(--indigo-50, #F1EEFF);
+  text-align: center;
+}
+
+.inv-cta__q {
+  margin: 0 0 14px;
+  font: 600 18px/1.4 var(--head);
+  color: var(--ink);
+}
+
+.inv-cta__note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The invoice sheet (screen: a white paper; print: the page) */
+.inv-sheet {
+  box-sizing: border-box;
+  max-inline-size: 794px;
+  margin-inline: auto;
+  padding: clamp(14px, 3vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: var(--r-s);
+  background: #fff;
+  color: #14142B;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.doc__sec .inv-sheet p {
+  margin: 0 0 3px;
+}
+
+.inv-sheet__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px;
+  margin-block-end: 22px;
+}
+
+.inv-sheet__seller {
+  flex: 1 1 240px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.inv-sheet__meta {
+  flex: 0 1 220px;
+  text-align: end;
+}
+
+.inv-sheet__title {
+  margin-block-end: 6px;
+  font: 700 26px/1.2 var(--head);
+  letter-spacing: 0.04em;
+}
+
+.inv-sheet__logo img {
+  display: block;
+  max-inline-size: 200px;
+  max-block-size: 90px;
+  margin-block-end: 8px;
+  object-fit: contain;
+}
+
+.inv-sheet__name {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.inv-sheet__label {
+  font-size: 12px;
+  color: #5A5B73;
+}
+
+.inv-sheet__client {
+  margin-block-end: 20px;
+  padding: 12px 14px;
+  border: 1px solid #D9D9E6;
+  border-radius: 6px;
+  max-inline-size: 360px;
+  overflow-wrap: anywhere;
+}
+
+.inv-sheet__tbl {
+  overflow-x: auto;
+}
+
+.inv-sheet table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.inv-sheet th,
+.inv-sheet td {
+  padding: 7px 8px;
+  border-block-end: 1px solid #E4E4EE;
+  text-align: start;
+  vertical-align: top;
+}
+
+.inv-sheet th {
+  background: #F1EEFF;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inv-sheet td.num,
+.inv-sheet th.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.inv-sheet__lines td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.inv-sheet__empty td {
+  color: #5A5B73;
+  font-style: italic;
+}
+
+.inv-sheet__totals {
+  inline-size: min(100%, 300px) !important;
+  margin-block: 14px 14px;
+  margin-inline-start: auto;
+}
+
+.inv-sheet__totals td {
+  padding-block: 5px;
+}
+
+.inv-sheet__ttc td {
+  border-block-start: 2px solid #14142B;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.inv-sheet__words {
+  margin-block: 10px;
+}
+
+.inv-sheet__words-ar {
+  font-size: 15px;
+}
+
+.inv-sheet__pay,
+.inv-sheet__note {
+  margin-block-start: 10px;
+  overflow-wrap: anywhere;
+}
+
+.inv-sheet__note {
+  font-size: 13px;
+  color: #3D3E57;
+}
+
+.doc__sec .inv-sheet .inv-sheet__ids {
+  margin-block-start: 22px !important;
+  padding-block-start: 10px;
+  border-block-start: 1px solid #D9D9E6;
+  font-size: 12px;
+  color: #3D3E57;
+  overflow-wrap: anywhere;
+}
+
+.inv-sheet span:not(.inv-ph) {
+  color: #5A5B73;
+}
+
+.inv-sheet .inv-ph {
+  color: #85879C;
+  font-style: italic;
+  font-weight: 400;
+}
+
+@media (max-width: 480px) {
+  .inv-sheet__meta {
+    flex-basis: 100%;
+    text-align: start;
+  }
+}
+
+/* A4 print: only the invoice. Site header, menu, footer, notices, form, call to action and every other section are hidden. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body > :not(main) {
+    display: none !important;
+  }
+
+  .doc__head,
+  .toc,
+  .doc__sec:not(#generateur),
+  .doc__end,
+  #generateur > h2,
+  .inv__form,
+  .inv__prev-h,
+  .inv-cta,
+  .calc__disclaimer {
+    display: none !important;
+  }
+
+  main,
+  .doc,
+  .doc__wrap,
+  .wrap,
+  .doc__sec,
+  .calc {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    max-inline-size: none !important;
+  }
+
+  .inv-sheet {
+    max-inline-size: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 11pt;
+    color: #000;
+  }
+
+  .inv-sheet__tbl {
+    overflow: visible;
+  }
+
+  .inv-sheet th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .inv-sheet tr,
+  .inv-sheet__totals,
+  .inv-sheet__words,
+  .inv-sheet__client {
+    break-inside: avoid;
+  }
+
+  .inv-sheet thead {
+    display: table-header-group;
+  }
+
+  .inv-ph {
+    display: none;
+  }
+
+  .inv-sheet__empty {
+    display: none;
+  }
+}
