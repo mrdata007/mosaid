@@ -1,6 +1,6 @@
 // Company writes (plan §5, slice A5, migration 0207): plan (trial extension, active, suspend / lift),
 // construction pack, sector, AI switch, AI budget, storage quota.
-// D1-bis: no step-up; every body carries a clientEventId (replay-safe) and a reason (10-500
+// D1-bis: no step-up, EXCEPT the staff PIN (1494) for suspending a company and for the payment account; every body carries a clientEventId (replay-safe) and a reason (10-500
 // characters, written to the journal). The rules are checked here first (admin/core, shared with the
 // server CLIs) and again by the database: staff._require (session, role: exploitation; to or from
 // 'locked', or leaving 'active' = admin, QA STOP 2 F2) -> _event_begin -> the existing app.admin_* function -> _audit -> _event_done,
@@ -19,13 +19,14 @@ import {
   AdminWriteAnswer,
   type z,
 } from '@erp/contract';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
 import { checkBudget, checkDocSwitch } from './core/ai-switch.js';
 import { checkPlanChange } from './core/plan.js';
+import { guardPin, requireStaffPin } from './pin-gate.js';
 import { AdminError, staffCall } from './tx.js';
 
 export interface AdminWriteDeps {
@@ -75,12 +76,14 @@ export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteD
 
   type Req = FastifyRequest<{ Params: { id: string } }>;
 
-  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/plan', { config: writeLimit }, async (req: Req) => {
+  // Suspending a company (state 'locked') is a high-stakes action: role admin, then the staff PIN (migration 1494,
+  // staff.set_plan_pinned asks both inside the database). Every other plan move runs as before.
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/plan', { config: writeLimit }, async (req: Req, reply: FastifyReply) => {
     const th = tokenHashOf(req);
     const b = parse(AdminSetPlanBody, req.body);
     const id = companyId(req);
     rule(() => checkPlanChange({ state: b.state, trialDays: b.trialDays }));
-    return run(th, 'set_plan_once', [b.clientEventId, id, b.state, b.trialDays, b.reason]);
+    return guardPin(pool, th, reply, () => run(th, 'set_plan_pinned', [b.clientEventId, id, b.state, b.trialDays, b.reason]));
   });
 
   app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/pack', { config: writeLimit }, async (req: Req) => {
@@ -122,7 +125,8 @@ export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteD
   });
 
   // Mosaid's own payment account, the same for every client. Only platform admins can change it.
-  app.post('/admin/v1/payment-account', { config: writeLimit }, async (req: FastifyRequest) => {
+  // High-privilege: where every client pays Mosaid. Role admin, then the staff PIN (checked before the handler).
+  app.post('/admin/v1/payment-account', { config: writeLimit, preHandler: requireStaffPin(pool, { minRole: 'admin' }) }, async (req: FastifyRequest) => {
     const b = parse(AdminPaymentAccountBody, req.body);
     return run(tokenHashOf(req), 'set_payment_account_once', [b.clientEventId, b.rib, b.holder, b.bank, b.reason]);
   });
