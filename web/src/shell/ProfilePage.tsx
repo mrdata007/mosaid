@@ -20,6 +20,7 @@ import { roleLabel } from '../apps/parametres/logic';
 import { Dialog } from '../views/dialog/Dialog';
 import { WeakPasswordFailure } from '../auth/web-api';
 import '../views/settings/settings.css';
+import './profile.css';
 import { ErrorState, Loading } from '../views/states/states';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 

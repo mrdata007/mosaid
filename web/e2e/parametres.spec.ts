@@ -40,7 +40,7 @@ async function typePin(page: Page) {
 
 test.describe('P-01 Paramètres généraux', () => {
   test('people and devices, the links to the existing settings, no invitation by e-mail', async ({ page }) => {
-    await open(page, '/');
+    await open(page, '/apps');
     await page.getByRole('link', { name: 'Paramètres', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/parametres\/general$/);
     // one section at a time (2026-11-30): the sidebar (computer) or the list (phone) opens each
@@ -68,7 +68,7 @@ test.describe('0175 Pack construction', () => {
       ops: [failure(companySetConstructionPack, 401, 'pin_required'), ...companyServer({ isOwner: true, permissions: codes }), ...demo, ...s.entries.filter((e) => e.op !== mePermissions)],
       routes: { ...signedIn, ...s.routes },
     });
-    await page.goto('/');
+    await page.goto('/apps');
     const grid = page.getByRole('main');
     for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toBeVisible();
     await page.goto('/a/parametres/general?section=metiers');
@@ -79,13 +79,13 @@ test.describe('0175 Pack construction', () => {
     await expect(box).not.toBeChecked();
     await expect(box).toBeFocused();
     expect(bodies(seen, '/v1/op/company.set_construction_pack')).toEqual([{ on: false }, { on: false }]);
-    await page.goto('/');
+    await page.goto('/apps');
     await expect(grid.getByRole('link', { name: 'Paramètres', exact: true })).toBeVisible();
     for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toHaveCount(0);
     await page.goto('/a/parametres/general?section=metiers');
     await page.getByRole('checkbox', { name: 'Pack construction' }).click();
     await expect(page.getByRole('checkbox', { name: 'Pack construction' })).toBeChecked();
-    await page.goto('/');
+    await page.goto('/apps');
     await expect(grid.getByRole('link', { name: 'Chantiers', exact: true })).toBeVisible();
   });
 });

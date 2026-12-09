@@ -58,7 +58,7 @@ async function shot(page: Page, name: string, project: string) {
 
 test('switches to Arabic via UserMenu, sets dir="rtl" and lang="ar", and renders Arabic UI', async ({ page }) => {
   await mockApi(page, { ops: allOps() });
-  await page.goto('/');
+  await page.goto('/apps');
   await settle(page);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 
@@ -71,7 +71,7 @@ test('switches to Arabic via UserMenu, sets dir="rtl" and lang="ar", and renders
 });
 
 const SCREENS: { id: string; path: string; expectText: string }[] = [
-  { id: '01-home', path: '/?lang=ar', expectText: 'المبيعات' },
+  { id: '01-home', path: '/apps?lang=ar', expectText: 'المبيعات' },
   { id: '02-quote', path: `/a/ventes/devis/${FORM_QUOTES.sent}?lang=ar`, expectText: 'عرض أثمان' },
   { id: '03-invoice', path: `/a/comptabilite/factures/${ledgerInvoiceId(4)}?lang=ar`, expectText: 'فاتورة' },
   { id: '04-stock', path: '/a/inventaire/stock?lang=ar', expectText: 'المخزون' },
