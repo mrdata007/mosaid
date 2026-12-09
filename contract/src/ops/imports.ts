@@ -34,6 +34,7 @@ const FieldMeta = z.strictObject({
   labelAr: z.string().optional(),
   aliases: z.array(z.string()),
   required: z.boolean().optional(),
+  satisfiedBy: z.array(z.string()).optional(),
   kind: z.string(),
   pii: z.boolean().optional(),
   example: z.string(),

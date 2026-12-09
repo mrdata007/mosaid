@@ -6,7 +6,7 @@
 // first click (the money-dialog rule, apps/comptabilite/money.tsx). Nothing here computes an amount or
 // converts a date: counts, lines and messages are the server's.
 import '../../i18n/ns/views';
-import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, locationsList, tendersGet, vatRates, type OpOutput } from '@erp/contract';
+import { importsCancel, importsGet, importsRows, importsSetMapping, importsTargets, isFieldSatisfied, locationsList, tendersGet, vatRates, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -723,16 +723,20 @@ function ColumnsStep({
         </table>
       </div>
       <ul className="o-import__fields" aria-label={tk('columns.fieldsList')}>
-        {meta.fields.map((f) => {
-          const mapped = choices.includes(f.key);
-          return (
-            <li key={f.key} className="o-import__field" data-missing={f.required && !mapped ? true : undefined} data-mapped={mapped || undefined}>
-              {fieldLabel(f)}
-              {f.required ? ' *' : ''}
-              {f.help && <span className="o-import__muted o-import__dash">{i18n.language === 'ar' ? f.helpAr ?? f.help : f.help}</span>}
-            </li>
-          );
-        })}
+        {(() => {
+          const mappedFields = new Set(choices.filter((c) => c !== ''));
+          return meta.fields.map((f) => {
+            const mapped = mappedFields.has(f.key);
+            const satisfied = isFieldSatisfied(f, mappedFields);
+            return (
+              <li key={f.key} className="o-import__field" data-missing={f.required && !satisfied ? true : undefined} data-mapped={mapped || undefined}>
+                {fieldLabel(f)}
+                {f.required ? ' *' : ''}
+                {f.help && <span className="o-import__muted o-import__dash">{i18n.language === 'ar' ? f.helpAr ?? f.help : f.help}</span>}
+              </li>
+            );
+          });
+        })()}
       </ul>
 
     </div>

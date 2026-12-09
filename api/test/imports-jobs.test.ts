@@ -6,12 +6,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CONSTRUCTION_PACK_IMPORT_TARGETS,
+  CUSTOMER_OPEN_ITEMS_IMPORT_META,
   defineOp,
   hasImportMessage,
   IMPORT_ENGINE_CODES,
   isCinShaped,
   isPersonalHeader,
   maskHeader,
+  SUPPLIER_OPEN_ITEMS_IMPORT_META,
   z,
   importLineMessage,
   importMessage,
@@ -64,6 +66,27 @@ describe('mapping', () => {
     expect(() => checkMapping(META, { name: 0, rate: 1 }, 3, new Set(['employees.edit', 'wages.edit']))).not.toThrow();
     // not mapped is not forced
     expect(() => checkMapping(META, { name: 0, rate: null }, 3, p)).not.toThrow();
+  });
+
+  it('checkMapping & suggestMapping (#505): open items accept amountSigned without amount, accept amount or both, and still reject neither', () => {
+    const perms = new Set(['sales.post', 'purchases.post']);
+    for (const meta of [CUSTOMER_OPEN_ITEMS_IMPORT_META, SUPPLIER_OPEN_ITEMS_IMPORT_META]) {
+      const signed = suggestMapping(meta, ['name', 'partner_id', 'invoice_date', 'amount_residual_signed', 'move_type'], perms);
+      expect(signed.suggested.amount).toBeUndefined();
+      expect(signed.suggested.amountSigned).toBe(3);
+      expect(signed.missing).toEqual([]);
+
+      // amountSigned only (with amount omitted or explicitly null) -> accepted
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2, amountSigned: 3 }, 4, perms)).not.toThrow();
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2, amount: null, amountSigned: 3 }, 4, perms)).not.toThrow();
+      // amount only -> accepted
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2, amount: 3 }, 4, perms)).not.toThrow();
+      // both amount and amountSigned -> accepted
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2, amount: 3, amountSigned: 4 }, 5, perms)).not.toThrow();
+      // neither amount nor amountSigned -> 400 invalid_input
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2 }, 4, perms)).toThrow('invalid_input');
+      expect(() => checkMapping(meta, { reference: 0, partner: 1, date: 2, amount: null, amountSigned: null }, 4, perms)).toThrow('invalid_input');
+    }
   });
 
   it('fieldCells, lines, file names, chunk sizes', () => {
