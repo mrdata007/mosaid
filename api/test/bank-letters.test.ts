@@ -8,6 +8,7 @@ import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+import { pdfPages } from './pdf-text.js';
 
 let db: TestDb;
 let co: SeededCompany;
@@ -33,6 +34,14 @@ const op = (name: string, payload: object, who = 'owner') =>
   app.inject({ method: 'POST', url: '/v1/op/' + name, payload, headers: bearer(who) });
 
 const WIN = new Map([[0x97, '—'], [0x96, '–'], [0x92, '’'], [0x80, '€'], [0xb0, '°']]);
+function footerY(buf: Buffer, prefix: string): number | undefined {
+  for (const m of buf.toString('latin1').matchAll(/1 0 0 1 [\d.]+ ([\d.]+) Tm\n\/F\d+ 8 Tf\n\[((?:<[0-9a-fA-F]*>\s*-?[\d.]*\s*)+)\] TJ/g)) {
+    let text = '';
+    for (const h of m[2]!.matchAll(/<([0-9a-fA-F]*)>/g)) text += Buffer.from(h[1]!, 'hex').toString('latin1');
+    if (text.startsWith(prefix)) return Number(m[1]);
+  }
+  return undefined;
+}
 function pdfText(buf: Buffer): string {
   const pieces: string[] = [];
   for (const m of buf.toString('latin1').matchAll(/\[((?:<[0-9a-fA-F]*>\s*-?[\d.]*\s*)+)\]\s*TJ/g)) {
@@ -153,6 +162,10 @@ it('previews the order and makes the PDF: letterhead, bank, RIBs, 12 345,67 in f
   expect(text).toContain('12 345,67');
   expect(text).toContain('douze mille trois cent quarante-cinq dirhams et soixante-sept centimes');
   expect(text).toContain('Le gérant');
+  // #507: a single-page bank letter must emit exactly 1 page with its footer near the bottom of Page 1 (no spurious blank Page 2).
+  expect(pdfPages(res.rawPayload)).toBe(1);
+  expect(text).toContain(`OV-${year}-0001 — page 1 / 1`);
+  expect(footerY(res.rawPayload, `OV-${year}-0001`)).toBeLessThan(50);
   // The letter is a document: the payment is untouched.
   const pay = await db.asAdmin((q) => q<{ status: string }>('SELECT status FROM public.payments WHERE id = $1', [p1]));
   expect(pay[0]!.status).toBe('cleared');
@@ -283,8 +296,12 @@ it('makes the book request DC-YYYY-NNNN, suggests a new book when few leaves rem
   expect(text).toContain('011 519 0000012050005349 21');
   expect(text).not.toContain('011 519'); // never a plain space inside the RIB
   expect(text).toContain('Le gérant');
+  expect(pdfPages(res.rawPayload)).toBe(1);
+  expect(text).toContain(`DC-${year}-0001 — page 1 / 1`);
+  expect(footerY(res.rawPayload, `DC-${year}-0001`)).toBeLessThan(50);
   const lcnRes = await request(lcn.json().data.id);
   expect(numberOf(lcnRes)).toBe(`DC-${year}-0002`);
+  expect(pdfPages(lcnRes.rawPayload)).toBe(1);
   expect(pdfText(lcnRes.rawPayload)).toContain("Demande de carnet d'effets (LCN)");
 
   const id = String(res.headers['x-bank-letter-id']);
