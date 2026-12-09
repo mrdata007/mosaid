@@ -2,7 +2,11 @@
 // fictitious préétabli). The helpers; a ready month (counts, totals, the download from the server); a month with no
 // préétabli (upload: read byte for byte, checked, sent with the contract body; another month's file refused before
 // anything is sent); what blocks, named with the person; view only; Arabic right to left. Only payroll.cnss_* ops.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CNSS_PREETABLI_MAX_BYTES, mePermissions, payrollCnssMonth, type OpOutput } from '@erp/contract';
+import arPaie from '../../../i18n/ar/paie.json';
+import frPaie from '../../../i18n/fr/paie.json';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -209,5 +213,39 @@ describe('Déclaration CNSS', { timeout: 60_000 }, () => {
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText(/يجب التحقق منه في ضمانكم قبل أول إيداع/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bcnss\.[a-z]/);
+  });
+
+  it('UX-07(c): month prev/next buttons render directional SVG chevrons mirrored in RTL via CSS (no double-mirrored Unicode signs)', async () => {
+    await setLanguage('ar');
+    const { user, router } = renderAt('/a/paie/cnss?m=2026-11');
+    const prevBtn = await screen.findByRole('button', { name: 'الشهر السابق' }, T);
+    const nextBtn = screen.getByRole('button', { name: 'الشهر التالي' });
+    expect(document.documentElement.dir).toBe('rtl');
+
+    const prevIcon = prevBtn.querySelector('svg.o-pa-cnss-chevron');
+    const nextIcon = nextBtn.querySelector('svg.o-pa-cnss-chevron');
+    expect(prevIcon).not.toBeNull();
+    expect(nextIcon).not.toBeNull();
+    expect(prevIcon?.getAttribute('data-dir')).toBe('prev');
+    expect(nextIcon?.getAttribute('data-dir')).toBe('next');
+    expect(prevIcon?.getAttribute('aria-hidden')).toBe('true');
+    expect(nextIcon?.getAttribute('aria-hidden')).toBe('true');
+    // Must not render raw bidi-mirrored quotation glyphs inside the CNSS buttons
+    expect(prevBtn.textContent?.trim()).toBe('');
+    expect(nextBtn.textContent?.trim()).toBe('');
+
+    // Verify CSS rule mirrors .o-pa-cnss-chevron in RTL (prev points right = past, next points left = future)
+    const css = readFileSync(resolve(import.meta.dirname, '../paie.css'), 'utf8');
+    expect(css).toMatch(/\[dir=['"]rtl['"]\]\s+\.o-pa-cnss-chevron\s*\{[^}]*transform:\s*scaleX\(-1\)/);
+
+    // Sibling paie catalogues must not double-mirror Unicode bidi characters ‹ / ›
+    expect(arPaie.occ.prevSign).toBe(frPaie.occ.prevSign);
+    expect(arPaie.occ.nextSign).toBe(frPaie.occ.nextSign);
+
+    // Prev shifts back to 2026-10; Next shifts forward to 2026-11
+    await user.click(prevBtn);
+    await waitFor(() => expect(router.state.location.search).toBe('?m=2026-10'), T);
+    await user.click(nextBtn);
+    await waitFor(() => expect(router.state.location.search).toBe('?m=2026-11'), T);
   });
 });
