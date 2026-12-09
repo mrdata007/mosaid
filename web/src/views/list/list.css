@@ -781,6 +781,11 @@
     inline-size: var(--o-search-w);
     min-inline-size: 0;
   }
+
+  .o-pager__btn {
+    min-inline-size: max(var(--mo-tap-min), var(--o-btn-h));
+    min-block-size: max(var(--mo-tap-min), var(--o-btn-h));
+  }
 }
 
 /* Odoo pads a short configuration list with blank rows (V-22 … V-28): borders only, not clickable */

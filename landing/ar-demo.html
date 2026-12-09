@@ -66,9 +66,10 @@
 <link rel="apple-touch-icon" href="img/favicon_180.png">
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=792a618d">
+<link rel="stylesheet" href="styles.css?v=85f456c8">
+<link rel="stylesheet" href="demo.css?v=750c298d">
 <script>document.documentElement.classList.add('js')</script>
-<script src="form.js?v=ac5022ce" defer></script>
+<script src="demo-form.js?v=b789ce8b" defer></script>
 <script src="consent.js?v=ba2198d5" defer></script>
 </head>
 <body class="u-paper">
@@ -78,10 +79,10 @@
     <a href="ar.html"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid، العودة إلى الرئيسية" width="152" height="44"></a>
     <a class="demo-lang" href="demo.html" lang="fr" hreflang="fr" dir="ltr">Version française</a>
   </div>
-  <!-- Posts to the API (api.mosaid.ma, form.js): stored on Mosaid servers in Morocco, purged after 12 months. -->
+  <!-- Posts to the API (api.mosaid.ma, demo-form.js): stored on Mosaid servers in Morocco, purged after 12 months. -->
   <form class="form demo-page" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     <h1 id="demo-title" class="h2 u-fs30">اطلب عرضاً تجريبياً</h1>
-    <p>أدخل بياناتك وICE مقاولتك. يتصل بك فريق Mosaid لفتح تجربتك المجانية لمدة <bdi dir="ltr">30</bdi> يوماً دون بطاقة بنكية.</p>
+    <p>أدخل بياناتك و <bdi dir="ltr">ICE</bdi> مقاولتك في <bdi dir="ltr">3</bdi> خطوات سريعة. يتصل بك فريق <bdi dir="ltr">Mosaid</bdi> لفتح تجربتك المجانية لمدة <bdi dir="ltr">30</bdi> يوماً دون بطاقة بنكية.</p>
     <div class="form__fields">
       <div class="two">
         <label class="fld" for="f-prenom-d"><span class="fld__l">الاسم الشخصي <span class="star" aria-hidden="true">*</span></span><input id="f-prenom-d" name="prenom" aria-describedby="err-prenom-d" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom-d"></span></label>
@@ -98,14 +99,15 @@
       </div>
       <label class="fld" for="f-role-d"><span class="fld__l">دورك في المقاولة <small>(اختياري)</small></span><input id="f-role-d" name="role" aria-describedby="err-role-d" autocomplete="organization-title" maxlength="120" placeholder="مسيّر، محاسب، رئيس ورش…"><span class="err" id="err-role-d"></span></label>
       <label class="fld" for="f-message-d"><span class="fld__l">احتياجاتك <small>(اختياري)</small></span><textarea id="f-message-d" name="message" form="demo-extra" aria-describedby="err-message-d" maxlength="600" placeholder="مثال: تتبع الأوراش، الفوترة، الأجور، محفظة الشيكات…"></textarea><span class="err" id="err-message-d"></span></label>
-      <label class="fld" for="f-ice-d"><span class="fld__l">ICE المقاولة <span class="star" aria-hidden="true">*</span> <small>15 رقماً</small></span><input id="f-ice-d" name="ice" aria-describedby="err-ice-d" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9٠-٩۰-۹]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice-d"></span></label>
+      <label class="fld" for="f-ice-d"><span class="fld__l"><bdi dir="ltr">ICE</bdi> المقاولة <span class="star" aria-hidden="true">*</span> <small><bdi dir="ltr">15</bdi> رقماً</small></span><input id="f-ice-d" name="ice" aria-describedby="err-ice-d" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9٠-٩۰-۹]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice-d"></span></label>
       <div class="hp" aria-hidden="true"><label>لا تملأ هذا الحقل<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
       <p class="form__msg" role="status" aria-live="polite"></p>
       <div class="actions actions--wrap">
         <button class="btn btn--primary btn--lg" type="submit">إرسال الطلب</button>
+        <a class="btn btn--wa btn--lg" href="https://wa.me/212660904166?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%B9%D8%B1%D8%B6%D8%A7%D9%8B%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%D8%A7%D9%8B%20%D9%84%D9%80%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>اطلب عرضاً على واتساب</a>
         <a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=%D8%B7%D9%84%D8%A8%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20Mosaid&amp;body=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8B%20%D9%81%D8%B1%D9%8A%D9%82%20Mosaid%D8%8C%0A%0A%D8%A3%D8%B1%D8%BA%D8%A8%20%D9%81%D9%8A%20%D8%B7%D9%84%D8%A8%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20%D9%88%D8%AA%D8%AC%D8%B1%D8%A8%D8%A9%20%D9%85%D8%AC%D8%A7%D9%86%D9%8A%D8%A9%20%D9%84%D9%85%D8%AF%D8%A9%2030%20%D9%8A%D9%88%D9%85%D8%A7%D9%8B.">مراسلة مباشرة إلى <bdi dir="ltr">contact@mosaid.ma</bdi></a>
       </div>
-      <p class="note">تُستعمل هذه المعلومات فقط للتواصل معك بخصوص Mosaid. لحذفها: <bdi dir="ltr">contact@mosaid.ma</bdi>.</p>
+      <p class="note">تُستعمل هذه المعلومات فقط للتواصل معك بخصوص <bdi dir="ltr">Mosaid</bdi>. لحذفها: <bdi dir="ltr">contact@mosaid.ma</bdi>.</p>
     </div>
   </form>
 

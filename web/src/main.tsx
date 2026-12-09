@@ -1,7 +1,8 @@
+import './zod-init';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import './styles/fonts.css';
+import './styles/customer-fonts.css';
 import './styles/tokens.css';
 import './styles/odoo-metrics.css';
 import './styles/brand-map.css';
@@ -10,6 +11,7 @@ import './styles/customer.css';
 import './styles/customer-layout.css';
 import './styles/customer-motion.css';
 import { startAppearance } from './styles/appearance';
+import { preloadArabicFonts } from './styles/preload-ar-font';
 import { showStubs } from './views/replica';
 import { createQueryClient } from './api/query';
 import { cookieTransport } from './api/transport';
@@ -37,6 +39,7 @@ if (route && !showStubs()) {
 }
 
 const startLang = initialLanguage(window.location.search);
+if (startLang === 'ar') preloadArabicFonts(document);
 applyDirection(document, window.location.search, startLang);
 applyMoLayer(document);
 
