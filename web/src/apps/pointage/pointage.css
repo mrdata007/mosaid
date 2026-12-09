@@ -628,12 +628,9 @@
 }
 
 @media (width < 48em) {
-  .o-webclient:has(.o-pt-bar) .mo-asst-root {
-    inset-block-end: calc(var(--o-pt-bar-h, 148px) + 12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* the grid stays one column; the bar goes edge to edge on a phone. -10px = the phone padding of .o-pt .o-content
-     (max-width 767px rule): -16px made the bar 6px wider than its scroller, so the page could scroll sideways. */
+  /* UX-04: the floating Mosaid IA FAB is hidden on phone while .o-pt-bar is present (fab.css),
+     so the grid stays one column and the bar goes edge to edge without collision. -10px = the phone
+     padding of .o-pt .o-content (max-width 767px rule): -16px made the bar 6px wider than its scroller. */
   .o-pt-bar {
     margin-inline: -10px;
     border-inline: 0;

@@ -197,6 +197,12 @@ const CONFLICT: readonly DbCode[] = [
   'calc_purchase_incomplete',
   'calc_unit_unknown',
   'calc_unallocated_cost',
+  // 1483 (bank letters)
+  'mixed_debit_accounts',
+  'not_a_transfer',
+  'debit_account_missing',
+  'already_in_letter',
+  'rib_changed',
 ];
 const UNAVAILABLE: readonly DbCode[] = ['portal_unavailable'];
 
@@ -228,6 +234,9 @@ const DETAIL_CODES: readonly string[] = [
   'rib_missing',
   'rib_invalid',
   'transfer_exists',
+  // 1483: the number of the ordre de virement a payment is already in
+  'already_in_letter',
+  'rib_changed',
   // 1120: the line number of a refused préétabli ('line N'), nothing else.
   'cnss_preetabli_invalid',
   // 1443: the price number of the bordereau line that has no printed quantity (cost_from_calc), nothing else.

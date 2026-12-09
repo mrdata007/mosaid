@@ -152,6 +152,14 @@ export const skippedTables = {
     'issued_instrument_allocations',
     'issued_instrument_bank_links',
   ],
+  // 1483 Bank letters: the numbered OV / DC series, their prints and the suppliers' RIBs belong to the source company
+  // (real bank details; a test copy makes its own letters and starts a new series).
+  'Bank letters (numbered series and supplier RIBs)': [
+    'supplier_bank_details',
+    'bank_letters',
+    'bank_letter_prints',
+    'bank_letter_payments',
+  ],
   // Payroll C2 (0952-0954): personal pay data and the sealed RIB never enter a copy. The copy starts
   // with payroll off; turning it on seeds the rubrics again.
   'Payroll (personal pay data)': [

@@ -654,8 +654,23 @@ export function openBillsOf(rows: BillRowT[], partnerId: string): OpenDocument[]
 }
 
 /** A bill's number as the database stores it (no printed form on bills.list: gaps C-20). */
-export function billNumber(r: { number: number | null; year: number | null }): string {
-  return r.number === null ? i18n.t('bills.draft', { ns: 'compta' }) : `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+export function billNumber(r: {
+  number: number | null;
+  year: number | null;
+  kind?: string | null;
+  status?: string | null;
+  supplierRef?: string | null;
+}): string {
+  if (r.number !== null) return `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
+  const ref = r.supplierRef?.trim();
+  // UX-06: opening or confirmed/posted bills without a sequential number never show "Brouillon"
+  if (r.kind === 'opening' || r.status === 'confirmed' || r.status === 'posted') {
+    return ref || i18n.t('bills.opening', { ns: 'compta' });
+  }
+  if (!r.status || r.status === 'proposed' || r.status === 'needs_check') {
+    return i18n.t('bills.draft', { ns: 'compta' });
+  }
+  return ref || '/';
 }
 
 export async function loadCustomerOpenInvoices(client: ApiClient, customerId: string): Promise<OpenDocument[]> {

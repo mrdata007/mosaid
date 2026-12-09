@@ -29,7 +29,7 @@ test('note: posted as plain text, shown at the top of the thread', async ({ page
   await expect(box).toHaveValue('');
 });
 
-test('activity: planned for me today -> listed under the record and counted by the systray clock', async ({ page }) => {
+test('activity: planned for me today -> listed under the record and counted by the systray clock', async ({ page, isMobile }) => {
   await ready(page);
   await page.locator('.o-chatter__topbar').getByRole('button', { name: 'Activités', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Planifier une activité' });
@@ -40,8 +40,16 @@ test('activity: planned for me today -> listed under the record and counted by t
   await expect(page.getByText('Activités planifiées')).toBeVisible();
   // the systray counter comes from activities.my_summary (refetched on navigation)
   await page.reload();
-  await expect(page.locator('.o-systray-counter')).toHaveText('1');
-  await page.locator('.o-navbar').getByRole('button', { name: 'Activités' }).click();
+  if (isMobile) {
+    // UX-09: on phone (< 480 px), Activités and its due counter live inside the Profile menu
+    await page.locator('.o-navbar').getByRole('button', { name: /^Menu utilisateur/ }).click();
+    const item = page.getByRole('menuitem', { name: /Activités/ });
+    await expect(item.locator('.o-menu__badge')).toHaveText('1');
+    await item.click();
+  } else {
+    await expect(page.locator('.o-systray-counter')).toHaveText('1');
+    await page.locator('.o-navbar').getByRole('button', { name: 'Activités' }).click();
+  }
   await expect(page.getByText('1 aujourd\'hui')).toBeVisible();
 });
 

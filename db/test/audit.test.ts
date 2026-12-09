@@ -43,6 +43,12 @@ export const AUDITED_TABLES = [
   'payroll_ir_remittances',
   // 1177: the opening year to date of a mid-year start (amounts and note masked)
   'payroll_opening_ytd',
+  // 1483 (bank letters): supplier RIBs (rib masked), the letters (content and debit-RIB fingerprint masked; number, kind,
+  // who and when kept), each print and the payment-to-letter link.
+  'supplier_bank_details',
+  'bank_letters',
+  'bank_letter_prints',
+  'bank_letter_payments',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

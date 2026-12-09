@@ -216,6 +216,10 @@ describe('RLS meta', () => {
   // 1320 (PIN reduction): the PIN-free day totals and the ONCE grants, forced RLS, written only by the gates (definer).
   OWNER_POLICY.add('pin_free_totals');
   OWNER_POLICY.add('pin_grants');
+  // 1483 (bank letters): the suppliers' RIBs and the ordre de virement / demande de chéquier letters (their lines carry
+  // beneficiary RIBs and amounts), their prints and the payment-to-letter links: forced RLS, one policy TO app_owner,
+  // no app_user privilege, definer functions only (the permission is checked there and again in the policy).
+  for (const name of ['supplier_bank_details', 'bank_letters', 'bank_letter_prints', 'bank_letter_payments']) OWNER_POLICY.add(name);
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

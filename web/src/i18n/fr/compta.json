@@ -34,6 +34,7 @@
     "remboursements": "Remboursements",
     "montants-fournisseurs": "Montants à régler",
     "paiements-fournisseurs": "Paiements",
+    "carnets": "Carnets",
     "factures-hors-delai": "Factures hors délai",
     "notes-de-frais": "Notes de frais",
     "comptes-bancaires": "Comptes bancaires",
@@ -102,7 +103,8 @@
     "h-analytique": "Comptabilité analytique",
     "modeles-distribution": "Modèles de distribution analytique",
     "comptes-analytiques": "Comptes analytiques",
-    "plans-analytiques": "Plans analytiques"
+    "plans-analytiques": "Plans analytiques",
+    "lettres-banque": "Lettres à la banque"
   },
   "dashboard": {
     "title": "Tableau de bord de la comptabilité",
@@ -308,6 +310,7 @@
   },
   "bills": {
     "draft": "Brouillon",
+    "opening": "Solde d'ouverture",
     "sansPiece": "Sans pièce",
     "fileAttached": "Pièce jointe",
     "subtitle": "Facture fournisseur",
@@ -965,6 +968,26 @@
     "genericLcn": "Modèle générique, vérifiez sur une vraie LCN",
     "title": "Préparer un chèque",
     "book": "Chéquier",
+    "kind": "Type de papier",
+    "lcnBook": "Carnet de LCN",
+    "cause": "Concerne",
+    "remarks": "Remarques",
+    "invoiceDate": "Date de la facture",
+    "paymentDelay": "Délai de paiement (jours)",
+    "dueDate": "Échéance",
+    "dueBeforeIssue": "L’échéance ne peut pas précéder la date d’émission.",
+    "drawerName": "Tireur",
+    "drawerAddress": "Adresse du tireur",
+    "draweeName": "Tiré",
+    "draweeAddress": "Adresse du tiré",
+    "draweeBranch": "Agence du tiré",
+    "duplicateOf": "Duplicata de",
+    "duplicateNone": "Aucun (nouveau papier)",
+    "printOptions": "Champs à imprimer",
+    "optCrossed": "Barré (deux traits)",
+    "optAtSight": "Payable à vue",
+    "optAcceptance": "Date d’acceptation",
+    "optAval": "Bon pour aval",
     "payee": "Bénéficiaire",
     "place": "Lieu d’émission",
     "amount": "Montant (DH)",
@@ -1402,6 +1425,47 @@
       "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
     }
   },
+  "carnets": {
+    "title": "Carnets",
+    "new": "Nouveau carnet",
+    "newTitle": "Nouveau carnet",
+    "empty": "Aucun carnet. Créez le premier avec « Nouveau carnet ».",
+    "noMatch": "Aucun carnet ne correspond à ces filtres.",
+    "kind": "Type",
+    "kindCheque": "Chèques",
+    "kindLcn": "LCN",
+    "account": "Compte bancaire",
+    "chooseAccount": "Choisir un compte",
+    "series": "Série",
+    "firstLeaf": "Premier feuillet",
+    "lastLeaf": "Dernier feuillet",
+    "leavesLeft": "Feuillets restants",
+    "status": "Statut",
+    "statusActive": "En cours",
+    "statusFinished": "Terminé",
+    "statusClosed": "Clos",
+    "receivedOn": "Reçu le",
+    "note": "Remarque",
+    "actions": "Actions",
+    "all": "Tous",
+    "searchNumber": "Rechercher un numéro",
+    "hintCheque": "Un carnet de chèques compte 7 chiffres par feuillet. Au plus 500 feuillets par carnet.",
+    "hintLcn": "Premier et dernier feuillet ont le même nombre de chiffres. Au plus 500 feuillets par carnet.",
+    "save": "Créer le carnet",
+    "saved": "Carnet créé.",
+    "close": "Fermer",
+    "stubs": "Imprimer les talons",
+    "stubsTitle": "Talons du carnet",
+    "print": "Imprimer",
+    "problem": {
+      "noAccount": "Choisissez le compte bancaire du carnet.",
+      "invalidNumbers": "Saisissez le premier et le dernier feuillet en chiffres.",
+      "invalidLength": "Les deux numéros doivent avoir le même nombre de chiffres (7 pour un chèque).",
+      "invalidRange": "Le dernier feuillet doit être après le premier.",
+      "tooMany": "Un carnet compte au plus 500 feuillets.",
+      "numberTaken": "Un de ces numéros existe déjà dans un autre carnet de ce compte."
+    }
+  },
   "bankAccounts": {
     "title": "Comptes bancaires",
     "new": "Nouveau compte bancaire",
@@ -1707,7 +1771,9 @@
     "openSettings": "Réglages des relances",
     "emptyTitle": "Aucun client en retard",
     "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
-    "daysBadge": "{{count}} j",
+    "daysBadge_one": "{{count}} j",
+    "daysBadge_other": "{{count}} j",
+    "openingBalance": "Solde antérieur",
     "lastReminder": "Dernière relance :",
     "neverReminded": "Aucune relance envoyée",
     "dueOn": "Échéance",
@@ -1768,5 +1834,94 @@
       "next": "Fait — suivant"
     },
     "marked": "Relance enregistrée."
+  },
+  "bankLetters": {
+    "note": "Lettres à la banque : un PDF à imprimer, signer et tamponner. Rien ne bouge sur le compte et aucun paiement ne change de statut. Le numéro est donné à la première impression ; une réimpression garde le même numéro et demande un motif.",
+    "orders": {
+      "title": "Ordres de virement",
+      "empty": "Aucun virement fournisseur à mettre en ordre.",
+      "make": "Faire l’ordre de virement"
+    },
+    "books": {
+      "title": "Demande de chéquier / carnet d’effets",
+      "empty": "Aucun chéquier ni carnet d’effets.",
+      "low": "presque fini",
+      "request": "Demander un nouveau carnet",
+      "suggest": "Il reste {{limit}} feuilles ou moins : {{name}}. Pensez à demander un nouveau carnet."
+    },
+    "col": {
+      "beneficiary": "Bénéficiaire",
+      "rib": "RIB",
+      "reference": "Référence",
+      "amount": "Montant",
+      "number": "N°",
+      "date": "Date",
+      "bank": "Banque",
+      "lines": "Virements",
+      "quantity": "Quantité",
+      "prints": "Impressions",
+      "actions": "Actions",
+      "payment": "Paiement",
+      "supplier": "Fournisseur",
+      "account": "Compte débité",
+      "order": "Ordre",
+      "type": "Type",
+      "book": "Carnet",
+      "free": "Feuilles libres"
+    },
+    "select": "Choisir",
+    "ribOk": "RIB complet",
+    "ribMissing": "RIB manquant",
+    "ribInvalid": "RIB invalide (24 chiffres, clé incluse)",
+    "ribField": "RIB du fournisseur",
+    "ribSave": "Enregistrer le RIB",
+    "city": "Ville",
+    "agency": "Agence",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "emptyLetters": "Aucune lettre pour le moment.",
+    "done": {
+      "title": "Lettre prête",
+      "text": "La lettre est faite. Ouvrez le PDF, imprimez, signez et tamponnez.",
+      "open": "Ouvrir le PDF"
+    },
+    "order": {
+      "title": "Ordre de virement",
+      "make": "Faire la lettre",
+      "debit": "Compte à débiter",
+      "total": "Total",
+      "note": "Seule une lettre est créée : aucun argent ne bouge et les paiements gardent leur statut."
+    },
+    "reprint": {
+      "title": "Réimprimer",
+      "go": "Réimprimer",
+      "sameNumber": "La lettre garde le même numéro. Dites pourquoi vous l’imprimez à nouveau.",
+      "reason": "Motif",
+      "button": "Réimprimer"
+    },
+    "book": {
+      "titleCheque": "Demande de chéquier",
+      "titleLcn": "Demande de carnet d’effets",
+      "make": "Faire la lettre",
+      "quantity": "Nombre de feuilles demandées"
+    },
+    "kind": {
+      "cheque": "Chèques",
+      "lcn": "LCN"
+    },
+    "err": {
+      "mixed_debit_accounts": "Ces paiements ne sortent pas du même compte bancaire : faites un ordre par compte.",
+      "not_a_transfer": "Seuls les paiements par virement peuvent être mis dans un ordre de virement.",
+      "debit_account_missing": "Le paiement n’a pas de compte bancaire à débiter.",
+      "already_in_letter": "Un de ces paiements est déjà dans l’ordre {{detail}}.",
+      "rib_changed": "Le RIB du compte {{detail}} a changé depuis l’aperçu : rouvrez l’aperçu.",
+      "rib_missing": "Le RIB de {{detail}} est manquant : saisissez-le d’abord.",
+      "rib_invalid": "Le RIB de {{detail}} n’est pas valide (24 chiffres, clé incluse).",
+      "reason_required": "Dites pourquoi vous réimprimez (3 caractères au moins).",
+      "invalid_input": "Vérifiez les champs : un RIB compte 24 chiffres.",
+      "forbidden": "Vous n’avez pas le droit de faire cette lettre.",
+      "not_found": "Introuvable.",
+      "other": "Impossible de faire la lettre pour le moment. Réessayez."
+    }
   }
 }
