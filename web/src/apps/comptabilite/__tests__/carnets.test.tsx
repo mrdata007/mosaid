@@ -143,12 +143,19 @@ describe('Carnets screen', { timeout: 30_000 }, () => {
     expect(within(screen.getByRole('table')).getByText('100')).toBeVisible();
     await user.selectOptions(accountFilter, '');
 
-    // Actions cell & stubs button carry the non-clipping responsive hooks
+    // Actions cell & stubs button carry the non-clipping responsive hooks; LTR values stay in <bdi dir="ltr"> so <td> inherits RTL
     const actionsCell = first.querySelector('td.o-carnets-actions');
     expect(actionsCell).not.toBeNull();
     expect(actionsCell?.querySelector('button.o-carnets-stubs-btn')).toHaveTextContent('Imprimer les talons');
-    for (const td of first.querySelectorAll('td')) {
+    const cells = [...first.querySelectorAll('td')];
+    for (const td of cells) {
       expect(td.getAttribute('data-label')).toBeTruthy();
+      expect(td.getAttribute('dir')).toBeNull();
+    }
+    for (const idx of [2, 3, 4, 5]) {
+      const bdi = cells[idx]!.querySelector('bdi[dir="ltr"]');
+      expect(bdi).not.toBeNull();
+      expect(bdi?.textContent).toBeTruthy();
     }
   });
 

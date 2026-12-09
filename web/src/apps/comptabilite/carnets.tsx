@@ -383,17 +383,17 @@ export function Carnets() {
                     <td className="o-carnets-account" data-label={label(ck('account'))}>
                       {accountName(b.bankAccountId)}
                     </td>
-                    <td data-label={label(ck('series'))} dir="ltr">
-                      {b.series || '—'}
+                    <td data-label={label(ck('series'))}>
+                      <bdi dir="ltr">{b.series || '—'}</bdi>
                     </td>
-                    <td data-label={label(ck('firstLeaf'))} dir="ltr">
-                      {b.firstNumber}
+                    <td data-label={label(ck('firstLeaf'))}>
+                      <bdi dir="ltr">{b.firstNumber}</bdi>
                     </td>
-                    <td data-label={label(ck('lastLeaf'))} dir="ltr">
-                      {b.lastNumber}
+                    <td data-label={label(ck('lastLeaf'))}>
+                      <bdi dir="ltr">{b.lastNumber}</bdi>
                     </td>
-                    <td data-label={label(ck('leavesLeft'))} dir="ltr">
-                      {leftOf.has(b.id) ? String(leftOf.get(b.id)) : '…'}
+                    <td data-label={label(ck('leavesLeft'))}>
+                      <bdi dir="ltr">{leftOf.has(b.id) ? String(leftOf.get(b.id)) : '…'}</bdi>
                     </td>
                     <td data-label={label(ck('status'))}>{label(ck(STATUS_KEY[b.status]))}</td>
                     <td data-label={label(ck('receivedOn'))}>{formatDateValue(b.receivedOn)}</td>
