@@ -1,9 +1,15 @@
 // Free no-signup interactive calculators under /outils/ (French).
 // Built by landing/tools/seo/build.mjs via template.mjs (uses ../outils.css and ../outils.js).
-const updated = '2026-12-06';
+const updated = '2026-12-09';
 const extraCss = ['outils.css'];
 const extraJs = ['words.js', 'outils.js'];
 const EST = '<p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable.</p>';
+// One call to action right under each tool's result (static HTML, works without JavaScript).
+const CTA = `<div class="calc__cta">
+    <p class="calc__cta-q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
+    <a class="calc__cta-btn" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
+    <p class="calc__cta-note">30 jours gratuits, sans carte bancaire.</p>
+  </div>`;
 
 const TOOLS = [
   {
@@ -54,6 +60,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="pr-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -130,6 +137,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="rg-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -213,6 +221,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="sal-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -286,6 +295,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="l69-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -367,6 +377,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="dv-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -457,6 +468,7 @@ const TOOLS = [
     </div>
   </div>
   <div class="calc__results" id="kit-tva-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -577,6 +589,7 @@ const TOOLS = [
     </div>
   </fieldset>
   <div class="calc__results" id="pr2-out" aria-live="polite"></div>
+  ${CTA}
   ${EST}
 </div>`,
       },
@@ -628,6 +641,128 @@ const TOOLS = [
       ['Mes chiffres sont-ils enregistrés ?', 'Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.'],
     ],
   },
+  {
+    file: 'outils/calculateur-tva-marge.html',
+    lang: 'fr',
+    updated,
+    parent: 'outils/index.html',
+    crumb: 'TVA et marge commerciale',
+    extraCss,
+    extraJs: ['words.js', 'margin.js', 'outils.js'],
+    webApp: true,
+    title: 'Calculateur TVA et marge commerciale (HT, TTC) | Mosaid',
+    description: 'Passez du HT au TTC avec les taux de TVA du Maroc (20, 14, 10, 7, 0 %), puis calculez prix de vente, marge en DH, taux de marge, taux de marque et coefficient.',
+    h1: 'Calculateur TVA et marge commerciale : HT, TTC, taux de marque et coefficient',
+    lead: 'Deux calculs gratuits pour fixer vos prix : convertir un montant HT en TTC (ou l’inverse) avec les cinq taux de TVA en vigueur au Maroc, puis trouver votre prix de vente à partir du prix d’achat et d’une marge visée, ou mesurer la marge d’un prix déjà fixé.',
+    card: ['Calculateur TVA et marge', 'HT ↔ TTC, prix de vente, marge en DH, taux de marge, taux de marque et coefficient.'],
+    related: ['articles/calcul-marge-commerciale.html', 'outils/calculateur-devis-marge-btp-atelier.html', 'outils/calculateur-prix-de-revient-atelier.html'],
+    sections: [
+      {
+        id: 'tva',
+        h2: '1. Convertir un montant HT en TTC (ou TTC en HT)',
+        toc: 'HT ↔ TTC',
+        body: `<div class="calc" id="calc-tva">
+  <div class="calc__grid">
+    <div class="calc__field">
+      <label for="tv-mode">Sens de conversion</label>
+      <select id="tv-mode">
+        <option value="ht">HT → TTC</option>
+        <option value="ttc">TTC → HT</option>
+      </select>
+    </div>
+    <div class="calc__field">
+      <label for="tv-amt">Montant (DH)</label>
+      <input id="tv-amt" type="text" inputmode="decimal" autocomplete="off" value="1000">
+    </div>
+    <div class="calc__field">
+      <label for="tv-rate">Taux de TVA</label>
+      <select id="tv-rate">
+        <option value="20">20 % (taux normal)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
+      </select>
+    </div>
+  </div>
+  <div class="calc__results" id="tv-out" aria-live="polite"></div>
+  ${EST}
+</div>`,
+      },
+      {
+        id: 'marge',
+        h2: '2. Calculer un prix de vente et une marge à partir du prix d’achat',
+        toc: 'Prix de vente et marge',
+        body: `<div class="calc" id="calc-tm">
+  <div class="calc__grid">
+    <div class="calc__field calc__field--full">
+      <label for="tm-mode">Que voulez-vous calculer ?</label>
+      <select id="tm-mode">
+        <option value="margin">Mon prix de vente, avec un taux de marge visé (sur le prix d’achat)</option>
+        <option value="markup">Mon prix de vente, avec un taux de marque visé (sur le prix de vente)</option>
+        <option value="coef">Mon prix de vente, avec un coefficient visé</option>
+        <option value="prices">Ma marge, avec un prix de vente déjà fixé</option>
+      </select>
+    </div>
+    <div class="calc__field">
+      <label for="tm-cost">Prix d’achat HT (DH)</label>
+      <input id="tm-cost" type="text" inputmode="decimal" autocomplete="off" value="80">
+    </div>
+    <div class="calc__field" id="tm-value-field">
+      <label for="tm-value" id="tm-value-label">Taux de marge visé (%)</label>
+      <input id="tm-value" type="text" inputmode="decimal" autocomplete="off" value="25">
+      <span class="calc__hint" id="tm-value-hint">Marge divisée par le prix d’achat. 25 % sur 80 DH donne 100 DH HT.</span>
+    </div>
+    <div class="calc__field" id="tm-price-field" hidden>
+      <label for="tm-price">Prix de vente HT (DH)</label>
+      <input id="tm-price" type="text" inputmode="decimal" autocomplete="off" value="100">
+    </div>
+    <div class="calc__field">
+      <label for="tm-vat">Taux de TVA</label>
+      <select id="tm-vat">
+        <option value="20">20 % (taux normal)</option>
+        <option value="14">14 %</option>
+        <option value="10">10 %</option>
+        <option value="7">7 %</option>
+        <option value="0">0 % (sans TVA / exonéré)</option>
+      </select>
+    </div>
+  </div>
+  <div class="calc__results" id="tm-out" aria-live="polite"></div>
+  ${CTA}
+  ${EST}
+</div>`,
+      },
+      {
+        id: 'formules',
+        h2: 'Taux de marge, taux de marque, coefficient : les trois formules',
+        toc: 'Formules',
+        body: `<p>Avec le même prix d’achat et le même prix de vente, on peut annoncer trois pourcentages ou nombres différents. Tous partent de la <strong>marge en dirhams</strong> : prix de vente HT moins prix d’achat HT.</p>
+<ul>
+<li><strong>Taux de marge</strong> = marge ÷ prix d’achat HT. Prix de vente HT = prix d’achat × (1 + taux de marge).</li>
+<li><strong>Taux de marque</strong> = marge ÷ prix de vente HT. Prix de vente HT = prix d’achat ÷ (1 − taux de marque). Il reste toujours inférieur à 100 %.</li>
+<li><strong>Coefficient</strong> = prix de vente HT ÷ prix d’achat HT. Prix de vente HT = prix d’achat × coefficient.</li>
+</ul>
+<div class="calc__table-wrap"><table class="calc__table">
+<thead><tr><th>Exemple, achat à 80 DH HT</th><th class="num">Valeur</th></tr></thead>
+<tbody>
+<tr><td>Prix de vente HT</td><td class="num">100,00 DH</td></tr>
+<tr><td>Marge en DH</td><td class="num">20,00 DH</td></tr>
+<tr><td>Taux de marge (20 ÷ 80)</td><td class="num">25,00 %</td></tr>
+<tr><td>Taux de marque (20 ÷ 100)</td><td class="num">20,00 %</td></tr>
+<tr><td>Coefficient (100 ÷ 80)</td><td class="num">1,25</td></tr>
+<tr><td>Prix TTC à 20 %</td><td class="num">120,00 DH</td></tr>
+</tbody></table></div>
+<p>Pour fixer le prix, partez de ce que vous voulez garder et vérifiez toujours quel pourcentage est annoncé : 25 % de marge et 25 % de marque ne donnent pas le même prix. L’article <a href="articles/calcul-marge-commerciale.html">Calcul de la marge commerciale</a> détaille la différence et l’effet d’une remise. Pour un devis de chantier ou d’atelier, utilisez le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis</a>.</p>
+<p>La marge calculée ici ne tient pas compte de vos frais généraux, de vos remises ni de vos retours : c’est une marge sur achat, pas votre bénéfice.</p>`,
+      },
+    ],
+    faq: [
+      ['Quels sont les taux de TVA proposés dans ce calculateur ?', 'Cinq taux : 20 % (taux normal), 14 %, 10 %, 7 % et 0 % pour une vente sans TVA ou exonérée. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
+      ['Quelle différence entre taux de marge et taux de marque ?', 'Le taux de marge rapporte la marge au prix d’achat ; le taux de marque la rapporte au prix de vente HT. Sur un achat à 80 DH vendu 100 DH HT, la marge est de 20 DH : 25 % en taux de marge, 20 % en taux de marque. Le coefficient, ici 1,25, est le prix de vente divisé par le prix d’achat.'],
+      ['Comment passer d’un prix TTC à un prix HT ?', 'Divisez le TTC par 1 plus le taux de TVA : 120 DH TTC à 20 % donnent 100 DH HT. Choisissez « TTC → HT » dans le premier calculateur. Le résultat est arrondi au centime, et le HT plus la TVA donne toujours exactement le TTC.'],
+    ],
+  },
 ];
 
 const HUB = {
@@ -637,10 +772,10 @@ const HUB = {
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '7 calculateurs gratuits pour les PME au Maroc : prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, ICE.',
+  description: '8 calculateurs gratuits pour les PME au Maroc : prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, ICE, TVA et marge.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Sept outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '7 calculateurs Maroc : marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient et ICE.'],
+  lead: 'Huit outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '8 calculateurs Maroc : marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient, ICE, TVA et marge.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -656,6 +791,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
+  <li><a class="outils-card" href="outils/calculateur-tva-marge.html"><span class="outils-card__tag">Prix &amp; marges</span><strong>Calculateur TVA et marge commerciale</strong><span>HT ↔ TTC aux cinq taux de TVA, prix de vente, marge en DH, taux de marge, taux de marque et coefficient.</span></a></li>
 </ul>`,
     },
     {
@@ -667,7 +803,7 @@ const HUB = {
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces calculateurs ?', 'Non. Les sept calculateurs sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces calculateurs ?', 'Non. Les huit calculateurs sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };
