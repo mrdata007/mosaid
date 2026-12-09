@@ -1,0 +1,26 @@
+Code,Désignation,Unité,Type,Catégorie de produits,Prix de vente,TVA %,Coût,Stock minimum,Suivi par lot,Code-barres
+PAN-MDF18,Panneau MDF 18 mm 244x122 cm,pce,Produit stockable,Bois et panneaux,420.00,20,250.00,20,non,6119999000011
+PAN-MEL19,Panneau mélaminé blanc 19 mm,pce,Produit stockable,Bois et panneaux,485.00,20,310.00,15,non,6119999000028
+PAN-CP15,Contreplaqué marine 15 mm,pce,Produit stockable,Bois et panneaux,540.00,20,360.00,10,non,6119999000035
+BOI-TAS40,Tasseau sapin raboté 40x40 mm,m,Produit stockable,Bois et panneaux,28.50,20,17.00,80,non,6119999000042
+ACI-IPE160,Poutrelle acier IPE 160 barre 6 m,pce,Produit stockable,Acier et charpente,1180.00,20,860.00,12,non,6119999000059
+ACI-TUB40,Tube carré acier 40x40x2 mm barre 6 m,pce,Produit stockable,Acier et charpente,235.00,20,165.00,25,non,6119999000066
+ACI-TOL20,Tôle noire laminée 2 mm 200x100 cm,pce,Produit stockable,Acier et charpente,390.00,20,275.00,15,non,6119999000073
+BTP-CIM45,Ciment gris CPJ 45 sac 50 kg,sac,Produit stockable,Matériaux BTP,84.00,20,66.50,50,non,6119999000080
+BTP-COL25,Colle carrelage flexible sac 25 kg,sac,Produit stockable,Matériaux BTP,115.00,20,78.00,30,non,6119999000097
+BTP-PLA13,Plaque de plâtre standard BA13 250x120 cm,pce,Produit stockable,Matériaux BTP,92.00,20,64.00,40,non,6119999000103
+BTP-CAR60,Carrelage grès cérame 60x60 cm,m2,Produit stockable,Matériaux BTP,165.00,20,112.00,35,non,6119999000110
+QUI-CHA35,Charnière invisible amortie 35 mm,pce,Produit stockable,Quincaillerie,18.50,20,9.80,100,non,6119999000127
+QUI-COU45,Coulisse télescopique 450 mm paire,pce,Produit stockable,Quincaillerie,64.00,20,38.00,40,non,6119999000134
+QUI-VIS45,Vis bois tête fraisée 4x45 mm boîte 200,pce,Produit stockable,Quincaillerie,42.00,20,24.50,30,non,6119999000141
+PEI-VIN20,Peinture vinylique mat blanc seau 20 kg,pce,Produit stockable,Peinture et finition,310.00,20,215.00,12,non,6119999000158
+PEI-VER05,Vernis polyuréthane satiné bidon 5 L,pce,Produit stockable,Peinture et finition,295.00,20,198.00,10,non,6119999000165
+CON-DIS125,Disque à tronçonner métal 125 mm,pce,Consommable,Consommables atelier,14.00,20,7.50,50,non,6119999000172
+SRV-POSE20,Pose et montage menuiserie atelier,h,Service,Prestations atelier,180.00,20,95.00,0,non,
+SRV-TRP10,Livraison locale camion plateau,forfait,Service,Transport et logistique,450.00,10,280.00,0,non,
+SRV-MAN10,Manutention et déchargement chantier,h,Service,Transport et logistique,150.00,10,85.00,0,non,
+SRV-FRE10,Fret routier interurbain palette,pce,Service,Transport et logistique,320.00,10,210.00,0,non,
+SRV-NAV10,Navette express petits colis atelier,forfait,Service,Transport et logistique,120.00,10,70.00,0,non,
+EXP-MOB00,Lot mobilier atelier export Art. 92,pce,Produit stockable,Export exonéré,1850.00,0,1240.00,5,non,6119999000189
+EXP-CAI00,Caisse bois renforcée export Art. 92,pce,Produit stockable,Export exonéré,620.00,0,390.00,8,non,6119999000196
+EXP-CHA00,Châssis métallique galvanisé export Art. 92,pce,Produit stockable,Export exonéré,1420.00,0,940.00,4,non,6119999000202
