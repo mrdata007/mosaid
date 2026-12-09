@@ -66,6 +66,7 @@ export type LazyNamespace = keyof LazyCatalogues;
 type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shell; plan: typeof plan; admin: typeof admin } & LazyCatalogues;
 
 import { applyDirection, saveLanguage, type AppLanguage } from './direction';
+import { preloadArabicFonts } from '../styles/preload-ar-font';
 
 export const defaultNS = 'common';
 /** The catalogue as typed for the keys (all of it); at run time an app's part is complete once its screens loaded. */
@@ -159,12 +160,13 @@ export function currentLanguage(): AppLanguage {
 
 /** Switches the UI language ('fr' or 'ar'), lazily loading Arabic catalogues and applying dir="rtl" / lang. */
 export async function setLanguage(lng: AppLanguage, doc?: Document, search?: string): Promise<void> {
+  const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
   if (lng === 'ar') {
+    if (targetDoc) preloadArabicFonts(targetDoc);
     await loadArabicCore();
     await Promise.all([...loadedNamespaces].map(loadArabicNamespace));
   }
   saveLanguage(lng);
-  const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
   const targetSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '');
   if (targetDoc) applyDirection(targetDoc, targetSearch, lng);
   await i18n.changeLanguage(lng);

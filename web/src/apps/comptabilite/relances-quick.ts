@@ -43,11 +43,15 @@ export interface ReminderLine {
 }
 
 const MAX_LISTED = 3;
+const OPENING_FALLBACK = 'Solde antérieur';
 
 /** Short reminder text naming each invoice number and its amount TTC (Western digits, FR or AR). */
 export function whatsappText(input: { customerName: string; lines: readonly ReminderLine[]; language: 'fr' | 'ar' }): string {
   const { customerName, lines, language } = input;
-  const listed = lines.slice(0, MAX_LISTED).map((l) => `${l.number} (${formatMoney(l.openCentimes)} TTC)`);
+  const listed = lines.slice(0, MAX_LISTED).map((l) => {
+    const label = language === 'ar' && l.number.trim() === OPENING_FALLBACK ? 'رصيد سابق' : l.number;
+    return `${label} (${formatMoney(l.openCentimes)} TTC)`;
+  });
   const more = lines.length - listed.length;
   const total = lines.reduce((s, l) => s + l.openCentimes, 0);
   if (language === 'ar') {

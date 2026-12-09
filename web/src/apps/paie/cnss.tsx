@@ -274,6 +274,20 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
   );
 }
 
+function MonthChevron({ dir }: { dir: 'prev' | 'next' }) {
+  return (
+    <svg className="o-pa-cnss-chevron" data-dir={dir} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d={dir === 'prev' ? 'M10 3.5L5.5 8 10 12.5' : 'M6 3.5L10.5 8 6 12.5'}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function CnssPage() {
   const { t } = useTranslation('paie');
   const a = useAction();
@@ -297,13 +311,13 @@ export function CnssPage() {
         <Note tone="warning">{t('cnss.verify')}</Note>
         <nav className="o-pa-occ-years" aria-label={t('cnss.month')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('cnss.monthPrev')} disabled={ym.year <= 2000 && ym.month === 1} onClick={() => setMonth(shiftMonth(ym, -1))}>
-            <span aria-hidden="true">{t('occ.prevSign')}</span>
+            <MonthChevron dir="prev" />
           </button>
           <span className="o-pa-occ-years__now" aria-current="date">
             {monthName(ym.year, ym.month)}
           </span>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('cnss.monthNext')} disabled={ym.year >= 2100 && ym.month === 12} onClick={() => setMonth(shiftMonth(ym, 1))}>
-            <span aria-hidden="true">{t('occ.nextSign')}</span>
+            <MonthChevron dir="next" />
           </button>
         </nav>
         {body}

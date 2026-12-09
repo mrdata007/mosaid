@@ -16,6 +16,7 @@ import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEUR
 import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
 import { PaiementsProposes } from './paiements-proposes';
+import { LettresBanque } from './lettres-banque';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
@@ -44,6 +45,7 @@ export const SCREENS: AppScreens = {
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
   'paiements-proposes': { page: PaiementsProposes },
+  'lettres-banque': { page: LettresBanque },
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
   'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },

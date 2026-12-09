@@ -634,6 +634,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/public/inbox-upload/:token',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
+      // 1481 Ops status: read-only operational aggregates & heartbeats for n8n workflow 16; no cookies/sessions, no tenant data, no CORS, Cache-Control: no-store, X-Mosaid-Key (N8N_OPS_STATUS_KEY) timing-safe protected, 404 when key unset.
+      '/v1/public/ops-status',
       // 1480 self sign-up: public, no session, no cookie read; answers only { enabled: true } or 404 when the switch is OFF (no-store).
       '/v1/public/signup/status',
       // 1459 « Actualités »: public, no session, no cookie read; only the published marketing posts (slug, title, text, feature, sources, date; no id, no status, no tenant data); Cache-Control public 5 min; CORS for the site origins only.

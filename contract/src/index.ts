@@ -90,6 +90,7 @@ export * from './ops/wholesale.js';
 export * from './ops/mail.js';
 export * from './ops/portfolio.js';
 export * from './ops/issued-instruments.js';
+export * from './ops/bank-letters.js';
 export * from './ops/returns.js';
 export * from './ops/credit.js';
 export * from './ops/reps.js';

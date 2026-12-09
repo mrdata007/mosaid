@@ -5,11 +5,11 @@ import { mePermissions, payablesAging, receivablesAging, vatSummary, type OpOutp
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
@@ -363,5 +363,35 @@ describe('S6 Rapport de taxes', () => {
     });
     const settled = await screen.findByRole('region', { name: 'TVA réglée dans le mois' });
     expect(settled.querySelectorAll('.o-rp-opening-note')).toHaveLength(0);
+  });
+});
+
+describe('UX-07(a): Balance âgée Arabic RTL filter chips', () => {
+  afterEach(async () => {
+    await setLanguage('fr');
+  });
+
+  it('uses explicit Arabic labels أكثر من 60 يوماً and أكثر من 90 يوماً (no mirrored < / >) with Western digits', async () => {
+    await setLanguage('ar');
+    const c1 = { ...row(ID.atlas, 'شركة الشمال', 50000), d1To30Centimes: 5000, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0 };
+    const c2 = { ...row(ID.nameless, 'مؤسسة المغرب', 80000), d1To30Centimes: 0, d31To60Centimes: 10000, d61To90Centimes: 25000, d90PlusCentimes: 0 };
+    const c3 = { ...row(ID.bois, 'شركة الجنوب', 40000), d1To30Centimes: 0, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 30000 };
+
+    const { user } = renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [c1, c2, c3])] });
+    await screen.findByRole('link', { name: 'شركة الشمال' });
+
+    const filterGroup = screen.getByRole('group', { name: 'تصفية حسب التأخير' });
+    const chips = within(filterGroup).getAllByRole('button').map((b) => b.textContent?.trim());
+    expect(chips).toEqual(['الكل', 'متأخر', 'أكثر من 60 يوماً', 'أكثر من 90 يوماً']);
+    for (const label of chips) {
+      expect(label).not.toMatch(/[<>]/);
+      expect(label).not.toMatch(/[٠-٩]/);
+    }
+
+    const bodyNames = () => [...screen.getByRole('table').querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent?.trim());
+    await user.click(within(filterGroup).getByRole('button', { name: 'أكثر من 60 يوماً' }));
+    expect(bodyNames()).toEqual(['مؤسسة المغرب', 'شركة الجنوب']);
+    await user.click(within(filterGroup).getByRole('button', { name: 'أكثر من 90 يوماً' }));
+    expect(bodyNames()).toEqual(['شركة الجنوب']);
   });
 });
