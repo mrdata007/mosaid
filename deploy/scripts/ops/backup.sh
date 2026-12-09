@@ -188,6 +188,12 @@ if [[ ${#FAILED[@]} -gt 0 ]]; then
   exit 1
 fi
 printf 'ok %s\n' "$STAMP" > "$STATUS_FILE"
+# 1481: size & sha256 of the encrypted dump (numbers + hex only, no paths/secrets) for ops_heartbeats / /v1/public/ops-status.
+dump_size="$(stat -c %s "$DUMP" 2>/dev/null || true)"
+dump_sha="$(awk 'NR==1 { print $1 }' "$DUMP.sha256" 2>/dev/null || true)"
+if [[ "$dump_size" =~ ^[0-9]{1,18}$ && "$dump_sha" =~ ^[0-9a-fA-F]{64}$ ]]; then
+  printf 'size=%s sha256=%s\n' "$dump_size" "$dump_sha" > /backup/last-meta
+fi
 # Dead-man inputs: the time of the last GOOD backup (check-backup.sh alerts when it gets old) and an
 # optional outside heartbeat (alerts by itself when pings stop, even if this server is down).
 date -u +%s > /backup/last-ok

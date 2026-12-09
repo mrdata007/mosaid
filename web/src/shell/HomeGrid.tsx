@@ -3,11 +3,14 @@
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/query';
 import { CATALOGUE_TILES } from '../apps/catalogue';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
+import { useOptionalSession } from '../auth/session';
+import { readPref } from '../lib/prefs';
+import { usePlan } from '../plan/context';
 import { AppGlyph, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
@@ -15,6 +18,9 @@ import { prefetchApp } from './app-screens';
 import symbols from '../assets/app-symbols.svg?no-inline';
 import { appIconUrl } from './app-icons';
 import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';
+
+const ACCUEIL_PATH = '/a/accueil/accueil';
+const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';
 
 /** The navigation rail and grid share one symbol per app. The visible caption names it. */
 export function AppIcon({ app, className }: { app: AppDef; className?: string }) {
@@ -31,10 +37,24 @@ export function HomeGrid() {
   const { t } = useTranslation('shell');
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const loc = useLocation();
+  const plan = usePlan();
+  const session = useOptionalSession();
   const client = useApiClient();
   const queries = useQueryClient();
   const label = useLabel();
   const shown = visibleApps(apps, granted);
+  // UX-09: Owners default to Accueil when landing on / (unless they explicitly opted out to the grid),
+  // while /apps stays directly reachable from the Applications button and non-owners keep their landing.
+  const canOpenAccueil = shown.some((a) => a.id === 'accueil');
+  const ownerDefaultAccueil =
+    !showStubs() &&
+    loc.pathname === '/' &&
+    plan?.isOwner === true &&
+    granted.has('users.manage') &&
+    canOpenAccueil &&
+    !session?.welcomeRole &&
+    readPref(`home.start`, null, isStartPref) !== 'apps';
   // 0424: the apps of a module the plan no longer includes, where the company has records (read only)
   const legacy = useLegacyModules();
   const old = apps
@@ -43,7 +63,7 @@ export function HomeGrid() {
     .filter((x): x is { app: AppDef; action: string } => x.action !== null && legacyCodesFor(legacy, x.app.id).length > 0);
   // Share the first read with these frequently opened views. The session owns and clears this query cache.
   useEffect(() => {
-    if (showStubs() || !window.requestIdleCallback || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    if (ownerDefaultAccueil || showStubs() || !window.requestIdleCallback || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
     let active = true;
     const idle = window.requestIdleCallback(() => {
       const targets = visibleApps(apps, granted);
@@ -56,7 +76,8 @@ export function HomeGrid() {
       }).catch(() => undefined);
     });
     return () => { active = false; window.cancelIdleCallback(idle); };
-  }, [apps, granted, client, queries]);
+  }, [ownerDefaultAccueil, apps, granted, client, queries]);
+  if (ownerDefaultAccueil) return <Navigate to={loc.search ? `${ACCUEIL_PATH}${loc.search}` : ACCUEIL_PATH} replace />;
   if (shown.length === 0 && old.length === 0) return <Empty />;
 
   const live = (a: AppDef) => {

@@ -219,7 +219,7 @@ describe('T25: AI switch and pack', () => {
 
   it('budget null = back to the default; a negative quota -> 400', async () => {
     const r = await post('ai-budget', explCookie, body('ai-budget', { limitMicroUsd: null }));
-    expect(r.body).toEqual({ data: { companyId: co.companyId, limitMicroUsd: 24_000_000 } });
+    expect(r.body).toEqual({ data: { companyId: co.companyId, limitMicroUsd: 5_000_000 } });
     expect(await post('storage-quota', explCookie, body('storage-quota', { quotaBytes: -1 }))).toMatchObject({ status: 400 });
     // QA STOP 2 F4: 1 TB is the cap (form, API, database)
     expect(await post('storage-quota', explCookie, body('storage-quota', { quotaBytes: 1_099_511_627_777 }))).toMatchObject({ status: 400 });

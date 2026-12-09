@@ -292,6 +292,7 @@
   },
   "bills": {
     "draft": "Brouillon",
+    "opening": "Solde d'ouverture",
     "sansPiece": "Sans pièce",
     "fileAttached": "Pièce jointe",
     "subtitle": "Facture fournisseur",
@@ -1652,7 +1653,9 @@
     "openSettings": "Réglages des relances",
     "emptyTitle": "Aucun client en retard",
     "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
-    "daysBadge": "{{count}} j",
+    "daysBadge_one": "{{count}} j",
+    "daysBadge_other": "{{count}} j",
+    "openingBalance": "Solde antérieur",
     "lastReminder": "Dernière relance :",
     "neverReminded": "Aucune relance envoyée",
     "dueOn": "Échéance",

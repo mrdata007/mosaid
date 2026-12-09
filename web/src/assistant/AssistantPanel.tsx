@@ -7,7 +7,7 @@ import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
 import '../i18n/ns/views';
 
-import { TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, type OpOutput, type textChatStatus } from '@erp/contract';
+import { TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
@@ -25,13 +25,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
-import { useApiClient } from '../api/query';
+import { opKey, useApiClient } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
 import { currentLanguage } from '../i18n';
 import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
+import { contactHref } from '../plan/contact';
 import { usePermissions } from '../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../views/icons';
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
@@ -416,15 +417,18 @@ export default function AssistantPanel({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [disabledHint, setDisabledHint] = useState<string | null>(null);
+  const [budgetHitAt, setBudgetHitAt] = useState<{ status: typeof textStatus } | null>(null);
 
+  const budgetBlocked = Boolean(textStatus?.budgetBlocked) || (budgetHitAt !== null && budgetHitAt.status === textStatus);
   const voiceShown = Boolean(voice);
   const voiceEnabled = Boolean(voice && voice.status?.available && voice.status?.on && voice.status?.isOwner);
-  const textEnabled = Boolean(textStatus?.available && textStatus?.on && textStatus?.allowed && !textStatus?.budgetBlocked);
+  const textEnabled = Boolean(textStatus?.available && textStatus?.on && textStatus?.allowed && !budgetBlocked);
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const voiceActive = voicePhase !== 'idle';
 
-  const whyTextOff = !textEnabled ? (textStatus?.budgetBlocked ? t('budgetReached') : t('comingSoon')) : null;
-  const note = disabledHint ?? whyTextOff;
+  const whyTextOff = !textEnabled ? (budgetBlocked ? null : t('comingSoon')) : null;
+  const note = budgetBlocked ? null : (disabledHint ?? whyTextOff);
+  const whatsappHref = contactHref();
 
   // Move focus into the composer on open (or onto Close when writing is off).
   useEffect(() => {
@@ -470,7 +474,7 @@ export default function AssistantPanel({
 
   function handleTalkClick() {
     if (!voiceEnabled) {
-      setDisabledHint(t('comingSoon'));
+      if (!budgetBlocked) setDisabledHint(t('comingSoon'));
       return;
     }
     setDisabledHint(null);
@@ -527,7 +531,7 @@ export default function AssistantPanel({
     const message = raw.trim().slice(0, TEXT_CHAT_MAX_MESSAGE);
     if (!message || sending) return;
     if (!textEnabled) {
-      setDisabledHint(textStatus?.budgetBlocked ? t('budgetReached') : t('comingSoon'));
+      if (!budgetBlocked) setDisabledHint(t('comingSoon'));
       return;
     }
     setDisabledHint(null);
@@ -563,13 +567,18 @@ export default function AssistantPanel({
       });
     } catch (err) {
       const code = textErrorKey(err);
-      onAddItem({
-        id: `e-${crypto.randomUUID()}`,
-        kind: 'text',
-        role: 'assistant',
-        text: t(`error.${code}`),
-        isError: true,
-      });
+      if (code === 'ai_budget_exceeded') {
+        setBudgetHitAt({ status: textStatus });
+        void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, {}) });
+      } else {
+        onAddItem({
+          id: `e-${crypto.randomUUID()}`,
+          kind: 'text',
+          role: 'assistant',
+          text: t(`error.${code}`),
+          isError: true,
+        });
+      }
     } finally {
       setSending(false);
       requestAnimationFrame(() => inputRef.current?.focus());
@@ -619,7 +628,7 @@ export default function AssistantPanel({
     >
       <header className="mo-asst-head">
         <h2 id={titleId} className="mo-asst-head__title">
-          {t('title')}
+          <bdi dir="ltr">{t('title')}</bdi>
         </h2>
         <div className="mo-asst-head__actions">
           <button
@@ -751,10 +760,31 @@ export default function AssistantPanel({
       </div>
 
       <form className="mo-asst-dock" onSubmit={handleSubmit}>
-        {note && (
-          <p className="mo-asst-note" role="status">
-            {note}
-          </p>
+        {budgetBlocked ? (
+          <div className="mo-asst-budget" role="status">
+            <p className="mo-asst-budget__text">{t('budgetReached')}</p>
+            <div className="mo-asst-budget__actions">
+              <Link className="mo-asst-budget__cta mo-asst-budget__cta--primary" to="/abonnement" onClick={handleLinkClick}>
+                {t('budgetChoosePlan')}
+              </Link>
+              {whatsappHref && (
+                <a
+                  className="mo-asst-budget__cta mo-asst-budget__cta--wa"
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('budgetWhatsapp')}
+                </a>
+              )}
+            </div>
+          </div>
+        ) : (
+          note && (
+            <p className="mo-asst-note" role="status">
+              {note}
+            </p>
+          )
         )}
         <div className="mo-asst-composer" data-voice={voiceActive ? voicePhase : undefined}>
           {voiceActive && voice ? (
@@ -783,7 +813,7 @@ export default function AssistantPanel({
               value={draft}
               maxLength={TEXT_CHAT_MAX_MESSAGE}
               disabled={!textEnabled || sending}
-              placeholder={textEnabled ? t('inputPlaceholder') : (whyTextOff ?? t('comingSoon'))}
+              placeholder={textEnabled ? t('inputPlaceholder') : ''}
               aria-label={t('inputLabel')}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onComposerKeyDown}

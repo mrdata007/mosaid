@@ -93,12 +93,8 @@ for (const { lang, q } of LANGS) {
       // the bar keeps the phone's home-bar room (the value is 12 px here: no inset in the test browser)
       expect(await page.locator('.o-pt-bar').evaluate((el) => parseFloat(getComputedStyle(el).paddingBlockEnd))).toBeGreaterThanOrEqual(12);
       if (W.phone) {
-        await expect(page.locator('.mo-asst-fab')).toBeVisible();
-        const fab = await box(page, '.mo-asst-fab');
-        if (fab) {
-          const overlap = fab.x < bar.x + bar.width && fab.x + fab.width > bar.x && fab.y < bar.y + bar.height && fab.y + fab.height > bar.y;
-          expect(overlap).toBe(false);
-        }
+        // UX-04: floating Mosaid IA FAB is hidden on phone while Pointage's sticky footer bar is present.
+        await expect(page.locator('.mo-asst-fab')).toBeHidden();
       }
       await expect(page).toHaveScreenshot(`pointage-bar-${W.name}-${lang}.png`);
     });
