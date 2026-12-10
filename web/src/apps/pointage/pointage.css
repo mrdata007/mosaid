@@ -141,7 +141,7 @@
 }
 
 .o-pt-face[data-state="present"] { border-inline-start-color: var(--o-color-badge-success); }
-.o-pt-face[data-state="demi"] { border-inline-start-color: var(--o-color-badge-warning); }
+.o-pt-face[data-state="demi"] { border-inline-start-color: var(--o-color-badge-warning-text); }
 .o-pt-face[data-state="absent"] { border-inline-start-color: var(--o-color-badge-danger); }
 
 .o-pt-face__who {
@@ -237,7 +237,7 @@
 .o-pt-daystate[data-s="present"] .o-pt-state__dot { background: var(--o-color-badge-success); }
 
 .o-pt-state[data-s="demi"] .o-pt-state__dot,
-.o-pt-daystate[data-s="demi"] .o-pt-state__dot { background: var(--o-color-badge-warning); }
+.o-pt-daystate[data-s="demi"] .o-pt-state__dot { background: var(--o-color-badge-warning-text); }
 
 .o-pt-state[data-s="absent"] .o-pt-state__dot,
 .o-pt-daystate[data-s="absent"] .o-pt-state__dot { background: var(--o-color-badge-danger); }
