@@ -16,6 +16,13 @@
   margin-inline: auto;
   padding: clamp(1rem, 4vw, 2rem);
   color: var(--ig-ink);
+  /* the shell does not scroll this page for us: taller than the window (1280 x 631), the guide scrolls itself, so the
+     pictures and steps under the tabs are reachable (owner test 2026-12-10: only the top of the phone showed) */
+  flex: 1 1 auto;
+  min-block-size: 0;
+  align-content: start;
+  overflow-y: auto;
+  inline-size: 100%;
 }
 
 [data-theme='dark'] .mo-install {

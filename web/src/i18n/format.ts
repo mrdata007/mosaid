@@ -9,23 +9,28 @@ const BEFORE_CURRENCY = ' ';
 /** The one currency label on screen (plan W10c): "DH", as in the reference and as people say it. The ISO code stays in exports and code. */
 export const CURRENCY_LABEL = 'DH';
 
-const number2 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true });
+// Grouping is done here, never by ICU: a browser whose locale data groups late or not at all (seen on 8-digit
+// totals: "23662312,45 DH") must still show 23 662 312,45. Western digits whatever the page language.
+const number2 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false, numberingSystem: 'latn' });
+const number0 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, useGrouping: false, numberingSystem: 'latn' });
 
-export function formatNumber2(value: number): string {
-  return number2
+/** Puts the narrow no-break space between thousands of an integer digit string. */
+const group = (digits: string): string => digits.replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
+
+function spaced(fmt: Intl.NumberFormat, value: number, keepDecimal: boolean): string {
+  return fmt
     .formatToParts(value)
-    .map((p) => (p.type === 'group' ? GROUP : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
+    .map((p) => (p.type === 'integer' ? group(p.value) : p.type === 'decimal' ? (keepDecimal ? ',' : '') : p.type === 'minusSign' ? '-' : p.value))
     .join('');
 }
 
-const number0 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, useGrouping: true });
+export function formatNumber2(value: number): string {
+  return spaced(number2, value, true);
+}
 
 /** A whole number the same way as money: narrow no-break space between thousands (chart axes, counts). */
 export function formatNumber0(value: number): string {
-  return number0
-    .formatToParts(value)
-    .map((p) => (p.type === 'group' ? GROUP : p.type === 'minusSign' ? '-' : p.value))
-    .join('');
+  return spaced(number0, value, false);
 }
 
 /** The long date of the header in the active language: ar-MA in Arabic, fr-MA otherwise (Casablanca day). */

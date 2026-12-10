@@ -67,11 +67,18 @@
     },
     "note": "هو نفس الحساب. لا حاجة إلى متجر التطبيقات.",
     "installNow": "تثبيت",
+    "titleDesktop": "تثبيت Mosaid",
+    "installNowHelpDesktop": "اضغط هذا الزر، ثم « تثبيت ».",
+    "desktop": {
+      "title": "اضغط « تثبيت »",
+      "body": "اضغط زر التثبيت، أو أيقونة التثبيت في شريط العنوان في Chrome أو Edge، ثم « تثبيت ». يفتح Mosaid بعدها في نافذته الخاصة."
+    },
     "installNowHelp": "اضغط هذا الزر، ثم « تثبيت ».",
     "installedNow": "تم تثبيت Mosaid.",
     "alreadyInstalled": "Mosaid مثبّت بالفعل على هذا الهاتف.",
     "tabsLabel": "اختر الهاتف",
     "tab": {
+      "desktop": "الكمبيوتر",
       "iphone": "iPhone / iPad",
       "android": "Android",
       "samsung": "Samsung"

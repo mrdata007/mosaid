@@ -72,6 +72,16 @@ describe('Tableau de bord screen', () => {
     expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
   });
 
+  it('8-digit totals keep their thousands separators (23 663 512,45 DH, never 23663512,45)', async () => {
+    const d = demoDashboard();
+    d.sales = { draft: { count: 3, centimes: 1_284_000 }, unpaid: { count: 189, centimes: 2_366_351_245 }, overdue: { count: 188, centimes: 2_366_231_245 } };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
+    const sales = await screen.findByRole('article', { name: 'Factures clients' });
+    expect(plain(within(sales).getByText('189 factures impayées').closest('li')!.textContent)).toBe('189 factures impayées23 663 512,45 DH');
+    expect(plain(within(sales).getByText('188 factures en retard').closest('li')!.textContent)).toBe('188 factures en retard23 662 312,45 DH');
+    expect(sales.textContent).not.toMatch(/\d{4,},\d{2}/);
+  });
+
   it('a person with sales rights only: no sales card without payments.view (server null), empty state', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture({ sales: null, bills: null, cash: null })], ['sales.view', 'cash.view']);
     expect(await screen.findByText('Rien à afficher ici avec vos droits.')).toBeInTheDocument();

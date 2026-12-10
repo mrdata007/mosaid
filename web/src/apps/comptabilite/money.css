@@ -1,6 +1,12 @@
 /* Comptabilité money dialogs: label / value rows (the form's .o-field), the open documents as radio rows. */
 .o-money {
   min-inline-size: min(560px, 80vw);
+  max-inline-size: 100%;
+}
+.o-money select,
+.o-money input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .o-cheque-live {

@@ -9,9 +9,10 @@ import { detectInstallDevice, installTabFor, useInstallPrompt, type InstallTab }
 import { isStandalone } from './platform';
 import './install.css';
 
-const TABS: InstallTab[] = ['iphone', 'android', 'samsung'];
+const TABS: InstallTab[] = ['desktop', 'iphone', 'android', 'samsung'];
 
 const ART: Record<InstallTab, ArtKind[]> = {
+  desktop: [],
   iphone: ['ios-bar', 'ios-sheet', 'ios-add'],
   android: ['top-bar', 'dropdown', 'dialog'],
   samsung: ['samsung-bar', 'samsung-sheet', 'dialog'],
@@ -25,10 +26,11 @@ export function InstallGuidePage() {
   const { canPrompt, installed, prompt } = useInstallPrompt();
   const standalone = isStandalone();
   const openSafari = device === 'ios-other';
+  const desktop = device === 'desktop';
 
   return (
     <div className="mo-install">
-      <h1>{t('install.title')}</h1>
+      <h1>{t(desktop ? 'install.titleDesktop' : 'install.title')}</h1>
       <p className="mo-install__lead">{t('install.intro')}</p>
 
       <section className="mo-install__why" aria-labelledby="install-why">
@@ -59,7 +61,7 @@ export function InstallGuidePage() {
           <button type="button" className="o-btn o-btn--primary mo-install__go" onClick={() => void prompt()}>
             {t('install.installNow')}
           </button>
-          <p className="mo-install__note">{t('install.installNowHelp')}</p>
+          <p className="mo-install__note">{t(desktop ? 'install.installNowHelpDesktop' : 'install.installNowHelp')}</p>
         </>
       )}
 
@@ -72,7 +74,13 @@ export function InstallGuidePage() {
       </div>
 
       <ol className="mo-install__steps" id="install-panel" role="tabpanel" aria-labelledby={`install-tab-${tab}`}>
-        {([1, 2, 3] as const).map((n) => (
+        {tab === 'desktop' && (
+          <li className="mo-install__step mo-install__step--text">
+            <h2>{t('install.desktop.title')}</h2>
+            <p>{t('install.desktop.body')}</p>
+          </li>
+        )}
+        {tab !== 'desktop' && ([1, 2, 3] as const).map((n) => (
           <li className="mo-install__step" key={`${tab}-${n}`}>
             <InstallArt kind={ART[tab][n - 1]!} n={n} label={t(`install.${tab}.s${n}.label`)} appName="Mosaid" rtl={rtl} />
             <h2>
@@ -82,11 +90,11 @@ export function InstallGuidePage() {
             </h2>
           </li>
         ))}
-        <li className="mo-install__step mo-install__done">
+        {tab !== 'desktop' && <li className="mo-install__step mo-install__done">
           <InstallArt kind="home" appName="Mosaid" rtl={rtl} label={t('install.icon')} />
           <h2>{t('install.done.title')}</h2>
           <p>{t('install.done.body')}</p>
-        </li>
+        </li>}
       </ol>
 
       <p className="mo-install__note">{t('install.note')}</p>
