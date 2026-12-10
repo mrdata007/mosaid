@@ -830,6 +830,13 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 }
 
+/* Short desktop screens (e.g. 1280x631 at 150 % zoom): keep the panel below the top navbar + trial strip. */
+@media (width >= 48em) and (height < 760px) {
+  .mo-asst-panel {
+    max-block-size: calc(100dvh - var(--asst-lift) - 124px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mo-asst-panel,
   .mo-asst-panel[data-state="closing"],

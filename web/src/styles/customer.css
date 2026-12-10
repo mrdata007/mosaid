@@ -101,6 +101,8 @@ html[data-customer] {
   --o-color-badge-warning-text: var(--mo-warn-ink);
   --o-color-badge-neutral: var(--design-inset);
   --o-color-badge-neutral-text: var(--design-muted);
+  --o-color-cal-week: #525252;
+  --o-color-cal-muted: #5f636f;
   --o-focus: 0 0 0 2px var(--design-sheet), 0 0 0 5px var(--design-accent);
   --o-shadow-dropdown: none;
   --o-shadow-dialog: none;
@@ -136,14 +138,21 @@ html[data-customer][data-theme='dark'] {
   --design-on-accent: #0e0e14;
   --design-selected: #30295e;
   --design-selected-ink: #d7d3ff;
+  --mo-ok: #4ade80;
   --mo-ok-ink: #9de7ba;
   --mo-ok-bg: #17382d;
+  --mo-warn: #fbbf24;
   --mo-warn-ink: #ffd28f;
   --mo-warn-bg: #42301e;
+  --mo-danger: #fb7185;
   --mo-danger-ink: #ffb4c0;
   --mo-danger-bg: #482432;
+  --mo-info: #a49dfb;
   --mo-draft-ink: #ffdc85;
   --mo-draft-bg: #41351c;
+  --o-color-cal-week: #c6c5d3;
+  --o-color-cal-week-bg: #27263a;
+  --o-color-cal-muted: #a1a0b5;
   --o-color-primary-hover: #bcb6ff;
   --o-color-primary-press: #928af6;
 }

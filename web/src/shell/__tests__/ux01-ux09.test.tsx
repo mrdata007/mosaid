@@ -303,7 +303,7 @@ describe('UX-09: Desktop sidebar active highlight & auto-scroll', () => {
     expect(rail!.querySelector('[aria-current="page"]')).toBeNull();
   });
 
-  it('scrolls the active sidebar app into view with block: "nearest" and wraps destinations for scroll cues', async () => {
+  it('scrolls the active sidebar app into view with block: "center" and wraps destinations for scroll cues', async () => {
     const scrollSpy = vi.fn();
     HTMLElement.prototype.scrollIntoView = scrollSpy;
 
@@ -313,7 +313,7 @@ describe('UX-09: Desktop sidebar active highlight & auto-scroll', () => {
       expect(active).not.toBeNull();
     });
     expect(document.querySelector('.design-destinations-wrap > .design-destinations')).not.toBeNull();
-    expect(scrollSpy).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(scrollSpy).toHaveBeenCalledWith({ block: 'center' });
 
     const shellCss = readFileSync(join(process.cwd(), 'src/shell/shell.css'), 'utf8');
     expect(shellCss).toContain('.design-destinations-wrap[data-scroll-more]::after');

@@ -313,3 +313,65 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Dark theme overrides so Premiers pas card on Accueil and /premiers-pas stay readable on dark surfaces. */
+html[data-theme='dark'] .mo-onboarding {
+  --onboarding-ink: var(--design-ink, #f6f5fb);
+}
+
+html[data-theme='dark'] .mo-onboarding__intro,
+html[data-theme='dark'] .mo-onboarding__card {
+  border-color: var(--design-rule, #494858);
+  background: linear-gradient(125deg, #27224a, #1d1c29);
+  color: var(--design-ink, #f6f5fb);
+}
+
+html[data-theme='dark'] .mo-onboarding__progress {
+  accent-color: var(--design-accent, #a49dfb);
+}
+
+html[data-theme='dark'] .mo-onboarding__icon,
+html[data-theme='dark'] .mo-industry__picture {
+  background: var(--design-selected, #30295e);
+  color: var(--design-selected-ink, #d7d3ff);
+}
+
+html[data-theme='dark'] .mo-onboarding__step,
+html[data-theme='dark'] .mo-industry__tile {
+  border-color: var(--design-rule, #494858);
+  background: var(--design-sheet, #1d1c29);
+  color: var(--design-ink, #f6f5fb);
+}
+
+html[data-theme='dark'] .mo-industry__tile[aria-pressed='true'],
+html[data-theme='dark'] .mo-industry__suggestion,
+html[data-theme='dark'] .o-form-bg > .mo-onboarding__hint {
+  border-color: var(--design-accent, #a49dfb);
+  background: var(--design-selected, #30295e);
+  color: var(--design-selected-ink, #d7d3ff);
+}
+
+html[data-theme='dark'] .mo-onboarding__state {
+  background: var(--design-inset, #27263a);
+  color: var(--design-selected-ink, #d7d3ff);
+}
+
+html[data-theme='dark'] .mo-onboarding__state[data-state='done'] {
+  background: var(--mo-ok-bg, #17382d);
+  color: var(--mo-ok-ink, #9de7ba);
+}
+
+html[data-theme='dark'] .mo-onboarding__state[data-state='later'],
+html[data-theme='dark'] .mo-onboarding__locked {
+  background: var(--mo-warn-bg, #42301e);
+  color: var(--mo-warn-ink, #ffd28f);
+}
+
+html[data-theme='dark'] .mo-onboarding__hint {
+  color: var(--design-selected-ink, #d7d3ff);
+}
+
+html[data-theme='dark'] .mo-industry__tick {
+  background: var(--design-accent, #a49dfb);
+  color: var(--design-on-accent, #0e0e14);
+}

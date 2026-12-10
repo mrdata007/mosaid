@@ -29,6 +29,12 @@
   color: var(--mo-indigo-press);
 }
 
+html[data-theme="dark"] .mo-lang__btn[aria-pressed="true"] {
+  border-color: var(--design-accent, #a49dfb);
+  background: var(--design-selected, #30295e);
+  color: var(--design-selected-ink, #d7d3ff);
+}
+
 .mo-lang__auth {
   display: flex;
   justify-content: flex-end;

@@ -17,6 +17,15 @@ describe('assistant button CSS', () => {
     expect(phone).toMatch(/\.o-webclient:has\(\.mo-asst-root\) :is\(\.o-content, \.o-home, \.o-offers\) \{\s*padding-block-end: calc\(84px \+ env\(safe-area-inset-bottom, 0px\)\);/);
   });
 
+  it('hides FAB on sticky-action screens and external dialogs across all viewports (desktop 1280x631 + phone)', () => {
+    const base = css.slice(0, css.indexOf('@media (width < 48em)'));
+    expect(base).toContain('.o-pt-bar');
+    expect(base).toContain('.o-sticky-action');
+    expect(base).toContain('.o-calc-actions--wizard');
+    expect(base).toContain('.o-verif__bulk');
+    expect(base).toMatch(/body:has\(\.o-dialog\) \.mo-asst-root:not\(:has\(\.o-dialog\)\)\s*\{\s*display: none;/);
+  });
+
   it('UX-04 phone: hides FAB on sticky-action screens and external dialogs without self-hiding NoticeDialog inside .mo-asst-root', () => {
     const phone = css.slice(css.indexOf('@media (width < 48em)'));
     expect(phone).toContain('.o-pt-bar');
