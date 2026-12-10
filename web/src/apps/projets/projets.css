@@ -463,3 +463,25 @@
   background: var(--o-color-surface-2);
   box-shadow: inset 0 0 0 1px var(--o-color-border);
 }
+
+/* Scroll wrapper for wide tables on phones and tablets. */
+.o-pj-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+@media (max-width: 48em) {
+  .o-pj-journal__item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .o-pj-bars__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+
+  .o-pj-bars__row > :first-child {
+    grid-column: 1 / -1;
+  }
+}

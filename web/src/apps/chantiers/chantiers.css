@@ -17,6 +17,12 @@
   border-collapse: collapse;
 }
 
+/* Scroll wrapper for wide tables on phones and tablets. */
+.o-cw-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
 .o-cw-table th,
 .o-cw-table td {
   padding: 6px 8px;

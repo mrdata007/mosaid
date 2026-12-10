@@ -83,28 +83,30 @@ export function BilanPanel({ rec }: { rec: Project }) {
           {basisNote}
         </p>
       )}
-      <table className="o-pj-sheet" aria-label={label(pk('tabs.bilan'))}>
-        <thead>
-          <tr>
-            <th />
-            <th className="o-pj-num">{label(pk('bilan.planned'))}</th>
-            <th className="o-pj-num">{label(pk('bilan.actual'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bilanRows(s).map((r) => (
-            <tr key={r.id} data-row={r.id}>
-              <th scope="row">{label(pk(`bilan.rows.${r.id}`))}</th>
-              <td className="o-pj-num">
-                <Amount c={r.planned} />
-              </td>
-              <td className="o-pj-num">
-                <Amount c={r.actual} />
-              </td>
+      <div className="o-pj-table-wrap" tabIndex={0} role="region" aria-label={label(pk('tabs.bilan'))}>
+        <table className="o-pj-sheet" aria-label={label(pk('tabs.bilan'))}>
+          <thead>
+            <tr>
+              <th />
+              <th className="o-pj-num">{label(pk('bilan.planned'))}</th>
+              <th className="o-pj-num">{label(pk('bilan.actual'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bilanRows(s).map((r) => (
+              <tr key={r.id} data-row={r.id}>
+                <th scope="row">{label(pk(`bilan.rows.${r.id}`))}</th>
+                <td className="o-pj-num">
+                  <Amount c={r.planned} />
+                </td>
+                <td className="o-pj-num">
+                  <Amount c={r.actual} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <dl className="o-pj-facts">
         <div>
           <dt>{label(pk('bilan.labourDetail'))}</dt>
@@ -150,18 +152,20 @@ export function BilanPanel({ rec }: { rec: Project }) {
         )}
       </dl>
       <h3 className="o-pj-sub">{label(pk('bilan.otherTitle'))}</h3>
-      <table className="o-pj-sheet o-pj-kinds">
-        <tbody>
-          {KINDS.map((k) => (
-            <tr key={k}>
-              <th scope="row">{label(pk(`kinds.${k}`))}</th>
-              <td className="o-pj-num">
-                <Money centimes={s.actual.otherByKind[k]} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="o-pj-table-wrap" tabIndex={0}>
+        <table className="o-pj-sheet o-pj-kinds">
+          <tbody>
+            {KINDS.map((k) => (
+              <tr key={k}>
+                <th scope="row">{label(pk(`kinds.${k}`))}</th>
+                <td className="o-pj-num">
+                  <Money centimes={s.actual.otherByKind[k]} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {lines.isPending ? <Loading rows={2} /> : lines.isError ? <ErrorState error={lines.error} onRetry={() => void lines.refetch()} /> : <CostLines rec={rec} lines={lines.data} />}
     </div>
   );
@@ -192,46 +196,48 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
   };
   return (
     <>
-      <table className="o-pj-lines o-pj-costs">
-        <thead>
-          <tr>
-            <th>{label(pk('columns.date'))}</th>
-            <th>{label(pk('columns.costLabel'))}</th>
-            <th>{label(pk('columns.kind'))}</th>
-            <th className="o-pj-num">{label(pk('columns.amount'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => {
-            const isSwitch = l.source === 'cost_basis_switch';
-            return (
-              <tr key={`${l.source}:${l.id}:${l.kind}`}>
-                <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
-                <td>
-                  <Opens to={costLinePath(l)}>{isSwitch ? label(pk('sources.cost_basis_switch')) : (l.label ?? label(pk(`sources.${l.source}`)))}</Opens>
-                </td>
-                <td>
-                  {canSet && !isSwitch ? (
-                    <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
-                      <option value="">{i18n.t('kinds.defaultWith', { ns: 'projet', kind: label(pk(`kinds.${l.kind}`)) })}</option>
-                      {KINDS.map((k) => (
-                        <option key={k} value={k}>
-                          {label(pk(`kinds.${k}`))}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    label(pk(`kinds.${l.kind}`))
-                  )}
-                </td>
-                <td className="o-pj-num">
-                  <Money centimes={l.amountCentimes} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="o-pj-table-wrap" tabIndex={0}>
+        <table className="o-pj-lines o-pj-costs">
+          <thead>
+            <tr>
+              <th>{label(pk('columns.date'))}</th>
+              <th>{label(pk('columns.costLabel'))}</th>
+              <th>{label(pk('columns.kind'))}</th>
+              <th className="o-pj-num">{label(pk('columns.amount'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l) => {
+              const isSwitch = l.source === 'cost_basis_switch';
+              return (
+                <tr key={`${l.source}:${l.id}:${l.kind}`}>
+                  <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
+                  <td>
+                    <Opens to={costLinePath(l)}>{isSwitch ? label(pk('sources.cost_basis_switch')) : (l.label ?? label(pk(`sources.${l.source}`)))}</Opens>
+                  </td>
+                  <td>
+                    {canSet && !isSwitch ? (
+                      <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
+                        <option value="">{i18n.t('kinds.defaultWith', { ns: 'projet', kind: label(pk(`kinds.${l.kind}`)) })}</option>
+                        {KINDS.map((k) => (
+                          <option key={k} value={k}>
+                            {label(pk(`kinds.${k}`))}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      label(pk(`kinds.${l.kind}`))
+                    )}
+                  </td>
+                  <td className="o-pj-num">
+                    <Money centimes={l.amountCentimes} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <Refusal error={error} />
     </>
   );

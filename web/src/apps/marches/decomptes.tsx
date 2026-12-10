@@ -121,64 +121,66 @@ export function DecomptePanel({ rec }: { rec: Decompte }) {
   return (
     <div className="o-mp-tab o-mp-dec">
       {editing && <p className="o-mp-muted">{mt('decompte.editHelp', { party })}</p>}
-      <table className="o-mp-table o-mp-dec__lines" aria-label={label(mk('decompte.linesTitle'))}>
-        <thead>
-          <tr className="o-mp-dec__sides">
-            <th colSpan={4} />
-            <th colSpan={2} className="o-mp-dec__side" data-side="ours">
-              {label(mk('decompte.ours'))}
-            </th>
-            <th colSpan={2} className="o-mp-dec__side" data-side="buyer">
-              {party}
-            </th>
-            <th />
-          </tr>
-          <tr>
-            <th>{label(mk('lines.priceNo'))}</th>
-            <th>{label(mk('lines.designation'))}</th>
-            <th>{label(mk('lines.unit'))}</th>
-            <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.qtyCum'))}</th>
-            <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.qtyCum'))}</th>
-            <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
-            <th className="o-mp-end" />
-          </tr>
-        </thead>
-        <tbody>
-          {rec.lines.map((l) => (
-            <tr key={l.priceLineId} data-gap={l.gap || undefined} className={l.gap ? 'o-mp-dec__gap' : undefined}>
-              <td dir="ltr">{l.priceNo ?? ''}</td>
-              <td>{l.designation}</td>
-              <td>{l.unit ?? ''}</td>
-              <td className="o-mp-num">
-                <Money centimes={l.unitPriceCentimes} />
-              </td>
-              <td className="o-mp-num" dir="ltr">
-                {editing ? (
-                  <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('decompte.qtyOursOf', { line: l.designation })} aria-invalid={bad.includes(`${l.priceLineId}:ours`) || undefined} value={qty[l.priceLineId] ?? ''} onChange={(e) => setQ(l.priceLineId, e.target.value)} />
-                ) : (
-                  qtyText(l.qtyCumOurs)
-                )}
-              </td>
-              <td className="o-mp-num">
-                <Money centimes={l.htOurs} />
-              </td>
-              <td className="o-mp-num" dir="ltr">
-                {qtyText(l.qtyCumBuyer)}
-              </td>
-              <td className="o-mp-num">{l.htBuyer !== null && <Money centimes={l.htBuyer} />}</td>
-              <td className="o-mp-end">
-                {l.gap && (
-                  <span className="o-mp-chip" data-tone="orange">
-                    {label(mk('decompte.gap'))}
-                  </span>
-                )}
-              </td>
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('decompte.linesTitle'))}>
+        <table className="o-mp-table o-mp-dec__lines" aria-label={label(mk('decompte.linesTitle'))}>
+          <thead>
+            <tr className="o-mp-dec__sides">
+              <th colSpan={4} />
+              <th colSpan={2} className="o-mp-dec__side" data-side="ours">
+                {label(mk('decompte.ours'))}
+              </th>
+              <th colSpan={2} className="o-mp-dec__side" data-side="buyer">
+                {party}
+              </th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
+            <tr>
+              <th>{label(mk('lines.priceNo'))}</th>
+              <th>{label(mk('lines.designation'))}</th>
+              <th>{label(mk('lines.unit'))}</th>
+              <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.qtyCum'))}</th>
+              <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.qtyCum'))}</th>
+              <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
+              <th className="o-mp-end" />
+            </tr>
+          </thead>
+          <tbody>
+            {rec.lines.map((l) => (
+              <tr key={l.priceLineId} data-gap={l.gap || undefined} className={l.gap ? 'o-mp-dec__gap' : undefined}>
+                <td dir="ltr">{l.priceNo ?? ''}</td>
+                <td>{l.designation}</td>
+                <td>{l.unit ?? ''}</td>
+                <td className="o-mp-num">
+                  <Money centimes={l.unitPriceCentimes} />
+                </td>
+                <td className="o-mp-num" dir="ltr">
+                  {editing ? (
+                    <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('decompte.qtyOursOf', { line: l.designation })} aria-invalid={bad.includes(`${l.priceLineId}:ours`) || undefined} value={qty[l.priceLineId] ?? ''} onChange={(e) => setQ(l.priceLineId, e.target.value)} />
+                  ) : (
+                    qtyText(l.qtyCumOurs)
+                  )}
+                </td>
+                <td className="o-mp-num">
+                  <Money centimes={l.htOurs} />
+                </td>
+                <td className="o-mp-num" dir="ltr">
+                  {qtyText(l.qtyCumBuyer)}
+                </td>
+                <td className="o-mp-num">{l.htBuyer !== null && <Money centimes={l.htBuyer} />}</td>
+                <td className="o-mp-end">
+                  {l.gap && (
+                    <span className="o-mp-chip" data-tone="orange">
+                      {label(mk('decompte.gap'))}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {editing && (
         <div className="o-mp-dec__edit">
           <Row labelKey={mk('decompte.penaltyDays')} hint={mk('decompte.penaltyDaysHint')}>
@@ -196,86 +198,90 @@ export function DecomptePanel({ rec }: { rec: Decompte }) {
         </div>
       )}
       {rec.adjustments.some((a) => a.basis === 'manual') && (
-        <table className="o-mp-table" aria-label={label(mk('decompte.adjustments'))}>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('decompte.adjustments'))}>
+          <table className="o-mp-table" aria-label={label(mk('decompte.adjustments'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('decompte.adjustment'))}</th>
+                <th className="o-mp-num">{label(mk('decompte.ours'))}</th>
+                <th className="o-mp-num">{party}</th>
+                <th className="o-mp-end" />
+              </tr>
+            </thead>
+            <tbody>
+              {rec.adjustments
+                .filter((a) => a.basis === 'manual')
+                .map((a, i) => (
+                  <tr key={a.id ?? i} data-gap={a.gap || undefined} className={a.gap ? 'o-mp-dec__gap' : undefined}>
+                    <td>
+                      {mt('decompte.adjustmentText', { label: a.label, code: mt(`adjustment.${a.code}`), sign: a.sign > 0 ? '+' : '−' })}
+                    </td>
+                    <td className="o-mp-num">
+                      <Money centimes={a.amountCumOurs} />
+                    </td>
+                    <td className="o-mp-num">{a.amountCumBuyer !== null && <Money centimes={a.amountCumBuyer} />}</td>
+                    <td className="o-mp-end">
+                      {a.gap && (
+                        <span className="o-mp-chip" data-tone="orange">
+                          {label(mk('decompte.gap'))}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('decompte.totalsTitle'))}>
+        <table className="o-mp-table o-mp-dec__totals" aria-label={label(mk('decompte.totalsTitle'))}>
           <thead>
+            <tr className="o-mp-dec__sides">
+              <th />
+              <th colSpan={2} className="o-mp-dec__side" data-side="ours">
+                {label(mk('decompte.ours'))}
+              </th>
+              <th colSpan={2} className="o-mp-dec__side" data-side="buyer">
+                {party}
+              </th>
+            </tr>
             <tr>
-              <th>{label(mk('decompte.adjustment'))}</th>
-              <th className="o-mp-num">{label(mk('decompte.ours'))}</th>
-              <th className="o-mp-num">{party}</th>
-              <th className="o-mp-end" />
+              <th />
+              <th className="o-mp-num">{label(mk('decompte.cumulative'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.period'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.cumulative'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.period'))}</th>
             </tr>
           </thead>
           <tbody>
-            {rec.adjustments
-              .filter((a) => a.basis === 'manual')
-              .map((a, i) => (
-                <tr key={a.id ?? i} data-gap={a.gap || undefined} className={a.gap ? 'o-mp-dec__gap' : undefined}>
-                  <td>
-                    {mt('decompte.adjustmentText', { label: a.label, code: mt(`adjustment.${a.code}`), sign: a.sign > 0 ? '+' : '−' })}
-                  </td>
-                  <td className="o-mp-num">
-                    <Money centimes={a.amountCumOurs} />
-                  </td>
-                  <td className="o-mp-num">{a.amountCumBuyer !== null && <Money centimes={a.amountCumBuyer} />}</td>
-                  <td className="o-mp-end">
-                    {a.gap && (
-                      <span className="o-mp-chip" data-tone="orange">
-                        {label(mk('decompte.gap'))}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+            {TOTAL_ROWS.filter(([k]) => !(k === 'revisionHt' || k === 'advance' || k === 'withholding' || k === 'other') || rec.ours.cumulative[k] !== 0 || (b !== null && b.cumulative[k] !== 0)).map(([k, key]) => (
+              <tr key={k} className={k === 'net' ? 'o-mp-foot o-mp-foot--total' : k === 'ttc' || k === 'ht' ? 'o-mp-foot' : undefined}>
+                <th scope="row">
+                  {label(mk(key))}
+                  {k === 'retenue' && rec.retenueCapReached && (
+                    <span className="o-mp-chip" data-tone="orange">
+                      {label(mk('decompte.capReached'))}
+                    </span>
+                  )}
+                  {k === 'penalty' && rec.penaltyCapReached && (
+                    <span className="o-mp-chip" data-tone="orange">
+                      {label(mk('decompte.capReached'))}
+                    </span>
+                  )}
+                </th>
+                <td className="o-mp-num">
+                  <Money centimes={rec.ours.cumulative[k]} />
+                </td>
+                <td className="o-mp-num">
+                  <Money centimes={rec.ours.period[k]} />
+                </td>
+                <td className="o-mp-num">{b && <Money centimes={b.cumulative[k]} />}</td>
+                <td className="o-mp-num">{b && <Money centimes={b.period[k]} />}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
-      )}
-      <table className="o-mp-table o-mp-dec__totals" aria-label={label(mk('decompte.totalsTitle'))}>
-        <thead>
-          <tr className="o-mp-dec__sides">
-            <th />
-            <th colSpan={2} className="o-mp-dec__side" data-side="ours">
-              {label(mk('decompte.ours'))}
-            </th>
-            <th colSpan={2} className="o-mp-dec__side" data-side="buyer">
-              {party}
-            </th>
-          </tr>
-          <tr>
-            <th />
-            <th className="o-mp-num">{label(mk('decompte.cumulative'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.period'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.cumulative'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.period'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {TOTAL_ROWS.filter(([k]) => !(k === 'revisionHt' || k === 'advance' || k === 'withholding' || k === 'other') || rec.ours.cumulative[k] !== 0 || (b !== null && b.cumulative[k] !== 0)).map(([k, key]) => (
-            <tr key={k} className={k === 'net' ? 'o-mp-foot o-mp-foot--total' : k === 'ttc' || k === 'ht' ? 'o-mp-foot' : undefined}>
-              <th scope="row">
-                {label(mk(key))}
-                {k === 'retenue' && rec.retenueCapReached && (
-                  <span className="o-mp-chip" data-tone="orange">
-                    {label(mk('decompte.capReached'))}
-                  </span>
-                )}
-                {k === 'penalty' && rec.penaltyCapReached && (
-                  <span className="o-mp-chip" data-tone="orange">
-                    {label(mk('decompte.capReached'))}
-                  </span>
-                )}
-              </th>
-              <td className="o-mp-num">
-                <Money centimes={rec.ours.cumulative[k]} />
-              </td>
-              <td className="o-mp-num">
-                <Money centimes={rec.ours.period[k]} />
-              </td>
-              <td className="o-mp-num">{b && <Money centimes={b.cumulative[k]} />}</td>
-              <td className="o-mp-num">{b && <Money centimes={b.period[k]} />}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      </div>
       {!b && <p className="o-mp-muted">{mt('decompte.noBuyer', { party })}</p>}
     </div>
   );
@@ -395,39 +401,41 @@ function RecordApprovedDialog({ rec, onClose }: { rec: Decompte; onClose: () => 
       ]}
     >
       <p className="o-mp-dialog__text">{mt('dApproved.body', { party })}</p>
-      <table className="o-mp-table" aria-label={mt('dApproved.linesTitle', { party })}>
-        <thead>
-          <tr>
-            <th>{label(mk('lines.designation'))}</th>
-            <th className="o-mp-num">{label(mk('decompte.ours'))}</th>
-            <th className="o-mp-num">{party}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rec.lines.map((l) => (
-            <tr key={l.priceLineId}>
-              <td>{l.designation}</td>
-              <td className="o-mp-num" dir="ltr">
-                {qtyText(l.qtyCumOurs)}
-              </td>
-              <td className="o-mp-num">
-                <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('decompte.qtyBuyerOf', { line: l.designation, party })} value={qty[l.priceLineId] ?? ''} onChange={(e) => (setQty((x) => ({ ...x, [l.priceLineId]: e.target.value })), setBad({}))} />
-              </td>
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={mt('dApproved.linesTitle', { party })}>
+        <table className="o-mp-table" aria-label={mt('dApproved.linesTitle', { party })}>
+          <thead>
+            <tr>
+              <th>{label(mk('lines.designation'))}</th>
+              <th className="o-mp-num">{label(mk('decompte.ours'))}</th>
+              <th className="o-mp-num">{party}</th>
             </tr>
-          ))}
-          {manual.map((a) => (
-            <tr key={a.code}>
-              <td>{a.label}</td>
-              <td className="o-mp-num">
-                <Money centimes={a.amountCumOurs} />
-              </td>
-              <td className="o-mp-num">
-                <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('dApproved.amountOf', { label: a.label, party })} value={amounts[a.code] ?? ''} onChange={(e) => (setAmounts((x) => ({ ...x, [a.code]: e.target.value })), setBad({}))} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rec.lines.map((l) => (
+              <tr key={l.priceLineId}>
+                <td>{l.designation}</td>
+                <td className="o-mp-num" dir="ltr">
+                  {qtyText(l.qtyCumOurs)}
+                </td>
+                <td className="o-mp-num">
+                  <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('decompte.qtyBuyerOf', { line: l.designation, party })} value={qty[l.priceLineId] ?? ''} onChange={(e) => (setQty((x) => ({ ...x, [l.priceLineId]: e.target.value })), setBad({}))} />
+                </td>
+              </tr>
+            ))}
+            {manual.map((a) => (
+              <tr key={a.code}>
+                <td>{a.label}</td>
+                <td className="o-mp-num">
+                  <Money centimes={a.amountCumOurs} />
+                </td>
+                <td className="o-mp-num">
+                  <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('dApproved.amountOf', { label: a.label, party })} value={amounts[a.code] ?? ''} onChange={(e) => (setAmounts((x) => ({ ...x, [a.code]: e.target.value })), setBad({}))} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {bad.lines && (
         <p className="o-field__error" role="alert">
           {label(mk('decompte.badQty'))}
@@ -585,44 +593,46 @@ export function AttachementPanel({ rec }: { rec: Attachement }) {
   };
   return (
     <div className="o-mp-tab">
-      <table className="o-mp-table" aria-label={label(mk('att.linesTitle'))}>
-        <thead>
-          <tr>
-            <th>{label(mk('lines.priceNo'))}</th>
-            <th>{label(mk('lines.designation'))}</th>
-            <th>{label(mk('lines.unit'))}</th>
-            <th className="o-mp-num">{label(mk('cLines.planned'))}</th>
-            <th className="o-mp-num">{label(mk('att.previous'))}</th>
-            <th className="o-mp-num">{label(mk('att.qtyPeriod'))}</th>
-            <th className="o-mp-num">{label(mk('att.cumulative'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rec.lines.map((l) => (
-            <tr key={l.priceLineId}>
-              <td dir="ltr">{l.priceNo ?? ''}</td>
-              <td>{l.designation}</td>
-              <td>{l.unit ?? ''}</td>
-              <td className="o-mp-num" dir="ltr">
-                {qtyText(l.plannedQty)}
-              </td>
-              <td className="o-mp-num" dir="ltr">
-                {qtyText(l.qtyPreviousCum)}
-              </td>
-              <td className="o-mp-num" dir="ltr">
-                {rec.canEdit ? (
-                  <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('att.qtyOf', { line: l.designation })} aria-invalid={bad.includes(l.priceLineId) || undefined} value={qty[l.priceLineId] ?? ''} onChange={(e) => (setQty((x) => ({ ...x, [l.priceLineId]: e.target.value })), setBad([]))} />
-                ) : (
-                  qtyText(l.qtyPeriod)
-                )}
-              </td>
-              <td className="o-mp-num" dir="ltr">
-                {qtyText(qtyCum(l.qtyPreviousCum, rec.canEdit ? typed(l.priceLineId, l.qtyPeriod) : l.qtyPeriod))}
-              </td>
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('att.linesTitle'))}>
+        <table className="o-mp-table" aria-label={label(mk('att.linesTitle'))}>
+          <thead>
+            <tr>
+              <th>{label(mk('lines.priceNo'))}</th>
+              <th>{label(mk('lines.designation'))}</th>
+              <th>{label(mk('lines.unit'))}</th>
+              <th className="o-mp-num">{label(mk('cLines.planned'))}</th>
+              <th className="o-mp-num">{label(mk('att.previous'))}</th>
+              <th className="o-mp-num">{label(mk('att.qtyPeriod'))}</th>
+              <th className="o-mp-num">{label(mk('att.cumulative'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rec.lines.map((l) => (
+              <tr key={l.priceLineId}>
+                <td dir="ltr">{l.priceNo ?? ''}</td>
+                <td>{l.designation}</td>
+                <td>{l.unit ?? ''}</td>
+                <td className="o-mp-num" dir="ltr">
+                  {qtyText(l.plannedQty)}
+                </td>
+                <td className="o-mp-num" dir="ltr">
+                  {qtyText(l.qtyPreviousCum)}
+                </td>
+                <td className="o-mp-num" dir="ltr">
+                  {rec.canEdit ? (
+                    <input className="o-field__input o-mp-qty" inputMode="decimal" aria-label={mt('att.qtyOf', { line: l.designation })} aria-invalid={bad.includes(l.priceLineId) || undefined} value={qty[l.priceLineId] ?? ''} onChange={(e) => (setQty((x) => ({ ...x, [l.priceLineId]: e.target.value })), setBad([]))} />
+                  ) : (
+                    qtyText(l.qtyPeriod)
+                  )}
+                </td>
+                <td className="o-mp-num" dir="ltr">
+                  {qtyText(qtyCum(l.qtyPreviousCum, rec.canEdit ? typed(l.priceLineId, l.qtyPeriod) : l.qtyPeriod))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {rec.canEdit && (
         <div className="o-mp-dec__edit">
           {bad.length > 0 && (

@@ -310,57 +310,59 @@ function LinesTable({ answer, onDelete }: { answer: OpOutput<typeof timesheetsLi
   const granted = usePermissions();
   const costs = grants(granted, ['costs.view']);
   return (
-    <table className="o-pj-lines">
-      <thead>
-        <tr>
-          <th>{label(pk('columns.date'))}</th>
-          <th>{label(pk('columns.employee'))}</th>
-          <th>{label(pk('columns.note'))}</th>
-          <th className="o-pj-num">{label(pk('columns.hours'))}</th>
-          {costs && <th className="o-pj-num">{label(pk('columns.labour'))}</th>}
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {answer.rows.map((l) => (
-          <tr key={l.id} data-status={l.status}>
-            <td dir="ltr">{formatDateValue(l.workDate)}</td>
-            <td>{l.employeeName}</td>
-            <td>
-              {l.note}
-              {l.overlapsSteps && <span className="o-pj-flag" data-tone="warning">{label(pk('flags.overlap'))}</span>}
-              {(l.costPending || (costs && missingCost(l.labourCentimes))) && <span className="o-pj-flag" data-tone="warning">{label(pk(l.costPending ? 'flags.costPending' : 'flags.noCost'))}</span>}
-            </td>
-            <td className="o-pj-num" dir="ltr">
-              {formatMinutes(l.minutes)}
-            </td>
-            {costs && <td className="o-pj-num">{l.labourCentimes !== null && <Money centimes={l.labourCentimes} />}</td>}
-            <td className="o-pj-lines__end">
-              {l.status === 'validated' ? (
-                <span className="o-pj-lock" role="img" aria-label={label(pk('lineStatus.validated'))} title={label(pk('lineStatus.validated'))} />
-              ) : (
-                l.canEdit &&
-                onDelete && (
-                  <button type="button" className="o-btn o-btn--link o-pj-lines__delete" onClick={() => onDelete(l)}>
-                    {label(pk('actions.deleteLine'))}
-                  </button>
-                )
-              )}
-            </td>
+    <div className="o-pj-table-wrap" tabIndex={0}>
+      <table className="o-pj-lines">
+        <thead>
+          <tr>
+            <th>{label(pk('columns.date'))}</th>
+            <th>{label(pk('columns.employee'))}</th>
+            <th>{label(pk('columns.note'))}</th>
+            <th className="o-pj-num">{label(pk('columns.hours'))}</th>
+            {costs && <th className="o-pj-num">{label(pk('columns.labour'))}</th>}
+            <th />
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colSpan={3}>{label(pk('lines.total'))}</td>
-          <td className="o-pj-num" dir="ltr">
-            {formatMinutes(answer.totals.minutes)}
-          </td>
-          {costs && <td />}
-          <td />
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          {answer.rows.map((l) => (
+            <tr key={l.id} data-status={l.status}>
+              <td dir="ltr">{formatDateValue(l.workDate)}</td>
+              <td>{l.employeeName}</td>
+              <td>
+                {l.note}
+                {l.overlapsSteps && <span className="o-pj-flag" data-tone="warning">{label(pk('flags.overlap'))}</span>}
+                {(l.costPending || (costs && missingCost(l.labourCentimes))) && <span className="o-pj-flag" data-tone="warning">{label(pk(l.costPending ? 'flags.costPending' : 'flags.noCost'))}</span>}
+              </td>
+              <td className="o-pj-num" dir="ltr">
+                {formatMinutes(l.minutes)}
+              </td>
+              {costs && <td className="o-pj-num">{l.labourCentimes !== null && <Money centimes={l.labourCentimes} />}</td>}
+              <td className="o-pj-lines__end">
+                {l.status === 'validated' ? (
+                  <span className="o-pj-lock" role="img" aria-label={label(pk('lineStatus.validated'))} title={label(pk('lineStatus.validated'))} />
+                ) : (
+                  l.canEdit &&
+                  onDelete && (
+                    <button type="button" className="o-btn o-btn--link o-pj-lines__delete" onClick={() => onDelete(l)}>
+                      {label(pk('actions.deleteLine'))}
+                    </button>
+                  )
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={3}>{label(pk('lines.total'))}</td>
+            <td className="o-pj-num" dir="ltr">
+              {formatMinutes(answer.totals.minutes)}
+            </td>
+            {costs && <td />}
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 

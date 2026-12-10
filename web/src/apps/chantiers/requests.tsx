@@ -155,21 +155,23 @@ function RequestTransfers({ rec }: { rec: SiteRequest }) {
   const label = useLabel();
   return (
     <div className="o-cw-tab">
-      <table className="o-cw-table" aria-label={label(ck('request.tabs.transfers'))}>
-        <thead>
-          <tr>
-            <th>{label(ck('request.transfer.item'))}</th>
-            <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
-            <th>{label(ck('request.transfer.route'))}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rec.transferIds.map((id) => (
-            <TransferRowOf key={id} id={id} />
-          ))}
-        </tbody>
-      </table>
+      <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('request.tabs.transfers'))}>
+        <table className="o-cw-table" aria-label={label(ck('request.tabs.transfers'))}>
+          <thead>
+            <tr>
+              <th>{label(ck('request.transfer.item'))}</th>
+              <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
+              <th>{label(ck('request.transfer.route'))}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rec.transferIds.map((id) => (
+              <TransferRowOf key={id} id={id} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -247,30 +249,32 @@ function RequestLines({ rec }: { rec: SiteRequest }) {
   const label = useLabel();
   return (
     <div className="o-cw-tab">
-      <table className="o-cw-table" aria-label={label(ck('request.tabs.lines'))}>
-        <thead>
-          <tr>
-            <th>{label(ck('request.line.what'))}</th>
-            <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
-            <th>{label(ck('request.line.photo'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rec.lines.map((l) => (
-            <tr key={l.position}>
-              <td>
-                {l.itemName && <strong>{l.itemName}</strong>}
-                {l.itemName && l.text ? <br /> : null}
-                {l.text}
-              </td>
-              <td className="o-cw-num" dir="ltr">
-                {formatQty(l.qty)} {l.unitCode ?? ''}
-              </td>
-              <td>{photoUrl(l.photoPath) && <img className="o-cw-thumb" src={photoUrl(l.photoPath)!} alt={label(ck('request.line.photo'))} />}</td>
+      <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('request.tabs.lines'))}>
+        <table className="o-cw-table" aria-label={label(ck('request.tabs.lines'))}>
+          <thead>
+            <tr>
+              <th>{label(ck('request.line.what'))}</th>
+              <th className="o-cw-num">{label(ck('request.line.qty'))}</th>
+              <th>{label(ck('request.line.photo'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rec.lines.map((l) => (
+              <tr key={l.position}>
+                <td>
+                  {l.itemName && <strong>{l.itemName}</strong>}
+                  {l.itemName && l.text ? <br /> : null}
+                  {l.text}
+                </td>
+                <td className="o-cw-num" dir="ltr">
+                  {formatQty(l.qty)} {l.unitCode ?? ''}
+                </td>
+                <td>{photoUrl(l.photoPath) && <img className="o-cw-thumb" src={photoUrl(l.photoPath)!} alt={label(ck('request.line.photo'))} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -371,68 +375,70 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
         )}
       </Row>
       <Row labelKey={ck('order.expected')}>{(id) => <DateInput id={id} value={expected || null} onChange={(v) => setExpected(v ?? '')} invalid={false} />}</Row>
-      <table className="o-cw-table o-cw-office">
-        <thead>
-          <tr>
-            <th>{label(ck('order.asked'))}</th>
-            <th>{label(ck('order.item'))}</th>
-            <th>{label(ck('order.qty'))}</th>
-            <th>{label(ck('order.unit'))}</th>
-            <th>{label(ck('order.price'))}</th>
-            <th>{label(ck('order.vat'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.key} data-error={errors[l.key] || undefined}>
-              <td>{l.label}</td>
-              <td>
-                <select
-                  className="o-field__input"
-                  aria-label={`${label(ck('order.item'))} ${l.label}`}
-                  value={l.itemId ?? ''}
-                  onChange={(e) => {
-                    const it = items.find((i) => i.id === e.target.value);
-                    set(l.key, { itemId: e.target.value || null, unitId: l.unitId ?? it?.baseUnitId ?? null });
-                  }}
-                >
-                  <option value="" />
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
-              </td>
-              <td>
-                <select className="o-field__input" aria-label={`${label(ck('order.unit'))} ${l.label}`} value={l.unitId ?? ''} onChange={(e) => set(l.key, { unitId: e.target.value || null })}>
-                  <option value="" />
-                  {(units.data ?? []).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.code}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.price'))} ${l.label}`} value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} />
-              </td>
-              <td>
-                <select className="o-field__input" aria-label={`${label(ck('order.vat'))} ${l.label}`} value={String(l.vatRateBp)} onChange={(e) => set(l.key, { vatRateBp: Number(e.target.value) })}>
-                  {(activeVats.length ? activeVats : [{ rateBp: l.vatRateBp, label: null, active: true }]).map((v) => (
-                    <option key={v.rateBp} value={String(v.rateBp)}>
-                      {v.label ?? i18n.t('order.vatRate', { ns: 'chantiers', rate: v.rateBp / 100 })}
-                    </option>
-                  ))}
-                </select>
-              </td>
+      <div className="o-cw-table-wrap" tabIndex={0}>
+        <table className="o-cw-table o-cw-office">
+          <thead>
+            <tr>
+              <th>{label(ck('order.asked'))}</th>
+              <th>{label(ck('order.item'))}</th>
+              <th>{label(ck('order.qty'))}</th>
+              <th>{label(ck('order.unit'))}</th>
+              <th>{label(ck('order.price'))}</th>
+              <th>{label(ck('order.vat'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.key} data-error={errors[l.key] || undefined}>
+                <td>{l.label}</td>
+                <td>
+                  <select
+                    className="o-field__input"
+                    aria-label={`${label(ck('order.item'))} ${l.label}`}
+                    value={l.itemId ?? ''}
+                    onChange={(e) => {
+                      const it = items.find((i) => i.id === e.target.value);
+                      set(l.key, { itemId: e.target.value || null, unitId: l.unitId ?? it?.baseUnitId ?? null });
+                    }}
+                  >
+                    <option value="" />
+                    {items.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.name}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+                </td>
+                <td>
+                  <select className="o-field__input" aria-label={`${label(ck('order.unit'))} ${l.label}`} value={l.unitId ?? ''} onChange={(e) => set(l.key, { unitId: e.target.value || null })}>
+                    <option value="" />
+                    {(units.data ?? []).map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.code}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('order.price'))} ${l.label}`} value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} />
+                </td>
+                <td>
+                  <select className="o-field__input" aria-label={`${label(ck('order.vat'))} ${l.label}`} value={String(l.vatRateBp)} onChange={(e) => set(l.key, { vatRateBp: Number(e.target.value) })}>
+                    {(activeVats.length ? activeVats : [{ rateBp: l.vatRateBp, label: null, active: true }]).map((v) => (
+                      <option key={v.rateBp} value={String(v.rateBp)}>
+                        {v.label ?? i18n.t('order.vatRate', { ns: 'chantiers', rate: v.rateBp / 100 })}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {Object.keys(errors).length > 0 && (
         <p className="o-field__error" role="alert">
           {label(ck('order.invalid'))}
@@ -507,47 +513,49 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
           </select>
         )}
       </Row>
-      <table className="o-cw-table o-cw-office">
-        <thead>
-          <tr>
-            <th>{label(ck('order.asked'))}</th>
-            <th>{label(ck('order.item'))}</th>
-            <th>{label(ck('transfer.qty'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.key} data-error={errors[l.key] || undefined}>
-              <td>
-                {l.label}
-                <br />
-                <span className="o-cw-muted" dir="ltr" data-testid={`asked-${l.key}`}>
-                  {asked.get(l.key)}
-                </span>
-              </td>
-              <td>
-                <select
-                  className="o-field__input"
-                  aria-label={`${label(ck('order.item'))} ${l.label}`}
-                  value={l.itemId ?? ''}
-                  onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? transferItemChange(x, e.target.value || null, baseUnitOf) : x)))}
-                >
-                  <option value="" />
-                  {items.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
-                <span className="o-cw-baseunit" data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
-              </td>
+      <div className="o-cw-table-wrap" tabIndex={0}>
+        <table className="o-cw-table o-cw-office">
+          <thead>
+            <tr>
+              <th>{label(ck('order.asked'))}</th>
+              <th>{label(ck('order.item'))}</th>
+              <th>{label(ck('transfer.qty'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.key} data-error={errors[l.key] || undefined}>
+                <td>
+                  {l.label}
+                  <br />
+                  <span className="o-cw-muted" dir="ltr" data-testid={`asked-${l.key}`}>
+                    {asked.get(l.key)}
+                  </span>
+                </td>
+                <td>
+                  <select
+                    className="o-field__input"
+                    aria-label={`${label(ck('order.item'))} ${l.label}`}
+                    value={l.itemId ?? ''}
+                    onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? transferItemChange(x, e.target.value || null, baseUnitOf) : x)))}
+                  >
+                    <option value="" />
+                    {items.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.name}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+                  <span className="o-cw-baseunit" data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="o-cw-muted">{label(ck('transfer.unitHelp'))}</p>
       {Object.keys(errors).length > 0 && (
         <p className="o-field__error" role="alert">

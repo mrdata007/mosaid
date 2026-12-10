@@ -225,30 +225,32 @@ export function ReadingReview({ p, reading, tender, editable }: { p: Proposal; r
         {reading.lots.length === 0 ? (
           <p className="o-mp-muted">{label(mk('ai.review.none'))}</p>
         ) : (
-          <table className="o-mp-table" aria-label={label(mk('ai.review.lots'))}>
-            <thead>
-              <tr>
-                <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
-                <th>{label(mk('ai.review.cols.lotNo'))}</th>
-                <th>{label(mk('ai.review.cols.object'))}</th>
-                <th className="o-mp-num">{label(mk('ai.review.cols.estimate'))}</th>
-                <th className="o-mp-num">{label(mk('ai.review.cols.caution'))}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reading.lots.map((l, i) => (
-                <tr key={i} data-off={!s.lots[i] || undefined}>
-                  <td className="o-mp-end">
-                    <Tick on={s.lots[i]!} n={i + 1} disabled={ro} onChange={() => flip('lots', i)} />
-                  </td>
-                  <td dir="ltr">{l.lot_no}</td>
-                  <td>{l.object}</td>
-                  <td className="o-mp-num">{l.estimate_centimes !== undefined && <Money centimes={l.estimate_centimes} />}</td>
-                  <td className="o-mp-num">{l.caution_centimes !== undefined && <Money centimes={l.caution_centimes} />}</td>
+          <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.review.lots'))}>
+            <table className="o-mp-table" aria-label={label(mk('ai.review.lots'))}>
+              <thead>
+                <tr>
+                  <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
+                  <th>{label(mk('ai.review.cols.lotNo'))}</th>
+                  <th>{label(mk('ai.review.cols.object'))}</th>
+                  <th className="o-mp-num">{label(mk('ai.review.cols.estimate'))}</th>
+                  <th className="o-mp-num">{label(mk('ai.review.cols.caution'))}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reading.lots.map((l, i) => (
+                  <tr key={i} data-off={!s.lots[i] || undefined}>
+                    <td className="o-mp-end">
+                      <Tick on={s.lots[i]!} n={i + 1} disabled={ro} onChange={() => flip('lots', i)} />
+                    </td>
+                    <td dir="ltr">{l.lot_no}</td>
+                    <td>{l.object}</td>
+                    <td className="o-mp-num">{l.estimate_centimes !== undefined && <Money centimes={l.estimate_centimes} />}</td>
+                    <td className="o-mp-num">{l.caution_centimes !== undefined && <Money centimes={l.caution_centimes} />}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
 
@@ -256,28 +258,30 @@ export function ReadingReview({ p, reading, tender, editable }: { p: Proposal; r
         {reading.papers.length === 0 ? (
           <p className="o-mp-muted">{label(mk('ai.review.none'))}</p>
         ) : (
-          <table className="o-mp-table" aria-label={label(mk('ai.review.papers'))}>
-            <thead>
-              <tr>
-                <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
-                <th>{label(mk('ai.review.cols.envelope'))}</th>
-                <th>{label(mk('ai.review.cols.label'))}</th>
-                <th>{label(mk('ai.review.cols.askedFrom'))}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reading.papers.map((x, i) => (
-                <tr key={i} data-off={!s.papers[i] || undefined}>
-                  <td className="o-mp-end">
-                    <Tick on={s.papers[i]!} n={i + 1} disabled={ro} onChange={() => flip('papers', i)} />
-                  </td>
-                  <td>{label(mk(`envelope.${x.envelope}`))}</td>
-                  <td>{x.label}</td>
-                  <td>{label(mk(`askedFrom.${x.asked_from}`))}</td>
+          <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.review.papers'))}>
+            <table className="o-mp-table" aria-label={label(mk('ai.review.papers'))}>
+              <thead>
+                <tr>
+                  <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
+                  <th>{label(mk('ai.review.cols.envelope'))}</th>
+                  <th>{label(mk('ai.review.cols.label'))}</th>
+                  <th>{label(mk('ai.review.cols.askedFrom'))}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reading.papers.map((x, i) => (
+                  <tr key={i} data-off={!s.papers[i] || undefined}>
+                    <td className="o-mp-end">
+                      <Tick on={s.papers[i]!} n={i + 1} disabled={ro} onChange={() => flip('papers', i)} />
+                    </td>
+                    <td>{label(mk(`envelope.${x.envelope}`))}</td>
+                    <td>{x.label}</td>
+                    <td>{label(mk(`askedFrom.${x.asked_from}`))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
 
@@ -285,34 +289,36 @@ export function ReadingReview({ p, reading, tender, editable }: { p: Proposal; r
         {reading.lines.length === 0 ? (
           <p className="o-mp-muted">{label(mk('ai.review.none'))}</p>
         ) : (
-          <table className="o-mp-table" aria-label={label(mk('ai.review.lines'))}>
-            <thead>
-              <tr>
-                <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
-                <th>{label(mk('ai.review.cols.lotNo'))}</th>
-                <th>{label(mk('ai.review.cols.kind'))}</th>
-                <th>{label(mk('ai.review.cols.priceNo'))}</th>
-                <th>{label(mk('ai.review.cols.designation'))}</th>
-                <th>{label(mk('ai.review.cols.unit'))}</th>
-                <th className="o-mp-num">{label(mk('ai.review.cols.quantity'))}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reading.lines.map((l, i) => (
-                <tr key={i} data-off={!s.lines[i] || undefined} className={l.kind === 'section' ? 'o-mp-bpu__section' : undefined}>
-                  <td className="o-mp-end">
-                    <Tick on={s.lines[i]!} n={i + 1} disabled={ro} onChange={() => flip('lines', i)} />
-                  </td>
-                  <td dir="ltr">{l.lot_no ?? ''}</td>
-                  <td>{label(mk(`ai.review.lineKind.${l.kind}`))}</td>
-                  <td dir="ltr">{l.price_no ?? ''}</td>
-                  <td>{l.designation}</td>
-                  <td>{l.unit ?? ''}</td>
-                  <td className="o-mp-num">{l.quantity !== undefined ? formatQty(l.quantity) : ''}</td>
+          <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.review.lines'))}>
+            <table className="o-mp-table" aria-label={label(mk('ai.review.lines'))}>
+              <thead>
+                <tr>
+                  <th className="o-mp-end">{label(mk('ai.review.keep'))}</th>
+                  <th>{label(mk('ai.review.cols.lotNo'))}</th>
+                  <th>{label(mk('ai.review.cols.kind'))}</th>
+                  <th>{label(mk('ai.review.cols.priceNo'))}</th>
+                  <th>{label(mk('ai.review.cols.designation'))}</th>
+                  <th>{label(mk('ai.review.cols.unit'))}</th>
+                  <th className="o-mp-num">{label(mk('ai.review.cols.quantity'))}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {reading.lines.map((l, i) => (
+                  <tr key={i} data-off={!s.lines[i] || undefined} className={l.kind === 'section' ? 'o-mp-bpu__section' : undefined}>
+                    <td className="o-mp-end">
+                      <Tick on={s.lines[i]!} n={i + 1} disabled={ro} onChange={() => flip('lines', i)} />
+                    </td>
+                    <td dir="ltr">{l.lot_no ?? ''}</td>
+                    <td>{label(mk(`ai.review.lineKind.${l.kind}`))}</td>
+                    <td dir="ltr">{l.price_no ?? ''}</td>
+                    <td>{l.designation}</td>
+                    <td>{l.unit ?? ''}</td>
+                    <td className="o-mp-num">{l.quantity !== undefined ? formatQty(l.quantity) : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
 

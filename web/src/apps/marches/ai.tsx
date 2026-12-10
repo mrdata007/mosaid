@@ -323,36 +323,38 @@ function ProposalsTable({ q }: { q: ReturnType<typeof useOp<typeof aiProposalsLi
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (q.data.rows.length === 0) return <Empty help={label(mk('ai.list.empty'))} />;
   return (
-    <table className="o-mp-table" aria-label={label(mk('ai.list.title'))}>
-      <thead>
-        <tr>
-          <th>{label(mk('ai.list.task'))}</th>
-          <th>{label(mk('ai.list.status'))}</th>
-          <th>{label(mk('ai.list.date'))}</th>
-          <th>{label(mk('ai.list.who'))}</th>
-          <th>{label(mk('ai.list.applied'))}</th>
-          <th className="o-mp-end" />
-        </tr>
-      </thead>
-      <tbody>
-        {q.data.rows.map((r) => (
-          <tr key={r.id} data-status={r.status}>
-            <td>{label(mk(`ai.task.${r.task}`))}</td>
-            <td>
-              <span className="o-mp-chip" data-tone={statusTone(r.status)}>
-                {label(mk(`ai.status.${r.status}`))}
-              </span>
-            </td>
-            <td dir="ltr">{localText(r.createdAtLocal)}</td>
-            <td>{r.createdByName ?? ''}</td>
-            <td>{appliedText(r)}</td>
-            <td className="o-mp-end">
-              <Link to={proposalPath(r.id)}>{label(mk('ai.list.open'))}</Link>
-            </td>
+    <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.list.title'))}>
+      <table className="o-mp-table" aria-label={label(mk('ai.list.title'))}>
+        <thead>
+          <tr>
+            <th>{label(mk('ai.list.task'))}</th>
+            <th>{label(mk('ai.list.status'))}</th>
+            <th>{label(mk('ai.list.date'))}</th>
+            <th>{label(mk('ai.list.who'))}</th>
+            <th>{label(mk('ai.list.applied'))}</th>
+            <th className="o-mp-end" />
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {q.data.rows.map((r) => (
+            <tr key={r.id} data-status={r.status}>
+              <td>{label(mk(`ai.task.${r.task}`))}</td>
+              <td>
+                <span className="o-mp-chip" data-tone={statusTone(r.status)}>
+                  {label(mk(`ai.status.${r.status}`))}
+                </span>
+              </td>
+              <td dir="ltr">{localText(r.createdAtLocal)}</td>
+              <td>{r.createdByName ?? ''}</td>
+              <td>{appliedText(r)}</td>
+              <td className="o-mp-end">
+                <Link to={proposalPath(r.id)}>{label(mk('ai.list.open'))}</Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

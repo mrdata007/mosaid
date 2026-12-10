@@ -186,42 +186,44 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
       <p className="o-mp-hb-open">
         {label(mk('hb.open'))} <Money centimes={q.data.openCentimes} />
       </p>
-      <table className="o-mp-table" aria-label={label(mk('hb.title'))}>
-        <thead>
-          <tr>
-            <th>{label(mk('pay.contract'))}</th>
-            <th>{label(mk('pay.decompte'))}</th>
-            <th>{label(mk('pay.invoice'))}</th>
-            <th>{label(mk('hb.kind'))}</th>
-            <th className="o-mp-num">{label(mk('hb.amount'))}</th>
-            <th>{label(mk('hb.expected'))}</th>
-            <th>{label(mk('hb.released'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.rows.map((h) => (
-            <tr key={h.id}>
-              <td>{h.contractNumber}</td>
-              <td>
-                <Link to={`/a/marches/decomptes/${h.decompteId}`}>{h.decompteNumber}</Link>
-              </td>
-              <td>{h.invoiceNumber ?? label(mk('pay.draftInvoice'))}</td>
-              <td>{mt(`adjustment.${h.kind}`)}</td>
-              <td className="o-mp-num">
-                <Money centimes={h.amountCentimes} />
-              </td>
-              <td dir="ltr">{h.expectedReleaseOn ? dateText(h.expectedReleaseOn) : label(mk('hb.atDefinitive'))}</td>
-              <td>
-                {canPost && isReleasable(h) ? (
-                  <button type="button" className="o-btn o-btn--secondary" onClick={() => setSelected(h)}>
-                    {label(mk('hb.release'))}
-                  </button>
-                ) : <span dir="ltr">{dateText(h.releasedOn)}</span>}
-              </td>
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('hb.title'))}>
+        <table className="o-mp-table" aria-label={label(mk('hb.title'))}>
+          <thead>
+            <tr>
+              <th>{label(mk('pay.contract'))}</th>
+              <th>{label(mk('pay.decompte'))}</th>
+              <th>{label(mk('pay.invoice'))}</th>
+              <th>{label(mk('hb.kind'))}</th>
+              <th className="o-mp-num">{label(mk('hb.amount'))}</th>
+              <th>{label(mk('hb.expected'))}</th>
+              <th>{label(mk('hb.released'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {q.data.rows.map((h) => (
+              <tr key={h.id}>
+                <td>{h.contractNumber}</td>
+                <td>
+                  <Link to={`/a/marches/decomptes/${h.decompteId}`}>{h.decompteNumber}</Link>
+                </td>
+                <td>{h.invoiceNumber ?? label(mk('pay.draftInvoice'))}</td>
+                <td>{mt(`adjustment.${h.kind}`)}</td>
+                <td className="o-mp-num">
+                  <Money centimes={h.amountCentimes} />
+                </td>
+                <td dir="ltr">{h.expectedReleaseOn ? dateText(h.expectedReleaseOn) : label(mk('hb.atDefinitive'))}</td>
+                <td>
+                  {canPost && isReleasable(h) ? (
+                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setSelected(h)}>
+                      {label(mk('hb.release'))}
+                    </button>
+                  ) : <span dir="ltr">{dateText(h.releasedOn)}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {dialog}
     </>
   );

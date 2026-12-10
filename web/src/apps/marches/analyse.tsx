@@ -312,35 +312,37 @@ function HistoryPasteDialog({ onClose }: { onClose: () => void }) {
         </ul>
       )}
       {read && read.rows.length > 0 && (
-        <table className="o-mp-table o-mp-preview" aria-label={label(ak('paste.preview'))}>
-          <thead>
-            <tr>
-              <th>{label(ak('history.col.date'))}</th>
-              <th>{label(ak('history.col.result'))}</th>
-              <th>{label(ak('history.col.buyer'))}</th>
-              <th>{label(ak('history.col.object'))}</th>
-              <th>{label(ak('history.col.ours'))}</th>
-              <th>{label(ak('history.col.winner'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {read.rows.slice(0, PREVIEW_MAX).map((r, i) => (
-              <tr key={i}>
-                <td dir="ltr">{dateText(r.decidedOn)}</td>
-                <td>{mt(`analyse.history.result.${r.result}`)}</td>
-                <td>{r.buyerName}</td>
-                <td>{r.object}</td>
-                <td>{amount(r.ourAmountCentimes ?? null, r.amountsBasis)}</td>
-                <td>{amount(r.winningAmountCentimes ?? null, r.amountsBasis)}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(ak('paste.preview'))}>
+          <table className="o-mp-table o-mp-preview" aria-label={label(ak('paste.preview'))}>
+            <thead>
+              <tr>
+                <th>{label(ak('history.col.date'))}</th>
+                <th>{label(ak('history.col.result'))}</th>
+                <th>{label(ak('history.col.buyer'))}</th>
+                <th>{label(ak('history.col.object'))}</th>
+                <th>{label(ak('history.col.ours'))}</th>
+                <th>{label(ak('history.col.winner'))}</th>
               </tr>
-            ))}
-            {read.rows.length > PREVIEW_MAX && (
-              <tr className="o-mp-analyse__more">
-                <td colSpan={6}>{mt('analyse.paste.more', { count: read.rows.length - PREVIEW_MAX })}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {read.rows.slice(0, PREVIEW_MAX).map((r, i) => (
+                <tr key={i}>
+                  <td dir="ltr">{dateText(r.decidedOn)}</td>
+                  <td>{mt(`analyse.history.result.${r.result}`)}</td>
+                  <td>{r.buyerName}</td>
+                  <td>{r.object}</td>
+                  <td>{amount(r.ourAmountCentimes ?? null, r.amountsBasis)}</td>
+                  <td>{amount(r.winningAmountCentimes ?? null, r.amountsBasis)}</td>
+                </tr>
+              ))}
+              {read.rows.length > PREVIEW_MAX && (
+                <tr className="o-mp-analyse__more">
+                  <td colSpan={6}>{mt('analyse.paste.more', { count: read.rows.length - PREVIEW_MAX })}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
       <Refusal error={w.error} />
     </Dialog>

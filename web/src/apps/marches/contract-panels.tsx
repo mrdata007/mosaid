@@ -85,70 +85,72 @@ export function ContractLinesPanel({ rec }: { rec: Contract }) {
   if (q.data.length === 0) return <Empty help={label(mk('cLines.none'))} />;
   return (
     <div className="o-mp-tab">
-      <table className="o-mp-table o-mp-bpu" aria-label={label(mk('cTabs.lines'))}>
-        <thead>
-          <tr>
-            <th>{label(mk('lines.priceNo'))}</th>
-            <th>{label(mk('lines.designation'))}</th>
-            <th>{label(mk('lines.unit'))}</th>
-            <th className="o-mp-num">{label(mk('cLines.planned'))}</th>
-            <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
-            <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
-            <th className="o-mp-num">{label(mk('cLines.done'))}</th>
-            <th className="o-mp-num">{label(mk('cLines.percent'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.map((l) =>
-            l.kind === 'section' ? (
-              <tr key={l.id} className="o-mp-bpu__section">
-                <td dir="ltr">{l.priceNo ?? ''}</td>
-                <td colSpan={7}>{l.designation}</td>
-              </tr>
-            ) : (
-              <tr key={l.id}>
-                <td dir="ltr">{l.priceNo ?? ''}</td>
-                <td>{l.designation}</td>
-                <td>{l.unit ?? ''}</td>
-                <td className="o-mp-num" dir="ltr">
-                  {qtyText(l.quantity)}
-                </td>
-                <td className="o-mp-num">{l.unitPriceCentimes !== null && <Money centimes={l.unitPriceCentimes} />}</td>
-                <td className="o-mp-num">{l.htCentimes !== null && <Money centimes={l.htCentimes} />}</td>
-                <td className="o-mp-num" dir="ltr">
-                  {qtyText(l.qtyDoneCum)}
-                </td>
-                <td className="o-mp-num" dir="ltr">
-                  {l.donePercent === null ? '' : `${qtyText(l.donePercent)} %`}
-                </td>
-              </tr>
-            ),
-          )}
-        </tbody>
-        <tbody aria-label={label(mk('cLines.amounts'))}>
-          <tr className="o-mp-foot">
-            <th colSpan={5}>{label(mk('cLines.initialHt'))}</th>
-            <td className="o-mp-num">
-              <Money centimes={rec.amounts.initialHtCentimes} />
-            </td>
-            <td colSpan={2} />
-          </tr>
-          <tr className="o-mp-foot">
-            <th colSpan={5}>{label(mk('cLines.initialVat'))}</th>
-            <td className="o-mp-num">
-              <Money centimes={rec.amounts.initialVatCentimes} />
-            </td>
-            <td colSpan={2} />
-          </tr>
-          <tr className="o-mp-foot o-mp-foot--total">
-            <th colSpan={5}>{label(mk('cLines.initialTtc'))}</th>
-            <td className="o-mp-num">
-              <Money centimes={rec.amounts.initialTtcCentimes} />
-            </td>
-            <td colSpan={2} />
-          </tr>
-        </tbody>
-      </table>
+      <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.lines'))}>
+        <table className="o-mp-table o-mp-bpu" aria-label={label(mk('cTabs.lines'))}>
+          <thead>
+            <tr>
+              <th>{label(mk('lines.priceNo'))}</th>
+              <th>{label(mk('lines.designation'))}</th>
+              <th>{label(mk('lines.unit'))}</th>
+              <th className="o-mp-num">{label(mk('cLines.planned'))}</th>
+              <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
+              <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
+              <th className="o-mp-num">{label(mk('cLines.done'))}</th>
+              <th className="o-mp-num">{label(mk('cLines.percent'))}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {q.data.map((l) =>
+              l.kind === 'section' ? (
+                <tr key={l.id} className="o-mp-bpu__section">
+                  <td dir="ltr">{l.priceNo ?? ''}</td>
+                  <td colSpan={7}>{l.designation}</td>
+                </tr>
+              ) : (
+                <tr key={l.id}>
+                  <td dir="ltr">{l.priceNo ?? ''}</td>
+                  <td>{l.designation}</td>
+                  <td>{l.unit ?? ''}</td>
+                  <td className="o-mp-num" dir="ltr">
+                    {qtyText(l.quantity)}
+                  </td>
+                  <td className="o-mp-num">{l.unitPriceCentimes !== null && <Money centimes={l.unitPriceCentimes} />}</td>
+                  <td className="o-mp-num">{l.htCentimes !== null && <Money centimes={l.htCentimes} />}</td>
+                  <td className="o-mp-num" dir="ltr">
+                    {qtyText(l.qtyDoneCum)}
+                  </td>
+                  <td className="o-mp-num" dir="ltr">
+                    {l.donePercent === null ? '' : `${qtyText(l.donePercent)} %`}
+                  </td>
+                </tr>
+              ),
+            )}
+          </tbody>
+          <tbody aria-label={label(mk('cLines.amounts'))}>
+            <tr className="o-mp-foot">
+              <th colSpan={5}>{label(mk('cLines.initialHt'))}</th>
+              <td className="o-mp-num">
+                <Money centimes={rec.amounts.initialHtCentimes} />
+              </td>
+              <td colSpan={2} />
+            </tr>
+            <tr className="o-mp-foot">
+              <th colSpan={5}>{label(mk('cLines.initialVat'))}</th>
+              <td className="o-mp-num">
+                <Money centimes={rec.amounts.initialVatCentimes} />
+              </td>
+              <td colSpan={2} />
+            </tr>
+            <tr className="o-mp-foot o-mp-foot--total">
+              <th colSpan={5}>{label(mk('cLines.initialTtc'))}</th>
+              <td className="o-mp-num">
+                <Money centimes={rec.amounts.initialTtcCentimes} />
+              </td>
+              <td colSpan={2} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -198,30 +200,32 @@ export function ServiceOrdersPanel({ rec }: { rec: Contract }) {
       ) : q.data.length === 0 ? (
         <Empty help={label(mk('so.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('cTabs.serviceOrders'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('so.number'))}</th>
-              <th>{label(mk('so.kind'))}</th>
-              <th>{label(mk('so.notifiedOn'))}</th>
-              <th>{label(mk('so.effectiveOn'))}</th>
-              <th className="o-mp-num">{label(mk('so.days'))}</th>
-              <th>{label(mk('so.note'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((o) => (
-              <tr key={o.id}>
-                <td dir="ltr">{o.number}</td>
-                <td>{mt(`soKind.${o.kind}`)}</td>
-                <td dir="ltr">{dateText(o.notifiedOn)}</td>
-                <td dir="ltr">{dateText(o.effectiveOn)}</td>
-                <td className="o-mp-num">{o.days ?? ''}</td>
-                <td>{o.note ?? ''}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.serviceOrders'))}>
+          <table className="o-mp-table" aria-label={label(mk('cTabs.serviceOrders'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('so.number'))}</th>
+                <th>{label(mk('so.kind'))}</th>
+                <th>{label(mk('so.notifiedOn'))}</th>
+                <th>{label(mk('so.effectiveOn'))}</th>
+                <th className="o-mp-num">{label(mk('so.days'))}</th>
+                <th>{label(mk('so.note'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.map((o) => (
+                <tr key={o.id}>
+                  <td dir="ltr">{o.number}</td>
+                  <td>{mt(`soKind.${o.kind}`)}</td>
+                  <td dir="ltr">{dateText(o.notifiedOn)}</td>
+                  <td dir="ltr">{dateText(o.effectiveOn)}</td>
+                  <td className="o-mp-num">{o.days ?? ''}</td>
+                  <td>{o.note ?? ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <ServiceOrderDialog rec={rec} onClose={() => setAdding(false)} />}
     </div>
@@ -309,32 +313,34 @@ export function AttachementsPanel({ rec }: { rec: Contract }) {
       ) : q.data.length === 0 ? (
         <Empty help={label(mk('att.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('cTabs.attachements'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('att.number'))}</th>
-              <th>{label(mk('att.period'))}</th>
-              <th>{label(mk('att.status'))}</th>
-              <th>{label(mk('att.filedOn'))}</th>
-              <th>{label(mk('att.signedOn'))}</th>
-              <th className="o-mp-num">{label(mk('att.lineCount'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((a) => (
-              <tr key={a.id}>
-                <td>
-                  <Link to={`${A_BASE}/${a.id}`}>{mt('att.title', { no: a.number })}</Link>
-                </td>
-                <td dir="ltr">{mt('att.periodText', { from: dateText(a.periodFrom), to: dateText(a.periodTo) })}</td>
-                <td>{mt(`attachementStatus.${a.status}`)}</td>
-                <td dir="ltr">{dateText(a.filedOn)}</td>
-                <td dir="ltr">{dateText(a.signedOn)}</td>
-                <td className="o-mp-num">{a.lineCount}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.attachements'))}>
+          <table className="o-mp-table" aria-label={label(mk('cTabs.attachements'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('att.number'))}</th>
+                <th>{label(mk('att.period'))}</th>
+                <th>{label(mk('att.status'))}</th>
+                <th>{label(mk('att.filedOn'))}</th>
+                <th>{label(mk('att.signedOn'))}</th>
+                <th className="o-mp-num">{label(mk('att.lineCount'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.map((a) => (
+                <tr key={a.id}>
+                  <td>
+                    <Link to={`${A_BASE}/${a.id}`}>{mt('att.title', { no: a.number })}</Link>
+                  </td>
+                  <td dir="ltr">{mt('att.periodText', { from: dateText(a.periodFrom), to: dateText(a.periodTo) })}</td>
+                  <td>{mt(`attachementStatus.${a.status}`)}</td>
+                  <td dir="ltr">{dateText(a.filedOn)}</td>
+                  <td dir="ltr">{dateText(a.signedOn)}</td>
+                  <td className="o-mp-num">{a.lineCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <NewAttachementDialog contractId={rec.id} onClose={() => setAdding(false)} />}
     </div>
@@ -412,36 +418,38 @@ export function ContractDecomptesPanel({ rec }: { rec: Contract }) {
       ) : q.data.rows.length === 0 ? (
         <Empty help={label(mk('dec.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk(rec.clientKind === 'private' ? 'cTabs.situations' : 'cTabs.decomptes'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('dec.number'))}</th>
-              <th>{label(mk('dec.kind'))}</th>
-              <th>{label(mk('dec.periodTo'))}</th>
-              <th className="o-mp-num">{label(mk('dec.netCum'))}</th>
-              <th className="o-mp-num">{label(mk('dec.netPeriod'))}</th>
-              <th>{label(mk('dec.status'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.rows.map((d) => (
-              <tr key={d.id}>
-                <td>
-                  <Link to={`${D_BASE}/${d.id}`}>{mt(decompteNoKey(d.clientKind), { no: d.number })}</Link>
-                </td>
-                <td>{mt(`decompteKind.${d.kind}`)}</td>
-                <td dir="ltr">{dateText(d.periodTo)}</td>
-                <td className="o-mp-num">
-                  <Money centimes={d.netCumCentimes} />
-                </td>
-                <td className="o-mp-num">
-                  <Money centimes={d.netPeriodCentimes} />
-                </td>
-                <td>{mt(`decompteStatus.${d.status}`)}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk(rec.clientKind === 'private' ? 'cTabs.situations' : 'cTabs.decomptes'))}>
+          <table className="o-mp-table" aria-label={label(mk(rec.clientKind === 'private' ? 'cTabs.situations' : 'cTabs.decomptes'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('dec.number'))}</th>
+                <th>{label(mk('dec.kind'))}</th>
+                <th>{label(mk('dec.periodTo'))}</th>
+                <th className="o-mp-num">{label(mk('dec.netCum'))}</th>
+                <th className="o-mp-num">{label(mk('dec.netPeriod'))}</th>
+                <th>{label(mk('dec.status'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.rows.map((d) => (
+                <tr key={d.id}>
+                  <td>
+                    <Link to={`${D_BASE}/${d.id}`}>{mt(decompteNoKey(d.clientKind), { no: d.number })}</Link>
+                  </td>
+                  <td>{mt(`decompteKind.${d.kind}`)}</td>
+                  <td dir="ltr">{dateText(d.periodTo)}</td>
+                  <td className="o-mp-num">
+                    <Money centimes={d.netCumCentimes} />
+                  </td>
+                  <td className="o-mp-num">
+                    <Money centimes={d.netPeriodCentimes} />
+                  </td>
+                  <td>{mt(`decompteStatus.${d.status}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <NewDecompteDialog contractId={rec.id} clientKind={rec.clientKind} onClose={() => setAdding(false)} />}
     </div>
@@ -565,42 +573,44 @@ export function AmendmentsPanel({ rec }: { rec: Contract }) {
       ) : q.data.length === 0 ? (
         <Empty help={label(mk('amd.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('cTabs.amendments'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('amd.number'))}</th>
-              <th>{label(mk('amd.reason'))}</th>
-              <th className="o-mp-num">{label(mk('amd.ht'))}</th>
-              <th className="o-mp-num">{label(mk('amd.ttc'))}</th>
-              <th className="o-mp-num">{label(mk('amd.days'))}</th>
-              <th>{label(mk('amd.status'))}</th>
-              <th className="o-mp-end" />
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((a) => (
-              <tr key={a.id}>
-                <td dir="ltr">{a.number}</td>
-                <td>{a.reason}</td>
-                <td className="o-mp-num">
-                  <Money centimes={a.amountChangeHtCentimes} />
-                </td>
-                <td className="o-mp-num">
-                  <Money centimes={a.amountChangeTtcCentimes} />
-                </td>
-                <td className="o-mp-num">{a.daysChange}</td>
-                <td>{a.status === 'approuve' && a.approvedOn ? mt('amd.approvedOn', { date: dateText(a.approvedOn) }) : mt(`amendmentStatus.${a.status}`)}</td>
-                <td className="o-mp-end">
-                  {a.status === 'signe' && canWrite(rec) && (
-                    <button type="button" className="o-btn o-btn--link" disabled={w.busy} onClick={() => void w.run(() => client.callOp(amendmentsApprove, { amendmentId: a.id, approvedOn: null }), () => undefined)}>
-                      {label(mk('amd.approve'))}
-                    </button>
-                  )}
-                </td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.amendments'))}>
+          <table className="o-mp-table" aria-label={label(mk('cTabs.amendments'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('amd.number'))}</th>
+                <th>{label(mk('amd.reason'))}</th>
+                <th className="o-mp-num">{label(mk('amd.ht'))}</th>
+                <th className="o-mp-num">{label(mk('amd.ttc'))}</th>
+                <th className="o-mp-num">{label(mk('amd.days'))}</th>
+                <th>{label(mk('amd.status'))}</th>
+                <th className="o-mp-end" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.map((a) => (
+                <tr key={a.id}>
+                  <td dir="ltr">{a.number}</td>
+                  <td>{a.reason}</td>
+                  <td className="o-mp-num">
+                    <Money centimes={a.amountChangeHtCentimes} />
+                  </td>
+                  <td className="o-mp-num">
+                    <Money centimes={a.amountChangeTtcCentimes} />
+                  </td>
+                  <td className="o-mp-num">{a.daysChange}</td>
+                  <td>{a.status === 'approuve' && a.approvedOn ? mt('amd.approvedOn', { date: dateText(a.approvedOn) }) : mt(`amendmentStatus.${a.status}`)}</td>
+                  <td className="o-mp-end">
+                    {a.status === 'signe' && canWrite(rec) && (
+                      <button type="button" className="o-btn o-btn--link" disabled={w.busy} onClick={() => void w.run(() => client.callOp(amendmentsApprove, { amendmentId: a.id, approvedOn: null }), () => undefined)}>
+                        {label(mk('amd.approve'))}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <AmendmentDialog rec={rec} onClose={() => setAdding(false)} />}
     </div>
@@ -726,32 +736,34 @@ export function ContractGuaranteesPanel({ rec }: { rec: Contract }) {
       ) : q.data.rows.length === 0 ? (
         <Empty help={label(mk('cg.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('cTabs.guarantees'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('guarantees.kind'))}</th>
-              <th>{label(mk('guarantees.bank'))}</th>
-              <th className="o-mp-num">{label(mk('guarantees.amount'))}</th>
-              <th>{label(mk('guarantees.expectedReleaseOn'))}</th>
-              <th>{label(mk('guarantees.status'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.rows.map((g) => (
-              <tr key={g.id}>
-                <td>
-                  <Link to={`/a/marches/cautions/${g.id}`}>{mt(`guaranteeKind.${g.kind}`)}</Link>
-                </td>
-                <td>{g.bank ?? ''}</td>
-                <td className="o-mp-num">
-                  <Money centimes={g.amountCentimes} />
-                </td>
-                <td dir="ltr">{dateText(g.expectedReleaseOn)}</td>
-                <td>{mt(`guaranteeStatus.${g.status}`)}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.guarantees'))}>
+          <table className="o-mp-table" aria-label={label(mk('cTabs.guarantees'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('guarantees.kind'))}</th>
+                <th>{label(mk('guarantees.bank'))}</th>
+                <th className="o-mp-num">{label(mk('guarantees.amount'))}</th>
+                <th>{label(mk('guarantees.expectedReleaseOn'))}</th>
+                <th>{label(mk('guarantees.status'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.rows.map((g) => (
+                <tr key={g.id}>
+                  <td>
+                    <Link to={`/a/marches/cautions/${g.id}`}>{mt(`guaranteeKind.${g.kind}`)}</Link>
+                  </td>
+                  <td>{g.bank ?? ''}</td>
+                  <td className="o-mp-num">
+                    <Money centimes={g.amountCentimes} />
+                  </td>
+                  <td dir="ltr">{dateText(g.expectedReleaseOn)}</td>
+                  <td>{mt(`guaranteeStatus.${g.status}`)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <ContractGuaranteeDialog rec={rec} onClose={() => setAdding(false)} />}
     </div>
@@ -833,28 +845,30 @@ export function ReceptionsPanel({ rec }: { rec: Contract }) {
       ) : q.data.length === 0 ? (
         <Empty help={label(mk('rec.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('cTabs.receptions'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('rec.kind'))}</th>
-              <th>{label(mk('rec.receivedOn'))}</th>
-              <th>{label(mk('rec.reservations'))}</th>
-              <th>{label(mk('rec.deadline'))}</th>
-              <th>{label(mk('rec.liftedOn'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((r) => (
-              <tr key={r.id}>
-                <td>{mt(`receptionKind.${r.kind}`)}</td>
-                <td dir="ltr">{dateText(r.receivedOn)}</td>
-                <td>{r.reservations ?? ''}</td>
-                <td dir="ltr">{dateText(r.reservationsDeadline)}</td>
-                <td dir="ltr">{dateText(r.liftedOn)}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('cTabs.receptions'))}>
+          <table className="o-mp-table" aria-label={label(mk('cTabs.receptions'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('rec.kind'))}</th>
+                <th>{label(mk('rec.receivedOn'))}</th>
+                <th>{label(mk('rec.reservations'))}</th>
+                <th>{label(mk('rec.deadline'))}</th>
+                <th>{label(mk('rec.liftedOn'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.map((r) => (
+                <tr key={r.id}>
+                  <td>{mt(`receptionKind.${r.kind}`)}</td>
+                  <td dir="ltr">{dateText(r.receivedOn)}</td>
+                  <td>{r.reservations ?? ''}</td>
+                  <td dir="ltr">{dateText(r.reservationsDeadline)}</td>
+                  <td dir="ltr">{dateText(r.liftedOn)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding && <ReceptionDialog rec={rec} kind={adding} onClose={() => setAdding(null)} />}
     </div>

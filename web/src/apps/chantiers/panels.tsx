@@ -70,36 +70,38 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
       {q.data.length === 0 ? (
         <Empty title={label(ck('lots.emptyTitle'))} help={label(ck('lots.emptyHelp'))} />
       ) : (
-        <table className="o-cw-table" aria-label={label(ck('tabs.lots'))}>
-          <thead>
-            <tr>
-              <th className="o-cw-num">{label(ck('lots.no'))}</th>
-              <th>{label(ck('lots.name'))}</th>
-              {showAmount && <th className="o-cw-num">{label(ck('lots.planned'))}</th>}
-              <th>{label(ck('lots.progress'))}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.map((l) => (
-              <tr key={l.id}>
-                <td className="o-cw-num">{l.no}</td>
-                <td>{lotLabel(l.name)}</td>
-                {showAmount && <td className="o-cw-num">{l.plannedAmountCentimes === null ? null : <Money centimes={l.plannedAmountCentimes} />}</td>}
-                <td>
-                  <Progress bp={l.progressBp} />
-                </td>
-                <td className="o-cw-actions">
-                  {progressOk && (
-                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(l)} aria-label={`${label(ck('lots.setProgress'))} ${lotLabel(l.name)}`}>
-                      {label(ck('lots.setProgress'))}
-                    </button>
-                  )}
-                </td>
+        <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('tabs.lots'))}>
+          <table className="o-cw-table" aria-label={label(ck('tabs.lots'))}>
+            <thead>
+              <tr>
+                <th className="o-cw-num">{label(ck('lots.no'))}</th>
+                <th>{label(ck('lots.name'))}</th>
+                {showAmount && <th className="o-cw-num">{label(ck('lots.planned'))}</th>}
+                <th>{label(ck('lots.progress'))}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {q.data.map((l) => (
+                <tr key={l.id}>
+                  <td className="o-cw-num">{l.no}</td>
+                  <td>{lotLabel(l.name)}</td>
+                  {showAmount && <td className="o-cw-num">{l.plannedAmountCentimes === null ? null : <Money centimes={l.plannedAmountCentimes} />}</td>}
+                  <td>
+                    <Progress bp={l.progressBp} />
+                  </td>
+                  <td className="o-cw-actions">
+                    {progressOk && (
+                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(l)} aria-label={`${label(ck('lots.setProgress'))} ${lotLabel(l.name)}`}>
+                        {label(ck('lots.setProgress'))}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {manage && (
         <button type="button" className="o-cw-linkbtn" onClick={() => setAdding(true)}>
@@ -128,34 +130,36 @@ export function LotCostsPanel({ rec }: { rec: Chantier }) {
   const report = costs.data;
   return (
     <div className="o-cw-tab">
-      <table className="o-cw-table" aria-label={label(ck('bilan.lotCosts'))}>
-        <thead>
-          <tr>
-            <th scope="col">{label(ck('bilan.lot'))}</th>
-            <th scope="col" className="o-cw-num">{label(ck('lots.planned'))}</th>
-            <th scope="col" className="o-cw-num">{label(ck('bilan.actual'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.lots.map((lot) => (
-            <tr key={lot.lotId}>
-              <th scope="row">{lotLabel(lot.name)}</th>
-              <td className="o-cw-num">{lot.plannedAmountCentimes === null ? null : <Money centimes={lot.plannedAmountCentimes} />}</td>
-              <td className="o-cw-num"><Money centimes={lot.actualCentimes} /></td>
+      <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('bilan.lotCosts'))}>
+        <table className="o-cw-table" aria-label={label(ck('bilan.lotCosts'))}>
+          <thead>
+            <tr>
+              <th scope="col">{label(ck('bilan.lot'))}</th>
+              <th scope="col" className="o-cw-num">{label(ck('lots.planned'))}</th>
+              <th scope="col" className="o-cw-num">{label(ck('bilan.actual'))}</th>
             </tr>
-          ))}
-          <tr>
-            <th scope="row" colSpan={2}>{label(ck('bilan.unassigned'))}</th>
-            <td className="o-cw-num"><Money centimes={report.unassignedCentimes} /></td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" colSpan={2}>{label(ck('bilan.total'))}</th>
-            <td className="o-cw-num"><Money centimes={report.totalCentimes} /></td>
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {report.lots.map((lot) => (
+              <tr key={lot.lotId}>
+                <th scope="row">{lotLabel(lot.name)}</th>
+                <td className="o-cw-num">{lot.plannedAmountCentimes === null ? null : <Money centimes={lot.plannedAmountCentimes} />}</td>
+                <td className="o-cw-num"><Money centimes={lot.actualCentimes} /></td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row" colSpan={2}>{label(ck('bilan.unassigned'))}</th>
+              <td className="o-cw-num"><Money centimes={report.unassignedCentimes} /></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>{label(ck('bilan.total'))}</th>
+              <td className="o-cw-num"><Money centimes={report.totalCentimes} /></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
       {canAssign && report.assignableCosts && (
         report.assignableCosts.length === 0 ? (
           <p className="o-cw-muted">{label(ck('bilan.noCosts'))}</p>
@@ -341,42 +345,44 @@ export function TeamPanel({ rec }: { rec: Chantier }) {
       {members.length === 0 ? (
         <Empty title={label(ck('team.emptyTitle'))} help={label(ck('team.emptyHelp'))} />
       ) : (
-        <table className="o-cw-table" aria-label={label(ck('tabs.team'))}>
-          <thead>
-            <tr>
-              <th>{label(ck('team.person'))}</th>
-              <th>{label(ck('team.role'))}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => (
-              <tr key={m.userId}>
-                <td>{m.displayName ?? label(ck('team.unknown'))}</td>
-                <td>
-                  {manage ? (
-                    <select className="o-field__input" aria-label={`${label(ck('team.role'))} ${m.displayName ?? ''}`} value={m.role} onChange={(e) => setMembers((l) => withMember(l, { ...m, role: e.target.value as MemberRole }))}>
-                      {MEMBER_ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {label(roleKey(r))}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    label(roleKey(m.role))
-                  )}
-                </td>
-                <td className="o-cw-actions">
-                  {manage && (
-                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setMembers((l) => withoutMember(l, m.userId))} aria-label={`${label(ck('team.remove'))} ${m.displayName ?? ''}`}>
-                      {label(ck('team.remove'))}
-                    </button>
-                  )}
-                </td>
+        <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('tabs.team'))}>
+          <table className="o-cw-table" aria-label={label(ck('tabs.team'))}>
+            <thead>
+              <tr>
+                <th>{label(ck('team.person'))}</th>
+                <th>{label(ck('team.role'))}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.userId}>
+                  <td>{m.displayName ?? label(ck('team.unknown'))}</td>
+                  <td>
+                    {manage ? (
+                      <select className="o-field__input" aria-label={`${label(ck('team.role'))} ${m.displayName ?? ''}`} value={m.role} onChange={(e) => setMembers((l) => withMember(l, { ...m, role: e.target.value as MemberRole }))}>
+                        {MEMBER_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {label(roleKey(r))}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      label(roleKey(m.role))
+                    )}
+                  </td>
+                  <td className="o-cw-actions">
+                    {manage && (
+                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setMembers((l) => withoutMember(l, m.userId))} aria-label={`${label(ck('team.remove'))} ${m.displayName ?? ''}`}>
+                        {label(ck('team.remove'))}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {manage && (
         <div className="o-cw-team-add">
@@ -423,34 +429,36 @@ export function RequestsPanel({ rec }: { rec: Chantier }) {
   else if (q.data.rows.length === 0) body = <Empty title={label(ck('requests.emptyTitle'))} help={label(ck('requests.emptyHelp'))} />;
   else
     body = (
-      <table className="o-cw-table" aria-label={label(ck('tabs.requests'))}>
-        <thead>
-          <tr>
-            <th>{label(ck('requests.number'))}</th>
-            <th>{label(ck('requests.askedBy'))}</th>
-            <th>{label(ck('requests.neededOn'))}</th>
-            <th className="o-cw-num">{label(ck('requests.lines'))}</th>
-            <th>{label(ck('requests.status'))}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.rows.map((r) => (
-            <tr key={r.id}>
-              <td>
-                <Link className="o-cw-link" to={`/a/chantiers/demandes/${r.id}`}>
-                  {r.displayNumber}
-                </Link>
-              </td>
-              <td>{r.askedByName ?? ''}</td>
-              <td dir="ltr">{r.neededOn ? formatDateValue(r.neededOn) : ''}</td>
-              <td className="o-cw-num">{r.lineCount}</td>
-              <td>
-                <RequestBadge status={r.status} />
-              </td>
+      <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('tabs.requests'))}>
+        <table className="o-cw-table" aria-label={label(ck('tabs.requests'))}>
+          <thead>
+            <tr>
+              <th>{label(ck('requests.number'))}</th>
+              <th>{label(ck('requests.askedBy'))}</th>
+              <th>{label(ck('requests.neededOn'))}</th>
+              <th className="o-cw-num">{label(ck('requests.lines'))}</th>
+              <th>{label(ck('requests.status'))}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {q.data.rows.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <Link className="o-cw-link" to={`/a/chantiers/demandes/${r.id}`}>
+                    {r.displayNumber}
+                  </Link>
+                </td>
+                <td>{r.askedByName ?? ''}</td>
+                <td dir="ltr">{r.neededOn ? formatDateValue(r.neededOn) : ''}</td>
+                <td className="o-cw-num">{r.lineCount}</td>
+                <td>
+                  <RequestBadge status={r.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   return (
     <div className="o-cw-tab">
