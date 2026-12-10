@@ -82,8 +82,9 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     const nav = destinationsRef.current;
     if (!nav || grid || !app?.id) return;
     const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    active?.scrollIntoView?.({ block: 'nearest' });
-  }, [grid, app?.id]);
+    active?.scrollIntoView?.({ block: 'center' });
+    syncScrollCue();
+  }, [grid, app?.id, syncScrollCue]);
   useEffect(() => {
     const nav = destinationsRef.current;
     if (!nav) return;

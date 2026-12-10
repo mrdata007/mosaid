@@ -91,6 +91,18 @@
   padding-block-end: calc(20px + 56px + 12px + env(safe-area-inset-bottom, 0px));
 }
 
+/* On all viewports (desktop 1280x631 + phone), hide the FAB when a sticky bottom action bar or external
+   modal dialog is visible so it never covers Signer, wizard controls, bulk actions, or dialog buttons. */
+body:has(
+  .o-pt-bar,
+  .o-sticky-action,
+  .o-calc-actions--wizard,
+  .o-verif__bulk
+) .mo-asst-root,
+body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
+  display: none;
+}
+
 /* G5: dark mode, a soft accent ring instead of the light lavender one, a darker shadow. */
 html[data-theme="dark"] .mo-asst-fab {
   border-color: rgb(164 157 251 / 28%);

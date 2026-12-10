@@ -873,6 +873,50 @@
     white-space: normal;
     line-height: 1.25;
   }
+
+  /* Keep search bars and long active filter facets strictly inside phone viewports across all views
+     (list, graph, pivot, calendar) in both LTR and RTL. */
+  .o-cp .o-cp__middle {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .o-cp .o-searchview {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .o-cp .o-searchview:not([data-wrap-facets]) .o-searchview__box {
+    flex: 1 1 0;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: hidden;
+  }
+
+  .o-cp .o-searchview:not([data-wrap-facets]) .o-searchview__facets {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: calc(100% - var(--o-search-icon-w) - var(--o-facet-gap));
+    overflow: hidden;
+  }
+
+  .o-cp .o-searchview:not([data-wrap-facets]) .o-facet {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .o-cp .o-searchview:not([data-wrap-facets]) .o-facet__values {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .o-cp .o-searchview:not([data-wrap-facets]) .o-searchview__input {
+    min-inline-size: 0;
+  }
 }
 
 .o-list__partner { display: none; }

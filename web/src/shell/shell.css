@@ -725,8 +725,8 @@
   flex: 1 1 auto;
   min-block-size: 0;
   scroll-behavior: smooth;
-  scroll-padding-block: 2rem;
-  padding-block-end: var(--mo-s-2);
+  scroll-padding-block: 2.25rem;
+  padding-block-end: 2rem;
 }
 
 .design-destinations-wrap[data-scroll-more]::after {
