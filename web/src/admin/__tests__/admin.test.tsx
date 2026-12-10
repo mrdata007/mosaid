@@ -289,7 +289,7 @@ describe('admin writes', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     const writes = calls.filter((c) => c.path === `/staff/${OTHER}/disable`);
     expect(writes).toHaveLength(1);
-    expect(writes[0]?.body).toEqual({ clientEventId: '00000000-0000-4000-8000-000000000001', reason: `court — ${REASON}` });
+    expect(writes[0]?.body).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/), reason: `court — ${REASON}` });
     expect(calls.some((c) => c.path === '/step-up')).toBe(false);
   });
 

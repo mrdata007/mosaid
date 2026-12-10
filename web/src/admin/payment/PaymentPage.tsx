@@ -6,8 +6,9 @@ import { isValidRib, type AdminPaymentAccountAnswer, type z } from '@erp/contrac
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
-import { AdminFailure, adminErrorKey } from '../api';
-import { ReasonDialog } from '../ReasonDialog';
+import { adminErrorKey } from '../api';
+import { SafeReasonDialog } from '../SafeReasonDialog';
+import { useSafeWrite } from '../useSafeWrite';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
@@ -21,7 +22,7 @@ export function PaymentPage() {
   const toast = useToast();
   const q = useAdminGet<Account>('/payment-account');
   const [open, setOpen] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const safe = useSafeWrite(q.data, q.reload, t('payment.checkFirst'));
   const [rib, setRib] = useState('');
   const [clear, setClear] = useState(false);
   const [holder, setHolder] = useState('');
@@ -33,7 +34,8 @@ export function PaymentPage() {
   const bankOk = bank.trim() === '' || (bank.trim().length >= 2 && bank.trim().length <= 80);
 
   function start() {
-    setFailure(null);
+    if (safe.busy) return;
+    safe.begin('rib');
     setRib('');
     setClear(false);
     setHolder(q.data?.holder ?? '');
@@ -42,23 +44,20 @@ export function PaymentPage() {
   }
 
   async function save(reason: string) {
+    const done = await safe.run('rib', (clientEventId) =>
+      s.api.write('/payment-account', { rib: clear ? null : cleanRib, holder: holder.trim(), bank: bank.trim() === '' ? null : bank.trim() }, { reason, clientEventId }),
+    );
+    if (!done) return;
     setOpen(false);
-    setFailure(null);
-    try {
-      await s.api.write('/payment-account', { rib: clear ? null : cleanRib, holder: holder.trim(), bank: bank.trim() === '' ? null : bank.trim() }, { reason });
-      toast.success(t('payment.saved'));
-      q.reload();
-    } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    toast.success(t('payment.saved'));
+    q.reload();
   }
 
   return (
     <AdminPage title={t('menu.payment')}>
-      {failure && (
+      {safe.error && !open && (
         <p className="mo-adm-alert" role="alert">
-          {failure}
+          {safe.error}
         </p>
       )}
       {q.loading && !q.data ? (
@@ -85,7 +84,7 @@ export function PaymentPage() {
         </section>
       )}
       {open && (
-        <ReasonDialog title={t('payment.editTitle')} ready={ribOk && holderOk && bankOk} onClose={() => setOpen(false)} onConfirm={(reason) => void save(reason)}>
+        <SafeReasonDialog safe={safe} title={t('payment.editTitle')} ready={ribOk && holderOk && bankOk} onClose={() => setOpen(false)} onConfirm={(reason) => void save(reason)}>
           <div className="mo-auth__field">
             <label htmlFor="payment-holder">{t('payment.holderLabel')}</label>
             <input id="payment-holder" className="mo-adm-input" value={holder} onChange={(e) => setHolder(e.target.value)} />
@@ -116,7 +115,7 @@ export function PaymentPage() {
           <label>
             <input type="checkbox" checked={clear} onChange={(e) => setClear(e.target.checked)} /> {t('payment.clear')}
           </label>
-        </ReasonDialog>
+        </SafeReasonDialog>
       )}
     </AdminPage>
   );

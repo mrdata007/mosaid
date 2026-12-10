@@ -27,7 +27,8 @@
     "help": "Entre {{min}} et {{max}} caractères.",
     "count": "{{n}} / {{max}}",
     "confirm": "Continuer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "saving": "Enregistrement…"
   },
   "menu": {
     "label": "Menu de l'administration",
@@ -74,6 +75,7 @@
     "cli": "Ligne de commande"
   },
   "staff": {
+    "checkFirst": "Vérifiez d’abord la liste de l’équipe : l’action a peut-être déjà été enregistrée.",
     "empty": "Aucun membre de l'équipe.",
     "name": "Nom",
     "role": "Rôle",
@@ -249,6 +251,7 @@
     "billing_due_soon": "À renouveler (10 jours)"
   },
   "company": {
+    "checkFirst": "Vérifiez d’abord l’état de l’entreprise : l’action a peut-être déjà été enregistrée.",
     "loading": "Entreprise",
     "status": "Statut",
     "planState": "Abonnement",
@@ -349,6 +352,7 @@
     "demoOpen": "Voir les demandes"
   },
   "actions": {
+    "checkFirst": "Vérifiez d’abord l’état de l’entreprise : l’action a peut-être déjà été enregistrée.",
     "label": "Actions sur l'entreprise",
     "done": "Modification enregistrée et notée au journal.",
     "trial": "Prolonger l'essai",
@@ -404,6 +408,7 @@
     "aiPackHelp": "Valable pour le mois en cours (ajoute aussi +4 USD au plafond IA du mois)."
   },
   "demo": {
+    "checkFirst": "Vérifiez d’abord la liste des demandes : l’action a peut-être déjà été enregistrée.",
     "statusFilter": "Filtrer par suivi",
     "allStatuses": "Tous les suivis",
     "statusCount": "{{label}} ({{n}})",
@@ -495,6 +500,7 @@
     "task_tender_go": "Avis go / no-go"
   },
   "payment": {
+    "checkFirst": "Vérifiez d’abord le compte bancaire affiché : l’enregistrement a peut-être déjà eu lieu.",
     "title": "Compte bancaire de Mosaid",
     "intro": "Le compte sur lequel tous les clients paient leur abonnement par virement. Les propriétaires le voient dans leur bandeau d’essai.",
     "rib": "RIB",
