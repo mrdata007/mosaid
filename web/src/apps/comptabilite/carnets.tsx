@@ -177,9 +177,9 @@ export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onCl
       <div className="o-money">
         {noBank && (
           <p className="o-money__refusal" role="status" data-testid="carnets-no-bank">
-            {label(ck('noBank'))}{' '}
+            {label(ck('noBank'))}
             {canOpenAccounts && (
-              <Link to="/a/comptabilite/comptes-bancaires" onClick={onClose}>
+              <Link to="/a/comptabilite/comptes-bancaires" onClick={onClose} style={{ marginInlineStart: '0.3em' }}>
                 {label(ck('goBank'))}
               </Link>
             )}
