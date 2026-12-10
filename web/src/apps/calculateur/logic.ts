@@ -254,3 +254,15 @@ export function marginTone(marginBp: number | null, minBp: number | null): 'dang
 export function isEmptyCalc(costCentimes: number, priceCentimes: number): boolean {
   return costCentimes <= 0 && priceCentimes <= 0;
 }
+
+/**
+ * The words after « Valeur à saisir : » (and the other line errors that name an input): the input's own label in the
+ * screen's language, never its internal key (par_piece). An unknown key is spoken (underscores -> spaces), so a raw
+ * snake_case word never reaches the screen.
+ */
+export function errorDetailText(detail: string | null, labels: CalcLine['inputLabels'] | undefined, lang: 'fr' | 'ar'): string {
+  if (!detail) return '';
+  const own = labels?.[detail]?.[lang];
+  if (own) return own;
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(detail) ? detail.replace(/_/g, ' ') : detail;
+}
