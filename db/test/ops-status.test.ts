@@ -218,6 +218,12 @@ describe('1481 auth.ops_status(): operational aggregates & zero tenant leakage',
            ($1, $2, $3, 'reading', gen_random_uuid(), now() + interval '5 minutes')`,
         [coA.companyId, coA.userIds.owner, secretInboxNote],
       );
+      // A failed item that was put in the bin is no longer a problem: not counted (migration 1495).
+      await q(
+        `INSERT INTO public.inbox_items (company_id, sender_user_id, note, status, client_event_id, binned_at, binned_by)
+         VALUES ($1, $2, $3, 'failed', gen_random_uuid(), now(), $2)`,
+        [coA.companyId, coA.userIds.owner, secretInboxNote],
+      );
     });
 
     // Seed heartbeats & server flags.
