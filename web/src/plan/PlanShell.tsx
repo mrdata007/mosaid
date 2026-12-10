@@ -312,12 +312,13 @@ export function SubscriptionPage() {
         <div className="o-offers__cards">
           {offers.tiers.map((o) => {
             const vat = ltr(`${offers.vatBp / 100} %`);
+            const isCurrent = plan?.tier === o.tier;
             return (
-              <article key={o.tier} className="o-offer" data-card={o.tier} aria-labelledby={`offer-${o.tier}`}>
+              <article key={o.tier} className="o-offer" data-card={o.tier} data-current={isCurrent || undefined} aria-labelledby={`offer-${o.tier}`}>
                 <h2 className="o-offer__name" id={`offer-${o.tier}`}>
                   {arabic ? t(`offers.tier.${o.tier}`) : o.label}
                 </h2>
-                {plan?.tier === o.tier && <p className="o-offer__current">{t('offers.current')}</p>}
+                {isCurrent && <p className="o-offer__current">{t('offers.current')}</p>}
                 <p className="o-offer__price">
                   <strong>{ltr(formatMoney(o.quarterlyTtcCentimes))}</strong> {t('offers.perQuarterTtc')}
                 </p>
@@ -330,7 +331,7 @@ export function SubscriptionPage() {
                   <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
                 </ul>
                 {href && (
-                  <a className="o-btn o-btn--primary o-offer__button" href={href} target="_blank" rel="noopener noreferrer">
+                  <a className={`o-btn ${isCurrent ? 'o-btn--secondary' : 'o-btn--primary'} o-offer__button`} href={href} target="_blank" rel="noopener noreferrer">
                     {t('links.contact')}
                   </a>
                 )}

@@ -84,18 +84,18 @@
 }
 
 .o-wholesale-muted {
-  color: rgb(73 80 87 / 76%);
+  color: var(--o-color-muted);
 }
 
 .o-wholesale-warning {
-  color: #a66a00;
+  color: var(--o-color-badge-warning-text);
 }
 
 .o-wholesale-section {
   margin: 16px 0 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #495057;
+  color: var(--o-color-muted);
   text-transform: uppercase;
 }
 

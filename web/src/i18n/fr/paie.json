@@ -472,7 +472,7 @@
     "rateUnsigned": "Taux pas encore validé par le comptable",
     "rateMissing": "Aucun taux légal pour {{year}} dans Mosaid : rien ne peut être enregistré pour cette année.",
     "empty": "Aucun paiement occasionnel cette année.",
-    "emptyHelp": "Touchez « Nouveau paiement » pour en préparer un.",
+    "emptyHelp": "Cliquez sur « Nouveau paiement » pour en préparer un.",
     "emptyHelpView": "Les paiements préparés apparaîtront ici.",
     "listLabel": "Paiements de l’année",
     "status": {

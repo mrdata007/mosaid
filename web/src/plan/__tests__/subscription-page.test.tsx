@@ -66,10 +66,15 @@ describe('plan names and prices', () => {
   });
 
   it('the plan the company is on is marked', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
     renderAt(withOffers(demoPlan({ daysLeft: 20 }), { tier: 'pro' }));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const cards = [...document.querySelectorAll('.o-offer')];
     expect(cards.map((c) => c.textContent!.includes('Votre formule actuelle'))).toEqual([false, true, false]);
+    expect(cards.map((c) => c.hasAttribute('data-current'))).toEqual([false, true, false]);
+    expect(cards[1]!.querySelector('.o-offer__button')).toHaveClass('o-btn--secondary');
+    expect(cards[0]!.querySelector('.o-offer__button')).toHaveClass('o-btn--primary');
+    vi.unstubAllEnvs();
   });
 });
 

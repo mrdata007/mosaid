@@ -837,7 +837,7 @@
     "countAdded": "{{item}} · compté : {{amount}}",
     "countAddedLot": "{{item}} · lot {{lot}} · compté : {{amount}}",
     "countAddedNew": "{{item}} ajouté à la feuille · compté : {{amount}}",
-    "countChoose": "{{item}} a plusieurs lots sur la feuille : touchez la bonne ligne dans la liste.",
+    "countChoose": "{{item}} a plusieurs lots sur la feuille : cliquez sur la bonne ligne dans la liste.",
     "countLotNeeded": "{{item}} est suivi par lot : ajoutez-le avec son lot (« Ajouter un article ou un lot trouvé »).",
     "countRefused": "{{item}} : {{error}}",
     "countTooMany": "Trop de lignes pour {{item}} sur la feuille : rien n'est compté. Réessayez, ou cherchez-le dans la liste.",

@@ -16,6 +16,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { FilePicker } from '../../views/form/FilePicker';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import {
   bdsFileNameOf, cnssMonthOf, cnssMonthParam, cnssRefusalOf, isoOfCnssDate, preetabliMonthOk, preetabliTooLarge, readPreetabli, shiftMonth, type CnssRefusal,
@@ -81,6 +82,7 @@ function Upload({ ym, replacing }: { ym: YearMonth; replacing: boolean }) {
   const write = useWrite();
   const [parseError, setParseError] = useState<{ error: PreetabliError | 'other_month' | 'too_large'; line: number | null } | null>(null);
   const [refusal, setRefusal] = useState<CnssRefusal | null>(null);
+  const [pickedName, setPickedName] = useState<string | null>(null);
   const monthName = useMonthName();
 
   async function pick(file: File | undefined) {
@@ -107,18 +109,20 @@ function Upload({ ym, replacing }: { ym: YearMonth; replacing: boolean }) {
       <label className="o-field__label" htmlFor={id}>
         {t(replacing ? 'cnss.replace' : 'cnss.upload')}
       </label>
-      <input
-        id={id}
-        type="file"
-        className="o-field__input"
-        accept=".txt,text/plain"
-        disabled={write.busy}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          void pick(f);
-        }}
-      />
+      <div className="o-field__value">
+        <FilePicker
+          id={id}
+          accept=".txt,text/plain"
+          disabled={write.busy}
+          fileName={pickedName}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            setPickedName(f?.name ?? null);
+            e.target.value = '';
+            void pick(f);
+          }}
+        />
+      </div>
       <p className="o-pa-help">{t('cnss.uploadHelp', { month: monthName(ym.year, ym.month) })}</p>
       {parseError && (
         <Note tone="danger" alert>

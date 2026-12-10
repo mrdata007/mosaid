@@ -29,7 +29,7 @@ import {
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -852,7 +852,11 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
     expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
     expect(screen.getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('À partir du mois'), { target: { value: '2026-09' } });
+    expect(document.querySelector('input[type="month"]')).toBeNull();
+    await user.selectOptions(screen.getByLabelText('À partir du mois'), '09');
+    const yearInput = screen.getByLabelText('Année');
+    await user.clear(yearInput);
+    await user.type(yearInput, '2026');
     await user.clear(screen.getByLabelText('Part patronale (%)'));
     await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Indiquez les deux taux, ou aucun.');

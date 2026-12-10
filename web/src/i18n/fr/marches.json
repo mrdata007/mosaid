@@ -1848,7 +1848,7 @@
         "tooMany": "Trop de mots dans une liste (40 maximum)."
       },
       "trades": "Vos métiers",
-      "tradesHelp": "Touchez vos métiers. L'IA s'en sert pour trouver les avis écrits autrement."
+      "tradesHelp": "Sélectionnez vos métiers. L'IA s'en sert pour trouver les avis écrits autrement."
     },
     "sort": {
       "label": "Trier par",

@@ -5,7 +5,7 @@
   },
   "who": {
     "title": "Qui êtes-vous ?",
-    "help": "Touchez votre visage.",
+    "help": "Sélectionnez votre photo.",
     "grid": "Ouvriers",
     "empty": "Aucun ouvrier.",
     "emptyHelp": "Le bureau ajoute les ouvriers dans Employés.",
@@ -52,7 +52,7 @@
   "mat": {
     "title": "Matière utilisée",
     "search": "Chercher une matière",
-    "pick": "Touchez la matière.",
+    "pick": "Sélectionnez la matière.",
     "grid": "Matières",
     "empty": "Aucune matière trouvée.",
     "qty": "Quantité",

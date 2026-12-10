@@ -355,7 +355,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     body = showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
-          title={guidance && label(guidance.titleKey)}
+          title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
           help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startNew && startImport ? t('list.emptyStartOrImport') : startNew ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
           action={startNew && { label: t('new'), onClick: startNew }}
           secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}

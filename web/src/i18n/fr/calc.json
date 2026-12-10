@@ -41,7 +41,7 @@
     "otherTrades": "Autres métiers",
     "recent": "Calculs récents",
     "emptyTitle": "Aucun calcul pour l'instant",
-    "emptyHelp": "Touchez « Nouveau calcul » et choisissez un modèle.",
+    "emptyHelp": "Cliquez sur « Nouveau calcul » et choisissez un modèle.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}"
   },
