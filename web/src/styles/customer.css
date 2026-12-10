@@ -403,6 +403,29 @@ html[data-customer]:lang(ar) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Desktop overflow sweep (2026-12-10): a long user name never pushes the top bar past the window. The name is cut with an
+   ellipsis, the systray may shrink, the search box gives way first, and at 1280 px or less the Clair / Sombre words go. */
+.design-user-name {
+  min-inline-size: 0;
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+.design-header .o-navbar__user {
+  min-inline-size: 0;
+  max-inline-size: min(17rem, 26vw);
+}
+.design-header .o-navbar__user .o-dropdown,
+.design-header .o-dropdown:has(.o-navbar__user) {
+  min-inline-size: 0;
+}
+.design-header .o-navbar__systray {
+  min-inline-size: 0;
+  flex: 0 1 auto;
+}
+.design-header > .design-search {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+}
 .design-appearance {
   gap: 2px;
   padding: 4px;
@@ -1259,11 +1282,12 @@ html[data-customer][dir='rtl'] {
   font-size: max(13px, 0.9em);
 }
 
-/* Short word next to the icon-only header buttons, on wide screens (the tooltip is on every size). */
+/* Short word next to the icon-only header buttons, on wide screens only: at 1280 px (Windows 150 %) the bar has no room for
+   the words next to a long user name (desktop overflow sweep 2026-12-10). The tooltip and aria-label are on every size. */
 .design-hdr-label {
   display: none;
 }
-@media (width >= 64em) {
+@media (width > 80em) {
   .design-hdr-label {
     display: inline;
     font-size: 13px;

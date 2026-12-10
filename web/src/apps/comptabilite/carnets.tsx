@@ -10,6 +10,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useApiClient, useOp } from '../../api/query';
@@ -90,6 +91,7 @@ type Problem = NonNullable<ReturnType<typeof bookProblem>> | 'numberTaken' | 'no
 
 export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onClose: () => void }) {
   const label = useLabel();
+  const granted = usePermissions();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -159,6 +161,8 @@ export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onCl
       {control}
     </div>
   );
+  const noBank = accounts.length === 0;
+  const canOpenAccounts = grants(granted, ['cash.manage']);
   const numbersInvalid = (problem !== null && problem !== 'noAccount' && problem !== 'numberTaken') || undefined;
 
   return (
@@ -166,11 +170,21 @@ export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onCl
       title={label(ck('newTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(ck('save')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(ck('save')), primary: true, disabled: busy || noBank, onClick: () => void submit() },
         { label: label(mk('cancel')), onClick: onClose },
       ]}
     >
       <div className="o-money">
+        {noBank && (
+          <p className="o-money__refusal" role="status" data-testid="carnets-no-bank">
+            {label(ck('noBank'))}{' '}
+            {canOpenAccounts && (
+              <Link to="/a/comptabilite/comptes-bancaires" onClick={onClose}>
+                {label(ck('goBank'))}
+              </Link>
+            )}
+          </p>
+        )}
         {field(
           'kind',
           <select id={`${ids}-kind`} className="o-field__input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
