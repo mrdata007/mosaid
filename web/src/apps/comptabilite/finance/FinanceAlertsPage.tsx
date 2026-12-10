@@ -21,7 +21,7 @@ import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { Money } from '../../../i18n/Money';
 import { formatDateValue } from '../../../views/list/widgets';
-import { Empty, Loading } from '../../../views/states/states';
+import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import '../../../views/form/form.css';
 import '../../../views/form/formbar.css';
 import './finance.css';
@@ -219,7 +219,9 @@ export function FinanceAlertsPage() {
 
       <div className="mo-fin-layout">
         <div>
-          {rows.length === 0 ? (
+          {list.isError ? (
+            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+          ) : rows.length === 0 ? (
             <Empty title={t('financeAgent.noAlerts')} />
           ) : (
             <ul className="mo-fin-alert-list">
