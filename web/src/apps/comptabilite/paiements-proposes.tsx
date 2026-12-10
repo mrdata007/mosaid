@@ -194,27 +194,29 @@ export function PaiementsProposes() {
   else if (q.data.length === 0) body = <Empty help={label(k('empty'))} />;
   else
     body = (
-      <table className="o-list o-pf-table">
-        <thead>
-          <tr>
-            <th>{col('customer')}</th>
-            <th className="o-pf-col-date">{col('date')}</th>
-            <th>{col('method')}</th>
-            <th className="o-pf-col-money" data-num>
-              {col('amount')}
-            </th>
-            <th>{col('invoices')}</th>
-            <th>{col('note')}</th>
-            <th>{col('proposedAt')}</th>
-            <th>{col('actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {q.data.map((p) => (
-            <Row key={p.id} p={p} canDecide={canDecide} />
-          ))}
-        </tbody>
-      </table>
+      <div className="o-pf-scroll">
+        <table className="o-list o-pf-table">
+          <thead>
+            <tr>
+              <th>{col('customer')}</th>
+              <th className="o-pf-col-date">{col('date')}</th>
+              <th>{col('method')}</th>
+              <th className="o-pf-col-money" data-num>
+                {col('amount')}
+              </th>
+              <th>{col('invoices')}</th>
+              <th>{col('note')}</th>
+              <th>{col('proposedAt')}</th>
+              <th>{col('actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {q.data.map((p) => (
+              <Row key={p.id} p={p} canDecide={canDecide} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
 
   return (

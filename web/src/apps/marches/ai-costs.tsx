@@ -49,32 +49,34 @@ export function AiCostsPage() {
           {d.months.length === 0 ? (
             <Empty help={label(mk('ai.costs.empty'))} />
           ) : (
-            <table className="o-mp-table" aria-label={label(mk('ai.costs.byMonth'))}>
-              <thead>
-                <tr>
-                  <th>{label(mk('ai.costs.month'))}</th>
-                  <th>{label(mk('ai.costs.task'))}</th>
-                  <th>{label(mk('ai.costs.model'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.calls'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.tokensIn'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.tokensOut'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.cost'))}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.months.map((m) => (
-                  <tr key={`${m.month}-${m.task}-${m.model}`}>
-                    <td dir="ltr">{m.month}</td>
-                    <td>{label(mk(`ai.task.${m.task}`))}</td>
-                    <td dir="ltr">{m.model}</td>
-                    <td className="o-mp-num">{int(m.calls)}</td>
-                    <td className="o-mp-num">{int(m.inputTokens)}</td>
-                    <td className="o-mp-num">{int(m.outputTokens)}</td>
-                    <td className="o-mp-num">{usd(m.costMicroUsd)}</td>
+            <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.costs.byMonth'))}>
+              <table className="o-mp-table" aria-label={label(mk('ai.costs.byMonth'))}>
+                <thead>
+                  <tr>
+                    <th>{label(mk('ai.costs.month'))}</th>
+                    <th>{label(mk('ai.costs.task'))}</th>
+                    <th>{label(mk('ai.costs.model'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.calls'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.tokensIn'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.tokensOut'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.cost'))}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.months.map((m) => (
+                    <tr key={`${m.month}-${m.task}-${m.model}`}>
+                      <td dir="ltr">{m.month}</td>
+                      <td>{label(mk(`ai.task.${m.task}`))}</td>
+                      <td dir="ltr">{m.model}</td>
+                      <td className="o-mp-num">{int(m.calls)}</td>
+                      <td className="o-mp-num">{int(m.inputTokens)}</td>
+                      <td className="o-mp-num">{int(m.outputTokens)}</td>
+                      <td className="o-mp-num">{usd(m.costMicroUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
         <section aria-label={label(mk('ai.costs.recent'))}>
@@ -82,34 +84,36 @@ export function AiCostsPage() {
           {d.recent.length === 0 ? (
             <Empty help={label(mk('ai.costs.empty'))} />
           ) : (
-            <table className="o-mp-table" aria-label={label(mk('ai.costs.recent'))}>
-              <thead>
-                <tr>
-                  <th>{label(mk('ai.costs.when'))}</th>
-                  <th>{label(mk('ai.costs.task'))}</th>
-                  <th>{label(mk('ai.costs.model'))}</th>
-                  <th>{label(mk('ai.costs.who'))}</th>
-                  <th>{label(mk('ai.costs.outcome'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.tokensIn'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.tokensOut'))}</th>
-                  <th className="o-mp-num">{label(mk('ai.costs.cost'))}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.recent.map((r) => (
-                  <tr key={r.id}>
-                    <td dir="ltr">{localText(r.atLocal)}</td>
-                    <td>{label(mk(`ai.task.${r.task}`))}</td>
-                    <td dir="ltr">{r.model}</td>
-                    <td>{r.userName ?? ''}</td>
-                    <td>{label(mk(`ai.costs.outcomes.${r.outcome}`))}</td>
-                    <td className="o-mp-num">{int(r.inputTokens)}</td>
-                    <td className="o-mp-num">{int(r.outputTokens)}</td>
-                    <td className="o-mp-num">{usd(r.costMicroUsd)}</td>
+            <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('ai.costs.recent'))}>
+              <table className="o-mp-table" aria-label={label(mk('ai.costs.recent'))}>
+                <thead>
+                  <tr>
+                    <th>{label(mk('ai.costs.when'))}</th>
+                    <th>{label(mk('ai.costs.task'))}</th>
+                    <th>{label(mk('ai.costs.model'))}</th>
+                    <th>{label(mk('ai.costs.who'))}</th>
+                    <th>{label(mk('ai.costs.outcome'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.tokensIn'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.tokensOut'))}</th>
+                    <th className="o-mp-num">{label(mk('ai.costs.cost'))}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.recent.map((r) => (
+                    <tr key={r.id}>
+                      <td dir="ltr">{localText(r.atLocal)}</td>
+                      <td>{label(mk(`ai.task.${r.task}`))}</td>
+                      <td dir="ltr">{r.model}</td>
+                      <td>{r.userName ?? ''}</td>
+                      <td>{label(mk(`ai.costs.outcomes.${r.outcome}`))}</td>
+                      <td className="o-mp-num">{int(r.inputTokens)}</td>
+                      <td className="o-mp-num">{int(r.outputTokens)}</td>
+                      <td className="o-mp-num">{usd(r.costMicroUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

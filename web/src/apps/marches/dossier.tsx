@@ -138,84 +138,90 @@ function DossierBody({ d }: { d: Dossier }) {
 
       <div className="o-mp-dossier__grid">
         <Section titleKey="dossier.amount.title" links={pick(['contract'])}>
-          <table className="o-mp-table o-mp-dossier__table">
-            <tbody>
-              <Line labelKey="dossier.amount.initialHt">
-                <Money centimes={d.amount.initialHtCentimes} />
-              </Line>
-              <Line labelKey="dossier.amount.initialTtc">
-                <Money centimes={d.amount.initialTtcCentimes} />
-              </Line>
-              <Line labelKey="dossier.amount.avenants">
-                <Money centimes={d.amount.avenantsTtcCentimes} />
-              </Line>
-              <Line labelKey="dossier.amount.currentHt">
-                <Money centimes={d.amount.currentHtCentimes} />
-              </Line>
-              <Line labelKey="dossier.amount.currentTtc" strong testId="dossier-current-ttc">
-                <Money centimes={d.amount.currentTtcCentimes} />
-              </Line>
-            </tbody>
-          </table>
+          <div className="o-mp-table-wrap" tabIndex={0}>
+            <table className="o-mp-table o-mp-dossier__table">
+              <tbody>
+                <Line labelKey="dossier.amount.initialHt">
+                  <Money centimes={d.amount.initialHtCentimes} />
+                </Line>
+                <Line labelKey="dossier.amount.initialTtc">
+                  <Money centimes={d.amount.initialTtcCentimes} />
+                </Line>
+                <Line labelKey="dossier.amount.avenants">
+                  <Money centimes={d.amount.avenantsTtcCentimes} />
+                </Line>
+                <Line labelKey="dossier.amount.currentHt">
+                  <Money centimes={d.amount.currentHtCentimes} />
+                </Line>
+                <Line labelKey="dossier.amount.currentTtc" strong testId="dossier-current-ttc">
+                  <Money centimes={d.amount.currentTtcCentimes} />
+                </Line>
+              </tbody>
+            </table>
+          </div>
         </Section>
 
         <Section titleKey="dossier.billing.title" links={pick(['decomptes', 'payments'])}>
-          <table className="o-mp-table o-mp-dossier__table">
-            <tbody>
-              {d.billing.workDoneHtCentimes !== null ? (
-                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done">
-                  <Money centimes={d.billing.workDoneHtCentimes} />
+          <div className="o-mp-table-wrap" tabIndex={0}>
+            <table className="o-mp-table o-mp-dossier__table">
+              <tbody>
+                {d.billing.workDoneHtCentimes !== null ? (
+                  <Line labelKey="dossier.billing.workDone" testId="dossier-work-done">
+                    <Money centimes={d.billing.workDoneHtCentimes} />
+                  </Line>
+                ) : (
+                  <Line labelKey="dossier.billing.workDone" testId="dossier-work-done-none">
+                    <span className="o-mp-muted">{label(mk('dossier.billing.noAttachement'))}</span>
+                  </Line>
+                )}
+                {d.billing.workDoneRevisionHtCentimes !== null && d.billing.workDoneRevisionHtCentimes !== 0 && (
+                  <Line labelKey="dossier.billing.workDoneRevision" testId="dossier-work-revision">
+                    <Money centimes={d.billing.workDoneRevisionHtCentimes} />
+                  </Line>
+                )}
+                <Line labelKey="dossier.billing.billedHt">
+                  <Money centimes={d.billing.billedHtCentimes} />
                 </Line>
-              ) : (
-                <Line labelKey="dossier.billing.workDone" testId="dossier-work-done-none">
-                  <span className="o-mp-muted">{label(mk('dossier.billing.noAttachement'))}</span>
+                {work && (
+                  <Line labelKey={work.key} strong testId="dossier-work-line">
+                    <Money centimes={work.centimes} />
+                  </Line>
+                )}
+                <Line labelKey="dossier.billing.billedTtc">
+                  <Money centimes={d.billing.billedTtcCentimes} />
                 </Line>
-              )}
-              {d.billing.workDoneRevisionHtCentimes !== null && d.billing.workDoneRevisionHtCentimes !== 0 && (
-                <Line labelKey="dossier.billing.workDoneRevision" testId="dossier-work-revision">
-                  <Money centimes={d.billing.workDoneRevisionHtCentimes} />
+                {d.billing.draftTtcCentimes !== 0 && (
+                  <Line labelKey="dossier.billing.draft">
+                    <Money centimes={d.billing.draftTtcCentimes} />
+                  </Line>
+                )}
+                <Line labelKey="dossier.billing.paid">
+                  <Money centimes={d.billing.paidCentimes} />
                 </Line>
-              )}
-              <Line labelKey="dossier.billing.billedHt">
-                <Money centimes={d.billing.billedHtCentimes} />
-              </Line>
-              {work && (
-                <Line labelKey={work.key} strong testId="dossier-work-line">
-                  <Money centimes={work.centimes} />
+                <Line labelKey="dossier.billing.outstanding" strong testId="dossier-outstanding">
+                  <Money centimes={d.billing.outstandingCentimes} />
                 </Line>
-              )}
-              <Line labelKey="dossier.billing.billedTtc">
-                <Money centimes={d.billing.billedTtcCentimes} />
-              </Line>
-              {d.billing.draftTtcCentimes !== 0 && (
-                <Line labelKey="dossier.billing.draft">
-                  <Money centimes={d.billing.draftTtcCentimes} />
-                </Line>
-              )}
-              <Line labelKey="dossier.billing.paid">
-                <Money centimes={d.billing.paidCentimes} />
-              </Line>
-              <Line labelKey="dossier.billing.outstanding" strong testId="dossier-outstanding">
-                <Money centimes={d.billing.outstandingCentimes} />
-              </Line>
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </Section>
 
         <Section titleKey="dossier.blocked.title">
-          <table className="o-mp-table o-mp-dossier__table">
-            <tbody>
-              <Line labelKey="dossier.blocked.retenue">
-                <Money centimes={d.blocked.retenueHeldCentimes} />
-              </Line>
-              <Line labelKey="dossier.blocked.cautions">
-                <Money centimes={d.blocked.cautionsCentimes} />
-              </Line>
-              <Line labelKey="dossier.blocked.total" strong>
-                <Money centimes={d.blocked.totalCentimes} />
-              </Line>
-            </tbody>
-          </table>
+          <div className="o-mp-table-wrap" tabIndex={0}>
+            <table className="o-mp-table o-mp-dossier__table">
+              <tbody>
+                <Line labelKey="dossier.blocked.retenue">
+                  <Money centimes={d.blocked.retenueHeldCentimes} />
+                </Line>
+                <Line labelKey="dossier.blocked.cautions">
+                  <Money centimes={d.blocked.cautionsCentimes} />
+                </Line>
+                <Line labelKey="dossier.blocked.total" strong>
+                  <Money centimes={d.blocked.totalCentimes} />
+                </Line>
+              </tbody>
+            </table>
+          </div>
           {d.blocked.cautions.length > 0 && (
             <ul className="o-mp-dossier__list">
               {d.blocked.cautions.map((g) => (
@@ -232,40 +238,42 @@ function DossierBody({ d }: { d: Dossier }) {
 
         {d.costs && (
           <Section titleKey="dossier.costs.title" links={pick(['costs'])}>
-            <table className="o-mp-table o-mp-dossier__table" data-testid="dossier-costs">
-              <tbody>
-                <Line labelKey="dossier.costs.labour">
-                  <Money centimes={d.costs.labourCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.materials">
-                  <Money centimes={d.costs.materialsCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.supplierBills">
-                  <Money centimes={d.costs.supplierBillsCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.subcontracting">
-                  <Money centimes={d.costs.subcontractingCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.total" strong>
-                  <Money centimes={d.costs.totalCentimes} />
-                </Line>
-                <Line labelKey={mw!.baseKey} testId="dossier-margin-base">
-                  <Money centimes={d.costs.marginBaseHtCentimes} />
-                </Line>
-                <Line labelKey={mw!.marginKey} strong testId="dossier-margin-today">
-                  <Money centimes={d.costs.marginTodayCentimes} /> <Bp bp={d.costs.marginTodayBp} />
-                </Line>
-                <Line labelKey="dossier.costs.contractHt">
-                  <Money centimes={d.costs.contractHtCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.plannedCost">
-                  <M c={d.costs.plannedCostCentimes} />
-                </Line>
-                <Line labelKey="dossier.costs.expectedMargin" strong testId="dossier-expected-margin">
-                  <M c={d.costs.expectedMarginCentimes} /> <Bp bp={d.costs.expectedMarginBp} />
-                </Line>
-              </tbody>
-            </table>
+            <div className="o-mp-table-wrap" tabIndex={0}>
+              <table className="o-mp-table o-mp-dossier__table" data-testid="dossier-costs">
+                <tbody>
+                  <Line labelKey="dossier.costs.labour">
+                    <Money centimes={d.costs.labourCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.materials">
+                    <Money centimes={d.costs.materialsCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.supplierBills">
+                    <Money centimes={d.costs.supplierBillsCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.subcontracting">
+                    <Money centimes={d.costs.subcontractingCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.total" strong>
+                    <Money centimes={d.costs.totalCentimes} />
+                  </Line>
+                  <Line labelKey={mw!.baseKey} testId="dossier-margin-base">
+                    <Money centimes={d.costs.marginBaseHtCentimes} />
+                  </Line>
+                  <Line labelKey={mw!.marginKey} strong testId="dossier-margin-today">
+                    <Money centimes={d.costs.marginTodayCentimes} /> <Bp bp={d.costs.marginTodayBp} />
+                  </Line>
+                  <Line labelKey="dossier.costs.contractHt">
+                    <Money centimes={d.costs.contractHtCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.plannedCost">
+                    <M c={d.costs.plannedCostCentimes} />
+                  </Line>
+                  <Line labelKey="dossier.costs.expectedMargin" strong testId="dossier-expected-margin">
+                    <M c={d.costs.expectedMarginCentimes} /> <Bp bp={d.costs.expectedMarginBp} />
+                  </Line>
+                </tbody>
+              </table>
+            </div>
             <p className="o-mp-muted">{mt(`dossier.costs.basis.${d.costs.costBasis}`)}</p>
             {d.costs.plannedCostCentimes === null && <p className="o-mp-muted">{label(mk('dossier.costs.noBudget'))}</p>}
           </Section>

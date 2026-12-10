@@ -66,39 +66,41 @@ export function StoreStock({ site, big = false }: { site: Site; big?: boolean })
           ))}
         </ul>
       ) : (
-        <table className="o-cw-table" aria-label={label(ck('tabs.store'))}>
-          <thead>
-            <tr>
-              <th>{label(ck('store.item'))}</th>
-              <th>{label(ck('store.batch'))}</th>
-              <th className="o-cw-num">{label(ck('store.qty'))}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={`${r.itemId}-${r.batchId ?? ''}`}>
-                <td>{r.itemName}</td>
-                <td>{r.batchNumber ?? ''}</td>
-                <td className="o-cw-num" dir="ltr">
-                  {formatQty(r.qtyBase)} {r.unitCode}
-                </td>
-                <td className="o-cw-actions">
-                  {canPost && (
-                    <>
-                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setUsing(r)} aria-label={`${label(ck('store.use'))} ${r.itemName}`}>
-                        {label(ck('store.use'))}
-                      </button>
-                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setCounting(r)} aria-label={`${label(ck('store.count'))} ${r.itemName}`}>
-                        {label(ck('store.count'))}
-                      </button>
-                    </>
-                  )}
-                </td>
+        <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('tabs.store'))}>
+          <table className="o-cw-table" aria-label={label(ck('tabs.store'))}>
+            <thead>
+              <tr>
+                <th>{label(ck('store.item'))}</th>
+                <th>{label(ck('store.batch'))}</th>
+                <th className="o-cw-num">{label(ck('store.qty'))}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.itemId}-${r.batchId ?? ''}`}>
+                  <td>{r.itemName}</td>
+                  <td>{r.batchNumber ?? ''}</td>
+                  <td className="o-cw-num" dir="ltr">
+                    {formatQty(r.qtyBase)} {r.unitCode}
+                  </td>
+                  <td className="o-cw-actions">
+                    {canPost && (
+                      <>
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => setUsing(r)} aria-label={`${label(ck('store.use'))} ${r.itemName}`}>
+                          {label(ck('store.use'))}
+                        </button>
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => setCounting(r)} aria-label={`${label(ck('store.count'))} ${r.itemName}`}>
+                          {label(ck('store.count'))}
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {q.data.total > LIST_MAX && <Pager page={page} pageSize={LIST_MAX} total={q.data.total} onPage={setPage} />}
       {using && <UseDialog site={site} row={using} onClose={() => setUsing(null)} />}
@@ -142,34 +144,36 @@ function DirectRows({ site }: { site: Site }) {
       {rows.length === 0 ? (
         <p className="o-cw-muted">{label(ck('store.directEmpty'))}</p>
       ) : (
-        <table className="o-cw-table">
-          <thead>
-            <tr>
-              <th>{label(ck('store.date'))}</th>
-              <th>{label(ck('store.item'))}</th>
-              <th className="o-cw-num">{label(ck('store.qty'))}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td dir="ltr">{formatDateValue(r.occurredAt)}</td>
-                <td>{r.itemName}</td>
-                <td className="o-cw-num" dir="ltr">
-                  {formatQty(r.qtyBase.replace(/^-/, ''))} {r.unitCode}
-                </td>
-                <td className="o-cw-actions">
-                  {mayCancel && r.receiptId !== null && (
-                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setCancelling(r)} aria-label={`${label(ck('store.cancelDirect'))} ${r.itemName}`}>
-                      {label(ck('store.cancelDirect'))}
-                    </button>
-                  )}
-                </td>
+        <div className="o-cw-table-wrap" tabIndex={0}>
+          <table className="o-cw-table">
+            <thead>
+              <tr>
+                <th>{label(ck('store.date'))}</th>
+                <th>{label(ck('store.item'))}</th>
+                <th className="o-cw-num">{label(ck('store.qty'))}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td dir="ltr">{formatDateValue(r.occurredAt)}</td>
+                  <td>{r.itemName}</td>
+                  <td className="o-cw-num" dir="ltr">
+                    {formatQty(r.qtyBase.replace(/^-/, ''))} {r.unitCode}
+                  </td>
+                  <td className="o-cw-actions">
+                    {mayCancel && r.receiptId !== null && (
+                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setCancelling(r)} aria-label={`${label(ck('store.cancelDirect'))} ${r.itemName}`}>
+                        {label(ck('store.cancelDirect'))}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {q.data.total > LIST_MAX && <Pager page={page} pageSize={LIST_MAX} total={q.data.total} onPage={setPage} />}
       {cancelling && <CancelDirectDialog row={cancelling} onClose={() => setCancelling(null)} />}

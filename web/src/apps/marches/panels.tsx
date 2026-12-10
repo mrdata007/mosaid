@@ -151,54 +151,56 @@ export function LotsPanel({ rec }: { rec: Tender }) {
       {rec.lots.length === 0 ? (
         <Empty help={label(mk('lots.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('tabs.lots'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('lots.no'))}</th>
-              <th>{label(mk('lots.object'))}</th>
-              <th className="o-mp-num">{label(mk('fields.estimate'))}</th>
-              <th className="o-mp-num">{label(mk('fields.caution'))}</th>
-              {withQualification && <th>{label(mk('lots.qualification'))}</th>}
-              {withAgrements && <th>{label(mk('lots.agrements'))}</th>}
-              <th>{label(mk('lots.weBid'))}</th>
-              {withResult && <th>{label(mk('lots.result'))}</th>}
-              {can && <th className="o-mp-end" />}
-            </tr>
-          </thead>
-          <tbody>
-            {rec.lots.map((l) => (
-              <tr key={l.id}>
-                <td dir="ltr">{l.lotNo}</td>
-                <td>{l.object}</td>
-                <td className="o-mp-num">{l.estimateCentimes !== null && <Money centimes={l.estimateCentimes} />}</td>
-                <td className="o-mp-num">{l.cautionCentimes !== null && <Money centimes={l.cautionCentimes} />}</td>
-                {withQualification && <td>{l.qualificationText}</td>}
-                {withAgrements && <td>{l.agrements}</td>}
-                <td>{label(mk(l.weBid ? 'lots.yes' : 'lots.no_'))}</td>
-                {withResult && (
-                  <td>
-                    {l.result && (
-                      <span className="o-mp-pill" data-tone={l.result === 'gagne' ? 'green' : 'red'}>
-                        {label(mk(`lots.result_${l.result}`))}
-                      </span>
-                    )}
-                  </td>
-                )}
-                {can && (
-                  <td className="o-mp-end">
-                    <button type="button" className="o-btn o-btn--link" onClick={() => setEditing(l)}>
-                      {label(mk('edit'))}
-                    </button>
-                    <RowActions name={l.object} actions={[{
-                      label: label(mk('delete')), description: mt('deleteLotBody', { name: l.object }),
-                      onSelect: () => void w.run(() => client.callOp(tenderLotsDelete, { lotId: l.id }), () => undefined, mk('deleted')),
-                    }]} />
-                  </td>
-                )}
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('tabs.lots'))}>
+          <table className="o-mp-table" aria-label={label(mk('tabs.lots'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('lots.no'))}</th>
+                <th>{label(mk('lots.object'))}</th>
+                <th className="o-mp-num">{label(mk('fields.estimate'))}</th>
+                <th className="o-mp-num">{label(mk('fields.caution'))}</th>
+                {withQualification && <th>{label(mk('lots.qualification'))}</th>}
+                {withAgrements && <th>{label(mk('lots.agrements'))}</th>}
+                <th>{label(mk('lots.weBid'))}</th>
+                {withResult && <th>{label(mk('lots.result'))}</th>}
+                {can && <th className="o-mp-end" />}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rec.lots.map((l) => (
+                <tr key={l.id}>
+                  <td dir="ltr">{l.lotNo}</td>
+                  <td>{l.object}</td>
+                  <td className="o-mp-num">{l.estimateCentimes !== null && <Money centimes={l.estimateCentimes} />}</td>
+                  <td className="o-mp-num">{l.cautionCentimes !== null && <Money centimes={l.cautionCentimes} />}</td>
+                  {withQualification && <td>{l.qualificationText}</td>}
+                  {withAgrements && <td>{l.agrements}</td>}
+                  <td>{label(mk(l.weBid ? 'lots.yes' : 'lots.no_'))}</td>
+                  {withResult && (
+                    <td>
+                      {l.result && (
+                        <span className="o-mp-pill" data-tone={l.result === 'gagne' ? 'green' : 'red'}>
+                          {label(mk(`lots.result_${l.result}`))}
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  {can && (
+                    <td className="o-mp-end">
+                      <button type="button" className="o-btn o-btn--link" onClick={() => setEditing(l)}>
+                        {label(mk('edit'))}
+                      </button>
+                      <RowActions name={l.object} actions={[{
+                        label: label(mk('delete')), description: mt('deleteLotBody', { name: l.object }),
+                        onSelect: () => void w.run(() => client.callOp(tenderLotsDelete, { lotId: l.id }), () => undefined, mk('deleted')),
+                      }]} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <Refusal error={w.error} />
       {can && (
@@ -297,72 +299,74 @@ export function PapersPanel({ rec }: { rec: Tender }) {
       {rows.length === 0 ? (
         <Empty help={label(mk('papers.none'))} />
       ) : (
-        <table className="o-mp-table" aria-label={label(mk('tabs.papers'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('papers.label'))}</th>
-              <th>{label(mk('papers.lot'))}</th>
-              <th>{label(mk('papers.askedFrom'))}</th>
-              <th>{label(mk('papers.state'))}</th>
-              <th>{label(mk('papers.document'))}</th>
-              {can && <th className="o-mp-end" />}
-            </tr>
-          </thead>
-          <tbody>
-            {ENVELOPES.filter((e) => rows.some((r) => r.envelope === e)).map((env) => (
-              <Fragment key={env}>
-                <tr className="o-mp-table__section">
-                  <th colSpan={can ? 6 : 5}>{label(mk(`envelope.${env}`))}</th>
-                </tr>
-                {rows
-                  .filter((r) => r.envelope === env)
-                  .map((r) => (
-                    <tr key={r.id} data-state={r.state}>
-                      <td>{r.label}</td>
-                      <td dir="ltr">{r.lotNo ?? ''}</td>
-                      <td>{label(mk(`askedFrom.${r.askedFrom}`))}</td>
-                      <td>
-                        <span className="o-mp-pill" data-tone={STATE_TONE[r.state]}>
-                          {label(mk(`paperState.${r.state}`))}
-                        </span>
-                      </td>
-                      <td>
-                        {r.documentName ?? ''}
-                        {r.documentExpiresOn && <span className="o-mp-muted"> {mt('papers.expiresOn', { date: r.documentExpiresOn.split('-').reverse().join('/') })}</span>}
-                      </td>
-                      {can && (
-                        <td className="o-mp-end">
-                          {r.docType === null && !r.notApplicable && (
-                            <label className="o-mp-inline">
-                              <input type="checkbox" className="o-check" checked={r.markedReady} onChange={(e) => save(r, { markedReady: e.target.checked })} />
-                              {label(mk('papers.ready'))}
-                            </label>
-                          )}
-                          <label className="o-mp-inline">
-                            <input type="checkbox" className="o-check" checked={r.notApplicable} onChange={(e) => save(r, { notApplicable: e.target.checked })} />
-                            {label(mk('papers.notApplicable'))}
-                          </label>
-                          <button type="button" className="o-btn o-btn--link" onClick={() => setAttach(r)}>
-                            {label(mk(r.documentId ? 'papers.change' : 'papers.attach'))}
-                          </button>
-                          <RowActions name={r.label} actions={[
-                            ...(r.documentId ? [{
-                              label: label(mk('papers.detach')), description: mt('detachPaperBody', { name: r.label }),
-                              onSelect: () => void w.run(() => client.callOp(tenderRequirementsAttach, { requirementId: r.id, documentId: null }), () => undefined),
-                            }] : []),
-                            {
-                              label: label(mk('delete')), description: mt('deletePaperBody', { name: r.label }),
-                              onSelect: () => void w.run(() => client.callOp(tenderRequirementsDelete, { requirementId: r.id }), () => undefined, mk('deleted')),
-                            },
-                          ]} />
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('tabs.papers'))}>
+          <table className="o-mp-table" aria-label={label(mk('tabs.papers'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('papers.label'))}</th>
+                <th>{label(mk('papers.lot'))}</th>
+                <th>{label(mk('papers.askedFrom'))}</th>
+                <th>{label(mk('papers.state'))}</th>
+                <th>{label(mk('papers.document'))}</th>
+                {can && <th className="o-mp-end" />}
+              </tr>
+            </thead>
+            <tbody>
+              {ENVELOPES.filter((e) => rows.some((r) => r.envelope === e)).map((env) => (
+                <Fragment key={env}>
+                  <tr className="o-mp-table__section">
+                    <th colSpan={can ? 6 : 5}>{label(mk(`envelope.${env}`))}</th>
+                  </tr>
+                  {rows
+                    .filter((r) => r.envelope === env)
+                    .map((r) => (
+                      <tr key={r.id} data-state={r.state}>
+                        <td>{r.label}</td>
+                        <td dir="ltr">{r.lotNo ?? ''}</td>
+                        <td>{label(mk(`askedFrom.${r.askedFrom}`))}</td>
+                        <td>
+                          <span className="o-mp-pill" data-tone={STATE_TONE[r.state]}>
+                            {label(mk(`paperState.${r.state}`))}
+                          </span>
                         </td>
-                      )}
-                    </tr>
-                  ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                        <td>
+                          {r.documentName ?? ''}
+                          {r.documentExpiresOn && <span className="o-mp-muted"> {mt('papers.expiresOn', { date: r.documentExpiresOn.split('-').reverse().join('/') })}</span>}
+                        </td>
+                        {can && (
+                          <td className="o-mp-end">
+                            {r.docType === null && !r.notApplicable && (
+                              <label className="o-mp-inline">
+                                <input type="checkbox" className="o-check" checked={r.markedReady} onChange={(e) => save(r, { markedReady: e.target.checked })} />
+                                {label(mk('papers.ready'))}
+                              </label>
+                            )}
+                            <label className="o-mp-inline">
+                              <input type="checkbox" className="o-check" checked={r.notApplicable} onChange={(e) => save(r, { notApplicable: e.target.checked })} />
+                              {label(mk('papers.notApplicable'))}
+                            </label>
+                            <button type="button" className="o-btn o-btn--link" onClick={() => setAttach(r)}>
+                              {label(mk(r.documentId ? 'papers.change' : 'papers.attach'))}
+                            </button>
+                            <RowActions name={r.label} actions={[
+                              ...(r.documentId ? [{
+                                label: label(mk('papers.detach')), description: mt('detachPaperBody', { name: r.label }),
+                                onSelect: () => void w.run(() => client.callOp(tenderRequirementsAttach, { requirementId: r.id, documentId: null }), () => undefined),
+                              }] : []),
+                              {
+                                label: label(mk('delete')), description: mt('deletePaperBody', { name: r.label }),
+                                onSelect: () => void w.run(() => client.callOp(tenderRequirementsDelete, { requirementId: r.id }), () => undefined, mk('deleted')),
+                              },
+                            ]} />
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <Refusal error={w.error} />
       {can && (
@@ -561,65 +565,67 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
       {lines.length === 0 ? (
         <Empty help={label(mk('lines.none'))} />
       ) : (
-        <table className="o-mp-table o-mp-bpu" aria-label={label(mk('tabs.lines'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('lines.priceNo'))}</th>
-              <th>{label(mk('lines.designation'))}</th>
-              <th>{label(mk('lines.unit'))}</th>
-              <th className="o-mp-num">{label(mk('lines.quantity'))}</th>
-              <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
-              <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
-              {canSeeCosts && <th className="o-mp-num">{label(mk('lines.cost'))}</th>}
-              {can && <th className="o-mp-end" />}
-            </tr>
-          </thead>
-          {groups.map((g) => {
-            const foot = totals.find((t) => !t.isTotal && t.lotId === g.lotId);
-            return (
-              <tbody key={g.lotId ?? 'none'} aria-label={g.title ?? undefined}>
-                {g.title && (
-                  <tr className="o-mp-table__section">
-                    <th colSpan={cols}>{g.title}</th>
-                  </tr>
-                )}
-                {lines
-                  .filter((l) => l.lotId === g.lotId)
-                  .map((l) =>
-                    l.kind === 'section' ? (
-                      <tr key={l.id} className="o-mp-bpu__section">
-                        <td dir="ltr">{l.priceNo ?? ''}</td>
-                        <td colSpan={5 + (canSeeCosts ? 1 : 0)}>{l.designation}</td>
-                        {can && <LineButtons line={l} onEdit={() => setEditing({ line: l, kind: 'section' })} onDelete={() => void w.run(() => client.callOp(tenderLinesDelete, { lineId: l.id }), () => undefined, mk('deleted'))} />}
-                      </tr>
-                    ) : (
-                      <tr key={l.id} data-unpriced={l.htCentimes === null || undefined}>
-                        <td dir="ltr">{l.priceNo ?? ''}</td>
-                        <td>{l.designation}</td>
-                        <td>{l.unit ?? ''}</td>
-                        <td className="o-mp-num" dir="ltr">
-                          {l.quantity !== null ? qtyInput(l.quantity) : ''}
-                        </td>
-                        <td className="o-mp-num">{l.unitPriceCentimes !== null ? <Money centimes={l.unitPriceCentimes} /> : <span className="o-mp-flag">{label(mk('lines.unpriced'))}</span>}</td>
-                        <td className="o-mp-num">{l.htCentimes !== null && <Money centimes={l.htCentimes} />}</td>
-                        {canSeeCosts && <td className="o-mp-num o-mp-cost">{l.estimatedCostCentimes !== null && <Money centimes={l.estimatedCostCentimes} />}</td>}
-                        {can && <LineButtons line={l} onEdit={() => setEditing({ line: l, kind: 'prix' })} onDelete={() => void w.run(() => client.callOp(tenderLinesDelete, { lineId: l.id }), () => undefined, mk('deleted'))} />}
-                      </tr>
-                    ),
-                  )}
-                {foot && <Foot t={foot} cols={cols} canSeeCosts={canSeeCosts} />}
-              </tbody>
-            );
-          })}
-          {grand && groups.length > 1 && (
-            <tbody aria-label={label(mk('lines.tenderTotal'))}>
-              <tr className="o-mp-table__section">
-                <th colSpan={cols}>{label(mk('lines.tenderTotal'))}</th>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('tabs.lines'))}>
+          <table className="o-mp-table o-mp-bpu" aria-label={label(mk('tabs.lines'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('lines.priceNo'))}</th>
+                <th>{label(mk('lines.designation'))}</th>
+                <th>{label(mk('lines.unit'))}</th>
+                <th className="o-mp-num">{label(mk('lines.quantity'))}</th>
+                <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
+                <th className="o-mp-num">{label(mk('lines.totalHt'))}</th>
+                {canSeeCosts && <th className="o-mp-num">{label(mk('lines.cost'))}</th>}
+                {can && <th className="o-mp-end" />}
               </tr>
-              <Foot t={grand} cols={cols} canSeeCosts={canSeeCosts} />
-            </tbody>
-          )}
-        </table>
+            </thead>
+            {groups.map((g) => {
+              const foot = totals.find((t) => !t.isTotal && t.lotId === g.lotId);
+              return (
+                <tbody key={g.lotId ?? 'none'} aria-label={g.title ?? undefined}>
+                  {g.title && (
+                    <tr className="o-mp-table__section">
+                      <th colSpan={cols}>{g.title}</th>
+                    </tr>
+                  )}
+                  {lines
+                    .filter((l) => l.lotId === g.lotId)
+                    .map((l) =>
+                      l.kind === 'section' ? (
+                        <tr key={l.id} className="o-mp-bpu__section">
+                          <td dir="ltr">{l.priceNo ?? ''}</td>
+                          <td colSpan={5 + (canSeeCosts ? 1 : 0)}>{l.designation}</td>
+                          {can && <LineButtons line={l} onEdit={() => setEditing({ line: l, kind: 'section' })} onDelete={() => void w.run(() => client.callOp(tenderLinesDelete, { lineId: l.id }), () => undefined, mk('deleted'))} />}
+                        </tr>
+                      ) : (
+                        <tr key={l.id} data-unpriced={l.htCentimes === null || undefined}>
+                          <td dir="ltr">{l.priceNo ?? ''}</td>
+                          <td>{l.designation}</td>
+                          <td>{l.unit ?? ''}</td>
+                          <td className="o-mp-num" dir="ltr">
+                            {l.quantity !== null ? qtyInput(l.quantity) : ''}
+                          </td>
+                          <td className="o-mp-num">{l.unitPriceCentimes !== null ? <Money centimes={l.unitPriceCentimes} /> : <span className="o-mp-flag">{label(mk('lines.unpriced'))}</span>}</td>
+                          <td className="o-mp-num">{l.htCentimes !== null && <Money centimes={l.htCentimes} />}</td>
+                          {canSeeCosts && <td className="o-mp-num o-mp-cost">{l.estimatedCostCentimes !== null && <Money centimes={l.estimatedCostCentimes} />}</td>}
+                          {can && <LineButtons line={l} onEdit={() => setEditing({ line: l, kind: 'prix' })} onDelete={() => void w.run(() => client.callOp(tenderLinesDelete, { lineId: l.id }), () => undefined, mk('deleted'))} />}
+                        </tr>
+                      ),
+                    )}
+                  {foot && <Foot t={foot} cols={cols} canSeeCosts={canSeeCosts} />}
+                </tbody>
+              );
+            })}
+            {grand && groups.length > 1 && (
+              <tbody aria-label={label(mk('lines.tenderTotal'))}>
+                <tr className="o-mp-table__section">
+                  <th colSpan={cols}>{label(mk('lines.tenderTotal'))}</th>
+                </tr>
+                <Foot t={grand} cols={cols} canSeeCosts={canSeeCosts} />
+              </tbody>
+            )}
+          </table>
+        </div>
       )}
       <Refusal error={w.error} />
       {can && (
@@ -907,32 +913,34 @@ function PasteDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
         </ul>
       )}
       {read && read.lines.length > 0 && (
-        <table className="o-mp-table o-mp-preview" aria-label={label(mk('paste.preview'))}>
-          <thead>
-            <tr>
-              <th>{label(mk('lines.priceNo'))}</th>
-              <th>{label(mk('lines.designation'))}</th>
-              <th>{label(mk('lines.unit'))}</th>
-              <th className="o-mp-num">{label(mk('lines.quantity'))}</th>
-              <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
-              <th className="o-mp-num">{label(mk('lines.vat'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {read.lines.map((l, i) => (
-              <tr key={i} className={l.kind === 'section' ? 'o-mp-bpu__section' : undefined}>
-                <td dir="ltr">{l.priceNo ?? ''}</td>
-                <td>{l.designation}</td>
-                <td>{l.unit ?? ''}</td>
-                <td className="o-mp-num" dir="ltr">
-                  {l.quantity !== null ? String(l.quantity).replace('.', ',') : ''}
-                </td>
-                <td className="o-mp-num">{l.unitPriceCentimes !== null && <Money centimes={l.unitPriceCentimes} />}</td>
-                <td className="o-mp-num">{l.vatRateBp !== null && l.kind === 'prix' ? rateText(l.vatRateBp) : ''}</td>
+        <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('paste.preview'))}>
+          <table className="o-mp-table o-mp-preview" aria-label={label(mk('paste.preview'))}>
+            <thead>
+              <tr>
+                <th>{label(mk('lines.priceNo'))}</th>
+                <th>{label(mk('lines.designation'))}</th>
+                <th>{label(mk('lines.unit'))}</th>
+                <th className="o-mp-num">{label(mk('lines.quantity'))}</th>
+                <th className="o-mp-num">{label(mk('lines.unitPrice'))}</th>
+                <th className="o-mp-num">{label(mk('lines.vat'))}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {read.lines.map((l, i) => (
+                <tr key={i} className={l.kind === 'section' ? 'o-mp-bpu__section' : undefined}>
+                  <td dir="ltr">{l.priceNo ?? ''}</td>
+                  <td>{l.designation}</td>
+                  <td>{l.unit ?? ''}</td>
+                  <td className="o-mp-num" dir="ltr">
+                    {l.quantity !== null ? String(l.quantity).replace('.', ',') : ''}
+                  </td>
+                  <td className="o-mp-num">{l.unitPriceCentimes !== null && <Money centimes={l.unitPriceCentimes} />}</td>
+                  <td className="o-mp-num">{l.vatRateBp !== null && l.kind === 'prix' ? rateText(l.vatRateBp) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <Refusal error={w.error} />
     </Dialog>

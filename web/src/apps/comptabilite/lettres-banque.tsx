@@ -145,28 +145,30 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
       {preview.isPending ? <Loading rows={3} /> : preview.isError ? <p role="alert">{failure(preview.error)}</p> : (
         <div className="o-money">
           <p>{colon(label(k('order.debit')), dash(preview.data.debit.label, preview.data.debit.bankName, `…${preview.data.debit.ribLast4}`))}</p>
-          <table className="o-list o-pf-table">
-            <thead><tr>
-              <th>{label(k('col.beneficiary'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.reference'))}</th><th data-num>{label(k('col.amount'))}</th>
-            </tr></thead>
-            <tbody>
-              {preview.data.lines.map((l) => (
-                <tr key={l.paymentId} data-testid={`order-line-${l.paymentId}`}>
-                  <td>{l.beneficiary}</td>
-                  <td dir="ltr">
-                    {l.ribOk ? l.rib : (
-                      <>
-                        <span role="alert">{label(k(l.ribLast4 ? 'ribInvalid' : 'ribMissing'))}</span>
-                        <RibEditor supplierId={l.supplierId} current={null} onSaved={() => void preview.refetch()} />
-                      </>
-                    )}
-                  </td>
-                  <td>{l.reference}</td>
-                  <td data-num><Money centimes={l.amountCentimes} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="o-pf-scroll">
+            <table className="o-list o-pf-table">
+              <thead><tr>
+                <th>{label(k('col.beneficiary'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.reference'))}</th><th data-num>{label(k('col.amount'))}</th>
+              </tr></thead>
+              <tbody>
+                {preview.data.lines.map((l) => (
+                  <tr key={l.paymentId} data-testid={`order-line-${l.paymentId}`}>
+                    <td>{l.beneficiary}</td>
+                    <td dir="ltr">
+                      {l.ribOk ? l.rib : (
+                        <>
+                          <span role="alert">{label(k(l.ribLast4 ? 'ribInvalid' : 'ribMissing'))}</span>
+                          <RibEditor supplierId={l.supplierId} current={null} onSaved={() => void preview.refetch()} />
+                        </>
+                      )}
+                    </td>
+                    <td>{l.reference}</td>
+                    <td data-num><Money centimes={l.amountCentimes} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p><strong>{colon(label(k('order.total')), '')}<Money centimes={preview.data.totalCentimes} /></strong></p>
           <p>{preview.data.totalWordsFr}</p>
           <label className="o-field o-money__row">{label(k('city'))}
@@ -300,27 +302,29 @@ function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' 
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (q.data.length === 0) return <Empty help={label(k('emptyLetters'))} />;
   return (
-    <table className="o-list o-pf-table">
-      <thead><tr>
-        <th>{label(k('col.number'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.bank'))}</th>
-        <th data-num>{label(k(kind === 'transfer_order' ? 'col.lines' : 'col.quantity'))}</th>
-        {kind === 'transfer_order' && <th data-num>{label(k('col.amount'))}</th>}
-        <th data-num>{label(k('col.prints'))}</th><th>{label(k('col.actions'))}</th>
-      </tr></thead>
-      <tbody>
-        {q.data.map((l) => (
-          <tr key={l.id} data-testid={`letter-${l.id}`}>
-            <td dir="ltr">{l.displayNumber}</td>
-            <td dir="ltr">{l.letterDate}</td>
-            <td>{dash(l.accountLabel, l.bankName)}</td>
-            <td data-num>{kind === 'transfer_order' ? l.lineCount : l.quantity}</td>
-            {kind === 'transfer_order' && <td data-num><Money centimes={l.totalCentimes ?? 0} /></td>}
-            <td data-num>{l.printCount}</td>
-            <td>{canReprint && <button type="button" className="o-button" onClick={() => onReprint(l)}>{label(k('reprint.button'))}</button>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="o-pf-scroll">
+      <table className="o-list o-pf-table">
+        <thead><tr>
+          <th>{label(k('col.number'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.bank'))}</th>
+          <th data-num>{label(k(kind === 'transfer_order' ? 'col.lines' : 'col.quantity'))}</th>
+          {kind === 'transfer_order' && <th data-num>{label(k('col.amount'))}</th>}
+          <th data-num>{label(k('col.prints'))}</th><th>{label(k('col.actions'))}</th>
+        </tr></thead>
+        <tbody>
+          {q.data.map((l) => (
+            <tr key={l.id} data-testid={`letter-${l.id}`}>
+              <td dir="ltr">{l.displayNumber}</td>
+              <td dir="ltr">{l.letterDate}</td>
+              <td>{dash(l.accountLabel, l.bankName)}</td>
+              <td data-num>{kind === 'transfer_order' ? l.lineCount : l.quantity}</td>
+              {kind === 'transfer_order' && <td data-num><Money centimes={l.totalCentimes ?? 0} /></td>}
+              <td data-num>{l.printCount}</td>
+              <td>{canReprint && <button type="button" className="o-button" onClick={() => onReprint(l)}>{label(k('reprint.button'))}</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -353,32 +357,34 @@ export function LettresBanque() {
 
         <h2>{label(k('orders.title'))}</h2>
         {candidates.isPending ? <Loading rows={3} /> : candidates.isError ? <p role="alert">{failure(candidates.error)}</p> : candidates.data.length === 0 ? <Empty help={label(k('orders.empty'))} /> : (
-          <table className="o-list o-pf-table">
-            <thead><tr>
-              <th />
-              <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
-              <th data-num>{label(k('col.amount'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.order'))}</th>
-            </tr></thead>
-            <tbody>
-              {candidates.data.map((c) => (
-                <tr key={c.paymentId} data-testid={`candidate-${c.paymentId}`}>
-                  <td>
-                    {canOrder && (
-                      <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={c.letterNumber !== null}
-                        checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
-                    )}
-                  </td>
-                  <td dir="ltr">{c.number}</td>
-                  <td dir="ltr">{c.paidOn}</td>
-                  <td>{c.supplierName}</td>
-                  <td>{c.bankAccountLabel ?? '—'}</td>
-                  <td data-num><Money centimes={c.amountCentimes} /></td>
-                  <td>{label(k(c.ribOk ? 'ribOk' : 'ribMissing'))}</td>
-                  <td dir="ltr">{c.letterNumber ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="o-pf-scroll">
+            <table className="o-list o-pf-table">
+              <thead><tr>
+                <th />
+                <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
+                <th data-num>{label(k('col.amount'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.order'))}</th>
+              </tr></thead>
+              <tbody>
+                {candidates.data.map((c) => (
+                  <tr key={c.paymentId} data-testid={`candidate-${c.paymentId}`}>
+                    <td>
+                      {canOrder && (
+                        <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={c.letterNumber !== null}
+                          checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
+                      )}
+                    </td>
+                    <td dir="ltr">{c.number}</td>
+                    <td dir="ltr">{c.paidOn}</td>
+                    <td>{c.supplierName}</td>
+                    <td>{c.bankAccountLabel ?? '—'}</td>
+                    <td data-num><Money centimes={c.amountCentimes} /></td>
+                    <td>{label(k(c.ribOk ? 'ribOk' : 'ribMissing'))}</td>
+                    <td dir="ltr">{c.letterNumber ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {mixed && <p role="alert" className="o-field__error">{label(k('err.mixed_debit_accounts'))}</p>}
         {canOrder && (
@@ -399,23 +405,25 @@ export function LettresBanque() {
               </p>
             )}
             {books.isPending ? <Loading rows={2} /> : books.isError ? <p role="alert">{failure(books.error)}</p> : books.data.length === 0 ? <Empty help={label(k('books.empty'))} /> : (
-              <table className="o-list o-pf-table">
-                <thead><tr>
-                  <th>{label(k('col.type'))}</th><th>{label(k('col.book'))}</th><th>{label(k('col.account'))}</th>
-                  <th data-num>{label(k('col.free'))}</th><th>{label(k('col.actions'))}</th>
-                </tr></thead>
-                <tbody>
-                  {books.data.map((b) => (
-                    <tr key={b.id} data-testid={`book-${b.id}`}>
-                      <td>{label(k(b.kind === 'cheque' ? 'kind.cheque' : 'kind.lcn'))}</td>
-                      <td dir="ltr">{[b.series, b.firstNumber, b.lastNumber].filter(Boolean).join(' · ')}</td>
-                      <td>{dash(b.accountLabel, b.bankName)}</td>
-                      <td data-num>{b.freeLeaves}{b.suggest ? ` — ${label(k('books.low'))}` : ''}</td>
-                      <td><button type="button" className="o-button" onClick={() => setBook(b)}>{label(k('books.request'))}</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="o-pf-scroll">
+                <table className="o-list o-pf-table">
+                  <thead><tr>
+                    <th>{label(k('col.type'))}</th><th>{label(k('col.book'))}</th><th>{label(k('col.account'))}</th>
+                    <th data-num>{label(k('col.free'))}</th><th>{label(k('col.actions'))}</th>
+                  </tr></thead>
+                  <tbody>
+                    {books.data.map((b) => (
+                      <tr key={b.id} data-testid={`book-${b.id}`}>
+                        <td>{label(k(b.kind === 'cheque' ? 'kind.cheque' : 'kind.lcn'))}</td>
+                        <td dir="ltr">{[b.series, b.firstNumber, b.lastNumber].filter(Boolean).join(' · ')}</td>
+                        <td>{dash(b.accountLabel, b.bankName)}</td>
+                        <td data-num>{b.freeLeaves}{b.suggest ? ` — ${label(k('books.low'))}` : ''}</td>
+                        <td><button type="button" className="o-button" onClick={() => setBook(b)}>{label(k('books.request'))}</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             <LettersTable kind="book_request" canReprint onReprint={setReprint} />
           </>

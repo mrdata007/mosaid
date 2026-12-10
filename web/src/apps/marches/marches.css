@@ -340,6 +340,14 @@
   border-collapse: collapse;
 }
 
+/* Scroll wrapper for wide tables on phones and tablets. */
+.o-mp-table-wrap {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
 .o-mp-table th,
 .o-mp-table td {
   padding: 6px 8px;
