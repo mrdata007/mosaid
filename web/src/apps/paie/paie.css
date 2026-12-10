@@ -41,7 +41,11 @@
   color: var(--o-color-text);
 }
 
-.o-pa-note[data-tone='info'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-pa-note[data-tone='info'] {
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+  border-inline-start: 3px solid var(--o-color-badge-info);
+}
 .o-pa-note[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
 .o-pa-note[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-pa-note[data-tone='danger'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }

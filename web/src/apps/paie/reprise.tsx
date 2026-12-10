@@ -15,6 +15,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { FilePicker } from '../../views/form/FilePicker';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { invalidatePayroll, useEventFor } from './fill';
 import { casablancaToday } from './occasional-logic';
@@ -225,6 +226,7 @@ function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year
   const [lines, setLines] = useState<CsvLine[] | null>(null);
   const [badHeader, setBadHeader] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pickedName, setPickedName] = useState<string | null>(null);
   const [sent, setSent] = useState<{ ok: number; refused: { line: number; why: OpeningRefusal }[] } | null>(null);
 
   function template() {
@@ -285,11 +287,20 @@ function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year
         <label className="o-field__label" htmlFor={`${id}-file`}>
           {t('reprise.csvPick')}
         </label>
-        <input id={`${id}-file`} type="file" className="o-field__input" accept=".csv,text/csv" disabled={busy} onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          void pick(f);
-        }} />
+        <div className="o-field__value">
+          <FilePicker
+            id={`${id}-file`}
+            accept=".csv,text/csv"
+            disabled={busy}
+            fileName={pickedName}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              setPickedName(f?.name ?? null);
+              e.target.value = '';
+              void pick(f);
+            }}
+          />
+        </div>
       </div>
       {badHeader && <Note tone="danger" alert>{t('reprise.csvHeader')}</Note>}
       {lines && (

@@ -9,6 +9,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { MonthInput } from '../../views/form/MonthInput';
 import { ErrorState, Loading } from '../../views/states/states';
 import { useEventFor, useWrite } from './fill';
 import {
@@ -80,7 +81,7 @@ function CimrCard({ rows }: { rows: SettingsRow[] }) {
               {t('reglages.from')}
             </label>
             <div className="o-field__value">
-              <input id="pa-cimr-month" className="o-field__input" type="month" dir="ltr" aria-invalid={problem === 'month' || undefined} value={d.month} onChange={(e) => set({ month: e.target.value })} />
+              <MonthInput id="pa-cimr-month" invalid={problem === 'month'} value={d.month} onChange={(month) => set({ month })} />
             </div>
           </div>
           <div className="o-pa-pair">
