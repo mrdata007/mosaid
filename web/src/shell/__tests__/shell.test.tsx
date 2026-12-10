@@ -383,9 +383,12 @@ describe('states', () => {
     expect(screen.getByRole('status', { name: 'Chargement…' })).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('empty has a default text', () => {
-    render(<Empty help="x" />);
+  it('empty has a default text when no message is passed, and promotes domain help without repeating it', () => {
+    const { rerender } = render(<Empty />);
     expect(screen.getByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    rerender(<Empty help="Aucun compte bancaire enregistré." />);
+    expect(screen.getByText('Aucun compte bancaire enregistré.')).toHaveClass('o-state__title');
+    expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
   });
 
   it.each([

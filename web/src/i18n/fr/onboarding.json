@@ -22,7 +22,7 @@
   "step": {
     "industry": {
       "title": "Votre métier",
-      "hint": "Touchez ce que fait votre entreprise. Une seule touche suffit."
+      "hint": "Choisissez ce que fait votre entreprise. Un seul clic suffit."
     },
     "company": {
       "title": "Votre société",
@@ -143,7 +143,7 @@
   "industry": {
     "title": "Votre métier",
     "tiles": "Activités",
-    "help": "Touchez une ou plusieurs activités. Cela aide Mosaid à vous proposer les bons modèles. Vous pouvez changer à tout moment.",
+    "help": "Sélectionnez une ou plusieurs activités. Cela aide Mosaid à vous proposer les bons modèles. Vous pouvez changer à tout moment.",
     "suggested": "D’après votre demande : {{name}}. Est-ce bien cela ?",
     "confirm": "Oui, confirmer",
     "primary": "Activité principale",

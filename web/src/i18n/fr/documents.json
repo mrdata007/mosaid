@@ -54,7 +54,8 @@
       "references": "Attestations de références",
       "certificat_qualification": "Certificat de qualification",
       "assurance": "Assurance",
-      "vault": "Pièces de la société"
+      "vault": "Pièces de la société",
+      "calc_annex": "Annexe de devis"
     }
   },
   "search": {
