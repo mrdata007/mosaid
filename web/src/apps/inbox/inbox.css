@@ -93,6 +93,12 @@
   background: var(--o-color-surface);
 }
 
+.o-inbox__list th:first-child,
+.o-inbox__list td:first-child {
+  inline-size: 152px;
+  white-space: nowrap;
+}
+
 .o-inbox__list .o-list__row {
   cursor: pointer;
 }

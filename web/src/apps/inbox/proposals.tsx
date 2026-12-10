@@ -12,6 +12,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { localText } from './logic';
 
 type Draft = z.infer<typeof AiDraftRow>;
 
@@ -88,7 +89,7 @@ function ProposalCard({ d, busy, onAccept, onReject }: { d: Draft; busy: boolean
       <Summary d={d} />
       {d.note && <p className="o-proposal__note">{d.note}</p>}
       <p className="o-proposal__by">
-        {t('proposals.by', { name: d.createdByName ?? '—', at: d.createdAtLocal.replace('T', ' ') })}
+        {t('proposals.by', { name: d.createdByName ?? '—', at: localText(d.createdAtLocal) })}
       </p>
       <div className="o-proposal__actions">
         {canDecide && (

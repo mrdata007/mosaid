@@ -54,7 +54,8 @@
       "references": "شهادات المراجع",
       "certificat_qualification": "شهادة التأهيل والتصنيف",
       "assurance": "التأمين",
-      "vault": "وثائق الشركة"
+      "vault": "وثائق الشركة",
+      "calc_annex": "ملحق عرض ثمن"
     }
   },
   "search": {

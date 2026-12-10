@@ -671,7 +671,7 @@
     "cancel": "Annuler",
     "link": "Associer à un article",
     "linkTitle": "Associer le code {{code}}",
-    "linkFind": "Cherchez l'article (nom ou référence), puis touchez-le.",
+    "linkFind": "Cherchez l'article (nom ou référence), puis cliquez dessus.",
     "linkNone": "Aucun article trouvé.",
     "linkTaken": "Ce code est déjà sur un autre article.",
     "linkForbidden": "Vous n'avez pas le droit de modifier les articles.",

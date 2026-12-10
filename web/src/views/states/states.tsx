@@ -29,11 +29,13 @@ export interface EmptyAction {
  */
 export function Empty({ title, help, action, secondary, icon }: { title?: string; help?: string; action?: EmptyAction; secondary?: EmptyAction; icon?: ReactNode }) {
   const { t } = useTranslation();
+  const heading = title ?? (help || t('states.empty'));
+  const sub = title ? help : undefined;
   return (
     <div className="o-state o-state--empty">
       {icon && <span className="o-state__icon" aria-hidden="true">{icon}</span>}
-      <p className="o-state__title">{title ?? t('states.empty')}</p>
-      {help && <p className="o-state__help">{help}</p>}
+      <p className="o-state__title">{heading}</p>
+      {sub && <p className="o-state__help">{sub}</p>}
       {(action || secondary) && (
         <div className="o-state__actions">
           {action && <button type="button" className="o-btn o-btn--primary" onClick={action.onClick}>{action.label}</button>}

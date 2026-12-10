@@ -181,6 +181,57 @@
   color: var(--o-color-link);
 }
 
+/* UI-23: styled accordion for bank-transfer instructions on /abonnement with clear clearance above plan cards */
+.o-offers > .o-plan-transfer {
+  max-inline-size: var(--o-plan-offers-max);
+  margin: 0 auto var(--mo-s-5);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+}
+
+.o-offers > .o-plan-transfer > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+  cursor: pointer;
+  list-style: none;
+}
+
+.o-offers > .o-plan-transfer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.o-offers > .o-plan-transfer > summary::before {
+  content: '';
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-inline-end: 0.125rem solid currentcolor;
+  border-block-end: 0.125rem solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+html[dir='rtl'] .o-offers > .o-plan-transfer > summary::before {
+  transform: rotate(45deg);
+}
+
+.o-offers > .o-plan-transfer[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+html[dir='rtl'] .o-offers > .o-plan-transfer[open] > summary::before {
+  transform: rotate(-45deg);
+}
+
+.o-offers > .o-plan-transfer > p {
+  margin: var(--mo-s-2) 0 0;
+}
+
 .o-offers__cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--o-plan-offer-min), 1fr));
@@ -235,9 +286,14 @@
 
 /* 1455: the price grid (TTC first) and the owner's invoices */
 .o-offer__current {
+  align-self: flex-start;
   margin: 0;
-  color: var(--o-color-text);
+  padding: var(--mo-s-1) var(--mo-s-2);
+  border-radius: var(--mo-r-sm);
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
   font-size: var(--mo-text-sm);
+  font-weight: var(--o-font-weight-strong);
 }
 
 .o-offer__price strong {

@@ -5,6 +5,7 @@
 // download only. The file is never fetched to draw anything: Aperçu / Télécharger open the file route on click.
 import { folderLabel } from './folder-label';
 import {
+  CALC_ANNEX_DOC_TYPE,
   driveDocumentsDeletePermanently,
   driveDocumentsGet,
   driveDocumentsLock,
@@ -441,6 +442,7 @@ export function docTypeOf(v: DocTypeValue): string | null | 'invalid' {
 /** The translated name of a known type, else the custom code. */
 export function docTypeName(code: string | null): string {
   if (!code) return '';
+  if (code === CALC_ANNEX_DOC_TYPE) return i18n.t('filters.docTypes.calc_annex', { ns: 'documents' });
   if (DRIVE_IDENTITY_TYPES.some((type) => type === code)) return i18n.t(`identityType.${code}` as never, { ns: 'documents' }) as string;
   return (VAULT_DOC_TYPES as readonly string[]).includes(code) ? (i18n.t(`filters.docTypes.${code}` as never, { ns: 'documents' }) as string) : code;
 }
