@@ -44,12 +44,12 @@ const accounts = [
   { id: OTHER_ACCOUNT, label: 'Compte LCN', bankName: 'CIH' },
 ];
 
-function renderApp(permissions: string[], extra: FixtureEntry[] = []) {
+function renderApp(permissions: string[], extra: FixtureEntry[] = [], bankAccounts = accounts) {
   const entries: FixtureEntry[] = [
     fixture(mePermissions, permissions),
     ...companyServer(),
     fixture(instrumentBooksList, books),
-    fixture(instrumentBookAccounts, accounts),
+    fixture(instrumentBookAccounts, bankAccounts),
     fixture(instrumentBooksGet, (raw) => {
       const { id } = raw as { id: string };
       return id === BOOK_1
@@ -183,6 +183,16 @@ describe('Carnets screen', { timeout: 30_000 }, () => {
     expect(sent).toMatchObject({ kind: 'cheque', bankAccountId: ACCOUNT, series: 'B', firstNumber: '0000123', lastNumber: '0000150' });
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouveau carnet' })).toBeNull());
+  });
+
+  it('without any bank account says so plainly and links to Comptes bancaires; cannot be saved (owner test 2026-12-10)', async () => {
+    const { user } = renderApp(['supplier_payments.view', 'cheques.issue', 'cash.manage'], [], []);
+    await user.click(await screen.findByRole('button', { name: 'Nouveau carnet' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau carnet' });
+    const msg = await within(dialog).findByTestId('carnets-no-bank');
+    expect(msg).toHaveTextContent('Aucun compte bancaire. Ajoutez d’abord votre compte.');
+    expect(within(msg).getByRole('link', { name: 'Ouvrir Comptes bancaires' })).toHaveAttribute('href', '/a/comptabilite/comptes-bancaires');
+    expect(within(dialog).getByRole('button', { name: 'Créer le carnet' })).toBeDisabled();
   });
 
   it('opens the stubs sheet: one label per leaf number', async () => {

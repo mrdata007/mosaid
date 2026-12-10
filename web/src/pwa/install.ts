@@ -6,7 +6,7 @@ import { isBooleanPref, readPref, writePref } from '../lib/prefs';
 import { isStandalone } from './platform';
 
 export type InstallDevice = 'ios-safari' | 'ios-other' | 'samsung' | 'android-chrome' | 'android-other' | 'desktop';
-export type InstallTab = 'iphone' | 'android' | 'samsung';
+export type InstallTab = 'desktop' | 'iphone' | 'android' | 'samsung';
 
 export const INSTALL_PATH = '/installer';
 
@@ -44,6 +44,7 @@ export function detectInstallDevice(nav: NavInfo = navInfo()): InstallDevice {
 export function installTabFor(device: InstallDevice): InstallTab {
   if (device === 'ios-safari' || device === 'ios-other') return 'iphone';
   if (device === 'samsung') return 'samsung';
+  if (device === 'desktop') return 'desktop';
   return 'android';
 }
 
