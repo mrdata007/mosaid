@@ -67,11 +67,18 @@
     },
     "note": "C’est le même compte. Pas besoin de magasin d’applications.",
     "installNow": "Installer",
+    "titleDesktop": "Installer Mosaid",
+    "installNowHelpDesktop": "Cliquez sur ce bouton, puis sur « Installer ».",
+    "desktop": {
+      "title": "Cliquez sur « Installer »",
+      "body": "Cliquez sur le bouton Installer, ou sur l’icône d’installation dans la barre d’adresse de Chrome ou d’Edge, puis sur « Installer ». Mosaid s’ouvre alors dans sa propre fenêtre."
+    },
     "installNowHelp": "Touchez ce bouton, puis « Installer ».",
     "installedNow": "Mosaid est installé.",
     "alreadyInstalled": "Mosaid est déjà installé sur ce téléphone.",
     "tabsLabel": "Choisir le téléphone",
     "tab": {
+      "desktop": "Ordinateur",
       "iphone": "iPhone / iPad",
       "android": "Android",
       "samsung": "Samsung"

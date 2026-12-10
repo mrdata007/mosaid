@@ -44,7 +44,7 @@ import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { KindIcon, SendIcon } from './kinds';
 import {
-  bpOf, centimesOf, chunkPatch, dayText, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
+  bpOf, centimesOf, chunkPatch, dayText, errorDetailText, keyUnitValue, lineToPatch, linesOf, isEmptyCalc, marginFigures, marginTone, newLine, qtyShow, qtyText, sliderMax, unitText,
   type CalcLine, type CalcSection,
 } from './logic';
 import { CalcPdfActions } from './pdf';
@@ -614,7 +614,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
     </>
   );
   const errorNote = l.state === 'error' && (
-    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: l.errorDetail ?? '' })}</span>
+    <span className="o-calc-note" data-tone="danger">{WARN}{t(`lineErrors.${l.errorCode ?? 'syntax'}` as 'lineErrors.syntax', { detail: errorDetailText(l.errorDetail, l.inputLabels, lang) })}</span>
   );
   const chips = (
     <span className="o-calc-tags">

@@ -1464,6 +1464,8 @@
     "kindLcn": "LCN",
     "account": "Compte bancaire",
     "chooseAccount": "Choisir un compte",
+    "noBank": "Aucun compte bancaire. Ajoutez d’abord votre compte.",
+    "goBank": "Ouvrir Comptes bancaires",
     "series": "Série",
     "firstLeaf": "Premier feuillet",
     "lastLeaf": "Dernier feuillet",

@@ -315,3 +315,73 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
     });
   }
 });
+
+// Ali's 1280 x 631 desktop (Windows 150 %) and a 390 x 844 phone (projects desktop / phone): no bank balance entered and an
+// 8-digit overdue total. A chip in a tile header never sits on the tile's label, and the red strip says its amount
+// with the app's money format (narrow no-break space between thousands), also in Arabic.
+test.describe('Accueil: header chips never touch the label, the strip amount is grouped', () => {
+  for (const lang of ['fr', 'ar'] as const) {
+    test(`no bank balance + 23 662 312,45 DH overdue (${lang})`, async ({ page }) => {
+      const dashboard = dashboardFor(OWNER);
+      if (dashboard.sales) dashboard.sales.overdue = { count: 188, centimes: 2_366_231_245 };
+      if (dashboard.cash) dashboard.cash = { cashCentimes: 1_250_000, bankCentimes: null, bankAsOf: null };
+      await mockApi(page, {
+        permissions: OWNER,
+        first: [fixture(accountingDashboard, dashboard), ...accueilServer(OWNER).filter(({ op }) => op !== accountingDashboard)],
+      });
+      await page.goto(`/a/accueil/accueil?lang=${lang}`);
+      await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      await expect(page.locator('[data-tile="cash"]')).toBeVisible();
+      await settle(page);
+
+      await expect(page.locator('[data-tile="cash"] [data-line="bankMissing"]')).toHaveCount(1);
+
+      // every tile: the corner chip (first line) is one line high, inside the tile and off the label (icon + title)
+      const checked = await page.locator('.o-accueil__grid [data-tile]').evaluateAll((cells) =>
+        cells.map((cell) => {
+          const head = cell.querySelector('.o-accueil__head');
+          if (!head) return { id: cell.getAttribute('data-tile'), chipOnLabel: false, tooTall: false, outside: false };
+          // the label is the icon and the title text (the head row itself spans the whole tile)
+          const range = document.createRange();
+          range.selectNodeContents(head.querySelector('.o-accueil__title')!);
+          const t = range.getBoundingClientRect();
+          const i = head.querySelector('.o-accueil__icon')!.getBoundingClientRect();
+          const label = { left: Math.min(t.left, i.left), right: Math.max(t.right, i.right), top: Math.min(t.top, i.top), bottom: Math.max(t.bottom, i.bottom) };
+          const apartFrom = (r: { left: number; right: number; top: number; bottom: number }, c: DOMRect) => c.right <= r.left + 0.5 || c.left >= r.right - 0.5 || c.bottom <= r.top + 0.5 || c.top >= r.bottom - 0.5;
+          const line = cell.querySelector('.o-accueil__line:first-child');
+          const chip = line?.getBoundingClientRect();
+          const tile = cell.getBoundingClientRect();
+          const cs = line ? getComputedStyle(line) : null;
+          const corner = cs?.position === 'absolute';
+          const lh = cs ? parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3 : 0;
+          return {
+            id: `${cell.getAttribute('data-tile')} chip ${chip ? JSON.stringify([chip.left, chip.right, chip.top, chip.bottom].map(Math.round)) : '-'} title ${JSON.stringify([t.left, t.right, t.top, t.bottom].map(Math.round))} icon ${JSON.stringify([i.left, i.right, i.top, i.bottom].map(Math.round))} label ${JSON.stringify([label.left, label.right, label.top, label.bottom].map(Math.round))}`,
+            chipOnLabel: !!chip && corner && !(apartFrom(t, chip) && apartFrom(i, chip)),
+            tooTall: !!chip && corner && chip.height > lh + 8,
+            outside: !!chip && (chip.left < tile.left - 1 || chip.right > tile.right + 1),
+          };
+        }),
+      );
+      for (const c of checked) {
+        expect(c.chipOnLabel, `${lang} tile ${c.id}: chip crosses the label`).toBe(false);
+        expect(c.tooTall, `${lang} tile ${c.id}: chip wraps onto several lines`).toBe(false);
+        expect(c.outside, `${lang} tile ${c.id}: chip leaves the tile`).toBe(false);
+      }
+      // the Trésorerie note box vs its label box, measured directly
+      const cashLabel = (await page.locator('[data-tile="cash"] .o-accueil__title').boundingBox())!;
+      const note = (await page.locator('[data-tile="cash"] [data-line="bankMissing"]').boundingBox())!;
+      const apart = note.y >= cashLabel.y + cashLabel.height - 1 || note.x >= cashLabel.x + cashLabel.width - 1 || note.x + note.width <= cashLabel.x + 1;
+      expect(apart, `${lang} bank note ${JSON.stringify(note)} vs label ${JSON.stringify(cashLabel)}`).toBe(true);
+
+      // the red strip: 23 662 312,45 DH, grouped by narrow no-break spaces, Western digits
+      const strip = page.locator('.design-strip[data-urgent]');
+      await expect(strip).toBeVisible();
+      const text = (await strip.locator('.mo-money').innerText()).trim();
+      expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[   ]DH/);
+      expect(text.replace(/[  ]/g, ' ')).toBe('23 662 312,45 DH');
+
+      const wide = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+      expect(wide.s).toBeLessThanOrEqual(wide.c);
+    });
+  }
+});

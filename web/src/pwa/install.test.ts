@@ -54,7 +54,7 @@ describe('detectInstallDevice', () => {
     expect(installTabFor('samsung')).toBe('samsung');
     expect(installTabFor('android-chrome')).toBe('android');
     expect(installTabFor('android-other')).toBe('android');
-    expect(installTabFor('desktop')).toBe('android');
+    expect(installTabFor('desktop')).toBe('desktop');
   });
 });
 
