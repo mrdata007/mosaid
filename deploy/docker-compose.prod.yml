@@ -290,7 +290,7 @@ services:
     tmpfs: [/tmp]
     read_only: true
     <<: *hardening
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 0.5
     pids_limit: 100
     networks:

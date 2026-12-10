@@ -109,6 +109,8 @@ export const API_ONLY_CODES = [
   // a send of the same document is running or has just left)
   'company_email_missing',
   'send_in_progress',
+  // 1494: per-company module switch disabled by staff (403; nothing deleted)
+  'module_disabled',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
@@ -31,6 +31,17 @@ async function perms(token: string): Promise<string[]> {
   const res = await app.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer(token), payload: {} });
   expect(res.statusCode).toBe(200);
   return (res.json() as { data: string[] }).data;
+}
+async function company(token: string): Promise<{ ublEnabled?: boolean }> {
+  const res = await app.inject({ method: 'POST', url: '/v1/op/me.company', headers: bearer(token), payload: {} });
+  expect(res.statusCode).toBe(200);
+  return (res.json() as { data: { ublEnabled?: boolean } }).data;
+}
+async function postInvoice(c: InvoicingCo): Promise<string> {
+  const id = await createInvoice(t, c.as('owner'), c.p.customer, [serviceLine(10000)]);
+  await approveInvoiceText(t, c, id);
+  await t.asUser(c.as('owner'), (q) => q('SELECT app.post_invoice($1)', [id]));
+  return id;
 }
 const setModule = (company: string, module: string, enabled: boolean) =>
   t.db.query('INSERT INTO public.company_modules (company_id, module, enabled) VALUES ($1, $2, $3) ON CONFLICT (company_id, module) DO UPDATE SET enabled = EXCLUDED.enabled', [company, module, enabled]);
@@ -70,10 +81,38 @@ describe('me.permissions and the module switches', () => {
     expect(await perms(tok(Z, 'owner'))).toEqual(other);
   });
 
-  it('on again: everything comes back exactly as it was; UBL and Multi-dépôts hide no menu (stored only)', async () => {
+  it('on again: everything comes back exactly as it was; UBL keeps sales.view in me.permissions but gates me.company.ublEnabled and GET /v1/invoices/:id/ubl', async () => {
     const full = await perms(tok(Z, 'owner'));
     for (const m of ['btp', 'marches', 'paie']) await setModule(C.co.companyId, m, true);
+    const invC = await postInvoice(C);
+    const invZ = await postInvoice(Z);
+
+    // Default (no row): ublEnabled is true and GET /v1/invoices/:id/ubl returns 200 application/xml
+    expect((await company(tok(C, 'owner'))).ublEnabled).toBe(true);
+    const okBefore = await app.inject({ method: 'GET', url: `/v1/invoices/${invC}/ubl`, headers: bearer(tok(C, 'owner')) });
+    expect(okBefore.statusCode, okBefore.body).toBe(200);
+    expect(okBefore.headers['content-type']).toMatch(/^application\/xml/);
+
+    // Disable ubl for C: me.permissions still keeps sales.view, me.company says ublEnabled: false,
+    // and GET /v1/invoices/:id/ubl returns 403 { code: 'module_disabled' } (Z stays untouched)
     await setModule(C.co.companyId, 'ubl', false);
     expect(await perms(tok(C, 'owner'))).toEqual(full);
+    expect((await company(tok(C, 'owner'))).ublEnabled).toBe(false);
+    expect((await company(tok(Z, 'owner'))).ublEnabled).toBe(true);
+
+    const blockedC = await app.inject({ method: 'GET', url: `/v1/invoices/${invC}/ubl`, headers: bearer(tok(C, 'owner')) });
+    expect(blockedC.statusCode).toBe(403);
+    expect(blockedC.json()).toEqual({ code: 'module_disabled' });
+
+    const okZ = await app.inject({ method: 'GET', url: `/v1/invoices/${invZ}/ubl`, headers: bearer(tok(Z, 'owner')) });
+    expect(okZ.statusCode, okZ.body).toBe(200);
+    expect(okZ.headers['content-type']).toMatch(/^application\/xml/);
+
+    // Re-enable ubl for C: me.company says ublEnabled: true and UBL export returns 200 application/xml again
+    await setModule(C.co.companyId, 'ubl', true);
+    expect((await company(tok(C, 'owner'))).ublEnabled).toBe(true);
+    const okAfter = await app.inject({ method: 'GET', url: `/v1/invoices/${invC}/ubl`, headers: bearer(tok(C, 'owner')) });
+    expect(okAfter.statusCode, okAfter.body).toBe(200);
+    expect(okAfter.headers['content-type']).toMatch(/^application\/xml/);
   });
 });

@@ -432,22 +432,24 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
   ),
   ribbon: ribbonOf,
-  actions(r) {
+  actions(r, ctx) {
     if (!r) return [];
     if (r.kind === 'opening') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
       return owed ? [paymentAction] : [];
     }
+    // 1494: hide UBL XML export when staff disabled the company's 'ubl' module (default / unset = enabled).
+    const ubl = ctx.company?.ublEnabled === false ? [] : [ublDownloadAction];
     if (r.kind === 'credit_note') {
       // C-13: as the invoice, no Avoir
       if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
-      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, ublDownloadAction];
+      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, ...ubl];
       return [preview];
     }
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
-      return [sendAction, ...(owed ? [paymentAction] : []), preview, ublDownloadAction, creditNoteAction];
+      return [sendAction, ...(owed ? [paymentAction] : []), preview, ...ubl, creditNoteAction];
     }
     return [preview];
   },

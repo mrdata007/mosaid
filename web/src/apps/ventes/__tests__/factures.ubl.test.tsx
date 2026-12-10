@@ -30,14 +30,14 @@ const XML = '<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:
 const ublRoute = (id: string) => `GET /v1/invoices/${id}/ubl`;
 const xmlAnswer = (headers: Record<string, string> = {}): Answer => ({ status: 200, body: XML, headers: new Headers({ 'content-type': 'application/xml', ...headers }) });
 
-function renderAt(id: string, route: Answer, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function renderAt(id: string, route: Answer, opts: { permissions?: string[]; first?: FixtureEntry[]; ublEnabled?: boolean } = {}) {
   const orders = ordersState();
   const inv = invoicingServer(orders, { live: true });
   const transport = fixtureTransport(
     [
       fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage', 'sales.post', 'payments.view']),
       ...(opts.first ?? []),
-      ...companyServer({ invoicingLive: true }),
+      ...companyServer({ invoicingLive: true, ...(opts.ublEnabled !== undefined ? { ublEnabled: opts.ublEnabled } : {}) }),
       ...ordersServer(undefined, orders),
       ...inv.entries,
       ...salesServer().entries,
@@ -112,6 +112,26 @@ describe('Télécharger XML (UBL 2.1)', () => {
     renderAt(FORM_INVOICES.posted, xmlAnswer(), { permissions: ['payments.view'] });
     await new Promise((r) => setTimeout(r, 300));
     expect(screen.queryByRole('button', BUTTON)).toBeNull();
+  });
+
+  it('when ublEnabled is false, the button is hidden on posted invoices and credit notes; when true (or unset) it is shown', async () => {
+    const { user } = renderAt(FORM_INVOICES.posted, xmlAnswer(), { ublEnabled: false });
+    expect(await screen.findByRole('button', { name: 'Avoir' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', BUTTON)).toBeNull());
+    // Also hidden on a posted credit note
+    await user.click(screen.getByRole('button', { name: 'Avoir' }));
+    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: 'Extourner' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cet avoir ?' });
+    await user.click(within(sheet).getByRole('button', { name: "Confirmer l'avoir" }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', BUTTON)).toBeNull();
+  }, 25_000);
+
+  it('when ublEnabled is explicitly true, the button is shown', async () => {
+    renderAt(FORM_INVOICES.posted, xmlAnswer(), { ublEnabled: true });
+    expect(await screen.findByRole('button', BUTTON)).toBeInTheDocument();
   });
 
   it('VAT rounding warning header: the file is still saved and a notice says so', async () => {

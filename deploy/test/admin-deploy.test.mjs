@@ -49,7 +49,7 @@ test('admin-api: own login only, never the migration login or the customer API l
   assert.match(a, /WEB_APP_URL: \$\{WEB_APP_URL:-https:\/\/\$\{APP_DOMAIN:\?/, 'the address on the access sheets (S4-2)');
 });
 
-test('admin-api: same image, admin entry, internal address, hardened, 256 MB, no volume, not published', () => {
+test('admin-api: same image, admin entry, internal address, hardened, 512 MB, no volume, not published', () => {
   const a = service('admin-api');
   assert.match(a, /image: mosaid-api:\$\{MOSAID_IMAGE_TAG:-local\}/);
   assert.match(a, /command: \["node_modules\/\.bin\/tsx", "src\/admin\/main\.ts"\]/);
@@ -58,7 +58,7 @@ test('admin-api: same image, admin entry, internal address, hardened, 256 MB, no
   assert.match(a, /NODE_ENV: production/);
   assert.match(a, /read_only: true/);
   assert.match(a, /<<: \*hardening/);
-  assert.match(a, /mem_limit: 256m/);
+  assert.match(a, /mem_limit: 512m/);
   assert.match(a, /tmpfs: \[\/tmp\]/);
   assert.ok(!/^\s+volumes:/m.test(a), 'no volume');
   assert.ok(!/^\s+ports:/m.test(a), 'not published');

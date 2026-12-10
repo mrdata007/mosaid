@@ -23,6 +23,8 @@ export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCo
           { name: 'invoices.get', shop: false, stepUp: false },
           { invoiceId: req.params.id },
         );
+        const mod = await conn.query<{ enabled: boolean }>(`SELECT app.company_module_enabled('ubl') AS enabled`);
+        if (!mod[0]?.enabled) throw new ApiError(403, 'module_disabled');
         const rows = await conn.query<{ invoice: EinvoiceInput | null }>('SELECT app.invoice_ubl_source($1) AS invoice', [
           req.params.id,
         ]);

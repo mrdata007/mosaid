@@ -68,6 +68,8 @@ export const meCompany = defineOp({
     customerPortalAvailable: z.boolean().optional(),
     /** 1250 (W5-7): short public code in portail.mosaid.ma/<portalCode>; null until switched on once. */
     portalCode: z.string().nullable().optional(),
+    /** 1494: per-company module switch for UBL 2.1 XML export (default true; absent on older servers -> treated as enabled). */
+    ublEnabled: z.boolean().optional(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
     /**

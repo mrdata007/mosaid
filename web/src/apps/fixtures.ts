@@ -226,6 +226,8 @@ export function companyServer(
     payrollAvailable?: boolean;
     /** 1190: W5-2 cash forecast switch. */
     cashForecast?: boolean;
+    /** 1494: per-company module switch for UBL 2.1 XML export. */
+    ublEnabled?: boolean;
     permissions?: string[];
     recoveryEmail?: string | null;
     /** 0727: 'ht' unless said (the default of a new company). */
@@ -290,6 +292,7 @@ export function companyServer(
       payrollEnabled: state.payrollEnabled,
       payrollAvailable: init.payrollAvailable ?? true,
       cashForecast: state.cashForecast,
+      ...(init.ublEnabled !== undefined ? { ublEnabled: init.ublEnabled } : {}),
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
       invoicingAutoNotice: isOwner && state.invoicingAutoNotice,
       costBasis: state.costBasis,
