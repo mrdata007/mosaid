@@ -21,6 +21,8 @@
 .o-cw-table-wrap {
   overflow-x: auto;
   max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 
 .o-cw-table th,
