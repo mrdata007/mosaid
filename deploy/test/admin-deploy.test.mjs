@@ -59,6 +59,11 @@ test('admin-api: same image, admin entry, internal address, hardened, 512 MB, no
   assert.match(a, /read_only: true/);
   assert.match(a, /<<: \*hardening/);
   assert.match(a, /mem_limit: 512m/);
+  // #525: override api.Dockerfile's UV_THREADPOOL_SIZE=16 and cap glibc arenas so 32 MB scrypt / 19 MB argon2id
+  // buffers return to the kernel instead of ratcheting anon-rss into cgroup OOM.
+  assert.match(a, /UV_THREADPOOL_SIZE: "4"/);
+  assert.match(a, /MALLOC_ARENA_MAX: "2"/);
+  assert.match(a, /MALLOC_MMAP_THRESHOLD_: "131072"/);
   assert.match(a, /tmpfs: \[\/tmp\]/);
   assert.ok(!/^\s+volumes:/m.test(a), 'no volume');
   assert.ok(!/^\s+ports:/m.test(a), 'not published');

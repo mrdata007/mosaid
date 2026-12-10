@@ -103,16 +103,28 @@ describe('status change', () => {
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests')).toHaveLength(2));
   });
 
-  it('a refusal is said, nothing reloaded', async () => {
-    const { user, calls } = setup('exploitation', { [`POST /demo-requests/${ID2}/status`]: [fail(400, 'invalid_event')] });
+  it('a clear refusal is said inside the dialog (kept open), nothing reloaded', async () => {
+    const { user, calls } = setup('exploitation', { [`POST /demo-requests/${ID2}/status`]: [fail(400, 'invalid_input')] });
     await screen.findByText('Karim Retour');
     await user.click(screen.getByRole('button', { name: 'Changer le suivi de Karim Retour' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Nouveau suivi')).toHaveValue('contacted');
     await user.type(within(dialog).getByLabelText('Motif (noté au journal)'), REASON);
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Cette action a déjà été envoyée avec d'autres valeurs.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Une valeur n'est pas valide.");
+    expect(screen.getByRole('dialog')).toBe(dialog);
     expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests')).toHaveLength(1);
+  });
+
+  it('an unclear failure (invalid_event) keeps the dialog, says to check first and reads the list again', async () => {
+    const { user, calls } = setup('exploitation', { [`POST /demo-requests/${ID2}/status`]: [fail(400, 'invalid_event')] });
+    await screen.findByText('Karim Retour');
+    await user.click(screen.getByRole('button', { name: 'Changer le suivi de Karim Retour' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Motif (noté au journal)'), REASON);
+    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Vérifiez d’abord/);
+    await waitFor(() => expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests')).toHaveLength(2));
   });
 });
 

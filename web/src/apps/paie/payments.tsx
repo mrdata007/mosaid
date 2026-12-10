@@ -25,7 +25,7 @@ import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { parseMoney } from '../../views/form/parse';
-import { useToast } from '../../views/states/states';
+import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { invalidatePayroll, useEventFor, useWrite } from './fill';
 import { refusalDetailOf, refusalOf, type RefusalCode, type Run } from './logic';
 import { Chip, RefusalLine, useWhen } from './ui';
@@ -155,6 +155,14 @@ function formatIsoDay(isoDate: string | undefined, language: string): string {
   }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+// Bank / cash sources must have loaded for real before money moves: while they load or after
+// they failed, show why and keep the confirm button disabled (never an empty bank list).
+function SourcesStatus({ sources }: { sources: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown } }) {
+  if (sources.isPending) return <Loading rows={1} />;
+  if (sources.isError) return <ErrorState error={sources.error} onRetry={() => void sources.refetch()} />;
+  return null;
+}
+
 export function TransferFileDialog({ runId, onClose }: { runId: string; onClose: () => void }) {
   const { t, i18n } = useTranslation('paie');
   const id = useId();
@@ -214,11 +222,12 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
       title={t('transfer.title')}
       onClose={onClose}
       buttons={[
-        { label: t('transfer.download'), primary: !reissueConflict, disabled: dl.busy, onClick: () => void submit(false) },
+        { label: t('transfer.download'), primary: !reissueConflict, disabled: dl.busy || !sources.isSuccess, onClick: () => void submit(false) },
         { label: t('transfer.cancel'), disabled: dl.busy, onClick: onClose },
       ]}
     >
       <div className="o-pa-form">
+        <SourcesStatus sources={sources} />
         <div className="o-pa-field">
           <label className="o-field__label" htmlFor={`${id}-bank`}>{t('transfer.bankAccount')}</label>
           <select id={`${id}-bank`} className="o-field__input" value={chosenBank} onChange={(e) => { dl.clear(); setBankId(e.target.value); }}>
@@ -307,7 +316,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
               type="button"
               className="o-btn"
               data-variant="primary"
-              disabled={dl.busy}
+              disabled={dl.busy || !sources.isSuccess}
               onClick={() => void submit(true)}
             >
               {t('transfer.reissueConfirm')}
@@ -412,11 +421,12 @@ export function RecordPaymentDialog({
       title={t('payments.title')}
       onClose={onClose}
       buttons={[
-        { label: t('payments.confirm'), primary: true, disabled: write.busy, onClick: submit },
+        { label: t('payments.confirm'), primary: true, disabled: write.busy || !sources.isSuccess, onClick: submit },
         { label: t('payments.cancel'), disabled: write.busy, onClick: onClose },
       ]}
     >
       <div className="o-pa-form">
+        <SourcesStatus sources={sources} />
         <div className="o-pa-grid-2">
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-kind`}>{t('payments.kind')}</label>
@@ -552,11 +562,14 @@ export function PostedRunSettlements({ run }: { run: Run }) {
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setShowTransfer(true)}>
             {t('transfer.openButton')}
           </button>
-          <button type="button" className="o-btn o-btn--primary" onClick={() => setShowPayment(true)}>
+          <button type="button" className="o-btn o-btn--primary" disabled={!paymentsQ.isSuccess} onClick={() => setShowPayment(true)}>
             {t('payments.openButton')}
           </button>
         </div>
       )}
+
+      {paymentsQ.isPending && <Loading rows={3} />}
+      {paymentsQ.isError && <ErrorState error={paymentsQ.error} onRetry={() => void paymentsQ.refetch()} />}
 
       {summary && (
         <section className="o-pa-card" aria-labelledby="pa-settlements">
@@ -606,6 +619,8 @@ export function PostedRunSettlements({ run }: { run: Run }) {
           )}
         </section>
       )}
+
+      {batchesQ.isError && <ErrorState error={batchesQ.error} onRetry={() => void batchesQ.refetch()} />}
 
       {batches.length > 0 && (
         <section className="o-pa-card" aria-labelledby="pa-batches">
@@ -724,11 +739,12 @@ export function GiveAdvanceDialog({
       title={t('advances.dialogTitle', { name: employeeName })}
       onClose={onClose}
       buttons={[
-        { label: t('advances.confirm'), primary: true, disabled: write.busy, onClick: submit },
+        { label: t('advances.confirm'), primary: true, disabled: write.busy || !sources.isSuccess, onClick: submit },
         { label: t('advances.cancel'), disabled: write.busy, onClick: onClose },
       ]}
     >
       <div className="o-pa-form">
+        <SourcesStatus sources={sources} />
         <div className="o-pa-grid-2">
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-amt`}>{t('advances.amount')}</label>
@@ -820,7 +836,11 @@ export function EmployeeAdvancesSection({
           </button>
         )}
       </div>
-      {list.length === 0 ? (
+      {q.isPending ? (
+        <Loading rows={2} />
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : list.length === 0 ? (
         <p className="o-pa-help">{t('advances.none')}</p>
       ) : (
         <ul className="o-pa-change-list">

@@ -14,13 +14,14 @@ import { useTranslation } from 'react-i18next';
 import { Pager } from '../../views/Pager';
 import { DateInput } from '../../views/form/DateInput';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
-import { AdminFailure, adminErrorKey } from '../api';
+import { adminErrorKey } from '../api';
 import { formatCount } from '../format';
 import { formatDateTime } from '../i18n';
-import { ReasonDialog } from '../ReasonDialog';
+import { SafeReasonDialog } from '../SafeReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { useSafeWrite } from '../useSafeWrite';
 import { CreateCompanyDialog, type DemoSource } from '../companies/CreateCompany';
 import { ActivationCell, useActivation } from '../companies/Activation';
 import { DemoCompleteBadge, DemoFileDialog } from './DemoFile';
@@ -60,7 +61,8 @@ export function DemoPage() {
   const [next, setNext] = useState<Status>('contacted');
   const [exporting, setExporting] = useState(false);
   const [since, setSince] = useState('');
-  const [failure, setFailure] = useState<string | null>(null);
+  const changeSafe = useSafeWrite(q.data, q.reload, t('demo.checkFirst'));
+  const exportSafe = useSafeWrite(null, q.reload, t('demo.checkFirst'));
   const [converting, setConverting] = useState<DemoSource | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
   const statusId = useId();
@@ -71,34 +73,30 @@ export function DemoPage() {
   const activation = useActivation((q.data?.rows ?? []).flatMap((r) => (r.companyId ? [r.companyId] : [])));
 
   function startChange(r: Row) {
-    setFailure(null);
+    if (changeSafe.busy) return;
+    changeSafe.begin(r.id);
     setNext(r.status === 'new' ? 'contacted' : r.status);
     setChanging(r);
   }
 
   async function change(r: Row, reason: string) {
+    const done = await changeSafe.run(r.id, (clientEventId) =>
+      s.api.write(`/demo-requests/${encodeURIComponent(r.id)}/status`, { status: next }, { reason, clientEventId }),
+    );
+    if (!done) return;
     setChanging(null);
-    try {
-      await s.api.write(`/demo-requests/${encodeURIComponent(r.id)}/status`, { status: next }, { reason });
-      toast.success(t('demo.statusDone'));
-      q.reload();
-    } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    toast.success(t('demo.statusDone'));
+    q.reload();
   }
 
   async function exportCsv(reason: string) {
-    setExporting(false);
-    setFailure(null);
-    try {
-      const csv = await s.api.writeText('/demo-requests/export', { since: since || null }, { reason });
+    const done = await exportSafe.run('export', async (clientEventId) => {
+      const csv = await s.api.writeText('/demo-requests/export', { since: since || null }, { reason, clientEventId });
       saveCsv(csv, csvFileName());
-      toast.success(t('demo.exportDone'));
-    } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    });
+    if (!done) return;
+    setExporting(false);
+    toast.success(t('demo.exportDone'));
   }
 
   const filters = (
@@ -129,7 +127,8 @@ export function DemoPage() {
           type="button"
           className="o-btn o-btn--secondary"
           onClick={() => {
-            setFailure(null);
+            if (exportSafe.busy) return;
+            exportSafe.begin('export');
             setSince('');
             setExporting(true);
           }}
@@ -143,9 +142,9 @@ export function DemoPage() {
 
   return (
     <AdminPage title={t('menu.demo')} middle={filters} end={end}>
-      {failure && (
+      {(changeSafe.error && !changing ? changeSafe.error : exportSafe.error && !exporting ? exportSafe.error : null) && (
         <p className="mo-adm-alert" role="alert">
-          {failure}
+          {changeSafe.error && !changing ? changeSafe.error : exportSafe.error}
         </p>
       )}
       {q.loading && !q.data ? (
@@ -238,7 +237,8 @@ export function DemoPage() {
         </div>
       )}
       {changing && (
-        <ReasonDialog
+        <SafeReasonDialog
+          safe={changeSafe}
           title={t('demo.changeTitle', { name: `${changing.firstName} ${changing.lastName}` })}
           onClose={() => setChanging(null)}
           onConfirm={(reason) => void change(changing, reason)}
@@ -253,18 +253,18 @@ export function DemoPage() {
               ))}
             </select>
           </div>
-        </ReasonDialog>
+        </SafeReasonDialog>
       )}
       {viewing && <DemoFileDialog row={viewing} onClose={() => setViewing(null)} />}
       {converting && <CreateCompanyDialog demo={converting} onClose={() => setConverting(null)} onCreated={() => { q.reload(); activation.reload(); }} />}
       {exporting && (
-        <ReasonDialog title={t('demo.exportTitle')} ready={since === '' || DAY_RE.test(since)} onClose={() => setExporting(false)} onConfirm={(reason) => void exportCsv(reason)}>
+        <SafeReasonDialog safe={exportSafe} title={t('demo.exportTitle')} ready={since === '' || DAY_RE.test(since)} onClose={() => setExporting(false)} onConfirm={(reason) => void exportCsv(reason)}>
           <p className="mo-adm-reason__help">{t('demo.exportHelp')}</p>
           <div className="mo-auth__field">
             <label htmlFor={sinceId}>{t('demo.since')}</label>
             <DateInput id={sinceId} value={since || null} formatHint onChange={(iso) => setSince(iso ?? '')} />
           </div>
-        </ReasonDialog>
+        </SafeReasonDialog>
       )}
     </AdminPage>
   );

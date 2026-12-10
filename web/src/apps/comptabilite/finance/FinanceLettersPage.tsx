@@ -15,7 +15,7 @@ import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { Money } from '../../../i18n/Money';
 import { formatDateValue } from '../../../views/list/widgets';
-import { Empty, Loading } from '../../../views/states/states';
+import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import './finance.css';
 
 const SP = ' ';
@@ -80,6 +80,14 @@ export function FinanceLettersPage() {
   const [busy, setBusy] = useState(false);
 
   if (status.isPending || (canRead && list.isPending)) return <Loading rows={4} />;
+
+  if (status.isError) {
+    return (
+      <div className="mo-fin-page">
+        <ErrorState error={status.error} onRetry={() => void status.refetch()} />
+      </div>
+    );
+  }
 
   if (!status.data?.available) {
     return (
@@ -190,7 +198,9 @@ export function FinanceLettersPage() {
         </p>
       )}
 
-      {!letter || !rendered || !s ? (
+      {list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : !letter || !rendered || !s ? (
         <Empty title={t('financeAgent.noLetter')} />
       ) : (
         <div className="mo-fin-layout">
