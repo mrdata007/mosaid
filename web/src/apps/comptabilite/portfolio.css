@@ -64,6 +64,53 @@
   border-block-end-width: 2px;
 }
 
+/* Factures hors délai (UI-10): fit all 9 columns cleanly inside 1280px desktop without clipping right columns */
+.o-pf-table--late {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.o-pf-table--late th,
+.o-pf-table--late td {
+  padding-inline: var(--mo-s-2);
+}
+
+.o-pf-table--late thead th {
+  block-size: auto;
+  padding-block: var(--mo-s-2);
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.o-pf-table--late td:first-child {
+  max-inline-size: 13rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.o-pf-table--late :is(.o-pf-col-date, .o-pf-col-money, .o-pf-col-days) {
+  inline-size: auto;
+}
+
+/* Comptes bancaires (UI-13): keep action buttons on one horizontal row on desktop */
+.o-bank-table {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.o-bank-table .o-actions-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (width >= 48em) {
+  .o-bank-table .o-actions-inline {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
 .o-pf-col-date {
   inline-size: 120px;
 }
@@ -144,8 +191,16 @@
 }
 
 .o-rp-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-1);
   flex: 1 1 220px;
   max-inline-size: 320px;
+}
+
+.o-rp-search .o-field__value,
+.o-rp-search .o-field__input {
+  inline-size: 100%;
 }
 
 .o-rp-filters {
@@ -644,8 +699,44 @@
 }
 
 .o-pf-filters > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--o-btn-h);
+  padding: var(--mo-s-1) var(--mo-s-3);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
   cursor: pointer;
   font-weight: var(--o-font-weight-strong);
+  list-style: none;
+}
+
+.o-pf-filters > summary::-webkit-details-marker {
+  display: none;
+}
+
+.o-pf-filters > summary::before {
+  content: '';
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+html[dir='rtl'] .o-pf-filters > summary::before {
+  transform: rotate(45deg);
+}
+
+.o-pf-filters[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+html[dir='rtl'] .o-pf-filters[open] > summary::before {
+  transform: rotate(-45deg);
 }
 
 .o-pf-filters__grid {

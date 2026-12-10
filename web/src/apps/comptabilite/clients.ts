@@ -67,7 +67,20 @@ export const paymentBadge = (r: { kind: string; status: string; paymentState: st
 function invoicesListDef(kind: 'invoices' | 'credit_notes') {
   const draftRow = (r: InvoiceRow) => r.status === 'draft';
   const columns: ColumnDef<InvoiceRow>[] = [
-    { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : '/'), sort: 'number', strong: true, width: 120, danger: late, info: draftRow },
+    {
+      id: 'number',
+      labelKey: f('columns.number'),
+      widget: 'text',
+      value: (r) =>
+        r.displayNumber ??
+        r.openingRef ??
+        (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : r.status === 'draft' ? i18n.t('factures.status.draft', { ns: 'compta' }) : '/'),
+      sort: 'number',
+      strong: true,
+      width: 120,
+      danger: late,
+      info: draftRow,
+    },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 116, danger: late, info: draftRow },

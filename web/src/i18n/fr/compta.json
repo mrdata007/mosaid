@@ -733,7 +733,7 @@
     },
     "desc": {
       "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. S'active uniquement lorsque les mentions obligatoires sont vérifiées.",
-      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne peut plus être modifié dès que la facturation officielle est activée ou qu'une facture est numérotée.",
+      "numberFormat": "Exemple : FA-2026-0001. Ne peut plus être modifié dès que la facturation officielle est activée ou qu'une facture est numérotée.",
       "costBasis": "Oui : le stock et les coûts sont comptés hors taxes, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
     },
     "errors": {
@@ -1270,7 +1270,7 @@
     "asOfToday": "Sans date : aujourd'hui.",
     "aging": {
       "scroll": "Faites défiler le tableau pour lire tous les montants.",
-      "note": "Montants calculés par la base de données à la date choisie. Tranches : 1 à 30, 31 à 60, 61 à 90 et plus de 90 jours après l'échéance.",
+      "note": "Montants arrêtés à la date choisie. Tranches : 1 à 30, 31 à 60, 61 à 90 et plus de 90 jours après l'échéance.",
       "customer": "Client",
       "supplier": "Fournisseur",
       "noName": "Sans nom",
@@ -1304,7 +1304,7 @@
       "emptySuppliers": "Aucune somme due aux fournisseurs à cette date."
     },
     "vat": {
-      "note": "TVA du mois calculée par la base de données (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : adressez-vous au comptable pour la déclaration.",
+      "note": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : adressez-vous au comptable pour la déclaration.",
       "rate": "{{value}} %",
       "rateUnknown": "Taux non précisé",
       "badYear": "Année entre 2000 et 2100, sur 4 chiffres.",

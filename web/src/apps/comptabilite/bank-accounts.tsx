@@ -253,7 +253,7 @@ export function BankAccounts() {
           <Empty help={label(bk('empty'))} />
         ) : (
           <div className="o-table-wrap">
-            <table className="o-list">
+            <table className="o-list o-pf-table o-bank-table">
               <thead>
                 <tr>
                   <th>{label(bk('label'))}</th>
@@ -270,12 +270,12 @@ export function BankAccounts() {
                       {a.label}
                       {a.isDefault && <span className="o-badge" style={{ marginInlineStart: '0.5rem' }}>{label(bk('defaultBadge'))}</span>}
                     </td>
-                    <td>{a.bankName}</td>
-                    <td dir="ltr">{ribMask(a.ribLast4)}</td>
-                    <td>{label(bk(a.active ? 'active' : 'inactive'))}</td>
+                    <td data-label={label(bk('bankName'))}>{a.bankName}</td>
+                    <td dir="ltr" data-label={label(bk('rib'))}>{ribMask(a.ribLast4)}</td>
+                    <td data-label={label(bk('status'))}>{label(bk(a.active ? 'active' : 'inactive'))}</td>
                     {canManage && (
-                      <td>
-                        <div className="o-actions-inline" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <td className="o-carnets-actions">
+                        <div className="o-actions-inline">
                           {a.active && (
                             <button type="button" className="o-btn o-btn--secondary" onClick={() => setModal({ kind: 'edit', account: a })}>
                               {label(bk('edit'))}

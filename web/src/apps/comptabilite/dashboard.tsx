@@ -23,7 +23,7 @@ import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import type { LabelKey } from '../registry';
+import { planLockedToken, type LabelKey } from '../registry';
 import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
 import './comptabilite.css';
 import './dashboard.css';
@@ -118,6 +118,15 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       links: [
         ...(canViewBank ? [{ id: 'reconcile', labelKey: k('reconcileLink'), to: `${BASE}/rapprocher` }] : []),
         ...(canManageCash ? [{ id: 'accounts', labelKey: k('bankAccountsLink'), to: `${BASE}/comptes-bancaires` }] : []),
+        ...(!granted.has(planLockedToken('pro')) && grants(granted, ['payments.view'])
+          ? [{ id: 'portefeuille', labelKey: 'compta:menu.portefeuille' as LabelKey, to: `${BASE}/portefeuille` }]
+          : []),
+        ...(!granted.has(planLockedToken('pro')) && grants(granted, ['supplier_payments.view'])
+          ? [{ id: 'chequesEmis', labelKey: 'compta:menu.cheques-emis' as LabelKey, to: `${BASE}/cheques-emis` }]
+          : []),
+        ...(grants(granted, ['supplier_payments.view'])
+          ? [{ id: 'carnets', labelKey: 'compta:menu.carnets' as LabelKey, to: `${BASE}/carnets` }]
+          : []),
         { id: 'newTx', labelKey: k('newTransaction'), stub: true },
         { id: 'import', labelKey: k('importFile'), stub: true },
       ],
