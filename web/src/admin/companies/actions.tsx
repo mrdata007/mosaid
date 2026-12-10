@@ -6,10 +6,10 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../views/states/states';
-import { AdminFailure, adminErrorKey } from '../api';
 import { GIB } from '../format';
-import { PinCancelled, usePinGate } from '../security/PinGate';
-import { ReasonDialog } from '../ReasonDialog';
+import { usePinGate } from '../security/PinGate';
+import { SafeReasonDialog } from '../SafeReasonDialog';
+import { useSafeWrite } from '../useSafeWrite';
 import { useAdminSession } from '../session';
 import type { Company } from './CompanyPage';
 import { SECTORS, useSectorLabel } from './status';
@@ -61,7 +61,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   const toast = useToast();
   const sectorLabel = useSectorLabel();
   const [open, setOpen] = useState<Kind | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  // one clientEventId per opened dialog, one write at a time, the dialog stays open until it went through
+  const safe = useSafeWrite(company, onDone, t('actions.checkFirst'));
   // the fields of the open dialog
   const [days, setDays] = useState('30');
   const [tier, setTier] = useState<PlanTier>(company.planTier);
@@ -84,7 +85,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   const path = (p: string) => `/companies/${encodeURIComponent(c.id)}/${p}`;
 
   function start(k: Kind) {
-    setFailure(null);
+    if (safe.busy) return;
+    safe.begin(k);
     setDays('30');
     setTier(c.planTier);
     setAiPacks('1');
@@ -101,7 +103,6 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   }
 
   async function send(k: Kind, reason: string) {
-    setOpen(null);
     let route = '';
     let body: Record<string, unknown> = {};
     switch (k) {
@@ -147,15 +148,12 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         body = { quotaBytes: goToBytes(go) };
         break;
     }
-    try {
-      // suspending a company (and any write the server protects) asks the staff PIN, then sends the same call again
-      await withPin(() => s.api.write(path(route), body, { reason }));
-      toast.success(t('actions.done'));
-      onDone();
-    } catch (e) {
-      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    // suspending a company (and any write the server protects) asks the staff PIN, then sends the same call again (same id)
+    const done = await safe.run(k, (clientEventId) => withPin(() => s.api.write(path(route), body, { reason, clientEventId })));
+    if (!done) return;
+    setOpen(null);
+    toast.success(t('actions.done'));
+    onDone();
   }
 
   const daysOk = /^\d{1,3}$/.test(normalizeNumberText(days)) && Number(normalizeNumberText(days)) >= 1 && Number(normalizeNumberText(days)) <= 365;
@@ -324,15 +322,15 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         {btn('budget', t('actions.budget'))}
         {btn('quota', t('actions.quota'))}
       </div>
-      {failure && (
+      {safe.error && !open && (
         <p className="mo-adm-alert" role="alert">
-          {failure}
+          {safe.error}
         </p>
       )}
       {open && d && (
-        <ReasonDialog title={d.title} ready={d.ready} onClose={() => setOpen(null)} onConfirm={(reason) => void send(open, reason)}>
+        <SafeReasonDialog safe={safe} title={d.title} ready={d.ready} onClose={() => setOpen(null)} onConfirm={(reason) => void send(open, reason)}>
           {d.fields}
-        </ReasonDialog>
+        </SafeReasonDialog>
       )}
     </>
   );

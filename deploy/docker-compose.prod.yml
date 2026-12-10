@@ -32,7 +32,7 @@ x-hardening: &hardening
   cap_drop: [ALL]
 
 # Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB,
-# admin-api 256 MB: about 6.8 GB worst case, the rest for the system and the page cache).
+# admin-api 512 MB: about 7.0 GB worst case, the rest for the system and the page cache).
 # The optional procurement profile adds up to 1.5 GB for OCR, including its 256 MB temporary filesystem.
 
 # The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
@@ -255,6 +255,14 @@ services:
       PORT: "8081"
       TZ: Africa/Casablanca
       HOME: /tmp
+      # #525: api.Dockerfile sets UV_THREADPOOL_SIZE=16 for the 1.5 GB customer API. Inside admin-api's
+      # 512 MB / 0.5 CPU limit, 16 libuv workers running 32 MB scrypt / 19 MB argon2id hashes retain
+      # per-thread glibc malloc arenas in anon-rss until cgroup OOM. Cap the pool to 4 threads, cap
+      # glibc arenas to 2, and force >= 128 KB allocations through mmap/munmap so hash buffers return
+      # immediately to the OS kernel.
+      UV_THREADPOOL_SIZE: "4"
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_MMAP_THRESHOLD_: "131072"
       DATABASE_ADMIN_API_URL: postgres://erp_admin:${ERP_ADMIN_PASSWORD:?set ERP_ADMIN_PASSWORD in the env file (deploy/install.sh makes it)}@db:5432/erp
       STAFF_PEPPER: ${STAFF_PEPPER:?set STAFF_PEPPER in the env file (deploy/install.sh makes it)}
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:-https://${ADMIN_DOMAIN:?set ADMIN_DOMAIN in the env file}}

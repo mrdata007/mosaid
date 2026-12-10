@@ -5,14 +5,15 @@ import type { AdminStaffAnswer, z } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
-import { AdminFailure, adminErrorKey } from '../api';
+import { adminErrorKey } from '../api';
 import { formatDateTime } from '../i18n';
-import { ReasonDialog } from '../ReasonDialog';
-import { PinCancelled, usePinGate } from '../security/PinGate';
+import { SafeReasonDialog } from '../SafeReasonDialog';
+import { usePinGate } from '../security/PinGate';
 import { PinSettings } from '../security/PinSettings';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { useSafeWrite } from '../useSafeWrite';
 
 type Answer = z.output<typeof AdminStaffAnswer>;
 type Row = Answer['rows'][number];
@@ -24,19 +25,20 @@ export function StaffPage() {
   const toast = useToast();
   const q = useAdminGet<Answer>('/staff');
   const [disabling, setDisabling] = useState<Row | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const safe = useSafeWrite(q.data, q.reload, t('staff.checkFirst'));
+
+  function startDisable(row: Row) {
+    if (safe.busy) return;
+    safe.begin(row.id);
+    setDisabling(row);
+  }
 
   async function disable(row: Row, reason: string) {
+    const done = await safe.run(row.id, (clientEventId) => withPin(() => s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason, clientEventId })));
+    if (!done) return;
     setDisabling(null);
-    setFailure(null);
-    try {
-      await withPin(() => s.api.write(`/staff/${encodeURIComponent(row.id)}/disable`, {}, { reason }));
-      toast.success(t('staff.disabledToast', { name: row.displayName }));
-      q.reload();
-    } catch (e) {
-      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    toast.success(t('staff.disabledToast', { name: row.displayName }));
+    q.reload();
   }
 
   const state = (r: Row) => (!r.active ? t('staff.disabled') : r.locked ? t('staff.locked') : r.mustChangePassword ? t('staff.mustChange') : t('staff.active'));
@@ -44,9 +46,9 @@ export function StaffPage() {
 
   return (
     <AdminPage title={t('menu.staff')}>
-      {failure && (
+      {safe.error && !disabling && (
         <p className="mo-adm-alert" role="alert">
-          {failure}
+          {safe.error}
         </p>
       )}
       {q.loading && !q.data ? (
@@ -83,7 +85,7 @@ export function StaffPage() {
                   {s.isAdmin && (
                     <td data-num>
                       {r.active && r.id !== s.session?.staffId && (
-                        <button type="button" className="o-btn o-btn--secondary" onClick={() => setDisabling(r)}>
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => startDisable(r)}>
                           {t('staff.disable')}
                         </button>
                       )}
@@ -97,7 +99,7 @@ export function StaffPage() {
       )}
       <PinSettings />
       {disabling && (
-        <ReasonDialog title={t('staff.disableTitle', { name: disabling.displayName })} onClose={() => setDisabling(null)} onConfirm={(reason) => void disable(disabling, reason)} />
+        <SafeReasonDialog safe={safe} title={t('staff.disableTitle', { name: disabling.displayName })} onClose={() => setDisabling(null)} onConfirm={(reason) => void disable(disabling, reason)} />
       )}
     </AdminPage>
   );
