@@ -73,6 +73,7 @@ export const CORE_ENTRIES = [
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.cash_forecast_enabled() AS cash_forecast,
                  app.customer_portal_enabled() AS customer_portal, app.customer_portal_in_plan() AS customer_portal_available, c.portal_code,
+                 app.company_module_enabled('ubl') AS ubl_enabled,
                  app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
@@ -96,6 +97,7 @@ export const CORE_ENTRIES = [
         customerPortal: r.customer_portal === true,
         customerPortalAvailable: r.customer_portal_available === true,
         portalCode: r.portal_code === null || r.portal_code === undefined ? null : String(r.portal_code),
+        ublEnabled: r.ubl_enabled === true,
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
         ...(r.recovery_numbering_notice === true ? { recoveryNumberingHold: true as const } : {}),

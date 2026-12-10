@@ -283,7 +283,7 @@ export interface SmartButton {
  * the form asks for them (FormDef.usesCompany). null while loading or when not asked.
  */
 export interface FormContext {
-  company: { lockConfirmedOrders: boolean; invoicingLive: boolean; pricesIncludeVat?: boolean } | null;
+  company: { lockConfirmedOrders: boolean; invoicingLive: boolean; pricesIncludeVat?: boolean; ublEnabled?: boolean } | null;
 }
 
 export interface FormDef<R, D, L = unknown> {
