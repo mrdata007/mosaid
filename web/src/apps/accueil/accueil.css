@@ -227,10 +227,31 @@ a.o-accueil__tile:focus-visible {
   box-shadow: inset 0 0 0 1px var(--design-accent);
 }
 
-[data-customer] .design-metrics [data-tile="cash"] [data-line="bankMissing"]:not(:first-child) {
-  display: flex;
-  align-items: center;
+/* "Solde bancaire à renseigner" is a sentence, not a corner chip: with no bank balance it is the tile's first line, so
+   it is taken out of the corner (customer.css pins a first line top-right, where it wrapped onto the label) and
+   reads as a plain note under the figure. */
+[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line[data-line="bankMissing"]:first-child {
+  position: static;
+  max-inline-size: none;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--design-muted, var(--o-color-muted));
   white-space: normal;
+}
+
+/* Every other corner chip (a tile's first line): one line, cut with an ellipsis (the full text is its title), and
+   never wider than the room beside the icon, so it cannot sit on the label. */
+[data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) {
+  flex-wrap: nowrap;
+  max-inline-size: min(calc(100% - 68px), 55%);
+  white-space: nowrap;
+}
+
+[data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) > span:first-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Tender agent V1 (switch on only): the "IA" chip and "lu le …" on a pick */
