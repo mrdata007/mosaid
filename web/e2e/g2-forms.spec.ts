@@ -4,7 +4,7 @@
 // the browser's mm/dd/yyyy box), sent ISO. Ali's window is ~894 px wide: the desktop project is drawn at 894 px,
 // the phone project at 375 px.
 import { expect, test, type Locator, type Page } from './settled';
-import { bankStatementsList, checksPage, mePermissions, statementAccounts, vatSummary } from '@erp/contract';
+import { bankStatementsList, checksPage, financeAlertsList, mePermissions, statementAccounts, vatSummary } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';
 import { adminServer } from '../src/apps/parametres/fixtures';
@@ -167,7 +167,8 @@ test.describe('Comptabilité bars', () => {
   });
 
   test('Alertes financières: the filters are the app\'s lists, label above', async ({ page }) => {
-    await mockApi(page, { permissions: ACCOUNTANT });
+    // an empty alert list, as a company with no alert yet (without it the list answer is an error, shown as one)
+    await mockApi(page, { permissions: ACCOUNTANT, first: [fixture(financeAlertsList, { rows: [], total: 0, overflow: [] })] });
     await page.goto('/a/comptabilite/alertes-finance');
     const rule = page.getByRole('combobox', { name: 'Règle' });
     const status = page.getByRole('combobox', { name: 'Statut' });

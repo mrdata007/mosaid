@@ -232,6 +232,35 @@ describe('Finance agent V1 web screens', () => {
     await waitFor(() => expect(document.querySelector('[data-alert-not-found]')).toBeTruthy());
   });
 
+  it('honest states: a failed alerts list shows an error with retry, never "no alerts"', async () => {
+    const { calls } = renderRoute('/a/comptabilite/alertes-finance', [
+      fixture(financeAgentStatus, STATUS_ON),
+      ...[1, 2, 3].map(() => failure(financeAlertsList, 500, 'internal')),
+      fixture(financeAlertsList, { rows: [SAMPLE_ALERT], total: 1, overflow: [] }),
+      fixture(financeAlertsGet, SAMPLE_ALERT),
+    ]);
+    const retry = await screen.findByRole('button', { name: /Réessayer/ }, { timeout: 15_000 });
+    expect(screen.queryByText('Aucune alerte')).toBeNull();
+    const before = calls('finance_alerts.list').length;
+    fireEvent.click(retry);
+    await waitFor(() => expect(calls('finance_alerts.list').length).toBeGreaterThan(before));
+    expect(await screen.findByText(SAMPLE_ALERT.summary.fr, {}, { timeout: 10_000 })).toBeTruthy();
+  }, 30_000);
+
+  it('honest states: a failed letters list shows an error with retry, never "no letter"', async () => {
+    const { calls } = renderRoute('/a/comptabilite/lettres-finance', [
+      fixture(financeAgentStatus, STATUS_ON),
+      ...[1, 2, 3].map(() => failure(financeLettersList, 500, 'internal')),
+      fixture(financeLettersList, { rows: [SAMPLE_LETTER], total: 1 }),
+    ]);
+    const retry = await screen.findByRole('button', { name: /Réessayer/ }, { timeout: 15_000 });
+    expect(document.querySelector('[data-finance-letters]')).toBeTruthy();
+    const before = calls('finance_letters.list').length;
+    fireEvent.click(retry);
+    await waitFor(() => expect(calls('finance_letters.list').length).toBeGreaterThan(before));
+    expect(await screen.findByText('Semaine arrêtée au dimanche 22/11', {}, { timeout: 10_000 })).toBeTruthy();
+  }, 30_000);
+
   it('FinanceSettingsPage toggles switch, confirms VAT regime, and lifts active mute', async () => {
     const { calls } = renderRoute('/a/comptabilite/reglages-finance', [
       fixture(financeAgentStatus, STATUS_ON),

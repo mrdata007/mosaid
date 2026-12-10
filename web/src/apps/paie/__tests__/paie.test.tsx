@@ -608,7 +608,8 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     const transferBtn = await screen.findByRole('button', { name: 'Fichier de virement' }, T);
     const payBtn = screen.getByRole('button', { name: 'Enregistrer le paiement' });
     expect(transferBtn).toBeEnabled();
-    expect(payBtn).toBeEnabled();
+    // the payment button waits for the settlements to load for real
+    await waitFor(() => expect(payBtn).toBeEnabled(), T);
 
     await user.click(transferBtn);
     const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
@@ -1065,6 +1066,68 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
     renderAt(at('controle'), { get: () => posted(), first: [failure(payrollPayslipsList, 500, 'internal')] });
     const card = await screen.findByRole('region', { name: 'Bulletins de paie' }, T);
     expect(await within(card).findByRole('button', { name: /Réessayer/ }, T)).toBeInTheDocument();
+  });
+
+  // useOp retries a 5xx twice before it settles on an error: three failures, then the fake server's own answer.
+  const down = (op: Parameters<typeof failure>[0]): FixtureEntry[] => [1, 2, 3].map(() => failure(op, 500, 'internal'));
+
+  it('honest states: a failed settlements list says so (not an empty card), retry refetches, payment stays disabled', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [...down(payrollRunPaymentsList), ...down(payrollTransferBatchesList)],
+    });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Réessayer/ }).length).toBeGreaterThanOrEqual(2), T);
+    const retries = screen.getAllByRole('button', { name: /Réessayer/ });
+    expect(screen.queryByRole('region', { name: 'Règlements de la paie' })).toBeNull();
+    expect(screen.queryByText('Aucun paiement enregistré.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enregistrer le paiement' })).toBeDisabled();
+    const before = calls('payroll.run_payments_list').length;
+    await user.click(retries[0]!);
+    await waitFor(() => expect(calls('payroll.run_payments_list').length).toBeGreaterThan(before));
+  });
+
+  it('honest states: bank sources failed or loading keep the pay / transfer buttons disabled and say why', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: down(payrollPaymentSources),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Fichier de virement' }, T));
+    const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+    expect(await within(tDialog).findByRole('button', { name: /Réessayer/ }, T)).toBeInTheDocument();
+    expect(within(tDialog).getByRole('button', { name: 'Télécharger le fichier' })).toBeDisabled();
+    cleanup();
+
+    const second = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: down(payrollPaymentSources),
+    });
+    await second.user.click(await screen.findByRole('button', { name: 'Enregistrer le paiement' }, T));
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    expect(await within(pDialog).findByRole('button', { name: /Réessayer/ }, T)).toBeInTheDocument();
+    expect(within(pDialog).getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  });
+
+  it('honest states: sources still loading keep the payment confirm disabled', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [{ op: payrollPaymentSources, answer: () => new Promise(() => {}) as never }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer le paiement' }, T));
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    expect(within(pDialog).getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  });
+
+  it('honest states: a failed advances list shows an error with retry, never "none"', async () => {
+    const { user, calls } = renderAt(at('calcul', `&p=${E(1)}`), { first: down(payrollAdvancesList) });
+    const sec = await screen.findByRole('region', { name: 'Avances sur salaire' }, T);
+    const retry = await within(sec).findByRole('button', { name: /Réessayer/ }, T);
+    expect(within(sec).queryByText(/Aucune avance/)).toBeNull();
+    const before = calls('payroll.advances_list').length;
+    await user.click(retry);
+    await waitFor(() => expect(calls('payroll.advances_list').length).toBeGreaterThan(before));
   });
 
   it('Arabic: the payslip list and its buttons in Arabic', async () => {
