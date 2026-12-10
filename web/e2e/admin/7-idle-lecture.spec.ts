@@ -2,7 +2,7 @@
 // screen is the login page saying so. Role "lecture" sees no write button and gets 403 by a direct call.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { CONTROL, openCompany, pageFetch, staffLogin, state } from './helpers';
+import { CONTROL, goTo, openCompany, pageFetch, staffLogin, state } from './helpers';
 
 test('7a. idle session -> back to the login page', async ({ page }) => {
   const s = state();
@@ -12,7 +12,7 @@ test('7a. idle session -> back to the login page', async ({ page }) => {
   const aged = await fetch(`${CONTROL}/age-staff?email=${encodeURIComponent(s.staff.idle.email)}`, { method: 'POST' });
   expect(aged.status).toBe(200);
 
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'Journal', exact: true }).click();
+  await goTo(page, 'Journal', 'Plus');
   await expect(page.getByText('Votre session a expiré. Reconnectez-vous.')).toBeVisible();
   await expect(page.getByLabel('Adresse e-mail')).toBeVisible();
   await expect(page.getByRole('navigation', { name: "Menu de l'administration" })).toHaveCount(0);
@@ -36,7 +36,7 @@ test('7b. role lecture: no write button, 403 by a direct call', async ({ page })
   await expect(page.getByRole('button', { name: 'Afficher' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Nouvelle fiche' })).toHaveCount(0);
 
-  await page.getByRole('navigation', { name: "Menu de l'administration" }).getByRole('link', { name: 'Demandes de démo', exact: true }).click();
+  await goTo(page, 'Demandes de démo', 'Plus');
   await expect(page.getByRole('row').filter({ hasText: 'formule@exemple.test' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Changer le suivi/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exporter (CSV)' })).toHaveCount(0);

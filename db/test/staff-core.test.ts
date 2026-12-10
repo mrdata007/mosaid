@@ -171,6 +171,29 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.self_signup_block_once(text,uuid,uuid,text)',
         'staff.approve_signup_once(text,uuid,uuid,text,text,text,integer)',
         'staff.reject_signup_once(text,uuid,uuid,text)',
+        // 1492: tenants directory, renewals, executive KPIs, virement activation (owner approved 2026-12-09)
+        'staff.tenants_list(text,text,text,text,text,text,text,text,integer)',
+        'staff.tenants_filters(text)',
+        'staff.tenants_search(text,text)',
+        'staff.renewals_list(text,integer)',
+        'staff.tenant_overview(text,uuid)',
+        'staff.executive_kpis(text)',
+        'staff.activate_virement_once(text,uuid,uuid,text,text,date,bigint,text,jsonb,text)',
+        // 1493: activity radar, audit search, infrastructure pulse (owner approved 2026-12-09)
+        'staff.company_radar(text,text,text,text,text,integer)',
+        'staff.audit_search(text,jsonb,integer)',
+        'staff.audit_facets(text)',
+        'staff.infra_pulse(text)',
+        // 1494: staff PIN, role gate, suspend behind the PIN, module switches
+        'staff.pin_status(text)',
+        'staff.begin_pin_check(text,text)',
+        'staff.finish_pin_check(text,text,boolean,text,text)',
+        'staff.require_pin(text,text)',
+        'staff.check_role(text,text,boolean)',
+        'staff.set_plan_pinned(text,uuid,uuid,text,integer,text)',
+        'staff.company_modules_get(text,uuid)',
+        'staff.company_modules_list(text,text,integer)',
+        'staff.set_company_module_once(text,uuid,uuid,text,boolean,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -208,7 +231,7 @@ describe('T1/T2: the role wall (catalog)', () => {
              (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid AND p.polroles <> ARRAY['app_owner'::regrole]::oid[]) AS bad_policies
         FROM pg_class c WHERE c.relnamespace = 'staff'::regnamespace AND c.relkind = 'r' ORDER BY 1`);
     // 0206: ops_heartbeats, server_flags
-    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'ops_heartbeats', 'server_flags', 'sessions', 'staff_users']);
+    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'ops_heartbeats', 'pin_events', 'pin_sessions', 'pin_state', 'server_flags', 'sessions', 'staff_users']); // 1494: pin_*
     expect(rows.every((r) => r.owner === 'app_owner' && r.rls && r.forced && r.policies === 1 && r.bad_policies === 0)).toBe(true);
   });
 
@@ -290,7 +313,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
     // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
-    expect(fns.length).toBe(44); // 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
+    expect(fns.length).toBe(64); // 1492: + 7 tenants/KPI/activation; 1493: + 4 radar/audit/infra (owner approved 2026-12-09); 1494: + pin_status, begin_pin_check, finish_pin_check, require_pin, check_role, set_plan_pinned, company_modules_get / _list, set_company_module_once (was 44); 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
     await createStaff('t3admin', 'admin');
   });
 

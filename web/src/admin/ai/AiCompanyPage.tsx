@@ -131,7 +131,7 @@ export function AiCompanyPage() {
   const [month, setMonth] = useState(MONTH_RE.test(asked) ? asked : '');
   const q = useAdminGet<Usage>(`/ai/usage/${encodeURIComponent(id)}`, { month: month || undefined });
   return (
-    <AdminPage title={q.data?.companyName ?? t('ai.detail')} parent={{ label: t('menu.ai'), to: '/ia' }} middle={<MonthPicker value={month} onChange={setMonth} />}>
+    <AdminPage title={q.data?.companyName ?? t('ai.detail')} plainTitle={!!q.data} parent={{ label: t('menu.ai'), to: '/ia' }} middle={<MonthPicker value={month} onChange={setMonth} />}>
       {q.loading && !q.data ? (
         <Loading />
       ) : q.error ? (

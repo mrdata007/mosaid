@@ -3,12 +3,12 @@
 // same-origin; the browser keeps it, no script can read it) and JSON. A refusal is `{ code }` -> AdminFailure.
 // write(): every admin write carries a clientEventId (uuid, replay-safe) and a reason (plan D1-bis: no code,
 // no step-up). A replay of the same write (same clientEventId and body) gets the first answer.
-import { cleanReason, type AdminCode } from '@erp/contract';
+import { cleanReason, type AdminCode, type StaffPinCode } from '@erp/contract';
 
 export const ADMIN_BASE = '/admin/v1';
 
 /** Codes made in the browser: no answer, an answer that is not JSON, a code we do not know. */
-export type AdminFailureCode = AdminCode | 'network' | 'bad_answer' | 'unknown_code';
+export type AdminFailureCode = AdminCode | StaffPinCode | 'network' | 'bad_answer' | 'unknown_code';
 
 const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'bad_credentials',
@@ -47,6 +47,12 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'seller_identity_incomplete',
   'test_company',
   'no_payment_yet',
+  // 1494 (staff PIN step-up)
+  'pin_required',
+  'pin_not_set',
+  'pin_locked',
+  'bad_pin',
+  'weak_pin',
 ]);
 
 export class AdminFailure extends Error {
@@ -83,6 +89,8 @@ export interface AdminApiOptions {
 export interface WriteOptions {
   /** 10 to 500 characters, written to the journal. */
   reason: string;
+  /** Reuse an id to retry the SAME write after an unclear failure (the server answers a replay with the first answer). */
+  clientEventId?: string;
 }
 
 export interface AdminApi {
@@ -155,10 +163,10 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
       return request<T>('POST', path, body ?? {});
     },
     write<T>(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<T>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) });
+      return request<T>('POST', path, { ...body, clientEventId: o.clientEventId ?? newId(), reason: cleanReason(o.reason) });
     },
     writeText(path: string, body: Record<string, unknown>, o: WriteOptions) {
-      return request<string>('POST', path, { ...body, clientEventId: newId(), reason: cleanReason(o.reason) }, true);
+      return request<string>('POST', path, { ...body, clientEventId: o.clientEventId ?? newId(), reason: cleanReason(o.reason) }, true);
     },
     postBlob(path: string, body?: Record<string, unknown>) {
       return request<Blob>('POST', path, body ?? {}, false, true);
@@ -196,6 +204,11 @@ export function adminErrorKey(e: unknown):
   | 'error.seller_identity_incomplete'
   | 'error.test_company'
   | 'error.no_payment_yet'
+  | 'error.pin_required'
+  | 'error.pin_not_set'
+  | 'error.pin_locked'
+  | 'error.bad_pin'
+  | 'error.weak_pin'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -230,6 +243,12 @@ export function adminErrorKey(e: unknown):
     case 'seller_identity_incomplete':
     case 'test_company':
     case 'no_payment_yet':
+    // 1494 (staff PIN step-up)
+    case 'pin_required':
+    case 'pin_not_set':
+    case 'pin_locked':
+    case 'bad_pin':
+    case 'weak_pin':
       return `error.${e.code}`;
     default:
       return 'error.generic';

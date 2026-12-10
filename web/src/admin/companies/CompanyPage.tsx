@@ -13,6 +13,8 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { AdminFailure, adminErrorKey } from '../api';
 import { formatBytes, formatCount, formatDay, formatUsd, percentUsed } from '../format';
 import { formatDateTime } from '../i18n';
+import { CompanyFlags } from '../flags/CompanyFlags';
+import { PinCancelled, usePinGate } from '../security/PinGate';
 import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
@@ -38,6 +40,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function People({ company }: { company: Company }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
+  const { withPin } = usePinGate();
   const [asking, setAsking] = useState<Person | null>(null);
   const [shown, setShown] = useState<Record<string, string | null>>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -53,12 +56,12 @@ function People({ company }: { company: Company }) {
     sending.current = true;
     setFailure(null);
     try {
-      const r = await s.api.write<{ data: { sheet: AccessSheet | null } }>(`/companies/${encodeURIComponent(company.id)}/sheet`, { userId: p.userId }, { reason });
+      const r = await withPin(() => s.api.write<{ data: { sheet: AccessSheet | null } }>(`/companies/${encodeURIComponent(company.id)}/sheet`, { userId: p.userId }, { reason }));
       setSheetFor(null);
       setMade({ name: p.name, sheet: r.data.sheet });
     } catch (e) {
       setSheetFor(null);
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
+      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
       setFailure(t(adminErrorKey(e)));
     } finally {
       sending.current = false;
@@ -216,6 +219,8 @@ export function CompanyView({ company, actions, onChanged }: { company: Company;
 
         <People company={c} />
 
+        <CompanyFlags companyId={c.id} companyName={c.name} />
+
         <section className="mo-adm-section" aria-labelledby="mo-adm-ai">
           <h2 id="mo-adm-ai" className="mo-adm-h2">
             {t('company.aiSwitches')}
@@ -295,7 +300,7 @@ export function CompanyPage() {
   const q = useAdminGet<Company>(`/companies/${encodeURIComponent(id)}`);
   const parent = { label: t('menu.companies'), to: '/entreprises' };
   return (
-    <AdminPage title={q.data?.name ?? t('company.loading')} parent={parent}>
+    <AdminPage title={q.data?.name ?? t('company.loading')} plainTitle={!!q.data} parent={parent}>
       {q.loading && !q.data ? (
         <Loading />
       ) : q.error && !q.data ? (

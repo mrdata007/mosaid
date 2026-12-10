@@ -32,6 +32,7 @@ import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
 import type { AccessSheetOut, OnboardingPort } from './onboarding-port.js';
+import { requireStaffPin } from './pin-gate.js';
 import { AdminError, staffCall } from './tx.js';
 import { mintSealedToken } from './activation.js';
 
@@ -153,7 +154,7 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
     return create(th, b, idParam(req));
   });
 
-  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/sheet', { config: sheetLimit }, async (req) => {
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/sheet', { config: sheetLimit, preHandler: requireStaffPin(pool, { minRole: 'admin' }) }, async (req) => {
     const th = tokenHashOf(req);
     const b = parse(AdminIssueSheetBody, req.body);
     const companyId = idParam(req);

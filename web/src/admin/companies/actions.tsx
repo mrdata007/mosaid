@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../../views/states/states';
 import { AdminFailure, adminErrorKey } from '../api';
 import { GIB } from '../format';
+import { PinCancelled, usePinGate } from '../security/PinGate';
 import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import type { Company } from './CompanyPage';
@@ -56,6 +57,7 @@ function Field({ id, label, children, hint }: { id: string; label: string; child
 export function CompanyActions({ company, onDone }: { company: Company; onDone: () => void }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
+  const { withPin } = usePinGate();
   const toast = useToast();
   const sectorLabel = useSectorLabel();
   const [open, setOpen] = useState<Kind | null>(null);
@@ -146,11 +148,12 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         break;
     }
     try {
-      await s.api.write(path(route), body, { reason });
+      // suspending a company (and any write the server protects) asks the staff PIN, then sends the same call again
+      await withPin(() => s.api.write(path(route), body, { reason }));
       toast.success(t('actions.done'));
       onDone();
     } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
+      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
       setFailure(t(adminErrorKey(e)));
     }
   }

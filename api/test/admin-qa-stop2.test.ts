@@ -7,6 +7,7 @@ import { parseSetAiSwitchArgs } from '../src/cli/set-ai-switch.js';
 import { parseSetPlanArgs } from '../src/cli/set-plan.js';
 import type { DbPool } from '../src/db.js';
 import { ADMIN_ORIGIN, H, adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
+import { grantPin } from './admin-sec-helpers.js';
 import { onPg, poolFor } from './helpers.js';
 
 const REASON = 'le client a payé par virement';
@@ -35,6 +36,8 @@ beforeAll(async () => {
   explC = await login(A.app, t, expl);
   expl2C = await login(A.app, t, expl2);
   lectC = await login(A.app, t, lect);
+  // suspending a company asks the staff PIN (migration 1494): this admin typed his
+  await grantPin(t, adm, admC);
   co = await seedCompany(t, 'QA2 HTTP');
 });
 afterAll(async () => {

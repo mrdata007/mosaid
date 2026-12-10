@@ -30,6 +30,12 @@ const auth = await admin.inject({ method: 'POST', url: '/admin/v1/login',
   payload: { email: staff.email, password: staff.password } });
 if (auth.statusCode !== 200 || !auth.cookies[0]) throw new Error('Fixture staff login failed');
 const cookie = auth.cookies[0].name + '=' + auth.cookies[0].value;
+// 1494: a new access sheet, the payment account and a suspension are behind the staff PIN. The fixture admin chooses
+// one through the real route (choosing it counts as typed for 60 minutes), so the specs exercise the gate, not skip it.
+const pinSet = await admin.inject({ method: 'POST', url: '/admin/v1/pin/set',
+  headers: { host: new URL(adminOrigin).host, origin: adminOrigin, 'x-mosaid-admin': '1', cookie },
+  payload: { pin: '582941', password: staff.password } });
+if (pinSet.statusCode !== 200) throw new Error('Fixture staff PIN failed: ' + pinSet.body);
 
 // Only test populations used by the focused R2/trial specs. Hunt companies always come through the public form.
 const co = await seedCompany(t, 'R2 catalogue', { acceptAiData: false });

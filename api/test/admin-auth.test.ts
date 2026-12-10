@@ -7,6 +7,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { createStaff, disableStaff, enableStaff, parseStaffArgs, resetStaff, secretSheet } from '../src/cli/staff.js';
 import type { DbPool } from '../src/db.js';
 import { poolFor } from './helpers.js';
+import { grantPin, markPinTyped } from './admin-sec-helpers.js';
 import { adminApp, call, login, loginCall, newStaff, sessionCookie, staffEmail, testHasher, type AdminApp, type Staff } from './admin-helpers.js';
 
 let t: TestDb;
@@ -117,6 +118,7 @@ describe('login (T10, T11, T6)', () => {
     const s = await newStaff(t, 'ouvert', 'admin', { temporary: false });
     keep(s.password);
     const c = await kept(s);
+    await grantPin(t, s, c);
     await lockStaff(s);
     expect((await loginCall(A.app, s.email, s.password)).status).toBe(401);
     expect((await call(A.app, 'GET', '/admin/v1/session', { cookie: c })).status).toBe(200);
@@ -250,6 +252,7 @@ describe('role, reason, journal through HTTP (T4)', () => {
   let target: Staff;
   beforeAll(async () => {
     c = await kept(admin);
+    await grantPin(t, admin, c);
     target = await newStaff(t, 'partant', 'lecture', { temporary: false });
   });
   const disable = (id: string, ev: string, reason = 'fin de mission du collaborateur', cookie = c) =>
@@ -263,6 +266,19 @@ describe('role, reason, journal through HTTP (T4)', () => {
     expect(await disable(target.id, ev, 'une autre raison bien longue')).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
     const n = await t.db.query<{ n: number }>('SELECT count(*)::int AS n FROM staff.audit_log WHERE client_event_id = $1', [ev]);
     expect(n[0]!.n).toBe(1);
+  });
+
+  it('disabling a staff account without a fresh PIN -> 403 pin_required, nothing is done', async () => {
+    const s = await newStaff(t, 'sanspin', 'admin', { temporary: false });
+    keep(s.password);
+    const sc = await kept(s);
+    await grantPin(t, s, sc);
+    await markPinTyped(t, s, sc, 120); // typed two hours ago: expired
+    const victim = await newStaff(t, 'epargne', 'lecture', { temporary: false });
+    const r = await call(A.app, 'POST', `/admin/v1/staff/${victim.id}/disable`, { cookie: sc, body: { clientEventId: randomUUID(), reason: 'fin de mission du collaborateur' } });
+    expect(r).toMatchObject({ status: 403, body: { code: 'pin_required' } });
+    const still = await t.db.query<{ active: boolean }>('SELECT active FROM staff.staff_users WHERE id = $1', [victim.id]);
+    expect(still[0]!.active).toBe(true);
   });
 
   it('reason < 10 characters or no clientEventId -> 400 invalid_input', async () => {

@@ -62,6 +62,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** A write may have gone through even though no answer came back: these failures send the person to check the payments first. */
+const AMBIGUOUS = new Set(['invalid_event', 'network', 'internal', 'busy', 'unknown_code', 'bad_answer']);
+
 export function SubscriptionSection({ companyId, currentTier, onChanged }: { companyId: string; currentTier: Tier; onChanged?: () => void }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
@@ -79,11 +82,17 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const [discountWhy, setDiscountWhy] = useState('');
   const [fixDate, setFixDate] = useState('');
   const sending = useRef(false);
+  // ONE event id per open form: a retry of the same form after an unclear failure sends the same id (never a second payment).
+  const eventId = useRef<{ kind: Kind; id: string } | null>(null);
+  // after a failure whose outcome is unknown, the actions wait for a fresh read of the subscription (a new object)
+  const [blockedOn, setBlockedOn] = useState<Sub | null>(null);
 
   const d = q.data;
+  const mustCheck = d !== null && blockedOn === d;
   const path = (p: string) => `/companies/${encodeURIComponent(companyId)}/${p}`;
 
   function start(k: Kind) {
+    if (eventId.current?.kind !== k) eventId.current = { kind: k, id: crypto.randomUUID() };
     setFailure(null);
     setTier(d?.subscription?.planTier ?? currentTier);
     setPeriod(d?.subscription?.period ?? 'quarterly');
@@ -101,17 +110,27 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     if (sending.current) return; // one write per click
     sending.current = true;
     setOpen(null);
+    const clientEventId = (eventId.current?.kind === k ? eventId.current : (eventId.current = { kind: k, id: crypto.randomUUID() })).id;
     try {
-      if (k === 'choice') await s.api.write(path('plan-choice'), { tier, period, amountHtCentimes: discount ? agreedCentimes : null, discountReason: discount ? discountWhy.trim() : null }, { reason });
-      else if (k === 'fix') await s.api.write(path('paid-until'), { paidUntil: fixDate }, { reason });
-      else if (k === 'pay') await s.api.write(path('payment'), { receivedOn, amountTtcCentimes: dhToCentimes(amount), reference: reference.trim() === '' ? null : reference.trim() }, { reason });
-      else await s.api.write(path('grace'), { days: Number(normalizeNumberText(days)) }, { reason });
+      if (k === 'choice') await s.api.write(path('plan-choice'), { tier, period, amountHtCentimes: discount ? agreedCentimes : null, discountReason: discount ? discountWhy.trim() : null }, { reason, clientEventId });
+      else if (k === 'fix') await s.api.write(path('paid-until'), { paidUntil: fixDate }, { reason, clientEventId });
+      else if (k === 'pay') await s.api.write(path('payment'), { receivedOn, amountTtcCentimes: dhToCentimes(amount), reference: reference.trim() === '' ? null : reference.trim() }, { reason, clientEventId });
+      else await s.api.write(path('grace'), { days: Number(normalizeNumberText(days)) }, { reason, clientEventId });
+      eventId.current = null;
       toast.success(t('subscription.done'));
       q.reload();
       onChanged?.();
     } catch (e) {
       if (e instanceof AdminFailure && e.code === 'no_session') return;
-      setFailure(t(adminErrorKey(e)));
+      if (e instanceof AdminFailure && AMBIGUOUS.has(e.code)) {
+        // it may have gone through: keep the id, read the payments again, and only then let the person send once more
+        setBlockedOn(d ?? null);
+        q.reload();
+        setFailure(t('subscription.checkFirst'));
+      } else {
+        eventId.current = null; // refused for sure: the next try is a new action
+        setFailure(t(adminErrorKey(e)));
+      }
     } finally {
       sending.current = false;
     }
@@ -213,21 +232,21 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
 
           {s.isAdmin && (
             <div className="mo-adm-actions" role="toolbar" aria-label={t('subscription.title')}>
-              <button type="button" className="o-btn o-btn--secondary" onClick={() => start('choice')}>
+              <button type="button" className="o-btn o-btn--secondary" disabled={mustCheck} onClick={() => start('choice')}>
                 {t('subscription.choose')}
               </button>
               {d.subscription && (
-                <button type="button" className="o-btn o-btn--primary" disabled={!mayPay} onClick={() => start('pay')}>
+                <button type="button" className="o-btn o-btn--primary" disabled={!mayPay || mustCheck} onClick={() => start('pay')}>
                   {t('subscription.pay')}
                 </button>
               )}
               {canGrace && (
-                <button type="button" className="o-btn o-btn--secondary" onClick={() => start('grace')}>
+                <button type="button" className="o-btn o-btn--secondary" disabled={mustCheck} onClick={() => start('grace')}>
                   {t('subscription.grace')}
                 </button>
               )}
               {canFix && (
-                <button type="button" className="o-btn o-btn--secondary" onClick={() => start('fix')}>
+                <button type="button" className="o-btn o-btn--secondary" disabled={mustCheck} onClick={() => start('fix')}>
                   {t('subscription.fixPaidUntil')}
                 </button>
               )}

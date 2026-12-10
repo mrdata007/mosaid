@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Pager } from '../../views/Pager';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { adminErrorKey } from '../api';
+import { useActionLabel } from '../auditAction';
 import { formatDateTime } from '../i18n';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
@@ -15,6 +16,7 @@ export const AUDIT_PAGE_SIZE = 50;
 
 export function AuditPage() {
   const { t } = useTranslation('admin');
+  const actionLabel = useActionLabel();
   const [page, setPage] = useState(1);
   const q = useAdminGet<Answer>('/audit', { page });
   const total = q.data?.total ?? 0;
@@ -46,7 +48,7 @@ export function AuditPage() {
                 <tr key={r.id} className="mo-adm-row">
                   <td>{formatDateTime(r.at)}</td>
                   <td>{r.actor === 'cli' ? t('audit.cli') : (r.staffEmail ?? '')}</td>
-                  <td data-strong>{r.action}</td>
+                  <td data-strong>{actionLabel(r.action)}</td>
                   <td>{r.companyId ?? ''}</td>
                   <td>{r.target ?? ''}</td>
                   <td title={r.reason}>{r.reason}</td>

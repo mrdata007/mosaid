@@ -121,8 +121,17 @@ describe('admin login', () => {
     expect(await screen.findByLabelText('Adresse e-mail')).toBeInTheDocument();
     expect(screen.queryByLabelText(/code/i)).toBeNull();
     await typeLogin(user);
-    expect(await screen.findByRole('link', { name: 'Journal' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Équipe' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Aperçu' })).toBeInTheDocument();
+    // the rarer screens sit behind the « Plus » menu button (closed: not in the page; open: reachable)
+    expect(screen.queryByRole('link', { name: 'Équipe' })).toBeNull();
+    const more = screen.getByRole('button', { name: 'Plus' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('menuitem', { name: 'Journal' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Équipe' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(await screen.findByRole('searchbox', { name: 'Rechercher une entreprise…' })).toBeInTheDocument();
 
     const login = calls.find((c) => c.method === 'POST' && c.path === '/login');
@@ -146,7 +155,7 @@ describe('admin login', () => {
     await user.type(screen.getByLabelText('Mot de passe'), PASS);
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByText(/Le serveur est occupé/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Journal' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Aperçu' })).toBeNull();
   });
 
   it('forced password change after a temporary password: 12 to 128 characters, then the shell', async () => {
@@ -158,7 +167,7 @@ describe('admin login', () => {
     });
     await typeLogin(user);
     expect(await screen.findByText('Choisissez un nouveau mot de passe')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Journal' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Aperçu' })).toBeNull();
     expect(screen.queryByLabelText(/code/i)).toBeNull();
 
     const typeNew = async (v: string) => {
@@ -178,13 +187,14 @@ describe('admin login', () => {
     expect(calls.some((c) => c.path === '/password')).toBe(false);
 
     await typeNew(NEXT);
-    expect(await screen.findByRole('link', { name: 'Journal' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Aperçu' })).toBeInTheDocument();
     expect(calls.find((c) => c.path === '/password')?.body).toEqual({ current: PASS, next: NEXT });
   });
 
   it('a session the server ended (idle 12 h, 7 days, another login) -> back to the login page, said so', async () => {
     const { user } = setup({ 'GET /session': [session('admin')], 'GET /audit': [fail(401, 'no_session')] }, '/equipe');
-    await user.click(await screen.findByRole('link', { name: 'Journal' }));
+    await user.click(await screen.findByRole('button', { name: 'Plus' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Journal' }));
     expect(await screen.findByText('Votre session a expiré. Reconnectez-vous.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument();
   });
@@ -248,7 +258,9 @@ describe('admin shell', () => {
       result: 'ok',
     };
     const { calls } = setup({ 'GET /session': [session('lecture')], 'GET /audit': [{ status: 200, body: { rows: [row], total: 1 } }] }, '/journal');
-    expect(await screen.findByText('staff.disable')).toBeInTheDocument();
+    expect(await screen.findByText('Membre de l’équipe désactivé')).toBeInTheDocument();
+    expect(screen.queryByText('staff.disable')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument();
     expect(screen.getByText('Départ de la personne')).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'GET' && c.path === '/audit')).toBe(true);
   });

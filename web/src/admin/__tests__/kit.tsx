@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { AdminApp } from '../AdminApp';
 import { adminI18n } from '../i18n';
 import { AdminSessionProvider } from '../session';
@@ -29,6 +29,19 @@ export const sessionAs = (role: 'lecture' | 'exploitation' | 'admin', onboarding
 export const fail = (status: number, code: string): Answer => ({ status, body: { code } });
 export const ok = (body: unknown): Answer => ({ status: 200, body });
 
+/**
+ * What the staff PIN card and the module switches (they use their own client, on the global fetch) get when a test
+ * does not script them, so a screen test that is not about them sees no stray error line.
+ */
+function defaultAnswer(method: string, path: string): Answer {
+  if (method === 'GET' && path === '/pin/status') return ok({ hasPin: true, verifiedUntil: null, lockedUntil: null, attemptsLeft: 5 });
+  const m = /^\/companies\/[^/]+\/modules$/.exec(path);
+  if (method === 'GET' && m) return ok({ companyId: path.split('/')[2], modules: { btp: true, marches: true, ubl: true, paie: true, depots: true } });
+  return fail(404, 'not_found');
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
 export function fakeServer(routes: Record<string, Handler[]>) {
   const calls: Call[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -39,7 +52,7 @@ export function fakeServer(routes: Record<string, Handler[]>) {
     const query = new URLSearchParams(qs);
     calls.push({ method, path, query, body });
     const q = routes[`${method} ${path}`];
-    const a: Answer = !q || q.length === 0 ? fail(404, 'not_found') : (() => {
+    const a: Answer = !q || q.length === 0 ? defaultAnswer(method, path) : (() => {
       const h = q.length > 1 ? q.shift()! : q[0]!;
       return typeof h === 'function' ? h(body, query) : h;
     })();
@@ -54,6 +67,7 @@ export const newId = () => `00000000-0000-4000-8000-${String(++ids).padStart(12,
 
 export function renderAdmin(routes: Record<string, Handler[]>, path: string) {
   const server = fakeServer(routes);
+  vi.stubGlobal('fetch', server.fetch); // the staff PIN / module client reads the global fetch
   const user = userEvent.setup();
   render(
     <I18nextProvider i18n={adminI18n}>
