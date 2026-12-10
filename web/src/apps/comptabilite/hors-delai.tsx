@@ -120,7 +120,7 @@ function Band({ title, rows }: { title: string; rows: LateRow[] }) {
         {title} <span className="o-pf-band__count">{rows.length}</span>
       </h2>
       <div className="o-pf-scroll">
-        <table className="o-list o-pf-table">
+        <table className="o-list o-pf-table o-pf-table--late">
           <thead>
             <tr>
               <th>{col('supplier')}</th>

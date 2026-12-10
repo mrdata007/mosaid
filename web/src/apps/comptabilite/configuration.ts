@@ -43,6 +43,14 @@ type BlockedKey =
 
 type Company = OpOutput<typeof meCompany>;
 
+/** Renders an invoice numbering template such as `{kind_prefix}-{year}-{number:0000}` into a human example (`FA-2026-0001`). */
+export function formatNumberPreview(template: string): string {
+  return template
+    .replace(/\{kind_prefix\}/g, 'FA')
+    .replace(/\{year\}/g, '2026')
+    .replace(/\{number(?::(0+))?\}/g, (_m, zeros?: string) => (zeros ? '1'.padStart(zeros.length, '0') : '1'));
+}
+
 /**
  * The "TVA sur les achats" box can no longer change once the ledger was switched on (live or paused:
  * ledger_live_basis) or the company has a stock movement (basis_locked). The ledger reason first.
@@ -150,11 +158,18 @@ export const PARAMETRES: SettingsDef = {
       const open = useOpenable();
       const invBlock = invoicingBlock(q.data, open, t);
       const basisBlock = costBasisBlock(q.data, t);
+      const formatLocked = Boolean(q.data?.invoicingLive);
+      const formatBlock = formatLocked ? { message: t('parametres.errors.format_locked') } : undefined;
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
-        strings: q.data ? { numberFormat: q.data.invoiceNumberFormat, costBasis: q.data.costBasis } : undefined,
+        strings: q.data
+          ? {
+              numberFormat: formatLocked ? formatNumberPreview(q.data.invoiceNumberFormat) : q.data.invoiceNumberFormat,
+              costBasis: q.data.costBasis,
+            }
+          : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
-        blocked: invBlock || basisBlock ? { invoicingLive: invBlock, costBasis: basisBlock } : undefined,
+        blocked: invBlock || basisBlock || formatBlock ? { invoicingLive: invBlock, costBasis: basisBlock, numberFormat: formatBlock } : undefined,
         notes: { costBasis: costBasisNotes(q.data, t) },
         extra: { costBasis: createElement(CostBasisSwitchAction, { company: q.data }) },
         isOwner: q.data?.isOwner ?? false,
