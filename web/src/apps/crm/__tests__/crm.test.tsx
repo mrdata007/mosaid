@@ -473,4 +473,28 @@ describe('configuration', () => {
     expect(await screen.findByText('Salon')).toBeInTheDocument();
     expect(calls('crm_tags.save')[0]!.input).toMatchObject({ id: null, name: 'Salon' });
   });
+
+  it('H9: a stage name is a button; Enter on it opens its edit dialog', async () => {
+    const { user } = renderAt('/a/crm/etapes');
+    const stage = await screen.findByRole('button', { name: 'Qualifié' });
+    stage.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('H9: a tag name is a button that opens the edit dialog from the keyboard', async () => {
+    const { user } = renderAt('/a/crm/etiquettes');
+    const tag = await screen.findByRole('button', { name: 'Cuisine' });
+    tag.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('H9: a lost reason name is a button that opens the edit dialog from the keyboard', async () => {
+    const { user } = renderAt('/a/crm/motifs');
+    const reason = await screen.findByRole('button', { name: 'Trop cher' });
+    reason.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
 });

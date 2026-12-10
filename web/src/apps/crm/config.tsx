@@ -154,7 +154,15 @@ export function StagesPage() {
                   </button>
                 </td>
               )}
-              <td onClick={canWrite ? () => setEditing(s) : undefined}>{stageLabel(s.name)}</td>
+              <td onClick={canWrite ? () => setEditing(s) : undefined}>
+                {canWrite ? (
+                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(s); }}>
+                    {stageLabel(s.name)}
+                  </button>
+                ) : (
+                  stageLabel(s.name)
+                )}
+              </td>
               <td>{s.folded ? label(ck('stages.yes')) : null}</td>
               <td>{s.isWon ? label(ck('stages.yes')) : null}</td>
             </tr>
@@ -230,7 +238,15 @@ export function TagsPage() {
         <tbody>
           {q.data.map((t) => (
             <tr key={t.id} className="o-list__row" onClick={canWrite ? () => setEditing(t) : undefined}>
-              <td>{t.name}</td>
+              <td>
+                {canWrite ? (
+                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(t); }}>
+                    {t.name}
+                  </button>
+                ) : (
+                  t.name
+                )}
+              </td>
               <td>
                 <span className="o-crm-tag" data-color={t.color}>
                   {label(ck(`colors.${t.color}`))}
@@ -299,7 +315,15 @@ export function ReasonsPage() {
         <tbody>
           {q.data.map((r) => (
             <tr key={r.id} className="o-list__row" data-inactive={!r.active || undefined} onClick={canWrite ? () => setEditing(r) : undefined}>
-              <td>{r.name}</td>
+              <td>
+                {canWrite ? (
+                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(r); }}>
+                    {r.name}
+                  </button>
+                ) : (
+                  r.name
+                )}
+              </td>
               <td>{label(ck(r.active ? 'reasons.yes' : 'reasons.no'))}</td>
               <td className="o-crm-num">{r.useCount}</td>
             </tr>

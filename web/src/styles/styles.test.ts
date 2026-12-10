@@ -186,3 +186,29 @@ describe('styles', () => {
     expect(base).toContain('margin-block-start: var(--mo-s-4)');
   });
 });
+
+describe('custom properties in the token-fixed files', () => {
+  // H10: these files once read --o-brand / --o-border / --o-muted ... that nothing defines, so the hex fallbacks
+  // always won (teal instead of indigo, no dark mode). Every --o-* they read must be declared somewhere in src/.
+  const FILES = [
+    'src/views/chatter/chatter.css',
+    'src/apps/comptabilite/cash-forecast/cash-forecast.css',
+    'src/apps/comptabilite/relances.css',
+    'src/apps/comptabilite/finance/finance.css',
+    'src/apps/calculateur/ai-help.css',
+    'src/apps/paie/paie.css',
+  ];
+  const walk = (dir: string): string[] =>
+    readdirSync(join(web, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : /\.(css|tsx?)$/.test(e.name) ? [join(dir, e.name)] : []));
+
+  it('no --o-* variable is read without being declared; none carries a hex fallback', () => {
+    const declared = new Set<string>();
+    for (const f of walk('src')) for (const m of read(f).toString('utf8').matchAll(/(--o-[a-z0-9-]+)\s*:/g)) declared.add(m[1]!);
+    for (const f of FILES) {
+      const css = read(f).toString('utf8');
+      const undefinedVars = [...css.matchAll(/var\((--o-[a-z0-9-]+)/g)].map((m) => m[1]!).filter((n) => !declared.has(n));
+      expect({ file: f, undefinedVars: [...new Set(undefinedVars)] }).toEqual({ file: f, undefinedVars: [] });
+      expect({ file: f, hexFallbacks: css.match(/var\(--o-[a-z0-9-]+,\s*#[0-9a-fA-F]{3,8}\)/g) ?? [] }).toEqual({ file: f, hexFallbacks: [] });
+    }
+  });
+});

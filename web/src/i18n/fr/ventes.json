@@ -1235,6 +1235,7 @@
       "empty": "Aucune règle : les prix de vente des produits s’appliquent.",
       "add": "Ajouter une ligne",
       "delete": "Supprimer la règle",
+      "confirmDelete": "Supprimer cette règle ? Cette action est définitive.",
       "discountText": "{{pct}} % de remise sur prix de vente",
       "otherMode": "Cette liste a été saisie dans l’autre mode de prix (HT / TTC) : une règle sur un produit sans TVA de vente est ignorée.",
       "preview": {

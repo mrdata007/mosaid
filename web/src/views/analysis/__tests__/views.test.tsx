@@ -260,4 +260,20 @@ describe('activity view (W14)', () => {
     await user.click(row);
     expect(router.state.location.pathname).toBe(`/a/ventes/devis/${q.id}`);
   });
+
+  it('H9: the record name is a real button; Enter on it opens the quote without the mouse', async () => {
+    const q = QUOTES.find((x) => x.displayNumber)!;
+    const s = chatterServer({ recordLabel: (id) => (id === q.id ? q.displayNumber : null) });
+    const call = DEMO_ACTIVITY_TYPES.find((t) => t.key === 'call')!;
+    s.activities.push({
+      id: '00000000-0000-4000-8000-000000009002', recordId: q.id, state: 'planned', activityTypeId: call.id, typeKey: 'call', typeName: call.name, typeIcon: null,
+      summary: 'Relancer', note: '', dueDate: '2026-11-10', dueState: 'overdue', assignedUserId: DEMO_USER_ID, assignedName: 'Samir Démo', createdBy: DEMO_USER_ID, createdAt: '2026-11-01T10:00:00Z',
+    });
+    const { user, router } = renderView('/a/ventes/devis?view=activity', s.entries);
+    const open = await screen.findByRole('button', { name: q.displayNumber! });
+    open.focus();
+    expect(open).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(router.state.location.pathname).toBe(`/a/ventes/devis/${q.id}`);
+  });
 });

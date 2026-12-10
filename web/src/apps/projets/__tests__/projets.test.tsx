@@ -543,4 +543,13 @@ describe('L8 / L9 links from a project', () => {
     await closed.user.click(screen.getByRole('tab', { name: 'Bilan' }));
     expect(await screen.findByText('Valorisé TTC (avant le 27/11/2026)')).toBeInTheDocument();
   });
+
+  it('H9: a project tag name is a button; Enter on it opens the edit dialog without the mouse', async () => {
+    const { user } = renderAt('/a/projet/etiquettes');
+    const tag = await screen.findByRole('button', { name: 'Cuisine' });
+    tag.focus();
+    expect(tag).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
 });

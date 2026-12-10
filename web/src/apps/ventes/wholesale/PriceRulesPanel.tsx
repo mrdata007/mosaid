@@ -62,6 +62,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
   const [editing, setEditing] = useState<Rule | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deleting, setDeleting] = useState<Rule | null>(null);
   const otherMode = company.data !== undefined && company.data.pricesIncludeVat !== rec.pricesIncludeVat;
 
   async function remove(r: Rule) {
@@ -75,6 +76,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
       setError(wholesaleError(e));
     } finally {
       setBusy(false);
+      setDeleting(null);
     }
   }
 
@@ -110,7 +112,15 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
             const shown = previewText(r, p, otherMode, label);
             return (
               <tr key={r.id} data-clickable={canManage || undefined} onClick={canManage ? () => setEditing(r) : undefined}>
-                <td>{r.itemName ?? label(k('everyItem'))}</td>
+                <td>
+                  {canManage ? (
+                    <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(r); }}>
+                      {r.itemName ?? label(k('everyItem'))}
+                    </button>
+                  ) : (
+                    (r.itemName ?? label(k('everyItem')))
+                  )}
+                </td>
                 <td>{r.unitCode ?? ''}</td>
                 <td data-num>{qtyInput(r.minQty)}</td>
                 <td>{validityText(r.validFrom, r.validTo)}</td>
@@ -127,7 +137,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
                       disabled={busy}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void remove(r);
+                        setDeleting(r);
                       }}
                     >
                       <CloseIcon />
@@ -153,6 +163,21 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
         </p>
       )}
       {editing && <RuleDialog listId={rec.id} rule={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {deleting && (
+        <Dialog
+          title={label(k('delete'))}
+          onClose={() => setDeleting(null)}
+          buttons={[
+            { label: label(k('delete')), primary: true, disabled: busy, onClick: () => void remove(deleting) },
+            { label: label(k('dialog.ignore')), onClick: () => setDeleting(null) },
+          ]}
+        >
+          <p>
+            <strong>{deleting.itemName ?? label(k('everyItem'))}</strong>
+          </p>
+          <p>{label(k('confirmDelete'))}</p>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -136,7 +136,15 @@ export function TagsPage() {
         <tbody>
           {q.data.map((t) => (
             <tr key={t.id} className="o-list__row" onClick={canWrite ? () => setEditing(t) : undefined}>
-              <td>{t.name}</td>
+              <td>
+                {canWrite ? (
+                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(t); }}>
+                    {t.name}
+                  </button>
+                ) : (
+                  t.name
+                )}
+              </td>
               <td>
                 <span className="o-pj-swatch" data-color={t.color} role="img" aria-label={label(pk(`colors.${t.color}`))} />
               </td>

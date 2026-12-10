@@ -551,6 +551,26 @@ describe('screens', () => {
     expect(await screen.findAllByText(/80,00/)).not.toHaveLength(0);
   });
 
+  it('H9: a rule\'s item is a button (Enter opens the edit dialog); delete asks first and only the confirm sends it', async () => {
+    const { user, calls } = renderAt(`/a/ventes/listes-prix/${LIST_ID}`, ADMIN);
+    expect(await screen.findByText('10 % de remise sur prix de vente')).toBeInTheDocument();
+    const edit = within(screen.getAllByRole('row')[1]!).getAllByRole('button')[0]!;
+    edit.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Ignorer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);
+    const confirm = await screen.findByRole('dialog');
+    expect(calls('price_list_rules.delete')).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: 'Ignorer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('price_list_rules.delete')).toHaveLength(0);
+    await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer la règle' }));
+    await waitFor(() => expect(calls('price_list_rules.delete')).toHaveLength(1));
+  });
+
   it('price list: a seller (no pricelists.manage) reads the rules without write buttons', async () => {
     renderAt(`/a/ventes/listes-prix/${LIST_ID}`, SELLER);
     expect(await screen.findByText('10 % de remise sur prix de vente')).toBeInTheDocument();
