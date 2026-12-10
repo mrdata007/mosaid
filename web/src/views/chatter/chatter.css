@@ -161,9 +161,14 @@
    one-line text area and the icon row */
 .o-chatter__composer-box {
   display: grid;
-  border: var(--o-hairline) solid var(--o-color-border);
+  border: var(--o-hairline) solid var(--mo-line-strong); /* >= 3:1 control boundary */
   border-radius: var(--o-chatter-composer-radius);
   background: var(--o-color-surface);
+}
+
+/* the textarea inside has no ring of its own; the box shows keyboard focus for it */
+.o-chatter__composer-box:focus-within {
+  box-shadow: var(--o-focus);
 }
 
 .o-chatter__textarea {
@@ -422,7 +427,7 @@
   min-block-size: var(--o-activity-note-h);
   padding: 0;
   border: 0;
-  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  border-block-end: var(--o-hairline) solid var(--mo-line-strong); /* >= 3:1 control boundary */
   color: var(--o-color-text);
   font: inherit;
   resize: none;
@@ -431,7 +436,7 @@
 .o-activity-form__note:focus,
 .o-activity-form__note:focus-visible {
   outline: none;
-  box-shadow: none;
+  box-shadow: var(--o-focus);
 }
 
 @media (width < 48em) {

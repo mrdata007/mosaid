@@ -168,3 +168,9 @@
 .o-wholesale-page {
   padding: 16px 24px;
 }
+
+/* a rule's delete icon: a real tap target (the icon stays small) */
+.o-wholesale-table .o-lines__delete {
+  min-inline-size: var(--mo-tap-min);
+  min-block-size: var(--mo-tap-min);
+}

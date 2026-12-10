@@ -594,7 +594,7 @@
   gap: 8px 12px;
   align-items: center;
   padding-block: 8px;
-  border-block-end: 1px solid var(--o-border, #e5e7eb);
+  border-block-end: 1px solid var(--o-color-border);
 }
 
 .o-pa-slip__who {

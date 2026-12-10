@@ -81,7 +81,9 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
           {records.map(([id, label]) => (
             <tr key={id} className="o-activity__row" onClick={() => a.openRecord(id, ids)}>
               <th scope="row" className="o-activity__record">
-                {label ?? '—'}
+                <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); a.openRecord(id, ids); }}>
+                  {label ?? '—'}
+                </button>
               </th>
               {cols.map((c) => {
                 const here = acts.filter((x) => x.recordId === id && x.activityTypeId === c.id).sort((x, y) => DUE_ORDER[x.dueState] - DUE_ORDER[y.dueState] || x.dueDate.localeCompare(y.dueDate));
