@@ -244,8 +244,10 @@ Postgres log.*
   `admin-api:8081` sans passer par Caddy. Le programme admin applique quand même sa propre liste
   d'adresses et ne croit `X-Forwarded-For` que venant de Caddy (`.2`) : aucun contournement trouvé. Si
   l'API clients est jugée moins sûre, garder `ADMIN_ALLOW_IPS` rempli en production.
-- La mémoire du hachage des mots de passe dans la limite de 256 Mo / 0,5 CPU de `admin-api` (création
-  d'entreprise) n'a pas été mesurée sur le vrai serveur : la vérifier une fois.
+- La mémoire du hachage des mots de passe dans la limite de 512 Mo / 0,5 CPU de `admin-api` (création
+  d'entreprise argon2id + connexions/PIN scrypt) est bornée par `UV_THREADPOOL_SIZE=4`,
+  `MALLOC_ARENA_MAX=2` et `MALLOC_MMAP_THRESHOLD_=131072` pour que glibc rende les tampons au noyau
+  au lieu de les retenir par thread (#525).
 
 Comment c'est protégé / how it is protected : `admin.mosaid.ma` sert les fichiers du tableau de bord et
 envoie `/admin/v1/*` au programme admin ; aucun autre nom n'y mène (`app.`, `api.`, `mcp.`, le site
@@ -254,7 +256,7 @@ ouvert de l'extérieur (seulement le contrôle de santé du conteneur). Caddy **
 `X-Forwarded-For` par l'adresse réelle ; le programme admin ne croit cet en-tête que venant de l'adresse
 fixe de Caddy sur le réseau `admin` (`172.30.81.2` ; changer `ADMIN_NET_PREFIX` seulement si cette plage
 est déjà prise). Mêmes en-têtes de sécurité que l'application + `Cache-Control: no-store` +
-`X-Robots-Tag: noindex`. `admin-api` : 256 Mo, lecture seule, aucun volume, aucun port publié ; il reçoit
+`X-Robots-Tag: noindex`. `admin-api` : 512 Mo, lecture seule, aucun volume, aucun port publié ; il reçoit
 seulement ses variables (jamais l'URL de `erp_migrator` ni celle de `erp_api` : il refuse de démarrer
 avec). Santé : le minuteur `mosaid-health-beat.timer` (toutes les 15 minutes, installé par `install.sh`)
 écrit l'espace disque libre, visible dans le tableau de bord.
