@@ -6,19 +6,20 @@
 // (slice A8, admin + PIN_PEPPER): a new access sheet for a person; for the owner, staff first call him back on his
 // known number (a box to tick, and the reason says so).
 import type { AdminCompanyAnswer, AdminRevealPhoneAnswer, z } from '@erp/contract';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { AdminFailure, adminErrorKey } from '../api';
+import { adminErrorKey } from '../api';
 import { formatBytes, formatCount, formatDay, formatUsd, percentUsed } from '../format';
 import { formatDateTime } from '../i18n';
 import { CompanyFlags } from '../flags/CompanyFlags';
-import { PinCancelled, usePinGate } from '../security/PinGate';
-import { ReasonDialog } from '../ReasonDialog';
+import { usePinGate } from '../security/PinGate';
+import { SafeReasonDialog } from '../SafeReasonDialog';
 import { useAdminSession } from '../session';
 import { AdminPage } from '../Shell';
 import { useAdminGet } from '../useAdminGet';
+import { useSafeWrite } from '../useSafeWrite';
 import { CompanyActions } from './actions';
 import { ActivationCell, useActivation } from './Activation';
 import { SheetDialog, type AccessSheet } from './SheetDialog';
@@ -43,41 +44,34 @@ function People({ company }: { company: Company }) {
   const { withPin } = usePinGate();
   const [asking, setAsking] = useState<Person | null>(null);
   const [shown, setShown] = useState<Record<string, string | null>>({});
-  const [failure, setFailure] = useState<string | null>(null);
+  const sheetSafe = useSafeWrite(null, () => {}, t('company.checkFirst'));
+  const revealSafe = useSafeWrite(null, () => {}, t('company.checkFirst'));
   const [sheetFor, setSheetFor] = useState<Person | null>(null);
   const [called, setCalled] = useState(false);
   const [made, setMade] = useState<{ name: string; sheet: AccessSheet | null } | null>(null);
-  const sending = useRef(false);
   // 1380: the activation link of each seat (Envoyé / Ouvert / Activé / Expiré) and « Renvoyer le lien »
   const activation = useActivation([company.id]);
 
   async function issue(p: Person, reason: string) {
-    if (sending.current) return; // one write per click
-    sending.current = true;
-    setFailure(null);
-    try {
-      const r = await withPin(() => s.api.write<{ data: { sheet: AccessSheet | null } }>(`/companies/${encodeURIComponent(company.id)}/sheet`, { userId: p.userId }, { reason }));
-      setSheetFor(null);
-      setMade({ name: p.name, sheet: r.data.sheet });
-    } catch (e) {
-      setSheetFor(null);
-      if (e instanceof PinCancelled || (e instanceof AdminFailure && e.code === 'no_session')) return;
-      setFailure(t(adminErrorKey(e)));
-    } finally {
-      sending.current = false;
-    }
+    let sheet: AccessSheet | null = null;
+    const done = await sheetSafe.run(p.userId, async (clientEventId) => {
+      const r = await withPin(() => s.api.write<{ data: { sheet: AccessSheet | null } }>(`/companies/${encodeURIComponent(company.id)}/sheet`, { userId: p.userId }, { reason, clientEventId }));
+      sheet = r.data.sheet;
+    });
+    if (!done) return;
+    setSheetFor(null);
+    setMade({ name: p.name, sheet });
   }
 
   async function reveal(p: Person, reason: string) {
+    let phone: string | null = null;
+    const done = await revealSafe.run(p.userId, async (clientEventId) => {
+      const r = await s.api.write<z.output<typeof AdminRevealPhoneAnswer>>(`/companies/${encodeURIComponent(company.id)}/reveal-phone`, { userId: p.userId }, { reason, clientEventId });
+      phone = r.phone;
+    });
+    if (!done) return;
     setAsking(null);
-    setFailure(null);
-    try {
-      const r = await s.api.write<z.output<typeof AdminRevealPhoneAnswer>>(`/companies/${encodeURIComponent(company.id)}/reveal-phone`, { userId: p.userId }, { reason });
-      setShown((m) => ({ ...m, [p.userId]: r.phone }));
-    } catch (e) {
-      if (e instanceof AdminFailure && e.code === 'no_session') return;
-      setFailure(t(adminErrorKey(e)));
-    }
+    setShown((m) => ({ ...m, [p.userId]: phone }));
   }
 
   return (
@@ -85,9 +79,9 @@ function People({ company }: { company: Company }) {
       <h2 id="mo-adm-people" className="mo-adm-h2">
         {t('company.people')}
       </h2>
-      {failure && (
+      {((sheetSafe.error && !sheetFor) || (revealSafe.error && !asking)) && (
         <p className="mo-adm-alert" role="alert">
-          {failure}
+          {sheetSafe.error && !sheetFor ? sheetSafe.error : revealSafe.error}
         </p>
       )}
       {company.people.length === 0 ? (
@@ -113,7 +107,10 @@ function People({ company }: { company: Company }) {
                   {s.isAdmin && (
                     <td data-num>
                       {!full && p.phoneMasked && (
-                        <button type="button" className="o-btn o-btn--secondary" onClick={() => setAsking(p)}>
+                        <button type="button" className="o-btn o-btn--secondary" onClick={() => {
+                          revealSafe.begin(p.userId);
+                          setAsking(p);
+                        }}>
                           {t('company.reveal')}
                         </button>
                       )}
@@ -124,6 +121,7 @@ function People({ company }: { company: Company }) {
                           aria-label={t('onboarding.newSheetFor', { name: p.name })}
                           onClick={() => {
                             setCalled(false);
+                            sheetSafe.begin(p.userId);
                             setSheetFor(p);
                           }}
                         >
@@ -145,7 +143,8 @@ function People({ company }: { company: Company }) {
         </div>
       )}
       {sheetFor && (
-        <ReasonDialog
+        <SafeReasonDialog
+          safe={sheetSafe}
           title={t('onboarding.sheetTitle', { name: sheetFor.name })}
           ready={sheetFor.kind !== 'owner' || called}
           onClose={() => setSheetFor(null)}
@@ -164,10 +163,10 @@ function People({ company }: { company: Company }) {
               </label>
             </>
           )}
-        </ReasonDialog>
+        </SafeReasonDialog>
       )}
       {made && <SheetDialog name={made.name} sheet={made.sheet} onClose={() => setMade(null)} />}
-      {asking && <ReasonDialog title={t('company.revealTitle', { name: asking.name })} onClose={() => setAsking(null)} onConfirm={(reason) => void reveal(asking, reason)} />}
+      {asking && <SafeReasonDialog safe={revealSafe} title={t('company.revealTitle', { name: asking.name })} onClose={() => setAsking(null)} onConfirm={(reason) => void reveal(asking, reason)} />}
     </section>
   );
 }
