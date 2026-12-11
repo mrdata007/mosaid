@@ -482,6 +482,19 @@
   min-block-size: 0;
 }
 
+/* UI sweep A (2026-12-11): on a phone the lines table keeps a readable width per column and scrolls inside its box;
+   a number is never cut ("1234567,89" showed as "4567,89") */
+@media (width < 48em) {
+  .o-lines__table {
+    min-inline-size: 38rem;
+    table-layout: auto;
+  }
+
+  .o-lines__table :is(td, th):not(:first-child, :last-child) {
+    min-inline-size: 7rem;
+  }
+}
+
 .o-lines__table td {
   overflow: visible;
 }
