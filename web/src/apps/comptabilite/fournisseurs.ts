@@ -136,6 +136,8 @@ export interface BillLine {
   vatManual?: boolean;
   /** Original inclusive amount, kept until a monetary field is edited. */
   historicalTtc?: number;
+  /** The TTC a rate was split from (a stored TTC line): every rate change re-splits it, until the HT or the VAT is edited. */
+  inclusiveTtc?: number;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
   poServiceLineId?: string;
@@ -615,6 +617,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.total,
           set: (l, v) => {
             const nextTotal = String(v ?? '');
+            if (l.inclusiveTtc !== undefined) l = { ...l, inclusiveTtc: undefined };
             if (l.vatManual) return editLine(l, { total: nextTotal });
             const ht = parseMoney(nextTotal);
             const nextVat =
@@ -636,9 +639,10 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
             const nextRate = (v as string | null) ?? null;
             // F010: a stored line with no VAT split is a TTC (the assistant drafts them so): choosing a rate splits that same
             // TTC (HT = round(TTC x 10000 / (10000 + rate)), VAT = TTC - HT); the line total does not move.
-            if (l.historicalTtc !== undefined && nextRate !== null && nextRate !== '') {
-              const htC = Math.round((l.historicalTtc * 10_000) / (10_000 + Number(nextRate)));
-              return { ...l, vatRateBp: nextRate, total: money(htC), vat: money(l.historicalTtc - htC), vatManual: false, historicalTtc: undefined };
+            const ttcBase = l.historicalTtc ?? l.inclusiveTtc;
+            if (ttcBase !== undefined && nextRate !== null && nextRate !== '') {
+              const htC = Math.round((ttcBase * 10_000) / (10_000 + Number(nextRate)));
+              return { ...l, vatRateBp: nextRate, total: money(htC), vat: money(ttcBase - htC), vatManual: false, historicalTtc: undefined, inclusiveTtc: ttcBase };
             }
             const ht = parseMoney(l.total);
             const nextVat = nextRate !== null && nextRate !== '' && ht !== null ? money(computeLineVat(ht, Number(nextRate))) : '';
@@ -654,7 +658,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.vat,
           set: (l, v) => {
             const nextVat = String(v ?? '');
-            return editLine(l, { vat: nextVat, vatManual: nextVat.trim() !== '' });
+            return editLine({ ...l, inclusiveTtc: undefined }, { vat: nextVat, vatManual: nextVat.trim() !== '' });
           },
         },
         { id: 'ttc', labelKey: b('line.ttc'), widget: 'amount', width: 112, get: (l) => lineTtcCentimes(l) },

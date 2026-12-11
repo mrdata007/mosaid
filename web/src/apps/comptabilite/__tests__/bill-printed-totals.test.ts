@@ -51,6 +51,19 @@ describe('F010 printed total follows the lines', () => {
     expect(billHeaderInput(after)).toMatchObject({ totalCentimes: 360_000, vatCentimes: 60_000 });
   });
 
+  it('a second rate change re-splits the same TTC (3600: 20 % then 10 % gives 3272,73 + 327,27), until the HT is edited', () => {
+    const d = billDraft(stored({ totalCentimes: 360_000 }, [tl(1, 360_000, null, null)]));
+    const l20 = rateCol()(d.lines[0]!, '2000');
+    const l10 = rateCol()(l20, '1000');
+    expect(l10).toMatchObject({ total: '3272,73', vat: '327,27', vatRateBp: '1000' });
+    expect(billLinesInput([l10])[0]).toMatchObject({ lineTotalCentimes: 360_000, vatCentimes: 32_727 });
+    expect(billLinesInput([rateCol()(l10, '2000')])[0]).toMatchObject({ lineTotalCentimes: 360_000, vatCentimes: 60_000 });
+    // editing the HT itself ends the inclusive base: the next rate applies to that HT
+    const totalCol = BILL_FORM.lines!.columns.find((c) => c.id === 'total')!.set as (l: BillLine, v: unknown) => BillLine;
+    const edited = totalCol(l10, '3000,00');
+    expect(rateCol()(edited, '2000')).toMatchObject({ total: '3000,00', vat: '600,00' });
+  });
+
   it('exact split of an odd TTC: HT + VAT always equals the TTC', () => {
     const d = billDraft(stored({}, [tl(1, 100_001, null, null)]));
     const l = rateCol()(d.lines[0]!, '2000');
