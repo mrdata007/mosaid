@@ -37,6 +37,7 @@
     "fromCrm": "Calcul pour l'opportunité « {{name}} » : choisissez un modèle.",
     "fromVentes": "Calcul pour le devis de {{customer}} : choisissez un modèle.",
     "new": "Nouveau calcul",
+    "newShort": "Nouveau",
     "models": "Choisissez un modèle",
     "otherTrades": "Autres métiers",
     "recent": "Calculs récents",

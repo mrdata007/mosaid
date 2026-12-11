@@ -32,7 +32,7 @@ export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
 const PICTURES = new Set(['libre', 'btp', 'negoce', 'atelier', 'services', 'charpente', 'second_oeuvre', 'peinture', 'menuiserie', 'transport']);
 export const picKey = (k: string | null | undefined): string | undefined => (k && PICTURES.has(k) ? k : undefined);
 
-export function Home() {
+export function Home({ openSignal = 0 }: { openSignal?: number }) {
   const { t, i18n } = useTranslation('calc');
   const client = useApiClient();
   const navigate = useNavigate();
@@ -42,6 +42,12 @@ export function Home() {
   const write = useCalcWrite();
   const [others, setOthers] = useState(false);
   const [picking, setPicking] = useState(from !== null);
+  // the « Nouveau » of the control panel (every list has one) opens the same model choice as the big button
+  const [lastSignal, setLastSignal] = useState(openSignal);
+  if (openSignal !== lastSignal) {
+    setLastSignal(openSignal);
+    setPicking(true);
+  }
   const lang = i18n.language === 'ar' ? 'ar' : 'fr';
 
   async function start(templateKey: string) {
@@ -160,10 +166,25 @@ export function CalcPage() {
   const [params] = useSearchParams();
   const id = params.get('id');
   const { t } = useTranslation('calc');
+  const [openSignal, setOpenSignal] = useState(0);
+  const crumbs = <Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />;
   return (
     <div className="o-list-view o-calc">
-      <ControlPanel start={<Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />} />
-      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home />}</div>
+      <ControlPanel
+        start={
+          id ? (
+            crumbs
+          ) : (
+            <>
+              <button type="button" className="o-btn o-btn--primary" onClick={() => setOpenSignal((n) => n + 1)}>
+                {t('home.newShort')}
+              </button>
+              {crumbs}
+            </>
+          )
+        }
+      />
+      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home openSignal={openSignal} />}</div>
     </div>
   );
 }
