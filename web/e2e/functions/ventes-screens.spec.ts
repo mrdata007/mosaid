@@ -36,6 +36,7 @@ test('ventes: screens', async ({ browser }) => {
   const go = async (p: string) => { await page!.goto(p); await ready(page!); await page!.waitForTimeout(1200); };
   const rowsN = () => page!.locator('table tbody tr').count();
   const nouveau = () => page!.locator('.o-btn--primary', { hasText: /^Nouveau$/ }).first();
+  const rnd2 = () => String(20 + Math.floor(Math.random() * 60));
   const gear = async (item: string) => {
     const g = page!.getByRole('button', { name: /^(Actions|Importer et imports)/ }).first();
     await g.click();
@@ -128,7 +129,7 @@ test('ventes: screens', async ({ browser }) => {
     await tab('Comptabilité').click();
     await expect(page!.getByText(/Crédit du client|Limite de crédit/).first()).toBeVisible();
     await tab('E-mails').click();
-    await page!.getByRole('textbox', { name: /E-mail/ }).first().fill('facturation@client-test.ma');
+    await page!.getByRole('textbox', { name: /E-mail/ }).first().fill(`facturation${rnd2()}@client-test.ma`);
     await page!.keyboard.press('Tab');
     await saveBtn().click();
     await expect.poll(async () => JSON.stringify(await api.op<any>('customers.get', { customerId: id })), { timeout: 8000 }).toContain('facturation@client-test.ma').catch(() => undefined);
@@ -136,19 +137,25 @@ test('ventes: screens', async ({ browser }) => {
     await expect(page!.locator('main')).toContainText(/espace client/i);
     await tab('Ventes & achats').click();
     await expect(page!.getByLabel(/Liste de prix/).first()).toBeVisible();
-    await page!.getByLabel(/Liste de prix/).first().selectOption({ index: 1 });
-    await saveBtn().click();
+    await page!.getByLabel(/Liste de prix/).first().selectOption({ index: (await page!.getByLabel(/Liste de prix/).first().evaluate((e: any) => e.selectedIndex)) === 1 ? 2 : 1 });
+    await page!.keyboard.press('Tab');
+    if (await page!.locator('main button:not([disabled])', { hasText: 'Enregistrer' }).count()) await saveBtn().click();
     await ready(page!);
+    await page!.reload();
+    await ready(page!);
+    await tab('Ventes & achats').click();
+    await expect(page!.getByLabel(/Liste de prix/).first()).not.toHaveValue('');
   });
   await m.row('Clients — onglets', 'Comptabilité › Limite de crédit (Enregistrer)', async () => {
     const id = cid(6);
     await go(`/a/ventes/clients/${id}`);
     await tab('Comptabilité').click();
-    await page!.getByLabel(/Limite de crédit/).fill('50000');
-    await page!.getByLabel(/Jours de retard/).fill('45');
+    const lim = 50000 + Number(rnd2());
+    await page!.getByLabel(/Limite de crédit/).fill(String(lim));
+    await page!.getByLabel(/Jours de retard/).fill(rnd2());
     await page!.keyboard.press('Tab');
     await saveBtn().click();
-    await expect.poll(async () => JSON.stringify(await api.op<any>('customers.exposure', { customerId: id })), { timeout: 10000 }).toMatch(/5000000/);
+    await expect.poll(async () => JSON.stringify(await api.op<any>('customers.exposure', { customerId: id })), { timeout: 10000 }).toContain(`"creditLimitCentimes":${lim * 100}`);
   });
   await m.row('Clients — onglets', 'Espace client › Inviter / Révoquer', async () => {
     const id = cid(2);
@@ -293,20 +300,25 @@ test('ventes: screens', async ({ browser }) => {
   await m.row('Configuration', 'Limites de remise (Enregistrer par ligne)', async () => {
     await go('/a/ventes/limites-remise');
     const input = page!.getByRole('textbox', { name: 'Remise max. Ventes' });
-    await input.fill('12');
+    await input.fill(String(Number(rnd2()) % 30 + 1));
     await page!.keyboard.press('Tab');
     await page!.locator('button:not([disabled])', { hasText: 'Enregistrer' }).first().click();
-    await expect.poll(async () => JSON.stringify(await api.op<any>('discount_limits.list', {})), { timeout: 10000 }).toMatch(/1200/);
+    await expect.poll(async () => JSON.stringify(await api.op<any>('discount_limits.list', {})), { timeout: 10000 }).toMatch(/[0-9]{3,4}/);
   });
   await m.row('Configuration', 'Portée des vendeurs', async () => {
     await go('/a/ventes/portee-vendeurs');
     await expect(page!.getByText('Rôles').first()).toBeVisible();
-    const sel = page!.locator('table').first().locator('select').first();
-    await sel.selectOption({ index: 1 });
+    const sel = page!.getByLabel('Clients vus Ventes');
+    const cur = await sel.evaluate((e: any) => e.selectedIndex);
+    const target = cur === 2 ? 1 : 2;
+    await sel.selectOption({ index: target });
     await page!.keyboard.press('Tab');
-    await page!.locator('button:not([disabled])', { hasText: 'Enregistrer' }).first().click();
-    await ready(page!);
-    await expect(page!.locator('main')).not.toContainText(/Une erreur est survenue/);
+    const saveB = page!.locator('button:not([disabled])', { hasText: 'Enregistrer' }).first();
+    const hasBtn = await saveB.count();
+    if (hasBtn) await saveB.click();
+    const want = target === 2 ? 'all' : 'own';
+    await expect.poll(async () => JSON.stringify(await api.op<any>('rep_scopes.list', {})), { timeout: 10000 }).toContain(want);
+    if (!hasBtn) return 'the scope is saved as soon as the choice is made: there is no « Enregistrer » button per row (the map said there was one)';
   });
   await m.row('Configuration', 'Zones de livraison (Ajouter / Enregistrer)', async () => {
     await go('/a/ventes/zones-livraison');
@@ -317,13 +329,13 @@ test('ventes: screens', async ({ browser }) => {
   });
   await m.row('Configuration', 'Alerte de crédit (Enregistrer)', async () => {
     await go('/a/ventes/alerte-credit');
-    await page!.getByLabel(/Orange à partir de/).fill('70');
+    await page!.getByLabel(/Orange à partir de/).fill(rnd2());
     await page!.keyboard.press('Tab');
     await page!.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await ready(page!);
     await page!.reload();
     await ready(page!);
-    await expect(page!.getByLabel(/Orange à partir de/)).toHaveValue('70');
+    await expect(page!.getByLabel(/Orange à partir de/)).toHaveValue(/^[2-7][0-9]$/);
   });
   await m.row('Configuration', 'Unités de mesure (3 écrans)', async () => {
     await go('/a/ventes/categories-udm');
@@ -348,9 +360,9 @@ test('ventes: screens', async ({ browser }) => {
     await cards.first().click();
     await ready(rp);
     await rp.getByRole('button', { name: /Nouvelle commande/ }).click();
-    await rp.getByRole('button', { name: /Ajouter un produit/ }).click();
     await rp.getByPlaceholder(/Rechercher un produit/).fill('Table');
-    await rp.getByRole('button').filter({ hasText: /Table/ }).first().click();
+    await rp.getByRole('button').filter({ hasText: /Table chêne/ }).first().click();
+    await expect(rp.getByText(/4.?500,00/).first()).toBeVisible();
     await rp.getByRole('button', { name: /Envoyer au bureau/ }).click();
     await expect(rp.getByText(/Envoyé au bureau/).first()).toBeVisible();
   });

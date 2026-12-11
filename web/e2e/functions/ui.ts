@@ -17,8 +17,13 @@ export async function roleContext(browser: Browser, role: string, opts: { locale
   if (existsSync(file)) return browser.newContext({ ...common, storageState: file });
   const ctx = await browser.newContext(common);
   const page = await ctx.newPage();
-  const code = readState().codes[role]![0]!;
-  await page.goto(`/enrol#c=${code}`);
+  let ok = false;
+  for (const code of readState().codes[role]!) {
+    await page.goto(`/enrol#c=${code}`);
+    ok = await page.getByLabel(/^Code PIN/).isVisible({ timeout: 6000 }).catch(() => false);
+    if (ok) break;
+  }
+  if (!ok) throw new Error(`no usable enrolment code left for ${role}`);
   await page.getByLabel(/^Code PIN/).fill(PIN);
   await page.getByLabel(/encore une fois/).fill(PIN);
   await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
