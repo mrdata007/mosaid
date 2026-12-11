@@ -421,7 +421,9 @@
     },
     "checkRequired": {
       "title": "Vérification nécessaire",
-      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle quelle avant sa confirmation."
+      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle quelle avant sa confirmation.",
+      "waiting": "La vérification est déjà demandée : il reste à l'approuver (le Vérificateur, ou vous-même si vous êtes le patron). Ouvrez la demande, approuvez-la, puis revenez confirmer.",
+      "open": "Ouvrir la demande de vérification"
     },
     "rejectConfirm": {
       "title": "Annuler cette facture ?",

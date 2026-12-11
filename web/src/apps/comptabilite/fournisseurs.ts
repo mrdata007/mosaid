@@ -38,6 +38,7 @@ import { changedFields, createInput, touchesLegal, type CustomerDraft } from '..
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
+import { BillCheckWaitingDetail } from './bill-check-wait';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -432,7 +433,7 @@ export const confirmBillAction = a('confirm', {
   doneKey: b('confirmed'),
   reloadOnDecided: true,
   errorDialogs: {
-    check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction },
+    check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), detail: BillCheckWaitingDetail, follow: requestCheckAction },
     // FW2 (MOS-UX-007): the number is already posted for this supplier (409): which bill, open it, or cancel this draft
     duplicate_document: { titleKey: b('duplicate.title'), bodyKey: b('duplicate.body'), detail: DuplicateBillDetail, follow: rejectAction },
   },

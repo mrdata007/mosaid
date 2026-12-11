@@ -302,6 +302,7 @@
   "transfers": {
     "onlyLot": "Un seul lot disponible ici : {{lot}}. Il est utilisé si vous n’en choisissez pas.",
     "batchRequired": "Ce produit est suivi par lots : choisissez son lot dans le champ « Lot ».",
+    "saveHint": "« Enregistrer » valide le transfert tout de suite : le stock bouge, sans autre étape.",
     "title": "Transferts internes",
     "subtitle": "Transfert interne",
     "done": "Transfert validé : le stock a été déplacé",
