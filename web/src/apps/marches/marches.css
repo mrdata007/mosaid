@@ -1094,20 +1094,22 @@ html[data-customer] .tender-card { padding: 16px; gap: 8px; }
 
 /* UI sweep C: the Paiements table cut « Base des intérêts », « Jours de retard », the invoice number and the status text with « … »;
    its cells now wrap (the table keeps equal columns, nothing is lost). */
-.o-mp-pay th,
-.o-mp-pay td,
-.o-mp-analyse__table th,
-.o-mp-analyse__table td {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-}
+@media (width >= 48em) {
+  .o-mp-pay th,
+  .o-mp-pay td,
+  .o-mp-analyse__table th,
+  .o-mp-analyse__table td {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
 
-.o-mp-pay .o-mp-chip {
-  display: inline-block;
-  max-inline-size: 100%;
-  white-space: normal;
+  .o-mp-pay .o-mp-chip {
+    display: inline-block;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
 }
 
 /* UI sweep C: on a phone a wide table (Paiements, Analyse, the contract tabs) was cut off at the screen edge with no way to reach the

@@ -223,6 +223,11 @@
   min-block-size: var(--o-btn-h);
 }
 
+.o-pj-board-content .o-pj-newstage {
+  align-self: flex-start;
+  block-size: var(--o-btn-h);
+}
+
 .o-pj-tab {
   display: flex;
   flex-direction: column;
