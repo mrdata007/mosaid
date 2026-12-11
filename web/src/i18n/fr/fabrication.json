@@ -83,6 +83,8 @@
     "fields": {
       "product": "Produit",
       "productPlaceholder": "Produit à fabriquer…",
+      "noProductsHint": "Aucun produit fabriqué pour l'instant.",
+      "createProductLink": "Créer dans Produits fabriqués",
       "qty": "Quantité",
       "toMake": "À fabriquer",
       "produced": "Quantité produite",

@@ -2,6 +2,7 @@
 // (catalogue V-04: "Tapez pour trouver un client...", teal caret). Arrow keys move, Enter picks, Esc closes.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import type { Many2OneSource, Option } from './types';
@@ -127,7 +128,7 @@ export function Many2One({
   };
 
   // the list's openness too: a source that asks the server (items.pick) asks nothing while closed (GA-04)
-  const { options, loading, hint, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
+  const { options, loading, hint, emptyLink, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
   // G7: "Créer un fournisseur" is the list's last choice, never a button beside the field: as a button it was the
   // next Tab stop, so the letters meant for the next field were lost and a Space or Enter opened the popup
   const mayCreate = Boolean(create && openCreate && granted.has(create.permission));
@@ -238,7 +239,16 @@ export function Many2One({
               {o.label}
             </li>
           ))}
-          {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
+          {!loading && options.length === 0 && (
+            <li className="o-m2o__empty">
+              <span>{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</span>
+              {emptyLink && (
+                <Link className="o-m2o__empty-link" to={emptyLink.to} onMouseDown={(e) => e.preventDefault()}>
+                  {emptyLink.label}
+                </Link>
+              )}
+            </li>
+          )}
           {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
           {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
           {mayCreate && create && (

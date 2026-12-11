@@ -83,6 +83,8 @@
     "fields": {
       "product": "المنتج",
       "productPlaceholder": "المنتج المراد تصنيعه…",
+      "noProductsHint": "لا يوجد أي منتج مُصنّع حالياً.",
+      "createProductLink": "إنشاء في المنتجات المصنّعة",
       "qty": "الكمية",
       "toMake": "للتصنيع",
       "produced": "الكمية المُنتَجة",

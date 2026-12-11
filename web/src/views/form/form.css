@@ -359,7 +359,17 @@
   background: var(--o-color-hover);
 }
 
+.o-m2o__empty-link {
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+  text-decoration: underline;
+}
+
 .o-m2o__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mo-s-1);
   color: var(--o-color-muted);
 }
 
@@ -666,6 +676,7 @@
   border-inline-start-color: var(--o-color-badge-danger);
 }
 
+.o-form-banner--row,
 .o-stock-ttc-notice {
   display: flex;
   flex-wrap: wrap;

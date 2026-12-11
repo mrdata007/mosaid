@@ -587,6 +587,8 @@
   },
   "counts": {
     "alreadyOpen": "Un inventaire est déjà en cours sur cet emplacement : ouvrez-le dans la liste des ajustements, ou annulez-le avant d’en commencer un autre.",
+    "openExistsBanner": "Un inventaire est déjà en cours sur cet emplacement.",
+    "openExistingLink": "Ouvrir l'inventaire en cours",
     "overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
     "overlapNamed": "Un ou plusieurs articles sont déjà dans le comptage en cours ({{other}}).",
     "title": "Ajustements de stock",

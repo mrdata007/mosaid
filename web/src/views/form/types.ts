@@ -29,6 +29,8 @@ export interface Many2OneSource {
     loading: boolean;
     /** Said in the list instead of "Aucun résultat" when there is no choice yet (e.g. type 2 characters first). */
     hint?: string | null;
+    /** Optional navigation link shown below the empty hint (e.g. create a manufacturable product first). */
+    emptyLink?: { to: string; label: string } | null;
     openCreate?: (name: string) => void;
     dialog?: ReactNode;
   };

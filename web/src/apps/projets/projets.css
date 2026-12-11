@@ -201,11 +201,28 @@
   gap: 8px;
 }
 
-.o-pj-newstage,
+.o-pj-newstage {
+  flex: none;
+  inline-size: auto;
+  min-inline-size: 120px;
+  padding-inline: 16px;
+  margin-block-start: 8px;
+}
+
 .o-pj-newstage-form {
   flex: none;
-  inline-size: 231px;
+  inline-size: 210px;
   margin-block-start: 8px;
+}
+
+/* F015: size project stage columns on desktop so 3 default stages and "+ Étape" fit 1280 px cleanly. */
+@media (width >= 48em) {
+  .o-pj-board-content .o-dragboard__column:not([data-folded]) {
+    flex: 1 1 12.5rem;
+    min-inline-size: 12.5rem;
+    max-inline-size: var(--o-kanban-col-w);
+    inline-size: auto;
+  }
 }
 
 .o-pj-tab {

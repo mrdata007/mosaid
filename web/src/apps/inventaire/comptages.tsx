@@ -36,6 +36,7 @@ import {
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -922,9 +923,32 @@ export function summaryText(s: { counted: number; total: number; differences: nu
   return [t('summaryCounted', s.counted), t('summaryDifferences', s.differences), t('summaryLeft', s.left)].join(' · ');
 }
 
+/** F007: warn upfront when the chosen location already has an open count sheet, with a direct link to open it. */
+function OpenCountNotice({ draft, rec }: { draft: CountDraft; rec: CountSheet | null }) {
+  const label = useLabel();
+  const canView = usePermissions().has('stock.view_movements');
+  const q = useOp(
+    stockCountsList,
+    { filters: ['draft'], groupBy: null, groupKey: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 20 },
+    { enabled: canView && rec === null && Boolean(draft.locationId), retry: false },
+  );
+  if (!canView || rec !== null || !draft.locationId) return null;
+  const open = (q.data?.rows ?? []).find(
+    (c) => c.status === 'draft' && c.locationId === draft.locationId && (draft.scope === 'all' || (!c.area && c.scope === 'all')),
+  );
+  if (!open) return null;
+  return (
+    <p className="o-form-banner o-form-banner--row" role="status" data-tone="warning">
+      <span>{label(k('openExistsBanner'))}</span>
+      <Link className="o-link" to={`/a/inventaire/ajustements/${open.id}`}>{label(k('openExistingLink'))}</Link>
+    </p>
+  );
+}
+
 export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   key: 'inventaire.count.form',
   editNeeds: ['stock.post'],
+  draftNotice: OpenCountNotice,
   useRecord(rid) {
     // 0741: the header and the counters only; the lines come by page (stock_counts.lines)
     const q = useOp(stockCountsGet, { countId: rid ?? NO_ID, withLines: false }, { enabled: rid !== null });

@@ -166,7 +166,17 @@ export const productSource: Many2OneSource = {
     const t = text.trim().toLowerCase();
     const all = (q.data ?? []).filter((p) => p.active);
     const hits = t ? all.filter((p) => p.name.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending };
+    const noneExist = !q.isPending && !q.isError && all.length === 0;
+    return {
+      options: hits.slice(0, 8).map((p) => ({ value: p.id, label: p.name })),
+      loading: q.isPending,
+      ...(noneExist
+        ? {
+            hint: tf('runs.fields.noProductsHint'),
+            emptyLink: { to: '/a/fabrication/fiches', label: tf('runs.fields.createProductLink') },
+          }
+        : {}),
+    };
   },
 };
 

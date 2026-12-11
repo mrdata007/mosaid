@@ -3,7 +3,7 @@
 // person holds costs.view), the run's Vue d'ensemble (minutes per step / employee, reverse a confirmed line),
 // Consommations à valider (confirm with or without a corrected quantity, reject, already decided), Atelier en
 // direct (who is on which step), Produits fabriqués (rename / remove steps, a new step needs its picture).
-import { itemsList, locationsList, mePermissions, productsSave, productsSaveSteps, runsClose, runsCreate, runsList, runsSetAbnormal, unitsList, usagesConfirm, usagesReject, usagesReverse, type OpInput } from '@erp/contract';
+import { itemsList, locationsList, mePermissions, productsList, productsSave, productsSaveSteps, runsClose, runsCreate, runsList, runsSetAbnormal, unitsList, usagesConfirm, usagesReject, usagesReverse, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -193,6 +193,23 @@ describe('Ordres de fabrication', () => {
     await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
     const sent = calls(runsCreate.name).map((c) => c.input as OpInput<typeof runsCreate>);
     expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001', locationId: null }]);
+  });
+
+  it('F014: Nouveau with zero active manufacturable products shows a hint and clickable link to Produits fabriqués', async () => {
+    const { user, router } = renderAt('/a/fabrication/ordres/new', { first: [fixture(productsList, [])] });
+    await user.click(await screen.findByRole('combobox', { name: 'Produit' }));
+    expect(await screen.findByText("Aucun produit fabriqué pour l'instant.")).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Créer dans Produits fabriqués' });
+    expect(link).toHaveAttribute('href', '/a/fabrication/fiches');
+    await user.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/fabrication/fiches'));
+  });
+
+  it('F014 (regression): unmatched search when active products exist shows no Produits fabriqués link', async () => {
+    const { user } = renderAt('/a/fabrication/ordres/new');
+    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'InexistantXYZ');
+    expect(await screen.findByText('Aucun résultat')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Créer dans Produits fabriqués' })).toBeNull();
   });
 
   it('Clôturer with a line still waiting: the server refuses in plain words, nothing closes', async () => {
