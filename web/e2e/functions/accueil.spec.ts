@@ -20,6 +20,9 @@ test('accueil: every function', async ({ browser }) => {
   const main = () => page!.locator('main');
   const tile = (title: RegExp | string) => page!.getByRole('link', { name: title }).first();
 
+  await api.raw('company.set_cash_forecast', { on: true });
+  // data for tiles that need it: two employees without a photo ("Photos à prendre")
+  await fetch('http://127.0.0.1:8411/sql', { method: 'POST', body: JSON.stringify({ sql: `INSERT INTO employees (company_id, display_name, face_photo_path) SELECT id, 'Employé sans photo ' || g, 'placeholder:web' FROM companies, generate_series(1, 2) g LIMIT 2`, params: [] }) });
   await home();
   await m.row(N, 'La numérotation est suspendue après la restauration…', async () => {
     await expect(main()).not.toContainText(/numérotation est suspendue/);
@@ -64,7 +67,14 @@ test('accueil: every function', async ({ browser }) => {
   });
 
   await m.row(T, 'Cette semaine', async () => { await expect(main()).not.toContainText(/Cette semaine/); throw new Skip('needs the Finance agent switched on with a weekly letter; absent verified'); });
-  await m.row(T, 'Trésorerie à 30 jours', async () => { await expect(main()).not.toContainText(/Trésorerie à 30 jours/); throw new Skip('company switch cash forecast is off; absent verified'); });
+  await m.row(T, 'Trésorerie à 30 jours', async () => {
+    await home();
+    await expect(main()).toContainText(/Trésorerie à 30 jours/);
+    await page!.getByRole('link', { name: /Voir la prévision/ }).first().click();
+    await ready(page!);
+    await expect(page!).toHaveURL(/\/a\/comptabilite\//);
+    await home();
+  });
   await m.row(T, 'Calculateur de devis tiles', async () => { const n = await page!.getByText(/Calculs en cours/).count(); if (!n) throw new Skip('shown only while the company has a calculation; none yet'); await page!.getByRole('link', { name: /Calculs en cours/ }).first().click(); await ready(page!); await expect(page!).toHaveURL(/\/a\/calculateur\//); await home(); });
   await m.row(T, 'Prochains encaissements (side column)', async () => {
     const box = page!.getByText('Prochains encaissements').first();

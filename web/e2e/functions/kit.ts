@@ -17,6 +17,8 @@ export class Partial extends Error {}
 export function module_(file: string, getPage: () => Page | undefined) {
   const counts: Record<string, number> = { '✅': 0, '❌': 0, '⚠️': 0, '—': 0 };
   async function row(section: string, label: string, fn: () => Promise<string | void>): Promise<void> {
+    const only = process.env.FN_ONLY;
+    if (only && !only.split('|').some((s) => section.startsWith(s))) return;
     let mark: Mark = '✅';
     let note = '';
     try {
@@ -31,7 +33,7 @@ export function module_(file: string, getPage: () => Page | undefined) {
         note = e.message;
       } else {
         mark = '❌';
-        note = String((e as Error).message ?? e).split('\n').slice(0, 3).join(' ').replace(/\s+/g, ' ').slice(0, 300);
+        note = String((e as Error).message ?? e).split('\n').slice(0, 7).join(' ').replace(/\s+/g, ' ').slice(0, 300);
         const p = getPage();
         if (p) await shot(p, file, `${section}-${label}`.replace(/[^a-zA-Z0-9À-ÿ]+/g, '_').slice(0, 90));
       }
