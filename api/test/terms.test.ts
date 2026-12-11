@@ -186,10 +186,10 @@ describe('POST /v1/terms/accept', () => {
     ov = (await op('terms.overview', 'owner')).json().data as typeof ov;
     expect(ov.aiDataOn).toBe(true);
     expect(ov.isOwner).toBe(true);
-    expect(ov.acceptances.map((a) => a.name).sort()).toEqual(['Essai documents owner', 'Essai documents owner', 'Essai documents worker', 'Essai documents worker']);
+    expect(ov.acceptances.map((a) => a.name).sort()).toEqual(['Hamza Ouazzani', 'Hamza Ouazzani', 'Youssef El Idrissi', 'Youssef El Idrissi']);
     const mine = (await op('terms.overview', 'worker')).json().data as typeof ov;
     expect(mine.isOwner).toBe(false);
-    expect(new Set(mine.acceptances.map((a) => a.name))).toEqual(new Set(['Essai documents worker']));
+    expect(new Set(mine.acceptances.map((a) => a.name))).toEqual(new Set(['Hamza Ouazzani']));
     expect(JSON.stringify(mine)).not.toMatch(/ip|device/i);
   });
 
