@@ -122,9 +122,23 @@
 
 .o-statusbar__steps {
   display: flex;
+  max-inline-size: 100%;
   margin: 0;
   padding: 0;
+  overflow-x: auto;
   list-style: none;
+  scrollbar-width: none;
+}
+
+/* a narrow screen: the steps scroll sideways (the current one is brought into view), with a fade on the cut edge */
+@media (width < 48em) {
+  .o-statusbar__steps[data-overflow="end"] {
+    mask-image: linear-gradient(to right, var(--o-color-text-strong) calc(100% - var(--o-btn-pad-inline) * 2), transparent);
+  }
+
+  [dir="rtl"] .o-statusbar__steps[data-overflow="end"] {
+    mask-image: linear-gradient(to left, var(--o-color-text-strong) calc(100% - var(--o-btn-pad-inline) * 2), transparent);
+  }
 }
 
 .o-statusbar__step {
