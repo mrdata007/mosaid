@@ -1,7 +1,7 @@
 // Group 1: supplier bills from the UI (vérification, Confirmer dialog, payments, Annuler, Joindre la pièce) and Remboursements.
 import { test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { login, op, rec, shot, sql, pinIfAsked, status, expect, fmt, today } from './lib';
+import { login, op, shot, sql, pinIfAsked, status, expect, fmt, today } from './lib';
 import { suppliers, buttonsOf, dialogText } from './h';
 import { soft } from './s';
 

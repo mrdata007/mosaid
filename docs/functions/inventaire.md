@@ -1,14 +1,14 @@
 # Inventaire
-> Function test 2026-12-11 · commit tested: 8af909836 (origin/main) · table rows: ✅ 10 · ❌ 0 · ⚠️ 0 · — 38 (« — » = replica-only entries, or not reached in this run).
+> Function test 2026-12-11 · commit tested: 8af909836 (origin/main) · table rows: ✅ 11 · ❌ 0 · ⚠️ 0 · — 37 (« — » = replica-only entries, or not reached in this run).
 > Data: one company with 45 customers, 42 suppliers, 65 products (8 with lots, services, 2 warehouses), 70 invoices over 6 months (up to 1 234 567,89 DH), 28 purchase orders, 20 receipts, 16 supplier bills; real API + real (PGlite) database + production web build. Ledger entries (« écritures ») are not active in that company, so no accounting entry was read; VAT report, balances and PDFs were read.
 
 ## Résultats par écran (hors tableaux)
 - **Ajustements de stock**: ✅ count sheet on the main store: expected 156, counted 150 with reason Casse, Valider l’inventaire: stock now 150, status Validé (INV-).
 - **Interne**: ✅ transfer of 7 from store A to B: A -7, B +7; a transfer of 99 999 is refused and stays on the form.
-- **Rebut**: ✅ stock.scrap(2) takes 2 out of usable stock and puts 2 in the scrap place; the form (Produit, Quantité, Type de rebut, origine, Emplacement de rebut, Motif) was not driven to a save by the test: ⚠️.
+- **Rebut**: ✅ from the form: Destruction volontaire with PV-2026-0099, date and scan saved, usable stock -1 (toast « Mis au rebut »); the scrap place field is read-only (Abîmé); stock.scrap op also checked (usable -2, scrap place +2).
 - **Réassort**: ✅ 3 products listed (one really under minimum: Brique 18, 40 / 50, 10 to order); Commander → Commande ponctuelle → Ouvrir la demande de prix opens Achats › Demandes de prix / nouveau pre-filled.
 - **Produits › Réglages de stock**: ✅ Stock minimum 75 saved.
-- **Emplacements (config) › Nouveau**: ⚠️ not driven to the end by the test (field not found).
+- **Emplacements (config) › Nouveau**: ✅ « Dépôt Sud » created and listed.
 - **Vue d’ensemble, Stock, Emplacements, Lots, Historique, Entrepôts, Catégories d’unités**: ✅ all open with data (stock 47 rows, emplacements 60, lots 10, historique 80+).
 - **Arabic desktop and phone (magasin role)**: ✅ 16 routes scanned; the magasin role has no sales/purchases right so Vue d’ensemble, Réceptions, Livraisons, Retours, Retours fournisseurs, Stock show « Rien à afficher » on that role (expected).
 Source: `origin/main` (web/src/apps/inventaire, registry, i18n/fr/inventaire.json), read 2026-12-11. Labels are the exact French of the app. The app tile needs `stock.view_movements` (the code every stock role holds: magasin, production, chef de chantier); every action adds its own right below. Site-scoped people (chantier staff) see stock only for their sites and never money.
@@ -69,7 +69,7 @@ Header: **Adresse de livraison** (customer, link), Type d'opération, **Emplacem
 |---|---|---|---|---|
 | Valider (primary) | Brouillon, sales.post | `deliveries.post`: stock leaves the chosen store. If stock is short: dialog « Stock insuffisant pour livrer » listing each line (demandé / en stock) with **Choisir un autre entrepôt** | state Fait | ✅ stock -3 in the source store, number BL-... |
 | Annuler | Brouillon or Fait, sales.post | dialog with mandatory reason; a posted note puts goods back (refused if an invoice in progress or a posted return is linked) | Annulé | — not tested: not reached in this run |
-| Créer une facture (primary) | Fait and « à facturer », sales.manage | dialog **Créer les factures** from this note | Comptabilité › Factures clients (draft) | — not tested: not reached in this run |
+| Créer une facture (primary) | Fait and « à facturer », sales.manage | dialog **Créer les factures** from this note | Comptabilité › Factures clients (draft) | ✅ dialog « Créer les factures » makes a draft invoice of 480,00 TTC from 2 x 240,00 |
 | Imprimer | Fait | server PDF of the delivery note | PDF | ✅ PDF read: BL-2026-0042, seller and buyer ICE, lines |
 | Retourner | Fait, sales.manage | opens dialog **Retourner des produits** (see Retours) | creates a return slip (BR) | ✅ dialog needs the quantity in the table (not the date field); creates the return slip |
 | Imprimer les étiquettes | any state | replica only | — | ✅ PDF read: BL-2026-0042, seller and buyer ICE, lines |

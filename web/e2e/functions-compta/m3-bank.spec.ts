@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { login, op, rec, shot, sql, pinIfAsked, expect } from './lib';
+import { login, op, rec, shot, pinIfAsked, expect } from './lib';
 import { customers, suppliers, postedInvoice, recordPay, buttonsOf, dialogText, type Ctx } from './h';
 import { soft } from './s';
 
@@ -104,7 +104,7 @@ test('Lettres à la banque: Ordre de virement (RIB, PDF) and carnet request', as
       const cells = await d.locator('tbody tr').first().locator('td').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
       const rb = await rib.boundingBox();
       const btn = await d.getByRole('button', { name: 'Enregistrer le RIB' }).boundingBox();
-      const inside = rb && btn && rb.x >= cells[1]![0] - 1 && btn.x + btn.width <= cells[1]![1] + 1;
+      const inside = rb && btn && rb.x >= cells[1]![0]! - 1 && btn.x + btn.width <= cells[1]![1]! + 1;
       rec(C, 'Lettres à la banque — Ordre de virement layout', inside ? '✅' : '❌', inside ? 'RIB box and button stay inside the RIB cell' : 'RIB box/button overflow their cell');
       await rib.fill(ribOf('0115190000012050005349'));
       await d.getByRole('button', { name: 'Enregistrer le RIB' }).click();

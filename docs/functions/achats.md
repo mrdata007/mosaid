@@ -1,5 +1,5 @@
 # Achats
-> Function test 2026-12-11 · commit tested: 8af909836 (origin/main) · table rows: ✅ 7 · ❌ 0 · ⚠️ 1 · — 13 (« — » = replica-only entries, or not reached in this run).
+> Function test 2026-12-11 · commit tested: 8af909836 (origin/main) · table rows: ✅ 8 · ❌ 0 · ⚠️ 1 · — 12 (« — » = replica-only entries, or not reached in this run).
 > Data: one company with 45 customers, 42 suppliers, 65 products (8 with lots, services, 2 warehouses), 70 invoices over 6 months (up to 1 234 567,89 DH), 28 purchase orders, 20 receipts, 16 supplier bills; real API + real (PGlite) database + production web build. Ledger entries (« écritures ») are not active in that company, so no accounting entry was read; VAT report, balances and PDFs were read.
 
 ## Résultats par écran (hors tableaux)
@@ -46,7 +46,7 @@ Real states in the database: draft = « Demande de prix », sent = « Bon de com
 | Gear › Imprimer la demande de prix | always | server PDF | PDF | — not tested: not reached in this run |
 | Gear › Référence fournisseur | state Bon de commande, purchases.manage | dialog (100 characters max, Enregistrer) `purchase_orders.set_supplier_ref` | same record | — not tested: not reached in this run |
 | Gear › Dupliquer, Supprimer, Partager | always | replica only (stubs) | — | — not in live |
-| Smart button Réceptions N | order not draft or has receipts | one receipt: opens it; several: receipts list filtered on this order (/a/achats/receptions?po=…); inert when none yet | Achats › Réceptions | — not in live |
+| Smart button Réceptions N | order not draft or has receipts | one receipt: opens it; several: receipts list filtered on this order (/a/achats/receptions?po=…); inert when none yet | Achats › Réceptions | ✅ shows « Réceptions N » |
 | Smart button Factures fournisseurs N | bills exist, purchases.view | one bill: opens it; several: supplier's bills list | Comptabilité › Factures fournisseurs | — not tested: not reached in this run |
 | Link on Fournisseur | | opens the supplier | Achats / Comptabilité › Fournisseurs | — not tested: not reached in this run |
 | Line trash / Reçu en trop | draft | remove a line | — | — not tested: not reached in this run |

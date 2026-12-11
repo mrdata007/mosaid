@@ -1,7 +1,7 @@
 // Group 2: customer invoice Annuler, Envoyer par e-mail, UBL XML, check (vérification) flow, 0 % proofs, VAT at source, smart buttons.
 import { test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { login, op, rec, shot, sql, pinIfAsked, status, expect } from './lib';
+import { login, op, shot, pinIfAsked, status, expect } from './lib';
 import { downloadText } from './dl';
 import { customers, postedInvoice, buttonsOf, dialogText, type Ctx } from './h';
 import { soft } from './s';
