@@ -39,6 +39,8 @@
   ],
   "exclude": [
     "e2e/real-api/server.ts",
-    "e2e/admin/server.ts"
+    "e2e/admin/server.ts",
+    "e2e/functions-compta/server.ts",
+    "e2e/functions-compta/seed-volume.ts"
   ]
 }
