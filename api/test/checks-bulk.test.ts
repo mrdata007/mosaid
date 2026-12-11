@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ALL_OPS } from '@erp/contract';
+import { SEED_DISPLAY_NAMES } from '../../db/src/seed.js';
 import { csvFile, setPermission, startHarness, type Harness } from './fixtures/imports-harness.js';
 
 let h: Harness;
@@ -19,7 +20,7 @@ it('resolves the requesting colleague in the existing queue under the checker’
   const res = await h.op('checks.waiting', h.tok(h.A, 'checker'), { includePartnerName: true });
   expect(res.status).toBe(200);
   const rows = res.body.data as { id: string; requestedByName: string | null }[];
-  expect(rows.find(r => r.id === item.checkId)?.requestedByName).toBe('Atelier vérification office');
+  expect(rows.find(r => r.id === item.checkId)?.requestedByName).toBe(SEED_DISPLAY_NAMES.office);
 });
 
 it('demands a fresh PIN only for a batch and returns contract-validated counts, ids, page and history', async () => {
@@ -93,6 +94,6 @@ it('keeps the self-approval flag on server history, including single decisions w
   const item = (await h.op('checks.bulk_ids', owner, { search: name })).body.data as { checkId: string; expectedRev: number }[];
   expect((await h.op('checks.decide', owner, { ...item[0], approve: true })).status).toBe(200);
   expect((await h.op('checks.page', owner, { status: 'decided', search: name })).body.data).toMatchObject({
-    total: 1, rows: [{ selfApproved: true, batchSize: null, decidedByName: 'Atelier vérification owner' }],
+    total: 1, rows: [{ selfApproved: true, batchSize: null, decidedByName: SEED_DISPLAY_NAMES.owner }],
   });
 });

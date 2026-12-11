@@ -524,11 +524,21 @@ describe('Rôles', () => {
     expect(screen.getAllByText(/brouillons seulement/i).length).toBeGreaterThan(0);
   });
 
+  it('the rights grid shows the labels only: no raw permission code (sales.view...) next to a right', async () => {
+    const { user } = renderAt(`/a/parametres/roles/${ROLE.atelier}`);
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    await screen.findByRole('checkbox', { name: /Voir les ventes/ });
+    expect(screen.queryByText('sales.view')).toBeNull();
+    expect(document.querySelector('.mo-admin__group code')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /Voir les ventes/ })).toHaveAccessibleName(/^Voir les ventes\s*$/);
+  });
+
   it('connectors.link is a tickable code; a server that lacks it says so in French', async () => {
     const { user } = renderAt(`/a/parametres/roles/${ROLE.magasin}`, { admin: { fresh: true } });
     await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
     const link = await screen.findByRole('checkbox', { name: /Relier un assistant IA/ });
-    expect(screen.getByText('connectors.link')).toBeInTheDocument();
+    // the raw code is NOT shown next to the right (labels only)
+    expect(screen.queryByText('connectors.link')).toBeNull();
     await user.click(link);
     await user.click(screen.getByRole('button', { name: 'Enregistrer les droits' }));
     expect(await screen.findByText("Un de ces droits n'existe pas encore sur ce serveur.")).toBeInTheDocument();

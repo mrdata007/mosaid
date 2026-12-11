@@ -260,7 +260,7 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
       {failure !== null && <ErrorState error={failure} message={refusal ? label(refusal) : undefined} />}
       {bad.length > 0 && (
         <p className="o-field__error" role="alert">
-          {t('roles.grid.shopBad', { codes: bad.join(', ') })}
+          {t('roles.grid.shopBad', { codes: bad.map((x) => label(`parametres:codes.${x.replace('.', '_')}` as LabelKey)).join(', ') })}
         </p>
       )}
       {priceMix.length > 0 && (
@@ -287,9 +287,6 @@ export function PermissionGrid({ rec }: { rec: RoleRec }) {
                   />
                   <label htmlFor={id} className="mo-admin__code-label">
                     {label(`parametres:codes.${x.code.replace('.', '_')}` as LabelKey)}
-                    <code className="mo-admin__code-id" dir="ltr">
-                      {x.code}
-                    </code>
                     {LATER_CODES.has(x.code) && <span className="mo-admin__later">{t('roles.grid.later')}</span>}
                     {x.code === 'calc.price' && <span className="mo-admin__later">{t('roles.grid.calcPriceNote')}</span>}
                   </label>

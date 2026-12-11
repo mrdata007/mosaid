@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openPg } from '../src/db.js';
-import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { SEED_DISPLAY_NAMES, seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 let t: TestDb;
@@ -72,7 +72,7 @@ it('records mixed refusals, keeps skipped checks intact and attributes the decis
     [own.checkId]: 'forbidden_role', [bill.checkId]: 'not_bulk', [foreign.checkId]: 'not_found',
   });
   const history = await page(['decided', ['supplier'], null, null, 'rejected', a.userIds.checker, null, null, null, 'desc']);
-  expect(history.rows).toEqual([expect.objectContaining({ id: good.checkId, requestedByName: 'Atelier L2 office', decidedByName: 'Atelier L2 checker', note: 'Pièce manquante', batchSize: 6 })]);
+  expect(history.rows).toEqual([expect.objectContaining({ id: good.checkId, requestedByName: SEED_DISPLAY_NAMES.office, decidedByName: SEED_DISPLAY_NAMES.checker, note: 'Pièce manquante', batchSize: 6 })]);
   expect(await t.asAdmin(q => q("SELECT id FROM text_checks WHERE id=ANY($1) AND batch_id IS NULL AND status='waiting'", [[old.checkId, own.checkId, bill.checkId, foreign.checkId]]))).toHaveLength(4);
 });
 
@@ -113,7 +113,7 @@ it('pages 600 contacts oldest first with stable ids, total and named facets; sea
   expect(first.rows).toHaveLength(50);
   expect(new Set([...first.rows, ...second.rows].map(r => r.id)).size).toBe(100);
   expect(first.facets.types).toEqual([{ type: 'customer', count: 600 }]);
-  expect(first.facets.requesters).toEqual([{ id: c.userIds.office, name: 'Société pagination office', count: 600 }]);
+  expect(first.facets.requesters).toEqual([{ id: c.userIds.office, name: SEED_DISPLAY_NAMES.office, count: 600 }]);
   const limited = [...filters]; limited[8] = 'DÉMO 600';
   expect((await page(limited, 0, 50, c)).rows[0]?.partnerName).toBe('Client démo 600');
   expect(await ids(limited, c)).toEqual([{ id: (await page(limited, 0, 50, c)).rows[0]!.id, subject_rev: 1 }]);

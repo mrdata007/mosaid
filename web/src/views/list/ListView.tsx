@@ -387,6 +387,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
           GroupRows={GroupRows}
           totals={page.totals}
+          totalsOnly={def.totalsOnly}
           expanded={expanded}
           onToggleGroup={(k) => {
             const next = new Set(expanded);

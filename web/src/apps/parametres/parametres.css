@@ -69,11 +69,6 @@
   align-items: baseline;
 }
 
-.mo-admin__code-id {
-  font-size: 12px;
-  color: var(--o-color-muted, #6b7280);
-}
-
 .mo-admin__later {
   font-size: 12px;
   font-style: italic;

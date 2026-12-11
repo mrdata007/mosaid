@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { SEED_DISPLAY_NAMES, seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 let t: TestDb;
@@ -231,7 +231,7 @@ describe('1130 the gate and the acceptance', () => {
     expect(JSON.stringify(ov)).not.toMatch(/ip_hash|device/);
     const wv = (await t.asUser(as(A, 'worker'), (q) => q<{ o: { is_owner: boolean; acceptances: { name: string }[] } }>(`SELECT app.terms_overview() AS o`)))[0]!.o;
     expect(wv.is_owner).toBe(false);
-    expect(wv.acceptances.map((a) => a.name)).toEqual(['Termes A worker']);
+    expect(wv.acceptances.map((a) => a.name)).toEqual([SEED_DISPLAY_NAMES.worker]);
 
     const shown = await t.asUser(as(A, 'worker'), (q) => q<Doc>(`SELECT * FROM app.terms_text('cgu', 1, 'ar')`));
     expect(shown[0]).toMatchObject({ title: 'عنوان cgu 1', summary: 'ملخص cgu', checkbox_label: 'أوافق cgu', popup: null });

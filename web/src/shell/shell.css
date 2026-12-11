@@ -738,12 +738,26 @@
   padding-block-end: 2rem;
 }
 
+/* UI sweep round 2: when the app list scrolls, its clipped first / last item looked laid over the logo / the review card;
+   a hairline now closes the list on the side that has more, and the fade is a little taller */
+.design-destinations-wrap {
+  border-block: var(--o-hairline) solid transparent;
+}
+
+.design-destinations-wrap[data-scroll-top] {
+  border-block-start-color: var(--design-rule, var(--o-color-border));
+}
+
+.design-destinations-wrap[data-scroll-more] {
+  border-block-end-color: var(--design-rule, var(--o-color-border));
+}
+
 .design-destinations-wrap[data-scroll-more]::after {
   content: '';
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
-  block-size: 1.75rem;
+  block-size: 2.25rem;
   pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--design-sheet, var(--o-color-surface)));
 }

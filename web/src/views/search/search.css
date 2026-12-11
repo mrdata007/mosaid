@@ -34,3 +34,42 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* UI sweep round 2 (2026-12-11): on a phone a search WITH chips wraps them onto further lines and shows them whole ("Date de la
+commande : 365 derniers jours" was cut to "Date de la ..."), as the analysis searches of G6 do on a desktop. */
+@media (width < 48em) {
+  .o-searchview:has(.o-facet) {
+    flex: 1;
+    align-items: stretch;
+  }
+
+  .o-searchview:has(.o-facet) .o-searchview__box {
+    flex-wrap: wrap;
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: var(--o-btn-h);
+    row-gap: var(--o-facet-gap);
+  }
+
+  .o-searchview:has(.o-facet) .o-searchview__facets {
+    display: contents;
+  }
+
+  .o-searchview:has(.o-facet) .o-searchview__input {
+    flex: 1 1 8em;
+  }
+
+  .o-searchview:has(.o-facet) .o-facet {
+    flex: 0 1 auto;
+    align-self: center;
+    max-inline-size: 100%;
+    block-size: auto;
+    min-block-size: var(--o-facet-h);
+  }
+
+  .o-searchview:has(.o-facet) .o-facet__values {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

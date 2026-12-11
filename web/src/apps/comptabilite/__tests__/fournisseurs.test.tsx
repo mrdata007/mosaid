@@ -135,6 +135,19 @@ describe('vendor bills screens', () => {
     expect(within(partial).getByText('Partiellement réglée')).toBeInTheDocument();
   });
 
+  it('the footer sums only the CONFIRMED bills and is labelled so (FR "Total confirmé", AR "مجموع المؤكَّد")', async () => {
+    renderAt('/a/comptabilite/factures-fournisseurs');
+    await screen.findByText('F-221');
+    const foot = document.querySelector('tfoot')!;
+    expect(foot).toHaveTextContent('Total confirmé');
+    try {
+      await setLanguage('ar');
+      await waitFor(() => expect(document.querySelector('tfoot')).toHaveTextContent('مجموع المؤكَّد'));
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
   it('Créer manuellement: a bill without a file (fileId null); a double save sends one event id', async () => {
     const { user, calls, router } = renderAt('/a/comptabilite/factures-fournisseurs/new');
     const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });

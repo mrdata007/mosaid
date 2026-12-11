@@ -588,7 +588,11 @@ export function comptaServer(opts: ComptaOptions = {}) {
       // FW2: as the server (duplicate_document's comparison): case and outer spaces ignored
       if (q.search?.field === 'reference') rows = rows.filter((r) => (r.supplierRef ?? '').trim().toLowerCase() === q.search!.text.trim().toLowerCase());
       rows.sort((a, b) => ((a.invoiceDate ?? '') < (b.invoiceDate ?? '') ? 1 : (a.invoiceDate ?? '') > (b.invoiceDate ?? '') ? -1 : b.id.localeCompare(a.id)));
-      return page(rows.map(billRow), q);
+      // as the server: the footer sums the CONFIRMED rows only (BTP-007 / FIN-04)
+      const shown = rows.map(billRow);
+      const confirmed = shown.filter((r) => r.status === 'confirmed');
+      const ttc = confirmed.reduce((n, r) => n + (r.totalCentimes ?? 0), 0);
+      return { ...page(shown, q), totals: { count: shown.length, htCentimes: confirmed.length ? ttc : 0, ttcCentimes: ttc, openCentimes: null } };
     }),
     fixture(billsGet, (i) => {
       const b = bills.get(i.billId);

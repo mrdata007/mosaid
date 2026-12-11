@@ -34,6 +34,7 @@ export const PAYMENT_STATE: Record<string, Badge> = {
 export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
+  totalsOnly: 'posted',
   phoneCards: true,
   banner: FacturesTabs,
   rowId: (r) => r.id,

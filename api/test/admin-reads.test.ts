@@ -4,7 +4,7 @@
 // API, and the QA STOP 1 leftover: a deadlock answers a retryable 503 busy, never a 500.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
+import { SEED_DISPLAY_NAMES, seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbConn, DbPool } from '../src/db.js';
 import { adminRouteTable } from '../src/admin/server.js';
@@ -152,7 +152,7 @@ describe('T18: phone masked; reveal = admin + reason (D1-bis: no step-up), journ
 
   it('company page: masked phone only', async () => {
     const r = await call(A.app, 'GET', `/admin/v1/companies/${co.companyId}`, { cookie: lectCookie });
-    expect(r.body.people).toContainEqual({ userId: co.userIds.owner, kind: 'owner', name: 'Atelier Canari owner', phoneMasked: '+2126••••••12' });
+    expect(r.body.people).toContainEqual({ userId: co.userIds.owner, kind: 'owner', name: SEED_DISPLAY_NAMES.owner, phoneMasked: '+2126••••••12' });
     expect(r.raw).not.toContain('612345612');
   });
 

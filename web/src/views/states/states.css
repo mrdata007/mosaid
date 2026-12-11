@@ -69,6 +69,22 @@
   z-index: 200;
 }
 
+/* UI sweep round 2: on a phone the toast sits ABOVE the pinned main-action band (4.75 rem + safe area, views/form/
+   sticky-action.css) across the screen width, so it never hides the Confirmer / Enregistrer button */
+@media (width < 48em) {
+  .o-toasts {
+    inset-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0rem));
+    inset-inline: var(--mo-s-3);
+    pointer-events: none;
+  }
+
+  .o-toasts .o-toast {
+    inline-size: auto;
+    max-inline-size: none;
+    pointer-events: auto;
+  }
+}
+
 .o-toast {
   display: flex;
   align-items: center;

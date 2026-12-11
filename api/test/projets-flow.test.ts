@@ -10,7 +10,7 @@
 // Test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../../db/src/seed.js';
+import { SEED_DISPLAY_NAMES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCompany, type SeededPartners, type SeededProduction } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
@@ -104,7 +104,7 @@ describe('projects', () => {
       filters: ['open'],
       groupBy: 'customer',
     });
-    expect(page.rows.find((r) => r.id === PRJ)).toMatchObject({ status: 'draft', tagIds: [tag], customerName: null, managerName: 'Atelier A production' });
+    expect(page.rows.find((r) => r.id === PRJ)).toMatchObject({ status: 'draft', tagIds: [tag], customerName: null, managerName: SEED_DISPLAY_NAMES.production });
     expect(page.groups.length).toBeGreaterThan(0);
     // ventes holds partners.view: the customer name shows.
     const pv = await data<Page<{ id: string; customerName: string | null }>>('projects.list', tok(A, 'ventes'), { search: { field: 'customer', text: 'client' } });
