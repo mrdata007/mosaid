@@ -175,7 +175,7 @@ export function ConsommationsPage() {
     const rows = usages.data ?? [];
     if (rows.length === 0) return <Empty help={label(k('empty'))} />;
     return (
-      <table className="o-fab-table" aria-label={label(k('title'))}>
+      <table className="o-fab-table o-fab-table--dense" aria-label={label(k('title'))}>
         <thead>
           <tr>
             <th>{label(k('columns.date'))}</th>
@@ -195,18 +195,18 @@ export function ConsommationsPage() {
           {rows.map((u) => {
             return (
               <tr key={u.id} data-check={u.status === 'needs_check' || undefined}>
-                <td>{formatDateValue(u.createdAt.slice(0, 10))}</td>
-                <td>
+                <td data-label={label(k('columns.date'))}>{formatDateValue(u.createdAt.slice(0, 10))}</td>
+                <td data-label={label(k('columns.run'))}>
                   <Link to={`/a/fabrication/ordres/${encodeURIComponent(u.runId)}`}>{runRef({ number: u.runNumber, year: u.runYear })}</Link>
                 </td>
-                <td>{itemText(u)}</td>
-                <td>{tf(`usage.direction.${u.direction}`)}</td>
-                <td data-num>{qtyInput(u.proposedQtyBase)}</td>
-                <td>{u.unitCode}</td>
-                <td>{u.locationName}</td>
-                <td>{nameOf(u.employeeId)}</td>
-                <td>{tf(`usages.source.${u.source}`)}</td>
-                <td>
+                <td data-label={label(k('columns.item'))}>{itemText(u)}</td>
+                <td data-label={label(k('columns.direction'))}>{tf(`usage.direction.${u.direction}`)}</td>
+                <td data-num data-label={label(k('columns.qty'))}>{qtyInput(u.proposedQtyBase)}</td>
+                <td data-label={label(k('columns.unit'))}>{u.unitCode}</td>
+                <td data-label={label(k('columns.location'))}>{u.locationName}</td>
+                <td data-label={label(k('columns.employee'))}>{nameOf(u.employeeId)}</td>
+                <td data-label={label(k('columns.source'))}>{tf(`usages.source.${u.source}`)}</td>
+                <td data-label={label(k('columns.status'))}>
                   <span className="o-badge" data-tone={u.status === 'needs_check' ? 'warning' : 'info'}>
                     {tf(`usage.status.${u.status}`)}
                   </span>

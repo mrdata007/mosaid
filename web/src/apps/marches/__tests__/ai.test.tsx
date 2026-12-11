@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { LOCALE } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -292,7 +291,9 @@ describe('Configuration › Coûts IA', () => {
     const flat = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
     expect(flat(document.body.textContent)).toContain('3,46 USD');
     const months = screen.getByRole('table', { name: 'Par mois, tâche et modèle' });
-    expect(flat(months.textContent)).toContain(flat(new Intl.NumberFormat(LOCALE).format(120_000)));
+    // UI sweep C: French grouping with a space, never the browser's dot (120.000)
+    expect(flat(months.textContent)).toContain('120 000');
+    expect(flat(months.textContent)).not.toContain('120.000');
     expect(months).toHaveTextContent('Lecture du dossier');
     const recent = screen.getByRole('table', { name: 'Derniers appels' });
     expect(recent).toHaveTextContent('18/11/2026 10:05');
