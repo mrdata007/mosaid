@@ -416,7 +416,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         )}
         {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
-        {banner && (
+        {banner && !(failure !== null && failureText && banner.tone === 'warning') && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}
           </p>

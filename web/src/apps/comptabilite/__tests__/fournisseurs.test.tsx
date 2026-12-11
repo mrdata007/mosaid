@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, billsRequestCheck, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
 import arCompta from '../../../i18n/ar/compta.json';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -633,5 +633,103 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     renderAt(`/a/comptabilite/factures-fournisseurs/${openingNoRef.id}`, { extraBills: [openingNoRef] });
     expect(await screen.findByRole('heading', { name: "Solde d'ouverture" })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Brouillon' })).toBeNull();
+  });
+
+  it('F010: entering HT then selecting 20% VAT updates line VAT, line TTC, and header Total TTC / TVA automatically', async () => {
+    const { user } = renderAt('/a/comptabilite/factures-fournisseurs/new');
+    await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByLabelText('Hors taxes 1'), '3000');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3000,00');
+
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
+    expect(screen.getByLabelText('TVA 1')).toHaveValue('600,00');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3600,00');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('600,00');
+  });
+
+  it('F010 (saved no-VAT line): selecting 20% VAT on a line saved without VAT promotes HT and updates Total TTC to 3600,00', async () => {
+    const noVatBill: DemoBill = {
+      ...bill('sansPiece'),
+      id: billId(99),
+      totalCentimes: 300_000,
+      vatCentimes: null,
+      lines: [{ position: 1, itemId: null, description: 'Fourniture atelier', qty: '1.000', lineTotalCentimes: 300_000, vatCentimes: null, vatRateBp: null }],
+    };
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${noVatBill.id}`, { extraBills: [noVatBill] });
+    await screen.findByDisplayValue('3000,00');
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
+    expect(screen.getByLabelText('Hors taxes 1')).toHaveValue('3000,00');
+    expect(screen.getByLabelText('TVA 1')).toHaveValue('600,00');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3600,00');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('600,00');
+  });
+
+  it('F010 (edge cases): decimal HT, clearing/deleting the only line, 0% VAT, and preserving manually edited header totals', async () => {
+    const { user } = renderAt('/a/comptabilite/factures-fournisseurs/new');
+    await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+
+    // Typing a decimal HT (passes through invalid intermediate "3000,") keeps syncing Total TTC & TVA
+    await user.type(screen.getByLabelText('Hors taxes 1'), '3000,50');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3000,50');
+
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3600,60');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('600,10');
+
+    // Switching VAT rate to 0 % updates header Total TTC & TVA cleanly
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '0');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('3000,50');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('0,00');
+
+    // Clearing HT clears header totals, then re-typing resumes syncing
+    await user.clear(screen.getByLabelText('Hors taxes 1'));
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('');
+    await user.type(screen.getByLabelText('Hors taxes 1'), '1000');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('1000,00');
+
+    // Deleting the only line clears synced header totals
+    await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('');
+    expect(screen.getByLabelText('TVA (imprimée)')).toHaveValue('');
+
+    // Manually edited header Total TTC / TVA is NOT overwritten by subsequent line changes
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(screen.getByLabelText('Hors taxes 1'), '500');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('500,00');
+    const headerTtc = screen.getByLabelText('Total TTC (imprimé)');
+    await user.clear(headerTtc);
+    await user.type(headerTtc, '999,99');
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
+    expect(screen.getByLabelText('Total TTC (imprimé)')).toHaveValue('999,99');
+  });
+
+  it('F009: missing invoice date on needs_check(invalid_date) hides the duplicate field hint', async () => {
+    const noDateNeedsCheck: DemoBill = {
+      ...bill('needsCheck'),
+      id: billId(98),
+      invoiceDate: null,
+      checkReason: 'invalid_date',
+    };
+    renderAt(`/a/comptabilite/factures-fournisseurs/${noDateNeedsCheck.id}`, {
+      extraBills: [noDateNeedsCheck],
+    });
+    expect(await screen.findByText('À compléter : la date de la facture manque (ou elle est dans le futur)')).toBeInTheDocument();
+    expect(screen.queryByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeNull();
+  });
+
+  it('F009: an action refusal hides the warning banner so messages never stack', async () => {
+    const noDateDraft: DemoBill = { ...bill('sansPiece'), id: billId(97), invoiceDate: null };
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${noDateDraft.id}`, {
+      extraBills: [noDateDraft],
+      first: [failure(billsRequestCheck, 409, 'invalid_date')],
+    });
+    expect(await screen.findByRole('button', { name: 'Demander la vérification' })).toBeInTheDocument();
+    expect(document.querySelector('.o-form-banner[data-tone="warning"]')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
+    expect(await screen.findByText('La date de la facture manque (ou elle est dans le futur) : saisissez-la avant de demander la vérification ou de confirmer.')).toBeInTheDocument();
+    expect(document.querySelector('.o-form-banner[data-tone="warning"]')).toBeNull();
   });
 });

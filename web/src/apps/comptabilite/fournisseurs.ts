@@ -375,9 +375,11 @@ export const requestCheckAction = a('requestCheck', {
   run: (c, r) => c.callOp(billsRequestCheck, { billId: r.id }),
 });
 
-/** G10: the line under "Date de facturation" of an open bill without one (verification and confirmation need it). */
-export function invoiceDateHint(d: Pick<BillDraft, 'invoiceDate'>, r: Pick<Bill, 'status'> | null): string | null {
+/** G10: the line under "Date de facturation" of an open bill without one (verification and confirmation need it).
+ *  Suppressed when the bill's needs_check banner already states invalid_date (F009: never repeat the same message). */
+export function invoiceDateHint(d: Pick<BillDraft, 'invoiceDate'>, r: Pick<Bill, 'status' | 'checkReason'> | null): string | null {
   if (r === null || (r.status !== 'proposed' && r.status !== 'needs_check') || d.invoiceDate) return null;
+  if (r.status === 'needs_check' && r.checkReason === 'invalid_date') return null;
   return i18n.t('bills.fields.invoiceDateNeeded', { ns: 'compta' });
 }
 
@@ -476,6 +478,22 @@ function editLine(line: BillLine, patch: Partial<BillLine>): BillLine {
   }
   return { ...line, ...patch, ...(Object.hasOwn(patch, 'total') ? { historicalTtc: undefined } : {}) };
 }
+
+/**
+ * F010: keep header Total TTC (imprimé) and TVA (imprimée) aligned with the lines whenever the header fields
+ * were empty or matched the previous lines' sum (manually typed mismatched totals remain untouched).
+ */
+export function syncBillHeaderTotals(d: BillDraft, lines: BillLine[]): BillDraft {
+  const prevSum = billLinesSummary(d.lines);
+  const nextSum = billLinesSummary(lines);
+  const prevTotal = parseMoney(d.total);
+  const prevVat = parseMoney(d.vat);
+  const totalTracksLines = d.total.trim() === '' || (prevSum !== null && prevTotal === prevSum.ttcCentimes);
+  const vatTracksLines = d.vat.trim() === '' || (prevSum !== null && prevVat === (prevSum.hasVat ? prevSum.vatCentimes : null));
+  const nextTotal = totalTracksLines ? (nextSum ? money(nextSum.ttcCentimes) : '') : d.total;
+  const nextVat = vatTracksLines ? (nextSum?.hasVat ? money(nextSum.vatCentimes) : '') : d.vat;
+  return { ...d, lines, total: nextTotal, vat: nextVat };
+}
 const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
   id,
   labelKey,
@@ -566,7 +584,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     ],
     lines: {
       get: (d) => d.lines,
-      set: (d, lines) => ({ ...d, lines }),
+      set: (d, lines) => syncBillHeaderTotals(d, lines),
       key: (l) => l.key,
       newLine: () => ({ key: `new-${++lineSeq}`, description: '', qty: '', total: '', vatRateBp: null, vat: '' }),
       stubLinks: [],
@@ -602,9 +620,11 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.vatRateBp,
           set: (l, v) => {
             const nextRate = (v as string | null) ?? null;
-            const ht = parseMoney(l.total);
-            const nextVat = nextRate !== null && nextRate !== '' && ht !== null ? money(computeLineVat(ht, Number(nextRate))) : '';
-            return editLine(l, { vatRateBp: nextRate, vat: nextVat, vatManual: false });
+            const parsedHt = parseMoney(l.total);
+            const baseHt = parsedHt ?? (l.historicalTtc !== undefined ? l.historicalTtc : null);
+            const nextVat = nextRate !== null && nextRate !== '' && baseHt !== null ? money(computeLineVat(baseHt, Number(nextRate))) : '';
+            const promotedTotal = parsedHt === null && l.historicalTtc !== undefined && nextRate !== null && nextRate !== '' ? { total: money(l.historicalTtc) } : {};
+            return editLine(l, { ...promotedTotal, vatRateBp: nextRate, vat: nextVat, vatManual: false });
           },
           useOptions: useVatOptions,
         },
