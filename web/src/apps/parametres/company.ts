@@ -108,6 +108,9 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   ...extra,
 });
 
+/** A blocking key no field draws (views/form/widgets.tsx): the save is refused, the field's own line says why. */
+const blockKey = (field: string) => `${field}!`;
+
 export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   key: 'parametres.companies.form',
   createStub: true,
@@ -117,7 +120,10 @@ export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   title: (c) => c?.name ?? null,
   titleLabelKey: k('fields.name'),
   toDraft: (c) => toLegalDraft(c?.legal ?? null),
-  validate: (d) => Object.fromEntries(Object.entries(legalProblems(d)).map(([f, p]) => [f, p.key === 'cityRequired' ? 'required' : p.key === 'capital' ? 'invalidAmount' : 'invalidNumber'])),
+  // UI sweep A (2026-12-11): the line under a field already says why ("Il faut exactement 15 chiffres"); a second generic
+  // "Nombre invalide" under it said the same twice. The save stays blocked through a "<field>!" key (views/form/widgets.tsx),
+  // the field's own line is then drawn as the error.
+  validate: (d) => Object.fromEntries(Object.keys(legalProblems(d)).map((f) => [blockKey(f), 'invalidNumber'])),
   async save(client, d, rec) {
     if (!rec) throw new Error('one company per account');
     const input = legalInput(d, toLegalDraft(rec.legal));

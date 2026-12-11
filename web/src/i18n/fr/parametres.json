@@ -297,6 +297,7 @@
     }
   },
   "newPerson": {
+    "rolePlaceholder": "Choisissez un rôle",
     "title": "Nouvelle personne",
     "kind": "Type",
     "help": "Le nom, le numéro de mobile et le rôle sont obligatoires (la photo du visage est facultative). Ensuite, ajoutez son téléphone depuis sa fiche : un QR ou un lien, jamais un e-mail.",

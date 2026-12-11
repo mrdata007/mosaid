@@ -1,9 +1,9 @@
 // Field widgets (plan W11): char, text, many2one, date, money, selection, boolean, tags.
 // Each one: label + value; read-only shows text; invalid shows the reason under the field.
-import { useId } from 'react';
+import { useId, useState, type ComponentProps } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { formatPhone } from '../../i18n/format';
+import { formatNumber2, formatPhone } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { apiBase } from '../../api/transport';
 import { grantedRecordPath } from '../../apps/record-links';
@@ -141,7 +141,7 @@ function Widget<D, R>({
         const centimes = typeof value === 'number' ? value : typeof value === 'string' ? parseMoney(value) : null;
         return centimes !== null ? <Money centimes={centimes} /> : <span className="o-field__text" id={id} />;
       }
-      return <input {...common} className="o-field__input" inputMode="decimal" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
+      return <MoneyInput {...common} className="o-field__input" value={typeof value === 'string' ? value : ''} onText={onChange} />;
     }
     case 'selection': {
       const v = typeof value === 'string' ? value : '';
@@ -272,5 +272,25 @@ function Many2OneField<D, R>({
         </Link>
       )}
     </div>
+  );
+}
+
+/**
+ * UI sweep A (2026-12-11): an amount box shows "1 481 481,47" like the read-only figure while it is not being edited, and
+ * the raw typed text while it has the focus. The draft value (what is sent) is always the raw text, never the grouped one.
+ */
+export function MoneyInput({ value, onText, ...rest }: Omit<ComponentProps<'input'>, 'value' | 'onChange'> & { value: string; onText: (v: string) => void }) {
+  const [focused, setFocused] = useState(false);
+  const cents = parseMoney(value);
+  const shown = focused || cents === null ? value : formatNumber2(cents / 100);
+  return (
+    <input
+      {...rest}
+      inputMode="decimal"
+      value={shown}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onChange={(e) => onText(e.target.value)}
+    />
   );
 }

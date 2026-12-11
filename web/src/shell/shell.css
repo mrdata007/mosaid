@@ -206,6 +206,15 @@
   inset-inline-end: 0;
 }
 
+/* set by views/Dropdown.tsx when the menu would leave the window: it opens from the other side of its button */
+.o-dropdown__menu[data-flip="end"] {
+  inset-inline: auto 0;
+}
+
+.o-dropdown__menu[data-flip="start"] {
+  inset-inline: 0 auto;
+}
+
 .o-menu__item {
   display: flex;
   align-items: center;

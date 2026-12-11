@@ -9,6 +9,7 @@ import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './HomeGrid';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
+import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
 import { currentTheme, selectTheme } from '../styles/appearance';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
@@ -67,7 +68,15 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const grid = loc.pathname === '/' || loc.pathname === '/apps';
   const title =
     (app ? label(app.nameKey) : undefined) ??
-    (loc.pathname === '/profil' ? t('profile') : loc.pathname === '/abonnement' ? t('subscription') : t('apps'));
+    (loc.pathname === '/profil'
+      ? t('profile')
+      : loc.pathname === '/abonnement'
+        ? t('subscription')
+        : loc.pathname === INSTALL_PATH
+          ? t('installApp')
+          : loc.pathname === '/premiers-pas'
+            ? t('guideTitle')
+            : t('apps'));
   const [folded, setFolded] = useState(false);
   const destinationsRef = useRef<HTMLElement>(null);
   const [scrollCue, setScrollCue] = useState({ top: false, bottom: false });

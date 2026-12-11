@@ -457,7 +457,7 @@ describe('Nouvelle personne', () => {
     expect(screen.queryByLabelText('Téléphone')).toBeNull();
     await user.type(screen.getByLabelText('Nom du téléphone'), 'Atelier 2');
     const role = screen.getByRole('combobox', { name: 'Rôle' });
-    expect(within(role).getAllByRole('option').map((o) => o.textContent)).toEqual(['', "Téléphone d'atelier"]);
+    expect(within(role).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choisissez un rôle', "Téléphone d'atelier"]);
     await user.selectOptions(role, ROLE.atelier);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('people.create_shop')).toHaveLength(1));

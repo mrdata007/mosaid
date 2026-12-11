@@ -421,7 +421,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             </tr>
           ))}
       </tbody>
-      {p.totals && firstSum >= 0 && (
+      {/* UI sweep A (2026-12-11): a footer that only says 0,00 (nothing counted: drafts only) is not drawn */}
+      {p.totals && firstSum >= 0 && [p.totals.htCentimes, p.totals.ttcCentimes, p.totals.openCentimes].some((v) => v !== null && v !== undefined && v !== 0) && (
         <tfoot>
           <tr>
             <td colSpan={span} />

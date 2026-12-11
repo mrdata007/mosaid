@@ -30,6 +30,17 @@
   white-space: normal;
 }
 
+/* UI sweep A (2026-12-11): the queue / history columns are equal width, so a long type ("Informations légales de la
+   société"), a name or a note wraps inside its cell instead of being cut; a date stays whole */
+.o-verif__list td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-verif__list time {
+  white-space: nowrap;
+}
+
 .o-verif__count {
   color: var(--o-color-muted);
   white-space: nowrap;

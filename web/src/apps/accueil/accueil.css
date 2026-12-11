@@ -245,13 +245,19 @@ a.o-accueil__tile:focus-visible {
 [data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) {
   flex-wrap: nowrap;
   max-inline-size: min(calc(100% - 68px), 55%);
-  white-space: nowrap;
+  white-space: normal;
 }
 
+/* UI sweep A (2026-12-11): "12 demandes" was cut to "12 deman…" in a 4-tile row at 1280 px. The chip now takes a second
+   line when the words do not fit (never more than two, so it cannot reach the label); only a text longer than that is cut. */
 [data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) > span:first-child {
+  display: -webkit-box;
   min-inline-size: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 /* Tender agent V1 (switch on only): the "IA" chip and "lu le …" on a pick */
