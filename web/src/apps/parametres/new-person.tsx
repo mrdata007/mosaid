@@ -151,7 +151,7 @@ export function NewPersonPage() {
               )}
               <Field label={t('users.fields.role')} htmlFor={ids.role} error={show(errors.role)}>
                 <select id={ids.role} className="o-field__input" value={roleId} disabled={busy || roles.isPending} onChange={(e) => setRoleId(e.target.value)}>
-                  <option value="" />
+                  <option value="">{t('newPerson.rolePlaceholder')}</option>
                   {choices.map((r) => (
                     <option key={r.id} value={r.id}>
                       {roleLabel(r.name)}

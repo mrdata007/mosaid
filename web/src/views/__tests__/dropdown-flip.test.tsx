@@ -1,0 +1,40 @@
+// UI sweep A (2026-12-11): a menu opened from a button near the window edge (the "Actions" button of a record on a phone)
+// opens from the other side of its button instead of running off the screen.
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Dropdown } from '../Dropdown';
+
+function open(rect: { left: number; right: number }, align: 'start' | 'end' = 'start') {
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return (this.getAttribute('role') === 'menu' ? { ...rect, top: 0, bottom: 10, width: rect.right - rect.left, height: 10, x: rect.left, y: 0, toJSON: () => ({}) } : new DOMRect()) as DOMRect;
+  });
+  render(
+    <Dropdown label="Actions" button="Actions" align={align}>
+      {() => <button role="menuitem">Corriger le nom</button>}
+    </Dropdown>,
+  );
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('Dropdown stays inside the window', () => {
+  it('a start-aligned menu that leaves the window on the right opens from the end of its button', async () => {
+    open({ left: 271, right: 429 });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-flip', 'end');
+  });
+
+  it('an end-aligned menu that leaves the window on the left opens from the start of its button', async () => {
+    open({ left: -40, right: 120 }, 'end');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menu')).toHaveAttribute('data-flip', 'start');
+  });
+
+  it('a menu that fits is left alone', async () => {
+    open({ left: 20, right: 180 });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menu')).not.toHaveAttribute('data-flip');
+  });
+});

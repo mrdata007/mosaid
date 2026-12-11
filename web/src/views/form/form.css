@@ -48,6 +48,13 @@
   block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
 
+/* UI sweep A (2026-12-11): a form with a labelled button in its crumbs row (Enregistrer on a new record) without the
+   data-action-labels switch (fabrication, chantiers, projets, marchés) must not squeeze it onto the breadcrumb */
+.o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
+  block-size: auto;
+  flex-wrap: wrap;
+}
+
 .o-form-crumbs__current {
   min-inline-size: 0;
   overflow: hidden;
@@ -229,6 +236,9 @@
 
 .o-field__label {
   justify-self: start;
+  /* UI sweep A (2026-12-11): a long label ("Délai de paiement (jours)") wraps inside its column instead of running under the field */
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   font-weight: var(--o-font-weight-strong);
   color: var(--o-color-text-strong);
 }
@@ -432,6 +442,19 @@
 
 .o-notebook__tab[aria-disabled="true"] {
   cursor: default;
+}
+
+/* UI sweep A (2026-12-11): on a phone four tabs ("Ventes & achats", "Comptabilité", "E-mails", "Espace client") do not
+   fit in one row; each keeps its label on one line and the row wraps instead of the words running into each other */
+@media (width < 48em) {
+  .o-notebook__tabs {
+    flex-wrap: wrap;
+  }
+
+  .o-notebook__tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
 }
 
 .o-notebook__panel {

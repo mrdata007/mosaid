@@ -411,6 +411,8 @@ html[data-customer]:lang(ar) {
 .design-user-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  /* sweep A: a Latin name in an Arabic page is cut at its end, not at its first letters */
+  unicode-bidi: plaintext;
 }
 /* Desktop overflow sweep (2026-12-10): a long user name never pushes the top bar past the window. The name is cut with an
    ellipsis, the systray may shrink, the search box gives way first, and at 1280 px or less the Clair / Sombre words go. */

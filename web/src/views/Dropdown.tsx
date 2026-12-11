@@ -1,7 +1,7 @@
 // One dropdown for the navbar menus, the user menu, the search panel and the optional-columns menu.
 // Keyboard: Enter / Space / ArrowDown opens and focuses the first item; arrows move; Home / End;
 // Esc closes and gives focus back to the button; a click outside or Tab closes.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 const ITEM = '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"]), [role="menuitemradio"]:not([aria-disabled="true"]), [data-menu-focus]';
 
@@ -35,6 +35,16 @@ export function Dropdown({
     setOpen(false);
     if (focusButton) btn.current?.focus();
   }, []);
+
+  // UI sweep A (2026-12-11): a menu opened from a button near a window edge (the "Actions" button of a record on a phone)
+  // must not run off the screen: when it does, it opens from the other side of its button. DOM only (no extra render).
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!open || !el) return;
+    delete el.dataset.flip;
+    const box = el.getBoundingClientRect();
+    if (box.right > document.documentElement.clientWidth + 1 || box.left < -1) el.dataset.flip = align === 'start' ? 'end' : 'start';
+  }, [open, align]);
 
   useEffect(() => {
     if (!open) return;
