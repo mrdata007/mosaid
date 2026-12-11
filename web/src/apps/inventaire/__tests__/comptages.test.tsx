@@ -344,4 +344,16 @@ describe('retest 2026-11-26 bugs', () => {
     const toWarehouse = { ...d, to: '00000000-0000-4000-8097-000000000003' };
     await expect(saveMove(client, toWarehouse, false)).rejects.toBeInstanceOf(ApiFailure);
   });
+
+  it('F007: /a/inventaire/ajustements/new warns upfront with a link when the chosen location already has an open count', async () => {
+    const r = renderAt('/a/inventaire/ajustements/new');
+    const loc = await screen.findByLabelText('Emplacement');
+    const opt = (await within(loc).findByRole('option', { name: /Dépôt Ain Sebaâ/ })) as HTMLOptionElement;
+    await r.user.selectOptions(loc, opt.value);
+    expect(await screen.findByText('Un inventaire est déjà en cours sur cet emplacement.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: "Ouvrir l'inventaire en cours" })).toHaveAttribute(
+      'href',
+      '/a/inventaire/ajustements/00000000-0000-4000-8090-000000000001',
+    );
+  });
 });

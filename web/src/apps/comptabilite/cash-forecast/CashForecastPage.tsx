@@ -25,6 +25,7 @@ import { usePermissions } from '../../../shell/context';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import './cash-forecast.css';
+import { DateInput } from '../../../views/form/DateInput';
 import { normalizeNumberText } from '../../../views/form/parse';
 
 type HorizonKey = 'monthEnd' | 'd30' | 'd60' | 'd90';
@@ -417,23 +418,21 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
             </div>
             <div className="mo-cf-field">
               <label htmlFor="cf-start">{t('cashForecast.recurring.startOn')}</label>
-              <input
+              <DateInput
                 id="cf-start"
-                type="date"
-                dir="ltr"
-                value={startOn}
-                onChange={(e) => setStartOn(e.currentTarget.value)}
+                value={startOn || null}
+                onChange={(v) => setStartOn(v ?? '')}
                 required
+                formatHint
               />
             </div>
             <div className="mo-cf-field">
               <label htmlFor="cf-end">{t('cashForecast.recurring.endOn')}</label>
-              <input
+              <DateInput
                 id="cf-end"
-                type="date"
-                dir="ltr"
-                value={endOn}
-                onChange={(e) => setEndOn(e.currentTarget.value)}
+                value={endOn || null}
+                onChange={(v) => setEndOn(v ?? '')}
+                formatHint
               />
             </div>
             {formError && (

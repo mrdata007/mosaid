@@ -109,6 +109,7 @@ export const RETOURS_LIST = defineList({
   createStub: false,
   noCreate: true,
   banner: CustomerReturnsHint,
+  emptyHelp: { titleKey: 'inventaire:listEmpty.returnsTitle', bodyKeys: ['inventaire:listEmpty.returnsHelp'] },
   // the server labels reason / status groups with their codes: said in French here
   groupLabel: (by, key, label) => (key === null ? label : by === 'reason' ? reasonLabel(key) : by === 'status' && PICKING_STATE[key] ? i18n.t(PICKING_STATE[key].labelKey.replace('inventaire:', '') as 'picking.status.draft', { ns: 'inventaire' }) : label),
 });

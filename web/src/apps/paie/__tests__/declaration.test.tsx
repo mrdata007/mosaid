@@ -248,7 +248,8 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     await user.selectOptions(within(dialog).getByLabelText('Mois de paie concerné'), '2');
     const date = within(dialog).getByLabelText('Date du versement');
     await user.clear(date);
-    await user.type(date, '2026-03-09');
+    await user.type(date, '09/03/2026');
+    await user.tab();
     await user.type(within(dialog).getByLabelText('Principal (DH)'), '500');
     await user.type(within(dialog).getByLabelText('Référence de paiement'), 'REF-DEMO-2');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));

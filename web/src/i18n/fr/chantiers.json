@@ -348,5 +348,9 @@
     "already_decided": "Cette réception est déjà annulée. Rechargez la page.",
     "document_linked": "Cette réception est liée à une facture fournisseur confirmée : annulation impossible.",
     "other": "Une erreur est survenue. Réessayez."
+  },
+  "listEmpty": {
+    "requestsTitle": "Aucune demande chantier",
+    "requestsHelp": "Les demandes de matériel envoyées depuis les chantiers apparaîtront ici."
   }
 }
