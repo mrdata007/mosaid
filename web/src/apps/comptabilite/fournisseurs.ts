@@ -38,6 +38,7 @@ import { changedFields, createInput, touchesLegal, type CustomerDraft } from '..
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
+import { BillCheckWaitingDetail } from './bill-check-wait';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -135,6 +136,8 @@ export interface BillLine {
   vatManual?: boolean;
   /** Original inclusive amount, kept until a monetary field is edited. */
   historicalTtc?: number;
+  /** The TTC a rate was split from (a stored TTC line): every rate change re-splits it, until the HT or the VAT is edited. */
+  inclusiveTtc?: number;
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
   poServiceLineId?: string;
@@ -151,6 +154,13 @@ export interface BillDraft {
   dueDate: string | null;
   total: string;
   vat: string;
+  /**
+   * UI sweep B (F010): true = the printed total / VAT boxes were not typed by the user, so they follow the lines
+   * (a rate change moves them). The user typing a figure sets it to false; clearing the box sets it back to true.
+   * Absent = typed (a caller that builds a draft by hand keeps its figures as before).
+   */
+  totalAuto?: boolean;
+  vatAuto?: boolean;
   lines: BillLine[];
 }
 
@@ -186,7 +196,27 @@ export function billLinesSummary(lines: readonly BillLine[]) {
   };
 }
 
+/** The printed-total box as shown: the lines' TTC while it is not typed, else what the user typed (integer centimes only). */
+export function billPrintedTotal(d: Pick<BillDraft, 'total' | 'totalAuto' | 'lines'>): string {
+  if (!d.totalAuto) return d.total;
+  const sum = billLinesSummary(d.lines);
+  return sum ? money(sum.ttcCentimes) : '';
+}
+
+/** The printed-VAT box as shown: the lines' VAT while it is not typed (and the lines carry VAT), else what was typed. */
+export function billPrintedVat(d: Pick<BillDraft, 'vat' | 'vatAuto' | 'lines'>): string {
+  if (!d.vatAuto) return d.vat;
+  const sum = billLinesSummary(d.lines);
+  return sum && sum.hasVat ? money(sum.vatCentimes) : '';
+}
+
 export function billDraft(rec: Bill | null, seed: () => string = () => crypto.randomUUID()): BillDraft {
+  const d = billDraftBase(rec, seed);
+  // A figure already stored keeps guarding (it is treated as typed, as before). Only a total / VAT never saved follows the lines.
+  return { ...d, totalAuto: rec?.totalCentimes == null, vatAuto: rec?.vatCentimes == null };
+}
+
+function billDraftBase(rec: Bill | null, seed: () => string): BillDraft {
   return {
     seed: rec ? rec.id : seed(),
     supplier: rec?.supplierId ? { value: rec.supplierId, label: rec.supplierName ?? '' } : null,
@@ -240,8 +270,8 @@ export function billLinesInput(lines: BillLine[]) {
 
 export function billHeaderInput(d: BillDraft) {
   const sum = billLinesSummary(d.lines);
-  const typedTotal = parseMoney(d.total);
-  const typedVat = parseMoney(d.vat);
+  const typedTotal = d.totalAuto ? null : parseMoney(d.total);
+  const typedVat = d.vatAuto ? null : parseMoney(d.vat);
   return {
     supplierId: d.supplier!.value,
     supplierRef: d.supplierRef.trim() || null,
@@ -355,6 +385,8 @@ export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'd
     return { tone: 'success', labelKey: b('banner.approved'), text: t('approved', { name: c.decidedByName ?? '' }) };
   }
   if (r.status !== 'proposed' && r.status !== 'needs_check') return r.withoutFile ? { tone: 'warning', labelKey: b('banner.sansPieceDone') } : null;
+  // F009: no invoice date is already said under the date field (invoiceDateHint) and by the refusal of the request: no third line here
+  if (r.status === 'needs_check' && r.checkReason === 'invalid_date' && !r.invoiceDate) return null;
   if (r.status === 'needs_check' && r.checkReason) return { tone: 'warning', labelKey: b('banner.needsCheck'), text: t('needsCheck', { reason: checkReasonText(r.checkReason) }) };
   if (!needsFileReview(r)) return null;
   if (c && !c.matchesCurrent) return { tone: 'warning', labelKey: b('banner.changed') };
@@ -395,7 +427,7 @@ export const confirmBillAction = a('confirm', {
   doneKey: b('confirmed'),
   reloadOnDecided: true,
   errorDialogs: {
-    check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction },
+    check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), detail: BillCheckWaitingDetail, follow: requestCheckAction },
     // FW2 (MOS-UX-007): the number is already posted for this supplier (409): which bill, open it, or cancel this draft
     duplicate_document: { titleKey: b('duplicate.title'), bodyKey: b('duplicate.body'), detail: DuplicateBillDetail, follow: rejectAction },
   },
@@ -547,8 +579,9 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     right: [
       { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
-      field('total', b('fields.total'), 'money'),
-      { ...field('vat', b('fields.vat'), 'money'), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
+      // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
+      { ...field('total', b('fields.total'), 'money'), get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
+      { ...field('vat', b('fields.vat'), 'money'), get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -566,7 +599,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     ],
     lines: {
       get: (d) => d.lines,
-      set: (d, lines) => ({ ...d, lines }),
+      // an emptied printed box (not typed any more) goes back to following the lines once a line is edited
+      set: (d, lines) => ({ ...d, lines, totalAuto: d.totalAuto || d.total.trim() === '', vatAuto: d.vatAuto || d.vat.trim() === '' }),
       key: (l) => l.key,
       newLine: () => ({ key: `new-${++lineSeq}`, description: '', qty: '', total: '', vatRateBp: null, vat: '' }),
       stubLinks: [],
@@ -583,6 +617,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.total,
           set: (l, v) => {
             const nextTotal = String(v ?? '');
+            if (l.inclusiveTtc !== undefined) l = { ...l, inclusiveTtc: undefined };
             if (l.vatManual) return editLine(l, { total: nextTotal });
             const ht = parseMoney(nextTotal);
             const nextVat =
@@ -602,6 +637,13 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.vatRateBp,
           set: (l, v) => {
             const nextRate = (v as string | null) ?? null;
+            // F010: a stored line with no VAT split is a TTC (the assistant drafts them so): choosing a rate splits that same
+            // TTC (HT = round(TTC x 10000 / (10000 + rate)), VAT = TTC - HT); the line total does not move.
+            const ttcBase = l.historicalTtc ?? l.inclusiveTtc;
+            if (ttcBase !== undefined && nextRate !== null && nextRate !== '') {
+              const htC = Math.round((ttcBase * 10_000) / (10_000 + Number(nextRate)));
+              return { ...l, vatRateBp: nextRate, total: money(htC), vat: money(ttcBase - htC), vatManual: false, historicalTtc: undefined, inclusiveTtc: ttcBase };
+            }
             const ht = parseMoney(l.total);
             const nextVat = nextRate !== null && nextRate !== '' && ht !== null ? money(computeLineVat(ht, Number(nextRate))) : '';
             return editLine(l, { vatRateBp: nextRate, vat: nextVat, vatManual: false });
@@ -616,7 +658,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.vat,
           set: (l, v) => {
             const nextVat = String(v ?? '');
-            return editLine(l, { vat: nextVat, vatManual: nextVat.trim() !== '' });
+            return editLine({ ...l, inclusiveTtc: undefined }, { vat: nextVat, vatManual: nextVat.trim() !== '' });
           },
         },
         { id: 'ttc', labelKey: b('line.ttc'), widget: 'amount', width: 112, get: (l) => lineTtcCentimes(l) },
@@ -627,8 +669,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] = [];
       const editable = r === null || r.status === 'proposed' || r.status === 'needs_check';
       const lineSum = editable && d ? billLinesSummary(d.lines) : null;
-      const typedTotal = editable && d ? parseMoney(d.total) : null;
-      const typedVat = editable && d ? parseMoney(d.vat) : null;
+      const typedTotal = editable && d && !d.totalAuto ? parseMoney(d.total) : null;
+      const typedVat = editable && d && !d.vatAuto ? parseMoney(d.vat) : null;
       const ttc = lineSum ? lineSum.ttcCentimes : typedTotal !== null ? typedTotal : (r?.totalCentimes ?? null);
       const vat = lineSum && lineSum.hasVat ? lineSum.vatCentimes : typedVat !== null ? typedVat : (r?.vatCentimes ?? null);
       const ht = lineSum ? lineSum.htCentimes : ttc !== null && vat !== null ? ttc - vat : null;

@@ -196,7 +196,7 @@ describe('vendor bills screens', () => {
     await user.tab();
     expect(within(field).getByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
-    expect(await screen.findByText('La date de la facture manque (ou elle est dans le futur) : saisissez-la avant de demander la vérification ou de confirmer.')).toBeInTheDocument();
+    expect(await screen.findByText('Pas fait : corrigez la date de facturation.')).toBeInTheDocument();
     expect((calls('bills.update')[0]!.input as { header: { invoiceDate?: string | null } }).header.invoiceDate).toBeNull();
     expect(calls('bills.request_check')).toHaveLength(1);
     expect(screen.queryByText(/en attente du Vérificateur/)).toBeNull();

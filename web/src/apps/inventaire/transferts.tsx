@@ -635,6 +635,8 @@ export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDr
       required: true,
       get: (d, r) => (r ? r.toLocationId : d.to),
       set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
+      // UI sweep B (F006): saving IS the validation (no second button): said once, under the destination
+      useHint: (_d, r) => (r ? null : i18n.t('transfers.saveHint', { ns: 'inventaire' })),
       useOptions: () => useLocations(false),
       readOnly: isSaved,
     } satisfies BTF,

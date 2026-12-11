@@ -188,9 +188,9 @@ export const AJUSTEMENTS_LIST = defineList({
     { id: 'reference', labelKey: k('columns.number'), widget: 'text', value: (r) => countTitle(r), sort: 'number', strong: true, width: 160 },
     { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', grow: true },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.startedAt.slice(0, 10), sort: 'date', width: 130 },
-    { id: 'lines', labelKey: k('columns.lines'), widget: 'number', value: (r) => r.lineCount, width: 80, optional: 'show' },
-    { id: 'counted', labelKey: k('columns.counted'), widget: 'number', value: (r) => r.countedCount, width: 90 },
-    { id: 'differences', labelKey: k('columns.differences'), widget: 'number', value: (r) => r.differenceCount, width: 80 },
+    { id: 'lines', labelKey: k('columns.lines'), widget: 'text', value: (r) => String(r.lineCount), width: 80, optional: 'show' },
+    { id: 'counted', labelKey: k('columns.counted'), widget: 'text', value: (r) => String(r.countedCount), width: 90 },
+    { id: 'differences', labelKey: k('columns.differences'), widget: 'text', value: (r) => String(r.differenceCount), width: 80 },
     { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => COUNT_STATE[r.status], sort: 'status', width: 90 },
   ],
   search: {
