@@ -28,6 +28,7 @@ import { ApiFailure, failureFromAnswer } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { Money } from '../../i18n/Money';
+import { DateInput } from '../../views/form/DateInput';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -554,7 +555,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
           </select>
         </Field>
         <Field id={`${id}-date`} label={t('dts.payments.paidOn')} bad={problem === 'date'} help={problem === 'date' ? t('dts.payments.dateBad') : undefined}>
-          <input id={`${id}-date`} type="date" className="o-field__input" dir="ltr" aria-invalid={problem === 'date' || undefined} value={d.paidOn} onChange={(e) => set({ paidOn: e.target.value })} />
+          <DateInput id={`${id}-date`} invalid={problem === 'date'} value={d.paidOn || null} onChange={(v) => set({ paidOn: v ?? '' })} formatHint />
         </Field>
         <Field id={`${id}-principal`} label={t('dts.payments.principal')} bad={problem === 'principal' || problem === 'total'}>
           <input id={`${id}-principal`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" aria-invalid={problem === 'principal' || undefined} value={d.principal} onChange={(e) => set({ principal: e.target.value })} />

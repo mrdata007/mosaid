@@ -137,7 +137,10 @@
       "checker": "المدقّق",
       "rep": "مندوب تجاري ميداني",
       "driver": "السائق",
-      "chef_chantier": "رئيس الورش"
+      "office": "المكتب",
+      "chef_chantier": "رئيس الورش",
+      "comptable_lecture": "محاسب (قراءة فقط)",
+      "shop": "هاتف الورشة"
     },
     "dismiss": "فهمت",
     "notActivated": "{{name}}: لم يفعّل المالك حسابه بعد.",

@@ -184,7 +184,8 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     await user.type(within(dialog).getByLabelText('Adresse'), '3 rue fictive, Rabat');
     const date = within(dialog).getByLabelText('Date du paiement');
     await user.clear(date);
-    await user.type(date, '2026-11-20');
+    await user.type(date, '20/11/2026');
+    await user.tab();
     await user.type(within(dialog).getByLabelText('Travail fait'), 'Plomberie fictive');
     await user.type(within(dialog).getByLabelText('Montant brut (DH)'), '1 000');
     expect(await within(dialog).findByText(/300,00/, {}, T)).toBeInTheDocument();

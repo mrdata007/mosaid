@@ -464,6 +464,7 @@ html[data-customer]:lang(ar) {
 }
 .design-path .o-navbar__item {
   block-size: 28px;
+  padding-inline: 7px;
 }
 /* FW4 (MOS-UI-007): a long app menu (Marchés: Analyse was past the edge at 1280) wraps onto a second line inside the
    space left by the back and home buttons; no entry is cut and none needs a scroll. */
@@ -1518,11 +1519,19 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
 }
 [data-customer] .tender-workboard .o-dragboard { padding: var(--mo-s-4); gap: var(--mo-s-3); }
 [data-customer] .tender-workboard .o-dragboard__column {
-  width: min(19rem, 84vw);
+  inline-size: min(19rem, 84vw);
   padding: var(--mo-s-2);
   border: 1px solid var(--design-rule);
   border-radius: var(--design-radius);
   background: var(--design-inset);
+}
+@media (width >= 48em) {
+  [data-customer] .tender-workboard .o-dragboard__column {
+    flex: 1 0 13.5rem;
+    inline-size: auto;
+    min-inline-size: 13.5rem;
+    max-inline-size: 19rem;
+  }
 }
 [data-customer] .tender-workboard .o-dragboard__column[data-over] { border-color: var(--design-accent); }
 [data-customer] .tender-workboard .o-mp-col__head {

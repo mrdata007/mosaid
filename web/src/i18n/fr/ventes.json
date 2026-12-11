@@ -1733,5 +1733,11 @@
     "backQuotes": "Retour aux devis",
     "backInvoices": "Retour aux factures",
     "close": "Fermer"
+  },
+  "listEmpty": {
+    "pricelistsTitle": "Aucune liste de prix",
+    "pricelistsHelp": "Créez une liste de prix pour appliquer des tarifs dédiés à certains clients ou périodes.",
+    "packagingsTitle": "Aucun conditionnement défini",
+    "packagingsHelp": "Les conditionnements (carton, palette, boîte) se configurent sur chaque fiche produit."
   }
 }

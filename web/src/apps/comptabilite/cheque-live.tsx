@@ -22,6 +22,7 @@ import { withStepUp } from '../../auth/step-up';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
+import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
 import type { LabelKey } from '../registry';
@@ -247,8 +248,8 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
             onChange={e => setOutcome(e.target.value as typeof outcome)}>
             {(['cashed','rejected','cancelled'] as const).map(code => <option key={code} value={code}>{label(labelKey(code))}</option>)}
           </select></label>}
-          {!rejected && <label className="o-field">{label(labelKey('outcomeDay'))}<input type="date" value={outcomeDay}
-            className="o-field__input" max={todayIso()} onChange={e => setOutcomeDay(e.target.value)}/></label>}
+          {!rejected && <div className="o-field"><label htmlFor={`${controlId}-outcomeDay`}>{label(labelKey('outcomeDay'))}</label><DateInput id={`${controlId}-outcomeDay`} value={outcomeDay || null}
+            onChange={v => setOutcomeDay(v ?? '')} formatHint /></div>}
           {effectiveOutcome === 'rejected' && !recordedReason && <>
             {rejectionReasons.data && rejectionReasons.data.length > 0 && (
               <label className="o-field">{label(labelKey('rejectReasonSelect'))}
@@ -271,8 +272,8 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
               </label>
             )}
           </>}
-          {effectiveOutcome === 'rejected' && <label className="o-field">{label(labelKey('noticeOn'))}<input type="date"
-            className="o-field__input" value={noticeOn} max={todayIso()} onChange={e => setNoticeOn(e.target.value)}/></label>}
+          {effectiveOutcome === 'rejected' && <div className="o-field"><label htmlFor={`${controlId}-noticeOn`}>{label(labelKey('noticeOn'))}</label><DateInput id={`${controlId}-noticeOn`}
+            value={noticeOn || null} onChange={v => setNoticeOn(v ?? '')} formatHint /></div>}
           <button
             type="button"
             disabled={

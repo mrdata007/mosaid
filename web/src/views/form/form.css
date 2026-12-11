@@ -702,6 +702,7 @@
   border-inline-start-color: var(--o-color-badge-danger);
 }
 
+.o-form-banner--row,
 .o-stock-ttc-notice {
   display: flex;
   flex-wrap: wrap;
