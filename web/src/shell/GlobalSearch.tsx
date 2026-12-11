@@ -2,18 +2,22 @@
 // See global-search.ts for what is asked and how. Loaded on the first click of the navbar's magnifier (lazy).
 import '../i18n/ns/views';
 import { useQueries } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useApiClient } from '../api/query';
 import { grantedRecordPath } from '../apps/record-links';
 import { Dialog } from '../views/dialog/Dialog';
 import { Loading } from '../views/states/states';
-import { usePermissions, useShellConfig } from './context';
+import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
+import { showStubs } from '../views/replica';
+import { useLabel, usePermissions, useShellConfig } from './context';
+import { findPages } from './global-search-pages';
 import { searchText, SEARCH_MIN, SOURCES, type Hit } from './global-search';
 import './global-search.css';
 
 const DEBOUNCE_MS = 250;
+const NO_HIDDEN: ReadonlySet<string> = new Set();
 
 export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('shell');
@@ -21,6 +25,8 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const client = useApiClient();
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const label = useLabel();
+  const financeHidden = useHiddenActions('comptabilite');
   const [raw, setRaw] = useState('');
   const [asked, setAsked] = useState<string | null>(null);
 
@@ -30,6 +36,13 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     const id = window.setTimeout(() => setAsked(text), text === null ? 0 : DEBOUNCE_MS);
     return () => window.clearTimeout(id);
   }, [raw]);
+
+  // pages: instant, no ask; the menu's own visibility rule (global-search-pages.ts)
+  const typed = searchText(raw);
+  const pages = useMemo(
+    () => (typed === null ? [] : findPages(apps, granted, typed, label, (id) => (id === 'comptabilite' ? financeHidden : NO_HIDDEN), showStubs())),
+    [typed, apps, granted, label, financeHidden],
+  );
 
   // only the sources whose screen this person may open
   const sources = SOURCES.filter((s) => grantedRecordPath(apps, granted, s.type, 'probe') !== null);
@@ -49,7 +62,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const waiting = asked !== null && results.some((r) => r.isPending);
   const typing = searchText(raw) !== asked;
   const allFailed = asked !== null && sources.length > 0 && results.every((r) => r.isError);
-  const empty = asked !== null && !waiting && !typing && !allFailed && groups.length === 0;
+  const empty = asked !== null && !waiting && !typing && !allFailed && groups.length === 0 && pages.length === 0;
 
   return (
     <Dialog title={t('search.title')} onClose={onClose} buttons={[{ label: t('search.close'), onClick: onClose }]}>
@@ -67,12 +80,27 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
         {asked === null && !waiting && <p className="o-gsearch__hint">{t('search.hint', { count: SEARCH_MIN })}</p>}
         {waiting && <Loading rows={1} />}
         {empty && <p className="o-gsearch__hint">{t('search.none')}</p>}
-        {allFailed && !typing && (
+        {allFailed && !typing && pages.length === 0 && (
           <p className="o-gsearch__hint" role="alert">
             {t('search.failed')}
           </p>
         )}
         <div className="o-gsearch__results" aria-live="polite" data-stale={typing || undefined}>
+          {pages.length > 0 && (
+            <section className="o-gsearch__group" aria-label={t('search.pages')}>
+              <h3 className="o-gsearch__heading">{t('search.pages')}</h3>
+              <ul className="o-gsearch__list">
+                {pages.map((p) => (
+                  <li key={p.id}>
+                    <Link className="o-gsearch__hit" to={p.to} onClick={onClose}>
+                      <span className="o-gsearch__title">{p.title}</span>
+                      <span className="o-gsearch__detail">{p.detail}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {groups.map(({ source, hits }) => (
             <section key={source.id} className="o-gsearch__group" aria-label={tv(`chatter.recordTypes.${source.type}` as 'chatter.recordTypes.quote')}>
               <h3 className="o-gsearch__heading">{tv(`chatter.recordTypes.${source.type}` as 'chatter.recordTypes.quote')}</h3>

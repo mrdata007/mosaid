@@ -72,6 +72,7 @@
     "hint": "Tapez au moins {{count}} caractères : le numéro d'un devis, d'une commande ou d'une facture, ou le nom d'un client, d'un fournisseur, d'un article, d'un projet ou d'un appel d'offres.",
     "none": "Aucune fiche trouvée. Essayez un autre numéro ou un autre nom.",
     "failed": "La recherche n'a pas abouti (réseau ou droits). Réessayez.",
+    "pages": "Pages",
     "close": "Fermer"
   },
   "sectionMenuShort": "Menu",
