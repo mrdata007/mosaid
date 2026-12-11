@@ -388,7 +388,8 @@
       "reject": "Annuler",
       "pay": "Enregistrer un paiement",
       "release": "Annuler le lettrage",
-      "linkSupplierReturn": "Retours fournisseur liés"
+      "linkSupplierReturn": "Retours fournisseur liés",
+      "linkReturn": "Associer les lignes à la facture d’origine"
     },
     "returnLinks": {
       "title": "Associer les lignes à la facture d’origine",
