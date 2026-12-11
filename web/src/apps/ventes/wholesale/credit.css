@@ -1,15 +1,15 @@
 /* GW2c (credit) and GW3 (reps) screens: Odoo's credit alert, the customer's credit card (M-V-31) and the
    rep's phone screens (M-V-40). */
 
-/* ventes.md V-46: the credit alert above the sheet (measured .alert.alert-warning, light theme) */
+/* ventes.md V-46: the credit alert above the sheet */
 .o-credit-alert {
   max-inline-size: var(--o-sheet-max);
   margin: 0 auto 8px;
   padding: 8px 16px;
-  border: 1px solid #fbd89d;
+  border: 1px solid color-mix(in srgb, var(--mo-warn-ink, #623f04) 35%, var(--o-color-border, #fbd89d));
   border-radius: 6px;
-  background: #fdecce;
-  color: #623f04;
+  background: var(--mo-warn-bg, #fdecce);
+  color: var(--mo-warn-ink, #623f04);
   font-size: 14px;
   line-height: 21px;
 }
@@ -49,7 +49,7 @@
   display: flex;
   block-size: 14px;
   border-radius: 7px;
-  background: #e9ecef;
+  background: var(--o-color-hover, #e9ecef);
   overflow: hidden;
 }
 
@@ -73,7 +73,7 @@
   position: absolute;
   inset-block: 0;
   inline-size: 2px;
-  background: #212529;
+  background: var(--o-color-text-strong, #212529);
 }
 
 .o-credit-legend {
@@ -112,12 +112,12 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--o-color-border, #dee2e6);
   border-radius: 8px;
-  background: #fff;
+  background: var(--o-color-surface, #fff);
   text-align: start;
   font: inherit;
-  color: inherit;
+  color: var(--o-color-text-strong, inherit);
   cursor: pointer;
 }
 
@@ -137,7 +137,7 @@
   display: grid;
   gap: 6px;
   padding: 10px 0;
-  border-bottom: 1px solid #dee2e6;
+  border-block-end: 1px solid var(--o-color-border, #dee2e6);
 }
 
 .o-rep-line__row {
@@ -177,7 +177,7 @@
 }
 
 .o-rep-said {
-  color: #d23f3a;
+  color: var(--mo-danger-ink, #d23f3a);
   font-size: 13px;
 }
 
@@ -193,15 +193,16 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 8px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--o-color-border, #dee2e6);
   border-radius: 6px;
-  background: #fff;
+  background: var(--o-color-surface, #fff);
+  color: var(--o-color-text-strong, inherit);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
-/* 0186: the manual credit hold, Odoo's .alert.alert-danger above the sheet (light theme). Shown above / instead of
+/* 0186: the manual credit hold, Odoo's .alert.alert-danger above the sheet. Shown above / instead of
    the orange V-46 alert; on the customer form with the "Bloqué (crédit)" badge and Débloquer (credit.manage). */
 .o-credit-hold {
   display: flex;
@@ -211,10 +212,10 @@
   max-inline-size: var(--o-sheet-max);
   margin: 0 auto 8px;
   padding: 8px 16px;
-  border: 1px solid #f1aeb5;
+  border: 1px solid color-mix(in srgb, var(--mo-danger-ink, #58151c) 35%, var(--o-color-border, #f1aeb5));
   border-radius: 6px;
-  background: #f8d7da;
-  color: #58151c;
+  background: var(--mo-danger-bg, #f8d7da);
+  color: var(--mo-danger-ink, #58151c);
   font-size: 14px;
   line-height: 21px;
 }
@@ -256,7 +257,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  color: #58151c;
+  color: var(--mo-danger-ink, #58151c);
   overflow-wrap: anywhere;
 }
 

@@ -29,6 +29,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: var(--mo-s-1);
   min-inline-size: 0;
 }
 
@@ -44,8 +45,8 @@
   display: flex;
   max-inline-size: 100%;
   align-items: center;
-  gap: var(--mo-s-1);
-  block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
+  gap: var(--mo-s-2);
+  min-block-size: var(--o-breadcrumb-current-line);
 }
 
 .o-form-crumbs__current {
@@ -60,6 +61,8 @@
 
 .o-form-dirty {
   display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-1);
   flex: none;
   visibility: hidden;
 }

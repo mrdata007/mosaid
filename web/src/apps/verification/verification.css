@@ -297,7 +297,7 @@
   align-items: center;
   padding: 12px;
   margin: 0;
-  background: var(--o-color-bg, white);
+  background: var(--o-color-surface);
   border: 1px solid var(--o-color-border);
   border-radius: var(--o-sheet-radius);
 }

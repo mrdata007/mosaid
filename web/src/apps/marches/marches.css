@@ -492,7 +492,7 @@
   border: 1px solid var(--o-color-border);
   border-inline-start: 4px solid var(--o-mp-orange-line);
   border-radius: 4px;
-  background: var(--o-color-white, white);
+  background: var(--o-color-surface);
 }
 
 .o-mp-blocked__main,
@@ -554,7 +554,7 @@
   list-style: none;
   border: 1px solid var(--o-color-border);
   border-radius: 4px;
-  background: var(--o-color-white, white);
+  background: var(--o-color-surface);
 }
 
 .o-mp-event {

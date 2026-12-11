@@ -75,15 +75,30 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     const el = destinationsRef.current;
     if (!el) return;
     const top = el.scrollTop > 2;
-    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight > 2;
+    const last = el.lastElementChild;
+    const elRect = el.getBoundingClientRect();
+    const bottom =
+      last && elRect.height > 0
+        ? last.getBoundingClientRect().bottom - elRect.bottom > 2
+        : el.scrollHeight - el.scrollTop - el.clientHeight > 2;
     setScrollCue((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
   }, []);
   useEffect(() => {
     const nav = destinationsRef.current;
     if (!nav || grid || !app?.id) return;
     const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    active?.scrollIntoView?.({ block: 'center' });
+    if (active && active === nav.lastElementChild) {
+      nav.scrollTop = nav.scrollHeight;
+    } else {
+      active?.scrollIntoView?.({ block: 'center' });
+    }
     syncScrollCue();
+    const raf = window.requestAnimationFrame(syncScrollCue);
+    const timer = window.setTimeout(syncScrollCue, 350);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, [grid, app?.id, syncScrollCue]);
   useEffect(() => {
     const nav = destinationsRef.current;
