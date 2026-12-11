@@ -161,6 +161,18 @@
   max-width: 320px;
 }
 
+/* phone: label above the control, the selects get the full width (they were cut at 160px + the gap) */
+@media (width < 48em) {
+  .o-wholesale-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .o-wholesale-form .o-field__input {
+    max-width: none;
+    width: 100%;
+  }
+}
+
 .o-wholesale-limit-input {
   width: 80px;
 }

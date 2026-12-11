@@ -638,8 +638,16 @@
     }
   },
   "aFacturer": {
+    "empty": {
+      "title": "Rien à facturer",
+      "help": "Les commandes confirmées dont les livraisons ne sont pas encore facturées apparaissent ici."
+    },
     "deliveries": {
       "title": "Bons de livraison à facturer",
+      "empty": {
+        "title": "Aucun bon de livraison à facturer",
+        "help": "Les bons de livraison validés qui ne sont pas encore facturés apparaissent ici."
+      },
       "columns": {
         "number": "Numéro",
         "date": "Date de livraison",
@@ -1304,6 +1312,10 @@
       "youSuffix": " (vous)"
     },
     "lists": {
+      "empty": {
+        "barcodesTitle": "Aucun code-barres",
+        "barcodesHelp": "Les codes-barres se saisissent sur la fiche du produit : ils apparaissent ici."
+      },
       "columns": {
         "item": "Produit",
         "packaging": "Conditionnement",

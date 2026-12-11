@@ -18,6 +18,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { AppScreens, LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
 import { formatDateValue } from '../../views/list/widgets';
+import { listEmpty } from '../../views/states/FilterEmpty';
 import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
 import { AddPhotoDialog } from './photo';
@@ -79,6 +80,8 @@ export const EMPLOYES_LIST = defineLocalList({
   createStub: false,
   createNeeds: ['employees.edit'],
   newPath: '/a/employes/nouveau',
+  // the kanban (the default view) shows the same hint as the list: what to click
+  empty: listEmpty(['employees.edit']),
   importTarget: 'employees',
 });
 
@@ -133,7 +136,12 @@ const char = (id: 'trade' | 'idNumber' | 'cnssNumber', extra: Partial<F> = {}): 
 });
 const date = (id: 'hiredOn' | 'leftOn'): F => ({ id, labelKey: k(`fields.${id}`), widget: 'date', get: (d) => d[id], set: (d, v) => ({ ...d, [id]: typeof v === 'string' && v ? v : null }) });
 const kindOptions = (): Option[] => WORKER_KINDS.map((x) => ({ value: x, label: kindLabel(x) }));
-const tradeOptions = (): Option[] => WORKER_TRADES.map((x) => ({ value: x, label: x }));
+// the new-employee page takes any trade typed (suggestions only): a trade outside the list stays selectable on the form
+const tradeOptions = (d?: EmployeeDraft): Option[] => {
+  const listed: Option[] = WORKER_TRADES.map((x) => ({ value: x, label: x }));
+  const own = d?.trade.trim() ?? '';
+  return own && !(WORKER_TRADES as readonly string[]).includes(own) ? [{ value: own, label: own }, ...listed] : listed;
+};
 const payOptions = (): Option[] => PAY_BASES.map((x) => ({ value: x, label: i18n.t(`payBasis.${x}`, { ns: 'employes' }) }));
 const EDIT = ['employees.edit'] as const;
 const WAGES_EDIT = ['wages.edit'] as const;

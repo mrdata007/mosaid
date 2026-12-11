@@ -11,6 +11,7 @@ import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
 import { formatQty } from '../../views/list/widgets';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
+import { listEmpty } from '../../views/states/FilterEmpty';
 import { photoUrl } from './produits.values';
 
 export type ProductRow = RowOf<typeof stockItems>;
@@ -82,6 +83,8 @@ export const PRODUITS_LIST = defineList({
   createStub: false,
   createNeeds: ['catalog.edit'],
   importTarget: 'items',
+  // the kanban shows the same hint as the list (what to click) while nothing is there yet
+  empty: listEmpty(['catalog.edit']),
 });
 
 export const PRODUITS_KANBAN = defineKanban({
@@ -117,6 +120,7 @@ export const VARIANTES_LIST = defineList({
   actionMenu: [],
   createStub: false,
   createNeeds: ['catalog.edit'],
+  empty: listEmpty(['catalog.edit']),
 });
 
 export const VARIANTES_KANBAN = defineKanban({ ...PRODUITS_KANBAN, list: VARIANTES_LIST });
