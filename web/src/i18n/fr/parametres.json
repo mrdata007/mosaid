@@ -30,7 +30,9 @@
     "rh": "RH",
     "magasin": "Magasin",
     "production": "Production",
-    "chef_chantier": "Chef de chantier"
+    "chef_chantier": "Chef de chantier",
+    "comptable_lecture": "Comptable (lecture seule)",
+    "shop": "Téléphone d'atelier"
   },
   "app": "Paramètres",
   "menu": {
@@ -947,5 +949,9 @@
       "guidelines": "Règles d'utilisation pour le personnel",
       "ai_data": "Envoi de données hors du Maroc (voix et IA)"
     }
+  },
+  "listEmpty": {
+    "enrolmentsTitle": "Aucun code d’inscription actif",
+    "enrolmentsHelp": "Pour ajouter un appareil, ouvrez la fiche d’une personne dans Utilisateurs puis cliquez sur « Ajouter un appareil »."
   }
 }

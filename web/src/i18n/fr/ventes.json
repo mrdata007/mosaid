@@ -1721,5 +1721,13 @@
     "backQuotes": "Retour aux devis",
     "backInvoices": "Retour aux factures",
     "close": "Fermer"
+  },
+  "listEmpty": {
+    "deliveriesTitle": "Aucune livraison à facturer",
+    "deliveriesHelp": "Les bons de livraison validés qui n’ont pas encore été facturés apparaîtront ici.",
+    "pricelistsTitle": "Aucune liste de prix",
+    "pricelistsHelp": "Créez une liste de prix pour appliquer des tarifs dédiés à certains clients ou périodes.",
+    "packagingsTitle": "Aucun conditionnement défini",
+    "packagingsHelp": "Les conditionnements (carton, palette, boîte) se configurent sur chaque fiche produit."
   }
 }

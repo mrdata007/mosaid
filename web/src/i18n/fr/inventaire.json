@@ -395,7 +395,10 @@
     "siteScoped": "Totaux de vos chantiers et de l'entrepôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "ttcWithVat": "Vos coûts de stock incluent la TVA alors que vous facturez la TVA.",
     "ttcWithVatLink": "Passer en hors taxes",
-    "chip": { "out": "Rupture", "low": "Bas" },
+    "chip": {
+      "out": "Rupture",
+      "low": "Bas"
+    },
     "columns": {
       "status": "État",
       "product": "Produit",
@@ -858,5 +861,15 @@
     "pickReset": "Recommencer la préparation",
     "stockTitle": "Scanner un article",
     "stockFound": "{{item}} : ouverture de la fiche"
+  },
+  "listEmpty": {
+    "returnsTitle": "Aucun retour client",
+    "returnsHelp": "Un retour se crée depuis le bon de livraison concerné en cliquant sur « Retourner ».",
+    "countsTitle": "Aucun inventaire enregistré",
+    "countsHelp": "Cliquez sur « Nouveau » pour lancer un comptage sur un dépôt.",
+    "supplierReturnsTitle": "Aucun retour fournisseur",
+    "supplierReturnsHelp": "Un retour fournisseur se crée depuis la réception concernée.",
+    "lotsTitle": "Aucun lot en stock",
+    "lotsHelp": "Les numéros de lot et dates de péremption apparaîtront ici dès la première réception suivie par lot."
   }
 }

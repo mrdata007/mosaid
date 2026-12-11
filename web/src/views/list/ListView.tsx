@@ -345,9 +345,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
   else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
-    const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
+    const active = activeFilters(def.search, a.state);
+    const filtered = a.state.search.length > 0 || active.length > 0;
+    const defaultOnly =
+      a.state.search.length === 0 &&
+      active.length === def.search.defaultFilters.length &&
+      active.every((f) => def.search.defaultFilters.includes(f));
     const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
-    const guidance = filtered ? undefined : def.emptyHelp;
+    const guidance = !filtered || defaultOnly ? def.emptyHelp : undefined;
     const related = guidance?.link;
     const withButtons = def.emptyActions === true && !filtered;
     const startNew = !withButtons || !canCreate ? undefined : def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);

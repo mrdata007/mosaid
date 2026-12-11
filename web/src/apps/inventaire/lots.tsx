@@ -82,6 +82,7 @@ export const LOTS_LIST = defineList({
   createStub: true,
   noCreate: true,
   rowOpens: false,
+  emptyHelp: { titleKey: 'inventaire:listEmpty.lotsTitle', bodyKeys: ['inventaire:listEmpty.lotsHelp'] },
 });
 
 // ---- Réglages de stock (product form) ---------------------------------------------------------------------

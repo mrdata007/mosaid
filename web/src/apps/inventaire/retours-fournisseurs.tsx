@@ -142,6 +142,7 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
   createStub: false,
   createNeeds: ['purchases.post'],
   createDialog: NewSupplierReturnDialog,
+  emptyHelp: { titleKey: 'inventaire:listEmpty.supplierReturnsTitle', bodyKeys: ['inventaire:listEmpty.supplierReturnsHelp'] },
   groupLabel: (by, key, label) => (by === 'status' && key && PICKING_STATE[key] ? i18n.t(PICKING_STATE[key].labelKey.replace('inventaire:', '') as 'picking.status.draft', { ns: 'inventaire' }) : label),
 });
 

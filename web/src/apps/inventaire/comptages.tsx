@@ -217,6 +217,7 @@ export const AJUSTEMENTS_LIST = defineList({
   actionMenu: [],
   createStub: false,
   createNeeds: ['stock.post'],
+  emptyHelp: { titleKey: 'inventaire:listEmpty.countsTitle', bodyKeys: ['inventaire:listEmpty.countsHelp'] },
   groupLabel: (by, key, label) => (by === 'status' && key && key in COUNT_STATE ? i18n.t(`counts.status.${key}` as 'counts.status.draft', { ns: 'inventaire' }) : label),
 });
 

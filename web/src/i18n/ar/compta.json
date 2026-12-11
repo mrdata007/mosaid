@@ -2013,5 +2013,13 @@
       "not_found": "غير موجود.",
       "other": "تعذّر إعداد الرسالة الآن. أعد المحاولة."
     }
+  },
+  "listEmpty": {
+    "supplierCreditsTitle": "لا توجد إشعارات دائنة للموردين",
+    "supplierCreditsHelp": "ستظهر هنا الإشعارات الدائنة المستلمة من مورديك.",
+    "supplierPaymentsTitle": "لا توجد أداءات للموردين",
+    "supplierPaymentsHelp": "سجّل أداءً من داخل فاتورة مورد أو اضغط على «جديد».",
+    "customerPaymentsTitle": "لا توجد أداءات من الزبناء",
+    "customerPaymentsHelp": "سجّل تحصيلاً من داخل فاتورة زبون أو اضغط على «جديد»."
   }
 }

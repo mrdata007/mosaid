@@ -265,5 +265,9 @@
       "cancelled": "Annulé",
       "abandoned": "Abandonné"
     }
+  },
+  "listEmpty": {
+    "activitiesTitle": "Aucune activité planifiée",
+    "activitiesHelp": "Les opportunités avec un appel, un rendez-vous ou une relance à faire apparaîtront ici."
   }
 }

@@ -395,5 +395,13 @@
     "projectsTitle": "Aucun projet pour l'instant.",
     "projectsCreate": "Choisissez « Nouveau » pour créer le premier projet.",
     "projectsAsk": "Les projets apparaissent ici dès qu'un responsable les crée."
+  },
+  "listEmpty": {
+    "timesheetsTitle": "Aucune feuille de temps",
+    "timesheetsHelp": "Saisissez vos heures depuis une tâche ou cliquez sur « Nouveau ».",
+    "toValidateTitle": "Aucune feuille de temps à valider",
+    "toValidateHelp": "Les heures saisies en brouillon apparaîtront ici pour validation.",
+    "perEmployeeTitle": "Aucune heure enregistrée",
+    "perEmployeeHelp": "Le cumul des heures par employé et par projet apparaîtra ici dès la première saisie."
   }
 }

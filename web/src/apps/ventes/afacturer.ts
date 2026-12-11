@@ -81,6 +81,7 @@ export const LIVRAISONS_A_FACTURER_LIST = defineList({
   actionMenu: [],
   createStub: false,
   noCreate: true,
+  emptyHelp: { titleKey: 'ventes:listEmpty.deliveriesTitle', bodyKeys: ['ventes:listEmpty.deliveriesHelp'] },
   // L5: a row opens the delivery note (Inventaire's form, here under Ventes: sales.view as deliveries.get)
 });
 

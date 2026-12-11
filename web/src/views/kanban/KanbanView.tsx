@@ -20,7 +20,7 @@ import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, Sale
 import { Pager } from '../Pager';
 import { ProgressBar } from '../ProgressBar';
 import { showStubs } from '../replica';
-import { toListQuery } from '../search/model';
+import { activeFilters, toListQuery } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import type { KanbanViewDef } from './types';
@@ -165,8 +165,10 @@ function Photo({ src, alt }: { src: string; alt: string }) {
 }
 
 function KanbanScreen({ def }: { def: AnyKanban }) {
+  const { t } = useTranslation('views');
   const a = useAction();
   const list = def.list;
+  const label = useLabel();
   const granted = usePermissions();
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = list.createNeeds ?? formNeeds ?? [];
@@ -181,7 +183,36 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = list.empty && !showStubs() ? <list.empty /> : <Empty />;
+  else if (!page || page.total === 0) {
+    const active = activeFilters(list.search, a.state);
+    const filtered = a.state.search.length > 0 || active.length > 0;
+    const defaultOnly =
+      a.state.search.length === 0 &&
+      active.length === list.search.defaultFilters.length &&
+      active.every((f) => list.search.defaultFilters.includes(f));
+    const guidance = !filtered || defaultOnly ? list.emptyHelp : undefined;
+    body = showStubs() ? (
+      <Empty />
+    ) : list.empty ? (
+      <list.empty />
+    ) : (
+      <div className="o-list-empty">
+        <Empty
+          title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : undefined}
+        />
+        {filtered && (
+          <button
+            className="o-btn o-btn--secondary"
+            type="button"
+            onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}
+          >
+            {t('list.clearSearch')}
+          </button>
+        )}
+      </div>
+    );
+  }
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>

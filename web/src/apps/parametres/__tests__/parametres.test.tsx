@@ -563,7 +563,10 @@ describe('Rôles', () => {
       worker: 'Ouvrier',
       rep: 'Commercial terrain',
       driver: 'Chauffeur',
+      office: 'Bureau',
       chef_chantier: 'Chef de chantier',
+      comptable_lecture: 'Comptable (lecture seule)',
+      shop: "Téléphone d'atelier",
     };
     try {
       await setLanguage('fr', document, '');
@@ -860,7 +863,8 @@ describe('0106 codes d\'inscription', () => {
 
   it('none left: the list says so', async () => {
     renderAt('/a/parametres/inscriptions', { first: [fixture(enrolmentsList, [])] });
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun code d’inscription actif')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
     expect(screen.queryByText('Téléphone de Hind')).toBeNull();
   });
 });

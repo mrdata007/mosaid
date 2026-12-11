@@ -136,7 +136,10 @@
       "checker": "Vérificateur",
       "rep": "Commercial terrain",
       "driver": "Chauffeur",
-      "chef_chantier": "Chef de chantier"
+      "office": "Bureau",
+      "chef_chantier": "Chef de chantier",
+      "comptable_lecture": "Comptable (lecture seule)",
+      "shop": "Téléphone d'atelier"
     },
     "dismiss": "J'ai compris",
     "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",

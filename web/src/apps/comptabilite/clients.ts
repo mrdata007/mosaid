@@ -226,6 +226,10 @@ function paymentsListDef(direction: Direction) {
     createStub: false,
     createDialog: direction === 'in' ? NewCustomerPaymentDialog : NewSupplierPaymentDialog,
     createNeeds: direction === 'in' ? ['payments.record', 'partners.view'] : ['supplier_payments.record', 'partners.view'],
+    emptyHelp:
+      direction === 'in'
+        ? { titleKey: 'compta:listEmpty.customerPaymentsTitle', bodyKeys: ['compta:listEmpty.customerPaymentsHelp'] }
+        : { titleKey: 'compta:listEmpty.supplierPaymentsTitle', bodyKeys: ['compta:listEmpty.supplierPaymentsHelp'] },
   });
 }
 
