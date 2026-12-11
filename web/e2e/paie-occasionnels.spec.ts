@@ -101,7 +101,8 @@ for (const width of [894, 375]) {
       await dialog.getByLabel('Nom et prénom').fill('Hassan Démo');
       await dialog.getByLabel('CIN').fill('bk 654321');
       await dialog.getByLabel('Adresse').fill('3 rue fictive, Rabat');
-      await dialog.getByLabel('Date du paiement').fill('2026-11-20');
+      await dialog.getByLabel('Date du paiement').fill('20/11/2026');
+      await dialog.getByLabel('Date du paiement').press('Tab');
       await dialog.getByLabel('Travail fait').fill('Plomberie fictive');
       await dialog.getByLabel('Montant brut (DH)').fill('1 000');
       await expect(dialog).toContainText(/300,00/);

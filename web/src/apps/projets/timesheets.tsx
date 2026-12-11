@@ -19,6 +19,7 @@ import { defineList, defineLocalList, localPage, type ColumnDef, type RowOf, typ
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
+import type { LabelKey } from '../registry';
 import { withProjectEvent } from './events';
 import { formatMinutes, isFrozen, lineErrors, missingCost, parseHours, remainingErrors, todayCasablanca, toValidatePath } from './logic';
 import type { Project } from './projects';
@@ -112,7 +113,11 @@ function ValidateDialog({ ids, onClose }: SelectionDialogProps) {
   );
 }
 
-const lineList = (key: string, defaultFilters: string[]) =>
+const lineList = (
+  key: string,
+  defaultFilters: string[],
+  emptyHelp: { titleKey: LabelKey; bodyKeys: LabelKey[] },
+) =>
   defineList({
     op: timesheetsList,
     key,
@@ -126,12 +131,19 @@ const lineList = (key: string, defaultFilters: string[]) =>
     actionMenu: [],
     createStub: false,
     createNeeds: ['timesheets.log'],
+    emptyHelp,
   });
 
 /** FT-02 Toutes les feuilles de temps. */
-export const LINES_LIST = lineList('projet.lines', []);
+export const LINES_LIST = lineList('projet.lines', [], {
+  titleKey: 'projet:listEmpty.timesheetsTitle',
+  bodyKeys: ['projet:listEmpty.timesheetsHelp'],
+});
 /** FT-03 À valider: the drafts. */
-export const TO_VALIDATE_LIST = lineList('projet.toValidate', ['draft']);
+export const TO_VALIDATE_LIST = lineList('projet.toValidate', ['draft'], {
+  titleKey: 'projet:listEmpty.toValidateTitle',
+  bodyKeys: ['projet:listEmpty.toValidateHelp'],
+});
 
 /** FT-20 Par employé: minutes per employee and project (timesheets.aggregate), read only. */
 export const PER_EMPLOYEE_LIST = defineLocalList<typeof timesheetsAggregate, Agg>({
@@ -158,6 +170,7 @@ export const PER_EMPLOYEE_LIST = defineLocalList<typeof timesheetsAggregate, Agg
   createStub: false,
   noCreate: true,
   rowOpens: false,
+  emptyHelp: { titleKey: 'projet:listEmpty.perEmployeeTitle', bodyKeys: ['projet:listEmpty.perEmployeeHelp'] },
 });
 
 // ---- FT-10 line form ---------------------------------------------------------------------------------

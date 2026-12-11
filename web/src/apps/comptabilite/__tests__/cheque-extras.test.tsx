@@ -427,7 +427,9 @@ describe('W4-7b cheque extras web UI', () => {
     await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
 
     const noticeInput = await dialog.findByLabelText('Date de réception de l’injonction bancaire');
-    fireEvent.change(noticeInput, { target: { value: '2026-11-15' } });
+    await user.clear(noticeInput);
+    await user.type(noticeInput, '15/11/2026');
+    await user.tab();
     await user.click(dialog.getByRole('button', { name: 'Enregistrer le résultat' }));
 
     await waitFor(() => expect(calls('POST /v1/instrument-print/outcome')).toHaveLength(1));

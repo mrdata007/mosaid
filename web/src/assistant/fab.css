@@ -91,6 +91,20 @@
   padding-block-end: calc(20px + 56px + 12px + env(safe-area-inset-bottom, 0px));
 }
 
+/* UI-05: on desktop, keep a dedicated inline-end lane on the content scroller for the floating FAB so it never
+   covers right-aligned amounts, sliders, status badges, or the last table column (FR right edge, AR left edge),
+   while leaving the top header and app section bar at full width. */
+@media (width >= 48em) {
+  [data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) :is(.o-content, .o-home, .o-offers) {
+    padding-inline-end: calc(16px + 56px + 10px);
+  }
+}
+
+/* UI-05: keep toast notifications above the floating Mosaid IA button so they never collide. */
+body:has(.mo-asst-root) .o-toasts {
+  inset-block-end: calc(20px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+}
+
 /* On all viewports (desktop 1280x631 + phone), hide the FAB when a sticky bottom action bar or external
    modal dialog is visible so it never covers Signer, wizard controls, bulk actions, or dialog buttons. */
 body:has(

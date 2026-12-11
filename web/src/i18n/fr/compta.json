@@ -1992,5 +1992,13 @@
       "not_found": "Introuvable.",
       "other": "Impossible de faire la lettre pour le moment. Réessayez."
     }
+  },
+  "listEmpty": {
+    "supplierCreditsTitle": "Aucun avoir fournisseur",
+    "supplierCreditsHelp": "Les avoirs reçus de vos fournisseurs apparaîtront ici.",
+    "supplierPaymentsTitle": "Aucun paiement fournisseur",
+    "supplierPaymentsHelp": "Enregistrez un règlement depuis une facture fournisseur ou cliquez sur « Nouveau ».",
+    "customerPaymentsTitle": "Aucun paiement client",
+    "customerPaymentsHelp": "Enregistrez un encaissement depuis une facture client ou cliquez sur « Nouveau »."
   }
 }
