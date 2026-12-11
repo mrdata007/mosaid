@@ -954,3 +954,84 @@ a.o-smart {
   .o-form-view .o-cp__middle:empty { display: none; }
   .o-form-view .o-smart-buttons { justify-content: flex-start; }
 }
+
+/* UI sweep round 2 (2026-12-11): on a phone the form's control panel was 160-190 px tall (Nouveau, the trail, the
+   actions and the smart buttons each on their own wrapped row) and covered the top of the form. Now: Nouveau and the
+   record's trail share ONE row (the title is cut with an ellipsis, its full text is the tooltip), the save / discard
+   actions stay on that row (discard as an icon, its name stays the accessible name), and the smart buttons are one
+   row that scrolls sideways. */
+@media (width < 48em) {
+  .o-form-view .o-cp {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-1);
+  }
+
+  .o-form-view .o-cp__start {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .o-form-view .o-form-crumbs {
+    flex: 1 1 0;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .o-form-view .o-form-crumbs__parent {
+    flex: 0 1 auto;
+    max-inline-size: 30%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .o-form-view .o-form-crumbs__parent::after {
+    content: "/";
+    margin-inline-start: var(--mo-s-2);
+    color: var(--o-color-muted);
+  }
+
+  .o-form-view .o-form-crumbs__row {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    flex-wrap: nowrap;
+  }
+
+  .o-form-view .o-form-crumbs__current,
+  .o-form-view[data-action-labels] .o-form-crumbs__current {
+    flex: 1 1 0;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .o-form-view .o-form-crumbs__row :is(.o-cp__gear, .o-form-dirty, .o-dropdown) {
+    flex: none;
+  }
+
+  .o-form-view[data-action-labels] .o-form-dirty[data-visible] {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .o-form-view[data-action-labels] .o-form-dirty__btn > span {
+    display: none;
+  }
+
+  .o-form-view .o-cp__middle {
+    grid-row: 2;
+  }
+
+  .o-form-view .o-smart-buttons {
+    flex-wrap: nowrap;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .o-form-view .o-smart-buttons > * {
+    flex: none;
+  }
+}

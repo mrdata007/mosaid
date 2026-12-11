@@ -27,6 +27,29 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
+/**
+ * The display name of each seeded user: one realistic Moroccan name per role (UI sweep 2026-12-11: a seeded company showed
+ * "<company> chef_chantier" in the header, in Vendeur / Acheteur columns and in the people lists). Logins and ids are
+ * unchanged; the same name in two companies is fine (a display name is not unique).
+ */
+export const SEED_DISPLAY_NAMES: Record<Role, string> = {
+  owner: 'Youssef El Idrissi',
+  admin: 'Salma Benjelloun',
+  achats: 'Hicham Tazi',
+  ventes: 'Nadia Berrada',
+  finance: 'Khadija Lahlou',
+  rh: 'Meryem Chraibi',
+  magasin: 'Omar Zniber',
+  production: 'Rachid Alaoui',
+  checker: 'Imane Fassi',
+  worker: 'Hamza Ouazzani',
+  rep: 'Anas Kettani',
+  driver: 'Mustapha Bennani',
+  office: 'Zineb Sekkat',
+  chef_chantier: 'Abdelilah Tounsi',
+  comptable_lecture: 'Loubna Amrani',
+};
+
 export interface SeededCompany {
   companyId: string;
   userIds: Record<Role, string>;
@@ -111,7 +134,7 @@ export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?
     const userIds = {} as Record<Role, string>;
     for (const role of present) {
       const user = await q<{ id: string }>('INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id', [
-        `${name} ${role}`,
+        SEED_DISPLAY_NAMES[role],
       ]);
       const userId = user[0]?.id;
       if (!userId) throw new Error('seed_user_failed');

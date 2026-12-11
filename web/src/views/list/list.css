@@ -709,6 +709,14 @@
   border-block-end: 0;
 }
 
+/* UI sweep round 2: a footer that sums only the confirmed / posted rows says so */
+.o-list tfoot .o-list__foot-label {
+  color: var(--o-color-muted);
+  font-weight: 400;
+  text-align: end;
+  white-space: nowrap;
+}
+
 /* ---------- badges: solid pill, white text, measured fills (W-D4b) ---------- */
 .o-badge {
   display: inline-flex;

@@ -84,7 +84,9 @@
     "sortDesc": "ترتيب تنازلي",
     "emptyStart": "أضف أول سجل.",
     "emptyStartOrImport": "ابدأ من الصفر، أو استورد بياناتك الحالية.",
-    "emptyImport": "استيراد من Excel"
+    "emptyImport": "استيراد من Excel",
+    "totalConfirmed": "مجموع المؤكَّد",
+    "totalPosted": "مجموع المقيَّد محاسبياً"
   },
   "switcher": "تغيير العرض",
   "actionsMenu": {

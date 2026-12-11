@@ -178,6 +178,14 @@ html[data-customer] [data-record-controls] .o-list__select {
 html[data-customer] [data-record-controls] .o-list__col-opt {
   inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
 }
+/* UI sweep round 2: the lines editor's last column (trash, and the optional-columns button in its header) is as wide as
+   that 44 px button, else the 33 px column let the table scroll sideways by 14 px at 1280 px */
+html[data-customer] .o-lines__col-trash {
+  inline-size: 44px;
+}
+html[data-customer] .o-lines__table th.o-list__opt {
+  padding-inline: 0;
+}
 /* on a phone the two 44 px tap columns keep no padding of their own (customer.css meant it; list.css won):
    the room goes to the data */
 @media (width < 48em) {
@@ -202,6 +210,18 @@ html[data-customer] [data-record-controls] .o-list__col-opt {
 }
 .o-list[data-phone-cards] thead th { padding: 0; block-size: auto; border: 0; }
 .o-list[data-phone-cards] thead th:not(:has(button, input)) { display: none; }
+/* UI sweep round 2: the column names (Numéro, Total, Statut, Client) above the cards read as a stray header row. They
+   stay for screen readers and the keyboard (they show while one has focus); the select-all box and the optional-columns
+   button stay visible. */
+.o-list[data-phone-cards] thead th:has(.o-list__sort):not(:focus-within) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .o-list[data-phone-cards] .o-list__sort { min-block-size: var(--mo-tap-min); min-inline-size: var(--mo-tap-min); padding-inline: var(--mo-s-2); }
 .o-list[data-phone-cards] thead .o-list__opt { margin-inline-start: auto; }
 .o-list[data-phone-cards] .o-list__row {

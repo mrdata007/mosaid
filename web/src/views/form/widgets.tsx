@@ -1,6 +1,6 @@
 // Field widgets (plan W11): char, text, many2one, date, money, selection, boolean, tags.
 // Each one: label + value; read-only shows text; invalid shows the reason under the field.
-import { useId, useState, type ComponentProps } from 'react';
+import { Fragment, useId, useState, type ComponentProps } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { formatNumber2, formatPhone } from '../../i18n/format';
@@ -70,7 +70,7 @@ export function FieldRow<D, R>({
         {suffix && <span className="o-field__suffix">{suffix}</span>}
         {hint && (
           <div id={hintId} className={hintIsError ? 'o-field__error' : def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'} role={hintIsError ? 'alert' : undefined}>
-            {hint}
+            {hintIsError || def.hintStyle === 'note' ? hint : <BidiLines text={hint} />}
           </div>
         )}
         {error && (
@@ -190,8 +190,8 @@ function Widget<D, R>({
     }
     case 'text': {
       const v = typeof value === 'string' ? value : '';
-      if (readOnly) return <span className="o-field__text" id={id}>{v}</span>;
-      return <textarea {...common} className="o-field__input o-field__textarea" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+      if (readOnly) return <span className="o-field__text" id={id} dir="auto">{v}</span>;
+      return <textarea {...common} dir="auto" className="o-field__input o-field__textarea" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
     }
     case 'phone': {
       const phone = typeof value === 'string' ? value : '';
@@ -203,8 +203,9 @@ function Widget<D, R>({
       if (def.id === 'phone') return readOnly
         ? <bdi className="o-field__text" dir="ltr" id={id}>{v}</bdi>
         : <input {...common} type="tel" dir="ltr" className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
-      if (readOnly) return <span className="o-field__text" id={id}>{v}</span>;
-      return <input {...common} {...typing} className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+      // dir="auto": a Latin value typed in an Arabic page ("20 Rue Client") keeps its own order
+      if (readOnly) return <span className="o-field__text" id={id} dir="auto">{v}</span>;
+      return <input {...common} {...typing} dir="auto" className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
     }
   }
 }
@@ -292,5 +293,23 @@ export function MoneyInput({ value, onText, ...rest }: Omit<ComponentProps<'inpu
       onBlur={() => setFocused(false)}
       onChange={(e) => onText(e.target.value)}
     />
+  );
+}
+
+/**
+ * Text typed by a person (a customer's address: "20 Rue Client\nCasablanca"), one <bdi> per line: each line takes its
+ * own direction, so Latin text with a leading number reads in order inside an Arabic page ("20 Rue Client", not
+ * "Rue Client 20") while the block keeps the page's side.
+ */
+function BidiLines({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('\n').map((line, i) => (
+        <Fragment key={i}>
+          {i > 0 && '\n'}
+          <bdi>{line}</bdi>
+        </Fragment>
+      ))}
+    </>
   );
 }

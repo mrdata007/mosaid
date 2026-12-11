@@ -110,6 +110,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
   return defineList({
     op: invoicesList,
     key: `compta.${kind}.list`,
+    totalsOnly: 'posted',
     rowId: (r) => r.id,
     columns,
     search: {

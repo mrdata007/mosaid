@@ -122,6 +122,12 @@ describe('kanban view (W13)', () => {
     expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
   });
 
+  it('empty and not filtered: says what to do next (the list\'s words), not a bare title (UI sweep round 2)', async () => {
+    renderKanban('/a/ventes/devis?view=kanban', [fixture(quotesList, { rows: [], total: 0, groups: [], totals: { count: 0, htCentimes: 0, ttcCentimes: 0 } })]);
+    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(screen.getByText(/Cliquez sur « Nouveau »/)).toBeInTheDocument();
+  });
+
   it('error: retry', async () => {
     renderKanban('/a/ventes/devis?view=kanban', [failure(quotesList, 500, 'internal', 'req-9')]);
     expect(await screen.findByText(/req-9/)).toBeInTheDocument();

@@ -8,7 +8,7 @@ import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
@@ -20,7 +20,9 @@ import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, Sale
 import { Pager } from '../Pager';
 import { ProgressBar } from '../ProgressBar';
 import { showStubs } from '../replica';
-import { toListQuery } from '../search/model';
+import { canImport } from '../import/access';
+import { importHref, loadImportRoute } from '../import/route';
+import { activeFilters, toListQuery } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import type { KanbanViewDef } from './types';
@@ -164,6 +166,48 @@ function Photo({ src, alt }: { src: string; alt: string }) {
   return <img className="o-kanban__photo" src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
 }
 
+/**
+ * The empty state of the cards: the SAME words and buttons as the list of the definition (its emptyHelp / emptyActions
+ * / importTarget), or the kanban's own `emptyHelp`; a filtered search says to widen it. A bare "Aucun enregistrement"
+ * told a new customer nothing (UI sweep round 2).
+ */
+function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean }) {
+  const a = useAction();
+  const list = def.list;
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const granted = usePermissions();
+  if (showStubs()) return <Empty />;
+  const filtered = a.state.search.length > 0 || activeFilters(list.search, a.state).length > 0;
+  const guidance = filtered ? undefined : (def.emptyHelp ?? list.emptyHelp);
+  const withButtons = list.emptyActions === true && !filtered;
+  const startNew = !withButtons || !canCreate || list.createDialog ? undefined : () => navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
+  const startImport = withButtons && canImport(granted, list.importTarget) ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
+  const help = guidance
+    ? guidance.bodyKeys.map(label).join(' ')
+    : filtered
+      ? t('list.emptyFiltered')
+      : startNew && startImport
+        ? t('list.emptyStartOrImport')
+        : startNew
+          ? t('list.emptyStart')
+          : canCreate
+            ? t('list.emptyCreate')
+            : undefined;
+  return (
+    <div className="o-list-empty">
+      <Empty
+        title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
+        {...(help ? { help } : {})}
+        action={startNew && { label: t('new'), onClick: startNew }}
+        secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
+      />
+    </div>
+  );
+}
+
 function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
@@ -181,7 +225,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = list.empty && !showStubs() ? <list.empty /> : <Empty />;
+  else if (!page || page.total === 0) body = list.empty && !showStubs() ? <list.empty /> : <KanbanEmpty def={def} canCreate={canCreate} />;
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>

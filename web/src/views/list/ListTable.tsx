@@ -38,6 +38,8 @@ export interface ListTableProps<Row> {
   GroupRows: ((props: { groupKey: string | null; render: (rows: Row[]) => ReactNode }) => ReactNode) | null;
   /** Sums of the whole filtered set, from the server (ListPage.totals); null = no footer row. */
   totals: { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null } | null;
+  /** The footer sums only the confirmed / posted rows: its first cell says so (ListViewDef.totalsOnly). */
+  totalsOnly?: 'confirmed' | 'posted' | undefined;
   expanded: ReadonlySet<string>;
   onToggleGroup: (key: string) => void;
   sort: { field: string; dir: 'asc' | 'desc' };
@@ -425,7 +427,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       {p.totals && firstSum >= 0 && [p.totals.htCentimes, p.totals.ttcCentimes, p.totals.openCentimes].some((v) => v !== null && v !== undefined && v !== 0) && (
         <tfoot>
           <tr>
-            <td colSpan={span} />
+            <td colSpan={span} className="o-list__foot-label">
+              {p.totalsOnly && <span>{t(p.totalsOnly === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
+            </td>
             {rest.map((c) => (
               <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined}>
                 {sum(p.totals!, c.groupSum)}

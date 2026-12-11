@@ -54,7 +54,9 @@ describe('form: read and states', () => {
     expect(screen.queryByRole('combobox', { name: 'Client' })).toBeNull();
     expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toBeInTheDocument();
     // V-03: the customer's address block and ICE under the name (from customers.list)
-    expect(await screen.findByText(/12, rue des Artisans, Quartier Industriel\s+Marrakech\s+ICE\s*:\s*001122334000055/)).toBeInTheDocument();
+    // (each line of the block sits in its own <bdi>, so a Latin address reads in order in an Arabic page)
+    const block = (await screen.findByText('12, rue des Artisans, Quartier Industriel')).closest('.o-field__hint')!;
+    expect(block.textContent).toMatch(/^12, rue des Artisans, Quartier Industriel\s+Marrakech\s+ICE\s*:\s*001122334000055$/);
     // V-03-devis: opened by URL -> record pager "1 / 1" with its arrows
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();

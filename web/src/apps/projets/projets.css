@@ -109,10 +109,11 @@
 
 .o-pj-chip {
   padding: 0 6px;
-  border: 1px solid var(--o-color-badge-success);
+  /* UI sweep round 2: the readable "ok" ink (AA on the card in light and dark), not the badge FILL colour (2.2:1 in dark) */
+  border: 1px solid var(--mo-ok-ink, var(--o-color-badge-success));
   border-radius: 4px;
   font-size: 12px;
-  color: var(--o-color-badge-success);
+  color: var(--mo-ok-ink, var(--o-color-badge-success));
 }
 
 .o-pj-faces {

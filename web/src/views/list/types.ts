@@ -173,6 +173,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
    */
   importTarget?: ImportTargetKey;
+  /**
+   * The footer sums only part of the rows (deliberate, in the op's SQL): only the CONFIRMED bills / POSTED invoices. The
+   * footer then says so ("Total confirmé" / "Total comptabilisé") instead of passing for the sum of every row shown.
+   */
+  totalsOnly?: 'confirmed' | 'posted';
   /** The empty state (nothing filtered) also carries buttons: "Nouveau" when the person may create, "Importer depuis Excel" when an importTarget is set. */
   emptyActions?: boolean;
   /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */

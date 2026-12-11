@@ -81,6 +81,7 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
   return defineList({
     op: billsList,
     key: `compta.bills.${kind}.list`,
+    totalsOnly: 'confirmed',
     rowId: (r) => r.id,
     columns,
     search: {

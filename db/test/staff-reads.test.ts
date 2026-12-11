@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';
-import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { SEED_DISPLAY_NAMES, seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 let t: TestDb;
@@ -241,8 +241,8 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
   it('owner and set-up employee: name + masked phone (+2126••••••12); budget, history, sectors', async () => {
     const r = (await asStaff((q) => q<{ r: Record<string, unknown> }>('SELECT staff.company_get($1, $2) AS r', [lect, co.companyId])))[0]!.r;
     expect(r.people).toEqual([
-      { userId: ownerId, kind: 'owner', name: 'Lectures SARL owner', phoneMasked: '+2126••••••12' },
-      { userId: adminId, kind: 'setup', name: 'Lectures SARL admin', phoneMasked: '+2126••••••34' },
+      { userId: ownerId, kind: 'owner', name: SEED_DISPLAY_NAMES.owner, phoneMasked: '+2126••••••12' },
+      { userId: adminId, kind: 'setup', name: SEED_DISPLAY_NAMES.admin, phoneMasked: '+2126••••••34' },
     ]);
     expect(JSON.stringify(r)).not.toContain('612345612');
     expect(r.sectors).toEqual(['btp', 'negoce']);

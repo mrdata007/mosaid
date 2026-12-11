@@ -84,7 +84,9 @@
     "sortDesc": "Trier par ordre décroissant",
     "emptyStart": "Ajoutez le premier enregistrement.",
     "emptyStartOrImport": "Commencez de zéro, ou importez vos données existantes.",
-    "emptyImport": "Importer depuis Excel"
+    "emptyImport": "Importer depuis Excel",
+    "totalConfirmed": "Total confirmé",
+    "totalPosted": "Total comptabilisé"
   },
   "switcher": "Changer de vue",
   "actionsMenu": {
