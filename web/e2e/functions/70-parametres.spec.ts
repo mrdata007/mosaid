@@ -1,7 +1,7 @@
 // Paramètres (docs/functions/parametres.md): settings page, people, roles, devices, enrolment links, company, AI screens.
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql, state } from './helpers';
-import { skip, step } from './rec';
+import { asRole, op, sql } from './helpers';
+import { step } from './rec';
 
 const M = 'parametres';
 const ready = async (p: Page) => { await p.waitForLoadState('networkidle'); await expect(p.locator('.o-state--loading')).toHaveCount(0); };

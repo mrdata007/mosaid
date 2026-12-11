@@ -1,39 +1,41 @@
+> **Function test 2026-12-11** · commit tested `d4a19b4ce` (origin/main + this branch's harness) · real API + production web build, 48 employees / 40 on payroll / 3 sites · ✅ 18 · ❌ 0 · ⚠️ 1 · — 26 (rows without a check: 8). Column « Test »: ✅ works · ❌ broken (screenshot in docs/functions/shots/shell/) · ⚠️ partial · — not testable / not tested.
+
 # Shell (barre du haut, grille des applications, recherche, notifications, profil, abonnement, installation, premiers pas, Mosaid IA, connexion)
 Menu: no app menu: the shell is the frame around every app. Pieces: top bar / left rail · grille des applications · Recherche globale · Activités · Alertes des comptes · Compteur « À vérifier » · Menu utilisateur · Mon profil · Abonnement · Installer sur le téléphone · Premiers pas · bulle Mosaid IA · écrans de connexion (PIN, mot de passe, activation, récupération) · conditions à accepter · bandeau d'abonnement.
 Source: web/src/shell/*, web/src/plan/*, web/src/auth/*, web/src/onboarding/*, web/src/pwa/*, web/src/assistant/*, web/src/connect/*, web/src/terms/*, web/src/router.tsx, i18n fr/shell.json, auth.json, plan.json, onboarding.json, assistant.json. In the replica build the shell is an Odoo-like top bar (`o-navbar`); in the pilot / production build it is the Mosaid layout described below (`CustomerNav`: left rail on a computer, top bar and bottom sheet on a phone). Same destinations either way.
 
 ## Routes of the shell (router.tsx)
-| Address | Screen |
-|---|---|
-| `/` | Accueil (if the person chose it, owners land on it by default) or the app grid |
-| `/apps` | Grille des applications (« Applications ») |
-| `/a/<app>/<action>` and `/a/<app>/<action>/<id>` | an app screen / record (`/…/<id>/apercu` = the customer-document preview, inside the app only) |
-| `/a/…` unknown | « Page introuvable » |
-| `/premiers-pas` | Premiers pas (guide) |
-| `/installer` | Installer sur le téléphone |
-| `/abonnement` | Nos offres (also open to a blocked company) |
-| `/profil` | Mon profil |
-| `/connecteurs/autoriser` | consent page of an AI assistant (no shell around it) |
-| `/d/<token>` | public upload page (see inbox.md) |
-| anything else | back to `/` |
+| Address | Screen | Test |
+|---|---|---|
+| `/` | Accueil (if the person chose it, owners land on it by default) or the app grid | ✅ |
+| `/apps` | Grille des applications (« Applications ») | ✅ |
+| `/a/<app>/<action>` and `/a/<app>/<action>/<id>` | an app screen / record (`/…/<id>/apercu` = the customer-document preview, inside the app only) | ✅ |
+| `/a/…` unknown | « Page introuvable » | ✅ |
+| `/premiers-pas` | Premiers pas (guide) | ✅ |
+| `/installer` | Installer sur le téléphone | ✅ |
+| `/abonnement` | Nos offres (also open to a blocked company) | ✅ |
+| `/profil` | Mon profil | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByRole('heading', { name: 'Mon profil' }).or(getByText('M |
+| `/connecteurs/autoriser` | consent page of an AI assistant (no shell around it) | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| `/d/<token>` | public upload page (see inbox.md) | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| anything else | back to `/` | ✅ |
 
 ## Grille des applications  (route /apps, also `/`)
 One tile per app the person may open (the app's `needs` held AND at least one of its menu entries allowed by rights / plan), in this order: Accueil, Ventes, CRM, Comptabilité, Achats, Inventaire, Fabrication, Documents, Projet, Marchés publics, Vérification, Chantiers, Contacts, Employés, Paramètres, Pointage, Boîte de réception, Poste de travail, Paie, Calculateur de devis. Each tile = icon + caption; click opens the app's first allowed entry (hovering preloads it). Under the tiles, if the company's plan no longer includes some modules but it holds records there: group « Données de votre ancienne formule » (« Lecture et export seulement : ces modules ne sont plus compris dans votre formule. Rien n'a été supprimé. ») with their tiles. No tile at all: an empty page. An owner (with `users.manage`) with no stored choice lands on Accueil instead of the grid when opening `/`; the « Applications » button always reaches the grid.
 
 ## Barre du haut / rail de gauche
 Pilot / production layout (`CustomerNav`):
-| Control (FR label) | When visible | What it does | Goes to |
-|---|---|---|---|
-| Logo Mosaid + **Afficher ou réduire le menu** (rail toggle) | computer | folds / unfolds the rail | – |
-| Rail: one entry per allowed app (« Ouvrir <app> »), Paramètres + **Se déconnecter** in the rail foot | always | opens the app's first allowed entry; logs out | `/a/<app>/<first action>` / login screen |
-| Compteur « N À vérifier » (check mark with count) | `text.check` and at least one waiting check | link to the Checker queue (in the rail on a computer, at the top on a small screen) | Vérification › À vérifier |
-| **Rechercher…** field (magnifier; also Ctrl+K / Cmd+K from anywhere) | always | opens Recherche globale | dialog |
-| Path bar: **Retour** (back arrow), **Applications** link, then the open app's menu entries (see below) | on app screens | back to previous / grid origin, to the grid | `/apps` |
-| App menu entries (the app's menu from registry, with sub-headers), on a phone a **Menu** dropdown « Menu : menus de l'application » | inside an app | opens each action | `/a/<app>/<action>` |
-| Activités (clock icon with the count of overdue + today) | always (on a phone inside the user menu) | dropdown of planned activities, see below | the record of each activity |
-| Alertes des comptes (bell, unread count) | owner / admins | dropdown of account alerts, see below | – |
-| Menu utilisateur (avatar + name): **Mon profil**, **Installer sur le téléphone**, **Rechercher une fiche (Ctrl+K)**, [phone: **Activités**, **Mode clair / Mode sombre**], language item (Français / العربية), **Se déconnecter** | always | | `/profil`, `/installer`, search dialog, activity dialog, theme, language, login |
-| Appearance: **Clair / Sombre** buttons (group « Apparence ») | in the bar | switches the colour theme (also follows system) | – |
+| Control (FR label) | When visible | What it does | Goes to | Test |
+|---|---|---|---|---|
+| Logo Mosaid + **Afficher ou réduire le menu** (rail toggle) | computer | folds / unfolds the rail | – | ✅ |
+| Rail: one entry per allowed app (« Ouvrir <app> »), Paramètres + **Se déconnecter** in the rail foot | always | opens the app's first allowed entry; logs out | `/a/<app>/<first action>` / login screen | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Se déconne |
+| Compteur « N À vérifier » (check mark with count) | `text.check` and at least one waiting check | link to the Checker queue (in the rail on a computer, at the top on a small screen) | Vérification › À vérifier | ✅ |
+| **Rechercher…** field (magnifier; also Ctrl+K / Cmd+K from anywhere) | always | opens Recherche globale | dialog | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByRole('dialog').getByText(/Chèques émis/) / Expected: vi |
+| Path bar: **Retour** (back arrow), **Applications** link, then the open app's menu entries (see below) | on app screens | back to previous / grid origin, to the grid | `/apps` | ✅ |
+| App menu entries (the app's menu from registry, with sub-headers), on a phone a **Menu** dropdown « Menu : menus de l'application » | inside an app | opens each action | `/a/<app>/<action>` | ✅ |
+| Activités (clock icon with the count of overdue + today) | always (on a phone inside the user menu) | dropdown of planned activities, see below | the record of each activity | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Activités' |
+| Alertes des comptes (bell, unread count) | owner / admins | dropdown of account alerts, see below | – | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByRole('button', { name: /Alertes des comptes/ }) / Expec |
+| Menu utilisateur (avatar + name): **Mon profil**, **Installer sur le téléphone**, **Rechercher une fiche (Ctrl+K)**, [phone: **Activités**, **Mode clair / Mode sombre**], language item (Français / العربية), **Se déconnecter** | always | | `/profil`, `/installer`, search dialog, activity dialog, theme, language, login | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: /^Menu util |
+| Appearance: **Clair / Sombre** buttons (group « Apparence ») | in the bar | switches the colour theme (also follows system) | – | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Mode sombr |
 Replica build adds an inert « Messages » icon. Titles of the bar on special pages: Mon profil, Abonnement, Installer sur le téléphone, Premiers pas.
 Wrong or forbidden address: « Cet écran arrive bientôt. » (stub) with « Retour à l'accueil »; « Vous n'avez pas accès à cet écran. — Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise. »; crash of a screen: « Cet écran a rencontré un problème. »; « Page introuvable » with « Aller à <app> ».
 
@@ -49,12 +51,12 @@ Banners at the top of the page (owner / admins only, once each, button **J'ai co
 
 ## Mon profil  (route /profil, any signed-in person)
 Title « Mon profil ». Blocks:
-| Block / button | What it does |
-|---|---|
-| « Mon e-mail » (« Il vous sert d'identifiant, comme votre numéro de téléphone. »): states « Aucun e-mail enregistré. » / « <e-mail> (confirmé) » / « (pas encore confirmé) »; field « Nouvel e-mail » + **Enregistrer l'e-mail** (PIN may be asked) | saves the e-mail; if it already sits unconfirmed on another account: « …Confirmez-la avec le code pour qu'elle devienne la vôtre. » |
-| « Confirmez votre e-mail »: **Recevoir un code** → field « Code reçu » + **Confirmer** | confirms by a 6-digit code mailed to the address; « E-mail confirmé. » |
-| « Mot de passe »: « Mot de passe actuel », « Nouveau mot de passe » (12 characters min, counter), « Le même mot de passe, encore une fois », **Changer le mot de passe** (« Votre code PIN est demandé avant le changement. Vos autres appareils restent connectés. ») | changes the personal password; with none yet: « Vous n'avez pas encore de mot de passe personnel. Demandez une fiche d'accès à votre administrateur. » |
-| « Transfert de propriété » (only for the person proposed as new owner): « <ancien> vous propose de devenir propriétaire… », **Accepter la propriété** → confirm « Devenir propriétaire ? » (PIN) | becomes the only owner; refused: transfer expired, no PIN, PIN reset < 7 days, no verified e-mail |
+| Block / button | What it does | Test |
+|---|---|---|
+| « Mon e-mail » (« Il vous sert d'identifiant, comme votre numéro de téléphone. »): states « Aucun e-mail enregistré. » / « <e-mail> (confirmé) » / « (pas encore confirmé) »; field « Nouvel e-mail » + **Enregistrer l'e-mail** (PIN may be asked) | saves the e-mail; if it already sits unconfirmed on another account: « …Confirmez-la avec le code pour qu'elle devienne la vôtre. » | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByRole('heading', { name: 'Mon profil' }).or(getByText('M |
+| « Confirmez votre e-mail »: **Recevoir un code** → field « Code reçu » + **Confirmer** | confirms by a 6-digit code mailed to the address; « E-mail confirmé. » | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Recevoir u |
+| « Mot de passe »: « Mot de passe actuel », « Nouveau mot de passe » (12 characters min, counter), « Le même mot de passe, encore une fois », **Changer le mot de passe** (« Votre code PIN est demandé avant le changement. Vos autres appareils restent connectés. ») | changes the personal password; with none yet: « Vous n'avez pas encore de mot de passe personnel. Demandez une fiche d'accès à votre administrateur. » | ⚠️ the owner of this company has no personal password yet (only a PIN): the block shows « Vous n'avez pas encore de mot de passe personnel »; the change-password form (12 characters, PIN) is shown only to people who got an access sheet — not driven here |
+| « Transfert de propriété » (only for the person proposed as new owner): « <ancien> vous propose de devenir propriétaire… », **Accepter la propriété** → confirm « Devenir propriétaire ? » (PIN) | becomes the only owner; refused: transfer expired, no PIN, PIN reset < 7 days, no verified e-mail | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
 
 ## Abonnement et plan
 - **Bandeau d'abonnement** (top of every page, `PlanStrip`): trial « Essai gratuit : il vous reste N jours. » with **Voir les offres** / **Nous contacter** and **Masquer pour aujourd'hui**; renewal « Votre abonnement Mosaid se termine dans N jours (<date>). Réglez la période suivante par virement. » / overdue « …est échu depuis le <date>. Réglez par virement avant le <date> pour garder l'accès complet : ensuite, votre compte passe en lecture seule. »; before read-only / blocking: « Dans N jours, votre compte passera en lecture seule… » / « …l'accès à vos documents sera bloqué. » An expandable « Paiement par virement bancaire » shows (owner): Montant à virer (TTC / HT), Référence à écrire sur le virement, Bénéficiaire, Banque, RIB de Mosaid, link **Envoyer la preuve de paiement**.
@@ -68,14 +70,14 @@ Page « Installer Mosaid sur le téléphone »: intro, « Pourquoi installer ? �
 
 ## Premiers pas  (route /premiers-pas; opened from Paramètres › Société, Accueil, or the lock page)
 For people who manage the company or the team; title « Premiers pas — Préparez votre entreprise pour travailler dans Mosaid. », progress « N étapes terminées sur M ». Steps (state Terminée / À faire / Plus tard):
-| Step | Button | Goes to |
-|---|---|---|
-| Votre métier (« Choisissez ce que fait votre entreprise. ») | tiles: Négoce et distribution, BTP gros œuvre, BTP second œuvre, Charpente métallique, Menuiserie, Peinture, Atelier et fabrication, Transport et logistique, Services, Agroalimentaire, Commerce de détail, Autre; « Activité principale », « Précisez votre activité (80 caractères maximum) », **Oui, confirmer**, **Enregistrer la précision** | saved on the company (helps propose templates) |
-| Votre société | **Compléter les informations** | Paramètres › Sociétés › <id> |
-| Vos données (« Commencez par un seul fichier Excel. ») | **Importer des clients** / **Importer des fournisseurs** / **Importer des produits** (need `data.import`) | the list with the import wizard open (`?import=new`) |
-| Votre équipe | **Ajouter une personne** | Paramètres › Nouvelle personne |
-| Premier devis ou première facture | **Créer un devis** / **Ouvrir les factures** | Ventes › Devis › nouveau / Ventes › Factures |
-| Votre téléphone | **Configurer un appareil** | Paramètres › Utilisateurs › <owner> |
+| Step | Button | Goes to | Test |
+|---|---|---|---|
+| Votre métier (« Choisissez ce que fait votre entreprise. ») | tiles: Négoce et distribution, BTP gros œuvre, BTP second œuvre, Charpente métallique, Menuiserie, Peinture, Atelier et fabrication, Transport et logistique, Services, Agroalimentaire, Commerce de détail, Autre; « Activité principale », « Précisez votre activité (80 caractères maximum) », **Oui, confirmer**, **Enregistrer la précision** | saved on the company (helps propose templates) | ✅ |
+| Votre société | **Compléter les informations** | Paramètres › Sociétés › <id> | ✅ |
+| Vos données (« Commencez par un seul fichier Excel. ») | **Importer des clients** / **Importer des fournisseurs** / **Importer des produits** (need `data.import`) | the list with the import wizard open (`?import=new`) | ✅ |
+| Votre équipe | **Ajouter une personne** | Paramètres › Nouvelle personne | ✅ |
+| Premier devis ou première facture | **Créer un devis** / **Ouvrir les factures** | Ventes › Devis › nouveau / Ventes › Factures | ✅ |
+| Votre téléphone | **Configurer un appareil** | Paramètres › Utilisateurs › <owner> | ✅ |
 Per step **Faire plus tard** / **Reprendre**; page buttons **Masquer** (hide the guide for good), **Retour** (to Accueil, or the grid when blocked), **Réessayer**. A first-login welcome card (« Bienvenue, <nom> » + « Votre entreprise en un coup d'œil » / « Vos tâches du jour » / « Découvrez votre espace de travail », **Continuer** / **Passer**) may show once after the first sign-in.
 
 ## Mosaid IA — bulle et panneau
@@ -84,22 +86,22 @@ Panel « Mosaid IA »: header buttons **Nouvelle conversation**, **Déplacer de 
 
 ## Écrans de connexion, PIN et activation (SessionGate)
 The gate shows exactly one of these states before the app:
-| State / screen | What the person sees | Buttons / links | Leads to |
-|---|---|---|---|
-| Chargement | « Chargement… » | – | next state |
-| **Enregistrement de ce navigateur** (enrol link `?…` opened) | « Enregistrement en cours… » then « Ce navigateur est enregistré. »; if the browser belongs to someone else: « Ce navigateur est déjà enregistré — Il est enregistré pour <nom>. Le lien va le remplacer… Continuer ? » | **Remplacer** / **Ne rien changer**; invalid / used link: « Ce lien a déjà servi ou a expiré. Demandez un nouveau lien à votre administrateur. » | choose PIN |
-| **Activation de votre accès** (activation link) | « Le compte de <société> est prêt. » then « Votre numéro de téléphone » (must equal the number the account was created with) ; dead link: « Ce lien n'est plus valable … écrivez-nous sur WhatsApp au +212 6 60 90 41 66 » | **Continuer**, **Réessayer**; refusals: wrong number, too many tries, shared device | Première connexion (setup) |
-| **Connexion à Mosaid** (no device, `no_device`) | pitch panel (« Toute votre gestion au même endroit », « Conçu au Maroc, pour les entreprises marocaines », Facturation et TVA · Stock et achats · Comptabilité · Marchés publics · Chantiers · Fabrication, « En français et en arabe, sur téléphone et ordinateur. », « Édité par RISMA Technologies SASU ») + form « Identifiant » (phone or e-mail) / « Mot de passe » with show / hide | **Continuer**; **Mot de passe oublié ?**; **J'ai un code à 12 chiffres** (field « Code à 12 chiffres », **Valider le code**, valid 10 min, once); an access-sheet login leads to setup | PIN screen or setup |
-| **Première connexion** (`setup`, from an access sheet) | « Étape 1 sur 3 : votre e-mail » (twice), « Étape 2 sur 3 : votre mot de passe » (12+ characters, twice, rules: not the temporary one, not personal, not common, no repeats / sequences), then « Étape 3 sur 3 · votre code PIN » | **Continuer**, **Enregistrer le mot de passe**, **Retour**, **Enregistrer le code PIN** (PIN 6 digits twice, weak PINs refused) | the app |
-| **Connexion** (`login`, known browser) | « Bonjour <nom> » + PIN field « Code PIN (6 chiffres) » | **Se connecter**; **Ce n'est pas moi · Autre compte** (identifiant + mot de passe to replace the remembered user, **Revenir au code PIN**); **Propriétaire : code oublié ou compte bloqué ?** (owner) or « Code PIN oublié ? Demandez au propriétaire. » (others) | the app |
-| **Qui êtes-vous ?** (shared phone / shop device) | grid of faces « Sélectionnez votre photo, puis tapez votre code PIN. » | tap a face → PIN → **Se connecter**; **Ce n'est pas moi**; empty: « Aucune personne n'est encore enregistrée sur cet appareil… » | the app |
-| **Choisissez votre code PIN** (`choose_pin`, after reset / unlock) | « 6 chiffres, faciles à retenir… », twice | **Enregistrer le code PIN** | the app |
-| **Session expirée** | « Pour votre sécurité, reconnectez-vous avec votre code PIN. » | **Se reconnecter** | login |
-| **Trop d'essais** (`locked`) | « Votre accès est bloqué après 5 codes PIN incorrects. Réessayez dans 15 minutes … ou demandez à un responsable de vous débloquer. » | – | – |
-| **Récupérer le compte du propriétaire** (`recover`) | contact (verified e-mail; phone if SMS is on) → **Recevoir un code** → « Code reçu » → **Valider**, **Recevoir un nouveau code**, **Retour** | 6-digit code valid 10 min, 5 tries | then choose a new PIN |
-| **Mot de passe oublié** (`reset`) | « E-mail du compte » → **Recevoir un code** → code + new password twice → **Enregistrer le nouveau mot de passe**; **Revenir à la connexion** | works only for a confirmed e-mail | login |
-| **Confirmez avec votre code PIN** (step-up dialog over any screen) | « Cette opération demande votre code PIN. » | **Valider** / **Annuler**; PIN lasts 60 minutes (sliding) | the pending action continues or is cancelled |
-| Erreur de session | « Une erreur est survenue. Réessayez. » | Réessayer | – |
+| State / screen | What the person sees | Buttons / links | Leads to | Test |
+|---|---|---|---|---|
+| Chargement | « Chargement… » | – | next state | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| **Enregistrement de ce navigateur** (enrol link `?…` opened) | « Enregistrement en cours… » then « Ce navigateur est enregistré. »; if the browser belongs to someone else: « Ce navigateur est déjà enregistré — Il est enregistré pour <nom>. Le lien va le remplacer… Continuer ? » | **Remplacer** / **Ne rien changer**; invalid / used link: « Ce lien a déjà servi ou a expiré. Demandez un nouveau lien à votre administrateur. » | choose PIN | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByRole('heading', { name: 'Connexion' }) / Expected: visi |
+| **Activation de votre accès** (activation link) | « Le compte de <société> est prêt. » then « Votre numéro de téléphone » (must equal the number the account was created with) ; dead link: « Ce lien n'est plus valable … écrivez-nous sur WhatsApp au +212 6 60 90 41 66 » | **Continuer**, **Réessayer**; refusals: wrong number, too many tries, shared device | Première connexion (setup) | — not testable: needs a company activation link / access sheet / shared phone / e-mail or SMS code: no outside mail or SMS from the local stack |
+| **Connexion à Mosaid** (no device, `no_device`) | pitch panel (« Toute votre gestion au même endroit », « Conçu au Maroc, pour les entreprises marocaines », Facturation et TVA · Stock et achats · Comptabilité · Marchés publics · Chantiers · Fabrication, « En français et en arabe, sur téléphone et ordinateur. », « Édité par RISMA Technologies SASU ») + form « Identifiant » (phone or e-mail) / « Mot de passe » with show / hide | **Continuer**; **Mot de passe oublié ?**; **J'ai un code à 12 chiffres** (field « Code à 12 chiffres », **Valider le code**, valid 10 min, once); an access-sheet login leads to setup | PIN screen or setup | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| **Première connexion** (`setup`, from an access sheet) | « Étape 1 sur 3 : votre e-mail » (twice), « Étape 2 sur 3 : votre mot de passe » (12+ characters, twice, rules: not the temporary one, not personal, not common, no repeats / sequences), then « Étape 3 sur 3 · votre code PIN » | **Continuer**, **Enregistrer le mot de passe**, **Retour**, **Enregistrer le code PIN** (PIN 6 digits twice, weak PINs refused) | the app | — not testable: needs a company activation link / access sheet / shared phone / e-mail or SMS code: no outside mail or SMS from the local stack |
+| **Connexion** (`login`, known browser) | « Bonjour <nom> » + PIN field « Code PIN (6 chiffres) » | **Se connecter**; **Ce n'est pas moi · Autre compte** (identifiant + mot de passe to replace the remembered user, **Revenir au code PIN**); **Propriétaire : code oublié ou compte bloqué ?** (owner) or « Code PIN oublié ? Demandez au propriétaire. » (others) | the app | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Se connect |
+| **Qui êtes-vous ?** (shared phone / shop device) | grid of faces « Sélectionnez votre photo, puis tapez votre code PIN. » | tap a face → PIN → **Se connecter**; **Ce n'est pas moi**; empty: « Aucune personne n'est encore enregistrée sur cet appareil… » | the app | — not testable: needs a company activation link / access sheet / shared phone / e-mail or SMS code: no outside mail or SMS from the local stack |
+| **Choisissez votre code PIN** (`choose_pin`, after reset / unlock) | « 6 chiffres, faciles à retenir… », twice | **Enregistrer le code PIN** | the app | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator: getByText('Les deux codes PIN ne correspondent pas.') / Expe |
+| **Session expirée** | « Pour votre sécurité, reconnectez-vous avec votre code PIN. » | **Se reconnecter** | login | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| **Trop d'essais** (`locked`) | « Votre accès est bloqué après 5 codes PIN incorrects. Réessayez dans 15 minutes … ou demandez à un responsable de vous débloquer. » | – | – | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: /^Menu util |
+| **Récupérer le compte du propriétaire** (`recover`) | contact (verified e-mail; phone if SMS is on) → **Recevoir un code** → « Code reçu » → **Valider**, **Recevoir un nouveau code**, **Retour** | 6-digit code valid 10 min, 5 tries | then choose a new PIN | — not testable: needs a company activation link / access sheet / shared phone / e-mail or SMS code: no outside mail or SMS from the local stack |
+| **Mot de passe oublié** (`reset`) | « E-mail du compte » → **Recevoir un code** → code + new password twice → **Enregistrer le nouveau mot de passe**; **Revenir à la connexion** | works only for a confirmed e-mail | login | — not testable: needs a company activation link / access sheet / shared phone / e-mail or SMS code: no outside mail or SMS from the local stack |
+| **Confirmez avec votre code PIN** (step-up dialog over any screen) | « Cette opération demande votre code PIN. » | **Valider** / **Annuler**; PIN lasts 60 minutes (sliding) | the pending action continues or is cancelled | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Erreur de session | « Une erreur est survenue. Réessayez. » | Réessayer | – | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
 After sign-in: **Conditions à accepter** (`TermsGate`, once per new published version): owner title « Avant de démarrer », staff « Bienvenue sur l'espace de <société> »: blocks with one required checkbox each (CGU / confidentialité, + for staff the usage rules) and an optional checkbox for « Envoi de données hors du Maroc (voix et IA) » (without it the AI stays off), each with **Lire** (reader, **Fermer**), then **Accéder à mon espace** / **Commencer**, or **Se déconnecter**. Optional later: AI gate dialog « Activer l'assistant IA ? » (**Activer** / **Plus tard** / **Lire le texte**; staff: « Demandez au gérant d'activer l'assistant IA. »).
 Consent page of an AI assistant (`/connecteurs/autoriser`): « Relier <Claude / ChatGPT> à Mosaid » shows Assistant, Société, Vous, « Ce que <assistant> pourra faire » (**Lire**, checkbox **Préparer des brouillons**), « Ce qu'il ne pourra jamais faire » (payments, stock changes, validating / posting, sending); **Autoriser** (PIN) / **Refuser**; needs an enrolled personal browser and `connectors.link`.
 

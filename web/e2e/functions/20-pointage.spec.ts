@@ -4,8 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql, state } from './helpers';
-import { skip, step } from './rec';
+import { asRole, op, sql } from './helpers';
+import { step } from './rec';
 
 const M = 'pointage';
 const SEEDED = join(tmpdir(), 'mosaid-ft-seeded.json');

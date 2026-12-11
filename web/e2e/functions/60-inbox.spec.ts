@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql } from './helpers';
+import { asRole, op } from './helpers';
 import { skip, step } from './rec';
 
 const M = 'inbox';

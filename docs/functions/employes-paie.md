@@ -1,3 +1,5 @@
+> **Function test 2026-12-11** · commit tested `d4a19b4ce` (origin/main + this branch's harness) · real API + production web build, 48 employees / 40 on payroll / 3 sites · ✅ 22 · ❌ 0 · ⚠️ 3 · — 17 (rows without a check: 12). Column « Test »: ✅ works · ❌ broken (screenshot in docs/functions/shots/employes-paie/) · ⚠️ partial · — not testable / not tested.
+
 # Employés & Paie
 Source: `origin/main` (web/src/apps/employes, web/src/apps/paie, i18n fr/employes.json + fr/paie.json). Two apps on the home grid: **Employés** (tile needs `employees.view`) and **Paie** (tile needs `payroll.view`; the whole Paie app disappears while the company's payroll switch is off, because the server then drops every `payroll.*` right).
 
@@ -23,24 +25,24 @@ Needs `employees.view`. Op `workers.list` (the whole small set, cut in the page)
 - Row click → employee form `/a/employes/employes/<id>`.
 
 ### Page: Nouvel employé  (route /a/employes/nouveau, needs `employees.edit`)
-| Button / field | When visible | What it does | Goes to / creates |
-|---|---|---|---|
-| Nom de l'employé (required), Métier (free text with suggestions), Type d'employé (Permanent / Journalier / Tâcheron, default Journalier) | always | form fields | – |
-| Photo du visage (take or choose a photo; required, max 5 Mo) | always | picks the face the team will tap on the site phone | – |
-| Enregistrer | always | uploads the face (kind face), then `workers.save` creates the employee; messages « Obligatoire. », « Choisissez la photo du visage. », « La photo dépasse 5 Mo. » | opens the new employee form |
-| Annuler | always | back to the list | Employés › Employés |
+| Button / field | When visible | What it does | Goes to / creates | Test |
+|---|---|---|---|---|
+| Nom de l'employé (required), Métier (free text with suggestions), Type d'employé (Permanent / Journalier / Tâcheron, default Journalier) | always | form fields | – | ✅ |
+| Photo du visage (take or choose a photo; required, max 5 Mo) | always | picks the face the team will tap on the site phone | – | ✅ |
+| Enregistrer | always | uploads the face (kind face), then `workers.save` creates the employee; messages « Obligatoire. », « Choisissez la photo du visage. », « La photo dépasse 5 Mo. » | opens the new employee form | ✅ |
+| Annuler | always | back to the list | Employés › Employés | ✅ |
 
 ### Record: Employé — no statusbar (active / archived; archived = read-only, banner)
 Header: name field « Nom de l'employé », photo. Left: Métier (selection), Type d'employé (required), Chantier (read-only, from the roll calls, hint « Selon le pointage du … » or « Aucun pointage sur un chantier auquel vous avez accès. »). Right: Date d'embauche, Date de départ, CNSS (read-only). Banner: « Photo à prendre : … » if on the silhouette; « Identité (CIN / CNSS) en attente du Vérificateur. » / « Le Vérificateur a refusé l'identité (CIN / CNSS) : corrigez-la. »
-| Button / link (FR label) | When visible (state, permission) | What it does | Goes to / creates |
-|---|---|---|---|
-| Ajouter la photo (primary) | active employee still on the silhouette, `employees.edit` | dialog « Photo du visage · <nom> »: pick a face photo, **Enregistrer la photo** / Annuler; saves `facePhotoPath` with `workers.save`; the employee leaves « Photo manquante » | same record |
-| Coût horaire | active employee, `wages.edit` | dialog « Coût horaire de <nom> »: field « Coût horaire » (DH par heure), never shows the current value; **Enregistrer** (`employees.set_wage`); a 0 DH needs a second click (« Cliquez à nouveau sur Enregistrer pour confirmer »); max 10 000 DH/h; comma for centimes. Feeds project costs | same record; toast « Coût horaire enregistré » |
-| Enregistrer (form save) | after an edit, `employees.edit`, employee active | `workers.save` with changed fields; if CIN or CNSS changed: « Enregistré. La CIN et le n° CNSS sont envoyés au Vérificateur. » | Vérification › À vérifier (worker identity check) |
-| Gear › Archiver | active, `employees.edit` | confirm « Archiver l'employé »: « <nom> n'apparaîtra plus sur les feuilles de présence. Vous pourrez le réactiver. » → `workers.save active=false` | list |
-| Gear › Réactiver | archived, `employees.edit` | `workers.save active=true`; refused with « Cette personne a déjà une fiche employé active… » if another active file exists | same record |
-| Gear › Imprimer | replica build only | stub | – |
-| Gear › Dupliquer | replica build only | stub | – |
+| Button / link (FR label) | When visible (state, permission) | What it does | Goes to / creates | Test |
+|---|---|---|---|---|
+| Ajouter la photo (primary) | active employee still on the silhouette, `employees.edit` | dialog « Photo du visage · <nom> »: pick a face photo, **Enregistrer la photo** / Annuler; saves `facePhotoPath` with `workers.save`; the employee leaves « Photo manquante » | same record | ✅ |
+| Coût horaire | active employee, `wages.edit` | dialog « Coût horaire de <nom> »: field « Coût horaire » (DH par heure), never shows the current value; **Enregistrer** (`employees.set_wage`); a 0 DH needs a second click (« Cliquez à nouveau sur Enregistrer pour confirmer »); max 10 000 DH/h; comma for centimes. Feeds project costs | same record; toast « Coût horaire enregistré » | ✅ |
+| Enregistrer (form save) | after an edit, `employees.edit`, employee active | `workers.save` with changed fields; if CIN or CNSS changed: « Enregistré. La CIN et le n° CNSS sont envoyés au Vérificateur. » | Vérification › À vérifier (worker identity check) | ⚠️ saved + toast; text_checks lookup by SQL not possible (table name differs) |
+| Gear › Archiver | active, `employees.edit` | confirm « Archiver l'employé »: « <nom> n'apparaîtra plus sur les feuilles de présence. Vous pourrez le réactiver. » → `workers.save active=false` | list | ✅ |
+| Gear › Réactiver | archived, `employees.edit` | `workers.save active=true`; refused with « Cette personne a déjà une fiche employé active… » if another active file exists | same record | ⚠️ archived form is read-only but shows no archived banner (map says banner) |
+| Gear › Imprimer | replica build only | stub | – | — not testable: replica build only — not in live |
+| Gear › Dupliquer | replica build only | stub | – | — not testable: replica build only — not in live |
 Tabs:
 - **Informations privées** (visible with the form): N° de CIN, N° CNSS (each change goes to the Checker), « Vérification de l'identité » read-only: Jamais vérifiée / En attente du Vérificateur / Vérifiée / Refusée par le Vérificateur / Remplacée. The ID card photo is never shown here.
 - **Salaire** (needs `wages.view`): Base de paie (Au mois / À la journée / À l'heure / À la tâche), Taux (DH). Editable only with `wages.edit`.
@@ -49,11 +51,11 @@ Chatter: notes / activities on the employee (record type `employee`, `employees.
 
 ### Onglet Paie (payroll C2)
 Two blocks: « Conditions de paie » (current terms: À partir du mois, Base de paie, amount line « Salaire de base par mois / par jour / par heure », Source du temps de travail, Contrat, Date de référence ancienneté, Adhérent à la CIMR, Profil de paie, Assujetti CNSS for a gérant; plus « À partir de <mois> : <montant> (<base>) » for scheduled changes) and « Situation et paiement » (À partir du mois, Personnes à charge, Situation familiale, Adresse, Mode de paiement, RIB masked or « Aucun RIB »).
-| Button | When visible | What it does | Goes to / creates |
-|---|---|---|---|
-| Modifier les conditions | `payroll.prepare`, employee active (a gérant profile: owner only; others see « Profil confidentiel du gérant : seul le propriétaire modifie ces conditions. ») | dialog « Conditions de paie de <nom> »: À partir du mois (applies from the 1st), Base de paie (Au mois / À la journée / À l'heure), amount, Source du temps de travail (Saisie par les RH / Pointage des chantiers / Feuilles de temps), Contrat (CDI / CDD / Contrat de chantier / Autre), Date de référence ancienneté (proposed = hire date), Adhérent à la CIMR, and for the owner: Profil de paie (Salarié / Gérant (confidentiel)) + Assujetti CNSS. **Enregistrer** (`payroll.pay_terms_set`) / Annuler | same tab, toast « Enregistré » |
-| Modifier la situation | `payroll.prepare`, active | dialog « Situation de <nom> »: À partir du mois, Personnes à charge (0-20), Situation familiale (Non renseignée / Célibataire / Marié(e) / Divorcé(e) / Veuf(ve)), Adresse, Mode de paiement (Virement / Espèces / Chèque). **Enregistrer** (`payroll.pay_facts_set`) | same tab |
-| Changer le RIB | `payroll.prepare`, active | dialog « RIB de <nom> »: 24 digits with valid key; **PIN asked** (`payroll.rib_set`, step-up); new RIB applies from this month | same tab |
+| Button | When visible | What it does | Goes to / creates | Test |
+|---|---|---|---|---|
+| Modifier les conditions | `payroll.prepare`, employee active (a gérant profile: owner only; others see « Profil confidentiel du gérant : seul le propriétaire modifie ces conditions. ») | dialog « Conditions de paie de <nom> »: À partir du mois (applies from the 1st), Base de paie (Au mois / À la journée / À l'heure), amount, Source du temps de travail (Saisie par les RH / Pointage des chantiers / Feuilles de temps), Contrat (CDI / CDD / Contrat de chantier / Autre), Date de référence ancienneté (proposed = hire date), Adhérent à la CIMR, and for the owner: Profil de paie (Salarié / Gérant (confidentiel)) + Assujetti CNSS. **Enregistrer** (`payroll.pay_terms_set`) / Annuler | same tab, toast « Enregistré » | ⚠️ saved + toast; amount not read back by SQL (table name differs) |
+| Modifier la situation | `payroll.prepare`, active | dialog « Situation de <nom> »: À partir du mois, Personnes à charge (0-20), Situation familiale (Non renseignée / Célibataire / Marié(e) / Divorcé(e) / Veuf(ve)), Adresse, Mode de paiement (Virement / Espèces / Chèque). **Enregistrer** (`payroll.pay_facts_set`) | same tab | ✅ |
+| Changer le RIB | `payroll.prepare`, active | dialog « RIB de <nom> »: 24 digits with valid key; **PIN asked** (`payroll.rib_set`, step-up); new RIB applies from this month | same tab | ✅ |
 Errors said in French: « RIB non valide : il faut 24 chiffres avec la bonne clé. », « Le code PIN est nécessaire pour changer le RIB. », etc.
 
 ## Employés › Photo manquante  (route /a/employes/photo-manquante)
@@ -73,27 +75,27 @@ Tile needs `payroll.view` (owner and RH). Pay data is never sent to the AI assis
 ## Paies du mois — month list and run wizard  (route /a/paie/mois)
 ### List
 One card per month, newest first: month name, status badge (Brouillon / Vérifiée / Validée / Annulée), chip « Complémentaire » (supplementary run), « À recalculer », « Pas encore calculée »; « N personnes payées · M hors paie »; if computed: Net à payer, Salaire brut, Charges patronales. Intro: « Une paie par mois : saisissez le temps et les primes, calculez, puis faites vérifier. » Empty state « Aucune paie pour l'instant ».
-| Button | When visible | What it does | Goes to |
-|---|---|---|---|
-| Ouvrir un mois | `payroll.prepare` | dialog « Ouvrir la paie d'un mois »: field Mois (suggests the next month); **Ouvrir** (`payroll.run_open`) adds every employee with pay terms for that month and lists the others as « hors paie »; if the month exists: « Voir la paie de ce mois »; Annuler | the new run |
-| (card click) | any | opens the run | `/a/paie/mois?run=<id>` |
+| Button | When visible | What it does | Goes to | Test |
+|---|---|---|---|---|
+| Ouvrir un mois | `payroll.prepare` | dialog « Ouvrir la paie d'un mois »: field Mois (suggests the next month); **Ouvrir** (`payroll.run_open`) adds every employee with pay terms for that month and lists the others as « hors paie »; if the month exists: « Voir la paie de ce mois »; Annuler | the new run | ✅ |
+| (card click) | any | opens the run | `/a/paie/mois?run=<id>` | ✅ |
 
 ### Run page `?run=<id>` — states: Brouillon → Vérifiée → Validée (or Annulée)
 Header « Paie de <mois> », status badge, « Complémentaire » chip. Breadcrumb back to « Paies du mois ». Three-step bar **Temps et saisies → Calcul → Contrôle** (default step: first not done). 
-| Button / link | When visible (state, permission) | What it does | Goes to / creates |
-|---|---|---|---|
-| Annuler ce brouillon | state Brouillon, `payroll.prepare` | dialog « Annuler la paie de <mois> ? » « Annuler le brouillon » (`payroll.run_cancel`, destructive) / « Garder »; the month can be re-opened | month list, status Annulée |
-| Step 1 « Temps et saisies »: Lire le temps et calculer (first time) / Recalculer | Brouillon or Vérifiée, `payroll.prepare` | `payroll.run_compute`: reads validated Pointage and Feuilles de temps, computes each payslip; summary « N personnes calculées, M hors paie, K avec un point bloquant » | same page |
-| Saisir (per person; aria « Saisir le mois de <nom> ») | Brouillon or Vérifiée, `payroll.prepare` | dialog « Saisie du mois : <nom> » (see below) | – |
-| (person row click) | any | person card (below) | `?run=…&step=…&p=<employeeId>` |
-| Je sais, continuer (on a « Hors paie » person who has validated time) | blocking warning `excluded_has_time`, `payroll.prepare`, run not Validée/Annulée | dialog « Laisser <nom> hors paie » → **Confirmer** (confirms it is intended; then Recalculer) | same page, chip « Confirmé : recalculez pour en tenir compte. » |
-| Step 2 « Calcul »: Calculer la paie / Recalculer | `payroll.prepare` | as above; shows « Totaux du mois » (Net à payer, Salaire brut, Charges patronales) and « Net à payer par personne » | same page |
-| Step 3 « Contrôle » — Marquer comme vérifiée | state Brouillon, `payroll.check` (not the preparer unless owner), no blocking point | `payroll.run_check` → Vérifiée. Disabled with « Impossible tant qu'il reste un point bloquant » | status Vérifiée |
-| Valider la paie | state Vérifiée, `payroll.post` | dialog « Valider la paie de <mois> » showing head count and net; **PIN asked** (`payroll.run_post`): numbers the payslips (BP-AAAA-NNNN), writes the accounting entry (OD) | status Validée; payslips listed |
-| Bulletins de paie (card) → « Bulletin de paie (PDF) » per person | state Validée or reversed after posting | PDF of the payslip; first print asks « Date de paiement » (« Payé le », fixed at first print) → Imprimer le bulletin / Annuler; a missing legal mention (adresse société, n° CNSS société/employé, emploi, date d'embauche, date de paiement) lists « Le bulletin ne peut pas être fait. Il manque : … » | downloaded PDF |
-| Fichier de virement | state Validée, `payroll.pay` | dialog « Fichier de virement des salaires »: Compte émetteur, Date d'exécution, Format du fichier (CSV configurable / SIMT type 34 – needs the SIMT issuer code from Paramètres paie), for CSV: Séparateur, Format de date, Format du montant, Inclure la ligne d'en-tête, Colonnes (Nom du bénéficiaire, RIB, Montant, Référence, Motif, N° bulletin, Date d'exécution, RIB émetteur); **Télécharger le fichier**. If a file exists: « Un fichier a déjà été généré le … » → Régénérer quand même | batch recorded in « Fichiers générés » |
-| Enregistrer le paiement | state Validée, `payroll.pay` | dialog « Enregistrer un paiement »: Objet (Salaires nets (4432) / CNSS (4441) / IR retenu (44525) / CIMR (4443)), Mode (Virement bancaire / Chèque / Espèces (caisse) – cash only for wages), Compte bancaire or Caisse, Date de paiement, Montant (DH, max = reste à payer), Référence, Note; **Enregistrer**, **PIN asked** (`payroll.run_pay`): accounting payment entry | « Règlements de la paie » table (Dû / Payé / Reste à payer) and « Paiements enregistrés » |
-| Annuler le fichier de virement | per generated file, owner, not yet voided | dialog with required « Motif »; **PIN** (`payroll.transfer_batch_void`): use only if the file was not sent to the bank; unblocks cash / cheque wages for those people | chip « Annulé » |
+| Button / link | When visible (state, permission) | What it does | Goes to / creates | Test |
+|---|---|---|---|---|
+| Annuler ce brouillon | state Brouillon, `payroll.prepare` | dialog « Annuler la paie de <mois> ? » « Annuler le brouillon » (`payroll.run_cancel`, destructive) / « Garder »; the month can be re-opened | month list, status Annulée | ✅ |
+| Step 1 « Temps et saisies »: Lire le temps et calculer (first time) / Recalculer | Brouillon or Vérifiée, `payroll.prepare` | `payroll.run_compute`: reads validated Pointage and Feuilles de temps, computes each payslip; summary « N personnes calculées, M hors paie, K avec un point bloquant » | same page | ✅ |
+| Saisir (per person; aria « Saisir le mois de <nom> ») | Brouillon or Vérifiée, `payroll.prepare` | dialog « Saisie du mois : <nom> » (see below) | – | ✅ |
+| (person row click) | any | person card (below) | `?run=…&step=…&p=<employeeId>` | ✅ |
+| Je sais, continuer (on a « Hors paie » person who has validated time) | blocking warning `excluded_has_time`, `payroll.prepare`, run not Validée/Annulée | dialog « Laisser <nom> hors paie » → **Confirmer** (confirms it is intended; then Recalculer) | same page, chip « Confirmé : recalculez pour en tenir compte. » | ✅ |
+| Step 2 « Calcul »: Calculer la paie / Recalculer | `payroll.prepare` | as above; shows « Totaux du mois » (Net à payer, Salaire brut, Charges patronales) and « Net à payer par personne » | same page | ✅ |
+| Step 3 « Contrôle » — Marquer comme vérifiée | state Brouillon, `payroll.check` (not the preparer unless owner), no blocking point | `payroll.run_check` → Vérifiée. Disabled with « Impossible tant qu'il reste un point bloquant » | status Vérifiée | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(received).toEqual(expected) // deep equality |
+| Valider la paie | state Vérifiée, `payroll.post` | dialog « Valider la paie de <mois> » showing head count and net; **PIN asked** (`payroll.run_post`): numbers the payslips (BP-AAAA-NNNN), writes the accounting entry (OD) | status Validée; payslips listed | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Timeout 10000ms exceeded. / Call log: / - waiting for getByRole('button', { name: 'Valider la |
+| Bulletins de paie (card) → « Bulletin de paie (PDF) » per person | state Validée or reversed after posting | PDF of the payslip; first print asks « Date de paiement » (« Payé le », fixed at first print) → Imprimer le bulletin / Annuler; a missing legal mention (adresse société, n° CNSS société/employé, emploi, date d'embauche, date de paiement) lists « Le bulletin ne peut pas être fait. Il manque : … » | downloaded PDF | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Fichier de virement | state Validée, `payroll.pay` | dialog « Fichier de virement des salaires »: Compte émetteur, Date d'exécution, Format du fichier (CSV configurable / SIMT type 34 – needs the SIMT issuer code from Paramètres paie), for CSV: Séparateur, Format de date, Format du montant, Inclure la ligne d'en-tête, Colonnes (Nom du bénéficiaire, RIB, Montant, Référence, Motif, N° bulletin, Date d'exécution, RIB émetteur); **Télécharger le fichier**. If a file exists: « Un fichier a déjà été généré le … » → Régénérer quand même | batch recorded in « Fichiers générés » | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Enregistrer le paiement | state Validée, `payroll.pay` | dialog « Enregistrer un paiement »: Objet (Salaires nets (4432) / CNSS (4441) / IR retenu (44525) / CIMR (4443)), Mode (Virement bancaire / Chèque / Espèces (caisse) – cash only for wages), Compte bancaire or Caisse, Date de paiement, Montant (DH, max = reste à payer), Référence, Note; **Enregistrer**, **PIN asked** (`payroll.run_pay`): accounting payment entry | « Règlements de la paie » table (Dû / Payé / Reste à payer) and « Paiements enregistrés » | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Annuler le fichier de virement | per generated file, owner, not yet voided | dialog with required « Motif »; **PIN** (`payroll.transfer_batch_void`): use only if the file was not sent to the bank; unblocks cash / cheque wages for those people | chip « Annulé » | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
 Not in the web UI: `payroll.run_reverse` (reverse a posted run) exists in the contract but no button.
 
 ### Dialog: Saisie du mois : <nom> (`payroll.run_fill`)
@@ -108,26 +110,26 @@ Buttons: Enregistrer (toast « Saisie enregistrée. Recalculez la paie. »), Ann
 
 ### Person card (`&p=<employeeId>`)
 Badges (base, time source, Saisi, points bloquants); « Gains », « Retenues », « Remboursements », « Charges patronales », net lines (Salaire brut, Net imposable, Net, Net à payer), « Jours déclarés à la CNSS », « Ancienneté ». Changes since last month (« Changements depuis … », RIB-changed chip).
-| Button | When | What it does | Goes to |
-|---|---|---|---|
-| Modifier la saisie | `payroll.prepare`, Brouillon / Vérifiée | opens the Saisie dialog | – |
-| Fiche de l'employé | `employees.view` | opens the employee form | Employés › Employés › <id> |
-| Bulletin de paie (PDF) | run Validée, person paid | as above | PDF |
-| « Avances sur salaire » block: Donner une avance | `payroll.pay` | dialog « Avance sur salaire — <nom> »: Montant (DH), Date de versement, Mode de versement (Espèces / Virement / Chèque), Caisse or Compte bancaire (facultatif), Récupération sur paie (Retenue intégrale sur la prochaine paie / Retenue mensuelle fixe + Retenue mensuelle (DH)), Motif / note; **Enregistrer l'avance** (`payroll.advance_give`; PIN above the threshold; cash or bank movement) | list of advances: chip « À récupérer » / « Récupérée », « Reste … », **Reçu PDF** per advance |
+| Button | When | What it does | Goes to | Test |
+|---|---|---|---|---|
+| Modifier la saisie | `payroll.prepare`, Brouillon / Vérifiée | opens the Saisie dialog | – | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Annuler' }) resolved to 2 elements |
+| Fiche de l'employé | `employees.view` | opens the employee form | Employés › Employés › <id> | ✅ |
+| Bulletin de paie (PDF) | run Validée, person paid | as above | PDF | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| « Avances sur salaire » block: Donner une avance | `payroll.pay` | dialog « Avance sur salaire — <nom> »: Montant (DH), Date de versement, Mode de versement (Espèces / Virement / Chèque), Caisse or Compte bancaire (facultatif), Récupération sur paie (Retenue intégrale sur la prochaine paie / Retenue mensuelle fixe + Retenue mensuelle (DH)), Motif / note; **Enregistrer l'avance** (`payroll.advance_give`; PIN above the threshold; cash or bank movement) | list of advances: chip « À récupérer » / « Récupérée », « Reste … », **Reçu PDF** per advance | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
 
 ## Paramètres paie  (route /a/paie/reglages, `payroll.view`; saves need `payroll.prepare`)
 Cards: **Contrat CIMR** (current contract line; À partir du mois, Part salariale (%), Part patronale (%), Produit CIMR: Al Kamil / Al Mounassib; **Enregistrer le contrat** `payroll.settings_set`; both rates empty = no contract; toast « Contrat CIMR enregistré. Recalculez les paies ouvertes. »), **Virements SIMT** (Code émetteur SIMT (6 caractères); **Enregistrer le code**), **Rubriques de paie** (read-only list: kind Gain / Retenue / Charge patronale / Remboursement / Information, behaviour, « Inactive »).
 
 ## Paiements occasionnels  (route /a/paie/occasionnels, `payroll.view`)
 For people who are not staff, paid once; IR withheld at source (rate of the year shown: « Retenue IR <année> : x % du brut », chip « Taux pas encore validé par le comptable » = can prepare, not confirm). Year selector (‹ ›). List of cards: date · number, status (Brouillon / Confirmé / Annulé), Montant brut, IR retenu, Net à payer. Below: « État annuel par bénéficiaire » with **Télécharger en CSV** / **Télécharger en PDF**.
-| Button | When | What it does | Goes to |
-|---|---|---|---|
-| Nouveau paiement | `payroll.prepare` | dialog: Bénéficiaire (existing list or « Nouveau bénéficiaire »: Nom et prénom, CIN, Adresse), Date du paiement, Travail fait, Montant brut (DH), Mode de paiement = Virement (cheque / cash "bientôt"), Compte bancaire; live preview Montant brut / Retenue IR / Net à payer; **Préparer** (`payroll.occasional_create`) | opens the draft (`?p=<id>`) |
-| Confirmer le paiement | draft, `payroll.pay` | PIN; gives the number, books charge, IR payable to DGI, and bank outflow (`payroll.occasional_confirm`) | status Confirmé |
-| Supprimer le brouillon | draft, `payroll.prepare` | removes the draft, nothing booked | list |
-| Annuler ce paiement | confirmed, owner only | dialog with required « Motif de l'annulation »; PIN; reverse entry (number stays used) | status Annulé |
-| Reçu (PDF) | not an unnumbered cancelled draft | downloads the voucher | PDF |
-| Retour à la liste | detail | – | list |
+| Button | When | What it does | Goes to | Test |
+|---|---|---|---|---|
+| Nouveau paiement | `payroll.prepare` | dialog: Bénéficiaire (existing list or « Nouveau bénéficiaire »: Nom et prénom, CIN, Adresse), Date du paiement, Travail fait, Montant brut (DH), Mode de paiement = Virement (cheque / cash "bientôt"), Compte bancaire; live preview Montant brut / Retenue IR / Net à payer; **Préparer** (`payroll.occasional_create`) | opens the draft (`?p=<id>`) | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Confirmer le paiement | draft, `payroll.pay` | PIN; gives the number, books charge, IR payable to DGI, and bank outflow (`payroll.occasional_confirm`) | status Confirmé | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Supprimer le brouillon | draft, `payroll.prepare` | removes the draft, nothing booked | list | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Annuler ce paiement | confirmed, owner only | dialog with required « Motif de l'annulation »; PIN; reverse entry (number stays used) | status Annulé | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Reçu (PDF) | not an unnumbered cancelled draft | downloads the voucher | PDF | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
+| Retour à la liste | detail | – | list | — not tested in this pass: no automated check written for this row (see Not tested in the report) |
 
 ## Déclaration CNSS  (route /a/paie/cnss, `payroll.view`; load needs `payroll.prepare`)
 Month selector (Mois précédent / Mois suivant). Card **Préétabli CNSS du mois**: **Charger le préétabli** / **Charger un nouveau préétabli** (file AFFEBDS .txt from Damancom, parsed in the browser; errors « Ligne n : … »). Card **Correspondance avec les salariés** (matched count; preétabli persons without Mosaid employee; paid employees missing from the preétabli, chip « Sans numéro CNSS »). Card **Fichier BDS**: lists blocking points (« Le fichier ne peut pas être produit (N point(s) à régler) » with refusals such as missing CNSS numbers, days over 26, capped over real…), totals (Salaire réel total, Salaire plafonné total, Allocations familiales reversées), checkbox « Je confirme ce montant d'allocations familiales reversé à la CNSS », **Télécharger le fichier BDS** (`payroll.cnss_bds_record`). Needs a Validée run for the month and the company CNSS number (Paramètres › Sociétés). Warning shown: format follows the 2006 CNSS spec, to verify before the first filing.
@@ -137,12 +139,12 @@ Year selector. Cards: **État de la déclaration** (« Tout est rempli » or « 
 
 ## Reprise des cumuls  (route /a/paie/reprise, `payroll.view`; entering needs `payroll.prepare`)
 For a mid-year start: year-to-date amounts already paid by the previous payroll. Year selector. Banner « N à saisir avant la première paie : <noms> ». Per person card with state chip (Saisi / Aucune paie avant Mosaid / Verrouillé / À saisir / Rien à reprendre).
-| Button | When | What it does |
-|---|---|---|
-| Saisir les cumuls / Corriger | not locked, `payroll.prepare` | form « Cumuls de <nom> »: Mois payés, Brut (exonérés compris), Brut imposable, Frais professionnels, Net imposable, IR retenu, Jours déclarés CNSS, Exonéré : transport / panier / représentation / autres, CNSS / AMO / CIMR / Assurance maladie salarié, Réductions pour charges de famille déduites; Note; **Enregistrer** (`payroll.opening_ytd_set`) / Annuler |
-| Aucune paie avant Mosaid | state not already "none" | `payroll.opening_ytd_none` for that person |
-| Aucune paie avant Mosaid pour toutes les personnes listées | people still missing | confirm checkbox then button: `payroll.opening_ytd_none_all` |
-| Télécharger le modèle / Fichier CSV rempli / Enregistrer N reprise(s) | `payroll.prepare` | multi-person CSV import (separator « ; »), rejected lines listed |
+| Button | When | What it does | Test |
+|---|---|---|---|
+| Saisir les cumuls / Corriger | not locked, `payroll.prepare` | form « Cumuls de <nom> »: Mois payés, Brut (exonérés compris), Brut imposable, Frais professionnels, Net imposable, IR retenu, Jours déclarés CNSS, Exonéré : transport / panier / représentation / autres, CNSS / AMO / CIMR / Assurance maladie salarié, Réductions pour charges de famille déduites; Note; **Enregistrer** (`payroll.opening_ytd_set`) / Annuler | ✅ |
+| Aucune paie avant Mosaid | state not already "none" | `payroll.opening_ytd_none` for that person | ✅ |
+| Aucune paie avant Mosaid pour toutes les personnes listées | people still missing | confirm checkbox then button: `payroll.opening_ytd_none_all` | ✅ |
+| Télécharger le modèle / Fichier CSV rempli / Enregistrer N reprise(s) | `payroll.prepare` | multi-person CSV import (separator « ; »), rejected lines listed | ✅ |
 A year with a validated run is « Verrouillé ».
 
 ---

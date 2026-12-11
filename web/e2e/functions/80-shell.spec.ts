@@ -1,7 +1,7 @@
 // Shell (docs/functions/shell.md): login / PIN / activation screens, app grid, top bar, global search, bell, profile,
 // abonnement, installer, premiers pas, Mosaid IA panel. Shared files: failures go to "Needs lead", nothing fixed here.
 import { expect, test, type Page } from '@playwright/test';
-import { PIN, asRole, freshCode, op, sql, state } from './helpers';
+import { PIN, asRole, freshCode, sql, state } from './helpers';
 import { skip, step } from './rec';
 
 const M = 'shell';
@@ -11,7 +11,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('Enrolment, PIN and login screens', async ({ browser }) => {
   test.setTimeout(500_000);
-  const st = state();
+
   // a fresh browser with the second link of the "magasin" user
   const ctx = await browser.newContext({ baseURL: 'http://localhost:4440', locale: 'fr', timezoneId: 'Africa/Casablanca' });
   const page = await ctx.newPage();

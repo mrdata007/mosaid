@@ -3,12 +3,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql } from './helpers';
-import { skip, step } from './rec';
+import { asRole, op } from './helpers';
+import { step } from './rec';
 
 const M = 'employes-paie';
 const ready = async (p: Page) => { await p.waitForLoadState('networkidle'); await expect(p.locator('.o-state--loading')).toHaveCount(0); };
-const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 test.describe.configure({ mode: 'serial' });
 
 test('Paramètres paie', async ({ browser }) => {

@@ -1,7 +1,7 @@
 // Vérification (docs/functions/verification.md): the Checker queue, review screens, batches, history.
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql } from './helpers';
-import { skip, step } from './rec';
+import { asRole, op } from './helpers';
+import { step } from './rec';
 
 const M = 'verification';
 const ready = async (p: Page) => { await p.waitForLoadState('networkidle'); await expect(p.locator('.o-state--loading')).toHaveCount(0); };

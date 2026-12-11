@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { asRole, op, sql } from './helpers';
-import { skip, step } from './rec';
+import { step } from './rec';
 
 const M = 'employes-paie';
 const PNG = join(tmpdir(), 'mosaid-ft-face.png');

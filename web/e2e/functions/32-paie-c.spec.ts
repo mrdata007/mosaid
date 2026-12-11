@@ -1,5 +1,4 @@
 // Paie part C: payslip PDF, transfer file, payments, advances, occasional payments, CNSS, annual declaration.
-import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

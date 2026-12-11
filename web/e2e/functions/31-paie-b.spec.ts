@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { asRole, op, sql, state } from './helpers';
-import { skip, step } from './rec';
+import { step } from './rec';
 
 const M = 'employes-paie';
 const SEEDED = join(tmpdir(), 'mosaid-ft-seeded.json');
@@ -202,7 +202,6 @@ test('Check, post with PIN, payslips, money', async ({ browser }) => {
   const { page } = await asRole(browser, 'owner');
   await page.goto('/');
   // accountant validation of the legal rates (outside the app in real life: set-legal-parameter CLI)
-  const owner = state().userIds.owner!;
   await sql("SELECT app.admin_verify_legal_parameter(code, valid_from::date, 'Comptable (test)', now(), 'test:function-tests') FROM legal_parameters WHERE code LIKE 'payroll.%'");
   await sql("UPDATE company_legal_details SET cnss_number = '1234567', ice = '001234567000012' WHERE company_id = $1", [state().companyId]);
   const chef = await asRole(browser, 'chef_chantier');
