@@ -208,6 +208,21 @@
   margin-block-start: 8px;
 }
 
+/* UI sweep C (F015): the board's columns share the width (never narrower than 15rem, never wider than the usual column) so the
+   « + Étape » box after the last column is whole at 1280 px with three stages; with more stages the board still scrolls. */
+.o-pj-board-content .o-dragboard__column:not([data-folded]) {
+  flex: 1 1 15rem;
+  inline-size: auto;
+  min-inline-size: 15rem;
+  max-inline-size: var(--o-kanban-col-w);
+}
+
+.o-pj-board-content .o-pj-newstage,
+.o-pj-board-content .o-pj-newstage-form {
+  inline-size: 11rem;
+  min-block-size: var(--o-btn-h);
+}
+
 .o-pj-tab {
   display: flex;
   flex-direction: column;
@@ -309,6 +324,16 @@
   block-size: 43px;
   font-size: 33.6px;
   line-height: 40.32px;
+}
+
+/* UI sweep C: on a phone the big title-size box showed only « par ex. Cuisine villa » cut short */
+@media (width < 48em) {
+  .o-pj-create__name {
+    block-size: auto;
+    min-block-size: 43px;
+    font-size: 20px;
+    line-height: 28px;
+  }
 }
 
 .o-pj-create__stubs {
@@ -486,4 +511,10 @@
   .o-pj-bars__row > :first-child {
     grid-column: 1 / -1;
   }
+}
+
+/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
+.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
+  block-size: auto;
+  flex-wrap: wrap;
 }

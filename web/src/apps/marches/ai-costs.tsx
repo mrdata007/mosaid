@@ -5,7 +5,7 @@
 // server's text.
 import { aiUsageSummary, meCompany } from '@erp/contract';
 import { useOp } from '../../api/query';
-import { LOCALE } from '../../i18n';
+import { formatNumber0 } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -15,8 +15,8 @@ import { localText } from './logic';
 import { mk, mt } from './ui';
 
 const usd = (micro: number) => mt('ai.costs.usd', { v: usdText(micro) });
-const intFmt = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 });
-const int = (n: number) => intFmt.format(n);
+// 120 000, never 120.000 (the browser's fr-MA groups with a dot)
+const int = (n: number) => formatNumber0(n);
 
 export function AiCostsPage() {
   const label = useLabel();
