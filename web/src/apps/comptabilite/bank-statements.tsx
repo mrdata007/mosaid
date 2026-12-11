@@ -18,6 +18,7 @@ import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { formatDateValue } from '../../views/list/widgets';
 
 import { BankAccountDialog } from './bank-accounts';
 import { parseStatementGrid, statementAmount, statementHeaderIssues, type GridIssue, type HeaderIssue } from './statement-grid';
@@ -548,7 +549,7 @@ export function BankStatements() {
       {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> :
         !statements.data.length ? <Empty help={t('empty')} /> :
           <ul>{statements.data.map(s => <li key={s.id}><button className="o-link" type="button" onClick={() => select(s.id)}>
-            {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{s.start}{dateRange}{s.end}{separator}{t(s.status)}
+            {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{formatDateValue(s.start)}{dateRange}{formatDateValue(s.end)}{separator}{t(s.status)}
           </button></li>)}</ul>}
       {selected && <>
         <p>{t('splitSlip')}</p>
@@ -557,7 +558,7 @@ export function BankStatements() {
           {'line' in issue && separator + issue.line}{'gap' in issue && <>{separator}<StatementAmount value={issue.gap} /></>}</p>)}
         {lines.isPending ? <Loading /> : lines.isError ? <ErrorState error={lines.error} /> :
           <table className="o-list"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th>{t('amount')}</th></tr></thead>
-            <tbody>{lines.data.map(l => <tr key={l.id}><td>{l.date}</td><td><button className="o-link" type="button"
+            <tbody>{lines.data.map(l => <tr key={l.id}><td>{formatDateValue(l.date)}</td><td><button className="o-link" type="button"
               onClick={() => setLineId(l.id)}>{l.label}</button></td><td><StatementAmount value={l.amount} /></td></tr>)}</tbody></table>}
         {selectedLine && <Matches key={selectedLine.id} lineId={selectedLine.id} accountId={selected.accountId} lineAmount={selectedLine.amount} incoming={BigInt(selectedLine.amount) > 0n}
           keywordFlag={selectedLine.keywordFlag} flagged={selectedLine.accountantReview} balanced={selected.status === 'balanced'} />}

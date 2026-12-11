@@ -56,6 +56,12 @@ async function sideways(page: Page) {
   return page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll<HTMLElement>('.o-pf-scroll, .o-content, .o-pf-content')].map((b) => b.scrollWidth - b.clientWidth)));
 }
 
+/** Dates are dd/mm/yyyy for the person: no visible ISO date (2026-12-01) on the screen. */
+async function noIsoDate(page: Page) {
+  const text = await page.evaluate(() => document.body.innerText);
+  expect(text.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [], 'visible ISO dates').toEqual([]);
+}
+
 async function shot(page: Page, name: string, project: string, lang: string, full = true) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${project}-${lang}.png`, fullPage: full });
 }
@@ -64,6 +70,8 @@ for (const lang of ['fr', 'ar'] as const) {
   test(`Lettres à la banque: every column of the payments table in view, no sideways scroll (${lang})`, async ({ page }, info) => {
     await lettersPage(page, lang);
     await shot(page, 'lettres', info.project.name, lang);
+    await noIsoDate(page);
+    await expect(page.getByTestId(`candidate-${id(1)}`)).toContainText('01/12/2026');
     expect(await sideways(page), 'sideways overflow (px)').toBeLessThanOrEqual(1);
     // Compte débité, Montant, RIB and Ordre are inside the window (on a phone the rows are stacked cards: same check)
     const width = page.viewportSize()!.width;
@@ -80,6 +88,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await page.locator('button.o-button--primary').first().click();
     await expect(page.getByTestId(`order-line-${id(1)}`)).toBeVisible();
     await shot(page, 'ordre', info.project.name, lang, false);
+    await noIsoDate(page);
     expect(await sideways(page), 'sideways overflow (px)').toBeLessThanOrEqual(1);
     const width = page.viewportSize()!.width;
     for (const cell of await page.getByTestId(`order-line-${id(1)}`).locator('td').all()) {
@@ -107,6 +116,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(a).toBeVisible();
     await expect(b).toBeVisible();
     await shot(page, 'rapprocher', info.project.name, lang, false);
+    await noIsoDate(page);
     const [boxA, boxB] = [(await a.boundingBox())!, (await b.boundingBox())!];
     const vertical = Math.max(boxB.y - (boxA.y + boxA.height), boxA.y - (boxB.y + boxB.height));
     const horizontal = Math.max(boxA.x - (boxB.x + boxB.width), boxB.x - (boxA.x + boxA.width));

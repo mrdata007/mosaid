@@ -25,6 +25,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
+import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { todayIso } from './money';
 
@@ -203,7 +204,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
         <p><Money centimes={paper.amountCentimes}/></p>
         {(paper.outcome || paper.state==='cancelled') && <p role="status">{label(labelKey(paper.outcome ?? 'cancelled'))}</p>}
         {detail.data?.rejectReason && <p>{detail.data.rejectReason}</p>}
-        {detail.data?.noticeReceivedOn && <p>{label(labelKey('noticeOn'))} <bdi>{detail.data.noticeReceivedOn}</bdi></p>}
+        {detail.data?.noticeReceivedOn && <p>{label(labelKey('noticeOn'))} <bdi>{formatDateValue(detail.data.noticeReceivedOn)}</bdi></p>}
         {recoveryBlocked && <p role="status">{label(labelKey('recoveredPaperBlocked'))}</p>}
         {canPrint && <>
           {(!profile || !profile.calibrated) && <p role="status">{label(labelKey(kind === 'lcn' ? 'genericLcn' : 'genericCheque'))}</p>}
@@ -292,7 +293,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
           <section className="o-money__row" aria-label={label(labelKey('bankLinkTitle'))}>
             {linkedLineId ? (
               <>
-                <p role="status">{label(labelKey('bankLinkedOn'))} <bdi>{linkedDebitDate}</bdi></p>
+                <p role="status">{label(labelKey('bankLinkedOn'))} <bdi>{linkedDebitDate && formatDateValue(linkedDebitDate)}</bdi></p>
                 {canBankReconcile && !unlinking && (
                   <button type="button" className="o-btn o-btn--secondary" onClick={() => setUnlinking(true)}>
                     {label(labelKey('unlinkBankLine'))}

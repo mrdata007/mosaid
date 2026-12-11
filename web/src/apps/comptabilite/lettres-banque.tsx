@@ -20,6 +20,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import '../../views/list/list.css';
 import './portfolio.css';
@@ -314,7 +315,7 @@ function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' 
           {q.data.map((l) => (
             <tr key={l.id} data-testid={`letter-${l.id}`}>
               <td dir="ltr">{l.displayNumber}</td>
-              <td dir="ltr">{l.letterDate}</td>
+              <td dir="ltr">{formatDateValue(l.letterDate)}</td>
               <td>{dash(l.accountLabel, l.bankName)}</td>
               <td data-num>{kind === 'transfer_order' ? l.lineCount : l.quantity}</td>
               {kind === 'transfer_order' && <td data-num><Money centimes={l.totalCentimes ?? 0} /></td>}
@@ -374,7 +375,7 @@ export function LettresBanque() {
                       )}
                     </td>
                     <td dir="ltr">{c.number}</td>
-                    <td dir="ltr">{c.paidOn}</td>
+                    <td dir="ltr">{formatDateValue(c.paidOn)}</td>
                     <td>{c.supplierName}</td>
                     <td>{c.bankAccountLabel ?? '—'}</td>
                     <td data-num><Money centimes={c.amountCentimes} /></td>
