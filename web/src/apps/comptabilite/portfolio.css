@@ -867,3 +867,23 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   .o-carnets-sheet, .o-carnets-sheet * { visibility: visible; }
   .o-carnets-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }
+
+/* Lettres à la banque: the payments table (Compte débité, Montant, RIB, Ordre) fits a 1280 px window, with no sideways
+   scroll: long names and bank labels wrap inside their column, amounts stay whole on one line. */
+.o-pf-table--fit {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.o-pf-table--fit th,
+.o-pf-table--fit td {
+  padding-inline: var(--mo-s-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-pf-table--fit td[data-num],
+.o-pf-table--fit td[dir="ltr"]:not(:has(.o-pf-rib)) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}

@@ -89,3 +89,12 @@
   color: var(--o-color-text);
   cursor: pointer;
 }
+
+/* Rapprocher › a bank line: « Pour le comptable » and « Masquer ce libellé personnel » sit on their own row, a space apart,
+   and wrap under each other when the window is narrow. */
+.o-bank-line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+  margin-block-start: var(--mo-s-3);
+}

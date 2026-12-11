@@ -146,7 +146,7 @@ function OrderDialog({ paymentIds, onClose }: { paymentIds: string[]; onClose: (
         <div className="o-money">
           <p>{colon(label(k('order.debit')), dash(preview.data.debit.label, preview.data.debit.bankName, `…${preview.data.debit.ribLast4}`))}</p>
           <div className="o-pf-scroll">
-            <table className="o-list o-pf-table">
+            <table className="o-list o-pf-table o-pf-table--fit">
               <thead><tr>
                 <th>{label(k('col.beneficiary'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.reference'))}</th><th data-num>{label(k('col.amount'))}</th>
               </tr></thead>
@@ -303,7 +303,7 @@ function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' 
   if (q.data.length === 0) return <Empty help={label(k('emptyLetters'))} />;
   return (
     <div className="o-pf-scroll">
-      <table className="o-list o-pf-table">
+      <table className="o-list o-pf-table o-pf-table--fit">
         <thead><tr>
           <th>{label(k('col.number'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.bank'))}</th>
           <th data-num>{label(k(kind === 'transfer_order' ? 'col.lines' : 'col.quantity'))}</th>
@@ -358,7 +358,7 @@ export function LettresBanque() {
         <h2>{label(k('orders.title'))}</h2>
         {candidates.isPending ? <Loading rows={3} /> : candidates.isError ? <p role="alert">{failure(candidates.error)}</p> : candidates.data.length === 0 ? <Empty help={label(k('orders.empty'))} /> : (
           <div className="o-pf-scroll">
-            <table className="o-list o-pf-table">
+            <table className="o-list o-pf-table o-pf-table--fit">
               <thead><tr>
                 <th />
                 <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
@@ -406,7 +406,7 @@ export function LettresBanque() {
             )}
             {books.isPending ? <Loading rows={2} /> : books.isError ? <p role="alert">{failure(books.error)}</p> : books.data.length === 0 ? <Empty help={label(k('books.empty'))} /> : (
               <div className="o-pf-scroll">
-                <table className="o-list o-pf-table">
+                <table className="o-list o-pf-table o-pf-table--fit">
                   <thead><tr>
                     <th>{label(k('col.type'))}</th><th>{label(k('col.book'))}</th><th>{label(k('col.account'))}</th>
                     <th data-num>{label(k('col.free'))}</th><th>{label(k('col.actions'))}</th>

@@ -517,10 +517,12 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
       <ManualIssuedInstrument lineId={lineId} accountId={accountId} debitCentimes={-BigInt(lineAmount)} />
     )}
     {flagged && <p role="status">{t('accountant')}</p>}
-    {(mayConfirm || (flagged && keywordFlag && perms.has('cash.manage'))) && <button type="button" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
-      clientEventId => client.callOp(bankAccountant, { clientEventId, lineId, flag: !flagged }))}>{t(flagged ? 'release' : 'accountant')}</button>}
-    {perms.has('bank.import') && <button type="button" disabled={write.busy}
-      onClick={() => void write.run('personal' + lineId, clientEventId => client.callOp(bankMarkPersonal, { clientEventId, lineId }))}>{t('personal')}</button>}
+    <div className="o-bank-line-actions">
+      {(mayConfirm || (flagged && keywordFlag && perms.has('cash.manage'))) && <button type="button" data-testid="bank-line-accountant" disabled={write.busy} onClick={() => void write.run('accountant' + lineId + !flagged,
+        clientEventId => client.callOp(bankAccountant, { clientEventId, lineId, flag: !flagged }))}>{t(flagged ? 'release' : 'accountant')}</button>}
+      {perms.has('bank.import') && <button type="button" data-testid="bank-line-personal" disabled={write.busy}
+        onClick={() => void write.run('personal' + lineId, clientEventId => client.callOp(bankMarkPersonal, { clientEventId, lineId }))}>{t('personal')}</button>}
+    </div>
     {write.error != null && <LinkError error={write.error} />}
   </section>;
 }
