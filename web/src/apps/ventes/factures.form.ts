@@ -542,7 +542,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         id: 'product',
         labelKey: k('line.product'),
         widget: 'many2one',
-        width: 236,
+        width: 190,
         get: (l) => l.item,
         // another item: its own unit (the database takes the item's base unit when none is given)
         set: (l, v) => {
@@ -570,13 +570,13 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         useMark: (l) => (l.descriptionKept ? i18n.t('factureForm.descriptionKept', { ns: 'ventes' }) : null),
       },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
-      { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 96, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
+      { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 84, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
       { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount)
       { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
-      { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 106, get: (l) => l.ht },
+      { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 128, get: (l) => l.ht },
     ],
   },
   preview: {

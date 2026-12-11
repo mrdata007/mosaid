@@ -16,6 +16,10 @@
   },
   "pieces": {
     "title": "Pièces de la société",
+    "empty": {
+      "title": "Aucune pièce pour l'instant",
+      "help": "Ajoutez un document dans Documents et indiquez son type et sa date d'expiration : il apparaît ici avec sa validité."
+    },
     "columns": {
       "name": "Document",
       "docType": "Type de pièce",

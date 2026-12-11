@@ -100,14 +100,22 @@ export function warningParams(w: Warning): Record<string, string | number> {
   return { detail: '' };
 }
 
+/** A legal-rate parameter's name ("payroll.ir_brackets" -> "Barème de l'IR"); its code when it has no name here. */
+export function useRateName() {
+  const { t } = useTranslation('paie');
+  return (code: string) => t(`rateName.${code.replace(/^payroll\./, '')}`, { defaultValue: code });
+}
+
 export function useWarningText() {
   const { t, i18n } = useTranslation('paie');
   const hours = useHours();
   const rubric = useRubricLabel();
+  const rateName = useRateName();
   return (w: Warning, scope: 'run' | 'person' = 'person') => {
     const params = warningParams(w);
     if (w.code === 'overtime_not_typed' && typeof w.detail === 'number') params.detail = hours(w.detail);
     if (w.code === 'rubric_unusable' && typeof w.detail === 'string') params.detail = rubric(w.detail);
+    if (w.code === 'rate_unverified' && Array.isArray(w.detail)) params.detail = w.detail.map((c) => rateName(String(c))).join(', ');
     if (w.code === 'typed_input_ignored' && Array.isArray(w.detail)) {
       params.detail = w.detail.map((f) => t(`field.${String(f).replace('.', '_') as 'full_days'}`, { defaultValue: String(f) })).join(', ');
     }

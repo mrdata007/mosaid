@@ -304,6 +304,20 @@
     "confirm": "Annuler le brouillon",
     "keep": "Garder",
     "done": "Brouillon annulé."
+  },
+  "rateName": {
+    "amo": "AMO",
+    "calculation_defaults": "Paramètres de calcul",
+    "cnss_capped": "Plafond CNSS",
+    "declared_days_warning": "Seuil des jours déclarés",
+    "deductible_contributions": "Cotisations déductibles",
+    "family_allowances": "Allocations familiales",
+    "family_reduction": "Réduction pour charges de famille",
+    "ir_brackets": "Barème de l'IR",
+    "monthly_hours": "Heures mensuelles",
+    "professional_expenses": "Frais professionnels",
+    "smig": "SMIG",
+    "tfp": "Taxe de formation professionnelle"
   },
   "warn": {
     "blocking": "Bloquant",

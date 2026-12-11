@@ -304,6 +304,20 @@
     "confirm": "إلغاء المسودة",
     "keep": "الاحتفاظ",
     "done": "تم إلغاء المسودة."
+  },
+  "rateName": {
+    "amo": "التأمين الإجباري الأساسي عن المرض (AMO)",
+    "calculation_defaults": "معطيات الحساب",
+    "cnss_capped": "سقف الضمان الاجتماعي (CNSS)",
+    "declared_days_warning": "عتبة الأيام المصرّح بها",
+    "deductible_contributions": "الاشتراكات القابلة للخصم",
+    "family_allowances": "التعويضات العائلية",
+    "family_reduction": "تخفيض الأعباء العائلية",
+    "ir_brackets": "جدول الضريبة على الدخل (IR)",
+    "monthly_hours": "الساعات الشهرية",
+    "professional_expenses": "المصاريف المهنية",
+    "smig": "الحد الأدنى للأجر (SMIG)",
+    "tfp": "الرسم على التكوين المهني"
   },
   "warn": {
     "blocking": "مانع",

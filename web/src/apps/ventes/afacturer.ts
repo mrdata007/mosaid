@@ -35,6 +35,8 @@ export const A_FACTURER_LIST = defineList({
   search: A_FACTURER_SEARCH,
   noCreate: true,
   newPath: undefined,
+  // nothing to invoice is good news: say what lands here
+  emptyHelp: { titleKey: 'ventes:aFacturer.empty.title', bodyKeys: ['ventes:aFacturer.empty.help'] },
   selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:commandes.actions.createInvoices', stub: false, dialog: OrdersInvoiceDialog, needs: ['sales.manage'] }],
 });
 
@@ -81,6 +83,7 @@ export const LIVRAISONS_A_FACTURER_LIST = defineList({
   actionMenu: [],
   createStub: false,
   noCreate: true,
+  emptyHelp: { titleKey: d('empty.title'), bodyKeys: [d('empty.help')] },
   // L5: a row opens the delivery note (Inventaire's form, here under Ventes: sales.view as deliveries.get)
 });
 

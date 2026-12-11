@@ -50,7 +50,7 @@ import {
 import { PayslipsCard } from './payslip';
 import { ChangeText, PersonCard } from './person';
 import { PostedRunSettlements } from './payments';
-import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useWarningText, useWhen, WarningList } from './ui';
+import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useRateName, useWarningText, useWhen, WarningList } from './ui';
 import './paie.css';
 
 /** A query key that never matches a real run (the previous month's read is off when there is none). */
@@ -505,6 +505,7 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
   const [posting, setPosting] = useState(false);
   const postEventFor = useEventFor(); // per run (not per dialog opening): a close and reopen after a lost answer sends the same id
   const unverified = run.warnings.find((w) => w.code === 'rate_unverified');
+  const rateName = useRateName();
   const peopleBlocked = run.people.filter((p) => p.excludedReason === null && blockingOf(p.warnings).length > 0);
   function check() {
     const body = { runId: run.id };
@@ -518,8 +519,8 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
           <strong id="pa-rates">{t('controle.ratesTitle')}</strong>
           <span>{t('controle.ratesText')}</span>
           {Array.isArray(unverified.detail) && (
-            <span className="o-pa-codes" dir="ltr">
-              {unverified.detail.map(String).join(', ')}
+            <span className="o-pa-codes">
+              {unverified.detail.map((c) => rateName(String(c))).join(', ')}
             </span>
           )}
         </section>

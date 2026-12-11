@@ -64,6 +64,8 @@ export const PIECES_LIST = defineList({
   createStub: false,
   noCreate: true,
   rowOpens: false,
+  // nothing here yet: say where the papers come from (the list has no Nouveau)
+  emptyHelp: { titleKey: k('pieces.empty.title'), bodyKeys: [k('pieces.empty.help')], link: { labelKey: k('menu.documents'), to: '/a/documents/documents' } },
 });
 
 /** DO-21 Actions du flux de travail, DO-22 Partager les liens, DO-23 Modèles de feuille de calcul: no table (stubs). */

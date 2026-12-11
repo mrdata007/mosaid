@@ -75,4 +75,5 @@ export const CODES_BARRES_LIST = defineLocalList({
   noCreate: true,
   rowOpens: false,
   minRows: 4,
+  emptyHelp: { titleKey: k('empty.barcodesTitle'), bodyKeys: [k('empty.barcodesHelp')] },
 });
