@@ -48,3 +48,40 @@ it.each(['fr', 'ar'] as const)('wraps long partner names and numbers each A4 lan
   for (let n = 1; n <= pages; n++)
     expect(digits.includes(Buffer.from(n + ' / ' + pages).toString('hex')), 'footer ' + n + ' / ' + pages).toBe(true);
 });
+
+// Relevé client: nine columns on portrait A4 used to give a `code` column the same weight as the others,
+// so « FA-2026-0048 » was cut over two lines (« FA-2026-004 » / « 8 »).
+it.each(['fr', 'ar'] as const)('keeps a document number on one line in the customer statement (%s)', async (lang) => {
+  const number = 'FA-2026-0048';
+  const long = 'BL-2026-123456789';
+  const money = (id: string) => column(id, id, id, 'money');
+  const pdf = await reportPdf(
+    {
+      title: 'Relevé client',
+      period: '2026-01-01 – 2026-11-25',
+      columns: [
+        column('date', 'Date', 'التاريخ', 'date'),
+        column('kind', 'Pièce', 'الوثيقة', 'text'),
+        column('number', 'Numéro', 'الرقم', 'code'),
+        column('method', 'Mode', 'الطريقة', 'enum'),
+        column('instrumentNumber', 'Instrument', 'رقم السند', 'code'),
+        column('dueDate', 'Échéance', 'تاريخ الاستحقاق', 'date'),
+        money('debitCentimes'),
+        money('creditCentimes'),
+        money('balanceCentimes'),
+      ],
+      rows: [
+        { date: '2026-03-01', kind: 'Facture', number, instrumentNumber: long, debitCentimes: 123456 },
+        { date: '2026-03-02', kind: 'Facture', number: long, balanceCentimes: 5 },
+      ],
+      footerRows: [],
+    },
+    'customer_statement',
+    lang,
+    stamp,
+  );
+  const joined = streams(pdf).replace(/>\s*-?[\d.]*\s*</g, '');
+  const hex = (s: string) => Buffer.from(s).toString('hex');
+  expect(joined.includes(hex(number)), number + ' on one line').toBe(true);
+  expect(joined.includes(hex(long)), long + ' on one line').toBe(true);
+});
