@@ -1,9 +1,9 @@
-// ventes.md — list screens, client tabs, Relances, À facturer, Produits, Listes de prix, Analyse, Configuration, Mes clients (rep).
+﻿// ventes.md â€” list screens, client tabs, Relances, Ã€ facturer, Produits, Listes de prix, Analyse, Configuration, Mes clients (rep).
 import { inflateRawSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
 import { roleContext } from './ui.js';
-import { apiFor, cid, expect, module_, openMenu, ready, Skip, watch } from './kit.js';
+import { apiFor, cid, expect, module_, ready, Skip, watch } from './kit.js';
 
 let page: Page | undefined;
 const m = module_('ventes-screens', () => page);
@@ -99,15 +99,15 @@ test('ventes: screens', async ({ browser }) => {
   await listScreen('Produits (liste)', '/a/ventes/produits', { min: 10, search: 'Table', view: true });
   await listScreen('Variantes de produit', '/a/ventes/variantes', { min: 10, search: 'Table' });
   await listScreen('Factures clients (liste)', '/a/ventes/factures', { min: 10 });
-  await listScreen('Commandes à facturer', '/a/ventes/a-facturer', { min: 3, noNew: true });
-  await listScreen('Bons de livraison à facturer', '/a/ventes/livraisons-a-facturer', { min: 3, noNew: true });
+  await listScreen('Commandes Ã  facturer', '/a/ventes/a-facturer', { min: 3, noNew: true });
+  await listScreen('Bons de livraison Ã  facturer', '/a/ventes/livraisons-a-facturer', { min: 3, noNew: true });
 
-  await m.row('Devis (liste)', 'Imprimer (sélection)', async () => {
+  await m.row('Devis (liste)', 'Imprimer (sÃ©lection)', async () => {
     await go('/a/ventes/devis');
     await page!.locator('table tbody tr').first().getByRole('checkbox').check();
     await expect(page!.getByRole('button', { name: /Imprimer/ }).first()).toBeVisible();
   });
-  await m.row('Devis (liste)', 'Onglets Filtrer par état (Brouillon / Envoyé / Accepté / Refusé)', async () => {
+  await m.row('Devis (liste)', 'Onglets Filtrer par Ã©tat (Brouillon / EnvoyÃ© / AcceptÃ© / RefusÃ©)', async () => {
     await go('/a/ventes/devis');
     await mainBtn('Brouillon').click();
     await expect.poll(rowsN, { timeout: 8000 }).toBeGreaterThan(0);
@@ -115,7 +115,7 @@ test('ventes: screens', async ({ browser }) => {
   });
   await m.row('Devis (liste)', 'Vues Kanban / Calendrier / Pivot / Graphique', async () => {
     await go('/a/ventes/devis');
-    for (const v of ['Kanban', 'Calendrier', 'Tableau croisé dynamique', 'Graphique']) {
+    for (const v of ['Kanban', 'Calendrier', 'Tableau croisÃ© dynamique', 'Graphique']) {
       await page!.getByRole('button', { name: v }).first().click();
       await ready(page!);
       await expect(page!.locator('main')).not.toContainText(/Une erreur est survenue/);
@@ -123,11 +123,11 @@ test('ventes: screens', async ({ browser }) => {
   });
 
   // ---- client form tabs ----
-  await m.row('Clients — onglets', 'Ventes & achats / Comptabilité / E-mails / Espace client', async () => {
+  await m.row('Clients â€” onglets', 'Ventes & achats / ComptabilitÃ© / E-mails / Espace client', async () => {
     const id = cid(3);
     await go(`/a/ventes/clients/${id}`);
-    await tab('Comptabilité').click();
-    await expect(page!.getByText(/Crédit du client|Limite de crédit/).first()).toBeVisible();
+    await tab('ComptabilitÃ©').click();
+    await expect(page!.getByText(/CrÃ©dit du client|Limite de crÃ©dit/).first()).toBeVisible();
     await tab('E-mails').click();
     await page!.getByRole('textbox', { name: /E-mail/ }).first().fill(`facturation${rnd2()}@client-test.ma`);
     await page!.keyboard.press('Tab');
@@ -146,30 +146,30 @@ test('ventes: screens', async ({ browser }) => {
     await tab('Ventes & achats').click();
     await expect(page!.getByLabel(/Liste de prix/).first()).not.toHaveValue('');
   });
-  await m.row('Clients — onglets', 'Comptabilité › Limite de crédit (Enregistrer)', async () => {
+  await m.row('Clients â€” onglets', 'ComptabilitÃ© â€º Limite de crÃ©dit (Enregistrer)', async () => {
     const id = cid(6);
     await go(`/a/ventes/clients/${id}`);
-    await tab('Comptabilité').click();
+    await tab('ComptabilitÃ©').click();
     const lim = 50000 + Number(rnd2());
-    await page!.getByLabel(/Limite de crédit/).fill(String(lim));
+    await page!.getByLabel(/Limite de crÃ©dit/).fill(String(lim));
     await page!.getByLabel(/Jours de retard/).fill(rnd2());
     await page!.keyboard.press('Tab');
     await saveBtn().click();
     await expect.poll(async () => JSON.stringify(await api.op<any>('customers.exposure', { customerId: id })), { timeout: 10000 }).toContain(`"creditLimitCentimes":${lim * 100}`);
   });
-  await m.row('Clients — onglets', 'Espace client › Inviter / Révoquer', async () => {
+  await m.row('Clients â€” onglets', 'Espace client â€º Inviter / RÃ©voquer', async () => {
     const id = cid(2);
     await go(`/a/ventes/clients/${id}`);
     await tab('Espace client').click();
     const nm = page!.getByLabel(/Nom du contact/);
-    if (!(await nm.count())) throw new Skip('portal switched off company-wide: the page shows its banner, no invitation form (switch it on in Paramètres › Société to test)');
+    if (!(await nm.count())) throw new Skip('portal switched off company-wide: the page shows its banner, no invitation form (switch it on in ParamÃ¨tres â€º SociÃ©tÃ© to test)');
     await nm.fill('Contact Test');
     await page!.getByLabel(/Adresse e-mail/).fill('contact.portail@exemple.ma');
     await page!.getByRole('button', { name: /Inviter sur l.espace client/ }).click();
-    await expect(page!.getByText(/Vérifiez bien l.adresse/)).toBeVisible();
+    await expect(page!.getByText(/VÃ©rifiez bien l.adresse/)).toBeVisible();
     await page!.getByRole('button', { name: /Confirmer et envoyer l.invitation/ }).click();
     await expect.poll(async () => (await api.op<any[]>('portal.contacts_list', { customerId: id })).some((c) => c.email === 'contact.portail@exemple.ma'), { timeout: 10000 }).toBe(true);
-    await page!.getByRole('button', { name: /Révoquer/ }).first().click();
+    await page!.getByRole('button', { name: /RÃ©voquer/ }).first().click();
     await ready(page!);
   });
 
@@ -184,7 +184,7 @@ test('ventes: screens', async ({ browser }) => {
     await expect.poll(async () => em.count(), { timeout: 12000 }).toBeGreaterThan(0);
     await em.first().click();
     const dlg = page!.getByRole('dialog');
-    await expect(dlg).toContainText(/Aperçu de l.e-mail de relance/);
+    await expect(dlg).toContainText(/AperÃ§u de l.e-mail de relance/);
     await expect(dlg).toContainText(/Destinataire/);
     await page!.keyboard.press('Escape');
     await page!.getByText('Pause', { exact: true }).first().click();
@@ -196,40 +196,40 @@ test('ventes: screens', async ({ browser }) => {
     await ready(page!);
   });
 
-  // ---- À facturer ----
-  await m.row('À facturer', 'Créer des factures (sélection de commandes)', async () => {
+  // ---- Ã€ facturer ----
+  await m.row('Ã€ facturer', 'CrÃ©er des factures (sÃ©lection de commandes)', async () => {
     await go('/a/ventes/a-facturer');
     const rows = page!.locator('table tbody tr');
     await rows.nth(0).getByRole('checkbox').check();
     await rows.nth(1).getByRole('checkbox').check();
-    await page!.getByRole('button', { name: /Créer des factures/ }).first().click();
+    await page!.getByRole('button', { name: /CrÃ©er des factures/ }).first().click();
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/commandes choisies/);
-    await dlg.getByRole('button', { name: /Créer une facture brouillon/ }).click();
-    await expect(dlg).toContainText(/Facture brouillon créée|Déjà facturé/, { timeout: 12000 });
+    await dlg.getByRole('button', { name: /CrÃ©er une facture brouillon/ }).click();
+    await expect(dlg).toContainText(/Facture brouillon crÃ©Ã©e|DÃ©jÃ  facturÃ©/, { timeout: 12000 });
   });
-  await m.row('Bons de livraison à facturer', 'Créer une facture (sélection)', async () => {
+  await m.row('Bons de livraison Ã  facturer', 'CrÃ©er une facture (sÃ©lection)', async () => {
     await go('/a/ventes/livraisons-a-facturer');
     const rows = page!.locator('table tbody tr');
     await expect.poll(async () => rows.count(), { timeout: 8000 }).toBeGreaterThan(0);
     await rows.first().getByRole('checkbox').check();
-    await page!.getByRole('button', { name: /Créer une facture/ }).first().click();
+    await page!.getByRole('button', { name: /CrÃ©er une facture/ }).first().click();
     const dlg = page!.getByRole('dialog');
-    await dlg.getByRole('button', { name: /Créer une facture brouillon/ }).click();
-    await expect(dlg).toContainText(/créée|Ces bons de livraison|Ouvrir|facture/i, { timeout: 12000 });
+    await dlg.getByRole('button', { name: /CrÃ©er une facture brouillon/ }).click();
+    await expect(dlg).toContainText(/crÃ©Ã©e|Ces bons de livraison|Ouvrir|facture/i, { timeout: 12000 });
   });
   await m.row('Ventes incitatives', 'Liste vide + aide', async () => {
     await go('/a/ventes/ventes-incitatives');
-    await expect(page!.getByText(/Aucune vente incitative à réaliser/)).toBeVisible();
+    await expect(page!.getByText(/Aucune vente incitative Ã  rÃ©aliser/)).toBeVisible();
   });
 
   // ---- Produits ----
-  await m.row('Produits — fiche', 'Nouveau + Enregistrer + Archiver', async () => {
+  await m.row('Produits â€” fiche', 'Nouveau + Enregistrer + Archiver', async () => {
     await go('/a/ventes/produits/new');
     await page!.getByLabel('Nom du produit').fill('Produit test fonction');
-    await page!.getByLabel(/Référence interne/).fill('TST-001');
+    await page!.getByLabel(/RÃ©fÃ©rence interne/).fill('TST-001');
     await page!.getByLabel(/Prix de vente/).first().fill('199,90');
-    await page!.getByLabel(/Unité de mesure/).first().click();
+    await page!.getByLabel(/UnitÃ© de mesure/).first().click();
     await page!.getByRole('option').first().click().catch(async () => { await page!.keyboard.press('ArrowDown'); await page!.keyboard.press('Enter'); });
     await page!.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect.poll(async () => (await api.op<any[]>('items.list', {})).some((x) => x.code === 'TST-001'), { timeout: 10000 }).toBe(true);
@@ -238,7 +238,7 @@ test('ventes: screens', async ({ browser }) => {
     await gear('Archiver');
     await expect.poll(async () => { const it2 = (await api.op<any[]>('items.list', {})).find((x) => x.code === 'TST-001'); return !it2 || it2.active === false; }, { timeout: 8000 }).toBe(true);
   });
-  await m.row('Produits — fiche', 'Onglet Vente: Conditionnements / Codes-barres', async () => {
+  await m.row('Produits â€” fiche', 'Onglet Vente: Conditionnements / Codes-barres', async () => {
     const id = (await api.op<any[]>('items.list', {})).find((x) => x.code === 'VIS45').id;
     await go(`/a/ventes/produits/${id}`);
     await tab('Vente').click();
@@ -250,7 +250,7 @@ test('ventes: screens', async ({ browser }) => {
   });
 
   // ---- Listes de prix ----
-  await m.row('Listes de prix', 'Nouveau + règle + Archiver', async () => {
+  await m.row('Listes de prix', 'Nouveau + rÃ¨gle + Archiver', async () => {
     await go('/a/ventes/listes-prix');
     await expect.poll(rowsN, { timeout: 8000 }).toBeGreaterThanOrEqual(2);
     await nouveau().click();
@@ -260,7 +260,7 @@ test('ventes: screens', async ({ browser }) => {
     await page!.waitForURL(/listes-prix\/[0-9a-f-]{36}/, { timeout: 10000 });
     await page!.getByText('Ajouter une ligne').first().click();
     const dlg = page!.getByRole('dialog');
-    await expect(dlg).toContainText(/Créer des règles de liste de prix/);
+    await expect(dlg).toContainText(/CrÃ©er des rÃ¨gles de liste de prix/);
     await dlg.getByRole('button', { name: /Enregistrer & fermer/ }).click();
     await ready(page!);
     const pl = (await api.op<any[]>('price_lists.list', {})).find((l) => l.name === 'Test fonction');
@@ -276,26 +276,26 @@ test('ventes: screens', async ({ browser }) => {
       await expect(page!.locator('main')).not.toContainText(/Une erreur est survenue/);
       await expect(page!.locator('main canvas, main svg').first()).toBeVisible();
     }
-    await page!.getByRole('button', { name: /Tableau croisé dynamique/ }).first().click();
+    await page!.getByRole('button', { name: /Tableau croisÃ© dynamique/ }).first().click();
     await ready(page!);
     await expect(page!.getByRole('button', { name: 'Inverser les axes' })).toBeVisible();
     await page!.getByRole('button', { name: 'Inverser les axes' }).click();
     await expect(page!.locator('main table, main [role=table], .o-pivot__scroll').first()).toBeVisible();
-    expect(await page!.getByRole('button', { name: /Télécharger en Excel/ }).count()).toBe(0);
-    return 'pivot, flip axes and expand work; « Télécharger en Excel (.xlsx) » is a replica-only stub (PivotView showStubs), absent from the live build: the map was wrong';
+    expect(await page!.getByRole('button', { name: /TÃ©lÃ©charger en Excel/ }).count()).toBe(0);
+    return 'pivot, flip axes and expand work; Â« TÃ©lÃ©charger en Excel (.xlsx) Â» is a replica-only stub (PivotView showStubs), absent from the live build: the map was wrong';
   });
 
   // ---- Configuration ----
-  await m.row('Configuration', 'Paramètres — Verrouiller les ventes confirmées', async () => {
+  await m.row('Configuration', 'ParamÃ¨tres â€” Verrouiller les ventes confirmÃ©es', async () => {
     await go('/a/ventes/parametres');
-    const cb = page!.getByRole('checkbox', { name: /Verrouiller les ventes confirmées/ });
+    const cb = page!.getByRole('checkbox', { name: /Verrouiller les ventes confirmÃ©es/ });
     const was = await cb.isChecked();
     if (was) await cb.uncheck(); else await cb.check();
     await page!.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await ready(page!);
     await page!.reload();
     await ready(page!);
-    expect(await page!.getByRole('checkbox', { name: /Verrouiller les ventes confirmées/ }).isChecked()).toBe(!was);
+    expect(await page!.getByRole('checkbox', { name: /Verrouiller les ventes confirmÃ©es/ }).isChecked()).toBe(!was);
   });
   await m.row('Configuration', 'Limites de remise (Enregistrer par ligne)', async () => {
     await go('/a/ventes/limites-remise');
@@ -305,9 +305,9 @@ test('ventes: screens', async ({ browser }) => {
     await page!.locator('button:not([disabled])', { hasText: 'Enregistrer' }).first().click();
     await expect.poll(async () => JSON.stringify(await api.op<any>('discount_limits.list', {})), { timeout: 10000 }).toMatch(/[0-9]{3,4}/);
   });
-  await m.row('Configuration', 'Portée des vendeurs', async () => {
+  await m.row('Configuration', 'PortÃ©e des vendeurs', async () => {
     await go('/a/ventes/portee-vendeurs');
-    await expect(page!.getByText('Rôles').first()).toBeVisible();
+    await expect(page!.getByText('RÃ´les').first()).toBeVisible();
     const sel = page!.getByLabel('Clients vus Ventes');
     const cur = await sel.evaluate((e: any) => e.selectedIndex);
     const target = cur === 2 ? 1 : 2;
@@ -318,7 +318,7 @@ test('ventes: screens', async ({ browser }) => {
     if (hasBtn) await saveB.click();
     const want = target === 2 ? 'all' : 'own';
     await expect.poll(async () => JSON.stringify(await api.op<any>('rep_scopes.list', {})), { timeout: 10000 }).toContain(want);
-    if (!hasBtn) return 'the scope is saved as soon as the choice is made: there is no « Enregistrer » button per row (the map said there was one)';
+    if (!hasBtn) return 'the scope is saved as soon as the choice is made: there is no Â« Enregistrer Â» button per row (the map said there was one)';
   });
   await m.row('Configuration', 'Zones de livraison (Ajouter / Enregistrer)', async () => {
     await go('/a/ventes/zones-livraison');
@@ -327,17 +327,17 @@ test('ventes: screens', async ({ browser }) => {
     await page!.getByRole('button', { name: 'Enregistrer' }).first().click().catch(() => undefined);
     await expect.poll(async () => (await api.op<any[]>('delivery_zones.list', {})).some((z) => z.name === 'Zone test fonction'), { timeout: 10000 }).toBe(true);
   });
-  await m.row('Configuration', 'Alerte de crédit (Enregistrer)', async () => {
+  await m.row('Configuration', 'Alerte de crÃ©dit (Enregistrer)', async () => {
     await go('/a/ventes/alerte-credit');
-    await page!.getByLabel(/Orange à partir de/).fill(rnd2());
+    await page!.getByLabel(/Orange Ã  partir de/).fill(rnd2());
     await page!.keyboard.press('Tab');
     await page!.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await ready(page!);
     await page!.reload();
     await ready(page!);
-    await expect(page!.getByLabel(/Orange à partir de/)).toHaveValue(/^[2-7][0-9]$/);
+    await expect(page!.getByLabel(/Orange Ã  partir de/)).toHaveValue(/^[2-7][0-9]$/);
   });
-  await m.row('Configuration', 'Unités de mesure (3 écrans)', async () => {
+  await m.row('Configuration', 'UnitÃ©s de mesure (3 Ã©crans)', async () => {
     await go('/a/ventes/categories-udm');
     await expect.poll(rowsN, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
     await go('/a/ventes/conditionnements');
@@ -361,9 +361,9 @@ test('ventes: screens', async ({ browser }) => {
     await ready(rp);
     await rp.getByRole('button', { name: /Nouvelle commande/ }).click();
     await rp.getByPlaceholder(/Rechercher un produit/).fill('Table');
-    await rp.getByRole('button').filter({ hasText: /Table chêne/ }).first().click();
+    await rp.getByRole('button').filter({ hasText: /Table chÃªne/ }).first().click();
     await expect(rp.getByText(/4.?500,00/).first()).toBeVisible();
     await rp.getByRole('button', { name: /Envoyer au bureau/ }).click();
-    await expect(rp.getByText(/Envoyé au bureau/).first()).toBeVisible();
+    await expect(rp.getByText(/EnvoyÃ© au bureau/).first()).toBeVisible();
   });
 });
