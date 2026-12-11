@@ -196,29 +196,25 @@ export function billLinesSummary(lines: readonly BillLine[]) {
 
 /** The printed-total box as shown: the lines' TTC while it is not typed, else what the user typed (integer centimes only). */
 export function billPrintedTotal(d: Pick<BillDraft, 'total' | 'totalAuto' | 'lines'>): string {
-  const sum = d.totalAuto ? billLinesSummary(d.lines) : null;
-  return sum ? money(sum.ttcCentimes) : d.total;
+  if (!d.totalAuto) return d.total;
+  const sum = billLinesSummary(d.lines);
+  return sum ? money(sum.ttcCentimes) : '';
 }
 
 /** The printed-VAT box as shown: the lines' VAT while it is not typed (and the lines carry VAT), else what was typed. */
 export function billPrintedVat(d: Pick<BillDraft, 'vat' | 'vatAuto' | 'lines'>): string {
-  const sum = d.vatAuto ? billLinesSummary(d.lines) : null;
-  return sum && sum.hasVat ? money(sum.vatCentimes) : d.vat;
+  if (!d.vatAuto) return d.vat;
+  const sum = billLinesSummary(d.lines);
+  return sum && sum.hasVat ? money(sum.vatCentimes) : '';
 }
 
 export function billDraft(rec: Bill | null, seed: () => string = () => crypto.randomUUID()): BillDraft {
   const d = billDraftBase(rec, seed);
-  // A stored total / VAT equal to what the lines add up to was never a separate typed figure: it keeps following the lines.
-  const sum = billLinesSummary(d.lines);
-  return {
-    ...d,
-    totalAuto: rec?.totalCentimes == null || (sum !== null && rec.totalCentimes === sum.ttcCentimes),
-    vatAuto: rec?.vatCentimes == null || (sum !== null && sum.hasVat && rec.vatCentimes === sum.vatCentimes),
-  };
+  // A figure already stored keeps guarding (it is treated as typed, as before). Only a total / VAT never saved follows the lines.
+  return { ...d, totalAuto: rec?.totalCentimes == null, vatAuto: rec?.vatCentimes == null };
 }
 
 function billDraftBase(rec: Bill | null, seed: () => string): BillDraft {
-  const open = rec !== null && (rec.status === 'proposed' || rec.status === 'needs_check');
   return {
     seed: rec ? rec.id : seed(),
     supplier: rec?.supplierId ? { value: rec.supplierId, label: rec.supplierName ?? '' } : null,
@@ -229,12 +225,8 @@ function billDraftBase(rec: Bill | null, seed: () => string): BillDraft {
     vat: money(rec?.vatCentimes ?? null),
     lines: (rec?.lines ?? []).map((l) => {
       // Server stores TTC in lineTotalCentimes; display HT (= TTC - VAT) in the "Hors taxes" column.
-      // F010: an open bill's line saved with neither a VAT amount nor a rate is what the person typed in "Hors taxes"
-      // (the form stores HT + 0): it comes back in that column, so choosing the rate next gives HT + VAT as on a new bill.
-      // The amount is the same figure either way (HT + 0 = the stored total); only a line with a rate or VAT keeps the old rule.
-      const typedHt = open && l.vatCentimes === null && l.vatRateBp === null && l.lineTotalCentimes !== null;
-      const historicalTtc = l.vatCentimes === null && !typedHt ? l.lineTotalCentimes : null;
-      const ht = typedHt ? l.lineTotalCentimes : l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes - l.vatCentimes;
+      const historicalTtc = l.vatCentimes === null ? l.lineTotalCentimes : null;
+      const ht = l.lineTotalCentimes === null || l.vatCentimes === null ? null : l.lineTotalCentimes - l.vatCentimes;
       return {
         key: `${rec!.id}-${l.position}`,
         description: l.description ?? '',
@@ -586,8 +578,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
       // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
-      { ...field('total', b('fields.total'), 'money'), get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: String(v ?? '').trim() === '' }) },
-      { ...field('vat', b('fields.vat'), 'money'), get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: String(v ?? '').trim() === '' }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
+      { ...field('total', b('fields.total'), 'money'), get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
+      { ...field('vat', b('fields.vat'), 'money'), get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -605,7 +597,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     ],
     lines: {
       get: (d) => d.lines,
-      set: (d, lines) => ({ ...d, lines }),
+      // an emptied printed box (not typed any more) goes back to following the lines once a line is edited
+      set: (d, lines) => ({ ...d, lines, totalAuto: d.totalAuto || d.total.trim() === '', vatAuto: d.vatAuto || d.vat.trim() === '' }),
       key: (l) => l.key,
       newLine: () => ({ key: `new-${++lineSeq}`, description: '', qty: '', total: '', vatRateBp: null, vat: '' }),
       stubLinks: [],
@@ -641,6 +634,12 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
           get: (l) => l.vatRateBp,
           set: (l, v) => {
             const nextRate = (v as string | null) ?? null;
+            // F010: a stored line with no VAT split is a TTC (the assistant drafts them so): choosing a rate splits that same
+            // TTC (HT = round(TTC x 10000 / (10000 + rate)), VAT = TTC - HT); the line total does not move.
+            if (l.historicalTtc !== undefined && nextRate !== null && nextRate !== '') {
+              const htC = Math.round((l.historicalTtc * 10_000) / (10_000 + Number(nextRate)));
+              return { ...l, vatRateBp: nextRate, total: money(htC), vat: money(l.historicalTtc - htC), vatManual: false, historicalTtc: undefined };
+            }
             const ht = parseMoney(l.total);
             const nextVat = nextRate !== null && nextRate !== '' && ht !== null ? money(computeLineVat(ht, Number(nextRate))) : '';
             return editLine(l, { vatRateBp: nextRate, vat: nextVat, vatManual: false });

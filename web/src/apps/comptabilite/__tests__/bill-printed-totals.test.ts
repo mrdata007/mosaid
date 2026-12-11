@@ -36,38 +36,54 @@ describe('F010 printed total follows the lines', () => {
     expect(vat.get(d, null)).toBe('600,00');
   });
 
-  it('a bill saved from lines without a rate, reopened, then given the rate: the boxes follow (the reported case)', () => {
-    const saved = {
-      id: 'b1', kind: 'invoice', status: 'needs_check', supplierId: SUPPLIER, supplierName: 'F', supplierRef: 'R1', invoiceDate: '2026-12-10', dueDate: null,
-      totalCentimes: 300_000, vatCentimes: null, payments: [],
-      lines: [{ position: 1, itemId: null, description: 'Fourniture', qty: '1.000', lineTotalCentimes: 300_000, vatCentimes: null, vatRateBp: null }],
-    } as unknown as Bill;
-    const d = billDraft(saved);
-    expect(d.totalAuto).toBe(true);
-    // the line comes back in "Hors taxes" (HT + 0), not as a TTC-only line with an empty HT box
-    expect(d.lines[0]).toMatchObject({ total: '3000,00', vat: '', vatRateBp: null });
-    expect(d.lines[0]!.historicalTtc).toBeUndefined();
-    expect(billPrintedTotal(d)).toBe('3000,00');
-    const rate = BILL_FORM.lines!.columns.find((c) => c.id === 'rate')!;
-    const after = { ...d, lines: [(rate.set as (l: BillLine, v: unknown) => BillLine)(d.lines[0]!, '2000')] };
-    expect(after.lines[0]).toMatchObject({ vatRateBp: '2000', vat: '600,00' });
-    expect(billPrintedTotal(after)).toBe('3600,00');
-    expect(billPrintedVat(after)).toBe('600,00');
+  const stored = (patch: Partial<Bill>, lines: unknown[]) =>
+    ({ id: 'b1', kind: 'invoice', status: 'needs_check', supplierId: SUPPLIER, supplierName: 'F', supplierRef: 'R1', invoiceDate: '2026-12-10', dueDate: null, payments: [], totalCentimes: null, vatCentimes: null, lines, ...patch }) as unknown as Bill;
+  const tl = (position: number, lineTotalCentimes: number, vatCentimes: number | null, vatRateBp: number | null) => ({ position, itemId: null, description: 'L' + position, qty: '1.000', lineTotalCentimes, vatCentimes, vatRateBp });
+  const rateCol = () => BILL_FORM.lines!.columns.find((c) => c.id === 'rate')!.set as (l: BillLine, v: unknown) => BillLine;
+
+  it('an assistant-drafted TTC line (stored 3600, no VAT, no rate) stays inclusive when 20 % is picked: HT 3000, VAT 600, total 3600', () => {
+    const d = billDraft(stored({ totalCentimes: 360_000 }, [tl(1, 360_000, null, null)]));
+    expect(d.lines[0]).toMatchObject({ total: '', historicalTtc: 360_000 }); // loads as TTC, exactly like main
+    const after = { ...d, lines: [rateCol()(d.lines[0]!, '2000')] };
+    expect(after.lines[0]).toMatchObject({ total: '3000,00', vat: '600,00', vatRateBp: '2000' });
+    expect(after.lines[0]!.historicalTtc).toBeUndefined();
+    expect(billLinesInput(after.lines)).toEqual([{ description: 'L1', qty: 1, lineTotalCentimes: 360_000, vatCentimes: 60_000, vatRateBp: 2000 }]);
     expect(billHeaderInput(after)).toMatchObject({ totalCentimes: 360_000, vatCentimes: 60_000 });
-    expect(billLinesInput(after.lines)).toEqual([{ description: 'Fourniture', qty: 1, lineTotalCentimes: 360_000, vatCentimes: 60_000, vatRateBp: 2000 }]);
   });
 
-  it('reopened with no change: the lines go back to the server as they were (HT + 0), so nothing is rewritten', () => {
-    const saved = {
-      id: 'b1', kind: 'invoice', status: 'proposed', supplierId: SUPPLIER, supplierName: 'F', supplierRef: 'R1', invoiceDate: '2026-12-10', dueDate: null,
-      totalCentimes: 300_000, vatCentimes: null, payments: [],
-      lines: [{ position: 1, itemId: null, description: 'Fourniture', qty: '1.000', lineTotalCentimes: 300_000, vatCentimes: null, vatRateBp: null }],
-    } as unknown as Bill;
-    expect(billLinesUnchanged(billDraft(saved).lines, saved)).toBe(true);
-    expect(billLinesInput(billDraft(saved).lines)).toEqual([{ description: 'Fourniture', qty: 1, lineTotalCentimes: 300_000 }]);
-    // a confirmed bill keeps the old rule: a total with no VAT split stays an inclusive amount
-    const confirmed = { ...saved, status: 'confirmed' } as Bill;
-    expect(billDraft(confirmed).lines[0]).toMatchObject({ total: '', historicalTtc: 300_000 });
+  it('exact split of an odd TTC: HT + VAT always equals the TTC', () => {
+    const d = billDraft(stored({}, [tl(1, 100_001, null, null)]));
+    const l = rateCol()(d.lines[0]!, '2000');
+    expect(l).toMatchObject({ total: '833,34', vat: '166,67' });
+    expect(billLinesInput([l])[0]!.lineTotalCentimes).toBe(100_001);
+  });
+
+  it('a stored total keeps guarding after reopening, even when it equals the lines (old behaviour)', () => {
+    const d = billDraft(stored({ totalCentimes: 360_000, vatCentimes: 60_000 }, [tl(1, 360_000, 60_000, 2000)]));
+    expect(d).toMatchObject({ totalAuto: false, vatAuto: false });
+    expect(billHeaderInput(d)).toMatchObject({ totalCentimes: 360_000, vatCentimes: 60_000 });
+    expect(billDraft(stored({}, [tl(1, 360_000, 60_000, 2000)]))).toMatchObject({ totalAuto: true, vatAuto: true });
+  });
+
+  it('untouched re-save sends the same HEADER as stored, mixed lines included (lines with and without VAT)', () => {
+    const mixed = stored({ totalCentimes: 480_000, vatCentimes: 60_000 }, [tl(1, 360_000, 60_000, 2000), tl(2, 120_000, null, null)]);
+    expect(billHeaderInput(billDraft(mixed))).toMatchObject({ totalCentimes: 480_000, vatCentimes: 60_000 });
+    const noVatStored = stored({ totalCentimes: 480_000, vatCentimes: null }, [tl(1, 360_000, 60_000, 2000), tl(2, 120_000, null, null)]);
+    expect(billHeaderInput(billDraft(noVatStored))).toMatchObject({ totalCentimes: 480_000, vatCentimes: null });
+    expect(billLinesUnchanged(billDraft(mixed).lines, mixed)).toBe(true);
+  });
+
+  it('what the boxes show is what is sent: rate cleared, and all lines removed', () => {
+    const withRate = draft({ lines: [line({ vatRateBp: '2000', vat: '600,00' })] });
+    expect(billPrintedTotal(withRate)).toBe('3600,00');
+    const cleared = draft({ lines: [{ ...withRate.lines[0]!, vatRateBp: null, vat: '' }] });
+    expect(billPrintedTotal(cleared)).toBe('3000,00');
+    expect(billPrintedVat(cleared)).toBe('');
+    expect(billHeaderInput(cleared)).toMatchObject({ totalCentimes: 300_000, vatCentimes: null });
+    const none = draft({ lines: [] });
+    expect(billPrintedTotal(none)).toBe('');
+    expect(billPrintedVat(none)).toBe('');
+    expect(billHeaderInput(none)).toMatchObject({ totalCentimes: null, vatCentimes: null });
   });
 
   it('a figure the person typed is kept, whatever the lines say (a real mismatch is still reported by the server)', () => {
@@ -79,21 +95,14 @@ describe('F010 printed total follows the lines', () => {
     expect(d).toMatchObject({ totalAuto: false, vatAuto: false });
     expect(billPrintedTotal(d)).toBe('3500,00');
     expect(billHeaderInput(d)).toMatchObject({ totalCentimes: 350_000, vatCentimes: 50_000 });
-    // clearing the box gives it back to the lines
+    // emptying the box is not a switch back on every keystroke (no "3600,003"): the box stays as typed, and it follows the
+    // lines again once a line is edited (no blur hook in the shared widget)
     d = (total.set as (d: BillDraft, v: unknown) => BillDraft)(d, '');
+    expect(d).toMatchObject({ totalAuto: false, total: '' });
+    expect(billPrintedTotal(d)).toBe('');
+    d = BILL_FORM.lines!.set(d, d.lines);
     expect(d.totalAuto).toBe(true);
     expect(billHeaderInput(d).totalCentimes).toBe(360_000);
-  });
-
-  it('a stored total that differs from the lines was typed: it stays typed after reopening', () => {
-    const stored = {
-      id: 'b2', kind: 'invoice', status: 'needs_check', supplierId: SUPPLIER, supplierName: 'F', supplierRef: 'R2', invoiceDate: '2026-12-10', dueDate: null,
-      totalCentimes: 350_000, vatCentimes: 50_000, payments: [],
-      lines: [{ position: 1, itemId: null, description: 'Fourniture', qty: '1.000', lineTotalCentimes: 360_000, vatCentimes: 60_000, vatRateBp: 2000 }],
-    } as unknown as Bill;
-    const d = billDraft(stored);
-    expect(d).toMatchObject({ totalAuto: false, vatAuto: false });
-    expect(billHeaderInput(d)).toMatchObject({ totalCentimes: 350_000, vatCentimes: 50_000 });
   });
 
   it('exact centimes: no float drift on several lines, VAT rounded per line as the rate column does', () => {
