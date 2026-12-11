@@ -166,7 +166,9 @@ export const productSource: Many2OneSource = {
     const t = text.trim().toLowerCase();
     const all = (q.data ?? []).filter((p) => p.active);
     const hits = t ? all.filter((p) => p.name.toLowerCase().includes(t)) : all;
-    return { options: hits.slice(0, 8).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending };
+    // no product at all (nothing typed): say where to make one, instead of a bare « Aucun résultat »
+    const hint = !q.isPending && all.length === 0 ? i18n.t('runs.fields.noProduct', { ns: 'fabrication' }) : null;
+    return { options: hits.slice(0, 8).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending, hint };
   },
 };
 

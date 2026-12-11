@@ -104,6 +104,78 @@
   margin-inline-start: 8px;
 }
 
+/* UI sweep C: Consommations à valider has eleven columns; at 1280 px the « Valider » button was cut off at the edge.
+   Tighter cells, and the two buttons one above the other, so the actions are always in view. */
+.o-fab-table--dense {
+  font-size: 13px;
+}
+
+.o-fab-table--dense th,
+.o-fab-table--dense td {
+  padding-inline: 6px;
+}
+
+.o-fab-table--dense .o-fab-rowbtn {
+  display: flex;
+  inline-size: 100%;
+}
+
+.o-fab-table--dense .o-fab-rowbtn + .o-fab-rowbtn {
+  margin-block-start: 6px;
+  margin-inline-start: 0;
+}
+
+/* on a phone each line becomes a card (label : value), the two buttons at the bottom, nothing to scroll sideways */
+@media (width < 48em) {
+  .o-fab-table--dense,
+  .o-fab-table--dense tbody,
+  .o-fab-table--dense tr,
+  .o-fab-table--dense td {
+    display: block;
+  }
+
+  .o-fab-table--dense thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .o-fab-table--dense tr {
+    margin-block-end: 12px;
+    padding: 8px 12px;
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: 8px;
+    background: var(--o-color-surface);
+  }
+
+  .o-fab-table--dense td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    justify-content: space-between;
+    padding: 6px 0;
+    border: 0;
+    text-align: end;
+  }
+
+  .o-fab-table--dense td::before {
+    flex: none;
+    content: attr(data-label);
+    color: var(--o-color-muted);
+    text-align: start;
+  }
+
+  .o-fab-table--dense td.o-fab-actions {
+    flex-direction: column;
+  }
+
+  .o-fab-table--dense td.o-fab-actions::before {
+    content: none;
+  }
+}
+
 /* Atelier en direct: one card per open run, its steps in order */
 .o-fab-floor {
   display: grid;
@@ -209,4 +281,10 @@
   margin: 0;
   padding: var(--mo-s-3) var(--o-cp-pad-inline) 0;
   color: var(--o-color-muted);
+}
+
+/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
+.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
+  block-size: auto;
+  flex-wrap: wrap;
 }
