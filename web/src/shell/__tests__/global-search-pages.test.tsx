@@ -22,7 +22,7 @@ describe('findPages', () => {
     expect(fold('Chèques ÉMIS')).toBe('cheques emis');
   });
 
-  it.each(['chèque', 'cheque', 'CHQ', 'LCN', 'effet'])('"%s" finds Chèques et effets émis and Carnets', (word) => {
+  it.each(['chèques', 'chèque', 'cheque', 'CHQ', 'LCN', 'effet'])('"%s" finds Chèques et effets émis and Carnets', (word) => {
     const found = ids(word, ['supplier_payments.view']);
     expect(found).toContain('comptabilite/cheques-emis');
     expect(found).toContain('comptabilite/carnets');

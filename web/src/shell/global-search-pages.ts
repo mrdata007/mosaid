@@ -10,7 +10,7 @@ export const PAGE_LIMIT = 8;
 /** Extra words per page, keyed by "<app>/<action>" (registry ids). Short on purpose. */
 export const PAGE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'comptabilite/cheques-emis': ['chèque', 'cheque', 'chq', 'LCN', 'effet', 'شيك'],
-  'comptabilite/carnets': ['chèque', 'cheque', 'chq', 'LCN', 'effet', 'carnet', 'شيك'],
+  'comptabilite/carnets': ['chèques', 'chèque', 'cheque', 'chq', 'LCN', 'effet', 'carnet', 'شيك'],
 };
 
 export interface PageHit {
