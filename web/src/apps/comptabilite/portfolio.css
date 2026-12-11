@@ -867,3 +867,18 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   .o-carnets-sheet, .o-carnets-sheet * { visibility: visible; }
   .o-carnets-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }
+
+/* Ordre de virement: the RIB box and its button stay inside their own cell (function test 2026-12-11: they overlapped the Reference and Montant cells). */
+.o-pf-rib {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.o-pf-rib .o-field__input {
+  flex: 1 1 11rem;
+  inline-size: auto;
+  min-inline-size: 0;
+}
