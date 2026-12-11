@@ -36,7 +36,9 @@ test('Paramètres paie', async ({ browser }) => {
     await expect(page.getByLabel(/Code émetteur SIMT/)).toHaveValue('BK0123');
   });
   await step(M, 'Rubriques de paie', page, async () => {
-    await expect(page.locator('main')).toContainText('Salaire de base', { timeout: 20000 });
+    await page.locator('#pa-rubrics').scrollIntoViewIfNeeded({ timeout: 20000 }).catch(() => undefined);
+    const dump = (await page.locator('main').innerText().catch(() => '')).slice(-300).replace(/\n+/g, ' | ');
+    await expect(page.locator('main'), `page ends with: ${dump}`).toContainText('Salaire de base', { timeout: 20000 });
     await expect(page.locator('main')).toContainText('Heures supplémentaires de jour');
     await expect(page.getByText('Lecture seule')).toBeVisible();
     // read-only: no input inside the rubrics card

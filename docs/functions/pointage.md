@@ -1,4 +1,4 @@
-> **Function test 2026-12-11** · commit tested `d4a19b4ce` (origin/main + this branch's harness) · real API + production web build, 48 employees / 40 on payroll / 3 sites · ✅ 14 · ❌ 0 · ⚠️ 1 · — 1 (rows without a check: 0). Column « Test »: ✅ works · ❌ broken (screenshot in docs/functions/shots/pointage/) · ⚠️ partial · — not testable / not tested.
+> **Function test 2026-12-11 (continued run)** · branch test/functions-rh-shell, real API + production web build + fake inbox reader · ✅ 15 · ❌ 0 · ⚠️ 1 · — 0. Column « Test »: ✅ works · ❌ confirmed app bug (screenshot in docs/functions/shots/) · ⚠️ works with a remark, or not driven (said in the cell) · — not testable / not in live.
 
 # Pointage
 Menu: Appel du jour / À valider / Nouveaux journaliers / État du mois
@@ -36,7 +36,7 @@ Title « Nouveaux journaliers ». Filter select: À décider (default) · Accept
 |---|---|---|---|---|
 | Voir la carte | the proposal has an ID photo | dialog « Carte d'identité — <nom> » with the card image; owner / RH only: otherwise « Carte non lisible — Le dossier RH est réservé au propriétaire et aux personnes RH. »; Fermer | – | ✅ |
 | Accepter | proposal À décider, `employees.edit` | dialog « Accepter <nom> » (« Recopiez le nom et le n° de CIN depuis la photo de la carte. Le Vérificateur les contrôlera. »): Nom et prénom, N° de CIN, N° CNSS, Métier, Type (Permanent / Journalier / Tâcheron), Taux journalier (only with `wages.edit`); **Accepter** (`workers.accept`) | creates the employee (Employés › Employés) and a Vérification item for the identity; toast « <nom> est accepté » | ✅ |
-| Refuser | proposal À décider | dialog « Refuser <nom> » (« Ses photos sont mises à la corbeille. Il ne sera compté sur aucune feuille. »): Motif, choice « N° de CIN saisi sur le chantier »: Garder la CIN / Supprimer la CIN (« Une fois supprimée, la CIN ne pourra pas être récupérée. »); **Refuser** (`workers.reject`) | proposal Refusé | — not verified: the test script could not drive this row (selector, or an earlier step left the screen in another state). Not a confirmed app bug. Last error: expect(locator).toBeVisible() failed / Locator:  getByText('Refusé').first() / Expected: visible |
+| Refuser | proposal À décider | dialog « Refuser <nom> » (« Ses photos sont mises à la corbeille. Il ne sera compté sur aucune feuille. »): Motif, choice « N° de CIN saisi sur le chantier »: Garder la CIN / Supprimer la CIN (« Une fois supprimée, la CIN ne pourra pas être récupérée. »); **Refuser** (`workers.reject`) | proposal Refusé | ✅ |
 | Supprimer la CIN | proposal Refusé that still holds a CIN | confirm « Supprimer la CIN de <nom> » → **Supprimer définitivement** (`workers.delete_id_number`) | CIN erased | ⚠️ CIN already erased at refusal (choice Supprimer la CIN): the extra button is not offered |
 
 ## État du mois — month summary  (route /a/pointage/mois, needs `attendance.approve`)
@@ -53,3 +53,7 @@ Control panel: month picker « ‹ » Mois précédent / « › » Mois suivant 
 `Ajouter un journalier (chantier) --Envoyer au bureau--> Nouveaux journaliers › Accepter --> Employés (fiche, type Journalier) + Vérification (identité CIN/CNSS)`  and  `… › Refuser --> corbeille`
 `Validée --État du mois--> Exporter (CSV)` ; `État du mois › Préparer la paie de ce mois --> Paie › Paies du mois › run (source du temps « Pointage des chantiers »)`
 Employés list column « Chantier » = site of the worker's latest roll call.
+
+
+## Arabic and phone pass (2026-12-11)
+Arabic desktop and phone: /a/pointage/a-valider, /mois, /appel (chef, phone) pass the automatic checks (RTL, Western digits, no raw key, no sideways scroll). Not looked at one by one beyond the automatic checks.

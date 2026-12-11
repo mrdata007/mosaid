@@ -1,7 +1,7 @@
 // Shell (docs/functions/shell.md): login / PIN / activation screens, app grid, top bar, global search, bell, profile,
 // abonnement, installer, premiers pas, Mosaid IA panel. Shared files: failures go to "Needs lead", nothing fixed here.
 import { expect, test, type Page } from '@playwright/test';
-import { PIN, asRole, freshCode, sql, state } from './helpers';
+import { PIN, asRole, freshCode, sql, state, WEB } from './helpers';
 import { skip, step } from './rec';
 
 const M = 'shell';
@@ -13,7 +13,7 @@ test('Enrolment, PIN and login screens', async ({ browser }) => {
   test.setTimeout(500_000);
 
   // a fresh browser with the second link of the "magasin" user
-  const ctx = await browser.newContext({ baseURL: 'http://localhost:4440', locale: 'fr', timezoneId: 'Africa/Casablanca' });
+  const ctx = await browser.newContext({ baseURL: WEB, locale: 'fr', timezoneId: 'Africa/Casablanca' });
   const page = await ctx.newPage();
   await step(M, 'Enregistrement de ce navigateur', page, async () => {
     const code = await freshCode('magasin');
@@ -24,8 +24,8 @@ test('Enrolment, PIN and login screens', async ({ browser }) => {
   await step(M, 'Choisissez votre code PIN', page, async () => {
     await page.getByLabel(/^Code PIN/).fill('111111');
     await page.getByLabel(/encore une fois/).fill('222222');
+    await page.getByRole('button', { name: 'Enregistrer le code PIN' }).click(); // the mismatch is said on submit, not while typing
     await expect(page.getByText('Les deux codes PIN ne correspondent pas.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Enregistrer le code PIN' })).toBeDisabled();
     await page.getByLabel(/^Code PIN/).fill('123');
     await page.getByLabel(/encore une fois/).fill('123');
     await expect(page.getByRole('button', { name: 'Enregistrer le code PIN' })).toBeDisabled();
@@ -83,7 +83,7 @@ test('Enrolment, PIN and login screens', async ({ browser }) => {
   });
   await owner.ctx.close();
   await step(M, 'Ce navigateur est déjà enregistré (Remplacer / Ne rien changer)', null, async () => {
-    const c2 = await browser.newContext({ baseURL: 'http://localhost:4440', locale: 'fr' });
+    const c2 = await browser.newContext({ baseURL: WEB, locale: 'fr' });
     const p2 = await c2.newPage();
     await p2.goto(`/enrol#c=${await freshCode('office')}`);
     await p2.getByLabel(/^Code PIN/).fill(PIN);
@@ -101,7 +101,7 @@ test('Enrolment, PIN and login screens', async ({ browser }) => {
     await c2.close();
   });
   await step(M, 'Lien mort', null, async () => {
-    const c3 = await browser.newContext({ baseURL: 'http://localhost:4440', locale: 'fr' });
+    const c3 = await browser.newContext({ baseURL: WEB, locale: 'fr' });
     const p3 = await c3.newPage();
     await p3.goto('/enrol#c=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefg');
     await expect(p3.getByText(/n'est plus valable|invalide|expiré/i).first()).toBeVisible();
@@ -152,10 +152,13 @@ test('Grid, top bar, search, errors', async ({ browser }) => {
     await expect(page).toHaveURL(/clients|contacts|ventes/);
     await page.keyboard.press('Control+k');
     await page.getByRole('dialog').getByPlaceholder(/Un numéro/).fill('chèque');
-    await expect(page.getByRole('dialog').getByText(/Chèques émis/)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(/Chèques et effets émis/)).toBeVisible(); // a page result, not a record
+    await page.getByRole('dialog').getByText(/Chèques et effets émis/).first().click();
+    await expect(page).toHaveURL(/comptabilite/);
     await page.keyboard.press('Escape');
   });
   await step(M, 'Activités dropdown', page, async () => {
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Activités' }).first().click();
     await expect(page.getByText('Aucune activité à venir.').or(page.getByText(/en retard|aujourd'hui/)).first()).toBeVisible();
     await page.keyboard.press('Escape');
@@ -200,7 +203,7 @@ test('Profil, abonnement, installer, premiers pas, Mosaid IA', async ({ browser 
     await page.getByLabel('Nouvel e-mail').fill('proprio.profil@example.com');
     await page.getByRole('button', { name: "Enregistrer l'e-mail" }).click();
     const p = page.getByLabel(/PIN/).last();
-    if (await p.isVisible({ timeout: 2500 }).catch(() => false)) { await p.fill(PIN); await page.keyboard.press('Enter'); }
+    if (await p.waitFor({ timeout: 2500 }).then(() => true, () => false)) { await p.fill(PIN); await page.keyboard.press('Enter'); }
     await expect(page.getByText(/proprio\.profil@example\.com \(pas encore confirmé\)/)).toBeVisible();
   });
   await step(M, 'Confirmez votre e-mail: Recevoir un code', page, async () => {

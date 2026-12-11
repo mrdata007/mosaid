@@ -3,11 +3,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { asRole } from './helpers';
+import { asRole, expirePin } from './helpers';
 import { skip, step } from './rec';
 
 const M = 'documents';
 const ready = async (p: Page) => { await p.waitForLoadState('networkidle'); await expect(p.locator('.o-state--loading')).toHaveCount(0); };
+/** Selects a card; the list refreshes right after an upload, so the click is repeated until the card is pressed. */
+const pick = (p: Page, name: RegExp) => expect(async () => { const c = p.getByRole('button', { name }).first(); await c.click(); await expect(c).toHaveAttribute('aria-pressed', 'true', { timeout: 1500 }); }).toPass({ timeout: 15000 });
 const PNG = join(tmpdir(), 'mosaid-ft-face.png');
 const PDF = join(tmpdir(), 'mosaid-ft-doc.pdf');
 const TXT = join(tmpdir(), 'mosaid-ft-note.txt');
@@ -43,7 +45,7 @@ test('Documents drive: panel, upload, inspector', async ({ browser }) => {
     await expect(page.getByText('mosaid-ft-face.png').first()).toBeVisible();
   });
   await step(M, 'Inspector: Nom du document (rename)', page, async () => {
-    await page.getByRole('button', { name: /mosaid-ft-note\.txt/ }).first().click();
+    await pick(page, /mosaid-ft-note\.txt/);
     const name = page.getByLabel('Nom du document');
     await expect(name).toHaveValue('mosaid-ft-note.txt');
     await name.fill('Note chantier renommée.txt');
@@ -57,12 +59,15 @@ test('Documents drive: panel, upload, inspector', async ({ browser }) => {
     expect(readFileSync((await d.path())!, 'utf8')).toBe('Premier fichier de test fonction — version 1');
   });
   await step(M, 'Aperçu', page, async () => {
+    expect(await page.getByRole('button', { name: 'Aperçu' }).count(), 'a .txt file has no Aperçu').toBe(0);
+    await pick(page, /mosaid-ft-doc\.pdf/);
     const pop = page.context().waitForEvent('page');
     await page.getByRole('button', { name: 'Aperçu' }).or(page.getByRole('link', { name: 'Aperçu' })).first().click();
     const p2 = await pop;
     await p2.waitForLoadState();
     expect(p2.url()).toMatch(/files|blob|v1/);
     await p2.close();
+    await pick(page, /Note chantier renommée\.txt/);
   });
   await step(M, 'Nouvelle version', page, async () => {
     await page.locator('input[type=file]').last().setInputFiles(TXT2);
@@ -101,7 +106,7 @@ test('Documents drive: panel, upload, inspector', async ({ browser }) => {
   await step(M, 'Journal', page, async () => {
     await page.goto('/a/documents/documents');
     await ready(page);
-    await page.getByRole('button', { name: /Note chantier renommée\.txt/ }).first().click();
+    await pick(page, /Note chantier renommée\.txt/);
     for (const e of ['Ajouté', 'Nouvelle version', 'Version restaurée', 'Renommé', 'Verrouillé', 'Déverrouillé', 'Détails modifiés']) await expect(page.getByText(e, { exact: true }).first()).toBeVisible();
   });
   await step(M, 'Corbeille (inspector) + Restaurer', page, async () => {
@@ -178,7 +183,7 @@ test('Workspaces, tags, settings, rights', async ({ browser }) => {
     await f.fill('3');
     await f.blur();
     await expect(page.getByText('Rien n\'a été modifié : saisissez un nombre entier de jours, de 7 à 3650.')).toBeVisible();
-    await fetch('http://127.0.0.1:8441/advance?ms=4000000', { method: 'POST' });
+    await expirePin();
     await f.fill('45');
     await f.blur();
     const pin = page.getByLabel(/PIN/).last();
@@ -186,7 +191,6 @@ test('Workspaces, tags, settings, rights', async ({ browser }) => {
     await pin.fill('482913');
     await page.keyboard.press('Enter');
     await page.waitForLoadState('networkidle');
-    await fetch('http://127.0.0.1:8441/reset', { method: 'POST' });
     await page.reload();
     await ready(page);
     await expect(page.getByLabel('Délai de suppression (jours)')).toHaveValue('45');

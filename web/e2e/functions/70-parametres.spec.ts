@@ -1,13 +1,12 @@
 // Paramètres (docs/functions/parametres.md): settings page, people, roles, devices, enrolment links, company, AI screens.
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql } from './helpers';
+import { asRole, op, sql, expirePin } from './helpers';
 import { step } from './rec';
 
 const M = 'parametres';
 const ready = async (p: Page) => { await p.waitForLoadState('networkidle'); await expect(p.locator('.o-state--loading')).toHaveCount(0); };
-const pin = async (p: Page) => { const f = p.getByLabel(/PIN/).last(); if (await f.isVisible({ timeout: 3000 }).catch(() => false)) { await f.fill('482913'); await p.keyboard.press('Enter'); } };
-const expirePin = () => fetch('http://127.0.0.1:8441/advance?ms=4000000', { method: 'POST' });
-const resetClock = () => fetch('http://127.0.0.1:8441/reset', { method: 'POST' });
+const pin = async (p: Page) => { const f = p.getByLabel(/PIN/).last(); if (await f.waitFor({ timeout: 3000 }).then(() => true, () => false)) { await f.fill('482913'); await p.keyboard.press('Enter'); } };
+const resetClock = async () => undefined;
 test.describe.configure({ mode: 'serial' });
 
 test('Paramètres généraux', async ({ browser }) => {
@@ -106,14 +105,14 @@ test('Paramètres généraux', async ({ browser }) => {
     await expect(page.getByText(/voix de l'application|voix d'homme/i).first()).toBeVisible();
     await page.getByRole('link', { name: 'Ma langue', exact: true }).first().click();
     await expect(page.getByRole('button', { name: 'العربية' })).toBeVisible();
-    await expect(page.getByRole('link', { name: "Installer l'application" }).or(page.getByRole('button', { name: "Installer l'application" })).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Voir comment' })).toBeVisible();
   });
   await step(M, 'Récupération du compte', page, async () => {
     await page.getByRole('link', { name: 'Récupération du compte', exact: true }).first().click();
     await expect(page.getByText('Code de récupération du propriétaire')).toBeVisible();
     await page.getByLabel(/E-mail de récupération/).fill('proprio.test@example.com');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).first().click();
-    await expect(page.getByText('proprio.test@example.com').first()).toBeVisible();
+    await expect(page.getByLabel(/E-mail de récupération/)).toHaveValue('proprio.test@example.com');
     await expect(page.getByRole('button', { name: 'Envoyer un code de vérification' })).toBeVisible();
   });
   await step(M, 'Formule et limites', page, async () => {
@@ -173,6 +172,9 @@ test('Utilisateurs, nouvelle personne, appareils, identifiants', async ({ browse
     await page.locator('select').first().selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await pin(page);
+    await expect(page.getByText("Fait. Comment donner l'accès à Samir Test Fonction ?")).toBeVisible();
+    await expect(page.getByRole('button', { name: "Donner l'accès" })).toBeVisible();
+    await page.getByRole('button', { name: 'Plus tard' }).click();
     await expect(page).toHaveURL(/utilisateurs/);
     await ready(page);
     await expect(page.getByText('Samir Test Fonction').first()).toBeVisible();
@@ -180,7 +182,9 @@ test('Utilisateurs, nouvelle personne, appareils, identifiants', async ({ browse
     await page.goto('/a/parametres/nouvel-utilisateur');
     await page.getByLabel('Nom', { exact: true }).fill('Doublon Numéro');
     await page.getByPlaceholder('06 12 34 56 78').fill('0661223344');
+    await page.locator('select').first().selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await pin(page);
     await expect(page.getByText("Ce numéro est déjà celui d'une autre personne.")).toBeVisible();
   });
   await page.goto('/a/parametres/utilisateurs');

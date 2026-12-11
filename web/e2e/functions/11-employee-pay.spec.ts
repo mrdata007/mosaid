@@ -1,6 +1,6 @@
 // Employee record part 2: tabs, archive / reactivate, Salaire, Paie tab dialogs, Photo manquante, rights.
 import { expect, test, type Page } from '@playwright/test';
-import { asRole, op, sql } from './helpers';
+import { asRole, op, sql, expirePin } from './helpers';
 import { skip, step } from './rec';
 
 const M = 'employes-paie';
@@ -129,7 +129,7 @@ test('Paie tab dialogs', async ({ browser }) => {
     await dlg.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText('RIB non valide : il faut 24 chiffres avec la bonne clé.')).toBeVisible();
     // the PIN window (60 min) is moved past: the API must ask for the PIN again
-    await fetch('http://127.0.0.1:8441/advance?ms=4000000', { method: 'POST' });
+    await expirePin();
     await dlg.getByLabel('RIB').fill('1234 5678 9012 3456 7890 1234');
     await dlg.getByRole('button', { name: 'Enregistrer' }).click();
     const pin = page.getByLabel(/PIN/).last();
@@ -137,7 +137,6 @@ test('Paie tab dialogs', async ({ browser }) => {
     await pin.fill('482913');
     await page.keyboard.press('Enter');
     await expect(page.getByText('Enregistré').first()).toBeVisible();
-    await fetch('http://127.0.0.1:8441/reset', { method: 'POST' });
   });
   await page.close();
 });

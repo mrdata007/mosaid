@@ -7,11 +7,12 @@ export const PIN = '482913';
 export const STATE = join(tmpdir(), 'mosaid-ft-rh.json');
 export const AUTH = (role: string) => join(tmpdir(), `mosaid-ft-auth-${role}.json`);
 export const state = () => JSON.parse(readFileSync(STATE, 'utf8')) as { codes: Record<string, string>; companyId: string; userIds: Record<string, string> };
-export const CONTROL = 'http://127.0.0.1:8441';
+export const WEB = process.env.MOSAID_FT_WEB ?? 'http://localhost:4450';
+export const CONTROL = process.env.MOSAID_FT_CONTROL ?? 'http://127.0.0.1:8451';
 
 /** Enrol a role (first link) in a fresh context and keep its cookies in a file. */
 export async function enrolRole(browser: Browser, role: string): Promise<void> {
-  const ctx = await browser.newContext({ baseURL: 'http://localhost:4440', locale: 'fr', timezoneId: 'Africa/Casablanca' });
+  const ctx = await browser.newContext({ baseURL: WEB, locale: 'fr', timezoneId: 'Africa/Casablanca' });
   const page = await ctx.newPage();
   await page.goto(`/enrol#c=${state().codes[`${role}1`]}`);
   await page.getByLabel(/^Code PIN/).fill(PIN);
@@ -23,7 +24,7 @@ export async function enrolRole(browser: Browser, role: string): Promise<void> {
 }
 
 export async function asRole(browser: Browser, role: string, opts: { locale?: string; viewport?: { width: number; height: number } } = {}): Promise<{ ctx: BrowserContext; page: Page }> {
-  const ctx = await browser.newContext({ baseURL: 'http://localhost:4440', storageState: AUTH(role), locale: opts.locale ?? 'fr', timezoneId: 'Africa/Casablanca', viewport: opts.viewport ?? { width: 1280, height: 631 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ baseURL: WEB, storageState: AUTH(role), locale: opts.locale ?? 'fr', timezoneId: 'Africa/Casablanca', viewport: opts.viewport ?? { width: 1280, height: 631 }, acceptDownloads: true });
   const page = await ctx.newPage();
   // a fresh 60-minute PIN window for every context (the suite is longer than one window)
   await page.goto('/');
@@ -67,4 +68,10 @@ export async function freshCode(role: string): Promise<string> {
   const r = await fetch(`${CONTROL}/enrol?role=${role}`);
   if (!r.ok) throw new Error(await r.text());
   return r.text();
+}
+
+/** Make every session's PIN window stale (3 h ago) in the database, so the next PIN-gated op asks for the PIN for real.
+ * (The old clock shift moved only the API's clock; the database gates read their own, so they never asked.) */
+export async function expirePin(): Promise<void> {
+  await sql("UPDATE auth.sessions SET pin_verified_at = now() - interval '3 hours', step_up_renewed_at = now() - interval '3 hours'");
 }

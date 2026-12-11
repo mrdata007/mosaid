@@ -1,5 +1,5 @@
 // Arabic and phone pass over the main screens of the group: RTL, Western digits only, no raw keys, no sideways scroll.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from '@playwright/test';
@@ -29,9 +29,10 @@ test('Arabic desktop and phone pass', async ({ browser }) => {
       const info = await page.evaluate(() => {
         const text = document.body.innerText;
         const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 2 && getComputedStyle(e).position !== 'fixed'; }).length;
-        return { dir: document.documentElement.dir, hasIndic: /[٠-٩۰-۹]/.test(text), raw: (text.match(/\b[a-z]{3,}\.[a-zA-Z]{2,}\.[a-zA-Z.]{2,}\b/g) ?? []).slice(0, 3), overflow: document.documentElement.scrollWidth - window.innerWidth, wide, len: text.length };
+        return { signedIn: /^[1-9][0-9]*$/.test(document.querySelector('#app')?.getAttribute('data-permissions') ?? ''), dir: document.documentElement.dir, hasIndic: /[٠-٩۰-۹]/.test(text), raw: (text.match(/\b[a-z]{3,}\.[a-zA-Z]{2,}\.[a-zA-Z.]{2,}\b/g) ?? []).slice(0, 3), overflow: document.documentElement.scrollWidth - window.innerWidth, wide, len: text.length };
       });
       const problems: string[] = [];
+      if (!info.signedIn) problems.push('not signed in (login screen shown)');
       if (info.dir !== 'rtl') problems.push(`dir=${info.dir}`);
       if (info.hasIndic) problems.push('Arabic-Indic digits');
       if (info.raw.length) problems.push(`raw keys ${info.raw.join(',')}`);
@@ -40,6 +41,8 @@ test('Arabic desktop and phone pass', async ({ browser }) => {
       if (info.len < 40) problems.push('blank page');
       out.push(`${vp.name} ${route} (${role}): ${problems.length ? '❌ ' + problems.join('; ') : '✅'}`);
       if (problems.length) await page.screenshot({ path: join(process.cwd(), '..', 'docs', 'functions', 'shots', 'shell', `${vp.name}-${route.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => undefined);
+      mkdirSync(join(tmpdir(), 'ar'), { recursive: true });
+      await page.screenshot({ path: join(tmpdir(), 'ar', `${vp.name}-${route.replace(/[^a-z0-9]+/gi, '-')}.jpg`), type: 'jpeg', quality: 55 }).catch(() => undefined);
       await ctx.close();
     }
   }

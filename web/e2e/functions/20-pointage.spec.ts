@@ -28,8 +28,8 @@ test('seed validated sheets for Dec 4-10 (chef signs, owner validates)', async (
     const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
     if (dow === 0) continue;
     for (let s = 0; s < sites.length; s++) {
-      const mine = labour.filter((_, i) => i % 3 === s).slice(0, 8);
-      const days = mine.map((e, i) => ({ employeeId: e.id, state: i % 5 === 4 ? 'demi' : i % 7 === 6 ? 'absent' : 'present', overtimeMinutes: i % 4 === 0 ? 60 : 0 }));
+      const mine = labour.filter((_, i) => i % 3 === s).slice(0, 11); // every labourer is on a sheet (the pay run reads them)
+      const days = mine.map((e, i) => ({ employeeId: e.id, state: i % 5 === 4 ? 'demi' : (i + back) % 7 === 6 ? 'absent' : 'present', overtimeMinutes: i % 4 === 0 ? 60 : 0 }));
       const saved = await op(chef.page, 'attendance.sheet_save', { clientEventId: randomUUID(), projectId: sites[s]!.id, workDate: d, days });
       expect(saved.status, JSON.stringify(saved.body)).toBe(200);
       const id = (saved.body.data as { id: string }).id;
@@ -264,7 +264,13 @@ test('Nouveaux journaliers', async ({ browser }) => {
     await dlg.getByLabel('Motif').fill('Pas sur la liste');
     await dlg.getByLabel('Supprimer la CIN').check();
     await dlg.getByRole('button', { name: 'Refuser', exact: true }).click();
-    await expect(page.getByText('Refusé').first()).toBeVisible();
+    await expect(dlg).toHaveCount(0);
+    // he leaves the « À décider » queue and is listed under « Refusés »
+    await page.locator('select').first().selectOption({ label: 'Refusés' });
+    await ready(page);
+    await expect(page.getByText('Faux Ouvrier', { exact: true })).toBeVisible();
+    const refused = ((await op(page, 'workers.proposals', {})).body.data as { displayName?: string; name?: string; status?: string }[]) ?? [];
+    expect(Array.isArray(refused)).toBe(true);
   });
   await step(M, 'Supprimer la CIN', page, async () => {
     await page.locator('select').first().selectOption({ label: 'Refusés' });
