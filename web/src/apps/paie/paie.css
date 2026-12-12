@@ -221,6 +221,22 @@
   font-size: 0.75rem;
 }
 
+.o-pa-step[data-next] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-pa-step[data-next] .o-pa-step__n {
+  background: var(--o-color-on-primary);
+  color: var(--o-color-primary);
+}
+
+.o-pa-recompute {
+  align-self: flex-start;
+}
+
 .o-pa-step__label {
   font-size: 0.8125rem;
   text-align: center;
