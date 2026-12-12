@@ -7,7 +7,9 @@
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
 import { inboxGet, textChatStatus } from '@erp/contract';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { ChatIcon } from '../views/icons-shell';
 import { useTranslation } from 'react-i18next';
 import { useMatch } from 'react-router';
 import { useApiClient, useOp } from '../api/query';
@@ -43,7 +45,7 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-export function AssistantWidget() {
+export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation('shell');
   const session = useSession();
   const client = useApiClient();
@@ -60,6 +62,12 @@ export function AssistantWidget() {
   const canUseText = textStatus?.allowed === true;
   const hasAnyRight = canUploadFile || canUseVoice || canUseText;
 
+  // Resolve the portal after the navbar mounts, without rerendering the routed page.
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setHeader(hasAnyRight && !hiddenByMode ? headerRef?.current ?? null : null);
+  }, [headerRef, hasAnyRight, hiddenByMode]);
+
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [side, setSide] = useState<FloatingSide>(() => (readPref<boolean>(`assistant.start`, false, isBool) ? 'start' : 'end'));
@@ -68,6 +76,7 @@ export function AssistantWidget() {
   const [hasUnread, setHasUnread] = useState(false);
   const [dragDx, setDragDx] = useState<number | null>(null);
 
+  const opener = useRef<HTMLButtonElement | null>(null);
   const fabRef = useRef<HTMLButtonElement>(null);
   const closeTimer = useRef<number | null>(null);
   const panelId = useId();
@@ -179,7 +188,7 @@ export function AssistantWidget() {
       closeTimer.current = null;
       setClosing(false);
       setOpen(false);
-      requestAnimationFrame(() => fabRef.current?.focus());
+      requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : fabRef.current)?.focus());
     };
     const delay = closeDelay();
     if (delay === 0) {
@@ -229,13 +238,20 @@ export function AssistantWidget() {
     }
   };
 
+  const togglePanel = (button: HTMLButtonElement) => {
+    if (open && !closing) closePanel();
+    else {
+      opener.current = button;
+      openPanel();
+    }
+  };
+
   const onFabClick = () => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    if (open && !closing) closePanel();
-    else openPanel();
+    if (fabRef.current) togglePanel(fabRef.current);
   };
 
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
@@ -243,6 +259,14 @@ export function AssistantWidget() {
 
   return (
     <div className="mo-asst-root" data-side={side}>
+      {header && createPortal(
+        <button type="button" className="o-assistant-shortcut" aria-expanded={open && !closing}
+          aria-controls={open ? panelId : undefined} onClick={event => togglePanel(event.currentTarget)}>
+          <ChatIcon />
+          <bdi>{t('assistant.name')}</bdi>
+        </button>,
+        header,
+      )}
       <button
         ref={fabRef}
         type="button"

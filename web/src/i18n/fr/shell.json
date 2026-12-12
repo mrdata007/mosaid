@@ -147,6 +147,7 @@
     "notActivatedHelp": "Mosaid lui remettra sa fiche d'accès après l'avoir rappelé sur son numéro."
   },
   "assistant": {
+    "name": "Mosaid IA",
     "open": "Ouvrir Mosaid IA",
     "unread": "Nouveau statut de document dans Mosaid IA"
   },

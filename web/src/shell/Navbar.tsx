@@ -1,5 +1,5 @@
 // Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
@@ -231,7 +231,7 @@ function UserMenu({
   );
 }
 
-export function Navbar() {
+export function Navbar({ assistantSlot }: { assistantSlot?: Ref<HTMLSpanElement> }) {
   const { t } = useTranslation('shell');
   const match = useMatch('/a/:app/*');
   const { apps } = useShellConfig();
@@ -261,6 +261,7 @@ export function Navbar() {
       sections={app && app.id !== 'accueil' && <><AppSections app={app} /><PhoneMenu app={app} /></>}
       utilities={
         <>
+          <span ref={assistantSlot} className="o-assistant-slot" />
           {!phone && <ActivityMenu />}
           <NoticeMenu />
           <UserMenu

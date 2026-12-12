@@ -165,6 +165,8 @@ test.describe('gate 3: V5 screens', () => {
   });
 
   test('draft invoice (C-11)', async ({ page }) => {
+    // The confirmation preview shows today's invoice date and the computed due date.
+    await page.clock.setFixedTime(new Date('2026-12-12T10:00:00Z'));
     await mockApi(page);
     await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
     await expect(page.locator('.o-lines__row').first()).toBeVisible();

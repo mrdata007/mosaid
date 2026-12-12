@@ -448,7 +448,8 @@ html[data-customer]:lang(ar) {
   min-inline-size: 0;
 }
 .design-header .o-navbar__systray {
-  min-inline-size: 0;
+  /* Give up search field width before the action buttons reach the window edge. */
+  min-inline-size: min-content;
   flex: 0 1 auto;
 }
 .design-header > .design-search {
