@@ -661,6 +661,11 @@
     "endorsementReturned": "أُرجع في {{date}}"
   },
   "bills": {
+    "sources": {
+      "label": "مستندات الفاتورة الأصلية",
+      "order": "طلب الشراء",
+      "receipt": "الاستلام"
+    },
     "draft": "مسودة",
     "opening": "رصيد افتتاحي",
     "sansPiece": "بدون مستند",

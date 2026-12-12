@@ -186,6 +186,9 @@ describe('Block C API', () => {
     expect(poBill.lines[0]!.itemId).toBe(L.cat.screw);
     expect(poBill.lines[0]!.receiptLineId).toBeTruthy();
     expect(poBill.lines[0]!.receiptSourceNumber).toBe(po.displayNumber);
+    expect(poBill.lines[0]).toMatchObject({
+      purchaseOrderId: poId, purchaseOrderNumber: po.displayNumber, receiptId: rcId, receiptNumber: expect.stringMatching(/^BRF-\d{4}-\d{4}$/),
+    });
 
     // Direct bill with an item line (no receipt) -> receiptLineId null, receiptSourceNumber null.
     const { id: directBillId } = await data<{ id: string }>('bills.propose', buyer, {
@@ -198,5 +201,6 @@ describe('Block C API', () => {
     const directBill = await data<{ lines: { itemId: string | null; receiptLineId?: string | null; receiptSourceNumber?: string | null }[] }>('bills.get', buyer, { billId: directBillId });
     expect(directBill.lines[0]!.receiptLineId).toBeNull();
     expect(directBill.lines[0]!.receiptSourceNumber).toBeNull();
+    expect(directBill.lines[0]).toMatchObject({ purchaseOrderId: null, purchaseOrderNumber: null, receiptId: null, receiptNumber: null });
   });
 });

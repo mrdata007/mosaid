@@ -641,6 +641,11 @@
     "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
+    "sources": {
+      "label": "Documents à l’origine de la facture",
+      "order": "Bon de commande",
+      "receipt": "Réception"
+    },
     "draft": "Brouillon",
     "opening": "Solde d'ouverture",
     "sansPiece": "Sans pièce",

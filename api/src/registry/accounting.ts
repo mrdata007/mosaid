@@ -431,7 +431,12 @@ export const ACCOUNTING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
                                       'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id, 'projectId', l.project_id,
-                                      'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                      'purchaseOrderId', po.id, 'receiptId', rc.id,
+                                      'purchaseOrderNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                                                  THEN app._doc_display_number('purchase_order', po.year, po.number) END,
+                                      'receiptNumber', CASE WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
+                                                            THEN app._doc_display_number('receipt', rc.year, rc.number) END,
+                                      'receiptSourceNumber', CASE WHEN rc.id IS NOT NULL AND po.year IS NOT NULL AND po.number IS NOT NULL
                                                                   THEN app._doc_display_number('purchase_order', po.year, po.number)
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
                                                                   THEN app._doc_display_number('receipt', rc.year, rc.number) END,
@@ -442,7 +447,8 @@ export const ACCOUNTING_ENTRIES = [
                                LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
                                LEFT JOIN public.receipt_lines rl ON rl.company_id = l.company_id AND rl.id = l.receipt_line_id
                                LEFT JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
-                               LEFT JOIN public.purchase_orders po ON po.company_id = rc.company_id AND po.id = rc.purchase_order_id
+                               LEFT JOIN public.purchase_order_lines pl ON pl.company_id = l.company_id AND pl.id = l.po_service_line_id
+                               LEFT JOIN public.purchase_orders po ON po.company_id = l.company_id AND po.id = coalesce(rc.purchase_order_id, pl.purchase_order_id)
                               WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id

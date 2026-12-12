@@ -99,6 +99,7 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   const drafted = await call<{lines:{description:string;poServiceLineId:string}[]}>('bills.get',{billId:bill});
   const source = drafted.lines[0]!;
   expect(source.poServiceLineId).toBeTruthy();
+  expect(source).toMatchObject({ purchaseOrderId:po, receiptId:null, receiptNumber:null, receiptSourceNumber:null });
   const actualLine = {description:source.description,qty:1.5,lineTotalCentimes:240,vatCentimes:40,vatRateBp:2000};
   const totals = {totalCentimes:240,vatCentimes:40};
   await call('bills.update',{billId:bill,header:totals,lines:[actualLine]});

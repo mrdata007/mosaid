@@ -166,6 +166,10 @@ export const billsGet = defineOp({
         projectId: Id.nullable().optional(),
         /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
         receiptSourceNumber: z.string().nullable().optional(),
+        purchaseOrderId: Id.nullable().optional(),
+        purchaseOrderNumber: z.string().nullable().optional(),
+        receiptId: Id.nullable().optional(),
+        receiptNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */
         description: z.string().nullable(),
         qty: z.string().nullable(),
