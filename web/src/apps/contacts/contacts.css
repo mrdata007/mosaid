@@ -168,6 +168,25 @@ html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) .o-action-manage
 
     .o-form-view .o-cp { padding-inline: var(--mo-s-2); }
     .o-form-view .o-cp__start > .o-btn { padding-inline: var(--mo-s-2); }
+    :is(.o-cp__start, .o-form-crumbs):has(.o-form-dirty[data-visible]) { align-items: flex-start; }
+
+    .o-form-dirty[data-visible] .o-form-dirty__btn:first-child {
+      padding-inline: var(--mo-s-3);
+      border-radius: var(--mo-r-sm);
+      background: var(--design-accent);
+      color: var(--design-on-accent);
+    }
+
+    .o-form-crumbs__row:has(.o-form-dirty[data-visible]) {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: var(--mo-s-2);
+    }
+
+    .o-form-crumbs__row:has(.o-form-dirty[data-visible]) .o-form-crumbs__current {
+      flex: 1 1 var(--mo-s-11);
+    }
+
     .o-smart-buttons {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
