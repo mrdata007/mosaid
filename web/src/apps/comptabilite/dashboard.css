@@ -52,3 +52,47 @@
 [data-customer] .o-jcard .o-jcard__amount .mo-money {
   white-space: nowrap;
 }
+
+/* A single focus stop per destination. Balances without a destination stay plain text. */
+[data-customer] .o-jcard .o-jcard__destination {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  align-items: center;
+  min-block-size: var(--mo-s-10);
+  border-radius: var(--mo-s-3);
+}
+
+[data-customer] .o-jcard__destination:is(:hover, :focus-visible) {
+  background: var(--o-color-primary-light);
+}
+
+[data-customer] .o-jcard__label {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-inline-size: 0;
+}
+
+[data-customer] .o-jcard__label svg {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+[data-customer] .o-jcard__stat[data-stat="overdue"] .o-jcard__label {
+  font-weight: var(--mo-weight-bold);
+}
+
+[data-customer] .o-jcard__destination .o-jcard__amount {
+  color: var(--o-color-text-strong);
+  font-weight: var(--mo-weight-bold);
+}
+
+@media (width < 48em) {
+  [data-customer] .o-jcard .o-jcard__destination {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--mo-s-2);
+  }
+}
