@@ -3,7 +3,7 @@
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
 import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
@@ -62,7 +62,7 @@ function RoutedContent() {
 }
 
 function Frame() {
-  const [assistantSlot, setAssistantSlot] = useState<HTMLElement | null>(null);
+  const assistantSlot = useRef<HTMLSpanElement>(null);
   const granted = usePermissions();
   const isPoste = Boolean(useMatch('/a/poste/*'));
   return (
@@ -70,7 +70,7 @@ function Frame() {
       <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
         <PlanStrip />
         <LegacyPermissions>
-          <Navbar assistantSlot={setAssistantSlot} />
+          <Navbar assistantSlot={assistantSlot} />
           <main className="o-action-manager">
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
@@ -82,7 +82,7 @@ function Frame() {
           </main>
         </LegacyPermissions>
         <ErrorBoundary fallback={() => null}>
-          <AssistantWidget header={assistantSlot} />
+          <AssistantWidget headerRef={assistantSlot} />
         </ErrorBoundary>
       </div>
     </VoiceChatProvider>

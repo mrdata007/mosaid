@@ -7,7 +7,7 @@
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
 import { inboxGet, textChatStatus } from '@erp/contract';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatIcon } from '../views/icons-shell';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +45,7 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-export function AssistantWidget({ header }: { header?: HTMLElement | null }) {
+export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLElement | null> }) {
   const { t } = useTranslation('shell');
   const session = useSession();
   const client = useApiClient();
@@ -61,6 +61,12 @@ export function AssistantWidget({ header }: { header?: HTMLElement | null }) {
   const canUseVoice = voice?.status?.isOwner === true;
   const canUseText = textStatus?.allowed === true;
   const hasAnyRight = canUploadFile || canUseVoice || canUseText;
+
+  // Resolve the portal after the navbar mounts, without rerendering the routed page.
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setHeader(hasAnyRight && !hiddenByMode ? headerRef?.current ?? null : null);
+  }, [headerRef, hasAnyRight, hiddenByMode]);
 
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);

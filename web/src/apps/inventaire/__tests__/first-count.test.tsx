@@ -54,7 +54,7 @@ afterEach(cleanup);
 
 /** Nouveau, a depot, "Une zone", then the area fields; saved -> the sheet. */
 async function startArea(r: ReturnType<typeof renderAt>, fill: (u: typeof r.user) => Promise<void>) {
-  await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
+  await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, { timeout: 15_000 }));
   const location = await screen.findByRole('combobox', { name: 'Emplacement' });
   await r.user.selectOptions(location, await within(location).findByRole('option', { name: 'Dépôt principal' }));
   await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');

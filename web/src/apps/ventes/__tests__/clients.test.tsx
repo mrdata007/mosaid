@@ -3,7 +3,7 @@
 // and creates go to the Checker, opened by the database).
 import { initialsOf } from '../../../views/kanban/KanbanView';
 import { mePermissions } from '@erp/contract';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ const PERSON = demoCustomers().find((c) => !c.isCompany && c.active)!;
 describe('Clients kanban / list (V-07)', () => {
   it('kanban by default: archived left out without a facet, initials (never a photo, no grey placeholder), Archivé shows only them', async () => {
     // The first visit loads the action and its screens through Suspense.
-    const { user, calls } = await act(async () => renderAt('/a/ventes/clients'));
+    const { user, calls } = renderAt('/a/ventes/clients');
     expect(await screen.findByText(`1-${active.length} / ${active.length}`, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(calls('customers.list')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     expect(document.querySelectorAll('.o-facet')).toHaveLength(0);
