@@ -23,7 +23,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
-import logoUrl from '../assets/mosaid-logo.svg';
+import { MosaidLogo } from '../shell/MosaidLogo';
 import { useSession } from '../auth/session';
 import { SessionLoading } from '../auth/pages';
 import { withStepUp } from '../auth/step-up';
@@ -128,7 +128,7 @@ function Frame({ children, label }: { children: ReactNode; label: string }) {
   return (
     <main className="mo-terms" aria-label={label}>
       <header className="mo-terms__bar">
-        <img className="mo-terms__logo" src={logoUrl} alt={t('logo')} />
+        <MosaidLogo className="mo-terms__logo" alt={t('logo')} />
         <AuthLanguageToggle />
       </header>
       {children}

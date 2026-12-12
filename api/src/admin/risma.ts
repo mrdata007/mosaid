@@ -31,7 +31,7 @@ export const RISMA_DEFAULTS: Readonly<RismaIdentity> = Object.freeze({
   legalName: 'RISMA Technologies',
   legalForm: 'SASU',
   capital: '100 000 DH',
-  address: 'Boulevard Moulouya, Résidence Sami Center n° 10, 5e étage, bureau n° 60, Lotissement Selouane, Oulfa',
+  address: 'BD MOULOUYA LOT SELOUANE IMMEUBLE SAMICENTER 5 EME ETAGE NUM 60 OULFA',
   city: 'Casablanca',
   rc: null,
   rcCity: 'Casablanca',

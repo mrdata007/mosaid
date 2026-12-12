@@ -28,6 +28,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { currentLanguage } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { DateInput } from '../../views/form/DateInput';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -260,7 +261,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
           </fieldset>
         )}
         <Field id={`${id}-date`} label={t('occ.paidOn')}>
-          <input id={`${id}-date`} type="date" className="o-field__input" dir="ltr" aria-invalid={(tried && bad.date) || undefined} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+          <DateInput id={`${id}-date`} invalid={Boolean(tried && bad.date)} value={paidOn || null} onChange={(v) => setPaidOn(v ?? '')} formatHint />
         </Field>
         <Field id={`${id}-desc`} label={t('occ.description')}>
           <input id={`${id}-desc`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.description) || undefined} value={description} onChange={(e) => setDescription(e.target.value)} />

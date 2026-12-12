@@ -301,7 +301,7 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
   await user.selectOptions(sel, lineId);
   await user.click(form.getByRole('button', { name: 'Lier au relevé bancaire' }));
   await waitFor(() => expect(calls('issued.link_bank_line')).toHaveLength(1));
-  expect(await form.findByText(/Débité sur le relevé le/)).toHaveTextContent('2026-11-20');
+  expect(await form.findByText(/Débité sur le relevé le/)).toHaveTextContent('20/11/2026');
 
   // Switch to AR and verify Arabic labels + unlink button.
   i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);

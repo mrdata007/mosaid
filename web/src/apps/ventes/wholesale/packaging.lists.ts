@@ -41,6 +41,7 @@ export const CONDITIONNEMENTS_LIST = defineLocalList({
   noCreate: true,
   rowOpens: false,
   minRows: 4,
+  emptyHelp: { titleKey: 'ventes:listEmpty.packagingsTitle', bodyKeys: ['ventes:listEmpty.packagingsHelp'] },
 });
 
 const CODE_SEARCH: SearchDef = {

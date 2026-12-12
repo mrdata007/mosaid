@@ -1,7 +1,7 @@
 // Function-test harness (RH + shell group, 2026-12-11): the REAL API on a throw-away PGlite database with one company,
 // payroll switched on, a company legal sheet filled, and one enrolment link per role. Ports and state file come from env
 // (MOSAID_FT_API_PORT, MOSAID_FT_CONTROL_PORT, MOSAID_FT_ORIGIN, MOSAID_FT_STATE). Run with api's tsx:
-//   node ../api/node_modules/tsx/dist/cli.mjs e2e/functions/rh-server.ts
+//   node ../api/node_modules/tsx/dist/cli.mjs e2e/functions-rh/rh-server.ts
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';

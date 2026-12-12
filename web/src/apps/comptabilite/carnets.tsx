@@ -18,6 +18,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { normalizeDigits } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -218,7 +219,7 @@ export function NewBookDialog({ accounts, onClose }: { accounts: Account[]; onCl
           'lastLeaf',
           <input id={`${ids}-lastLeaf`} className="o-field__input" dir="ltr" inputMode="numeric" value={last} aria-invalid={numbersInvalid} onChange={(e) => setLast(e.target.value)} />,
         )}
-        {field('receivedOn', <input id={`${ids}-receivedOn`} className="o-field__input" type="date" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />)}
+        {field('receivedOn', <DateInput id={`${ids}-receivedOn`} value={receivedOn || null} onChange={(v) => setReceivedOn(v ?? '')} formatHint />)}
         {field('note', <input id={`${ids}-note`} className="o-field__input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />)}
         <p className="o-dialog__text">{label(ck(kind === 'cheque' ? 'hintCheque' : 'hintLcn'))}</p>
         {problem && (

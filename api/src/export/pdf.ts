@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { heightOf, text } from '../pdf/arabic.js';
+import { heightOf, text, textWidth } from '../pdf/arabic.js';
 import { display, localDate, type Lang } from './columns.js';
 import { disclaimer, type Report, type ReportName } from './reports.js';
 
@@ -36,8 +36,31 @@ export async function reportPdf(report: Report, name: ReportName, lang: Lang, st
   let y = margin;
   const columns = rtl ? [...report.columns].reverse() : report.columns;
   const weights = columns.map((c) => (c.id === 'partnerName' ? 2.9 : c.type === 'text' || c.type === 'enum' ? 1.5 : 1));
-  const sum = weights.reduce((a, b) => a + b, 0);
-  const widths = weights.map((w) => (w * width) / sum);
+  const cells = (row: Record<string, unknown>) => columns.map((c) => display(c.get(row, lang), c.type));
+  const body = [...report.rows, ...report.footerRows].map(cells);
+  // A document number must never wrap (FA-2026-0048 -> FA-2026-004 / 8): a `code` column is at least as wide as its
+  // longest value (bold, to be safe). The other columns share what is left, by weight.
+  doc.font('Helvetica-Bold').fontSize(8);
+  const minimum = columns.map((c, i) =>
+    c.type === 'code' ? Math.max(textWidth(doc, c[lang]), ...body.map((r) => textWidth(doc, r[i] ?? ''))) + 9 : 0,
+  );
+  const widths = weights.map(() => 0);
+  const fixed = new Set<number>();
+  for (let again = true; again; ) {
+    again = false;
+    const rest = width - [...fixed].reduce((a, i) => a + minimum[i]!, 0);
+    const sum = weights.reduce((a, w, i) => a + (fixed.has(i) ? 0 : w), 0);
+    weights.forEach((w, i) => {
+      if (fixed.has(i)) return;
+      if (minimum[i]! > (w * rest) / sum) {
+        fixed.add(i);
+        again = true;
+      }
+    });
+  }
+  const rest = width - [...fixed].reduce((a, i) => a + minimum[i]!, 0);
+  const free = weights.reduce((a, w, i) => a + (fixed.has(i) ? 0 : w), 0);
+  weights.forEach((w, i) => (widths[i] = fixed.has(i) ? minimum[i]! : (w * rest) / free));
   function line(s: string, size: number, bold = false) {
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size);
     const opts = { width, align } as const;
@@ -79,16 +102,7 @@ export async function reportPdf(report: Report, name: ReportName, lang: Lang, st
     );
   }
   header();
-  for (const row of report.rows)
-    drawRow(
-      columns.map((c) => display(c.get(row, lang), c.type)),
-      false,
-    );
-  for (const row of report.footerRows)
-    drawRow(
-      columns.map((c) => display(c.get(row, lang), c.type)),
-      true,
-    );
+  body.forEach((values, n) => drawRow(values, n >= report.rows.length ? true : false));
   if (report.notes?.length) {
     y += 6;
     for (const note of report.notes) {

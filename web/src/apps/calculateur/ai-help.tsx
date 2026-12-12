@@ -38,6 +38,7 @@ import { apiBase } from '../../api/transport';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { useAiGate } from '../../terms/ai-gate';
+import { DateInput } from '../../views/form/DateInput';
 import { Loading } from '../../views/states/states';
 import { fileUrl } from '../documents/logic';
 import { money, useCalcWrite } from './ui';
@@ -540,10 +541,10 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
           <span>{t('ai.supplier')}</span>
           <input value={supplier} maxLength={120} onChange={(e) => setSupplier(e.target.value)} />
         </label>
-        <label className="o-calc-ai__field">
-          <span>{t('ai.listDate')}</span>
-          <input type="date" value={listDate} onChange={(e) => setListDate(e.target.value)} dir="ltr" />
-        </label>
+        <div className="o-calc-ai__field">
+          <label htmlFor={`calc-list-date-${draft.id}`}>{t('ai.listDate')}</label>
+          <DateInput id={`calc-list-date-${draft.id}`} value={listDate || null} onChange={(v) => setListDate(v ?? '')} formatHint />
+        </div>
       </div>
       <fieldset className="o-calc-ai__basis">
         <legend>{t('ai.basis.label')}</legend>
