@@ -18,13 +18,16 @@ for (const lang of ['fr', 'ar'] as const) {
       const ops = [...mine, ...defaultOps({ permissions }).filter(f => !mine.some(m => m.op.name === f.op.name))];
       await mockApi(page, { ops });
       await page.goto(`/a/accueil/accueil?lang=${lang}`);
-      const today = page.locator('.o-accueil-today');
+      const today = page.locator('.design-metrics + .o-accueil-today');
       const week = today.locator('[data-next="week"]');
       await expect(week).toContainText(/126\s*000\s*000,00/);
       await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await page.evaluate(() => document.fonts.ready);
       await expect(page.locator('[data-tile="purchases"]')).toBeAttached();
+      const metrics = (await page.locator('.design-metrics').boundingBox())!;
+      expect((await today.boundingBox())!.y).toBeGreaterThanOrEqual(metrics.y + metrics.height);
+      await today.locator('.o-accueil-today__tasks').scrollIntoViewIfNeeded();
       await expect(week).toBeInViewport({ ratio: 1 });
       expect(await week.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await expect(today.locator('a[href="/a/achats/bons?f=to_receive"]')).toBeInViewport({ ratio: 1 });

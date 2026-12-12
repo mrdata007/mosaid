@@ -476,6 +476,7 @@ export function AccueilPage() {
   };
   // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
   const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
+  const today = <Today tiles={tiles} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />;
   const body = () => {
     const failed = asked.filter((q) => q.isError);
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
@@ -507,6 +508,7 @@ export function AccueilPage() {
                 <TileView key={tile.id} tile={tile} />
               ))}
             </ul>
+            {today}
             {granted.has('sales.view') && (
               <Suspense fallback={<Loading rows={3} />}>
                 <SalesPanel />
@@ -576,7 +578,7 @@ export function AccueilPage() {
                 }
                 return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
               })()}
-              <Today tiles={tiles} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
+              {!tiles.length && today}
               <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               <ErrorBoundary fallback={() => null}>
                 <FinanceWeekTile />

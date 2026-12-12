@@ -474,7 +474,8 @@ a.o-accueil__tile:focus-visible {
 .o-accueil-today nav svg { color: var(--design-accent); }
 .o-accueil-today nav a:is(:hover, :focus-visible) { background: var(--design-selected); }
 @media (width < 48em) {
-  .design-workspace .o-accueil-today { order: 1; }
+  /* Share the metrics' order so their DOM order also holds on phones. */
+  .design-workspace .o-accueil-today { order: 2; }
 }
 @media (width < 64em) {
   .o-accueil-today__grid { grid-template-columns: minmax(0, 1fr); }
