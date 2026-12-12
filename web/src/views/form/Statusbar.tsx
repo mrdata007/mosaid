@@ -1,12 +1,13 @@
 // Statusbar (catalogue V-03 §2): action buttons on the left (primary first), the record's steps as
 // chevrons on the right; the current step is highlighted. While an action runs, all buttons are disabled.
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useLabel } from '../../shell/context';
 import type { FormAction, Step } from './types';
 
 export function Statusbar<R>({
   actions,
   primaryId,
+  links,
   steps,
   current,
   busy,
@@ -14,6 +15,7 @@ export function Statusbar<R>({
   onStep,
 }: {
   actions: FormAction<R>[];
+  links?: ReactNode;
   primaryId?: string | null | undefined;
   steps: Step[];
   current: string;
@@ -46,6 +48,7 @@ export function Statusbar<R>({
   return (
     <div className="o-statusbar">
       <div className="o-statusbar__buttons">
+        {links}
         {actions.map((a) => (
           <button
             key={a.id}
