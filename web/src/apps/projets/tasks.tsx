@@ -126,6 +126,8 @@ export interface TaskDraft {
   title: string;
   project: Option | null;
   assignees: string[];
+  assignedNames: Option[];
+  canAssign: boolean;
   tags: string[];
   deadline: string | null;
   planned: string;
@@ -140,6 +142,8 @@ export function taskDraft(r: Task | null): TaskDraft {
     title: r?.title ?? '',
     project: r ? { value: r.projectId, label: r.projectName } : null,
     assignees: r?.assignees.map((a) => a.employeeId) ?? [],
+    assignedNames: r?.assignees.map((a) => ({ value: a.employeeId, label: a.name })) ?? [],
+    canAssign: r?.canEdit ?? true,
     tags: r?.tagIds ?? [],
     deadline: r?.deadline ?? null,
     planned: formatMinutes(r?.plannedMinutes ?? null),
@@ -177,6 +181,12 @@ function useStageOptions(d: TaskDraft): Option[] {
   return (q.data ?? []).map((s) => ({ value: s.id, label: s.name }));
 }
 
+// A reader already has the task's assignees. Only an editor needs the employee directory.
+function useAssigneeOptions(d: TaskDraft): Option[] {
+  const choices = useEmployeeOptions(d.canAssign);
+  return d.canAssign ? choices : d.assignedNames;
+}
+
 type TF = FieldDef<TaskDraft, Task>;
 
 export const TASK_FORM: FormDef<Task, TaskDraft> = {
@@ -188,6 +198,7 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'project_task', recordId: r.id }),
+  chatterNeeds: ['tasks.manage'],
   titleStar: true,
   titleField: { id: 'title', labelKey: pk('fields.title'), widget: 'char', required: true, placeholderKey: pk('fields.titlePlaceholder'), get: (d) => d.title, set: (d, v) => ({ ...d, title: String(v ?? '') }) },
   title: (r) => r?.title ?? null,
@@ -234,7 +245,7 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   left: [
     { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, stageId: null }), readOnly: (r) => r !== null } satisfies TF,
     { id: 'parent', labelKey: pk('fields.parent'), widget: 'char', get: (_d, r) => r?.parentTitle ?? null, readOnly: () => true, hidden: (r) => !r?.parentTitle } satisfies TF,
-    { id: 'assignees', labelKey: pk('fields.assignees'), widget: 'tags', useOptions: useEmployeeOptions, get: (d) => d.assignees, set: (d, v) => ({ ...d, assignees: v as string[] }) } satisfies TF,
+    { id: 'assignees', labelKey: pk('fields.assignees'), widget: 'tags', useOptions: useAssigneeOptions, get: (d) => d.assignees, set: (d, v) => ({ ...d, assignees: v as string[] }) } satisfies TF,
     { id: 'tags', labelKey: pk('fields.tags'), widget: 'tags', useOptions: useTagOptions, get: (d) => d.tags, set: (d, v) => ({ ...d, tags: v as string[] }) } satisfies TF,
   ],
   right: [

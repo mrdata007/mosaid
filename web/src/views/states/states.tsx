@@ -84,7 +84,7 @@ export function ErrorState({ error, onRetry, message, shape = 'danger' }: { erro
       <Shape s={shape} className="o-state__shape" />
       <p className="o-state__title">{message ?? t(errorKey(error))}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
-      {onRetry && (
+      {onRetry && !(error instanceof ApiFailure && error.status === 403) && (
         <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>
           {t('states.retry')}
         </button>

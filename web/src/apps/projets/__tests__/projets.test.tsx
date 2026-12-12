@@ -247,6 +247,32 @@ describe('project form by role', () => {
     expect(ventes.calls(projectsSheet.name)).toHaveLength(0);
   });
 
+  it.each(['production', 'ventes'] as const)('does not request a restricted project thread for %s', async (role) => {
+    const view = renderAt(`/a/projet/projets/${projId(1)}`, { role });
+    expect(await screen.findByRole('heading', { name: 'Cuisine villa Anfa' })).toBeVisible();
+    expect(document.querySelector('.o-chatter')).toBeNull();
+    for (const name of ['chatter.thread', 'chatter.summary', 'activities.for_record']) expect(view.calls(name)).toHaveLength(0);
+  });
+
+  it.each(['production', 'ventes'] as const)('checks task rights separately from project rights for %s', async (role) => {
+    const view = renderAt(`/a/projet/taches/${taskId(2)}`, { role });
+    expect(await screen.findByRole('heading', { name: 'Découpe des panneaux' })).toBeVisible();
+    if (role === 'production') await waitFor(() => expect(view.calls('chatter.summary')).toHaveLength(1));
+    expect(view.calls('employees.faces')).toHaveLength(role === 'production' ? 1 : 0);
+    expect(await screen.findByText('Rachid Ouazzani')).toBeVisible();
+    for (const name of ['chatter.thread', 'chatter.summary', 'activities.for_record']) {
+      expect(view.calls(name)).toHaveLength(role === 'production' ? 1 : 0);
+    }
+  });
+
+  it('keeps discussion and activities on a managed project', async () => {
+    const view = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'owner' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await waitFor(() => expect(view.calls('chatter.thread')).toHaveLength(1));
+    expect(view.calls('chatter.summary')).toHaveLength(1);
+    expect(view.calls('activities.for_record')).toHaveLength(1);
+  });
+
   it('close refused while hours wait (decision 13): the sentence and the way to À valider; after validation it closes', async () => {
     const { user, pj, calls } = renderAt(`/a/projet/projets/${projId(1)}`);
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
