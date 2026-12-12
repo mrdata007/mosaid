@@ -450,6 +450,23 @@ describe('office day', () => {
   });
 });
 
+it('lets a legacy site phone re-save an existing sheet without expectedRevision and keeps explicit zero strict', async () => {
+  const key = { projectId: siteA, workDate: yesterday() };
+  const first = { ...key, clientEventId: randomUUID(), days: [{ employeeId: ahmed, state: 'present' }] };
+  const { id } = await data<{ id: string }>('attendance.sheet_save', shop(), first);
+  const edit = { ...key, clientEventId: randomUUID(), days: [{ employeeId: ahmed, state: 'demi' }] };
+  expect(await data('attendance.sheet_save', shop(), edit)).toEqual({ id });
+  expect(await data('attendance.sheet_save', shop(), edit)).toEqual({ id });
+  for (const expectedRevision of [0, 1]) {
+    expect(await call('attendance.sheet_save', shop(), { ...first, clientEventId: randomUUID(), expectedRevision }))
+      .toEqual(err(409, 'stale'));
+  }
+  expect(await data('attendance.sheet_get', shop(), key)).toMatchObject({
+    sheet: { id, revision: 2, status: 'brouillon' },
+    days: [{ employeeId: ahmed, state: 'demi' }],
+  });
+});
+
 describe('read-only company (trial ended)', () => {
   it('reads work; save and sign are refused', async () => {
     await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [C.co.companyId]));
