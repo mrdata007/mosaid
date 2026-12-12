@@ -82,6 +82,7 @@
   --mo-text-md: 14px;   /* body, cells, inputs, buttons */
   --mo-text-lg: 16px;   /* breadcrumbs, card titles */
   --mo-text-xl: 20px;   /* section titles, KPI numbers */
+  --mo-text-title-mobile: 24px; /* record title on a phone */
   --mo-text-2xl: 28px;  /* record title on a form sheet */
   --mo-leading-tight: 1.2;
   --mo-leading: 1.45;

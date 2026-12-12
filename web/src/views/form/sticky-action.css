@@ -9,13 +9,23 @@
     display: none;
   }
 
+  /* Keep the scroll viewport above the action, including when a field receives keyboard focus. */
+  .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary) {
+    --form-footer: calc(var(--mo-s-10) + 2 * var(--mo-s-4) + env(safe-area-inset-bottom));
+  }
+
+  .o-form-view[data-sticky-action] > .o-content {
+    margin-block-end: var(--form-footer, 0);
+    scroll-padding-block: var(--mo-s-3);
+  }
+
   .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary)::after {
     content: "";
     position: fixed;
     inset-inline: 0;
     inset-block-end: 0;
     z-index: 39;
-    block-size: calc(4.75rem + env(safe-area-inset-bottom, 0rem));
+    block-size: var(--form-footer);
     border-block-start: thin solid var(--o-color-border);
     background-color: var(--o-color-surface);
     pointer-events: none;
@@ -23,11 +33,11 @@
 
   .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary:not(.o-btn--primary ~ .o-btn--primary) {
     position: fixed;
-    inset-inline: 0.75rem;
-    inset-block-end: calc(0.75rem + env(safe-area-inset-bottom, 0rem));
+    inset-inline: var(--mo-s-4);
+    inset-block-end: calc(var(--mo-s-4) + env(safe-area-inset-bottom));
     z-index: 40;
     box-sizing: border-box;
-    min-block-size: max(var(--mo-control-h), var(--o-btn-h));
+    min-block-size: var(--mo-s-10);
     block-size: auto;
     inline-size: auto;
     white-space: normal;
