@@ -93,6 +93,25 @@ beforeAll(async () => {
   await app.ready();
 });
 
+it('manually entering an unread bill keeps the source, links both directions and rejects a second entry', async () => {
+  const { item, file } = await send('achats', null);
+  const input = { clientEventId: randomUUID(), inboxItemId: item, header: { supplierId: C.p.supplier, supplierRef: 'TEST-INBOX-07' } };
+  expect((await op('bills.propose', tok('owner'), { ...input, fileId: file })).status).toBe(400);
+  expect((await op('bills.propose', tok('owner'), { ...input, kind: 'credit_note' })).status).toBe(400);
+  expect((await op('bills.propose', tok('owner', 'Z'), input)).status).toBe(404);
+  const made = await op<{ id: string }>('bills.propose', tok('achats'), input);
+  expect(made.status, made.code).toBe(200);
+  expect(await op('bills.propose', tok('achats'), input)).toEqual(made);
+  expect((await op('bills.propose', tok('owner'), { ...input, clientEventId: randomUUID() })).code).toBe('already_decided');
+  expect((await op('bills.get', tok('achats'), { billId: made.data.id })).data).toMatchObject({
+    inboxItemId: item, photoPath: `file:${file}`, withoutFile: false, supplierRef: 'TEST-INBOX-07',
+  });
+  expect((await op('inbox.get', tok('owner'), { id: item })).data).toMatchObject({
+    status: 'drafted', linkedType: 'supplier_invoice', linkedId: made.data.id,
+  });
+  expect((await download(tok('achats'), file)).statusCode).toBe(200);
+});
+
 afterAll(async () => {
   await app.close();
   await pool.end();

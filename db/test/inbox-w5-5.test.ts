@@ -450,6 +450,30 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     expect(achatsAudit.filter((r) => r.hr_gate === 'hr')).toEqual([]);
   });
 
+  it('manual entry locks a cleared item once, retains all pages and rolls back on an invalid bill', async () => {
+    const buyer = C.as('achats');
+    const pages = [await internalPage(buyer, 'TEST-manual-1'), await internalPage(buyer, 'TEST-manual-2')];
+    const item = await val<string>(buyer, 'SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v', [randomUUID(), pages]);
+    const sql = "SELECT app.propose_supplier_bill_with_source_once($1, NULL, 'invoice', $2::jsonb, '[]', NULL, $3)::text AS v";
+    const args = [randomUUID(), JSON.stringify({ supplier_id: C.p.supplier, supplier_ref: 'TEST-07' }), item];
+    await fails(val(buyer, sql, args), 'hr_gate_blocked');
+    await val(buyer, 'SELECT app.inbox_confirm_not_hr($1)::text AS v', [item]);
+    await fails(val(C.as('ventes'), sql, args), 'forbidden_role');
+    await fails(val(Z.as('owner'), sql, args), 'not_found');
+    await fails(val(buyer, sql, [args[0], JSON.stringify({ supplier_id: Z.p.supplier }), item]), 'not_found');
+    expect(await val(buyer, 'SELECT linked_id AS v FROM inbox_items WHERE id = $1', [item])).toBeNull();
+    const bill = await val<string>(buyer, sql, args);
+    expect(await val(buyer, sql, args)).toBe(bill);
+    await fails(val(buyer, sql, [randomUUID(), args[1], item]), 'already_decided');
+    expect(await admin('SELECT photo_path, supplier_ref FROM supplier_invoices WHERE id = $1', [bill])).toEqual([
+      { photo_path: `file:${pages[0]}`, supplier_ref: 'TEST-07' },
+    ]);
+    expect(await admin('SELECT linked_id, status, class FROM inbox_items WHERE id = $1', [item])).toEqual([
+      { linked_id: bill, status: 'drafted', class: 'supplier_invoice' },
+    ]);
+    expect(await admin('SELECT file_id FROM inbox_item_files WHERE item_id = $1 ORDER BY page_no', [item])).toEqual(pages.map(file_id => ({ file_id })));
+  });
+
   it('auth.inbox_apply_hr_gate is one-way (idempotent on same verdict, already_decided on flip) and 6-arg bills.propose enforces hr_gate=clear + accepted', async () => {
     const f1 = await internalPage(C.as('achats'), 'one-way-hr');
     const id1 = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Doc') ::text AS v`, [randomUUID(), [f1]]);

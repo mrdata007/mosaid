@@ -403,6 +403,10 @@ export const ACCOUNTING_ENTRIES = [
                            'openingRef', b.opening_ref, 'totalCentimes', b.total_centimes,
                            'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
+                           'inboxItemId', (SELECT i.id FROM public.inbox_items i
+                              WHERE i.company_id = b.company_id AND i.linked_type = 'supplier_invoice'
+                                AND i.linked_id = b.id AND i.binned_at IS NULL AND i.hr_gate = 'clear'
+                                AND app.has_permission('inbox.view') ORDER BY i.id LIMIT 1),
                            'madeWithoutFile', b.made_without_file, 'fromPurchaseOrder', b.from_purchase_order, 'correctsId', b.corrects_id,
                            'fiscalOperation', b.cgi_operation, 'creditNoteReason', app.supplier_credit_note_reason(b.id),
                            'fileCheck', (SELECT json_build_object(

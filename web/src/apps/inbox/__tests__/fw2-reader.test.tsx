@@ -69,6 +69,13 @@ describe('FW2 MOS-UX-009: an unread item says the reader state and the next step
     expect(box).toHaveAttribute('data-reader', 'off');
     await user.click(within(box).getByRole('link', { name: 'Saisir la facture à la main' }));
     expect(router.state.location.pathname).toBe('/a/comptabilite/factures-fournisseurs/new');
+    expect(new URLSearchParams(router.state.location.search).get('inboxItem')).toBe(IB.unread);
+  });
+
+  it('does not offer manual entry without the right to process the original', async () => {
+    renderAt(`${BASE}?item=${IB.unread}`, false, { permissions: OFFICE.filter((p) => p !== 'inbox.process') });
+    await screen.findByText(/Lecture automatique désactivée sur ce serveur/);
+    expect(screen.queryByRole('link', { name: 'Saisir la facture à la main' })).toBeNull();
   });
 
   it('received, reader on: waiting for its turn (no next step to take yet)', async () => {

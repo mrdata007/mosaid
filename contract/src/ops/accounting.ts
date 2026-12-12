@@ -120,6 +120,8 @@ export const billsGet = defineOp({
   name: 'bills.get',
   input: z.strictObject({ billId: Id }),
   output: BillRow.extend({
+    /** Only when the caller can open the inbox document. */
+    inboxItemId: Id.nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
