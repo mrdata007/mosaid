@@ -64,6 +64,11 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   expect((await client.op('projects.budget_from_calc',owner,{id})).body.code).toBe('invalid_transition');
   await win(e);
   const draft = String((await sql("SELECT app.create_project('Projet','placeholder:web') AS id"))[0]!.id);
+  expect(await call('plan.status', {})).toMatchObject({ isOwner: true, tier: 'marches' });
+  expect(await client.data('plan.status', 'worker', {})).toMatchObject({ isOwner: false });
+  for (const op of ['projects.budget_from_calc', 'project_lots.seed_from_calc']) {
+    expect((await client.op(op, 'worker', { id, projectId: draft })).body.code).toBe('forbidden_role');
+  }
   const {projectId} = await call<{projectId:string}>('project_lots.seed_from_calc',{id,projectId:draft});
   expect(projectId).toBe(draft);
   expect(await call('project_lots.seed_from_calc',{id,projectId:draft})).toEqual({projectId});
@@ -139,6 +144,8 @@ it('allocates stock once across repeated lines and creates separate drafts for t
   await client.costs(owner,e,e.lines.map(l => ({lineId:l.id,unitCostCentimes:7,costBasis:1})));
   await win(await client.get(owner,id));
   const {projectId} = await call<{projectId:string}>('projects.budget_from_calc',{id});
+  expect(await call('projects.budget_from_calc', { id })).toEqual({ projectId });
+  expect(await call('projects.calc_compare', { id })).toMatchObject({ projectId, byLot: null });
   const plan = await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id});
   const materials = plan.lines.filter(l => l.kind==='material');
   expect(materials).toHaveLength(2);

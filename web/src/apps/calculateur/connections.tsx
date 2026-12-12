@@ -193,7 +193,12 @@ export function WonJob({ id }: { id: string }) {
   };
   return <section className="o-calc-connections">
     {rights.pro && (report.isPending ? <Loading rows={2} /> : report.isError ? <ErrorState error={report.error} />
-      : report.data ? <ComparisonReport data={report.data} /> : rights.perms.has('projects.manage') && <>
+      : report.data ? <>
+        <Link className="o-btn o-btn--outline" to={`/a/projet/projets/${report.data.projectId}`}>{t('bridge.openProject')}</Link>
+        {report.data.byLot && rights.perms.has('sites.view') &&
+          <Link className="o-btn o-btn--outline" to={`/a/chantiers/chantiers/${report.data.projectId}`}>{t('bridge.openSite')}</Link>}
+        <ComparisonReport data={report.data} />
+      </> : rights.perms.has('projects.manage') && <>
         <h3>{t('bridge.createJob')}</h3><ProjectPicker draft id={project} onChange={setProject} />
         <button type="button" className="o-btn" disabled={write.busy} onClick={() => void seed(false)}>{t('bridge.createProject')}</button>
         {rights.perms.has('sites.manage') && <button type="button" className="o-btn" disabled={write.busy} onClick={() => void seed(true)}>{t('bridge.createSite')}</button>}
