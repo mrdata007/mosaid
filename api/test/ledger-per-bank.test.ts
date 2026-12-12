@@ -35,7 +35,7 @@ async function data<T>(name: string, token: string, payload: object = {}): Promi
   return r.body.data as T;
 }
 
-const makeRib = (suffix: string) => `00778000012345678901${suffix.padStart(4, '0')}`;
+const makeRib = (suffix: '1111' | '2222') => suffix === '1111' ? '007780000123456789361111' : '007780000123456789852222';
 const filesMasterKey = { id: 'test-k1', key: Buffer.alloc(32, 7) };
 
 beforeAll(async () => {

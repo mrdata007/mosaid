@@ -18,7 +18,7 @@ test('Comptes bancaires: Nouveau, Modifier, Définir par défaut, Désactiver', 
   console.log('CB DLG', await dialogText(o));
   await d.getByLabel(/Libellé/).fill('Compte principal Attijari');
   await d.getByLabel(/^Banque/).fill('Attijariwafa bank');
-  await d.getByLabel(/RIB/).fill('007780000123456789012345');
+  await d.getByLabel(/RIB/).fill('007780000123456789392345');
   await d.locator('footer .o-btn--primary').click();
   await pinIfAsked(o, 2500);
   await expect(d).toHaveCount(0, { timeout: 15_000 });
@@ -28,7 +28,7 @@ test('Comptes bancaires: Nouveau, Modifier, Définir par défaut, Désactiver', 
   const d2 = o.getByRole('dialog');
   await d2.getByLabel(/Libellé/).fill('Compte secondaire CIH');
   await d2.getByLabel(/^Banque/).fill('CIH');
-  await d2.getByLabel(/RIB/).fill('230780000987654321098765');
+  await d2.getByLabel(/RIB/).fill('230780000987654321298765');
   await d2.locator('footer .o-btn--primary').click();
   await pinIfAsked(o, 2500);
   await expect(d2).toHaveCount(0, { timeout: 15_000 });

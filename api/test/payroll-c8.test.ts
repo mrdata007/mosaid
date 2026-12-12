@@ -203,6 +203,18 @@ describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => 
       return { keyId, encB64: Buffer.concat(parts).toString('base64'), wrappedKey };
     };
     const emitter = await sealTestRib('bank', 'b1', VALID_RIB_BANK);
+    for (const [bad, code] of [['1234', 'rib_length'], [BAD_MOD97_RIB, 'rib_invalid'], [VALID_RIB_BANK, 'rib_unreadable']] as const) {
+      const source = await sealTestRib('bank', 'b1', bad);
+      await expect(validateAndUnsealTransferData({
+        company_id: cId, company_name: 'Atlas', execution_date: '2026-03-31',
+        run: { id: 'r1', year: 2026, month: 3, number: 'PAIE-2026-0001' },
+        bank_account: {
+          id: 'b1', label: 'TEST Paie', bank_name: 'TEST', rib_last4: bad.slice(-4),
+          rib_key_id: source.keyId, rib_enc_b64: code === 'rib_unreadable' ? 'AAAA' : source.encB64, wrapped_key: source.wrappedKey,
+        },
+        beneficiaries: [],
+      }, MASTER)).rejects.toMatchObject({ code, detail: 'TEST Paie' });
+    }
     await expect(validateAndUnsealTransferData({
       company_id: cId,
       company_name: 'Atlas',

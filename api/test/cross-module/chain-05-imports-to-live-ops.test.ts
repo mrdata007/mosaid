@@ -394,7 +394,7 @@ describe('chain 5, company A: import engine -> live operations', () => {
   it('step 4: pay ONE imported supplier bill by cheque (book -> reserve -> print -> handover); aging and ledger move exactly', async () => {
     const before = await entriesOf(h.A.companyId);
     billId = (await h.t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM supplier_invoices WHERE company_id = $1 AND opening_ref = 'OUV-F-0001'`, [h.A.companyId])))[0]!.id;
-    const bank = await kop('bank_accounts.add', { clientEventId: randomUUID(), label: 'Compte chaîne 5', bankName: 'Banque test', rib: '007000000000000000006789' });
+    const bank = await kop('bank_accounts.add', { clientEventId: randomUUID(), label: 'Compte chaîne 5', bankName: 'Banque test', rib: '007000000000000000796789' });
     expect(bank.status, JSON.stringify(bank.body)).toBe(200);
     bankAccountId = (bank.body.data as { id: string }).id;
     const book = await kdata<{ id: string }>('instrument_books.create', { clientEventId: randomUUID(), bankAccountId, kind: 'cheque', series: randomUUID(), firstNumber: '0005000', lastNumber: '0005009' });

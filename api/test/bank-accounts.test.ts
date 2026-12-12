@@ -18,8 +18,8 @@ let b: SeededCompany;
 let importer: SeededCompany;
 const master = { id: 'test-bank', key: Buffer.alloc(32, 11) };
 const now = new Date('2026-11-21T11:00:00Z');
-const rib = '000000000000000000006789';
-const replacement = 'RIB FICTIF É 🧪 11.11 67-89';
+const rib = '000000000000000000546789';
+const replacement = '0117 8000 0123.4567 8983-6789';
 const log: string[] = [];
 const newAccount = (label: string) => ({ clientEventId: randomUUID(), label, bankName: 'Banque fictive', rib });
 
@@ -73,6 +73,10 @@ it('refuses unauthenticated, stale PIN and non-cash sessions before creating a c
   expect(await op('bank_accounts.add', 'staleA', input)).toEqual(refused(401, 'pin_required'));
   expect(await op('bank_accounts.add', 'workerA', input)).toEqual(refused(403, 'forbidden_role'));
   expect(await op('bank_accounts.add', 'ownerA', { ...input, rib: 'Fictif 123' })).toEqual(refused(400, 'invalid_input'));
+  for (const bad of ['1234', 'RIB FICTIF É 🧪 11.11 67-89', '007780000123456789012345', '00778000012345678901239', '0077800001234567890123960']) {
+    expect(await op('bank_accounts.add', 'ownerA', { ...input, rib: bad })).toEqual(refused(400, 'invalid_input'));
+    expect(await op('bank_accounts.edit', 'ownerA', { ...input, accountId: randomUUID(), rib: bad })).toEqual(refused(400, 'invalid_input'));
+  }
   expect(await op('bank_accounts.add', 'ownerA', { ...input, rib: 'Fictif 1234 \uD800' })).toEqual(refused(400, 'invalid_input'));
   expect(await op('bank_accounts.add', 'ownerA', { ...input, label: 'Fictif \uD800' })).toEqual(refused(400, 'invalid_input'));
   expect(await op('bank_accounts.add', 'ownerA', { ...input, bankName: 'Fictif \uDC00' })).toEqual(refused(400, 'invalid_input'));

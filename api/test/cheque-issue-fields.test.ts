@@ -9,7 +9,7 @@ import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
 let db: TestDb, company: SeededCompany, other: SeededCompany, pool: ReturnType<typeof poolFor>, app: ReturnType<typeof buildServer>;
 let chequeBook: string, lcnBook: string, otherBook: string;
-const rib = '007000000000000000006789';
+const rib = '007000000000000000796789';
 const hash = (name: string) => createHash('sha256').update('test-fields-' + name).digest('hex');
 const op = (name: string, payload: object, who = 'buyer') => app.inject({
   method: 'POST', url: '/v1/op/' + name, payload, headers: { ...bearer(who), 'accept-language': 'fr' },

@@ -385,7 +385,7 @@ describe('Chain 01 — order to cash + VAT', () => {
     const finance = tok('finance');
     const owner = tok('owner');
     bankAccountId = (
-      await op<{ id: string }>('bank_accounts.add', owner, { clientEventId: ev(), label: 'Compte fictif', bankName: 'Banque Fictive', rib: '000000000000000000001234' })
+      await op<{ id: string }>('bank_accounts.add', owner, { clientEventId: ev(), label: 'Compte fictif', bankName: 'Banque Fictive', rib: '000000000000000000031234' })
     ).id;
     // Partial payment: LCN 600,00 due today, allocated to the invoice.
     lcnId = (
