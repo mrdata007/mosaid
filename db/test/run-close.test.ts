@@ -474,3 +474,32 @@ it('counts an overlapping start before its finish without charging open time', a
       .toEqual([{ daily_labour: { '2026-03-10': 6000 } }]);
   }
 });
+
+it.each([
+  { ageHours: 24, minutes: 240 }, // Forgotten yesterday. All four hours belong to A.
+  { ageHours: 12, minutes: 240 }, // B expires exactly at 08:00.
+  { ageHours: 10, minutes: 180 }, // Split 08:00–10:00, then full time until noon.
+  { ageHours: 1, minutes: 120 },  // Recent start. Both runs cover the entire shift.
+])('limits open work to 12 hours when run B started $ageHours h before 08:00', async ({ ageHours, minutes }) => {
+  const s = await fresh();
+  const office = s.as('office');
+  const owner = s.as('owner');
+  const [project] = await t.asUser(office, q => q<{ id: string }>("SELECT app.create_project('Bureau', 'test/b.jpg') AS id"));
+  await t.asUser(office, q => q('SELECT app.accept_project($1, 500000)', [project!.id]));
+  const a = await newRun(office, s.prod.product, '1', project!.id);
+  const b = await newRun(office, s.prod.product, '1');
+  await t.asUser(s.as('worker'), q => q("SELECT app.record_step_event($1,$2,$3,$4,'start',$5)",
+    [crypto.randomUUID(), b, s.prod.s1, s.prod.e1, at(-60 * ageHours)]));
+  await acceptPendingSteps(t, office, b);
+  await work(s, a, s.prod.s1, s.prod.e1, 0, 240);
+
+  const labour = minutes * 100; // 6,000 centimes per hour
+  expect(await stepMinutes(owner, a)).toEqual([{ minutes, labour }]);
+  expect(await stepMinutes(owner, b)).toEqual([]);
+  expect(await actuals(owner, project!.id)).toMatchObject({ minutes, labour });
+  await close(office, a);
+  expect(await stepMinutes(owner, a)).toEqual([{ minutes, labour }]);
+  expect(await t.asAdmin(q => q('SELECT daily_labour FROM run_step_totals WHERE run_id=$1', [a])))
+    .toEqual([{ daily_labour: { '2026-03-10': labour } }]);
+  await expect(close(office, b)).rejects.toThrow('run_not_closable');
+});
