@@ -162,7 +162,6 @@
   "board": {
     "quickCreate": "إنشاء فرصة تجارية",
     "quickIn": "إنشاء فرصة تجارية في {{stage}}",
-    "plusGlyph": "+",
     "add": "إضافة",
     "edit": "تعديل",
     "namePlaceholder": "مثلاً: مطبخ حسب الطلب",
@@ -177,7 +176,6 @@
     "noStage": "لا توجد أي مرحلة: أضف مرحلة من الإعدادات › المراحل.",
     "activityBar": "الأنشطة: {{overdue}} متأخرة، {{today}} اليوم، {{planned}} مبرمجة",
     "stars": "الأولوية: {{label}}",
-    "gearGlyph": "⚙",
     "stageSettings": "إعدادات المرحلة {{stage}}",
     "newStage": "+ مرحلة"
   },

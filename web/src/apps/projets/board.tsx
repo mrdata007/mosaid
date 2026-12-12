@@ -15,6 +15,8 @@ import { Breadcrumbs } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { GearIcon, PlusIcon } from '../../views/icons';
+import { QuickTitle } from '../../views/kanban/QuickTitle';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withProjectEvent } from './events';
@@ -94,12 +96,9 @@ function QuickCreate({ projectId, stageId, onClose }: { projectId: string; stage
         void add();
       }}
     >
-      <label className="o-pj-quick__label">
-        {label(pk('fields.title'))}
-        <input className="o-field__input" autoFocus placeholder={label(pk('board.quickPlaceholder'))} value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
+      <QuickTitle label={label(pk('fields.title'))} placeholder={label(pk('board.quickPlaceholder'))} value={title} onChange={setTitle} />
       <div className="o-pj-quick__buttons">
-        <button type="submit" className="o-btn o-btn--primary" disabled={busy || !title.trim()}>
+        <button type="submit" className="o-btn o-btn--primary" disabled={busy}>
           {label(pk('board.add'))}
         </button>
         <button type="button" className="o-btn o-btn--secondary" onClick={onClose}>
@@ -256,10 +255,10 @@ export function ProjectBoard() {
           {canWrite && (
             <>
               <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'projet', stage: s.name })} title={label(pk('stage.edit'))} onClick={() => setEditing(s)}>
-                {label(pk('board.gearGlyph'))}
+                <GearIcon />
               </button>
               <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'projet', stage: s.name })} title={label(pk('board.quickCreate'))} onClick={() => setQuick(s.id)}>
-                {label(pk('board.plusGlyph'))}
+                <PlusIcon />
               </button>
             </>
           )}

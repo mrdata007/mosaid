@@ -162,7 +162,6 @@
   "board": {
     "quickCreate": "Créer une opportunité",
     "quickIn": "Créer une opportunité dans {{stage}}",
-    "plusGlyph": "+",
     "add": "Ajouter",
     "edit": "Modifier",
     "namePlaceholder": "par ex. Cuisine sur mesure",
@@ -177,7 +176,6 @@
     "noStage": "Aucune étape : ajoutez-en une dans Configuration › Étapes.",
     "activityBar": "Activités : {{overdue}} en retard, {{today}} aujourd'hui, {{planned}} prévues",
     "stars": "Priorité : {{label}}",
-    "gearGlyph": "⚙",
     "stageSettings": "Paramètres de l'étape {{stage}}",
     "newStage": "+ Étape"
   },

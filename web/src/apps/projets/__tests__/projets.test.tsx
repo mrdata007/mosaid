@@ -174,6 +174,11 @@ describe('the board of one project', () => {
     const { user, calls } = renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
     await screen.findByRole('link', { name: 'Montage caissons' });
     await user.click(screen.getByRole('button', { name: 'Créer une tâche dans En cours' }));
+    const title = screen.getByPlaceholderText('par ex. Découper les panneaux');
+    expect(title).toBeRequired();
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(calls(tasksCreate.name)).toHaveLength(0);
     await user.type(screen.getByPlaceholderText('par ex. Découper les panneaux'), 'Vernir les portes');
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
     await within(screen.getByRole('region', { name: 'En cours' })).findByRole('link', { name: 'Vernir les portes' });
