@@ -181,7 +181,7 @@ html[data-customer] [data-record-controls] .o-list__col-opt {
 /* UI sweep round 2: the lines editor's last column (trash, and the optional-columns button in its header) is as wide as
    that 44 px button, else the 33 px column let the table scroll sideways by 14 px at 1280 px */
 html[data-customer] .o-lines__col-trash {
-  inline-size: 44px;
+  inline-size: var(--form-hit, var(--design-hit));
 }
 html[data-customer] .o-lines__table th.o-list__opt {
   padding-inline: 0;
