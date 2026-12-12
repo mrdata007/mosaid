@@ -34,7 +34,7 @@ const number = (r: { journal: string; number: number | null; seq: number }) =>
   <bdi dir="ltr">{r.journal} {r.number ?? '#' + r.seq}</bdi>;
 
 type Row = { id: string; cells: ReactNode[]; emphasis?: boolean };
-function Table({ title, labels, rows, numeric }: { title: string; labels: string[]; rows: Row[]; numeric: number }) {
+export function Table({ title, labels, rows, numeric }: { title: string; labels: string[]; rows: Row[]; numeric: number }) {
   const label = useLabel();
   if (!rows.length) return <Empty help={label(key('empty'))} />;
   return (
@@ -274,6 +274,7 @@ export function LedgerReports() {
           {reports.map((id) => <Link key={id} className="o-link" aria-current={id === report && !entry ? 'page' : undefined}
             to={reportUrl(id, range)}>{label(menu(id))}</Link>)}
           <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
+          <Link className="o-link" to={'/a/comptabilite/declaration-tva?asOf=' + range.to}>{label('compta:menu.declaration-tva')}</Link>
         </nav>
         {!entry && <div className="o-pf-bar">
           {!asOf && <div className="o-field">

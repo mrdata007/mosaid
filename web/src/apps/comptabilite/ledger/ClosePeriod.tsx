@@ -159,6 +159,7 @@ function Month({ p, action, vatPeriod }: { p: TimeSlot; action: ReturnType<typeo
       <p><strong>{label(k(p.status))}</strong>{divider}{label(k('entries'))}{divider}{p.entries}</p>
       <nav className="o-pf-bar" aria-label={label(k('review'))}>
         {reconcile && <Link className="o-link" to={reconcile}>{label('compta:menu.rapprocher')}</Link>}
+        <Link className="o-link" to={base + 'declaration-tva?asOf=' + p.endDate}>{label('compta:menu.declaration-tva')}</Link>
         <Link className="o-link" to={reportUrl('journal-cgnc', range)}>{label('compta:menu.journal-cgnc')}</Link>
         <Link className="o-link" to={reportUrl('balance-cgnc', range)}>{label('compta:menu.balance-cgnc')}</Link>
         <Link className="o-link" to={reportUrl('cpc-cgnc', range)}>{label('compta:menu.cpc-cgnc')}</Link>

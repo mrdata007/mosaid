@@ -589,6 +589,7 @@ function YearInput({ id, year, onChange }: { id: string; year: number; onChange:
 
 export function RapportTaxes() {
   const a = useAction();
+  const declaration = useOpenable()('/a/comptabilite/declaration-tva');
   const label = useLabel();
   const ids = useId();
   const [params, setParams] = useSearchParams();
@@ -615,6 +616,9 @@ export function RapportTaxes() {
         <p className="o-pf-legal" role="note">
           {label(k('vat.note'))}
         </p>
+        {declaration && <Link className="o-btn o-btn--secondary" to={declaration + '?asOf=' + period.year + '-' + String(period.month).padStart(2, '0') + '-01'}>
+          {label('compta:menu.declaration-tva')}
+        </Link>}
         {ttc && (
           <p className="o-pf-legal o-rp-ttc-note" role="note">
             {label(k('vat.ttcNote'))}
