@@ -314,6 +314,8 @@ export const ReceiptRow = z.strictObject({
   supplierRef: z.string().nullable(),
   purchaseOrderId: Id.nullable(),
   needsCheck: z.boolean(),
+  /** Pending standalone valuation. No price, role or account identifier is exposed. */
+  valuation: z.strictObject({ assigneeName: z.string().nullable(), mine: z.boolean() }).nullable().optional(),
 });
 /**
  * Filters: status values OR-ed, AND 'needs_check'. Search: supplier, number ('BRF-2026-0012', '2026-12',
@@ -323,7 +325,7 @@ export const ReceiptRow = z.strictObject({
 export const receiptsList = defineOp({
   name: 'receipts.list',
   input: listQuery({
-    filters: ['draft', 'posted', 'cancelled', 'needs_check'],
+    filters: ['draft', 'posted', 'cancelled', 'needs_check', 'my_valuations'],
     groupBys: ['supplier', 'status'],
     searchFields: ['supplier', 'number', 'reference'],
     sortFields: ['date', 'number', 'supplier', 'status'],

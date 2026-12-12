@@ -39,6 +39,7 @@ export interface OverviewCounts {
   /** null = not allowed (no card). */
   receiptsDraft: number | null;
   receiptsCheck: number | null;
+  myValuations?: number;
   deliveriesDraft: number | null;
   /** stock.view_movements: the internal transfers card. */
   internal: boolean;
@@ -55,7 +56,10 @@ export function overviewCards(c: OverviewCounts): OpCard[] {
       titleKey: k('receipts'),
       to: `${BASE}/receptions`,
       todo: { count: c.receiptsDraft, to: `${BASE}/receptions?f=draft` },
-      links: c.receiptsCheck ? [{ id: 'check', text: i18n.t('overview.toCheck', { ns: 'inventaire', count: c.receiptsCheck }), to: `${BASE}/receptions?f=needs_check` }] : [],
+      links: [
+        ...(c.myValuations ? [{ id: 'valuations', text: i18n.t('receipts.valuation.queue', { ns: 'inventaire', count: c.myValuations }), to: `${BASE}/receptions?f=my_valuations` }] : []),
+        ...(c.receiptsCheck ? [{ id: 'check', text: i18n.t('overview.toCheck', { ns: 'inventaire', count: c.receiptsCheck }), to: `${BASE}/receptions?f=needs_check` }] : []),
+      ],
     });
   if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: { count: 0, to: `${BASE}/interne` }, links: [] });
   if (c.deliveriesDraft !== null) cards.push({ id: 'deliveries', titleKey: k('deliveries'), to: `${BASE}/livraisons`, todo: { count: c.deliveriesDraft, to: `${BASE}/livraisons?f=draft` }, links: [] });
@@ -191,10 +195,12 @@ export function InventaireOverview() {
   const receipts = useOp(receiptsList, { ...COUNT, limit: 80, groupKey: null, purchaseOrderId: null, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeReceipts });
   const needsCheckFallback = seeReceipts && receipts.data !== undefined && receipts.data.total > receipts.data.rows.length;
   const toCheck = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['draft', 'needs_check'], sort: { field: 'date', dir: 'desc' } }, { enabled: needsCheckFallback });
+  const valuationFallback = needsCheckFallback && grants(granted, ['costs.view', 'purchases.manage', 'purchases.post']);
+  const valuations = useOp(receiptsList, { ...COUNT, groupKey: null, purchaseOrderId: null, filters: ['my_valuations'], sort: { field: 'date', dir: 'desc' } }, { enabled: valuationFallback });
   const deliveries = useOp(deliveriesList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const returns = useOp(deliveryReturnsList, { ...COUNT, filters: ['draft'], sort: { field: 'date', dir: 'desc' } }, { enabled: seeDeliveries });
   const locations = useOp(locationsList, {});
-  const used = [...(seeReceipts ? [receipts, ...(needsCheckFallback ? [toCheck] : [])] : []), ...(seeDeliveries ? [deliveries, returns] : []), locations];
+  const used = [...(seeReceipts ? [receipts, ...(needsCheckFallback ? [toCheck] : []), ...(valuationFallback ? [valuations] : [])] : []), ...(seeDeliveries ? [deliveries, returns] : []), locations];
   const body = () => {
     if (used.some((q) => q.isPending)) return <Loading rows={4} />;
     const failed = used.find((q) => q.error);
@@ -205,6 +211,7 @@ export function InventaireOverview() {
     const cards = overviewCards({
       receiptsDraft: seeReceipts ? (receipts.data?.total ?? 0) : null,
       receiptsCheck: seeReceipts ? receiptsCheckCount : null,
+      myValuations: valuationFallback ? (valuations.data?.total ?? 0) : (receipts.data?.rows.filter((r) => r.valuation?.mine).length ?? 0),
       deliveriesDraft: seeDeliveries ? (deliveries.data?.total ?? 0) : null,
       internal: grants(granted, ['stock.view_movements']),
       returnsDraft: seeDeliveries ? (returns.data?.total ?? 0) : null,
