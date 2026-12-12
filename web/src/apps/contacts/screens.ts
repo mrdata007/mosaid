@@ -5,6 +5,7 @@ import '../../i18n/ns/contacts';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { defineKanban } from '../../views/kanban/types';
 import type { AppScreens } from '../registry';
 import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, supplierFormDef } from '../comptabilite/fournisseurs';
 import { CLIENT_FORM } from '../ventes/clients.form';
@@ -17,8 +18,24 @@ import './contacts.css';
 const CONTACT_FORM = withPartnerFieldMessages(CLIENT_FORM);
 const SUPPLIER_FORM = withPartnerFieldMessages(supplierFormDef(CLIENT_FORM as never));
 
+// Keep the dialling prefix and spaced groups together, including in an Arabic card.
+export function contactSubtitle(phone: string | null, city: string): string {
+  if (!phone) return city;
+  const number = `\u2066${phone}\u2069`;
+  return city ? `${number} · ${city}` : number;
+}
+
+const customers = defineKanban({
+  ...CLIENTS_KANBAN,
+  subtitle: (row) => contactSubtitle(row.phone, CLIENTS_KANBAN.subtitle(row)),
+});
+const suppliers = defineKanban({
+  ...FOURNISSEURS_KANBAN,
+  subtitle: (row) => contactSubtitle(row.phone, FOURNISSEURS_KANBAN.subtitle(row)),
+});
+
 export const SCREENS: AppScreens = {
-  contacts: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CONTACT_FORM },
-  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: SUPPLIER_FORM },
+  contacts: { list: CLIENTS_LIST, kanban: customers, form: CONTACT_FORM },
+  fournisseurs: { list: FOURNISSEURS_LIST, kanban: suppliers, form: SUPPLIER_FORM },
   ...Object.fromEntries(Object.entries(CONFIG_LISTS).map(([id, list]) => [id, { list }])),
 };
