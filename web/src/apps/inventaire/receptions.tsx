@@ -55,7 +55,7 @@ function ValuationNotice({ rec }: { rec: Receipt }) {
   const ns = 'inventaire';
   return (
     <p className="o-form-banner" role="status" data-tone="warning">
-      <strong>{i18n.t('receipts.valuation.pending', { ns })}</strong>{' '}
+      <strong>{i18n.t('receipts.valuation.pending', { ns })} </strong>
       {v.mine ? i18n.t('receipts.valuation.instructions', { ns })
         : v.assigneeName ? i18n.t('receipts.valuation.assigned', { ns, name: iso(v.assigneeName) })
         : i18n.t('receipts.valuation.unassigned', { ns })}
