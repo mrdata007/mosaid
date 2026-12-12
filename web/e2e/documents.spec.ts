@@ -200,6 +200,11 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
     const workspace = page.getByRole('navigation', { name: lang === 'fr' ? 'Espace de travail' : 'مساحة العمل' });
     await expect(workspace.locator('button[data-level][aria-current]')).toBeVisible();
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
+    // Equal inline padding alone cannot detect a caret stuck on the wrong side in RTL.
+    const caret = workspace.locator('.o-docs__caret').first();
+    await expect(caret).toBeVisible();
+    const caretOnLeft = await caret.evaluate((el) => el.getBoundingClientRect().left < el.nextElementSibling!.getBoundingClientRect().left);
+    expect(caretOnLeft).toBe(lang === 'fr');
     return workspace.evaluate((el) => {
       const css = getComputedStyle(el);
       const row = el.querySelector('.o-docs__ws');
@@ -216,5 +221,7 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
 
   const french = await readPadding('fr');
   const arabic = await readPadding('ar');
+  const padding = { start: '8px', end: '8px' };
+  expect(french).toEqual({ panel: padding, row: padding, caretRow: padding });
   expect(arabic).toEqual(french);
 });

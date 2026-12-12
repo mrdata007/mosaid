@@ -194,8 +194,9 @@ describe('#122: 375px Marchés profile grid and RTL logical padding/margin', () 
   it('documents.css uses logical padding-inline/margin-inline on panel, workspace rows, and badges', () => {
     const css = readWeb('src/apps/documents/documents.css');
     expect(findAsymmetricPhysical(css)).toEqual([]);
-    expect(css).toMatch(/\.o-docs__panel\s*\{[^}]*padding-inline:\s*16px\s+4px;/);
-    expect(css).toMatch(/\.o-docs__ws\s*\{[^}]*padding-inline:\s*16px\s+4px;/);
+    expect(css).toMatch(/\.o-docs__panel\s*\{[^}]*padding-inline:\s*var\(--mo-s-3\);/);
+    expect(css).toMatch(/\.o-docs__ws\s*\{[^}]*padding-inline:\s*var\(--mo-s-3\);/);
+    expect(css).toMatch(/\.o-docs__ws\s*\{[^}]*padding-block:\s*var\(--mo-s-2\);/);
     expect(css).toMatch(/\.o-docs__badge\s*\{[^}]*margin-inline:\s*0\s+8px;/);
   });
 
