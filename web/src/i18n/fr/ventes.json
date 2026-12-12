@@ -114,8 +114,10 @@
   },
   "devisForm": {
     "savedDraft": "Brouillon enregistré",
+    "productSetup": "Aucun produit trouvé. Essayez un autre nom ou ajoutez le produit et son unité dans Ventes › Produits.",
+    "productAsk": "Aucun produit trouvé. Essayez un autre nom ou demandez au responsable du catalogue de l’ajouter avec son unité.",
     "savedTotal": "Total TTC",
-    "draftTitle": "Nouveau",
+    "draftTitle": "Devis",
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client...",
@@ -421,17 +423,17 @@
     "tradeRegisterCity": "Ville du RC (tribunal)",
     "professionalTax": "Patente (TP)",
     "paymentTerms": "Délai de paiement (jours)",
-    "savedToChecker": "Enregistré. Les informations légales sont envoyées au Contrôleur pour vérification.",
+    "savedToChecker": "Enregistré. Les informations légales sont envoyées au Vérificateur pour vérification.",
     "actions": {
       "archive": "Archiver",
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
     },
-    "createdToChecker": "Client créé. Ses informations sont envoyées au Contrôleur pour vérification.",
+    "createdToChecker": "Client créé. Ses informations sont envoyées au Vérificateur pour vérification.",
     "check": {
-      "waiting": "En attente du Contrôleur : les informations légales sont en cours de vérification.",
-      "rejected": "Refusé par le Contrôleur : corrigez les informations légales."
+      "waiting": "En attente du Vérificateur : les informations légales sont en cours de vérification.",
+      "rejected": "Refusé par le Vérificateur : corrigez les informations légales."
     },
     "smart": {
       "sales": "Ventes",
@@ -1591,7 +1593,7 @@
     "createNamed": "Créer « {{name}} »",
     "ask": "Demandez au responsable d'ajouter ce client.",
     "title": "Nouveau client",
-    "intro": "Le client est créé puis choisi dans ce document. Ses informations légales partent au Contrôleur, comme depuis la fiche client.",
+    "intro": "Le client est créé puis choisi dans ce document. Ses informations légales partent au Vérificateur, comme depuis la fiche client.",
     "save": "Créer et choisir",
     "cancel": "Annuler",
     "saving": "Création du client…",

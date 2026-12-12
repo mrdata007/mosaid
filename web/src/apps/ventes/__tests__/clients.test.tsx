@@ -155,11 +155,11 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await user.clear(ice);
     await user.type(ice, '009988776000011');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/envoyées au Contrôleur/)).toBeInTheDocument();
+    expect(await screen.findByText(/envoyées au Vérificateur/)).toBeInTheDocument();
     // only the changed key is sent (an absent key = unchanged)
     expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { ice: '009988776000011' } }]);
     // read again: the check is waiting
-    expect(await screen.findByText(/En attente du Contrôleur/)).toBeInTheDocument();
+    expect(await screen.findByText(/En attente du Vérificateur/)).toBeInTheDocument();
   });
 
   it('a phone change is saved without a check; an empty name is refused before any call', async () => {
@@ -169,7 +169,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await user.type(phone, '0522 00 11 22');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toHaveLength(1));
-    expect(screen.queryByText(/Contrôleur/)).toBeNull();
+    expect(screen.queryByText(/Vérificateur/)).toBeNull();
     await user.clear(screen.getByRole('textbox', { name: 'Nom' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
     expect(server.customers.creates).toEqual([{ name: 'Hassan K.', legal: { isCompany: false, city: 'Fès' } }]);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/clients\/0{8}-/));
-    expect(await screen.findByText(/En attente du Contrôleur/)).toBeInTheDocument();
+    expect(await screen.findByText(/En attente du Vérificateur/)).toBeInTheDocument();
   });
 
   it('an archived customer opens read-only with "Désarchiver" in the gear', async () => {
@@ -240,7 +240,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await user.type(phone, '0522 99 88 77');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '0522 99 88 77' } }]));
-    expect(screen.queryByText(/Contrôleur/)).toBeNull();
+    expect(screen.queryByText(/Vérificateur/)).toBeNull();
   });
 
   it('F2: renaming an existing company customer whose legalName equals name leaves legalName unchanged', async () => {

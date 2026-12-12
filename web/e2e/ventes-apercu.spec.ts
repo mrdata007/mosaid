@@ -18,7 +18,7 @@ async function settle(page: Page) {
 test('draft quote: Aperçu -> the preview page shows BROUILLON — sans valeur, no number; back to the form', async ({ page }) => {
   const seen = await mockApi(page);
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.draft}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Devis' })).toBeVisible();
   await page.getByRole('button', { name: 'Aperçu' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/devis/${FORM_QUOTES.draft}/apercu$`));
   const doc = page.getByRole('article', { name: 'Document' });
@@ -30,7 +30,7 @@ test('draft quote: Aperçu -> the preview page shows BROUILLON — sans valeur, 
   expect(seen.filter((r) => r.path.startsWith('/v1/documents/'))).toHaveLength(0);
   await page.getByRole('link', { name: 'Retour en mode édition' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/devis/${FORM_QUOTES.draft}$`));
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Devis' })).toBeVisible();
 });
 
 test('sent quote: number, no mark; Imprimer opens the server PDF in a new tab', async ({ page, context }) => {

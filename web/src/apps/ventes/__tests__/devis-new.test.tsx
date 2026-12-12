@@ -24,9 +24,9 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderNew() {
+function renderNew(extra: string[] = []) {
   const server = salesServer([]);
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage']), quotesFixture(), ...server.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage', ...extra]), quotesFixture(), ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/ventes/devis/new'] });
@@ -163,6 +163,18 @@ describe('new quote: the product list is drawn on top of the page (Ali: "the lis
     expect(await screen.findByRole('option', { name: 'Lampe en cuivre' }, { timeout: 5000 })).toBeInTheDocument();
     await user.click(screen.getByRole('option', { name: 'Lampe en cuivre' }));
     expect(product).toHaveValue('Lampe en cuivre');
+  });
+
+  it.each([
+    { permissions: ['catalog.edit'], help: /ajoutez le produit et son unité dans Ventes/ },
+    { permissions: [], help: /demandez au responsable du catalogue/ },
+  ])('an empty search gives the next step for $permissions and keeps the draft', async ({ permissions, help }) => {
+    const { user, calls } = renderNew(permissions);
+    const product = await screen.findByRole('combobox', { name: 'Produit 1' });
+    await user.type(product, 'introuvable');
+    expect(await screen.findByText(help)).toBeInTheDocument();
+    expect(product).toHaveValue('introuvable');
+    expect(calls('quotes.create')).toHaveLength(0);
   });
 
   it('without popover support (older browser) the list stays under the field as before', async () => {

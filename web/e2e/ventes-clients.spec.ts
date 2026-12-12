@@ -33,7 +33,7 @@ test('Clients: open from the menu, filter Sociétés, list view, open a customer
   await expect(page.getByRole('radio', { name: 'Société' })).toBeChecked();
   await page.getByRole('textbox', { name: 'ICE' }).fill('009988776000011');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText(/envoyées au Contrôleur/)).toBeVisible();
+  await expect(page.getByText(/envoyées au Vérificateur/)).toBeVisible();
 });
 
 test('create a customer: no picture field, drawn silhouette; saved -> the Checker toast and status line', async ({ page }) => {
@@ -49,7 +49,7 @@ test('create a customer: no picture field, drawn silhouette; saved -> the Checke
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/Client créé/)).toBeVisible();
   await expect(page).toHaveURL(/\/a\/ventes\/clients\/0{8}-/);
-  await expect(page.getByText(/En attente du Contrôleur/)).toBeVisible();
+  await expect(page.getByText(/En attente du Vérificateur/)).toBeVisible();
   const created = seen.filter((r) => r.path === '/v1/op/customers.create').map((r) => r.body);
   expect(created).toEqual([{ name: 'Hassan K.', legal: { isCompany: false, city: 'Fès' } }]);
 });

@@ -21,6 +21,7 @@ import { QuoteInvoiceDialog } from './factures.dialog';
 import { markDone, QuoteNextStep } from './next-step';
 import { QuoteSendDialog } from './send-document';
 import { QuoteCalcLink } from './calc-link';
+import { usePermissions } from '../../shell/context';
 import { itemPickSource, useItemName } from '../items-pick';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
@@ -154,7 +155,15 @@ export const customers: Many2OneSource = {
 const quoteCustomers: Many2OneSource = withCustomerCreate(customers);
 
 /** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
-const items: Many2OneSource = itemPickSource();
+const catalogue = itemPickSource();
+const items: Many2OneSource = {
+  useOptions(text, onCreated, open) {
+    const result = catalogue.useOptions(text, onCreated, open);
+    const allowed = usePermissions().has('catalog.edit');
+    const hint = allowed ? 'devisForm.productSetup' : 'devisForm.productAsk';
+    return { ...result, hint: i18n.t(hint, { ns: 'ventes' }) };
+  },
+};
 
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});

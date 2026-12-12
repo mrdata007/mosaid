@@ -40,7 +40,7 @@ test('contacts: customer + supplier', async ({ browser }) => {
     await page!.getByLabel('ICE').first().fill('000999888777666');
     await btn('Enregistrer').click();
     await ready(page!);
-    await expect(page!.getByText(/envoyées? au Contrôleur|envoyé au Contrôleur|Contrôleur/).first()).toBeVisible();
+    await expect(page!.getByText(/envoyées? au Vérificateur|envoyé au Vérificateur|Vérificateur/).first()).toBeVisible();
     newId = page!.url().split('/').pop()!;
     const c = await cust(newId);
     expect(c.name).toBe('Société Test Fonctions SARL');
@@ -149,7 +149,7 @@ test('contacts: customer + supplier', async ({ browser }) => {
     await ready(page!);
     const sup = await api.op<any>('suppliers.get', { supplierId });
     expect(sup.city).toBe('Fès');
-    // a legal change opens a Contrôleur check
+    // a legal change opens a Vérificateur check
     await page!.getByLabel('ICE').first().fill('000111222333444');
     await btn('Enregistrer').click();
     await ready(page!);
