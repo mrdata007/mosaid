@@ -1,3 +1,5 @@
+import '../../../i18n/ns/compta';
+import '../../../i18n/ns/views';
 import {
   ledgerAccountLines, ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals,
   ledgerSettings, ledgerTrialBalance, type OpOutput,
@@ -5,8 +7,6 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../../api/query';
-import '../../../i18n/ns/compta';
-import '../../../i18n/ns/views';
 import '../../../views/form/form.css';
 import '../../../views/list/list.css';
 import '../portfolio.css';

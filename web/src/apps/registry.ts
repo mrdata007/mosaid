@@ -334,10 +334,6 @@ const COMPTA_STUBS = [
 const cs = (id: (typeof COMPTA_STUBS)[number]): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, action: id, replicaOnly: true });
 const ch = (id: string, children: MenuNode[]): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, children });
 const cl = (id: string): MenuNode => ({ id, labelKey: `compta:menu.${id}` as LabelKey, action: id });
-const loadLedgerReports = async (): Promise<AppScreens> => {
-  const { LedgerReports } = await import('./comptabilite/ledger/reports');
-  return Object.fromEntries(cgncReports.map((id) => [id, { page: LedgerReports }]));
-};
 
 export const COMPTABILITE: AppDef = {
   id: 'comptabilite',
@@ -368,10 +364,7 @@ export const COMPTABILITE: AppDef = {
       ch('h-analytique', [cs('modeles-distribution'), cs('comptes-analytiques'), cs('plans-analytiques')]),
     ]),
   ],
-  screenLoaders: {
-    ...Object.fromEntries(cgncReports.map((id) => [id, loadLedgerReports])),
-    'tableau-de-bord': () => import('./comptabilite/dashboard').then((m) => ({ 'tableau-de-bord': { page: m.ComptaDashboard } })),
-  },
+  screenLoaders: { 'tableau-de-bord': () => import('./comptabilite/dashboard').then((m) => ({ 'tableau-de-bord': { page: m.ComptaDashboard } })) },
   loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
   actions: {
     ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, { ...compta(`compta:menu.${id}` as LabelKey, []), replicaOnly: true }])) as Record<string, ActionDef>),
