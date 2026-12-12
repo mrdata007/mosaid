@@ -44,12 +44,7 @@ export const ATTENDANCE_ENTRIES = [
   }),
 
   registerOp(attendanceSheetSave, {
-    // Legacy offline drafts omit the revision. Keep their six-argument replay hash.
-    // An explicit zero is a versioned create and must still reject an existing sheet.
-    sql: `SELECT CASE WHEN $7::integer IS NULL
-                   THEN app.attendance_sheet_save_once($1, $2, $3::date, $4::timestamptz, $5, $6::jsonb)
-                   ELSE app.attendance_sheet_save_once($1, $2, $3::date, $4::timestamptz, $5, $6::jsonb, $7::integer)
-                 END::text AS id`,
+    sql: `SELECT app.attendance_sheet_save_compat($1, $2, $3::date, $4::timestamptz, $5, $6::jsonb, $7::integer)::text AS id`,
     params: (i) => [
       i.clientEventId,
       i.projectId,
