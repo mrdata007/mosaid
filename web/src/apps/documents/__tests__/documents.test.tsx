@@ -223,7 +223,11 @@ describe('DO-01 Documents by right', () => {
     const { user } = renderAt('/a/documents/documents');
     expect(await screen.findByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
+    const all = within(panel()).getByRole('button', { name: 'Tous' });
+    expect(all).toHaveAttribute('aria-current', 'true');
     await user.click(await within(panel()).findByRole('button', { name: /^Société/ }));
+    expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');
+    expect(all).not.toHaveAttribute('aria-current');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).toBeEnabled());
     expect(screen.queryByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeNull();
   });

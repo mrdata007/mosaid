@@ -1,6 +1,7 @@
 {
   "app": "Documents",
   "title": "Documents",
+  "backToFiles": "Retour aux fichiers",
   "menu": {
     "documents": "Documents",
     "pieces": "Pièces de la société",
