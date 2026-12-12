@@ -130,11 +130,15 @@ function Row({ labelKey, children }: { labelKey: LabelKey; children: ReactNode }
   );
 }
 
-export function Inspector({ docId, folders, categories, onGone }: { docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
+export function Inspector({ docId, folders, categories, onGone, onReady }: { onReady: () => void; docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
   const label = useLabel();
   const granted = usePermissions();
   const plan = usePlan();
   const q = useOp(driveDocumentsGet, { id: docId });
+  // The loading placeholder is shorter than the inspector. Scroll only once its content exists.
+  useEffect(() => {
+    if (!q.isPending) onReady();
+  }, [docId, q.isPending, onReady]);
   // the server answers null: not visible (another company, no right, purged): the selection goes
   useEffect(() => {
     if (q.data === null) onGone();
@@ -210,6 +214,8 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
           <input
             id={nameId}
             className="o-docs__name-input"
+            dir="auto"
+            title={name}
             value={name}
             readOnly={!canWrite}
             maxLength={200}

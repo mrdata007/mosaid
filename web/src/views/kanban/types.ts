@@ -8,6 +8,8 @@ import type { BadgeTone, ListViewDef, RowOf } from '../list/types';
 
 export interface KanbanViewDef<T extends OpDef = OpDef> {
   list: ListViewDef<T>;
+  /** Optional page styling, independent of the route and shell navigation. */
+  className?: string;
   /** Card line 1, start: the record's name (15.4 / 500). */
   title: (row: RowOf<T>) => string;
   /** Card line 1, end: an amount in centimes (14 / 700), from the server. */
