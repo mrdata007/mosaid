@@ -10,6 +10,7 @@ import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
+import { PlusIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
@@ -418,11 +419,21 @@ export function TeamPanel({ rec }: { rec: Chantier }) {
 
 // ---- Demandes ----------------------------------------------------------------------------------------
 
-export function RequestsPanel({ rec }: { rec: Chantier }) {
+export function RequestLink({ rec }: { rec: Chantier }) {
   const label = useLabel();
   const granted = usePermissions();
+  if (rec.archived || !grants(granted, ['site_requests.draft'])) return null;
+  return (
+    <Link className="o-btn o-btn--secondary o-cw-add" to={`/a/chantiers/demande?p=${rec.projectId}`}>
+      <PlusIcon />
+      {label(ck('request.new'))}
+    </Link>
+  );
+}
+
+export function RequestsPanel({ rec }: { rec: Chantier }) {
+  const label = useLabel();
   const q = useOp(siteRequestsList, { filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null, projectId: rec.projectId });
-  const canDraft = grants(granted, ['site_requests.draft']) && !rec.archived;
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -463,11 +474,7 @@ export function RequestsPanel({ rec }: { rec: Chantier }) {
   return (
     <div className="o-cw-tab">
       {body}
-      {canDraft && (
-        <Link className="o-btn o-btn--secondary o-cw-add" to={`/a/chantiers/demande?p=${rec.projectId}`}>
-          {label(ck('request.new'))}
-        </Link>
-      )}
+      <RequestLink rec={rec} />
     </div>
   );
 }

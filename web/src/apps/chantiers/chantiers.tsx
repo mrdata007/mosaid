@@ -19,7 +19,7 @@ import { grants } from '../permissions';
 import { employeeSource } from '../projets/ui';
 import { withSiteEvent } from './events';
 import { ck, formatBp, lotLabel, modeKey, type SiteMode } from './logic';
-import { LotCostsPanel, LotsPanel, RequestsPanel, TeamPanel } from './panels';
+import { LotCostsPanel, LotsPanel, RequestLink, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
 import { importActions } from '../../views/import/ImportGear';
@@ -439,6 +439,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   extraSteps: [{ id: 'cancelled', labelKey: projectStatusKey('cancelled') }],
   banner: (r) => (r.archived ? { tone: 'warning', labelKey: ck('banner.archived') } : isClosed(r) ? { tone: 'info', labelKey: ck('banner.closed') } : null),
   smartButtons: chantierSmartButtons,
+  statusLinks: RequestLink,
   actions: () => [],
   gear: chantierGear,
   // S3: a chantier IS its project (same id): the project's notes and activities. The database reads a project's

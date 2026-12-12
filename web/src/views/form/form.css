@@ -1009,6 +1009,8 @@ a.o-smart {
   }
 
   .o-form-view .o-form-crumbs__row {
+    /* Reserve the actual height of the phone breadcrumb above the next row of actions. */
+    block-size: auto;
     flex: 1 1 0;
     min-inline-size: 0;
     flex-wrap: nowrap;
@@ -1016,6 +1018,10 @@ a.o-smart {
 
   .o-form-view .o-form-crumbs__current,
   .o-form-view[data-action-labels] .o-form-crumbs__current {
+    /* The full name is the sheet heading. Keep the repeated name in the toolbar short. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     flex: 1 1 0;
     white-space: normal;
     overflow-wrap: anywhere;

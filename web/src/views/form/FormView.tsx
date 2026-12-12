@@ -413,8 +413,17 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       />
       <div className="o-content">
         <div className="o-form-bg">
-        {(steps.length > 0 || actions.length > 0) && (
-          <Statusbar actions={actions} primaryId={taskMenu ? primary?.id ?? null : undefined} steps={steps} current={status} busy={busy} onAction={press} onStep={stepRun ? (id) => void moveTo(id) : undefined} />
+        {(steps.length > 0 || actions.length > 0 || (rec !== null && def.statusLinks !== undefined)) && (
+          <Statusbar
+            links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
+            actions={actions}
+            primaryId={taskMenu ? primary?.id ?? null : undefined}
+            steps={steps}
+            current={status}
+            busy={busy}
+            onAction={press}
+            onStep={stepRun ? (id) => void moveTo(id) : undefined}
+          />
         )}
         {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
         {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}

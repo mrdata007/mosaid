@@ -320,6 +320,8 @@ export interface FormDef<R, D, L = unknown> {
    * from its own op): rendered for a saved record only.
    */
   notice?: ComponentType<{ rec: R }>;
+  /** Navigation beside the workflow steps on a saved record, outside of write actions. */
+  statusLinks?: ComponentType<{ rec: R }>;
   /**
    * Optional block rendered for both NEW and saved records with the live draft in hand
    * (e.g. W5-3d late-payer warning banner on a new quote as soon as a customer is chosen).
