@@ -602,6 +602,24 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
   });
 
+  it('prints recorded wage payment dates in day/month/year order with Western digits', async () => {
+    const paid = {
+      ...PAYMENTS_EMPTY,
+      totals: { ...PAYMENTS_EMPTY.totals, wages: { dueCentimes: 608430, paidCentimes: 100000, remainingCentimes: 508430 } },
+      payments: [{
+        id: '00000000-0000-4000-8000-000000000019', kind: 'wages' as const, method: 'virement' as const, paidOn: '2026-11-29', amountCentimes: 100000,
+        bankAccountId: BANK_ID, bankAccountLabel: 'TEST Paie', cashRegisterId: null, cashRegisterName: null,
+        reference: null, note: null, ledgerEntryId: null, createdAt: '2026-11-30T09:00:00.000Z',
+      }],
+    };
+    renderAt(at('controle'), {
+      get: () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }),
+      first: [fixture(payrollRunPaymentsList, paid)],
+    });
+    expect(await screen.findByText(/29\/11\/2026 · Virement/, {}, T)).toBeVisible();
+    expect(screen.queryByText(/2026-11-29 ·/)).toBeNull();
+  });
+
   it('posted run (C8): shows Fichier de virement (SIMT / CSV) and Enregistrer le paiement and records a payment', async () => {
     const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
     const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
@@ -1020,7 +1038,9 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
     await user.click(within(rows[0]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
     const dialog = await screen.findByRole('dialog', {}, T);
     expect(within(dialog).getByText('Date de paiement')).toBeInTheDocument();
-    const box = within(dialog).getByLabelText('Payé le');
+    const box = within(dialog).getByLabelText('Paiement prévu le');
+    expect(within(dialog).getByText(/Imprimer ne règle aucun salaire/)).toBeVisible();
+    expect(within(dialog).queryByLabelText('Payé le')).toBeNull();
     await user.clear(box);
     await user.type(box, '30/11/2026{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Imprimer le bulletin' }));

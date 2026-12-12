@@ -493,10 +493,10 @@ export const PAYSLIP_OPS = [payrollRunPost, payrollRunReverse, payrollPayslipsLi
  * Payslip PDF layouts the server can draw, by version. A payslip keeps the layout of its first print
  * (payslip_mentions.layout_version): a new layout is a new version added here, never a change to an old one.
  */
-export const PAYSLIP_PDF_LAYOUTS = ['v1'] as const;
+export const PAYSLIP_PDF_LAYOUTS = ['v1', 'v2'] as const;
 export type PayslipPdfLayout = (typeof PAYSLIP_PDF_LAYOUTS)[number];
 /** The layout a FIRST print freezes. */
-export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v1';
+export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v2';
 
 /** Mentions the first print needs (payslip_incomplete detail). Employer / employee names always exist. */
 export const PAYSLIP_MENTION_CODES = ['employer_address', 'employer_cnss', 'employee_cnss', 'employee_job', 'employee_hired_on', 'paid_on'] as const;
@@ -528,6 +528,12 @@ export const PayslipMentions = z.strictObject({
 
 export const PayslipDocumentLine = PayslipLine.extend({ ledgerKey: z.string().nullable() });
 
+/** The run's wage account. The database records no allocation of a payment to an individual. */
+export const WageSettlement = z.strictObject({
+  state: z.enum(['unpaid', 'partial', 'settled', 'nothing_due', 'cancelled']),
+  dates: z.array(z.iso.date()),
+}).refine(({ state, dates }) => state === 'cancelled' || ((state === 'settled' || state === 'partial') === (dates.length > 0)));
+
 export const PayslipDocument = z.strictObject({
   id: Id,
   employeeId: Id,
@@ -546,12 +552,14 @@ export const PayslipDocument = z.strictObject({
   totals: z.record(z.string(), z.number()),
   lines: z.array(PayslipDocumentLine),
   mentions: PayslipMentions,
+  /** Absent only on archived v1 print data. */
+  settlement: WageSettlement.optional(),
 });
 export type PayslipDocument = z.output<typeof PayslipDocument>;
 
 export const payrollPayslipPrint = defineOp({
   name: 'payroll.payslip_print',
-  /** paidOn: asked at the first print only (frozen then); ignored afterwards. */
+  /** paidOn is the planned date at the first print. Only recorded wage payments settle the run. */
   input: z.strictObject({ payslipId: Id, paidOn: z.iso.date().nullable() }),
   output: PayslipDocument,
 });

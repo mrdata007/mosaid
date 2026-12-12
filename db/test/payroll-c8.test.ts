@@ -225,12 +225,27 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     const irDue = beforePay.totals.ir.due_centimes as number;
     expect(wDue).toBeGreaterThan(0);
 
+    const [slip] = await admin<{ id: string }>('SELECT id FROM payslips WHERE company_id = $1 AND run_id = $2 ORDER BY id LIMIT 1', [a.companyId, run1]);
+    await admin("UPDATE employees SET trade = 'Couture TEST' WHERE company_id = $1", [a.companyId]);
+    await admin(`INSERT INTO company_legal_details (company_id, legal_name, address, city, cnss_number)
+      VALUES ($1, 'Paie TEST', 'Rue fictive', 'Rabat', '7000001')
+      ON CONFLICT (company_id) DO UPDATE SET address = EXCLUDED.address, cnss_number = EXCLUDED.cnss_number`, [a.companyId]);
+    const statement = "SELECT app.payroll_payslip_statement($1, $2, 'v2') AS doc";
+    const reprint = async (date: string | null) => (await one<{ doc: Json }>(as(a, 'rh'), statement, [slip!.id, date])).doc;
+    const initial = await reprint('2026-03-28');
+    expect(initial.mentions).toMatchObject({ paid_on: '2026-03-28', layout_version: 'v2' });
+    expect(initial.settlement).toEqual({ state: 'unpaid', dates: [] });
+    await expect(q(as(a, 'admin'), statement, [slip!.id, null])).rejects.toThrow('forbidden_role');
+    await expect(ai(as(a, 'owner'), statement, [slip!.id, null])).rejects.toThrow('forbidden_role');
+    await expect(q(as(a, 'rh'), statement, [randomUUID(), null])).rejects.toThrow('not_found');
+
     // Pay part in cash, rest by bank virement.
     const cashPart = 100000;
     const bankPart = wDue - cashPart;
     const p1 = (await one<{ id: string }>(as(a, 'rh'), PAY_RUN, [
       randomUUID(), run1, 'wages', 'especes', '2026-03-31', cashPart, null, cashBox, null, 'Paie espèces',
     ])).id;
+    expect((await reprint(null)).settlement).toEqual({ state: 'partial', dates: ['2026-03-31'] });
     const p2 = (await one<{ id: string }>(as(a, 'owner'), PAY_RUN, [
       randomUUID(), run1, 'wages', 'virement', '2026-03-31', bankPart, bankId, null, 'VIR-0326', null,
     ])).id;
@@ -250,6 +265,10 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     expect(afterPay.totals.wages.remaining_centimes).toBe(0);
     expect(afterPay.totals.cnss.remaining_centimes).toBe(0);
     expect(afterPay.totals.ir.remaining_centimes).toBe(0);
+    // A second wage instalment on the same day is one date. Later IR / CNSS do not set the wage date.
+    const settled = await reprint('2026-04-10');
+    expect(settled.mentions).toEqual(initial.mentions);
+    expect(settled.settlement).toEqual({ state: 'settled', dates: ['2026-03-31'] });
 
     // Every payment ledger entry uses source_type = 'pay_run' and balances.
     const payEntries = await admin<{ id: string; source_type: string; sum_dr: string; sum_cr: string }>(

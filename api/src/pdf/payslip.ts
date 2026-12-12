@@ -153,8 +153,28 @@ export function renderPayslip(d: PayslipDocument, renderers: Readonly<Record<str
   return draw(d);
 }
 
-/** Layout v1 (C7, 2026-12-01). Never changed once a payslip is printed with it: a new layout is a new version. */
+/** Keep the original v1 output reproducible for archives. */
 function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
+  return drawPayslip(d);
+}
+
+type Settlement = NonNullable<PayslipDocument['settlement']>;
+
+function renderPayslipV2(d: PayslipDocument): Promise<Buffer> {
+  if (!d.settlement) return Promise.reject(new Error('missing_wage_settlement'));
+  return drawPayslip(d, d.settlement);
+}
+
+/** A current statement of an old v1 slip keeps the original first-print data intact.
+ * Its historical date never constitutes proof of payment. */
+export function renderPayslipStatement(d: PayslipDocument): Promise<Buffer> {
+  if (d.mentions.layoutVersion !== 'v1') return renderPayslip(d);
+  const gaps = payslipGaps(d);
+  if (gaps.length) return Promise.reject(new PayslipIncomplete(gaps));
+  return renderPayslipV2(d);
+}
+
+function drawPayslip(d: PayslipDocument, settlement?: Settlement): Promise<Buffer> {
   const m = d.mentions;
   const cancelled = d.status === 'annule';
   return new Promise((resolve, reject) => {
@@ -295,7 +315,7 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
     // One page always: the row height shrinks when a payslip has many lines (never under 9 pt).
     const count = salary.length + primes.length + benefits.length + deductions.length + refunds.length + rounding.length
       + employerLines.length + 14;
-    const step = Math.max(9, Math.min(12, (742 - y) / count));
+    const step = Math.max(9, Math.min(12, ((settlement ? 720 : 742) - y) / count));
     const total = (key: string): number | null => (typeof d.totals[key] === 'number' ? d.totals[key]! : null);
 
     const lineRow = (l: Line, amount: 'gain' | 'deduction' | 'employer') => {
@@ -372,7 +392,49 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
 
     // ---- payment ---------------------------------------------------------------------------------------------------
     doc.fontSize(9);
-    pair(`Payé le : ${frDate(m.paidOn)}${method ? ` — par ${method[0]}` : ''}`, `تاريخ الأداء${method ? ` — ${method[1]}` : ''}`, L, y, full, true);
+    if (!settlement) {
+      pair(`Payé le : ${frDate(m.paidOn)}${method ? ` — par ${method[0]}` : ''}`, `تاريخ الأداء${method ? ` — ${method[1]}` : ''}`, L, y, full, true);
+    } else {
+      const original = m.layoutVersion === 'v1';
+      const planned = original ? 'Date indiquée au premier tirage' : 'Paiement prévu le';
+      const plannedAr = original ? 'التاريخ المدوّن عند أول طبع' : 'تاريخ الأداء المتوقّع';
+      const nextRow = () => {
+        if (y < 787) return;
+        doc.addPage();
+        y = 30;
+        pair(d.number, 'بيان أداء الأجور', L, y, full, true);
+        y += 14;
+      };
+      nextRow();
+      pair(`${planned} : ${frDate(m.paidOn)}${method ? ` — par ${method[0]}` : ''}`, `${plannedAr}${method ? ` — ${method[1]}` : ''}`, L, y, full, true);
+      y += 13;
+      nextRow();
+      const last = settlement.dates.at(-1);
+      const status = {
+        unpaid: ['Aucun règlement des salaires enregistré', 'لم يُسجّل أي أداء للأجور'],
+        partial: ['Salaires de la période réglés en partie', 'أداء جزئي لأجور الفترة'],
+        settled: [`Salaires de la période soldés le ${last ? frDate(last) : ''}`, 'تاريخ تسوية جميع أجور الفترة'],
+        nothing_due: ['Aucun salaire à régler pour la période', 'لا توجد أجور مستحقة للفترة'],
+        cancelled: ['Paie annulée', 'أجور الفترة ملغاة'],
+      } as const;
+      const [fr, ar] = status[settlement.state];
+      pair(fr, ar, L, y, full, true);
+      doc.fontSize(8);
+      if (settlement.state === 'partial' || settlement.dates.length > 1) {
+        for (let i = 0; i < settlement.dates.length; i += 4) {
+          y += 12;
+          nextRow();
+          const dates = settlement.dates.slice(i, i + 4).map(frDate).join(' · ');
+          pair(`Versements de la période : ${dates}`, 'تواريخ أداء أجور الفترة', L, y, full);
+        }
+      }
+      if (settlement.dates.length) {
+        y += 12;
+        nextRow();
+        pair('Ces dates concernent la paie globale, sans preuve de réception individuelle.', 'هذه التواريخ تخص مجموع الأجور ولا تثبت التوصل الفردي.', L, y, full);
+      }
+      nextRow();
+    }
     y += 13;
     doc.fontSize(8);
     pair(`Délivré le : ${casablancaDay(m.printedAt)} — paie ${d.runNumber}`, 'تاريخ التسليم', L, y, full);
@@ -389,4 +451,4 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
 }
 
 /** Every payslip layout by version (PAYSLIP_PDF_LAYOUTS in the contract lists the same keys). */
-export const PAYSLIP_RENDERERS: Readonly<Record<string, PayslipRenderer>> = Object.freeze({ v1: renderPayslipV1 });
+export const PAYSLIP_RENDERERS: Readonly<Record<string, PayslipRenderer>> = Object.freeze({ v1: renderPayslipV1, v2: renderPayslipV2 });
