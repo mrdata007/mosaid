@@ -3,7 +3,7 @@
 // and creates go to the Checker, opened by the database).
 import { initialsOf } from '../../../views/kanban/KanbanView';
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -52,8 +52,9 @@ const PERSON = demoCustomers().find((c) => !c.isCompany && c.active)!;
 
 describe('Clients kanban / list (V-07)', () => {
   it('kanban by default: archived left out without a facet, initials (never a photo, no grey placeholder), Archivé shows only them', async () => {
-    const { user, calls } = renderAt('/a/ventes/clients');
-    expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
+    // The first visit loads the action and its screens through Suspense.
+    const { user, calls } = await act(async () => renderAt('/a/ventes/clients'));
+    expect(await screen.findByText(`1-${active.length} / ${active.length}`, {}, { timeout: 15_000 })).toBeInTheDocument();
     expect(calls('customers.list')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     expect(document.querySelectorAll('.o-facet')).toHaveLength(0);
     const card = screen.getByText(FIRST.name).closest('article')!;
@@ -70,8 +71,8 @@ describe('Clients kanban / list (V-07)', () => {
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivé' }));
     const archived = demoCustomers().length - active.length;
-    await waitFor(() => expect(screen.getByText(`1-${archived} / ${archived}`)).toBeInTheDocument());
-    expect(calls('customers.list').at(-1)!.input).toMatchObject({ filters: ['archived'] });
+    await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ filters: ['archived'] }));
+    expect(await screen.findByText(`1-${archived} / ${archived}`)).toBeInTheDocument();
   });
 
   it('list view: Nom, Téléphone, Ville; Sociétés filter', async () => {

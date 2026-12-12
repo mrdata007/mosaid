@@ -92,7 +92,8 @@ const SLOW = { timeout: 20_000 };
 async function countSheet(permissions?: string[]) {
   const r = renderAt('/a/inventaire/ajustements', permissions ? { permissions } : {});
   await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, SLOW));
-  await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+  const location = await screen.findByRole('combobox', { name: 'Emplacement' });
+  await r.user.selectOptions(location, await within(location).findByRole('option', { name: 'Dépôt principal' }));
   await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
   await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
   await r.user.click(screen.getByRole('button', { name: SCAN_BUTTON }));
