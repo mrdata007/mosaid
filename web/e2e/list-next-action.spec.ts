@@ -31,6 +31,10 @@ for (const lang of ['fr', 'ar'] as const) {
       await search.press('Enter');
       const reset = page.locator('.o-list-empty .o-state__actions .o-btn--primary');
       await expect(reset).toBeInViewport();
+      const createFromSearch = page.locator('.o-list-empty .o-state__actions .o-btn--secondary');
+      await expect(createFromSearch).toBeInViewport();
+      await expect(createFromSearch).toHaveText(await create.innerText());
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
       await reset.click();
       await expect(row).toContainText(customerName);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

@@ -351,17 +351,21 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     const guidance = filtered ? undefined : def.emptyHelp;
     const related = guidance?.link;
     const withButtons = def.emptyActions === true && !filtered;
-    const startNew = !withButtons || !canCreate ? undefined : def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
+    const offerCreate = filtered ? hasCreate : withButtons && canCreate;
+    const newAction = offerCreate ? {
+      label: t('new'),
+      onClick: def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`),
+    } : undefined;
     const startImport = withButtons && hasImport ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     body = showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
-          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startNew && startImport ? t('list.emptyStartOrImport') : startNew ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : newAction && startImport ? t('list.emptyStartOrImport') : newAction ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
           action={filtered
             ? { label: t('list.clearSearch'), onClick: () => setSearch({ filters: [], search: [], groupBy: [] }) }
-            : startNew && { label: t('new'), onClick: startNew }}
-          secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
+            : newAction}
+          secondary={filtered ? newAction : startImport && { label: t('list.emptyImport'), onClick: startImport }}
         />
         {related && openable(related.to) && (
           <Link className="o-btn o-btn--secondary" to={related.to} state={{ from: location.pathname + location.search }}>

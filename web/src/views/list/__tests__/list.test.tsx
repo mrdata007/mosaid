@@ -16,8 +16,8 @@ import { ListView } from '../ListView';
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 const PERMS = ['sales.view', 'sales.manage'];
 
-function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true) {
-  const transport = fixtureTransport([fixture(mePermissions, PERMS), fixture(planStatus, demoPlan({ isOwner })), ...ops], {
+function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true, permissions = PERMS) {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), fixture(planStatus, demoPlan({ isOwner })), ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -182,10 +182,27 @@ describe('search', () => {
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
     const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });
     expect(within(related).getByRole('link', { name: 'Ouvrir Commandes' })).toHaveAttribute('href', '/a/ventes/commandes');
-    await user.click(screen.getByRole('button', { name: 'Effacer la recherche et les filtres' }));
+    const reset = screen.getByRole('button', { name: 'Effacer la recherche et les filtres' });
+    expect(reset).toHaveClass('o-btn--primary');
+    expect(screen.getByRole('button', { name: 'Nouveau' })).toHaveClass('o-btn--secondary');
+    await user.click(reset);
     await waitFor(() => expect(lastQuery()).toMatchObject({ filters: [], search: null, offset: 0 }));
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Autres écrans · Ventes' })).toBeNull();
+  });
+
+  it('can create a quote from an empty search without clearing it first', async () => {
+    const { user, router } = renderList();
+    await user.type(await screen.findByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis/new'));
+  });
+
+  it('keeps the reset action without offering creation to a read-only user', async () => {
+    const { user } = renderList('/a/ventes/devis', [quotesFixture()], true, ['sales.view']);
+    await user.type(await screen.findByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
+    expect(await screen.findByRole('button', { name: 'Effacer la recherche et les filtres' })).toHaveClass('o-btn--primary');
+    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
   });
 
   it('panel: Enter opens, arrows move, Enter toggles a filter, Esc closes and returns focus', async () => {
