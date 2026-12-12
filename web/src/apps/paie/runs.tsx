@@ -504,8 +504,17 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
   const canPost = granted.has('payroll.post');
   const [posting, setPosting] = useState(false);
   const postEventFor = useEventFor(); // per run (not per dialog opening): a close and reopen after a lost answer sends the same id
-  const unverified = run.warnings.find((w) => w.code === 'rate_unverified');
+  const unverified = run.warnings.filter((w) => w.code === 'rate_unverified');
+  const otherWarnings = run.warnings.filter((w) => w.code !== 'rate_unverified');
   const rateName = useRateName();
+  const monthName = useMonthName();
+  const codes = new Set(unverified.flatMap((w) => (Array.isArray(w.detail) ? w.detail : [w.detail])).map(String));
+  if (unverified.length && !codes.size) codes.add('unknown');
+  const rules = [...codes].map(rateName);
+  const period = monthName(run.year, run.month);
+  // Only public rule names and the payroll month belong in a support draft.
+  const subject = t('controle.reviewSubject', { period });
+  const body = t('controle.reviewMessage', { period, rules: rules.join('\n') });
   const peopleBlocked = run.people.filter((p) => p.excludedReason === null && blockingOf(p.warnings).length > 0);
   function check() {
     const body = { runId: run.id };
@@ -514,22 +523,28 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
   return (
     <div className="o-pa-step-body">
       <StaleNote run={run} />
-      {unverified && (
+      {unverified.length > 0 && (
         <section className="o-pa-note o-pa-rates" data-tone="danger" role="status" aria-labelledby="pa-rates">
           <strong id="pa-rates">{t('controle.ratesTitle')}</strong>
           <span>{t('controle.ratesText')}</span>
-          {Array.isArray(unverified.detail) && (
-            <span className="o-pa-codes">
-              {unverified.detail.map((c) => rateName(String(c))).join(', ')}
-            </span>
+          <ul className="o-pa-codes">
+            {[...codes].map((code) => <li key={code}>{rateName(code)}</li>)}
+          </ul>
+          <a href={`mailto:contact@mosaid.ma?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}>
+            {t('controle.reviewDraft')}
+          </a>
+          <span>{t('controle.afterReview')}</span>
+          {granted.has('payroll.prepare') && (run.status === 'brouillon' || run.status === 'verifie') && (
+            <Link to={runPath('', run.id, { step: 'calcul' })}>{t('controle.backToCalculation')}</Link>
           )}
         </section>
       )}
+      {(!unverified.length || otherWarnings.length > 0 || peopleBlocked.length > 0) && (
       <section className="o-pa-card" aria-labelledby="pa-blocking">
         <h3 id="pa-blocking" className="o-pa-card__title">
           {t('controle.points')}
         </h3>
-        {run.warnings.length === 0 ? <p className="o-pa-help">{t('controle.noPoints')}</p> : <WarningList warnings={run.warnings} scope="run" />}
+        {run.warnings.length === 0 ? <p className="o-pa-help">{t('controle.noPoints')}</p> : <WarningList warnings={otherWarnings} scope="run" />}
         {peopleBlocked.length > 0 && (
           <ul className="o-pa-blocked-people">
             {peopleBlocked.map((p) => (
@@ -541,6 +556,7 @@ function ControleStep({ run, row, changes, hasPrev, prevName, personTo, personTo
           </ul>
         )}
       </section>
+      )}
       <ChangesCard changes={changes} hasPrev={hasPrev} prevName={prevName} personTo={personToId} run={run} />
 
       <section className="o-pa-card o-pa-decide" aria-labelledby="pa-decide">

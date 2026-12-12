@@ -417,7 +417,10 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('step 3: unsigned rates and blocking points stop the check, said plainly; the changes since last month', async () => {
     const { calls } = renderAt(at('controle'));
     expect(await screen.findByText('Taux non validés par le comptable', {}, T)).toBeInTheDocument();
-    expect(screen.getByText('payroll.cnss, payroll.ir')).toBeInTheDocument();
+    expect(screen.getByText('Cotisations CNSS')).toBeVisible();
+    expect(screen.getByText('Impôt sur le revenu')).toBeVisible();
+    expect(screen.queryByText(/payroll\./)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ouvrir le calcul de ce mois' })).toHaveAttribute('href', at('calcul'));
     expect(screen.getByRole('button', { name: 'Marquer comme vérifiée' })).toBeDisabled();
     expect(screen.getByText('Impossible tant qu\'il reste un point bloquant (voir plus haut).')).toBeInTheDocument();
     const changes = await screen.findByRole('region', { name: 'Changements depuis le mois dernier' });
@@ -425,6 +428,24 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(within(changes).getAllByText('Nouveau ce mois')).toHaveLength(1);
     expect(within(changes).getByText('Salaire ou taux changé')).toBeInTheDocument();
     expect(within(changes).getByText(/6\s?000,00/)).toBeInTheDocument();
+    expect(calls('payroll.run_check')).toHaveLength(0);
+  });
+
+  it('combines all blocked rules, names the resolver and offers a draft with no employee data or technical keys', async () => {
+    const blocked = () => run({ warnings: [
+      { code: 'rate_unverified', blocking: true, detail: ['payroll.seniority', 'payroll.overtime'] },
+      { code: 'rate_unverified', blocking: true, detail: ['payroll.cimr_deduction', 'payroll.cnss_hourly_days', 'payroll.future', 'payroll.overtime'] },
+    ] });
+    const { calls } = renderAt(at('controle'), { permissions: VIEW, get: blocked });
+    const panel = within(await screen.findByRole('status', { name: 'Taux non validés par le comptable' }, T));
+    expect(panel.getByText(/comptable de l’équipe Mosaid/)).toBeVisible();
+    const labels = ['Prime d’ancienneté', 'Majoration des heures supplémentaires', 'Déduction des cotisations CIMR', 'Conversion des heures en jours déclarés à la CNSS', 'Autre règle de paie à valider'];
+    expect(panel.getAllByRole('listitem').map((li) => li.textContent)).toEqual(labels);
+    const link = new URL(panel.getByRole('link', { name: /Préparer une demande/ }).getAttribute('href')!);
+    expect(link.protocol).toBe('mailto:');
+    expect(link.searchParams.get('body')).toBe('Bonjour, pouvez-vous vérifier ces règles de paie pour novembre 2026 ?\n' + labels.join('\n'));
+    expect(screen.queryByText(/payroll\./)).toBeNull();
+    expect(panel.queryByRole('link', { name: /Ouvrir le calcul/ })).toBeNull();
     expect(calls('payroll.run_check')).toHaveLength(0);
   });
 

@@ -52,7 +52,17 @@
 .o-pa-note[data-tone='neutral'] { background: var(--o-color-badge-neutral); color: var(--o-color-badge-neutral-text); }
 
 .o-pa-codes {
-  font-size: 0.8125rem;
+  margin-block: var(--mo-s-2);
+  padding-inline-start: var(--mo-s-6);
+  overflow-wrap: anywhere;
+}
+
+.o-pa-rates a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--mo-s-10);
+  color: inherit;
+  text-decoration: underline;
   overflow-wrap: anywhere;
 }
 
