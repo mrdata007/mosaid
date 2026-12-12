@@ -35,8 +35,10 @@ import { FinanceAlertsPage } from './finance/FinanceAlertsPage';
 import { FinanceLettersPage } from './finance/FinanceLettersPage';
 import { FinanceSettingsPage } from './finance/FinanceSettingsPage';
 import { CashForecastPage } from './cash-forecast/CashForecastPage';
+import { ClosePeriod } from './ledger/ClosePeriod';
 
 export const SCREENS: AppScreens = {
+  'cloture-periode': { page: ClosePeriod },
   rapprocher: { page: BankStatements },
   'comptes-bancaires': { page: BankAccounts },
   carnets: { page: Carnets },

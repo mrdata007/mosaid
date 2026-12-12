@@ -273,6 +273,7 @@ export function LedgerReports() {
         <nav className="o-pf-bar" aria-label={label(key('navigation'))}>
           {reports.map((id) => <Link key={id} className="o-link" aria-current={id === report && !entry ? 'page' : undefined}
             to={reportUrl(id, range)}>{label(menu(id))}</Link>)}
+          <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
         </nav>
         {!entry && <div className="o-pf-bar">
           {!asOf && <div className="o-field">

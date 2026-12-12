@@ -211,6 +211,16 @@ export const ledgerPeriods = defineOp({
       lockedAt: z.string().nullable(),
       entries: z.number().int(),
       unnumbered: z.number().int(),
+      /** A declared VAT return prevents reopening even for the owner. */
+      vatDeclared: z.boolean().optional(),
+      history: z.array(z.strictObject({
+        id: Id,
+        action: z.enum(['lock', 'unlock']),
+        at: z.string(),
+        actor: z.string().nullable(),
+        reason: z.string().nullable(),
+        numberedCount: z.number().int(),
+      })).optional(),
     }),
   ),
 });

@@ -29,6 +29,27 @@
 .mo-books .o-field {
   max-inline-size: 100%;
 }
+.mo-books :is(summary, .mo-books-confirm) {
+  cursor: pointer;
+  min-block-size: var(--books-target);
+  padding-block: var(--mo-s-3);
+}
+.mo-books .mo-books-confirm {
+  display: flex;
+  gap: var(--mo-s-3);
+  align-items: center;
+}
+.mo-books .mo-books-confirm input {
+  min-block-size: auto;
+}
+.mo-books li {
+  margin-block-end: var(--mo-s-2);
+  overflow-wrap: anywhere;
+}
+.mo-books textarea {
+  min-block-size: calc(var(--books-target) * 2);
+  resize: vertical;
+}
 .mo-books-choice {
   display: grid;
   gap: var(--mo-s-2);

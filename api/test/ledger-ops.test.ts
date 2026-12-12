@@ -359,6 +359,9 @@ describe('periods: lock, replay, period_locked as a clear 409', () => {
     expect(await n(`SELECT count(*)::int AS n FROM ledger_period_events WHERE id = $1`, [first.id])).toBe(1);
     const periods = await data<{ startDate: string; status: string }[]>('ledger.periods', tok(L, 'finance'));
     expect(periods.find((p) => p.startDate === '2025-01-01')!.status).toBe('locked');
+    expect(periods.find((p) => p.startDate === '2025-01-01')).toMatchObject({
+      vatDeclared: false, history: [{ id: first.id, action: 'lock', reason: null, actor: expect.any(String) }],
+    });
     expect(await op('ledger.period_lock', tok(L, 'owner'), { clientEventId: randomUUID(), year: 2025, month: 2 })).toMatchObject({ status: 200 });
   });
 
@@ -370,7 +373,15 @@ describe('periods: lock, replay, period_locked as a clear 409', () => {
     expect(await n('SELECT count(*)::int AS n FROM ledger_entries')).toBe(before);
     // unlock needs the owner; month 2 is locked after it, so January stays locked until February is open again
     expect(await op('ledger.period_unlock', tok(L, 'finance'), { clientEventId: randomUUID(), year: 2025, month: 2, reason: 'test' })).toEqual(forbidden);
-    await data('ledger.period_unlock', tok(L, 'owner'), { clientEventId: randomUUID(), year: 2025, month: 2, reason: 'Test de deverrouillage' });
+    const feb = { clientEventId: randomUUID(), year: 2025, month: 2, reason: 'Test de deverrouillage' };
+    expect(await op('ledger.period_unlock', tok(L, 'owner', false), feb)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect((await op('ledger.period_unlock', tok(L, 'owner'), { ...feb, reason: '  ' })).status).toBe(400);
+    const open = await data<{ id: string }>('ledger.period_unlock', tok(L, 'owner'), feb);
+    expect(await data('ledger.period_unlock', tok(L, 'owner'), feb)).toEqual(open);
+    const history = await data<{ startDate: string }[]>('ledger.periods', f);
+    expect(history.find((p) => p.startDate === '2025-02-01')).toMatchObject({
+      status: 'open', history: [{ id: open.id, action: 'unlock', reason: feb.reason, actor: expect.any(String) }, { action: 'lock' }],
+    });
     await data('ledger.period_unlock', tok(L, 'owner'), { clientEventId: randomUUID(), year: 2025, month: 1, reason: 'Test de deverrouillage' });
     expect((await op('ledger.post_manual', f, body)).status).toBe(200);
   });
@@ -421,6 +432,8 @@ describe('VAT ops', () => {
     const first = await op('ledger.vat_declare', tok(L, 'owner'), body);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(await op('ledger.vat_declare', tok(L, 'owner'), body)).toEqual(first);
+    const periods = await data<{ startDate: string }[]>('ledger.periods', tok(L, 'finance'));
+    expect(periods.find((p) => p.startDate === '2025-01-01')).toMatchObject({ vatDeclared: true });
     expect(await op('ledger.vat_declare', tok(L, 'owner'), { ...body, period: 2 })).toEqual({ status: 400, body: { code: 'invalid_event' } });
     const ov = { clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 };
     expect((await op('ledger.opening_vat_set', tok(L, 'finance'), ov)).status).toBe(404);
