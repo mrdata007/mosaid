@@ -1,4 +1,13 @@
 {
+  "today": {
+    "title": "Aujourd’hui",
+    "quote": "Nouveau devis",
+    "shortcuts": "Raccourcis",
+    "stock": "Compter le stock",
+    "attendance": "Faire l’appel",
+    "inbox": "Boîte de réception",
+    "calculate": "Calculer un devis"
+  },
   "month": "Mois",
   "overview": "Vue d’ensemble de votre activité",
   "urgent_one": "{{count}} facture en retard",
