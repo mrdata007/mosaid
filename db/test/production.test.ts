@@ -653,6 +653,30 @@ describe('review fixes: late events and long intervals wait for the office', () 
     await t.asUser(cOffice(), q => q('SELECT app.close_production_run($1)', [r]));
   });
 
+  it.each([true, false])('sends a late 12:00 finish before the 17:00 finish to office review (accept = %s)', async accept => {
+    const [worker] = await t.asAdmin(q => q<{ id: string }>(
+      "INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'Late finish', 'test.jpg', 4000) RETURNING id", [C.companyId]));
+    const run = await createRun(cOffice(), pC.product, '1');
+    // Also exercise a recent upload that the ordinary >12 h lateness rule would not flag.
+    const eight = accept ? Date.parse('2026-03-10T08:00:00+01:00') : Date.now() - 9 * HOUR - 1000;
+    const tap = (kind: 'start' | 'finish', hour: number, key = crypto.randomUUID()) =>
+      event(cWorker(), run, pC.s1, worker!.id, kind, iso(eight + (hour - 8) * HOUR), key);
+    await tap('start', 8);
+    await tap('finish', 17);
+    await acceptPendingSteps(t, cOffice(), run);
+    expect(await minutes(cOwner(), run)).toMatchObject([{ minutes: 540 }]);
+
+    const key = crypto.randomUUID();
+    const late = await tap('finish', 12, key);
+    expect(await reasonOf(late)).toEqual({ needs_check: true, check_reason: 'past_event' });
+    expect(await tap('finish', 12, key)).toBe(late);
+    const close = () => t.asUser(cOffice(), q => q('SELECT app.close_production_run($1)', [run]));
+    await expect(close()).rejects.toThrow('run_not_closable');
+    await decide(cOffice(), late, accept);
+    await close();
+    expect(await minutes(cOwner(), run)).toMatchObject([{ minutes: accept ? 240 : 540 }]);
+  });
+
   it("probe: start 10 days ago, finish now -> 'past_event' + 'long_interval', not counted, run not closable", async () => {
     const r = await createRun(cOffice(), pC.product, '1');
     const now = Date.now() - 1000;
