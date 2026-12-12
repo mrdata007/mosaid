@@ -83,7 +83,8 @@ html[data-theme="dark"] .mo-asst-panel {
 @keyframes mo-asst-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.96);
+    /* The composer takes focus during entry. Keep its full width from the first frame. */
+    transform: translateY(var(--mo-s-3));
   }
 
   to {

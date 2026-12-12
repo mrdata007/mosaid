@@ -30,7 +30,6 @@ html[data-customer] {
   --mo-font-ui: var(--design-font);
   --o-font-size: var(--mo-text-md);
   --o-title-font: var(--mo-text-2xl);
-  --design-title-mobile: 24px;
   --o-title-line: var(--mo-leading-tight);
   --o-title-h: var(--mo-s-9);
   --design-heading-weight: var(--mo-weight-wordmark);
@@ -170,7 +169,7 @@ html[data-customer]:lang(ar) {
 }
 @media (width < 48em) {
   html[data-customer] {
-    --o-title-font: var(--design-title-mobile);
+    --o-title-font: var(--mo-text-title-mobile);
   }
 }
 [data-customer] :is(.o-sheet__title, .design-banner h1, .design-panel > h2, .design-panel > header h2) {
