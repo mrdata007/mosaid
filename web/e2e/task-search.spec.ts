@@ -27,9 +27,18 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(page.locator('.mo-asst-fab')).toHaveAttribute('aria-expanded', 'true');
       await shortcut.click();
       await expect(shortcut).toBeFocused();
+      const floating = page.locator('.mo-asst-fab');
+      await floating.click();
+      await expect(shortcut).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(1);
+      await floating.click();
+      await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(0);
       await header.locator('.design-search').click();
       await page.getByRole('searchbox').fill(lang === 'ar' ? 'عدّ المخزون' : 'compter');
-      await expect(page.locator('.o-gsearch__hit[href="/a/inventaire/ajustements"]')).toBeVisible();
+      const counts = page.locator('.o-gsearch__hit[href="/a/inventaire/ajustements"]');
+      await expect(counts).toBeVisible();
+      await counts.click();
+      await expect(page).toHaveURL(/\/a\/inventaire\/ajustements$/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     });
   }
