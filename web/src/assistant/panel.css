@@ -84,7 +84,7 @@ html[data-theme="dark"] .mo-asst-panel {
   from {
     opacity: 0;
     /* The composer takes focus during entry. Keep its full width from the first frame. */
-    transform: translateY(var(--mo-s-3));
+    transform: translateY(10px) scaleY(0.96);
   }
 
   to {
