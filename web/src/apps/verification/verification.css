@@ -2,8 +2,9 @@
    o-statusbar, o-form-banner) plus a few local pieces: filters in the control panel, the asked-vs-now hints, the
    worker's photos. Sizes are local properties (no reference to measure: our own baselines, gate 3). */
 .o-verif {
-  --o-verif-gap: 8px;
-  --o-verif-photo: 180px;
+  --o-verif-gap: var(--mo-s-3);
+  --verif-hit: max(var(--mo-tap-min), calc(var(--mo-s-9) + var(--mo-s-2)));
+  --o-verif-photo: calc(3 * var(--mo-s-11));
 
   display: flex;
   flex-direction: column;
@@ -11,19 +12,63 @@
   min-block-size: 0;
 }
 
-/* the filters: the shared bar (views/form/formbar.css, G2) inside the tools bar */
-.o-verif__tools .o-verif__filters {
-  flex: 1 1 100%;
-  margin-block-end: 0;
+.o-verif .o-verif__content { padding: var(--mo-s-4); }
+
+.o-verif .o-verif__tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mo-s-3);
+  margin-block-end: var(--mo-s-3);
 }
 
-.o-verif__waiting {
-  max-inline-size: 100%;
-  overflow-x: auto;
+.o-verif__tools .o-field[data-size] {
+  min-inline-size: 0;
+  max-inline-size: none;
 }
 
-.o-verif__compact {
-  display: none;
+html[data-customer] .o-verif__tools [data-size="list"] select.o-field__input {
+  inline-size: 100%;
+  text-overflow: ellipsis;
+}
+
+.o-verif :is(.o-btn, .o-field__input, .o-verif__open, .o-pager button, .o-verif__meta .o-link) {
+  min-block-size: var(--verif-hit);
+}
+
+html[data-customer] .o-verif .o-pager .o-pager__btn,
+html[data-customer] .o-verif .o-dialog .o-dialog__close,
+html[data-customer] .o-verif .o-dialog .o-btn,
+.o-verif .o-field button {
+  min-inline-size: var(--verif-hit);
+  min-block-size: var(--verif-hit);
+}
+
+.o-verif__result a { display: inline-flex; align-items: center; min-block-size: var(--verif-hit); }
+.o-verif__meta { align-items: center; }
+.o-verif__meta .o-link { display: inline-flex; align-items: center; }
+.o-verif__actions { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); margin-block-end: var(--mo-s-3); }
+.o-verif__actions:empty { display: none; }
+.o-verif__actions .o-btn { white-space: normal; }
+
+@media (width >= 48em) {
+  .o-verif .o-verif__tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .o-verif__tools .o-verif__filters { display: contents; }
+  .o-verif__tools[data-history] .o-verif__search { grid-column: span 2; }
+  .o-verif__waiting.o-list__scroll { overflow: visible; }
+  .o-verif__list .o-list__head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--mo-surface-2);
+    color: var(--mo-text-2);
+  }
+  .o-verif__list { background: var(--mo-surface); }
+  .o-verif__list .o-list__cell { padding-block: var(--mo-s-3); }
+}
+
+@media (width >= 74em) {
+  .o-verif .o-verif__tools { grid-template-columns: 1.4fr 1.35fr 1fr 1fr 1fr; }
+  .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .o-verif__waiting td:nth-child(2) {
@@ -66,12 +111,26 @@
 }
 
 .o-verif__bill {
-  display: inline-flex;
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
   gap: var(--o-verif-gap);
 }
 
+.o-verif__age {
+  display: inline-flex;
+  gap: var(--mo-s-2);
+  align-items: center;
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: var(--mo-r-full);
+  background: var(--mo-surface-2);
+  color: var(--mo-text-2);
+  font-size: var(--mo-text-sm);
+}
+
 .o-verif__age[data-old] {
-  color: var(--o-color-danger);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
   font-weight: var(--o-font-weight-strong);
 }
 
@@ -145,7 +204,7 @@
 
 .o-verif__identity {
   flex: 1;
-  min-inline-size: 280px;
+  min-inline-size: min(100%, calc(4 * var(--mo-s-11)));
 }
 
 .o-verif__photo {
@@ -183,7 +242,7 @@
 }
 
 .o-verif-dialog__reason {
-  min-inline-size: min(320px, 70vw);
+  min-inline-size: min(calc(5 * var(--mo-s-11)), 70vw);
 }
 
 .o-verif__identity .o-list__cell,
@@ -206,8 +265,8 @@
 
 .o-verif__tender {
   display: grid;
-  grid-template-columns: minmax(280px, 2fr) 3fr;
-  gap: 24px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--mo-s-7);
   align-items: start;
 }
 
@@ -255,22 +314,23 @@
 .o-verif__bulk {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  gap: 10px;
-  margin-block-end: 12px;
+  gap: var(--mo-s-3);
 }
 
 
 .o-verif__list thead .o-verif__check {
-  inline-size: 56px;
+  inline-size: var(--mo-s-11);
 }
 
 .o-verif__open {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--mo-s-3);
   align-items: center;
-  color: inherit;
+  color: var(--mo-info-ink);
+  padding: 0;
   font: inherit;
+  font-weight: var(--mo-weight-bold);
+  overflow-wrap: anywhere;
   text-align: start;
   background: transparent;
   border: 0;
@@ -287,18 +347,20 @@
   font-size: .8em;
 }
 
+.o-verif__list tr:has(input:checked) { background: var(--mo-info-bg); }
+.o-verif__open:focus-visible { box-shadow: var(--mo-focus); border-radius: var(--mo-r-sm); }
 .o-verif__check label {
   display: inline-flex;
-  min-block-size: 44px;
-  min-inline-size: 44px;
+  min-block-size: var(--verif-hit);
+  min-inline-size: var(--verif-hit);
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--mo-s-3);
 }
 
 .o-verif__check input {
-  inline-size: 21px;
-  block-size: 21px;
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
 }
 
 .o-verif__bulk {
@@ -306,10 +368,10 @@
   inset-block-end: 0;
   z-index: 2;
   align-items: center;
-  padding: 12px;
+  padding: var(--mo-s-4);
   margin: 0;
   background: var(--o-color-surface);
-  border: 1px solid var(--o-color-border);
+  border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-sheet-radius);
 }
 
@@ -323,14 +385,16 @@
 }
 
 @media (width < 48em) {
-  .o-verif__content { padding: 8px; }
-  .o-verif__content:has(.o-verif__bulk) { padding-block-end: 136px; }
+  .o-verif { --verif-hit: max(var(--mo-s-10), var(--mo-tap-min)); }
+  .o-verif .o-verif__content { padding: var(--mo-s-3); }
+  .o-verif__content:has(.o-verif__bulk) { padding-block-end: calc(3 * var(--mo-s-10)); }
   /* the search and the Filtres button share the row; in the sheet, one filter per row */
-  .o-verif__tools .o-verif__search[data-size="wide"] { flex: 1 1 165px; }
   .o-verif__filters.o-formbar .o-field { flex: 1 1 100%; }
+  html[data-customer] .o-verif .o-verif__filters .o-field select { min-inline-size: 100%; }
   .o-verif__tools .o-dialog-backdrop { align-items: end; }
   .o-verif__tools .o-dialog { inline-size: 100%; }
   .o-verif__waiting { overflow-x: visible; }
+  .o-verif__list tbody tr { background: var(--mo-surface); }
   .o-verif__list, .o-verif__list thead, .o-verif__list tbody, .o-verif__list thead tr { display: block; min-inline-size: 0; inline-size: 100%; }
   .o-verif__list thead .o-verif__check { inline-size: auto; }
   .o-verif__list thead th:not(.o-verif__check) { display: none; }
@@ -339,34 +403,33 @@
     position: relative;
     grid-template-columns: minmax(0, 1fr);
     block-size: auto;
-    gap: 3px;
-    margin-block-end: 8px;
-    padding: 10px;
-    border: 1px solid var(--o-color-border);
+    gap: var(--mo-s-2);
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-4);
+    border: var(--o-hairline) solid var(--o-color-border);
     border-radius: var(--o-sheet-radius);
   }
-  .o-verif__list tbody tr:has(.o-verif__check) { padding-inline-start: 54px; }
+  .o-verif__list tbody tr:has(.o-verif__check) { padding-inline-start: calc(var(--verif-hit) + var(--mo-s-3)); }
   .o-verif__list .o-list__cell { display: block; min-inline-size: 0; padding: 0; border: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-  .o-verif__list tbody .o-verif__check { position: absolute; inset-inline-start: 4px; inset-block-start: 4px; }
+  .o-verif__list tbody .o-verif__check { position: absolute; inset-inline-start: var(--mo-s-2); inset-block-start: var(--mo-s-2); }
   .o-verif__list td:empty { display: none; }
   .o-verif__mobile-label { display: inline; }
   .o-verif__bulk {
     position: fixed;
-    inset-inline: 8px;
-    inset-block-end: max(8px, env(safe-area-inset-bottom));
+    inset-inline: var(--mo-s-3);
+    inset-block-end: max(var(--mo-s-3), env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: 1fr 1fr;
-    padding: 8px;
-    gap: 4px;
+    padding: var(--mo-s-3);
+    gap: var(--mo-s-2);
   }
-  .o-verif__bulk button { min-block-size: 44px; white-space: normal; }
-  .o-verif__tender { grid-template-columns: 1fr; }
+  .o-verif__bulk button { min-block-size: var(--verif-hit); white-space: normal; }
 }
 
 /* FW2 (MOS-UX-012): the bill's document beside its figures (a third column; under them on a phone) */
 .o-verif__doc {
   display: flex;
-  flex: 1 1 240px;
+  flex: 1 1 calc(5 * var(--mo-s-10));
   flex-direction: column;
   gap: var(--o-label-gap);
   align-items: flex-start;
@@ -384,8 +447,8 @@
 .o-verif__doc-img {
   display: block;
   inline-size: 100%;
-  max-inline-size: 420px;
-  max-block-size: 520px;
+  max-inline-size: var(--mo-chatter-w);
+  max-block-size: calc(8 * var(--mo-s-11));
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-sheet-radius);
   object-fit: contain;
@@ -399,11 +462,63 @@
 
 @media (width >= 75em) {
   .o-sheet__groups.o-verif__bill-groups:has(> .o-verif__doc) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(calc(5 * var(--mo-s-10)), 1fr);
   }
 
   .o-verif__bill-groups > .o-verif__doc {
     grid-column: auto;
     margin-block-start: 0;
   }
+}
+
+.o-verif .o-cp__start,
+.o-verif .o-breadcrumbs,
+.o-verif .o-breadcrumbs__item {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.o-verif .o-breadcrumbs__item > span[aria-current] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: normal;
+}
+
+.o-verif .o-breadcrumbs__item a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--verif-hit);
+}
+
+.o-verif .o-verif__check { padding-inline: 0; text-align: center; text-overflow: clip; }
+.o-verif .o-verif__bill .mo-money { justify-self: end; font-weight: var(--mo-weight-bold); }
+.o-verif__prices, .o-verif__dossier { overflow-x: auto; }
+.o-verif .o-verif__sheet { overflow-wrap: anywhere; }
+.o-verif__sheet .o-verif__meta { gap: var(--mo-s-3) var(--mo-s-5); }
+.o-verif .o-verif__sheet .o-verif__paper { white-space: normal; }
+
+@media (width < 60em) {
+  .o-verif .o-verif__tender { grid-template-columns: minmax(0, 1fr); }
+  .o-verif__lines, .o-verif__lines tbody, .o-verif__lines caption { display: block; }
+  .o-verif__lines thead { display: none; }
+  .o-verif__lines tbody { display: grid; gap: var(--mo-s-3); }
+  .o-verif__lines .o-list__row {
+    display: block;
+    block-size: auto;
+    border: var(--o-hairline) solid var(--mo-line);
+    border-radius: var(--mo-r-md);
+    padding: var(--mo-s-3);
+  }
+  .o-verif__lines .o-list__row .o-list__cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-2);
+    justify-content: space-between;
+    padding: var(--mo-s-2);
+    border: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .o-verif__lines .o-list__cell:first-child { background: var(--mo-surface-2); font-weight: var(--mo-weight-bold); }
+  .o-verif__lines td[data-label]::before { content: attr(data-label); color: var(--mo-muted); }
 }

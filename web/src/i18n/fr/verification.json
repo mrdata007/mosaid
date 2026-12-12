@@ -10,6 +10,7 @@
     "short": "À vérifier",
     "named": "{{n}} À vérifier : vérifications en attente"
   },
+  "billReference": "{{name}} · {{ref}}",
   "waiting": {
     "partnerHidden": "Nom du contact indisponible",
     "title": "À vérifier",
@@ -33,6 +34,7 @@
       "over7": "Plus de 7 jours"
     },
     "clear": "Effacer les filtres",
+    "quickSearch": "Contact ou référence",
     "search": "Rechercher un contact ou une référence fournisseur",
     "allDecisions": "Toutes les décisions",
     "from": "Du",
