@@ -50,6 +50,7 @@ import {
   LayersIcon,
   PaperclipIcon,
   PersonIcon,
+  PlusIcon,
   StackIcon,
   StarIcon,
   TruckIcon,
@@ -348,6 +349,53 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
   );
 }
 
+function Today({ tiles, receipts }: { tiles: Tile[]; receipts: boolean }) {
+  const { t } = useTranslation('accueil');
+  const granted = usePermissions();
+  const { apps } = useShellConfig();
+  const path = (app: string, action: string) => targetUrl(apps, granted, { app, action });
+  const quotes = granted.has('sales.manage') && path('ventes', 'devis');
+  const stock = granted.has('stock.post') && path('inventaire', 'ajustements');
+  const inbox = path('inbox', 'boite');
+  const attendance = path('pointage', 'appel');
+  const calculator = path('calculateur', 'calculs');
+  const purchases = tiles.find(tile => tile.id === 'purchases');
+  const waiting = purchases?.big?.kind === 'count' ? purchases.big.n : 0;
+  const checks = tiles.find(tile => tile.id === 'check');
+  const pending = checks?.big?.kind === 'count' ? checks.big.n : 0;
+  const tasks = (waiting > 0 && purchases?.to) || (pending > 0 && checks?.to);
+  if (!receipts && !tasks && !quotes && !stock && !inbox && !attendance && !calculator) return null;
+  return (
+    <section className="o-accueil-today" aria-label={t('today.title')}>
+      <header>
+        <h2>{t('today.title')}</h2>
+        {quotes && <Link className="o-btn o-btn--primary" to={quotes + '/new'}><PlusIcon />{t('today.quote')}</Link>}
+      </header>
+      <div className="o-accueil-today__grid">
+        {(receipts || tasks) && (
+          <div className="o-accueil-today__tasks">
+            {waiting > 0 && purchases?.to && (
+              <Link to={purchases.to}><TruckIcon /><strong>{formatNumber0(waiting)}</strong>{t('line.orders', { count: waiting })}</Link>
+            )}
+            {pending > 0 && checks?.to && (
+              <Link to={checks.to}><CheckIcon />{t('line.checks', { count: pending })}{DOT}{t('tile.check')}</Link>
+            )}
+            {receipts && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
+          </div>
+        )}
+        {(stock || inbox || attendance || calculator) && (
+          <nav aria-label={t('today.shortcuts')}>
+            {stock && <Link to={stock + '/new'} state={{ scope: 'area' }}><LayersIcon />{t('today.stock')}</Link>}
+            {inbox && <Link to={inbox}><PaperclipIcon />{t('today.inbox')}</Link>}
+            {attendance && <Link to={attendance}><PersonIcon />{t('today.attendance')}</Link>}
+            {calculator && <Link to={calculator}><InvoiceIcon />{t('today.calculate')}</Link>}
+          </nav>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
   const { t: shellText } = useTranslation('shell');
@@ -407,29 +455,29 @@ export function AccueilPage() {
     w.expiry && lotsExpired,
   ].filter((q) => q !== false);
 
+  const s: Sources = {
+    // a figure not asked stays undefined even if another screen cached it (no tile)
+    dashboard: w.dashboard ? dash.data : undefined,
+    checks: w.checks ? checks.data?.length : undefined,
+    kpis: w.kpis ? kpis.data : undefined,
+    tenders: w.tenders ? tenders.data?.rows : undefined,
+    reco: w.tenders ? reco.data : undefined,
+    lowStock: w.stock ? stock.data?.length : undefined,
+    sites: sitesOn ? sites.data?.total : undefined,
+    photos: w.photos ? photos.data?.count : undefined,
+    activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
+    sheets: w.attendance ? sheets.data?.length : undefined,
+    requests: w.requests ? requests.data?.total : undefined,
+    papers: w.papers ? papers.data?.total : undefined,
+    // PAPERS_INPUT sorts by expires ASC: the first row is 'expired' iff at least one paper is already expired
+    papersExpired: w.papers && papers.data ? (papers.data.rows[0]?.expiryState === 'expired' ? 1 : 0) : undefined,
+    lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
+    lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
+  };
+  // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
+  const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
   const body = () => {
     const failed = asked.filter((q) => q.isError);
-    const s: Sources = {
-      // a figure not asked stays undefined even if another screen cached it (no tile)
-      dashboard: w.dashboard ? dash.data : undefined,
-      checks: w.checks ? checks.data?.length : undefined,
-      kpis: w.kpis ? kpis.data : undefined,
-      tenders: w.tenders ? tenders.data?.rows : undefined,
-      reco: w.tenders ? reco.data : undefined,
-      lowStock: w.stock ? stock.data?.length : undefined,
-      sites: sitesOn ? sites.data?.total : undefined,
-      photos: w.photos ? photos.data?.count : undefined,
-      activities: w.activities && activities.data ? dueActivities(activities.data) : undefined,
-      sheets: w.attendance ? sheets.data?.length : undefined,
-      requests: w.requests ? requests.data?.total : undefined,
-      papers: w.papers ? papers.data?.total : undefined,
-      // PAPERS_INPUT sorts by expires ASC: the first row is 'expired' iff at least one paper is already expired
-      papersExpired: w.papers && papers.data ? (papers.data.rows[0]?.expiryState === 'expired' ? 1 : 0) : undefined,
-      lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
-      lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
-    };
-    // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
-    const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
     const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
@@ -506,16 +554,6 @@ export function AccueilPage() {
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
               {install}
-              <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
-              <ErrorBoundary fallback={() => null}>
-                <FinanceWeekTile />
-              </ErrorBoundary>
-              <ErrorBoundary fallback={() => null}>
-                <CashForecastTile />
-              </ErrorBoundary>
-              <ErrorBoundary fallback={() => null}>
-                <CalcTiles />
-              </ErrorBoundary>
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
                 // Owner daily check: the red strip opens Relances (the collections queue); without the right to it, the plain overdue list.
@@ -538,13 +576,22 @@ export function AccueilPage() {
                 }
                 return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
               })()}
+              <Today tiles={tiles} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
+              <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
+              <ErrorBoundary fallback={() => null}>
+                <FinanceWeekTile />
+              </ErrorBoundary>
+              <ErrorBoundary fallback={() => null}>
+                <CashForecastTile />
+              </ErrorBoundary>
+              <ErrorBoundary fallback={() => null}>
+                <CalcTiles />
+              </ErrorBoundary>
               {body()}
             </div>
             <aside className="design-work-side" aria-label={shellText('profile')}>
               <ProfilePanel canSeeActivities={w.activities} />
               <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
-              {/* G5: was "Factures clients à encaisser" (total and late again): now what falls due next */}
-              {w.dashboard && dash.data?.sales && granted.has('payments.view') && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
             </aside>
           </div>
         )}

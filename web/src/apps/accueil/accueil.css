@@ -419,3 +419,64 @@ a.o-accueil__tile:focus-visible {
   border-radius: 0;
   background: none;
 }
+
+.design-workspace .o-accueil-today {
+  display: grid;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+}
+.o-accueil-today > header,
+.o-accueil-today a {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+}
+.o-accueil-today > header { justify-content: space-between; flex-wrap: wrap; }
+.o-accueil-today h2 { margin: 0; font-size: var(--mo-text-xl); }
+.o-accueil-today svg { flex: none; inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+.o-accueil-today a { min-block-size: var(--design-hit); }
+.o-accueil-today__grid,
+.o-accueil-today nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-s-3);
+}
+.o-accueil-today__grid > :only-child { grid-column: 1 / -1; }
+.o-accueil-today__tasks {
+  min-inline-size: 0;
+  background: var(--design-sheet);
+  border: var(--o-hairline) solid var(--design-rule);
+  border-radius: var(--design-radius);
+  padding: var(--mo-s-3) var(--mo-s-5);
+}
+.o-accueil-today__tasks > a {
+  font-weight: var(--mo-weight-bold);
+  border-block-end: var(--o-hairline) solid var(--design-rule);
+}
+.o-accueil-today__tasks .o-accueil__next {
+  padding: var(--mo-s-3) 0 0;
+  min-block-size: 0;
+  border: 0;
+}
+.o-accueil-today__tasks .o-accueil__next h2 { font-size: var(--mo-text-lg); }
+.o-accueil-today nav { grid-auto-rows: minmax(min-content, 1fr); }
+.o-accueil-today nav a {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  color: var(--design-ink);
+  font-weight: var(--mo-weight-bold);
+  border-radius: var(--design-radius);
+  border: var(--o-hairline) solid var(--design-rule);
+  background: var(--design-sheet);
+  padding: var(--mo-s-3);
+}
+.o-accueil-today nav svg { color: var(--design-accent); }
+.o-accueil-today nav a:is(:hover, :focus-visible) { background: var(--design-selected); }
+@media (width < 48em) {
+  .design-workspace .o-accueil-today { order: 1; }
+}
+@media (width < 64em) {
+  .o-accueil-today__grid { grid-template-columns: minmax(0, 1fr); }
+  .o-accueil-today a { min-block-size: var(--mo-s-10); }
+}
