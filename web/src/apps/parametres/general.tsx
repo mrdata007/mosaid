@@ -15,7 +15,7 @@ import './parametres.css';
 import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { opKey, useOp, useOpMutation } from '../../api/query';
@@ -534,6 +534,10 @@ function SectionBody({ id, manage, companyEdit }: { id: SettingsSectionId; manag
   }
 }
 
+function searchText(text: string) {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
 export function GeneralSettingsPage() {
   const { t } = useTranslation('parametres');
   const tv = useTranslation('views').t;
@@ -546,10 +550,19 @@ export function GeneralSettingsPage() {
   const phone = useMediaQuery('(width < 48em)');
   const [params] = useSearchParams();
   const viewer = { manage, companyEdit, owner };
-  const sections = visibleSections(viewer);
+  const [filter, setFilter] = useState('');
   const { open, picked, waiting } = pickSection(params.get('section'), viewer, phone);
   const labels = useSectionLabels(owner);
-  const links = SETTINGS_LINKS.filter((l) => granted.has(l.needs));
+  const query = searchText(filter);
+  const matches = (name: string) => searchText(name).includes(query);
+  const sections = visibleSections(viewer).filter(id => matches(labels[id]));
+  const links = SETTINGS_LINKS.filter(l => granted.has(l.needs) && matches(t(`general.app.${l.id}`)));
+  const addPerson = query && manage && (matches(t('general.addPerson')) || matches(t('general.addPersonLink')));
+  const search = useRef<HTMLInputElement>(null);
+  function clearFilter() {
+    setFilter('');
+    search.current?.focus();
+  }
   // a phone without a chosen section shows the list only; with one, the section and its back link only
   const list = phone && !picked && !waiting;
   const mainRef = useRef<HTMLDivElement>(null);
@@ -592,12 +605,22 @@ export function GeneralSettingsPage() {
       <div className="o-settings__body mo-setnav__body" data-mode={list ? 'list' : phone ? 'section' : 'sidebar'}>
         {(!phone || list) && (
           <nav className="mo-setnav" aria-label={t('general.nav.label')}>
+            {!stubs && <div className="mo-setnav__filter">
+              <input type="search" className="o-field__input" ref={search} value={filter}
+                placeholder={t('general.nav.search')} aria-label={t('general.nav.search')}
+                onChange={e => setFilter(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') clearFilter(); }} />
+              {filter && <button type="button" className="o-btn" onClick={clearFilter}>{t('general.nav.clear')}</button>}
+            </div>}
+            {!addPerson && !sections.length && !links.length && <p role="status" className="mo-setnav__none">{t('general.nav.none')}</p>}
+            {addPerson && <Link className="mo-setnav__item" to="/a/parametres/nouvel-utilisateur">
+              <PersonIcon className="mo-setnav__icon" />{t('general.addPerson')}
+            </Link>}
             <ul className="mo-setnav__list">
               {sections.map((id) => {
                 const Icon = stubs ? StubAppIcon : SECTION_ICONS[id];
                 return (
                   <li key={id}>
-                    <Link className="mo-setnav__item" to={sectionHref(id)} aria-current={id === open ? 'page' : undefined}>
+                    <Link className="mo-setnav__item" to={sectionHref(id)} onClick={() => setFilter('')} aria-current={id === open ? 'page' : undefined}>
                       <Icon className="mo-setnav__icon" />
                       <span className="mo-setnav__label">{labels[id]}</span>
                       {list && <ChevronIcon className="mo-setnav__chevron" />}

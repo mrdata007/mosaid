@@ -56,7 +56,10 @@ export function NewPersonPage() {
 
   async function save() {
     setTried(true);
-    if (!ok || busy) return;
+    if (!ok || busy) {
+      if (!busy) document.getElementById(errors.name ? ids.name : errors.phone ? ids.phone : ids.role)?.focus();
+      return;
+    }
     setBusy(true);
     setFailure(null);
     try {
@@ -81,7 +84,7 @@ export function NewPersonPage() {
   const show = (e: string | null) => (tried ? e : null);
   if (added)
     return (
-      <div className="o-form-view">
+      <div className="o-form-view mo-new-person">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} heading={false} />} />
         <div className="o-form-bg">
           <div className="o-sheet mo-admin__sheet">
@@ -102,7 +105,7 @@ export function NewPersonPage() {
       </div>
     );
   return (
-    <div className="o-form-view">
+    <div className="o-form-view mo-new-person">
       <ControlPanel
         start={
           <>
@@ -142,15 +145,15 @@ export function NewPersonPage() {
           <div className="o-sheet__groups">
             <div className="o-sheet__group">
               <Field label={t(shop ? 'newPerson.label' : 'users.fields.name')} htmlFor={ids.name} error={show(errors.name)}>
-                <input id={ids.name} className="o-field__input" value={name} maxLength={shop ? 60 : 120} disabled={busy} onChange={(e) => setName(e.target.value)} />
+                <input id={ids.name} required aria-invalid={!!show(errors.name) || undefined} className="o-field__input" value={name} maxLength={shop ? 60 : 120} disabled={busy} onChange={(e) => setName(e.target.value)} />
               </Field>
               {!shop && (
                 <Field label={t('users.fields.phone')} htmlFor={ids.phone} error={show(errors.phone)}>
-                  <input id={ids.phone} className="o-field__input" type="tel" dir="ltr" inputMode="tel" placeholder={t('newPerson.phonePlaceholder')} value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
+                  <input id={ids.phone} required aria-invalid={!!show(errors.phone) || undefined} className="o-field__input" type="tel" dir="ltr" inputMode="tel" placeholder={t('newPerson.phonePlaceholder')} value={phone} disabled={busy} onChange={(e) => setPhone(e.target.value)} />
                 </Field>
               )}
               <Field label={t('users.fields.role')} htmlFor={ids.role} error={show(errors.role)}>
-                <select id={ids.role} className="o-field__input" value={roleId} disabled={busy || roles.isPending} onChange={(e) => setRoleId(e.target.value)}>
+                <select id={ids.role} required aria-invalid={!!show(errors.role) || undefined} className="o-field__input" value={roleId} disabled={busy || roles.isPending} onChange={(e) => setRoleId(e.target.value)}>
                   <option value="">{t('newPerson.rolePlaceholder')}</option>
                   {choices.map((r) => (
                     <option key={r.id} value={r.id}>

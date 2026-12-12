@@ -9,6 +9,7 @@
 import { CreateEnrolmentAnswer, CreateEnrolmentBody, devicesList, devicesRevoke, peopleResetPin, peopleUnlock } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
+import { Shape } from '../../mosaid/Shape';
 import { useTranslation } from 'react-i18next';
 import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
@@ -307,11 +308,15 @@ export function PersonDevices({ rec }: { rec: Person }) {
         <tbody>
           {mine.map((d) => (
             <tr key={d.id}>
-              <td>{d.label}</td>
-              <td>{t(`deviceKind.${deviceKind(d)}`)}</td>
-              <td><bdi dir="ltr">{formatDateValue(d.enrolledAt)}</bdi></td>
-              <td>{d.lastSessionAt && <bdi dir="ltr">{formatDateValue(d.lastSessionAt)}</bdi>}</td>
-              <td>{t(d.revokedAt ? 'devices.state.revoked' : 'devices.state.active')}</td>
+              <td><bdi>{d.label}</bdi></td>
+              <td data-label={t('devices.columns.kind')}>{t(`deviceKind.${deviceKind(d)}`)}</td>
+              <td data-label={t('devices.columns.enrolledAt')}><bdi dir="ltr">{formatDateValue(d.enrolledAt)}</bdi></td>
+              <td data-label={t('devices.columns.lastSessionAt')}>{d.lastSessionAt && <bdi dir="ltr">{formatDateValue(d.lastSessionAt)}</bdi>}</td>
+              <td data-label={t('devices.columns.state')}>
+                <span className="o-badge" data-tone={d.revokedAt ? 'neutral' : 'success'}>
+                  <Shape s={d.revokedAt ? 'draft' : 'ok'} />{t(d.revokedAt ? 'devices.state.revoked' : 'devices.state.active')}
+                </span>
+              </td>
               <td>
                 {!d.revokedAt && (
                   <Dropdown label={t('devices.actionsFor', { label: d.label })} button={<MoreIcon />} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu" align="end">
