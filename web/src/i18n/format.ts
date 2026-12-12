@@ -46,9 +46,7 @@ export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string
 /** Formats a signed integer centimes bigint/string using the app's standard spacing and currency label. */
 export function formatBigIntMoney(centimes: bigint | string, currency = CURRENCY_LABEL): string {
   const n = typeof centimes === 'bigint' ? centimes : BigInt(centimes);
-  if (n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER)) {
-    return formatMoney(Number(n), currency);
-  }
+  // Even a safe integer can lose a centime when divided by 100 in binary floating point.
   const abs = n < 0n ? -n : n;
   const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
   const frac = (abs % 100n).toString().padStart(2, '0');

@@ -1,0 +1,90 @@
+.mo-books {
+  min-inline-size: 0;
+  --books-target: var(--design-hit);
+}
+.mo-books .o-pf-content {
+  container-type: inline-size;
+}
+.mo-books .o-pf-bar {
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-5);
+}
+.mo-books .o-link {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: var(--books-target);
+  min-block-size: var(--books-target);
+  text-decoration: underline;
+  text-underline-offset: var(--mo-s-1);
+  white-space: normal;
+}
+.mo-books .o-link[aria-current] {
+  font-weight: bold;
+  color: var(--o-color-text);
+}
+.mo-books :is(.o-btn, input, select) {
+  min-block-size: var(--books-target);
+  max-inline-size: 100%;
+}
+.mo-books .o-field {
+  max-inline-size: 100%;
+}
+.mo-books-choice {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin-block-end: var(--mo-s-3);
+}
+.mo-books-grid {
+  margin-block: var(--mo-s-4);
+}
+.mo-books-grid .o-list {
+  table-layout: auto;
+  inline-size: 100%;
+}
+.mo-books-grid .o-list :is(th, td) {
+  white-space: normal;
+  overflow: visible;
+  padding: var(--mo-s-3);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.mo-books-grid .o-list [data-money] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.mo-books-grid td[data-money] bdi {
+  white-space: nowrap;
+}
+.mo-books-grid tr[data-total] td {
+  background: var(--o-color-surface-2);
+  font-weight: bold;
+  border-block-start: thin solid var(--o-color-border);
+}
+@media (pointer: coarse) {
+  .mo-books { --books-target: calc(var(--design-hit) + var(--mo-s-2)); }
+}
+@container (max-width: 44rem) {
+  .mo-books-grid .o-list :is(tr, tbody, td) { display: block; }
+  .mo-books-grid .o-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  .mo-books-grid .o-list tr { margin-block-end: var(--mo-s-3); }
+  .mo-books-grid .o-list td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--mo-s-2);
+    block-size: auto;
+    text-align: end;
+  }
+  .mo-books-grid .o-list td::before {
+    content: attr(data-heading);
+    color: var(--o-color-muted);
+    font-size: var(--mo-text-sm);
+  }
+}

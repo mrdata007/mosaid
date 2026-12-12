@@ -1,0 +1,126 @@
+import { ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerSettings, ledgerTrialBalance, mePermissions } from '@erp/contract';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, expect, it } from 'vitest';
+import { createQueryClient } from '../../../api/query';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import { setLanguage } from '../../../i18n';
+import { formatBigIntMoney } from '../../../i18n/format';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider } from '../../../shell/context';
+import { companyServer } from '../../fixtures';
+import { COMPTABILITE, visibleMenu } from '../../registry';
+import { day, reports, sourcePath, trialTotals } from '../ledger/model';
+
+const id = '11111111-1111-4111-8111-111111111111';
+const start = '2026-10-01';
+const settings = {
+  live: true, paused: false, liveAt: start, booksStart: start, fiscalStartMonth: 1, stockPosting: 'monthly', vatRegime: 'encaissement',
+  vatPeriod: 'monthly', instrumentVatDate: 'cleared', vatProrataBp: 10000, advanceVatRateBp: 2000, defaultExemptionKind: 'out_of_scope',
+  cashDeductionMode: 'off', cashDeductionDayLimitCentimes: 0, cashDeductionMonthLimitCentimes: 0,
+  penaltyVatDue: false, expenseVatNeedsSupplier: false, defaultItemNature: 'goods',
+} as const;
+const entry = {
+  id, seq: 7, journal: 'VT', number: null, fiscalYearStart: null, entryDate: start, docDate: start, origin: 'auto',
+  label: 'TEST facture', totalCentimes: '2366231245', sourceType: 'invoice', sourceId: id, sourceEvent: 'post',
+  reversesId: null, crossedYear: false,
+};
+function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view']) {
+  const transport = fixtureTransport([
+    ...first, fixture(mePermissions, rights), ...companyServer(), fixture(ledgerSettings, settings),
+    fixture(ledgerJournals, []), fixture(ledgerEntryGet, { ...entry, createdAt: start, cashCountId: null, lines: [] }),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'TEST' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/' + route] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}>
+    <ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider>
+  </SessionGate>);
+  return { user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+afterEach(async () => { await setLanguage('fr'); });
+
+it('live menu and direct routes require ledger.view, no report calls without it', async () => {
+  const menu = (rights: string[]) => JSON.stringify(visibleMenu(COMPTABILITE, new Set(rights), false));
+  for (const name of reports) {
+    expect(menu(['ledger.view'])).toContain(name);
+    expect(menu(['vat.view'])).not.toContain(name);
+  }
+  const { calls } = mount('bilan-cgnc', [], ['vat.view']);
+  await waitFor(() => expect(document.querySelector('[data-no-access]')).not.toBeNull());
+  expect(calls('ledger.settings')).toHaveLength(0);
+});
+
+it('reports no books before activation instead of showing zero balances', async () => {
+  const { calls } = mount('balance-cgnc', [fixture(ledgerSettings, { ...settings, live: false, liveAt: null, booksStart: null })]);
+  expect(await screen.findByText(/pas encore activée/)).toBeInTheDocument();
+  expect(calls(ledgerTrialBalance.name)).toHaveLength(0);
+});
+
+it('rejects a reversed period and invalid calendar days before requesting totals', async () => {
+  expect(day('2026-02-29')).toBeNull();
+  expect(day('2024-02-29')).toBe('2024-02-29');
+  const { calls } = mount('cpc-cgnc?from=2026-10-31&to=2026-10-01');
+  expect(await screen.findByText(/ordre chronologique/)).toBeInTheDocument();
+  expect(calls(ledgerCpc.name)).toHaveLength(0);
+});
+
+it('uses exact centimes and checks the three pairs of trial totals independently', () => {
+  const r = { accountCode: '3421', accountName: 'Clients', openingDebit: '0', openingCredit: '0',
+    periodDebit: '9007199254740993', periodCredit: '0', closingDebit: '9007199254740993', closingCredit: '0' };
+  const s = { ...r, periodDebit: '0', periodCredit: r.periodDebit, closingDebit: '0', closingCredit: r.closingDebit };
+  expect(trialTotals([r, s]).balanced).toBe(true);
+  for (const k of ['openingDebit', 'periodDebit', 'closingDebit']) expect(trialTotals([{ ...r, [k]: '1' }, s]).balanced).toBe(false);
+  expect(formatBigIntMoney('9007199254740990').replace(/\s/g, ' ')).toBe('90 071 992 547 409,90 DH');
+  expect(formatBigIntMoney('-9007199254740993').replace(/\s/g, ' ')).toBe('-90 071 992 547 409,93 DH');
+});
+
+it('links each trial balance account with its date range, even on a single-cent discrepancy', async () => {
+  mount('balance-cgnc?from=2026-10-01&to=2026-10-31', [fixture(ledgerTrialBalance, [{
+    accountCode: '3421', accountName: 'Clients', openingDebit: '0', openingCredit: '0',
+    periodDebit: '1', periodCredit: '0', closingDebit: '1', closingCredit: '0',
+  }])]);
+  expect(await screen.findByText(/Les débits et les crédits/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /3421/ })).toHaveAttribute('href', '/a/comptabilite/grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=3421');
+});
+
+it('pages journal entries after the last visible cursor and drills down without losing centimes', async () => {
+  const { user } = mount('journal-cgnc', [fixture(ledgerEntries, ({ after }) => {
+    if (after) expect(after).toBe('row50');
+    return Array.from({ length: after ? 1 : 51 }, (_, i) => {
+      const n = after ? 51 : i + 1;
+      return { ...entry, number: n, id: id.slice(0, -2) + String(n).padStart(2, '0'), cursor: 'row' + n };
+    });
+  })], ['ledger.view', 'sales.view']);
+  const table = await screen.findByRole('table', { name: 'Journal' });
+  expect(table.textContent?.replace(/\s/g, ' ')).toContain('23 662 312,45 DH');
+  expect(within(table).queryByText('VT 51')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Page suivante' }));
+  await user.click(await screen.findByText('VT 51'));
+  expect(await screen.findByText('Ouvrir la pièce d’origine')).toHaveAttribute('href', '/a/comptabilite/factures/' + id);
+});
+
+it('hides the source link for a reader without the source permission', async () => {
+  mount('journal-cgnc?entry=' + id);
+  expect(await screen.findByRole('table', { name: 'Détail de l’écriture' })).toBeInTheDocument();
+  expect(screen.queryByText('Ouvrir la pièce d’origine')).toBeNull();
+});
+
+it('routes payment directions and payroll, never guesses the source of a manual entry', () => {
+  const payment = { sourceType: 'payment', sourceId: id };
+  expect(sourcePath({ ...payment, paymentDirection: 'in' })).toBe('/a/comptabilite/paiements/' + id);
+  expect(sourcePath({ ...payment, paymentDirection: 'out' })).toBe('/a/comptabilite/paiements-fournisseurs/' + id);
+  expect(sourcePath(payment)).toBeNull();
+  expect(sourcePath({ sourceType: 'supplier_invoice', sourceId: id })).toBe('/a/comptabilite/factures-fournisseurs/' + id);
+  expect(sourcePath({ sourceType: 'pay_run', sourceId: id })).toBe('/a/paie/mois?run=' + id);
+  expect(sourcePath({ sourceType: 'ledger_manual', sourceId: id })).toBeNull();
+});
+
+it('uses the CGNC section and order for Arabic balance sheet lines with Western digits', async () => {
+  await setLanguage('ar');
+  mount('bilan-cgnc', [fixture(ledgerBalanceSheet, ['bilan_actif', 'bilan_passif'].map((section) =>
+    ({ section, ord: 90, kind: 'total', label: 'TEST', amountCentimes: '12345' })))]);
+  expect(await screen.findByText('مجموع الأصول')).toBeInTheDocument();
+  expect(screen.getByText('مجموع الخصوم')).toBeInTheDocument();
+  expect(screen.getAllByText(/123,45/)).toHaveLength(2);
+});
