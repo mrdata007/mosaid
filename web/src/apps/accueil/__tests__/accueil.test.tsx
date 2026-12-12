@@ -247,7 +247,7 @@ describe('Accueil page', () => {
     renderAt('/a/accueil/accueil', OWNER);
     await waitFor(() => expect(document.querySelector('.design-strip[data-urgent] a')).not.toBeNull());
     expect(document.querySelector('.design-strip[data-urgent] a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=overdue');
-    expect(document.querySelector('.design-strip[data-urgent] a')?.textContent).toBe('Voir les factures');
+    expect(document.querySelector('.design-strip[data-urgent] a')?.textContent).toBe('Voir les retards');
   });
 
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
@@ -255,14 +255,14 @@ describe('Accueil page', () => {
     await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']));
     const owed = tile('owed');
     expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
-    expect(owed.textContent).toContain('7 factures');
+    expect(owed.textContent).toContain('7 factures impayées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in this tile
     expect(owed.querySelector('[data-line="late"]')).toBeNull();
     expect(owed.querySelector('a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
     expect(tile('check').querySelector('.o-accueil__big')?.textContent).toBe('3');
     // owner daily check: the red strip opens Relances (the collections queue), not the plain invoice list
     expect(document.querySelector('.design-strip[data-urgent] a')?.getAttribute('href')).toBe('/a/comptabilite/relances');
-    expect(document.querySelector('.design-strip[data-urgent] a')?.textContent).toBe('Relancer les clients');
+    expect(document.querySelector('.design-strip[data-urgent] a')?.textContent).toBe('Ouvrir les relances');
     expect(document.querySelector('.design-strip')?.textContent).toContain('2 factures en retard');
     // tender dates: J-n chips, the past one left out; opens Marchés › Échéances
     const chips = [...tile('tenders').querySelectorAll('.o-accueil__chip')].map((c) => [c.textContent, c.getAttribute('data-chip')]);
@@ -335,6 +335,8 @@ describe('Accueil page', () => {
     const { asked } = renderAt('/a/accueil/accueil', VENTES_ONLY);
     await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'sites']));
     expect(asked()).toEqual([accountingDashboard.name, projectsList.name].sort());
+    expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--primary');
+    expect(document.querySelector('.o-accueil-today header a')).toHaveClass('o-btn--secondary');
     // no "Vous devez" / "Trésorerie" text drawn at all, and no 0 amount in their place
     expect(screen.queryByText('Vous devez')).toBeNull();
     expect(screen.queryByText('Trésorerie')).toBeNull();

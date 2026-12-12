@@ -116,7 +116,7 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
     await expect(tiles(page)).toHaveCount(9);
     expect(await ids(page)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
-    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures');
+    await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures impayées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in the tile
     await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toHaveCount(0);
     await expect(page.locator('.design-strip[data-urgent]')).toContainText('2 factures en retard');

@@ -59,10 +59,10 @@
     "photos": "Photos à prendre"
   },
   "line": {
-    "invoices_one": "{{count}} facture",
-    "invoices_other": "{{count}} factures",
-    "bills_one": "{{count}} facture",
-    "bills_other": "{{count}} factures",
+    "invoices_one": "{{count}} facture impayée",
+    "invoices_other": "{{count}} factures impayées",
+    "bills_one": "{{count}} facture à payer",
+    "bills_other": "{{count}} factures à payer",
     "late_one": "{{count}} en retard",
     "late_other": "{{count}} en retard",
     "cashRegisters": "Caisse",
@@ -178,8 +178,8 @@
     "textNoticeTitle": "Écrire à Mosaid IA envoie vos questions à Google.",
     "textNoticeBody": "Quand vous écrivez à Mosaid IA, votre question et les chiffres qu'il lit pour vous répondre sont envoyés à Google (service Gemini), en dehors du Maroc. Mosaid ne garde pas vos messages sur le serveur ; seuls les compteurs d'utilisation et les outils consultés sont enregistrés. Mosaid IA ne fait que lire : il ne peut rien payer, valider ni modifier. Vous pouvez désactiver cette fonction à tout moment dans les Paramètres."
   },
-  "reviewOverdue": "Voir les factures",
-  "chaseOverdue": "Relancer les clients",
+  "reviewOverdue": "Voir les retards",
+  "chaseOverdue": "Ouvrir les relances",
   "invoicingAuto": {
     "title": "Facturation officielle activée",
     "body": "Vos informations légales sont vérifiées : vos factures portent maintenant un numéro officiel et toutes les mentions obligatoires.",
