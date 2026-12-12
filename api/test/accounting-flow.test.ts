@@ -119,6 +119,29 @@ describe('Comptabilité reads', () => {
     ]));
   });
 
+  it('finds a copied inbound or outbound payment number with the year, a legacy hyphen or the original integer', async () => {
+    const c = await seedInvoicing(t, 'TEST payment references', { live: true });
+    const owner = tok(c, 'owner');
+    for (const incoming of [true, false]) {
+      const insert = incoming ? 'app.record_customer_payment' : 'app.record_supplier_payment';
+      const partner = incoming ? c.p.customer : c.p.supplier;
+      const list = incoming ? 'payments.list' : 'supplier_payments.list';
+      const ids: string[] = [];
+      for (const year of [2025, 2026]) {
+        const rows = await t.asUser(c.as('owner'), (q) => q<{ id: string }>(
+          `SELECT ${insert}($1, 'transfer', 50000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS id`, [partner, `${year}-01-05`],
+        ));
+        ids.push(rows[0]!.id);
+      }
+      const find = async (text: string) => (await data<{ rows: { id: string }[] }>(list, owner, { search: { field: 'number', text } })).rows.map((r) => r.id);
+      expect(await find('2026/0001')).toEqual([ids[1]]);
+      expect(await find('2025-0001')).toEqual([ids[0]]);
+      expect(await find('1')).toHaveLength(2);
+      expect(await find('2024/0001')).toEqual([]);
+      expect(await find('2026/000')).toEqual([]);
+    }
+  });
+
   it('payments.list / payments.get: amount, allocation to the posted invoice, totals, groupKey; supplier_payments.get of it -> null', async () => {
     const owner = tok(L, 'owner');
     const list = await data<{ rows: { id: string; amountCentimes: number; allocatedCentimes: number }[]; totals: { count: number; ttcCentimes: number } }>(

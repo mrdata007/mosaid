@@ -147,7 +147,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(c.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.customer_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -198,7 +199,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.supplier_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
