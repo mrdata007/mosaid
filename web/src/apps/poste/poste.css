@@ -513,3 +513,11 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+.o-ps-open {
+  flex: none;
+  margin-inline-start: auto;
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+  color: var(--o-color-link);
+}
