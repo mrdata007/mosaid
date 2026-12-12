@@ -174,7 +174,7 @@ function TenderCard({ t }: { t: TenderRow }) {
       {t.estimateCentimes !== null && (
         <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
           {!showStubs() && <small>{label(mk('columns.estimate'))}</small>}
-          <Money centimes={t.estimateCentimes} />
+          <Money centimes={t.estimateCentimes} wrapCurrency />
         </span>
       )}
       <dl className="o-mp-card__facts">
@@ -182,7 +182,7 @@ function TenderCard({ t }: { t: TenderRow }) {
           <div>
             <dt>{label(mk('card.caution'))}</dt>
             <dd>
-              <Money centimes={t.cautionCentimes} />
+              <Money centimes={t.cautionCentimes} wrapCurrency />
               {t.cautionFromLots && <span className="o-mp-muted"> {mt('notices.lots.sum')}</span>}
             </dd>
           </div>
@@ -288,7 +288,7 @@ export function TenderBoard() {
           </span>
           {sum && sum.estimateCentimes > 0 && (
             <span className="o-mp-col__sum">
-              <Money centimes={sum.estimateCentimes} />
+              <Money centimes={sum.estimateCentimes} wrapCurrency />
             </span>
           )}
         </header>

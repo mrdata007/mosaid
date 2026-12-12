@@ -1085,10 +1085,82 @@
 
 html[data-customer] :is(.tender-overview a, .tender-card .o-mp-card__title, .tender-card .o-mp-card__link) {
   display: inline-flex;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, var(--mo-s-10));
   align-items: center;
 }
-html[data-customer] .tender-card { padding: 16px; gap: 8px; }
+
+html[data-customer] .tender-card {
+  padding: var(--mo-s-3);
+  gap: var(--mo-s-2);
+}
+
+.tender-workboard .tender-overview {
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  margin: var(--mo-s-3) var(--mo-s-3) 0;
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: var(--mo-r-md);
+}
+
+.tender-workboard .tender-overview h2 {
+  font-size: var(--mo-text-lg);
+  overflow-wrap: anywhere;
+}
+
+.tender-workboard .tender-overview__heading > svg {
+  inline-size: var(--mo-s-8);
+  block-size: var(--mo-s-8);
+  padding: var(--mo-s-2);
+}
+
+.tender-workboard .tender-overview__links {
+  flex-wrap: wrap;
+}
+
+html[data-customer] .tender-workboard .o-dragboard {
+  padding: var(--mo-s-3);
+}
+
+@media (width >= 48em) {
+  html[data-customer] .tender-workboard .o-dragboard__column:not([data-folded]) {
+    flex-basis: calc(var(--mo-s-11) * 4);
+    min-inline-size: calc(var(--mo-s-11) * 4);
+  }
+}
+
+.tender-workboard :is(.o-mp-col__title, .o-mp-col__sum) {
+  overflow-wrap: anywhere;
+}
+
+.tender-workboard .o-mp-card__top,
+.tender-workboard .o-mp-card__facts div {
+  flex-wrap: wrap;
+  gap: var(--mo-s-2) var(--mo-s-3);
+}
+
+.tender-workboard .tender-card .o-mp-card__title {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.tender-workboard .o-mp-card__buyer,
+.tender-workboard .o-mp-card__object,
+.tender-workboard .o-mp-card__facts dd {
+  overflow-wrap: anywhere;
+}
+
+.tender-workboard .tender-card .o-mp-card__amount {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--mo-s-3);
+  font-size: var(--mo-text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.tender-workboard .o-mp-card__facts dd {
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
 
 .o-mp-row-menu { min-inline-size: 44px; min-block-size: 44px; }
 
