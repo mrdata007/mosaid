@@ -4,7 +4,7 @@
 }
 
 /* The shared partner cards also appear in Sales. Only Contacts adds the phone line. */
-[data-customer]:has(.design-rail a[aria-current="page"][href^="/a/contacts/"]) .o-kanban__card--picture :is(.o-kanban__title, .o-kanban__subline) {
+.o-contacts-page .o-kanban__card--picture :is(.o-kanban__title, .o-kanban__subline) {
   white-space: normal;
   overflow-wrap: anywhere;
 }

@@ -244,7 +244,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
     );
 
   return (
-    <div className="o-view o-kanban-view">
+    <div className={def.className ? `o-view o-kanban-view ${def.className}` : 'o-view o-kanban-view'}>
       <ViewControlPanel
         search={list.search}
         prefsKey={list.key}

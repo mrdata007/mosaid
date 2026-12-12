@@ -67,6 +67,8 @@ describe('Contacts app', () => {
   });
 
   it('keeps the number in reading order and omits missing parts on partner cards', () => {
+    expect(SCREENS.contacts!.kanban?.className).toBe('o-contacts-page');
+    expect(SCREENS.fournisseurs!.kanban?.className).toBe('o-contacts-page');
     expect(contactSubtitle('+212 600 00 00 00', 'فاس')).toBe('\u2066+212 600 00 00 00\u2069 · فاس');
     expect(contactSubtitle('06 00 00 00 00', '')).toBe('\u206606 00 00 00 00\u2069');
     expect(contactSubtitle(null, 'Fès')).toBe('Fès');

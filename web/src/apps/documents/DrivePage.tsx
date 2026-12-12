@@ -9,7 +9,7 @@ import { folderLabel } from './folder-label';
 import { IdentityTypePicker, IdentityUploadDialog, type IdentityType } from './IdentityTypePicker';
 import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, VAULT_DOC_TYPES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -19,7 +19,8 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dropdown } from '../../views/Dropdown';
-import { CaretDownIcon, ChevronIcon, GearIcon, LockIcon, TrashIcon } from '../../views/icons';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { CaretDownIcon, CheckIcon, ChevronIcon, GearIcon, LockIcon, TrashIcon } from '../../views/icons';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
 import { Pager } from '../../views/Pager';
@@ -121,6 +122,24 @@ export function DrivePage() {
   const ws = parseWorkspace(params.get('ws'));
   const attached = parseAttached(params.get('att'));
   const selected = params.get('doc');
+  const narrow = useMediaQuery('(width < 48em)');
+  const files = useRef<HTMLElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+
+  // Scroll the files pane only. Moving its ancestors would push the app header off the phone.
+  const reveal = useCallback((target: HTMLElement | null) => {
+    const pane = viewport.current;
+    if (!target || !pane) return;
+    target.focus({ preventScroll: true });
+    pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+  }, []);
+  const revealInspector = useCallback(() => reveal(back.current), [reveal]);
+
+  function returnToFiles() {
+    reveal(files.current?.querySelector<HTMLElement>('.o-docs__card[aria-pressed="true"]') ?? files.current);
+  }
+
   const view: 'kanban' | 'list' = a.state.view === 'list' ? 'list' : 'kanban';
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [identityChoice, setIdentityChoice] = useState<{ folderId: string; type: IdentityType | '' } | null>(null);
@@ -255,9 +274,9 @@ export function DrivePage() {
           </>
         }
       />
-      <div className="o-docs__body">
+      <div ref={viewport} className="o-docs__body">
         <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
-        <section className="o-docs__main" aria-label={label(k('title'))}>
+        <section ref={files} tabIndex={-1} className="o-docs__main" aria-label={label(k('title'))}>
           {(block === 'folder_read' || block === 'not_here') && (
             <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}</p>
           )}
@@ -300,7 +319,12 @@ export function DrivePage() {
             <DocsTable rows={rows} categories={cats} selected={selected} state={a.state} onSort={(field) => go({ state: { ...a.state, sort: { field, dir: a.state.sort?.field === field && a.state.sort.dir === 'asc' ? 'desc' : 'asc' } } })} onSelect={(id) => go({ doc: id === selected ? null : id }, true)} />
           )}
         </section>
-        {selected ? <Inspector docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
+        {narrow && selected && (
+          <button ref={back} className="o-btn o-btn--secondary o-docs__back" type="button" onClick={returnToFiles}>
+            {label(k('backToFiles'))}
+          </button>
+        )}
+        {selected ? <Inspector onReady={revealInspector} docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
       </div>
     </div>
   );
@@ -334,11 +358,12 @@ function WorkspacePanel(p: {
       <ul className="o-docs__tree">
         <li>
           <button type="button" className="o-docs__ws" aria-current={active({ kind: 'all' }) || undefined} onClick={() => p.onChoose({ kind: 'all' })}>
+            <CheckIcon className="o-docs__chosen" />
             <span className="o-docs__ws-name">{label(k('panel.all'))}</span>
           </button>
         </li>
         {tree.map(({ folder: f, depth, hasChildren }) => (
-          <li key={f.id} style={{ paddingInlineStart: `${depth * 16}px` }} data-depth={depth}>
+          <li key={f.id} style={{ paddingInlineStart: `min(25%, calc(${depth} * var(--mo-s-4)))` }} data-depth={depth}>
             <span className="o-docs__ws-line">
               {hasChildren && (
                 <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: folderLabel(f) })} onClick={() => p.onToggle(f.id)}>
@@ -346,6 +371,7 @@ function WorkspacePanel(p: {
                 </button>
               )}
               <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
+                <CheckIcon className="o-docs__chosen" />
                 <span className="o-docs__ws-name">{folderLabel(f)}</span>
                 {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
                 {f.documentCount > 0 && <span className="o-docs__count">{f.documentCount}</span>}
@@ -356,6 +382,7 @@ function WorkspacePanel(p: {
         <li>
           <button type="button" className="o-docs__ws o-docs__ws--trash" aria-current={active({ kind: 'trash' }) || undefined} onClick={() => p.onChoose({ kind: 'trash' })}>
             <TrashIcon className="o-docs__ws-icon" />
+            <CheckIcon className="o-docs__chosen" />
             <span className="o-docs__ws-name">{label(k('panel.trash'))}</span>
             {p.binCount > 0 && <span className="o-docs__count">{p.binCount}</span>}
           </button>
