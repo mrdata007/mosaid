@@ -113,6 +113,8 @@
     "calendarLabel": "{{customer}} ({{number}})"
   },
   "devisForm": {
+    "savedDraft": "تم حفظ المسودة",
+    "savedTotal": "المجموع مع الضريبة",
     "draftTitle": "جديد",
     "decidedToOrder": "تم تأكيد عرض الأثمان هذا بالفعل: طلبية {{order}}.",
     "customer": "الزبون",

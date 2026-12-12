@@ -106,10 +106,12 @@ function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesD
 
 /** A cell's td; its warning (LineColumn.useMark) is an orange mark with the sentence as the cell's title. */
 function Td<L>({ col, line, children }: { col: LineColumn<L>; line: L; children: ReactNode }) {
+  const label = useLabel();
   const mark = (col.useMark ?? noMark)(line);
   return (
     <td
       data-col={col.id}
+      data-field-label={label(col.labelKey)}
       data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined}
       data-wrap={col.wrap ? '' : undefined}
       data-mark={mark ? 'warning' : undefined}

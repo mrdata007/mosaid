@@ -113,6 +113,8 @@
     "calendarLabel": "{{customer}} ({{number}})"
   },
   "devisForm": {
+    "savedDraft": "Brouillon enregistré",
+    "savedTotal": "Total TTC",
     "draftTitle": "Nouveau",
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
     "customer": "Client",

@@ -343,6 +343,8 @@ export interface FormDef<R, D, L = unknown> {
   useRecord: (id: string | null) => { data: R | null | undefined; isPending: boolean; error: unknown; refetch: () => void };
   recordId: (rec: R) => string;
   title: (rec: R | null) => string | null;
+  /** Display the stored total only while this unnumbered draft matches the server. */
+  savedDraft?: (rec: R) => { status: LabelKey; total: LabelKey; centimes: number } | null;
   toDraft: (rec: R | null) => D;
   /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
   useDefaults?: (rec: R | null) => Partial<D> | null;
