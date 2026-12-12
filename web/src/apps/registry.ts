@@ -347,7 +347,7 @@ export const COMPTABILITE: AppDef = {
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('cheques-emis'), cl('lettres-banque'), cl('carnets'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cl('cloture-periode'), cs('verrouillage')])]),
     ch('analyse-menu', [
-      ch('h-cgnc', cgncReports.map(cl)),
+      ch('h-cgnc', [...cgncReports.map(cl), cl('declaration-tva')]),
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cl('tresorerie-previsionnelle'), cs('resume-general'), cl('rapport-taxes')]),
       ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
       ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
@@ -391,6 +391,7 @@ export const COMPTABILITE: AppDef = {
     // M-C-81 Remises en banque (deposit slips), M-C-82 Relevé client (on screen), M-C-83 Factures hors délai
     rapprocher: compta('compta:menu.rapprocher', ['bank.view']),
     'cloture-periode': compta('compta:menu.cloture-periode', ['ledger.view']),
+    'declaration-tva': compta('compta:menu.declaration-tva', ['ledger.view']),
     'comptes-bancaires': compta('compta:menu.comptes-bancaires', ['cash.manage']),
     // their ops (instruments.*, bank_deposits.*) need the Pro plan: hidden on Atelier
     portefeuille: { ...compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']), plan: 'pro' },

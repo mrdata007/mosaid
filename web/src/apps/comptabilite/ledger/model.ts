@@ -23,7 +23,7 @@ export function reportUrl(report: Report, range: Range, extra: Record<string, st
   return base + report + '?' + new URLSearchParams({ ...range, ...extra }).toString();
 }
 
-export function sourcePath(e: Pick<Entry, 'sourceType' | 'sourceId' | 'paymentDirection'>): string | null {
+export function sourcePath(e: Pick<Entry, 'sourceType' | 'sourceId' | 'paymentDirection'> & { entryDate?: string }): string | null {
   const id = e.sourceId;
   if (!id) return null;
   switch (e.sourceType) {
@@ -33,6 +33,7 @@ export function sourcePath(e: Pick<Entry, 'sourceType' | 'sourceId' | 'paymentDi
       if (e.paymentDirection === 'out') return base + 'paiements-fournisseurs/' + id;
       return e.paymentDirection === 'in' ? base + 'paiements/' + id : null;
     case 'pay_run': return '/a/paie/mois?run=' + id;
+    case 'vat_return': case 'vat_cash_loss_receipt': return e.entryDate ? base + 'declaration-tva?asOf=' + e.entryDate : null;
     default: return null;
   }
 }
