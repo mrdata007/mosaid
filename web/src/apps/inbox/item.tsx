@@ -18,6 +18,7 @@ import { Breadcrumbs, type Crumb } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { CloseIcon, TrashIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -452,6 +453,9 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
   const acts = itemActions(item, granted);
   const close = () => setDialog(null);
   const reason = item.checkReason;
+  // The gate banner already explains this specific reason. Keep other warnings visible.
+  const repeatedReason = (item.hrGate === 'unknown' && reason === 'hr_gate_unknown')
+    || (item.hrGate === 'hr' && reason === 'hr_routed');
 
   return (
     <div className="o-form-view o-inbox">
@@ -501,12 +505,12 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
             )}
             {acts.reject && (
               <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => (write.clear(), setDialog('reject'))}>
-                {t('actions.reject')}
+                <CloseIcon />{t('actions.reject')}
               </button>
             )}
             {canBin(item, granted) && (
-              <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => (write.clear(), setDialog('bin'))}>
-                {t('actions.bin')}
+              <button type="button" className="o-btn o-btn--secondary o-inbox-bin-btn" disabled={write.busy} onClick={() => (write.clear(), setDialog('bin'))}>
+                <TrashIcon />{t('actions.bin')}
               </button>
             )}
           </div>
@@ -525,7 +529,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
         )}
         {item.hrGate === 'unknown' && <Banner tone="warning">{t('hrGate.unknownBanner')}</Banner>}
         {item.hrGate === 'hr' && <Banner tone="warning">{t('hrGate.hrBanner')}</Banner>}
-        {reason && <Banner tone="warning">{reasonKey(reason) === 'unknown' ? t('reason.unknown', { code: reason }) : t(`reason.${reasonKey(reason) as 'duplicate'}`)}</Banner>}
+        {reason && !repeatedReason && <Banner tone="warning">{reasonKey(reason) === 'unknown' ? t('reason.unknown', { code: reason }) : t(`reason.${reasonKey(reason) as 'duplicate'}`)}</Banner>}
         {item.duplicateOf && (
           <p className="o-form-banner o-inbox-item__banner" role="status" data-tone="warning">
             <Shape s="warn" />
