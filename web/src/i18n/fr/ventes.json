@@ -1730,6 +1730,7 @@
     "send": "Envoyer par e-mail",
     "pay": "Enregistrer un paiement",
     "payAgain": "Enregistrer un autre paiement",
+    "openOrder": "Ouvrir la commande pour livrer",
     "backQuotes": "Retour aux devis",
     "backInvoices": "Retour aux factures",
     "close": "Fermer"
