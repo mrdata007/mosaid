@@ -1,6 +1,6 @@
 # MOSAID full audit remediation
 
-12 December 2026 · Engineering and verification report · Local worktree
+12 December 2026 · Engineering and verification report · [Draft PR #572](https://github.com/mrdata007/mosaid/pull/572)
 
 ## 1. Implementation Summary
 
@@ -9,16 +9,16 @@
 | Item | Result |
 | --- | --- |
 | Original checkout | `feature/plan-3` at `7d11b4f1a7a85fdb3a5d7cc5c7e6e887ca6911fe`. Existing untracked files stayed in place. |
-| Implementation | `fix/full-audit-remediation` at `7cf029ecd9f43499af2309211e61fb3fb38bcf00`, the audited revision and main tip at discovery. Uncommitted changes in the attached worktree. |
+| Implementation | `fix/full-audit-remediation` based on `7cf029ecd9f43499af2309211e61fb3fb38bcf00`, the audited revision and main tip at discovery. The money review follows commit `747171b5`. |
 | Finding totals | 26 total · 26 implemented · 26 verified against focused checks · 0 awaiting a business decision · 0 already resolved · 0 blocked from implementation |
-| Files | 65 modified and 13 created, including this report and both reconciliation files. Generated logs, test databases and dependencies are excluded. |
-| Database | 7 new migrations, 1496 through 1502. No earlier migration changed. |
-| Regression coverage | 42 new test declarations including parameterized cases and multi-viewport browser coverage. Existing tests also gained assertions. |
-| Delivery | No push, publication, merge, deployment, shared migration or historical correction. |
+| Files | 65 modified and 15 created, including this report and both reconciliation files. Generated logs, test databases and dependencies are excluded. |
+| Database | 9 new migrations, 1496 through 1504. No earlier migration changed. |
+| Regression coverage | 45 new test declarations including parameterized cases and multi-viewport browser coverage. Existing tests also gained assertions. |
+| Delivery | Draft PR #572 is open for review. No merge, deployment, shared migration or historical correction. |
 
 **Financial checks.** Splitting the ten-unit supplier bill into one, two or ten lines left 48,000 centimes in stock, 8,000 posted and 12,000 unposted. The three allocations of 3,333, 3,333 and 3,334 reconciled exactly. Both carton billing paths charged 30,000. The approved per-invoice VAT policy produces a one-centime difference in aggregate VAT. Confirmation time for the 200-line case fell from 1,043.1 ms to 213.7 ms in the observed runs.
 
-The repository had no applicable AGENTS.md at the audited revision. I reviewed PROJECT.md, project conventions, database and migration documentation, package scripts, Vitest and Playwright setup before editing. The original checkout was an older feature branch. The complete application was isolated with its own dependencies. The final inspection found changes only in the scoped application, shared contracts, new migrations, tests and audit documents. The inventory and migration list identify all source and test changes. The worktree remains uncommitted.
+The repository had no applicable AGENTS.md at the audited revision. I reviewed PROJECT.md, project conventions, database and migration documentation, package scripts, Vitest and Playwright setup before editing. The original checkout was an older feature branch. The complete application was isolated with its own dependencies. The final inspection found changes only in the scoped application, shared contracts, new migrations, tests and audit documents. The inventory and migration list identify all source and test changes.
 
 ## 2. Complete Resolution Matrix
 
@@ -29,14 +29,14 @@ The request specifies S0 for the first wave. S1* and S2* record my priority assi
 | BE-01 | S0 | Each match could consume the full on-hand balance. | Allocate disjoint quantities under ordered receipt and item locks. | [1496](../../db/migrations/1496_receipt_allocations.sql#L166) | [supplier-invoices.test.ts](../../db/test/supplier-invoices.test.ts#L447) | Verified |
 | BE-02 | S0 | Independent rounding lost the final centime. | Subtract consecutive cumulative receipt values. | [1496](../../db/migrations/1496_receipt_allocations.sql#L181) | [supplier-invoices.test.ts](../../db/test/supplier-invoices.test.ts#L481) | Verified |
 | BE-03 | S0 | A rounded selling-unit fraction was multiplied by the carton price. | Price the delivered base quantity against the discounted order amount. | [1499](../../db/migrations/1499_delivery_invoice_allocation.sql#L3) | [delivery-note-invoices.test.ts](../../db/test/delivery-note-invoices.test.ts#L106), [release-top12.spec.ts](../../web/e2e/real-api/release-top12.spec.ts#L83) | Verified |
-| BE-04 | S0 | An unfinished second run did not count towards the overlap divisor. | Include a known open interval in the divisor only. | [1497](../../db/migrations/1497_known_work_overlap.sql#L3) | [run-close.test.ts](../../db/test/run-close.test.ts#L146) | Verified |
+| BE-04 | S0 | An unfinished second run did not count towards the overlap divisor. | Limit a known open interval to its first 12 hours when dividing overlapping time. | [1497](../../db/migrations/1497_known_work_overlap.sql#L3), [1503](../../db/migrations/1503_bound_open_work_overlap.sql#L11) | [run-close.test.ts](../../db/test/run-close.test.ts#L146) | Verified |
 | CONTRACT-01 | S0 | A retried create returned the first committed draft even after edits. | Track original content, reconcile the resulting draft and finish store or price initialization before posting. | [receptions.tsx](../../web/src/apps/achats/receptions.tsx#L167), [receptions.tsx](../../web/src/apps/inventaire/receptions.tsx#L287) | [inventaire.test.tsx](../../web/src/apps/inventaire/__tests__/inventaire.test.tsx#L213), [purchasing-writes.test.ts](../../api/test/purchasing-writes.test.ts#L406), [achats.test.tsx](../../web/src/apps/achats/__tests__/achats.test.tsx#L742) | Verified |
 | CONTRACT-02 | S0 | A receipt supplier and its order could diverge after editing. | Validate supplier, order, line and item during draft, edit, posting and matching. | [1498](../../db/migrations/1498_purchase_quantity_and_supplier.sql#L76), [1496](../../db/migrations/1496_receipt_allocations.sql#L228), [receptions.tsx](../../web/src/apps/inventaire/receptions.tsx#L347) | [purchasing.test.ts](../../db/test/purchasing.test.ts#L404) | Verified |
 | CONTRACT-03 | S0 | Read mapping and draft serialization omitted the project ID. | Preserve the ID from the bill query through the validated update. | [accounting.ts](../../api/src/registry/accounting.ts#L395), [accounting.ts](../../contract/src/ops/accounting.ts#L162), [fournisseurs.ts](../../web/src/apps/comptabilite/fournisseurs.ts#L149) | [accounting-flow.test.ts](../../api/test/accounting-flow.test.ts#L197), [bill-printed-totals.test.ts](../../web/src/apps/comptabilite/__tests__/bill-printed-totals.test.ts#L55) | Verified |
 | CONTRACT-04 | S0 | The marks model reduced days to state and overtime. | Round-trip minutes, overtime, lot, notes, proof and proposal links through editing and replay. | [logic.ts](../../web/src/apps/pointage/logic.ts#L49), [outbox.ts](../../web/src/apps/pointage/outbox.ts#L25), [rollcall.tsx](../../web/src/apps/pointage/rollcall.tsx#L182) | [logic.test.ts](../../web/src/apps/pointage/__tests__/logic.test.ts#L73), [outbox.test.ts](../../web/src/apps/pointage/__tests__/outbox.test.ts#L98) | Verified |
 | CONTRACT-05 | S0 | Conversion used more decimals than the stored quantity. | Round positive stock quantities to thousandths before conversion, pricing and receipt. | [1498](../../db/migrations/1498_purchase_quantity_and_supplier.sql#L3), [parse.ts](../../web/src/views/form/parse.ts#L58), [commandes.form.ts](../../web/src/apps/achats/commandes.form.ts#L113), [receptions.tsx](../../web/src/apps/achats/receptions.tsx#L79), [receptions.tsx](../../web/src/apps/inventaire/receptions.tsx#L236), [fournisseurs.ts](../../web/src/apps/comptabilite/fournisseurs.ts#L183) | [purchasing.test.ts](../../db/test/purchasing.test.ts#L404), [parse.test.ts](../../web/src/views/form/__tests__/parse.test.ts#L141), [bill-printed-totals.test.ts](../../web/src/apps/comptabilite/__tests__/bill-printed-totals.test.ts#L170) | Verified |
-| BE-08 | S0 | An intervening save could be overwritten by a delayed client. | Return a revision and compare it after acquiring the sheet lock. Retain the local version on conflict. | [1500](../../db/migrations/1500_attendance_revision.sql#L3), [attendance.ts](../../api/src/registry/attendance.ts#L47), [attendance.ts](../../contract/src/ops/attendance.ts#L112), [fixtures.ts](../../web/src/apps/pointage/fixtures.ts#L92), [rollcall.tsx](../../web/src/apps/pointage/rollcall.tsx#L182), [ar/pointage.json](../../web/src/i18n/ar/pointage.json#L28), [fr/pointage.json](../../web/src/i18n/fr/pointage.json#L28) | [attendance.concurrent.test.ts](../../db/test/attendance.concurrent.test.ts#L39), [attendance-flow.test.ts](../../api/test/attendance-flow.test.ts#L175), [pointage.test.tsx](../../web/src/apps/pointage/__tests__/pointage.test.tsx#L140), [outbox.test.ts](../../web/src/apps/pointage/__tests__/outbox.test.ts#L115) | Verified |
-| BE-05 | S1* | Only the preceding tap was inspected. | Serialize by run, examine both neighbours and pair complementary offline gaps for office review. | [1501](../../db/migrations/1501_production_event_sequence.sql#L28) | [production.test.ts](../../db/test/production.test.ts#L628) | Verified |
+| BE-08 | S0 | An intervening save could be overwritten by a delayed client. | Check supplied revisions under the sheet lock and preserve legacy saves when omitted. Retain the local version on conflict. | [1500](../../db/migrations/1500_attendance_revision.sql#L3), [attendance.ts](../../api/src/registry/attendance.ts#L47), [attendance.ts](../../contract/src/ops/attendance.ts#L112), [fixtures.ts](../../web/src/apps/pointage/fixtures.ts#L92), [rollcall.tsx](../../web/src/apps/pointage/rollcall.tsx#L182), [ar/pointage.json](../../web/src/i18n/ar/pointage.json#L28), [fr/pointage.json](../../web/src/i18n/fr/pointage.json#L28) | [attendance.concurrent.test.ts](../../db/test/attendance.concurrent.test.ts#L39), [attendance-flow.test.ts](../../api/test/attendance-flow.test.ts#L175), [pointage.test.tsx](../../web/src/apps/pointage/__tests__/pointage.test.tsx#L140), [outbox.test.ts](../../web/src/apps/pointage/__tests__/outbox.test.ts#L115) | Verified |
+| BE-05 | S1* | Only the preceding tap was inspected. | Serialize by run, check both neighbours and send competing finishes to office review. | [1501](../../db/migrations/1501_production_event_sequence.sql#L28), [1504](../../db/migrations/1504_review_late_finish.sql#L94) | [production.test.ts](../../db/test/production.test.ts#L628) | Verified |
 | BE-06 | S1* | Two creators could both see the delivery as available. | Lock delivery headers and order lines in deterministic order and validate the relationship. | [1499](../../db/migrations/1499_delivery_invoice_allocation.sql#L64) | [delivery-note-invoices.test.ts](../../db/test/delivery-note-invoices.test.ts#L59) | Verified |
 | BE-07 | S1* | A page read or failed failure report escaped the per-job boundary. | Handle page loading inside each job and catch its failure-report error before continuing. | [worker.ts](../../api/src/inbox/worker.ts#L105) | [inbox-reader-worker.test.ts](../../api/test/inbox-reader-worker.test.ts#L246) | Verified |
 | CONTRACT-06 | S1* | A malformed override took the automatic-calculation branch. | Distinguish blank, invalid and explicit amounts in validation, preview and save. | [fournisseurs.ts](../../web/src/apps/comptabilite/fournisseurs.ts#L187) | [bill-printed-totals.test.ts](../../web/src/apps/comptabilite/__tests__/bill-printed-totals.test.ts#L17), [release-top12.spec.ts](../../web/e2e/real-api/release-top12.spec.ts#L366) | Verified |
@@ -81,11 +81,11 @@ A rounded selling-unit fraction was multiplied by the carton price. Price the de
 
 ### BE-04 · Known labour overlap
 
-An unfinished second run did not count towards the overlap divisor. Include a known open interval in the divisor only. Pending review is excluded. A missing end cannot earn minutes. Existing as-of visibility and closed-run accounting stay intact.
+An unfinished second run did not count towards the overlap divisor. Limit a known open interval to its first 12 hours when dividing overlapping time. Pending review is excluded. A missing end cannot earn minutes. Existing as-of visibility and closed-run accounting stay intact.
 
-**Implementation**  [`db/migrations/1497_known_work_overlap.sql:3,39,66,80`](../../db/migrations/1497_known_work_overlap.sql#L3)
+**Implementation**  [`db/migrations/1497_known_work_overlap.sql:3,39,66,80`](../../db/migrations/1497_known_work_overlap.sql#L3), [`db/migrations/1503_bound_open_work_overlap.sql:11,20,29,68,78,85`](../../db/migrations/1503_bound_open_work_overlap.sql#L11)
 
-**Verification**  A 30-minute stagger over two 90-minute runs leaves each at 60 allocated minutes and 6,000 centimes. The still-open run cannot close. Frozen daily breakdowns and later-arrival tests cover both timings. [`db/test/run-close.test.ts:146,455`](../../db/test/run-close.test.ts#L146)
+**Verification**  A 30-minute stagger over two 90-minute runs leaves each at 60 allocated minutes and 6,000 centimes. The still-open run cannot close. For an 08:00–12:00 shift, a start 24 or 12 hours earlier leaves 240 minutes. A start 10 hours earlier expires at 10:00 and leaves 180 minutes. A start one hour earlier leaves 120. The tests check live project costs, frozen minutes and daily costs. [`db/test/run-close.test.ts:146,455,478`](../../db/test/run-close.test.ts#L146)
 
 ### CONTRACT-01 · Receipt retries
 
@@ -129,19 +129,19 @@ Conversion used more decimals than the stored quantity. Round positive stock qua
 
 ### BE-08 · Attendance conflicts
 
-An intervening save could be overwritten by a delayed client. Return a revision and compare it after acquiring the sheet lock. Retain the local version on conflict. Existing sheets start at one. Creation expects zero. Legacy API saves lacking a revision cannot overwrite a draft. Legacy SQL overloads remain for compatibility. Coordinate client rollout and restrict direct database access.
+An intervening save could be overwritten by a delayed client. Check supplied revisions under the sheet lock and preserve legacy saves when omitted. Retain the local version on conflict. Existing sheets start at one. Creation expects zero. An omitted revision selects the six-argument function and its original event hash so an older browser can still update a draft. Explicit zero uses the revision-aware overload and cannot overwrite an existing draft. Coordinate client rollout and restrict direct database access.
 
-**Implementation**  [`db/migrations/1500_attendance_revision.sql:3,25,71,172`](../../db/migrations/1500_attendance_revision.sql#L3), [`api/src/registry/attendance.ts:47,55,62`](../../api/src/registry/attendance.ts#L47), [`contract/src/ops/attendance.ts:112,182,193`](../../contract/src/ops/attendance.ts#L112), [`web/src/apps/pointage/fixtures.ts:92,319,479,492`](../../web/src/apps/pointage/fixtures.ts#L92), [`web/src/apps/pointage/rollcall.tsx:182,201,237,263,332`](../../web/src/apps/pointage/rollcall.tsx#L182), [`web/src/i18n/ar/pointage.json:28,66`](../../web/src/i18n/ar/pointage.json#L28), [`web/src/i18n/fr/pointage.json:28,66`](../../web/src/i18n/fr/pointage.json#L28)
+**Implementation**  [`db/migrations/1500_attendance_revision.sql:3,25,71,172`](../../db/migrations/1500_attendance_revision.sql#L3), [`api/src/registry/attendance.ts:47,49,60,67`](../../api/src/registry/attendance.ts#L47), [`contract/src/ops/attendance.ts:112,182,193`](../../contract/src/ops/attendance.ts#L112), [`web/src/apps/pointage/fixtures.ts:92,319,479,492`](../../web/src/apps/pointage/fixtures.ts#L92), [`web/src/apps/pointage/rollcall.tsx:182,201,237,263,332`](../../web/src/apps/pointage/rollcall.tsx#L182), [`web/src/i18n/ar/pointage.json:28,66`](../../web/src/i18n/ar/pointage.json#L28), [`web/src/i18n/fr/pointage.json:28,66`](../../web/src/i18n/fr/pointage.json#L28)
 
-**Verification**  Two transactions try to replace revision one. Only one succeeds. A stale signature is refused. Local edits survive and the user can reload the server version or explicitly keep the local version. [`db/test/attendance.concurrent.test.ts:39`](../../db/test/attendance.concurrent.test.ts#L39), [`api/test/attendance-flow.test.ts:175`](../../api/test/attendance-flow.test.ts#L175), [`web/src/apps/pointage/__tests__/pointage.test.tsx:140`](../../web/src/apps/pointage/__tests__/pointage.test.tsx#L140), [`web/src/apps/pointage/__tests__/outbox.test.ts:115`](../../web/src/apps/pointage/__tests__/outbox.test.ts#L115)
+**Verification**  Two transactions try to replace revision one. Only one succeeds. A stale signature is refused. A legacy re-save updates the same sheet exactly once even on replay. Local edits survive and the user can reload the server version or explicitly keep the local version. [`db/test/attendance.concurrent.test.ts:39`](../../db/test/attendance.concurrent.test.ts#L39), [`api/test/attendance-flow.test.ts:175,453`](../../api/test/attendance-flow.test.ts#L175), [`web/src/apps/pointage/__tests__/pointage.test.tsx:140`](../../web/src/apps/pointage/__tests__/pointage.test.tsx#L140), [`web/src/apps/pointage/__tests__/outbox.test.ts:115`](../../web/src/apps/pointage/__tests__/outbox.test.ts#L115)
 
 ### BE-05 · Production sequence
 
-Only the preceding tap was inspected. Serialize by run, examine both neighbours and pair complementary offline gaps for office review. Replay is checked again under lock. Only an undecided complementary event in the same gap is reclassified. Existing review reasons and closed-run rules apply.
+Only the preceding tap was inspected. Serialize by run, check both neighbours and send competing finishes to office review. Replay is checked again under lock. Only an undecided complementary event in the same gap is reclassified. Existing review reasons and closed-run rules apply.
 
-**Implementation**  [`db/migrations/1501_production_event_sequence.sql:28,35,48,69,92`](../../db/migrations/1501_production_event_sequence.sql#L28)
+**Implementation**  [`db/migrations/1501_production_event_sequence.sql:28,35,48,69,92`](../../db/migrations/1501_production_event_sequence.sql#L28), [`db/migrations/1504_review_late_finish.sql:94,96`](../../db/migrations/1504_review_late_finish.sql#L94)
 
-**Verification**  An earlier duplicate start stays out of the live sequence. A missing finish can be paired before the next start. The reviewed run can close. [`db/test/production.test.ts:628`](../../db/test/production.test.ts#L628)
+**Verification**  An earlier duplicate start stays out of the live sequence. A missing finish can be paired before the next start. An 08:00 start followed by a 17:00 finish and then a noon finish puts the new finish in `past_event` review. Closure waits for the decision. Acceptance freezes 240 minutes and rejection preserves 540. [`db/test/production.test.ts:628,656`](../../db/test/production.test.ts#L628)
 
 ### BE-06 · Concurrent delivery invoices
 
@@ -271,11 +271,11 @@ Each line number below is a change location in the working copy. New migrations 
 | --- | --- | --- |
 | [`api/src/inbox/worker.ts`](../../api/src/inbox/worker.ts) | Modified | 105, 109, 219 |
 | [`api/src/registry/accounting.ts`](../../api/src/registry/accounting.ts) | Modified | 282, 359, 395 |
-| [`api/src/registry/attendance.ts`](../../api/src/registry/attendance.ts) | Modified | 47, 55, 62 |
+| [`api/src/registry/attendance.ts`](../../api/src/registry/attendance.ts) | Modified | 47, 60, 67 |
 | [`api/src/registry/invoicing.ts`](../../api/src/registry/invoicing.ts) | Modified | 121, 125, 310, 318 |
 | [`api/src/registry/sales.ts`](../../api/src/registry/sales.ts) | Modified | 409 |
 | [`api/test/accounting-flow.test.ts`](../../api/test/accounting-flow.test.ts) | Modified | 162, 197 |
-| [`api/test/attendance-flow.test.ts`](../../api/test/attendance-flow.test.ts) | Modified | 175 |
+| [`api/test/attendance-flow.test.ts`](../../api/test/attendance-flow.test.ts) | Modified | 175, 453 |
 | [`api/test/inbox-reader-worker.test.ts`](../../api/test/inbox-reader-worker.test.ts) | Modified | 246 |
 | [`api/test/purchasing-writes.test.ts`](../../api/test/purchasing-writes.test.ts) | Modified | 405 |
 | [`contract/src/ops/accounting.ts`](../../contract/src/ops/accounting.ts) | Modified | 113, 162 |
@@ -285,9 +285,9 @@ Each line number below is a change location in the working copy. New migrations 
 | [`db/test/attendance.concurrent.test.ts`](../../db/test/attendance.concurrent.test.ts) | Modified | 39 |
 | [`db/test/delivery-note-invoices.test.ts`](../../db/test/delivery-note-invoices.test.ts) | Modified | 5, 29, 32, 105 |
 | [`db/test/po-remaining-returns.test.ts`](../../db/test/po-remaining-returns.test.ts) | Modified | 49 |
-| [`db/test/production.test.ts`](../../db/test/production.test.ts) | Modified | 628 |
+| [`db/test/production.test.ts`](../../db/test/production.test.ts) | Modified | 628, 656 |
 | [`db/test/purchasing.test.ts`](../../db/test/purchasing.test.ts) | Modified | 404 |
-| [`db/test/run-close.test.ts`](../../db/test/run-close.test.ts) | Modified | 455 |
+| [`db/test/run-close.test.ts`](../../db/test/run-close.test.ts) | Modified | 455, 478 |
 | [`db/test/supplier-invoices.test.ts`](../../db/test/supplier-invoices.test.ts) | Modified | 131, 135, 141, 446 |
 | [`docs/audit/reconciliation.md`](../../docs/audit/reconciliation.md) | Added | Full file |
 | [`docs/audit/reconciliation.sql`](../../docs/audit/reconciliation.sql) | Added | Full file |
@@ -344,7 +344,7 @@ Each line number below is a change location in the working copy. New migrations 
 
 Node 24.13.1, npm 11.8, Windows PowerShell, PostgreSQL 16.16 on isolated loopback clusters, Vitest and headless Chrome/Chromium. All database jobs used throwaway databases. The real-API browser server uses the disposable database factory with TEST_DATABASE_URL set to the isolated server. Explicit embedded reruns clear that variable and use PGlite. Repeated runs overlap. Totals must not be added together. A dash means that the tool reported no test count. Filtered Vitest cases are counted as skipped. Playwright skips include later tests in a stopped serial workflow.
 
-The final shared-contract run passed all 479 tests in 47 files. The focused runs passed 176 database tests in 11 files, 82 API tests in 9 files and 400 frontend tests in 16 files. TypeScript passed across all five packages. Frontend lint and the production build passed. The browser runs passed 52 release scenarios and 8 keyboard checks. These totals describe focused coverage. The full runs and follow-ups are reported separately below.
+The final shared-contract run passed all 479 tests in 47 files. The initial focused runs passed 176 database tests in 11 files, 82 API tests in 9 files and 400 frontend tests in 16 files. TypeScript passed across all five packages. Frontend lint and the production build passed. The browser runs passed 52 release scenarios and 8 keyboard checks. These totals describe focused coverage. The full runs and follow-ups are reported separately below.
 
 Each command ran from the worktree. Where set, TEST_DATABASE_URL pointed exclusively to the private test servers. The default cluster used C collation. Port 55692 used ICU fr-MA to check accented text. Both required a local test credential. The table omits credentials. Both PostgreSQL instances were stopped after testing. Runs whose names start with head, together with icuLedgerMain, used an isolated archive of the original main commit. For commands that change directories, the recorded exit is that of the native program.
 
@@ -460,6 +460,22 @@ Each command ran from the worktree. Where set, TEST_DATABASE_URL pointed exclusi
 | Git inspection | `git status --short --branch --untracked-files=all` | — | — | — | Exit 0 |
 | Git change counts | `git -c core.safecrlf=false diff --shortstat` | — | — | — | Exit 0 |
 
+### Independent money review on PR #572
+
+The following checks used PostgreSQL 16.16 on the isolated ICU fr-MA server. Runs ending in Before reproduced the review findings on the original implementation. The five database failures covered the forgotten start, the exact cutoff, a shift crossing the cutoff and both office decisions. The recent overlap already split correctly. A second attendance save from a legacy client returned 409 `stale`. The corrected runs passed the database and API tests below, including the site-to-payroll flow. These checks overlap earlier runs.
+
+| Test suite | Command executed | Passed | Failed | Skipped | Status |
+| --- | --- | --- | --- | --- | --- |
+| review572DbBefore | `npm.cmd --prefix db test -- run-close.test.ts production.test.ts -t "limits open work\|sends a late 12:00" --maxWorkers=2 --hookTimeout=180000 --testTimeout=90000 --reporter=verbose` | 1 | 5 | 57 | Exit 1 |
+| review572ApiBefore | `npm.cmd --prefix api test -- attendance-flow.test.ts -t "lets a legacy site phone" --maxWorkers=1 --hookTimeout=180000 --testTimeout=90000 --reporter=verbose` | 0 | 1 | 10 | Exit 1 |
+| review572DbType | `npm.cmd --prefix db run typecheck` | — | — | — | Exit 0 |
+| review572Db | `npm.cmd --prefix db test -- test/run-close.test.ts test/production.test.ts test/attendance.concurrent.test.ts --maxWorkers=2 --hookTimeout=360000 --testTimeout=180000 --reporter=verbose` | 60 | 0 | 0 | Exit 0 |
+| review572Upgrade | `& .\db\node_modules\.bin\tsx.cmd test-reports/audit/review572-upgrade.mts` | — | — | — | Exit 0 |
+| review572Api | `npm.cmd --prefix api test -- test/attendance-flow.test.ts test/release-building-sites.test.ts test/cross-module/chain-03-chantier-mo-payroll.test.ts --maxWorkers=1 --hookTimeout=360000 --testTimeout=180000 --reporter=verbose` | 37 | 0 | 0 | Exit 0 |
+| review572ApiType | `npm.cmd --prefix api run typecheck` | — | — | — | Exit 0 |
+
+The local upgrade harness loaded the migrations from commit `747171b5` using `createTestDb`, checked that the ledger ended at 1502, then called the repository migrator twice. It applied 1503 and 1504 on the first run and zero migrations on the second. No shared records were accessed.
+
 ### Diagnostic sequence
 
 The first receipt allocation run failed seven cases on the original function. The same eight cases passed after 1496. The first wave also reproduced quantity precision, carton and overlap failures. The third-wave checks captured five failures before focus containment, transport deadlines and successful event cleanup were implemented.
@@ -485,8 +501,10 @@ The host paused mid-run. The dbFinal and apiFinal entries count tests that misse
 | 5 | [`db/migrations/1500_attendance_revision.sql`](../../db/migrations/1500_attendance_revision.sql) | Adds revision starting at one, updates the existing guard and read function and introduces revision-aware save and signature overloads. |
 | 6 | [`db/migrations/1501_production_event_sequence.sql`](../../db/migrations/1501_production_event_sequence.sql) | Serializes production taps and validates both neighbours for future events. |
 | 7 | [`db/migrations/1502_purchase_replacement_balance.sql`](../../db/migrations/1502_purchase_replacement_balance.sql) | Replaces purchase balance readers and posting checks with net receipts. |
+| 8 | [`db/migrations/1503_bound_open_work_overlap.sql`](../../db/migrations/1503_bound_open_work_overlap.sql) | Adds the 12-hour boundary to both labour calculations. Frozen totals and actual end times are unchanged. |
+| 9 | [`db/migrations/1504_review_late_finish.sql`](../../db/migrations/1504_review_late_finish.sql) | Routes a competing earlier finish to review on future submissions. Existing event history is unchanged. |
 
-The full chain ran on fresh private PostgreSQL databases. The migration test passed on rerun, including the role checks, and the two older settlement upgrades passed with zero files applied on the second migration invocation. The repository runner records a checksum and executes each migration transactionally. Apply in filename order after a private backup and rehearsal. Verify the existing schema ends at 1495, check lock duration on the two altered tables, coordinate database, API and client roll-out, and refresh long-running clients. Test active offline drafts, per-company visibility, posting, returns and duplicate retries before broadening access. New internal helpers revoke public execution. The new attendance entry points grant app_user execution and keep the existing actor and permission checks.
+The full chain ran on fresh private PostgreSQL databases. The migration test passed on rerun, including the role checks, and the two older settlement upgrades passed with zero files applied on the second migration invocation. The repository runner records a checksum and executes each migration transactionally. Apply in filename order after a private backup and rehearsal. For the full patch, start at 1495. A database already at 1502 needs only 1503 and 1504. Check lock duration on the two altered tables, coordinate database, API and client roll-out, and refresh long-running clients. Test active offline drafts, per-company visibility, posting, returns and duplicate retries before broadening access. New internal helpers revoke public execution. The new attendance entry points grant app_user execution and keep the existing actor and permission checks.
 
 On failure, stop at the failing migration and verify the migration ledger. A failing transaction rolls back as a unit. Preserve successful checksums. Restore service with a reviewed forward migration or a coordinated restore to a verified backup in a separate environment. Reconcile any later writes before a cutover. Never drop used allocation columns, reset revisions, edit a recorded migration or reverse posted records as part of a code rollback.
 
@@ -515,7 +533,7 @@ Elapsed time for 200 lines fell by 79.5%. The optimized path performs a single c
 
 **Frontend validation.** The full frontend run reported 17 failures among 3,812 tests. After the focus and input changes, 418 of 420 tests in the rerun passed. The two remaining files, list selection and the recovery notice, then passed all 63 checks together without changing their assertions or per-test time limits. This gives passing reruns for every affected file. There was no second green full frontend run.
 
-**Operational boundaries.** Storage failure leaves edits in the active page only. Proof references are retained, with no extra image copy in the queue. Test storage eviction, real offline devices, interrupted uploads and conflicts during an upgrade before rollout. Coordinate the API upgrade with clients that do not send revisions. Legacy direct SQL signatures remain callable for compatibility. Use revision-aware calls for all draft editing. The stock preview does not reserve inventory. Unresolved mutation identifiers are retained for retries. A completely lost browser process can still require checking the server before restarting a multi-step operation.
+**Operational boundaries.** Storage failure leaves edits in the active page only. Proof references are retained, with no extra image copy in the queue. Test storage eviction, real offline devices, interrupted uploads and conflicts during an upgrade before rollout. An older browser that omits the revision can still replace a newer draft. Retire legacy clients once offline edits have synchronized. Revision-aware clients reject stale saves. The stock preview does not reserve inventory. Unresolved mutation identifiers are retained for retries. A completely lost browser process can still require checking the server before restarting a multi-step operation.
 
 **API and host limitations.** The broad API run returned 3,747 passes, 12 failures and 66 skips. The three files interrupted at setup passed all 64 tests on rerun. The accent-sensitive seed suite passed all 10 tests with ICU, and the corrected receipt fixture passed all 14 purchasing-write tests. Three role checks and the read-only plan check reported errors on `drive_folders.list` under load. The read-only response included SQLSTATE 57014. Main also failed on the same operation. All four checks passed in the targeted native rerun. The final full guard suite then passed 30 of 31 tests, with the checker role still failing on `drive_folders.list`. Treat this intermittent failure as unresolved and verify the role matrix on the staging runner. The remaining two skipped cases outside the interrupted files were not counted as passing.
 
