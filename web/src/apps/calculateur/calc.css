@@ -422,6 +422,8 @@
 .o-calc-measures[data-one] .o-calc-measure__q { display: block; font-size: 1.25rem; font-weight: 700; margin-block-end: 8px; }
 .o-calc-measures[data-one] .o-calc-big-input { font-size: 2rem; max-inline-size: 260px; }
 .o-calc-unit--big { font-size: 1.25rem; font-weight: 600; color: inherit; }
+/* function test 2026-12-11: « pièces » broke in two (« pièc / es ») beside the quantity box on a desktop */
+.o-calc-measure .o-calc-unit { white-space: nowrap; flex: none; }
 .o-calc-actions--wizard { position: sticky; inset-block-end: 0; padding-block: 8px; background: var(--o-color-bg, var(--o-color-surface)); }
 
 /* Résultat */
