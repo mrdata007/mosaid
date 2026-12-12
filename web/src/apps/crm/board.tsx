@@ -17,6 +17,7 @@ import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { parseMoney } from '../../views/form/parse';
+import { GearIcon, PlusIcon } from '../../views/icons';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
 import { ActivityClock } from '../../views/list/ActivityClock';
@@ -107,8 +108,8 @@ function QuickCreate({ stageId, onDone, onClose }: { stageId: string; onDone: (s
       }}
     >
       <label className="o-crm-quick__label">
-        {label(ck('fields.name'))}
-        <input className="o-field__input" autoFocus placeholder={label(ck('board.namePlaceholder'))} value={name} onChange={(e) => setName(e.target.value)} />
+        <span className="o-crm-quick__required">{label(ck('fields.name'))}</span>
+        <input className="o-field__input" aria-required="true" autoFocus placeholder={label(ck('board.namePlaceholder'))} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="o-crm-quick__label">
         {label(ck('fields.partnerName'))}
@@ -216,12 +217,12 @@ export function PipelineBoard() {
               <span className="o-crm-col__title">{stageLabel(s.name)}</span>
               {canConfigure && (
                 <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'crm', stage: stageLabel(s.name) })} title={label(ck('stages.edit'))} onClick={() => setStageEdit(s)}>
-                  {label(ck('board.gearGlyph'))}
+                  <GearIcon />
                 </button>
               )}
               {canWrite && (
                 <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'crm', stage: stageLabel(s.name) })} title={label(ck('board.quickCreate'))} onClick={() => setQuick(s.id)}>
-                  {label(ck('board.plusGlyph'))}
+                  <PlusIcon />
                 </button>
               )}
             </div>
