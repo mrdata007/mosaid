@@ -107,12 +107,48 @@
 /* UI sweep C: Consommations à valider has eleven columns; at 1280 px the « Valider » button was cut off at the edge.
    Tighter cells, and the two buttons one above the other, so the actions are always in view. */
 .o-fab-table--dense {
-  font-size: 13px;
+  font-size: var(--mo-text-sm);
 }
 
 .o-fab-table--dense th,
 .o-fab-table--dense td {
-  padding-inline: 6px;
+  padding-inline: var(--mo-s-2);
+}
+
+.o-fab-table--dense td:first-child {
+  white-space: nowrap;
+}
+
+.o-fab-table--dense .o-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  white-space: nowrap;
+}
+
+.o-fab-table--dense .o-badge svg {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+.o-fab-required::after {
+  content: " *";
+  color: var(--o-color-danger);
+}
+
+.o-fab-table--dense td a,
+.o-fab-table--dense .o-fab-rowbtn,
+.o-fab-run__title {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mo-s-10);
+}
+
+.o-fab-table--dense td a {
+  min-inline-size: var(--mo-s-10);
+  text-decoration: underline;
+  white-space: nowrap;
 }
 
 .o-fab-table--dense .o-fab-rowbtn {
@@ -121,7 +157,7 @@
 }
 
 .o-fab-table--dense .o-fab-rowbtn + .o-fab-rowbtn {
-  margin-block-start: 6px;
+  margin-block-start: var(--mo-s-3);
   margin-inline-start: 0;
 }
 
@@ -167,8 +203,19 @@
     text-align: start;
   }
 
+  .o-fab-table--dense td[data-label] {
+    overflow-wrap: anywhere;
+  }
+
   .o-fab-table--dense td.o-fab-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mo-s-3);
+  }
+
+  .o-fab-table--dense .o-fab-actions .o-fab-rowbtn {
+    margin: 0;
+    white-space: normal;
   }
 
   .o-fab-table--dense td.o-fab-actions::before {
@@ -199,8 +246,9 @@
 
 .o-fab-run__title {
   color: var(--o-color-link);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: var(--mo-text-lg);
+  font-weight: var(--mo-weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .o-fab-run__sub {

@@ -324,6 +324,7 @@ describe('Consommations à valider', () => {
     await user.click(within(first).getByRole('button', { name: 'Valider' }));
     const dialog = await screen.findByRole('dialog', { name: 'Valider la consommation' });
     const qty = within(dialog).getByLabelText(/Quantité/);
+    expect(qty).toBeRequired();
     await user.clear(qty);
     await user.type(qty, '5');
     await user.click(within(dialog).getByRole('button', { name: 'Valider' }));

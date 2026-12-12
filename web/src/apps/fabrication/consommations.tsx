@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
+import { ClockIcon, EyeIcon } from '../../views/icons-shell';
 import { formatDateValue } from '../../views/list/widgets';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -93,10 +94,10 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
     >
       <p className="o-fab-dialog__text">{tf('usages.confirmBody', { item })}</p>
       <div className="o-fab-dialog__fields">
-        <label className="o-fab-dialog__label" htmlFor={fid}>
+        <label className="o-fab-dialog__label o-fab-required" htmlFor={fid}>
           {tf('usages.qtyIn', { unit })}
         </label>
-        <input id={fid} className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <input id={fid} aria-required="true" className="o-field__input" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
         {tracksLots && <LotSelect id={lotId} runId={usage.runId} itemId={usage.itemId} direction={usage.direction} value={lot} required={lotRequired} stored={usage.batchId} onChange={setLot} />}
       </div>
       {message && (
@@ -208,6 +209,7 @@ export function ConsommationsPage() {
                 <td data-label={label(k('columns.source'))}>{tf(`usages.source.${u.source}`)}</td>
                 <td data-label={label(k('columns.status'))}>
                   <span className="o-badge" data-tone={u.status === 'needs_check' ? 'warning' : 'info'}>
+                    {u.status === 'needs_check' ? <EyeIcon /> : <ClockIcon />}
                     {tf(`usage.status.${u.status}`)}
                   </span>
                   {u.checkReason && <span className="o-fab-reason">{reasonText(u.checkReason)}</span>}
