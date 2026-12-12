@@ -32,6 +32,8 @@ export interface BoardColumn<T> {
   head: ReactNode;
   /** Under the head, before the cards (e.g. the quick-create box). */
   top?: ReactNode;
+  /** Replace the empty message while a column loads. Pass null when an error is already shown. */
+  emptyState?: ReactNode;
   /** A folded column: its head only, no card, still a drop target. */
   folded?: boolean;
 }
@@ -101,14 +103,15 @@ function DraggableCard({ id, column, disabled, children }: { id: string; column:
   );
 }
 
-function Column({ id, head, top, folded, label, children }: { id: string; head: ReactNode; top?: ReactNode; folded?: boolean; label: string; children: ReactNode }) {
+function Column({ id, head, top, emptyState, folded, label, children }: { id: string; head: ReactNode; top?: ReactNode; emptyState?: ReactNode; folded?: boolean; label: string; children: ReactNode }) {
   const { t } = useTranslation('views');
+  const fallback = emptyState !== undefined ? emptyState : !showStubs() && <p className="o-dragboard__empty">{t('kanban.emptyStage')}</p>;
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id}`, data: { column: id, itemId: null } });
   return (
     <section ref={setNodeRef} className="o-dragboard__column" data-folded={folded || undefined} data-over={isOver || undefined} aria-label={label}>
       {head}
       {top}
-      {!folded && <div className="o-dragboard__cards">{Array.isArray(children) && !children.length && !showStubs() ? <p className="o-dragboard__empty">{t('kanban.emptyStage')}</p> : children}</div>}
+      {!folded && <div className="o-dragboard__cards">{Array.isArray(children) && !children.length ? fallback : children}</div>}
     </section>
   );
 }
@@ -174,7 +177,7 @@ export function DragBoard<T>({
     <DndContext sensors={sensors} collisionDetection={collide} onDragStart={start} onDragEnd={(e) => void end(e)} onDragCancel={() => setActive(null)}>
       <div className="o-dragboard" aria-busy={pending !== null || undefined}>
         {columns.map((c) => (
-          <Column key={c.id} id={c.id} head={c.head} top={c.top} folded={c.folded} label={columnLabel(c.id)}>
+          <Column key={c.id} id={c.id} head={c.head} top={c.top} emptyState={c.emptyState} folded={c.folded} label={columnLabel(c.id)}>
             {withPending(c.id, c.items, idOf, pending).map((t) => (
               <DraggableCard key={idOf(t)} id={idOf(t)} column={c.id} disabled={!canDrag || pending !== null}>
                 {card(t)}

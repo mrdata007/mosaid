@@ -327,8 +327,6 @@
   },
   "board": {
     "add": "إضافة",
-    "gearGlyph": "⚙",
-    "plusGlyph": "+",
     "moveRefused": "تم رفض النقل: تبقى البطاقة في مكانها.",
     "newStage": "+ مرحلة",
     "noProject": "المشروع غير موجود.",

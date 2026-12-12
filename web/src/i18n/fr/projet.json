@@ -327,8 +327,6 @@
   },
   "board": {
     "add": "Ajouter",
-    "gearGlyph": "⚙",
-    "plusGlyph": "+",
     "moveRefused": "Déplacement refusé : la carte reste à sa place.",
     "newStage": "+ Étape",
     "noProject": "Projet introuvable.",

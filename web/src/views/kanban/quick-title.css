@@ -1,0 +1,20 @@
+.o-quick-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mo-s-2);
+}
+
+.o-quick-title label {
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-quick-title label::after {
+  content: "*" / "";
+  margin-inline-start: var(--mo-s-2);
+  color: var(--o-color-danger);
+}
+
+.o-quick-title .o-field__input {
+  min-block-size: var(--design-hit, var(--mo-s-10));
+  min-inline-size: 0;
+}
