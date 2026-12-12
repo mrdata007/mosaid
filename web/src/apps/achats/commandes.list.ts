@@ -110,7 +110,7 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
   const columns: ColumnDef<PoRow>[] = [
     { id: 'number', labelKey: k('columns.number'), widget: 'text', value: poNumber, sort: 'number', strong: true, width: 110, info: draftRow },
     ...(rfq ? [] : [{ id: 'orderDate', labelKey: k('columns.confirmDate'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', width: 156 } satisfies ColumnDef<PoRow>]),
-    { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
+    { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, strong: true, info: draftRow },
     { id: 'buyer', labelKey: k('columns.buyer'), widget: 'avatar', value: (r) => r.buyerName, optional: 'show', width: 120 },
     ...(rfq ? [{ id: 'orderDate', labelKey: k('columns.orderDate'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', optional: 'show', width: 175, info: draftRow } satisfies ColumnDef<PoRow>] : []),
     activityCol,
@@ -122,6 +122,7 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
   return defineList({
     op: purchaseOrdersList,
     key: `achats.${kind}.list`,
+    phoneCards: true,
     rowId: (r) => r.id,
     columns,
     search: search(kind),

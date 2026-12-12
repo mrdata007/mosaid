@@ -23,8 +23,12 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(row).toBeInViewport({ ratio: 0.98 });
       const panel = page.locator('.o-po-kpis');
       await expect(panel.locator('button[data-kpi]')).toHaveCount(6);
-      if (page.viewportSize()!.width < 768) await panel.locator('.o-po-kpis__more').click();
-      else await expect(panel.locator('[data-kpi="mine.late"]')).toBeVisible();
+      if (page.viewportSize()!.width < 768) {
+        await expect(panel.locator('[data-kpi="mine.late"]')).toBeHidden();
+        await panel.locator('.o-po-kpis__more').click();
+        await expect(panel.locator('.o-po-kpis__more')).toHaveAttribute('aria-expanded', 'true');
+      }
+      await expect(panel.locator('[data-kpi="mine.late"]')).toBeVisible();
       await expect(panel.locator('.o-po-kpis__stat .o-po-kpis__value').last()).toBeVisible();
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await panel.locator('[data-kpi="late"]').click();

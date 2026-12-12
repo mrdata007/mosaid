@@ -176,7 +176,7 @@
   html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    align-items: stretch;
+    align-items: center;
     gap: var(--mo-s-5);
     padding: var(--mo-s-3) var(--mo-s-5);
   }
@@ -186,7 +186,7 @@
     inline-size: auto;
     min-inline-size: 0;
     margin-inline: 0;
-    grid-auto-rows: 1fr;
+    grid-auto-rows: auto;
   }
 
   html[data-customer] .o-po-kpis__row {
@@ -223,15 +223,15 @@
   [data-customer] .o-po-kpis__stat {
     display: grid;
     align-content: center;
-    justify-items: center;
-    border-radius: var(--o-btn-radius);
+    justify-items: end;
+    border-radius: var(--mo-r-md);
     background: var(--o-color-page);
     padding: var(--mo-s-2);
   }
   [data-customer] .o-po-kpis__label {
     font-size: var(--mo-text-sm);
     color: var(--o-color-muted);
-    text-align: center;
+    text-align: end;
   }
   [data-customer] .o-po-kpis__value {
     min-block-size: 0;
