@@ -972,3 +972,29 @@
   padding: var(--o-btn-pad-block) var(--o-search-pad-inline);
   background: var(--o-color-page);
 }
+
+/* Keep the create label next to a recognisable sign, even with a long breadcrumb. */
+.o-list-create-icon {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+[data-customer] .o-list-view[data-std] > .o-cp .o-cp__start > .o-btn {
+  flex: none;
+  gap: var(--mo-s-2);
+  min-block-size: var(--design-hit);
+}
+
+[data-customer] .o-list-view[data-std] > .o-cp .o-breadcrumbs__title {
+  color: var(--o-color-text-strong);
+  font-weight: var(--mo-weight-bold);
+}
+
+@media (width < 48em) {
+  [data-customer] .o-list-view[data-std] > .o-cp .o-cp__start > .o-btn,
+  [data-customer] .o-list-empty .o-btn {
+    min-block-size: var(--mo-s-10);
+    padding-inline: var(--mo-s-3);
+  }
+}

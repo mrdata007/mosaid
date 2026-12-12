@@ -17,7 +17,7 @@ import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
-import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PrintIcon, TrashIcon } from '../icons';
+import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PlusIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
 import './phone-header.css';
 import { showStubs } from '../replica';
@@ -203,6 +203,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     </button>
   );
   const hasImport = canImport(granted, def.importTarget);
+  const newLabel = <>{!showStubs() && <PlusIcon className="o-list-create-icon" />}{t('new')}</>;
   const phone = useMediaQuery('(width < 48em)');
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = def.createNeeds ?? formNeeds ?? [];
@@ -357,18 +358,15 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         <Empty
           title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
           help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startNew && startImport ? t('list.emptyStartOrImport') : startNew ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
-          action={startNew && { label: t('new'), onClick: startNew }}
+          action={filtered
+            ? { label: t('list.clearSearch'), onClick: () => setSearch({ filters: [], search: [], groupBy: [] }) }
+            : startNew && { label: t('new'), onClick: startNew }}
           secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
         />
         {related && openable(related.to) && (
           <Link className="o-btn o-btn--secondary" to={related.to} state={{ from: location.pathname + location.search }}>
             {label(related.labelKey)}
           </Link>
-        )}
-        {filtered && (
-          <button className="o-btn o-btn--secondary" type="button" onClick={() => setSearch({ filters: [], search: [], groupBy: [] })}>
-            {t('list.clearSearch')}
-          </button>
         )}
       </div>
     );
@@ -431,19 +429,19 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             {def.noCreate ? null : def.createDialog ? (
               grants(granted, def.createNeeds ?? []) && (
                 <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
-                  {t('new')}
+                  {newLabel}
                 </button>
               )
             ) : !def.createStub ? (
               grants(granted, def.createNeeds ?? []) && (
               <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
-                {t('new')}
+                {newLabel}
               </Link>
               )
             ) : (
               showStubs() && (
                 <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
-                  {t('new')}
+                  {newLabel}
                 </button>
               )
             )}
