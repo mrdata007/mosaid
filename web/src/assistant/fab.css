@@ -2,6 +2,34 @@
    Logical properties only so FR (ltr) places it bottom-right and AR (rtl) places it bottom-left. */
 /* G5 (UI review 2026-11-30): the page keeps room under its last row for the button, so no content and no last list
    row stays hidden under it (button offset + 56 px + 12 px air, plus the phone's home-bar safe area). */
+.o-assistant-slot:empty {
+  display: none;
+}
+
+.o-assistant-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-3);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-primary);
+  font-weight: var(--mo-weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.o-assistant-shortcut:is(:hover, [aria-expanded="true"]) {
+  background: var(--o-color-primary-light);
+}
+
+.o-assistant-shortcut svg {
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
 .mo-asst-root {
   position: fixed;
   inset-block-end: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -112,7 +140,7 @@ body:has(
   .o-sticky-action,
   .o-calc-actions--wizard,
   .o-verif__bulk
-) .mo-asst-root,
+) :is(.mo-asst-root, .o-assistant-slot),
 body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
   display: none;
 }
@@ -151,6 +179,8 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
      keep the FAB tucked in the bottom-end corner and reserve 84 px + safe-area bottom clearance so
      scrolling reveals every last money figure and KPI card cleanly above the FAB. */
 @media (width < 48em) {
+  .o-assistant-shortcut svg { display: none; }
+
   .mo-asst-root {
     inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
     inset-inline-end: 14px;
@@ -171,7 +201,7 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
     .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary,
     .o-calc-actions--wizard,
     .o-verif__bulk
-  ) .mo-asst-root,
+  ) :is(.mo-asst-root, .o-assistant-slot),
   body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
     display: none;
   }
@@ -196,6 +226,7 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
 }
 
 @media print {
+  .o-assistant-slot,
   .mo-asst-root {
     display: none !important;
   }
