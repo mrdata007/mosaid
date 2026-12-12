@@ -633,8 +633,16 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Associez cette demande à un article du catalogue');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/prix|fournisseur/i);
+    const item = within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' });
+    expect(item).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Aller au champ à compléter' }));
+    expect(item).toHaveFocus();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Saisissez une quantité supérieure à 0');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
     const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;

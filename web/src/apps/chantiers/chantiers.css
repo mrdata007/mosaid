@@ -144,6 +144,16 @@
 }
 
 .o-cw-pct,
+.o-cw-request-label {
+  display: block;
+}
+
+.o-cw-correct.o-btn {
+  min-block-size: var(--mo-s-10);
+  white-space: normal;
+  margin-inline-start: var(--mo-s-2);
+}
+
 .o-cw-qty {
   max-inline-size: 120px;
 }
