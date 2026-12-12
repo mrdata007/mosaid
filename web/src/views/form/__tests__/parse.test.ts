@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateText, moneyInput, normalizeNumberText, parseDateText, parseMoney, parseQty, qtyInput } from '../parse';
+import { dateText, moneyInput, normalizeNumberText, parseDateText, parseMoney, parseQty, parseStockQty, qtyInput } from '../parse';
 
 describe('parseMoney', () => {
   it.each([
@@ -137,4 +137,8 @@ describe('Arabic thousands and comma marks (#350 review)', () => {
     expect(parseQty('\u0661\u0662\u060c\u0665')).toBe(12.5);
     expect(parseMoney('\u0661\u060c\u0662\u0663\u0664')).toBeNull();
   });
+});
+
+it('rounds once before stock conversion for both decimal scripts', () => {
+  expect(['1.2344', '1,2345', '٠٫٠٠٠٤', '۱٫۰۰۰۵', '', '-2'].map(parseStockQty)).toEqual([1.234, 1.235, 0, 1.001, null, null]);
 });

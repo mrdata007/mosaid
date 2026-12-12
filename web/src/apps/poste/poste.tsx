@@ -21,6 +21,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { SearchIcon } from '../../views/icons';
+import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
 import { forget, forgetPrefix, withEvent } from './events';
@@ -232,6 +233,7 @@ function JobCard({ run, step, me, actions, onOpen }: { run: BoardRun; step: Boar
           <span className="o-ps-job__product">{run.productName}</span>
           <RunLine run={run} />
         </span>
+        <ChevronIcon className="o-ps-open" />
       </button>
       <StepButtons run={run} step={step} me={me} actions={actions} />
     </article>
@@ -284,6 +286,7 @@ function MyWork({ board, me, actions, onRun }: { board: BoardRun[]; me: string; 
                       {t('run.progress', { done: p.done, total: p.total })}
                     </span>
                   </span>
+                  <ChevronIcon className="o-ps-open" />
                 </button>
               </li>
             );

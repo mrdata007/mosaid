@@ -79,6 +79,9 @@ describe('Tableau de bord screen', () => {
     const sales = await screen.findByRole('article', { name: 'Factures clients' });
     expect(plain(within(sales).getByText('189 factures impayées').closest('li')!.textContent)).toBe('189 factures impayées23 663 512,45 DH');
     expect(plain(within(sales).getByText('188 factures en retard').closest('li')!.textContent)).toBe('188 factures en retard23 662 312,45 DH');
+    const overdue = within(sales).getByText('188 factures en retard').closest('a')!;
+    expect(overdue).toHaveAttribute('href', '/a/comptabilite/factures?f=overdue');
+    expect(plain(overdue.textContent)).toBe('188 factures en retard23 662 312,45 DH');
     expect(sales.textContent).not.toMatch(/\d{4,},\d{2}/);
   });
 

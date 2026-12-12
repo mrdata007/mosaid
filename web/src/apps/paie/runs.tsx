@@ -203,14 +203,14 @@ function MonthList() {
 
 // ---- the run ------------------------------------------------------------------------------------------------
 
-function Steps({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
+function Steps({ step, reviewNext, onStep }: { step: Step; reviewNext: boolean; onStep: (s: Step) => void }) {
   const { t } = useTranslation('paie');
   return (
     <nav className="o-pa-steps" aria-label={t('steps.label')}>
       <ol>
         {STEPS.map((s, i) => (
           <li key={s}>
-            <button type="button" className="o-pa-step" aria-current={s === step ? 'step' : undefined} onClick={() => onStep(s)}>
+            <button type="button" className="o-pa-step" data-next={reviewNext && s === 'controle' ? true : undefined} aria-current={s === step ? 'step' : undefined} onClick={() => onStep(s)}>
               <span className="o-pa-step__n" aria-hidden="true">
                 {i + 1}
               </span>
@@ -353,7 +353,7 @@ function StaleNote({ run }: { run: Run }) {
   );
 }
 
-function ComputeButton({ run, label }: { run: Run; label: string }) {
+function ComputeButton({ run, label, secondary }: { run: Run; label: string; secondary?: boolean }) {
   const { t } = useTranslation('paie');
   const client = useApiClient();
   const write = useWrite();
@@ -368,7 +368,7 @@ function ComputeButton({ run, label }: { run: Run; label: string }) {
   }
   return (
     <div className="o-pa-compute">
-      <button type="button" className="o-btn o-btn--primary o-pa-big-btn" disabled={write.busy} aria-busy={write.busy || undefined} onClick={submit}>
+      <button type="button" className={secondary ? "o-btn o-btn--secondary o-pa-big-btn o-pa-recompute" : "o-btn o-btn--primary o-pa-big-btn"} disabled={write.busy} aria-busy={write.busy || undefined} onClick={submit}>
         {write.busy ? t('calcul.running') : label}
       </button>
       {summary && (
@@ -404,7 +404,7 @@ function SaisieStep({ run, editable, personTo, onFill, onAck }: { run: Run; edit
   );
 }
 
-function CalculStep({ run, row, editable, personTo }: { run: Run; row: RunRow | null; editable: boolean; personTo: (p: Person) => string }) {
+function CalculStep({ run, row, editable, reviewNext, personTo }: { run: Run; reviewNext: boolean; row: RunRow | null; editable: boolean; personTo: (p: Person) => string }) {
   const { t } = useTranslation('paie');
   const when = useWhen();
   const paid = run.people.filter((p) => p.excludedReason === null);
@@ -412,7 +412,7 @@ function CalculStep({ run, row, editable, personTo }: { run: Run; row: RunRow | 
     <div className="o-pa-step-body">
       <StaleNote run={run} />
       {run.computedAt && <p className="o-pa-help">{t('calcul.lastRun', { when: when(run.computedAt) })}</p>}
-      {editable && <ComputeButton run={run} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
+      {editable && <ComputeButton run={run} secondary={reviewNext} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
       {!run.computedAt ? (
         <Empty title={t('calcul.none')} help={t(editable ? 'calcul.noneHelp' : 'calcul.noneHelpView')} />
       ) : (
@@ -651,6 +651,7 @@ function RunPage({ runId }: { runId: string }) {
   const personTo = (p: Person) => personToId(p.employeeId);
   const runCrumb: Crumb = { label: monthName(r.year, r.month), to: runPath(base, r.id, { step }) };
   const crumbs: Crumb[] = person ? [{ label: title, to: base }, runCrumb, { label: person.displayName }] : [{ label: title, to: base }, { label: runCrumb.label }];
+  const reviewNext = step === 'calcul' && editable && !!r.computedAt && r.fresh;
   const setStep = (s: Step) => {
     const p = new URLSearchParams(params);
     p.set('step', s);
@@ -683,9 +684,9 @@ function RunPage({ runId }: { runId: string }) {
           <Empty title={t('person.missing')} />
         ) : (
           <>
-            <Steps step={step} onStep={setStep} />
+            <Steps step={step} reviewNext={reviewNext} onStep={setStep} />
             {step === 'saisie' && <SaisieStep run={r} editable={editable} personTo={personTo} onFill={setFilling} onAck={setAcking} />}
-            {step === 'calcul' && <CalculStep run={r} row={row} editable={editable} personTo={personTo} />}
+            {step === 'calcul' && <CalculStep run={r} row={row} reviewNext={reviewNext} editable={editable} personTo={personTo} />}
             {step === 'controle' && <ControleStep run={r} row={row} changes={changes} hasPrev={prevRow !== null} prevName={prevName} personTo={personTo} personToId={personToId} />}
           </>
         )}

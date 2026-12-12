@@ -17,7 +17,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { dateText, moneyInput, parseDateText, parseMoney, parseStockQty, qtyInput } from '../../views/form/parse';
 import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
@@ -233,7 +233,7 @@ export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'i
   const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> = {};
   if (d.lines.length === 0) e.lines = 'noLines';
   else if (d.lines.some((l) => !l.item)) e.lines = 'required';
-  else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
+  else if (d.lines.some((l) => { const q = parseStockQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (d.lines.some((l) => parseDateText(l.expiryText) === 'invalid')) e.lines = 'invalidDate';
   else if (d.lines.some(linePricesInvalid)) e.lines = 'invalidAmount';
   return e;
@@ -247,7 +247,7 @@ function expiryOf(l: ReceiptLineDraft): string | null {
 
 /** receipts.draft lines: item and quantity in the item's unit (unit null = the base unit), never a price. */
 export function newReceiptLines(lines: ReceiptLineDraft[]) {
-  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseQty(l.qty)!, description: null, batchNumber: l.batchNumber?.trim() || null, expiryDate: expiryOf(l), poLineId: null }));
+  return lines.map((l) => ({ itemId: l.item!.value, unitId: l.unitId, qty: parseStockQty(l.qty)!, description: null, batchNumber: l.batchNumber?.trim() || null, expiryDate: expiryOf(l), poLineId: null }));
 }
 
 function resolvedPrices(l: ReceiptLineDraft): { lineTotalCentimes: number | null; vatCentimes: number | null } {
@@ -273,7 +273,7 @@ export function updateReceiptLines(lines: ReceiptLineDraft[]) {
     return {
       itemId: l.item!.value,
       unitId: l.unitId,
-      qty: parseQty(l.qty)!,
+      qty: parseStockQty(l.qty)!,
       description: l.description,
       batchNumber: l.batchNumber?.trim() || null,
       expiryDate: expiryOf(l),
@@ -284,12 +284,22 @@ export function updateReceiptLines(lines: ReceiptLineDraft[]) {
   });
 }
 
-const createEvents = new Map<string, StockEvent>();
+// Keep the identity of the draft and its unfinished initialization together.
+interface Creation {
+  event: StockEvent;
+  content?: string;
+  id?: string;
+  update?: { content: string; event: StockEvent };
+}
+const createEvents = new Map<string, Creation>();
+function creation(seed: string): Creation {
+  let state = createEvents.get(seed);
+  if (!state) createEvents.set(seed, (state = { event: new StockEvent() }));
+  return state;
+}
 /** One receipts.draft event per new form (its seed): the database answers the same receipt for the same id. */
 export function receiptCreateEvent(seed: string): StockEvent {
-  let e = createEvents.get(seed);
-  if (!e) createEvents.set(seed, (e = new StockEvent()));
-  return e;
+  return creation(seed).event;
 }
 
 export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Receipt | null): Promise<string> {
@@ -300,21 +310,41 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
     if ((priced || customLocation) && !(await client.callOp(mePermissions, {})).includes('purchases.manage')) {
       throw new ApiFailure(403, 'forbidden_role');
     }
-    const event = receiptCreateEvent(d.seed);
-    let id: string;
-    try {
-      id = (await client.callOp(receiptsDraft, { clientEventId: event.current, supplierId: d.supplier?.value ?? null, purchaseOrderId: null, photoPath: null, lines: newReceiptLines(d.lines) })).id;
-    } catch (e) {
-      event.afterFailure(stockRefusal(e));
-      throw e;
+    const state = creation(d.seed);
+    const draft = { supplierId: d.supplier?.value ?? null, purchaseOrderId: null, photoPath: null, lines: newReceiptLines(d.lines) };
+    const content = JSON.stringify(draft);
+    state.content ??= content;
+    const changed = state.content !== content;
+    if (!state.id) {
+      try {
+        // The create key resolves the same document even if the first response was lost.
+        state.id = (await client.callOp(receiptsDraft, { clientEventId: state.event.current, ...draft })).id;
+      } catch (e) {
+        state.event.afterFailure(stockRefusal(e));
+        throw e;
+      }
     }
-    if (priced || customLocation) {
+    const id = state.id;
+    if (changed || priced || customLocation || state.update) {
       const lines = updateReceiptLines(d.lines);
-      const header = customLocation ? { locationId: d.location } : {};
-      await withStockEvent(`receipt-init:${id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: id, header, lines }));
+      const header = {
+        supplierId: draft.supplierId,
+        locationId: customLocation ? d.location : null,
+      };
+      const payload = { receiptId: id, header, lines };
+      const updateKey = JSON.stringify(payload);
+      if (state.update?.content !== updateKey) state.update = { content: updateKey, event: new StockEvent() };
+      try {
+        await client.callOp(receiptsUpdate, { clientEventId: state.update.event.current, ...payload });
+      } catch (e) {
+        state.update.event.afterFailure(stockRefusal(e));
+        throw e;
+      }
     }
+    if (createEvents.get(d.seed) === state) createEvents.delete(d.seed);
     return id;
   }
+  if (rec.purchaseOrderId && (d.supplier?.value ?? null) !== rec.supplierId) throw new ApiFailure(409, 'partner_mismatch');
   const lines = updateReceiptLines(d.lines);
   const header = {
     ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
@@ -526,6 +556,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
       widget: 'many2one',
       opens: 'supplier',
       source: suppliers,
+      readOnly: (r) => !!r?.purchaseOrderId,
       get: (d) => d.supplier,
       set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }),
     } satisfies RF,

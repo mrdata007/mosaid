@@ -261,6 +261,7 @@ export const ordersGet = defineOp({
         /** The order line id: invoices.create lines name it as salesOrderLineId (service lines included). */
         orderLineId: Id,
         orderedQty: Decimal,
+        factorToBase: Decimal.nullable().optional(),
         /** 0077: the item's policy (the basis of toInvoiceQty); null for a service line. */
         invoicePolicy: InvoicePolicy.nullable(),
         deliveredQty: Decimal.nullable(),

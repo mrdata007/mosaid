@@ -62,6 +62,7 @@ function RoutedContent() {
 }
 
 function Frame() {
+  const assistantSlot = useRef<HTMLSpanElement>(null);
   const granted = usePermissions();
   const isPoste = Boolean(useMatch('/a/poste/*'));
   return (
@@ -69,7 +70,7 @@ function Frame() {
       <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
         <PlanStrip />
         <LegacyPermissions>
-          <Navbar />
+          <Navbar assistantSlot={assistantSlot} />
           <main className="o-action-manager">
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
@@ -81,7 +82,7 @@ function Frame() {
           </main>
         </LegacyPermissions>
         <ErrorBoundary fallback={() => null}>
-          <AssistantWidget />
+          <AssistantWidget headerRef={assistantSlot} />
         </ErrorBoundary>
       </div>
     </VoiceChatProvider>

@@ -14,6 +14,19 @@ function draft(patch: Partial<BillDraft> = {}): BillDraft {
 }
 
 describe('F010 printed total follows the lines', () => {
+  it.each(['12,3,4', '1,234', 'abc', '-1'])('rejects invalid manual VAT %s even on historical rows', vat => {
+    for (const historicalTtc of [null, 360000]) {
+      const row = line({ vat, vatManual: true, vatRateBp: '2000', ...(historicalTtc ? { historicalTtc } : {}) });
+      expect(BILL_FORM.validate(draft({ lines: [row] }), null)).toMatchObject({ lines: 'invalidAmount' });
+      expect(billPrintedTotal(draft({ lines: [row] }))).toBe('');
+    }
+  });
+
+  it.each([['', 60000], ['0', 0], ['15,03', 1503]] as const)('distinguishes blank and explicit VAT %s', (vat, expected) => {
+    const row = line({ vat, vatRateBp: '2000' });
+    expect(billLinesInput([row])[0]?.vatCentimes).toBe(expected);
+  });
+
   it('a new bill: HT typed, then the 20 % rate chosen: the total goes from 3000,00 to 3600,00 and the VAT to 600,00', () => {
     const noRate = draft({ lines: [line({})] });
     expect(billPrintedTotal(noRate)).toBe('3000,00');
@@ -39,6 +52,12 @@ describe('F010 printed total follows the lines', () => {
   const stored = (patch: Partial<Bill>, lines: unknown[]) =>
     ({ id: 'b1', kind: 'invoice', status: 'needs_check', supplierId: SUPPLIER, supplierName: 'F', supplierRef: 'R1', invoiceDate: '2026-12-10', dueDate: null, payments: [], totalCentimes: null, vatCentimes: null, lines, ...patch }) as unknown as Bill;
   const tl = (position: number, lineTotalCentimes: number, vatCentimes: number | null, vatRateBp: number | null) => ({ position, itemId: null, description: 'L' + position, qty: '1.000', lineTotalCentimes, vatCentimes, vatRateBp });
+  it('preserves a service project through a description-only edit', () => {
+    const projectId = '70000000-0000-4000-8000-000000000003';
+    const bill = stored({}, [{ ...tl(1, 12000, 2000, 2000), projectId }]);
+    const rows = billDraft(bill).lines.map(l => ({ ...l, description: 'Travaux' }));
+    expect(billLinesInput(rows)).toEqual([{ description: 'Travaux', projectId, qty: 1, lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }]);
+  });
   const rateCol = () => BILL_FORM.lines!.columns.find((c) => c.id === 'rate')!.set as (l: BillLine, v: unknown) => BillLine;
 
   it('an assistant-drafted TTC line (stored 3600, no VAT, no rate) stays inclusive when 20 % is picked: HT 3000, VAT 600, total 3600', () => {
@@ -146,4 +165,10 @@ describe('F009 a missing invoice date is not repeated in a banner', () => {
   it('a date in the future is still explained by the banner (the field has a date, so it says nothing)', () => {
     expect(billBanner(needsCheck({ invoiceDate: '2099-01-01' }))).toMatchObject({ tone: 'warning' });
   });
+});
+
+it('keeps a blank service quantity optional and rejects nonblank quantities rounding to zero', () => {
+  expect(BILL_FORM.validate(draft({ lines: [line({ qty: '0.0004' })] }), null)).toMatchObject({ lines: 'invalidNumber' });
+  expect(BILL_FORM.validate(draft({ lines: [line({ qty: '' })] }), null)).toEqual({});
+  expect(billLinesInput([line({ qty: '١٫٢٣٤٥' })])[0]?.qty).toBe(1.235);
 });

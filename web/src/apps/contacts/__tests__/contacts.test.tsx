@@ -21,7 +21,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { demoCustomers } from '../../ventes/clients.fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { CONTACTS } from '../app';
-import { SCREENS } from '../screens';
+import { contactSubtitle, SCREENS } from '../screens';
 import { SCREENS as VENTES_SCREENS } from '../../ventes/screens';
 
 const VIEWS: ViewRenderers = {
@@ -66,10 +66,21 @@ describe('Contacts app', () => {
     expect(SCREENS.etiquettes!.list!.source).toEqual({ kind: 'none' });
   });
 
+  it('keeps the number in reading order and omits missing parts on partner cards', () => {
+    expect(contactSubtitle('+212 600 00 00 00', 'فاس')).toBe('\u2066+212 600 00 00 00\u2069 · فاس');
+    expect(contactSubtitle('06 00 00 00 00', '')).toBe('\u206606 00 00 00 00\u2069');
+    expect(contactSubtitle(null, 'Fès')).toBe('Fès');
+    expect(contactSubtitle(null, '')).toBe('');
+  });
+
   it('Contacts opens the customers kanban on customers.list', async () => {
     const { calls } = renderAt('/a/contacts/contacts', ['partners.view', 'sales.view']);
     await waitFor(() => expect(calls('customers.list').length).toBeGreaterThan(0));
     expect(calls('suppliers.list')).toHaveLength(0);
+    const withPhone = demoCustomers().find((row) => row.phone && row.active)!;
+    expect(await screen.findByText((_, node) =>
+      node?.classList.contains('o-kanban__subline') === true && !!node.textContent?.includes(withPhone.phone!)
+    )).toBeInTheDocument();
   });
 
   it('Fournisseurs opens the suppliers on suppliers.list', async () => {

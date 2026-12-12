@@ -172,7 +172,13 @@ describe('site day', () => {
     expect((await data<{ id: string }>('attendance.sheet_save', shop(), body)).id).toBe(sheet);
     expect(await call('attendance.sheet_save', shop(), { ...body, days: [] })).toEqual(err(400, 'invalid_event'));
     const v = await data<SheetView>('attendance.sheet_get', shop(), { projectId: siteA, workDate: today });
-    expect(v.sheet).toMatchObject({ id: sheet, status: 'brouillon', headCount: null });
+    expect(v.sheet).toMatchObject({ id: sheet, status: 'brouillon', headCount: null, revision: 1 });
+    const edit = { ...body, expectedRevision: 1, clientEventId: randomUUID() };
+    expect(await data('attendance.sheet_save', shop(), edit)).toMatchObject({ id: sheet });
+    expect(await data('attendance.sheet_save', shop(), edit)).toMatchObject({ id: sheet });
+    expect(await call('attendance.sheet_save', shop(), { ...edit, clientEventId: randomUUID(), days: [] })).toEqual(err(409, 'stale'));
+    expect(await call('attendance.sheet_sign', chief(), { clientEventId: randomUUID(), sheetId: sheet, expectedRevision: 1 })).toEqual(err(409, 'stale'));
+    expect(await data('attendance.sheet_get', shop(), { projectId: siteA, workDate: today })).toMatchObject({ sheet: { revision: 2 } });
     expect(v.days).toHaveLength(3);
     expect(v.proposals.map((p) => p.proposalId)).toEqual([proposal]);
     expect(JSON.stringify(v)).not.toMatch(/AB123456|1234567|rate|gross/i);
@@ -441,6 +447,23 @@ describe('office day', () => {
     expect(adminMonth.find((r) => r.employeeId === ahmed)).toMatchObject({ idNumber: 'AB123456', cnssNumber: '1234567' });
     expect(adminMonth.find((r) => r.employeeId === salim)).toMatchObject({ idNumber: 'ZZ998877', cnssNumber: null, fullDays: 1 });
     expect(adminMonth.find((r) => r.employeeId === brahim)).toMatchObject({ halfDays: 2, grossCentimes: 12500 });
+  });
+});
+
+it('lets a legacy site phone re-save an existing sheet without expectedRevision and keeps explicit zero strict', async () => {
+  const key = { projectId: siteA, workDate: yesterday() };
+  const first = { ...key, clientEventId: randomUUID(), days: [{ employeeId: ahmed, state: 'present' }] };
+  const { id } = await data<{ id: string }>('attendance.sheet_save', shop(), first);
+  const edit = { ...key, clientEventId: randomUUID(), days: [{ employeeId: ahmed, state: 'demi' }] };
+  expect(await data('attendance.sheet_save', shop(), edit)).toEqual({ id });
+  expect(await data('attendance.sheet_save', shop(), edit)).toEqual({ id });
+  for (const expectedRevision of [0, 1]) {
+    expect(await call('attendance.sheet_save', shop(), { ...first, clientEventId: randomUUID(), expectedRevision }))
+      .toEqual(err(409, 'stale'));
+  }
+  expect(await data('attendance.sheet_get', shop(), key)).toMatchObject({
+    sheet: { id, revision: 2, status: 'brouillon' },
+    days: [{ employeeId: ahmed, state: 'demi' }],
   });
 });
 

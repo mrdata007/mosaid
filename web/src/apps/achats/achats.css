@@ -170,6 +170,77 @@
   }
 }
 
+/* On a laptop the purchase dashboard and its four figures share one compact band.
+   Keep the phone's disclosure and the replica layout independent. */
+@media (width >= 48em) {
+  html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: var(--mo-s-5);
+    padding: var(--mo-s-3) var(--mo-s-5);
+  }
+
+  html[data-customer] .o-po-kpis__left,
+  html[data-customer] .o-po-kpis__right {
+    inline-size: auto;
+    min-inline-size: 0;
+    margin-inline: 0;
+    grid-auto-rows: 1fr;
+  }
+
+  html[data-customer] .o-po-kpis__row {
+    grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .o-po-kpis .o-po-kpis__rowlabel {
+    display: flex;
+    align-items: center;
+    inline-size: auto;
+    padding-block: 0;
+    font-size: var(--mo-text-sm);
+    line-height: var(--mo-leading-tight);
+  }
+
+  html[data-customer] .o-po-kpis .o-po-kpis__tile {
+    flex-direction: row;
+    gap: var(--mo-s-2);
+    flex-wrap: wrap;
+    padding: var(--mo-s-2);
+    min-block-size: var(--design-hit);
+  }
+  .o-po-kpis .o-po-kpis__n {
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-bold);
+    line-height: var(--mo-leading-tight);
+  }
+  .o-po-kpis .o-po-kpis__cap { font-size: var(--mo-text-sm); }
+  html[data-customer] .o-po-kpis__right {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mo-s-3);
+  }
+  [data-customer] .o-po-kpis__stat {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    border-radius: var(--o-btn-radius);
+    background: var(--o-color-page);
+    padding: var(--mo-s-2);
+  }
+  [data-customer] .o-po-kpis__label {
+    font-size: var(--mo-text-sm);
+    color: var(--o-color-muted);
+    text-align: center;
+  }
+  [data-customer] .o-po-kpis__value {
+    min-block-size: 0;
+    padding: 0;
+    font-weight: var(--mo-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* A3d: the receipts of one order (Reçu N with several receipts): the order and the way back to every receipt */
 .o-po-receipts-of {
   display: flex;

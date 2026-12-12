@@ -401,3 +401,23 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
     }
   });
 });
+
+it('rounds box quantities before conversion, then enforces supplier and PO links', async () => {
+  const c = await fresh();
+  const who = c.as('owner');
+  const item = { item_id: c.cat.screw, unit_id: c.cat.box };
+  const line = (qty: number) => ({ ...item, qty, unit_price_centimes: 10000, vat_rate_bp: 2000 });
+  await expect(createPo(who, c.p.supplier, [line(0.0004)])).rejects.toThrow('invalid_quantity');
+  const po = await createPo(who, c.p.supplier, [line(1.2344), line(1.2345)]);
+  await sendPo(who, po);
+  expect(await t.asAdmin(q => q('SELECT qty::text, qty_base::text FROM purchase_order_lines WHERE purchase_order_id=$1 ORDER BY position', [po])))
+    .toEqual([{ qty: '1.234', qty_base: '123.400' }, { qty: '1.235', qty_base: '123.500' }]);
+  const [other] = await t.asAdmin(q => q<{ id: string }>("INSERT INTO suppliers (company_id, name, created_by, photo_path) VALUES ($1, 'Autre', $2, 'test/other.jpg') RETURNING id", [c.co.companyId, who.userId]));
+  const lines = [{ ...item, qty: 1.2344, po_line_id: (await poLines(po))[0] }];
+  await expect(draft(who, crypto.randomUUID(), other!.id, lines, po)).rejects.toThrow('partner_mismatch');
+  const id = await draft(who, crypto.randomUUID(), c.p.supplier, lines, po);
+  await expect(updateDraft(who, id, { supplier_id: other!.id }, null)).rejects.toThrow('partner_mismatch');
+  await expect(updateDraft(who, id, { purchase_order_id: null }, null)).rejects.toThrow('invalid_event');
+  await postReceipt(who, id);
+  expect(await movesOf(id)).toMatchObject([{ qty: '123.400' }]);
+});

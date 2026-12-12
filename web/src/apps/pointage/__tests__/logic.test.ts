@@ -12,6 +12,7 @@ import {
   faces,
   formatMinutes,
   marksFrom,
+  marksOfDays,
   monthLabel,
   normalizeIdRef,
   normalizeSiteCin,
@@ -69,6 +70,11 @@ describe('marks', () => {
       id: uuid(100 + n), employeeId, proposalId, displayName: 'X', facePhotoPath: '', proposalStatus: null, state: 'present' as const, minutes: null, overtimeMinutes: 30, lotId: null, note: '', entry, reversesDayId: null, reason: null, reversed: false, createdAt: '',
     });
     const view = { projectId: uuid(9), workDate: '2026-11-18', sheet: null, days: [row(1, 'roll_call', uuid(1)), row(2, 'reversal', uuid(2)), row(3, 'roll_call', null, uuid(3))], roster: [], proposals: [] } as SheetView;
+    const rich = marksFrom({ ...view, days: [{ ...row(4, 'roll_call', uuid(4), uuid(5)), lotId: uuid(6), minutes: 205, note: 'Mur nord' }, ...view.days] });
+    rich[`e:${uuid(1)}`] = { state: 'demi', overtimeMinutes: 0 };
+    const saved = daysInput(rich);
+    expect(saved).toContainEqual({ employeeId: null, proposalId: uuid(5), minutes: 205, note: 'Mur nord', lotId: uuid(6), state: 'present', overtimeMinutes: 30 });
+    expect(daysInput(marksOfDays(saved)).sort((a, b) => String(a.proposalId).localeCompare(String(b.proposalId)))).toEqual([...saved].sort((a, b) => String(a.proposalId).localeCompare(String(b.proposalId))));
     expect(marksFrom(view)).toEqual({ [`e:${uuid(1)}`]: { state: 'present', overtimeMinutes: 30 }, [`p:${uuid(3)}`]: { state: 'present', overtimeMinutes: 30 } });
   });
 });
@@ -209,4 +215,9 @@ describe('BTP-013 proposalInputOk (what else the server refuses as invalid_event
     expect(proposalInputOk({ ...ok, note: 'x'.repeat(501) }, { type: 'image/webp' })).toBe(false);
     expect(proposalInputOk(ok, { type: 'image/heic' })).toBe(false);
   });
+});
+
+it('restores a queued accepted proposal under the employee card while retaining its source', () => {
+  const original = { 'e:worker': { state: 'present' as const, proposalId: 'applicant', minutes: 435, overtimeMinutes: 15, lotId: 'site', note: 'A' } };
+  expect(marksOfDays(daysInput(original), { applicant: 'worker' })).toEqual(original);
 });

@@ -18,7 +18,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { demoOrder, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { salesServer } from '../fixtures';
-import { canDeliver, deliverableLines, planDelivery, refusalOf } from '../livraison.logic';
+import { canDeliver, deliverableLines, deliveryNeeds, planDelivery, refusalOf } from '../livraison.logic';
 import { ApiFailure } from '../../../api/errors';
 
 const VIEWS: ViewRenderers = { form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null) };
@@ -67,6 +67,18 @@ describe('delivery plan (pure)', () => {
         lines: [{ ...l1!, qty: '3.000', deliveredLineQty: '0.000', returnedLineQty: '4.000' }],
       }),
     ).toBe(false);
+  });
+
+  it('uses the selected carton factor and the same typed quantity as posting', () => {
+    const order = { ...open, lines: [{ ...l1!, factorToBase: '3.000000' }] };
+    const lines = deliverableLines(order);
+    for (const value of ['1,5', '١٫٥', '۱.۵']) {
+      const typed = { [l1!.orderLineId]: value };
+      expect(deliveryNeeds(lines, typed)).toEqual([{ itemId: l1!.itemId, qtyBase: 4.5 }]);
+      expect(planDelivery(order, typed)).toMatchObject({ input: { lines: [{ qty: 1.5 }] } });
+    }
+    for (const value of ['', '0', '٠']) expect(deliveryNeeds(lines, { [l1!.orderLineId]: value })).toEqual([]);
+    expect(deliveryNeeds(lines, { [l1!.orderLineId]: '1.0005' })).toMatchObject([{ qtyBase: 3.003 }]);
   });
 
   it('names the order line and the unit of each line sent; a blank or 0 skips a line', () => {

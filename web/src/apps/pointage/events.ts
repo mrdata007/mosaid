@@ -29,10 +29,7 @@ export async function withEvent<T>(key: string, write: (eventId: string, stamp: 
   if (!id) pending.set(key, (id = newId()));
   let stamp = stamps.get(key);
   if (!stamp) stamps.set(key, (stamp = new Date().toISOString()));
-  const drop = () => {
-    pending.delete(key);
-    stamps.delete(key);
-  };
+  const drop = () => releaseEvent(key, id);
   try {
     const out = await write(id, stamp);
     drop();
@@ -41,6 +38,13 @@ export async function withEvent<T>(key: string, write: (eventId: string, stamp: 
     if (NOTHING_WRITTEN.includes(refusalOf(err, selfMeans))) drop();
     throw err;
   }
+}
+
+/** A delayed reply only completes the submitted version of a write. */
+export function releaseEvent(key: string, id: string): void {
+  if (pending.get(key) !== id) return;
+  pending.delete(key);
+  stamps.delete(key);
 }
 
 /** FW3: after a reload, the pending event of a roll call kept in the outbox (same content = same id and clock). */

@@ -19,6 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { ClockIcon } from '../../views/icons-shell';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
@@ -415,6 +416,39 @@ function DefaultRegisterDialog({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
+function JournalStat({ stat: s, stubs }: { stat: StatLine; stubs: boolean }) {
+  const amount = s.centimes !== null && (
+    <span className="o-jcard__amount">
+      <Money centimes={s.centimes} />
+    </span>
+  );
+  if (s.to && !stubs) {
+    return (
+      <li className="o-jcard__stat" data-stat={s.id}>
+        <Link className="o-jcard__link o-jcard__destination" to={s.to}>
+          <span className="o-jcard__label">
+            {s.id === 'overdue' && <ClockIcon />}
+            <span>{s.text}</span>
+          </span>
+          {amount}
+        </Link>
+      </li>
+    );
+  }
+  return (
+    <li className="o-jcard__stat" data-stat={s.id}>
+      {s.to ? (
+        <Link className="o-jcard__link" to={s.to}>{s.text}</Link>
+      ) : (
+        <span className="o-jcard__link" data-warning={s.warning || undefined} aria-disabled={s.stub || undefined}>
+          {s.text}
+        </span>
+      )}
+      {amount}
+    </li>
+  );
+}
+
 function CardView({ card, onAction }: { card: Card; onAction: (action: DashboardDialogAction) => void }) {
   const label = useLabel();
   const stubs = showStubs();
@@ -474,22 +508,7 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
         {card.id === 'bank' && !card.stats.length && !stubs && <p className="o-jcard__hint">{label(k('bankMissing'))}</p>}
         <ul className="o-jcard__stats">
           {card.stats.filter(shown).map((s) => (
-            <li key={s.id} className="o-jcard__stat" data-stat={s.id}>
-              {s.to ? (
-                <Link className="o-jcard__link" to={s.to}>
-                  {s.text}
-                </Link>
-              ) : (
-                <span className="o-jcard__link" data-warning={s.warning || undefined} aria-disabled={s.stub || undefined}>
-                  {s.text}
-                </span>
-              )}
-              {s.centimes !== null && (
-                <span className="o-jcard__amount">
-                  <Money centimes={s.centimes} />
-                </span>
-              )}
-            </li>
+            <JournalStat key={s.id} stat={s} stubs={stubs} />
           ))}
         </ul>
       </div>

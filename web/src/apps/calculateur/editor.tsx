@@ -31,7 +31,7 @@ import {
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
-import { Fragment, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FactoryCost, WonJob, TenderWriteback } from './connections';
@@ -141,7 +141,7 @@ export function CalcEditor({ id }: { id: string }) {
     s === 'mesures' ? <Measures key={s} e={e} lang={lang} only={phone ? shownQuestion : undefined} />
     : s === 'lignes' ? <Lines key={s} e={e} lang={lang} phone={phone} />
     : s === 'tarifs' ? <RatesStep key={s} e={e} lang={lang} />
-    : s === 'resultat' ? (phone ? <Result key={s} e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} /> : <Fragment key={s}><Result e={e} lang={lang} />{e.canPrice && <ResultTools e={e} />}</Fragment>)
+    : s === 'resultat' ? <Result key={s} e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} />
     : <QuoteStep key={s} e={e} lang={lang} phone={phone} />;
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
@@ -183,8 +183,6 @@ export function CalcEditor({ id }: { id: string }) {
             {panel('lignes')}
           </div>
           <div className="o-calc-desk__side">
-            {e.canPrice && panel('tarifs')}
-            {e.canSell && panel('resultat')}
             {panel('devis')}
           </div>
         </div>
@@ -1013,7 +1011,7 @@ function useIncomplete(e: CalcEstimate): string | null {
  * chips (10 / 20 / 30 % and the company's usual margin). Mode, exact rate, discount, wanted price, rounding and the
  * per-section table sit behind « Plus d'options ». Every figure comes from the server (the slider sends the rate on release).
  */
-function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: ReactNode }) {
+function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; tools?: ReactNode; quoteAction?: ReactNode }) {
   const { t } = useTranslation('calc');
   const s = useSave(e);
   const sliderId = useId();
@@ -1063,6 +1061,7 @@ function Result({ e, lang, tools }: { e: CalcEstimate; lang: Lang; tools?: React
       {showCost && <p className="o-calc-light" data-tone={tone} role="status">
         {empty ? t('editor.light.empty') : cat(TONE_ICON[tone as 'success'], t(`editor.light.${tone as 'success'}`), low ? cat(' (', t('editor.lowMargin'), ')') : '')}
       </p>}
+      {quoteAction}
       {showCost && !e.frozen && (
         <div className="o-calc-slider">
           <label htmlFor={sliderId} className="o-calc-slider__label">
@@ -1228,9 +1227,44 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   const lowAsked = s.refusal === 'calc_margin_low';
   const blocked = p !== undefined && p.blockers.length > 0;
   const toPriceBlock = p?.blockers.includes('to_price') ?? false;
-  return (
+  // Keep warnings, replacements and updates beside their full preview.
+  const besidePrice = !!p && !blocked && !p.checks.length && !p.belowMinimumMargin &&
+    !p.belowMinimumPrice && p.targetHtCentimes === null && !e.quoteId && !e.openQuoteIds.length;
+  const makeAction = canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
+    <div className="o-calc-make">
+      {!e.quoteId && e.openQuoteIds.length > 0 && (
+        <fieldset className="o-calc-replace">
+          <legend>{t('editor.replaceAsk')}</legend>
+          <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'replace'} onChange={() => setReplace('replace')} /> {t('editor.replace')}</label>
+          <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'keep'} onChange={() => setReplace('keep')} /> {t('editor.keepBoth')}</label>
+        </fieldset>
+      )}
+      {(lowAsked || confirmLow) ? (
+        <div className="o-calc-note" data-tone="warning">
+          {t('editor.confirmLow')}{SP}
+          <button type="button" className="o-btn o-btn--primary" disabled={s.busy} onClick={() => { setConfirmLow(true); void make(true); }}>{t('editor.confirm')}</button>
+        </div>
+      ) : (
+        <>
+          <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+            {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
+          </button>
+          {blocked && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
+        </>
+      )}
+    </div>
+  );
+  const success = made && (
+    <div className="o-calc-note o-calc-done" data-tone="success" role="status">
+      <strong>{t(made.updated ? 'editor.quoteUpdated' : 'editor.quoteMade')}</strong>{SP}
+      <Link to={`${QUOTE_PATH}/${made.quoteId}`} className="o-btn o-btn--primary">{t('editor.openQuoteBtn')}</Link>
+    </div>
+  );
+  const refusal = lowAsked && confirmLow ? <p className="o-calc-note" data-tone="danger">{t('errors.ownerOnly')}</p> : <Refusal code={s.refusal === 'calc_margin_low' ? null : s.refusal} />;
+  const quotePanel = (
     <Panel id="calc-devis" title={t('steps.devis')}>
       {phone && <CustomerBox e={e} />}
+      {phone && besidePrice && makeAction}
       {(!e.canSell || toPriceBlock) && <AskPrice e={e} />}
       {e.canSell && preview.isPending && <Loading rows={2} />}
       {e.canSell && preview.isError && <ErrorState error={preview.error} message={t('errors.loadPart')} />}
@@ -1307,12 +1341,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
           <button type="button" className="o-btn o-btn--primary" onClick={() => void s.costs(refresh.data!.map((d) => ({ lineId: d.lineId, unitCostCentimes: d.newUnitCostCentimes, costSource: d.source, costSourceRef: d.sourceRef })))}>{t('editor.applyAll')}</button>
         </div>
       )}
-      {made && (
-        <div className="o-calc-note o-calc-done" data-tone="success" role="status">
-          <strong>{t(made.updated ? 'editor.quoteUpdated' : 'editor.quoteMade')}</strong>{SP}
-          <Link to={`${QUOTE_PATH}/${made.quoteId}`} className="o-btn o-btn--primary">{t('editor.openQuoteBtn')}</Link>
-        </div>
-      )}
+      {phone && success}
       {e.quoteOutOfDate && <p className="o-calc-note" data-tone="warning" role="status">{t('editor.quoteOutOfDate')}</p>}
       {e.quoteId && (
         <p>
@@ -1320,31 +1349,17 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
         </p>
       )}
       <CalcPdfActions estimateId={e.id} hasQuote={e.quoteId !== null} canPrice={e.canPrice} />
-      {canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
-        <div className="o-calc-make">
-          {!e.quoteId && e.openQuoteIds.length > 0 && (
-            <fieldset className="o-calc-replace">
-              <legend>{t('editor.replaceAsk')}</legend>
-              <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'replace'} onChange={() => setReplace('replace')} /> {t('editor.replace')}</label>
-              <label className="o-calc-inline"><input type="radio" name={`rep-${e.id}`} checked={replace === 'keep'} onChange={() => setReplace('keep')} /> {t('editor.keepBoth')}</label>
-            </fieldset>
-          )}
-          {(lowAsked || confirmLow) ? (
-            <div className="o-calc-note" data-tone="warning">
-              {t('editor.confirmLow')}{SP}
-              <button type="button" className="o-btn o-btn--primary" disabled={s.busy} onClick={() => { setConfirmLow(true); void make(true); }}>{t('editor.confirm')}</button>
-            </div>
-          ) : (
-            <>
-              <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
-                {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
-              </button>
-              {blocked && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
-            </>
-          )}
-        </div>
-      )}
-      {lowAsked && confirmLow ? <p className="o-calc-note" data-tone="danger">{t('errors.ownerOnly')}</p> : <Refusal code={s.refusal === 'calc_margin_low' ? null : s.refusal} />}
+      {!besidePrice && makeAction}
+      {(phone || !besidePrice) && refusal}
     </Panel>
+  );
+  if (phone) return quotePanel;
+  return (
+    <>
+      {e.canSell && <Result e={e} lang={lang} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
+      {e.canPrice && <RatesStep e={e} lang={lang} />}
+      {e.canPrice && e.canSell && <ResultTools e={e} />}
+      {quotePanel}
+    </>
   );
 }

@@ -687,22 +687,34 @@ export async function loadCustomerOpenInvoices(client: ApiClient, customerId: st
   }
 }
 
-export function useOpenDocuments(direction: Direction, partnerId: string, partnerName: string, enabled = true) {
-  const search = partnerName.trim() ? { field: 'customer' as const, text: partnerName.trim().slice(0, 100) } : null;
-  const common = { groupBy: null, offset: 0, limit: 80, groupKey: null } as const;
+export async function loadSupplierOpenBills(client: ApiClient, supplierId: string): Promise<OpenDocument[]> {
+  const docs = new Map<string, OpenDocument>();
+  let offset = 0;
+  for (;;) {
+    const page = await client.callOp(billsList, {
+      filters: ['confirmed', 'invoices', 'unpaid'], supplierId, search: null,
+      sort: { field: 'due', dir: 'asc' }, groupBy: null, groupKey: null, offset, limit: 80,
+    });
+    for (const doc of openBillsOf(page.rows, supplierId)) docs.set(doc.id, doc);
+    offset += page.rows.length;
+    if (!page.rows.length || offset >= page.total) return [...docs.values()];
+  }
+}
+
+export function useOpenDocuments(direction: Direction, partnerId: string, _partnerName: string, enabled = true) {
   const client = useApiClient();
   const inv = useQuery({
     queryKey: [invoicesList.name, 'allocation', partnerId],
     queryFn: () => loadCustomerOpenInvoices(client, partnerId),
     enabled: enabled && direction === 'in' && Boolean(partnerId),
   });
-  const bills = useOp(
-    billsList,
-    { ...common, filters: ['confirmed', 'invoices', 'unpaid'], search: search ? { field: 'supplier', text: search.text } : null, sort: { field: 'due', dir: 'asc' } },
-    { enabled: enabled && direction === 'out' },
-  );
+  const bills = useQuery({
+    queryKey: [billsList.name, 'allocation', partnerId],
+    queryFn: () => loadSupplierOpenBills(client, partnerId),
+    enabled: enabled && direction === 'out' && Boolean(partnerId),
+  });
   const q = direction === 'in' ? inv : bills;
-  const docs = direction === 'in' ? (inv.data ?? []) : openBillsOf(bills.data?.rows ?? [], partnerId);
+  const docs = q.data ?? [];
   return { docs, isPending: q.isPending, error: q.error };
 }
 

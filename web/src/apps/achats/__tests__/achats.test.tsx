@@ -738,3 +738,35 @@ describe('0732 GA-03: the over-receipt question', () => {
     expect(overLineText({ n: 1, name: 'Vis', ordered: null, received: null, qty: null, over: '3.000' })).toBe('ligne 1 · Vis : +3 au-delà de la commande');
   });
 });
+
+it('reconciles an edited PO receipt after the server commits five units and loses the response', async () => {
+  let commit: FixtureEntry | undefined;
+  const lost: FixtureEntry = {
+    op: receiptsDraft, answer: raw => {
+      expect(commit?.answer(raw).status).toBe(200);
+      return failure(receiptsDraft, 503, 'internal').answer(raw);
+    },
+  };
+  const { user, calls, achats } = renderAt('/a/achats/bons/' + FORM_POS.late, { first: [lost] });
+  commit = achats.entries.find(e => e.op.name === receiptsDraft.name);
+  await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+  const qty = await screen.findByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ });
+  const post = screen.getByRole('button', { name: 'Valider la réception' });
+  const before = achats.receipts.size;
+  await user.clear(qty);
+  await user.type(qty, '5');
+  await user.click(post);
+  await waitFor(() => expect(achats.receipts.size).toBe(before + 1));
+  expect(calls(receiptsPost.name)).toHaveLength(0);
+  await user.clear(qty);
+  await user.type(qty, '2');
+  await user.click(post);
+  await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
+  const creates = calls(receiptsDraft.name).map(c => c.input as OpInput<typeof receiptsDraft>);
+  expect(creates).toHaveLength(2);
+  expect(creates[0]!.clientEventId).toBe(creates[1]!.clientEventId);
+  expect(calls(receiptsUpdate.name)[0]!.input).toMatchObject({ lines: [{ qty: 2 }] });
+  const { receiptId } = calls(receiptsPost.name)[0]!.input as OpInput<typeof receiptsPost>;
+  expect(achats.receipts.size).toBe(before + 1);
+  expect(achats.receipts.get(receiptId)).toMatchObject({ status: 'posted', lines: [{ qty: '2.000' }] });
+});

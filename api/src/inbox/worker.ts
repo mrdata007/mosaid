@@ -102,14 +102,12 @@ async function recordUsage(deps: InboxWorkerDeps, itemId: string, reserveId: str
  * step refuses a claim another worker has taken over, so two workers never pay for the same item.
  */
 async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): Promise<string> {
-  const pages = await asAuth<PageRow>(deps.pool, `SELECT * FROM intake.job_pages($1)`, [itemId]);
-  // Nothing: no longer 'reading', or the sender may no longer send (the database marked it not_read).
-  if (pages.length === 0) return 'skipped';
-  let kind = 'read_failed';
+  let kind = 'file_failed';
   // Set once a paid reading came back: from then on a failure must never lead to a second paid call.
   let billedRead = false;
   try {
-    kind = 'file_failed';
+    const pages = await asAuth<PageRow>(deps.pool, `SELECT * FROM intake.job_pages($1)`, [itemId]);
+    if (pages.length === 0) return 'skipped';
     const loaded: ReaderPage[] = [];
     for (const p of pages) loaded.push(await loadPage(deps, p));
     // 0219: the reader, then its backup (Opus behind Gemini) when it fails with a provider error, a
@@ -218,7 +216,16 @@ export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string
     deps.batch ?? 5,
   ]);
   const out: Record<string, string> = {};
-  for (const j of jobs) out[j.item_id] = await runJob(deps, j.item_id, j.attempt);
+  for (const j of jobs) {
+    try {
+      out[j.item_id] = await runJob(deps, j.item_id, j.attempt);
+    } catch {
+      // A failed status write leaves the claim to its lease. Never retry the
+      // reader here or turn a paid read into a retryable job.
+      out[j.item_id] = 'report_failed';
+      deps.log?.error({ itemId: j.item_id }, 'inbox_report_failed');
+    }
+  }
   return out;
 }
 

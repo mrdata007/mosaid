@@ -1,10 +1,26 @@
 // Modal dialog (catalogue G-13): header with title and close, body, footer buttons left-aligned
 // (primary first). Focus goes in on open and back to where it was on close; Esc closes; Tab stays inside.
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CloseIcon } from '../icons';
 import { showStubs } from '../replica';
 import './dialog.css';
+
+const stack: HTMLElement[] = [];
+
+function available(el: HTMLElement): boolean {
+  if (el.matches(':disabled, input[type=hidden]') || el.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) return false;
+  for (let parent: HTMLElement | null = el; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+  }
+  return true;
+}
+
+function tabStops(root: HTMLElement) {
+  return Array.from(root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex], [contenteditable]'))
+    .filter(el => el.tabIndex >= 0 && available(el));
+}
 
 export interface DialogButton {
   label: string;
@@ -21,40 +37,59 @@ export interface DialogButton {
 export function Dialog({ title, children, buttons, onClose, centered }: { title: string; children: ReactNode; buttons: DialogButton[]; onClose: () => void; centered?: boolean }) {
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
-  const before = useRef<Element | null>(null);
   const id = useId();
 
-  useEffect(() => {
-    before.current = document.activeElement;
-    const first = box.current?.querySelector<HTMLElement>('input, select, textarea, .o-dialog__footer button');
-    first?.focus();
+  useLayoutEffect(() => {
+    const root = box.current!;
+    const before = document.activeElement;
+    stack.push(root);
+    const focusInside = () => {
+      if (stack.at(-1) !== root || !root.isConnected) return;
+      const active = document.activeElement;
+      // A PIN step-up owns its own focus trap outside the business dialog.
+      const overlay = active?.closest<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
+      if (overlay && overlay !== root && !stack.includes(overlay)) return;
+      if (active instanceof HTMLElement && active !== root && root.contains(active) && available(active)) return;
+      const controls = tabStops(root).filter(el => !el.classList.contains('o-dialog__close'));
+      const first = controls.find(el => el.matches('input, select, textarea')) ?? controls[0] ?? root;
+      if (active !== first) first.focus();
+    };
+    const observer = new MutationObserver(focusInside);
+    observer.observe(root, {
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert', 'aria-disabled', 'aria-hidden', 'class', 'style', 'type', 'tabindex'],
+    });
+    document.addEventListener('focusin', focusInside);
+    focusInside();
     return () => {
-      if (before.current instanceof HTMLElement) before.current.focus();
+      observer.disconnect();
+      document.removeEventListener('focusin', focusInside);
+      const top = stack.at(-1) === root;
+      stack.splice(stack.indexOf(root), 1);
+      if (top && before instanceof HTMLElement && before.isConnected) before.focus();
     };
   }, []);
 
   function onKey(e: KeyboardEvent) {
+    if (!box.current || stack.at(-1) !== box.current) return;
     if (e.key === 'Escape') {
+      e.preventDefault();
       e.stopPropagation();
       onClose();
       return;
     }
-    if (e.key !== 'Tab' || !box.current) return;
-    const items = Array.from(box.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, select, textarea, a[href]'));
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.defaultPrevented || e.key !== 'Tab') return;
+    const items = tabStops(box.current);
+    const index = items.findIndex(el => el === document.activeElement);
+    if (index < 0 || index === (e.shiftKey ? 0 : items.length - 1)) {
       e.preventDefault();
-      last?.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first?.focus();
+      ((e.shiftKey ? items.at(-1) : items[0]) ?? box.current).focus();
     }
   }
 
   return (
     <div className="o-dialog-backdrop" data-centered={centered || undefined}>
-      <div ref={box} className="o-dialog" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
+      <div ref={box} tabIndex={-1} className="o-dialog" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
         <header className="o-dialog__header">
           <h2 id={id} className="o-dialog__title">
             {title}

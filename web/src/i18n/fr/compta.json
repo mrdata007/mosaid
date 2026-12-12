@@ -405,6 +405,9 @@
       "reasonReturn": "Retour",
       "reasonDiscount": "Remise hors facture",
       "reasonSaved": "Motif de l’avoir enregistré.",
+      "loadingOriginal": "Recherche de la facture…",
+      "noOriginal": "Aucune facture de ce fournisseur ne porte cette référence.",
+      "retryOriginal": "Réessayer",
       "originalReference": "Référence de la facture fournisseur",
       "originalInvoice": "Facture d’origine",
       "chooseOriginal": "Choisir une facture"

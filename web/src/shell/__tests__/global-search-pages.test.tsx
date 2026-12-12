@@ -18,6 +18,11 @@ const none = () => new Set<string>();
 const ids = (text: string, granted: string[]) => findPages(APPS, new Set(granted), text, label, none).map((p) => p.id);
 
 describe('findPages', () => {
+  it.each(['compter', 'compter une zone', 'عدّ المخزون', 'عد المخزون'])('finds stock counts by task with the same rights as the menu (%s)', (word) => {
+    expect(ids(word, ['stock.view_movements'])).toContain('inventaire/ajustements');
+    expect(ids(word, ['sales.view'])).not.toContain('inventaire/ajustements');
+  });
+
   it('folds accents and case', () => {
     expect(fold('Chèques ÉMIS')).toBe('cheques emis');
   });

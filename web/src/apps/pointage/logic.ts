@@ -46,6 +46,10 @@ export function pickDay(raw: string | null, now = new Date()): string {
 
 /** One face's mark: an employee ("e:<id>") or a proposed worker ("p:<id>"). */
 export interface Mark {
+  minutes?: number;
+  lotId?: string;
+  note?: string;
+  proposalId?: string;
   state: DayState;
   overtimeMinutes: number;
 }
@@ -100,22 +104,35 @@ export function dayCorrectContent(dayId: string, d: CorrectDraft): DayCorrectCon
   return { dayId, state: d.state, minutes: null, overtimeMinutes: d.state === 'absent' ? 0 : Math.max(0, Math.min(1440, Math.round(d.overtimeMinutes))), reason };
 }
 
+function markOf(d: DayInput): Mark {
+  return {
+    state: d.state, overtimeMinutes: d.overtimeMinutes,
+    ...(d.minutes != null ? { minutes: d.minutes } : {}),
+    ...(d.lotId ? { lotId: d.lotId } : {}),
+    ...(d.note ? { note: d.note } : {}),
+    // An accepted proposal has both ids on read. Submit the proposal so the
+    // database resolves its employee and preserves the original relationship.
+    ...(d.employeeId && d.proposalId ? { proposalId: d.proposalId } : {}),
+  };
+}
+
 /** The marks of the sheet as the server has it. */
 export function marksFrom(view: SheetView | null | undefined): Marks {
   const out: Marks = {};
   for (const d of rollCallRows(view?.days ?? [])) {
     const key = d.employeeId ? employeeKey(d.employeeId) : d.proposalId ? proposalKey(d.proposalId) : null;
-    if (key) out[key] = { state: d.state, overtimeMinutes: d.overtimeMinutes };
+    if (key) out[key] = markOf(d);
   }
   return out;
 }
 
 /** The marks of days kept in the outbox (the inverse of daysInput). */
-export function marksOfDays(days: readonly DayInput[]): Marks {
+export function marksOfDays(days: readonly DayInput[], resolved: Readonly<Record<string, string>> = {}): Marks {
   const out: Marks = {};
-  for (const d of days) {
+  for (const row of days) {
+    const d = row.proposalId && resolved[row.proposalId] ? { ...row, employeeId: resolved[row.proposalId]! } : row;
     const key = d.employeeId ? employeeKey(d.employeeId) : d.proposalId ? proposalKey(d.proposalId) : null;
-    if (key) out[key] = { state: d.state, overtimeMinutes: d.overtimeMinutes };
+    if (key) out[key] = markOf(d);
   }
   return out;
 }
@@ -128,8 +145,8 @@ export function daysInput(marks: Marks): DayInput[] {
       const m = marks[key]!;
       const id = key.slice(2);
       const overtimeMinutes = m.state === 'absent' ? 0 : m.overtimeMinutes;
-      const who = key.startsWith('e:') ? { employeeId: id, proposalId: null } : { employeeId: null, proposalId: id };
-      return { ...who, state: m.state, minutes: null, overtimeMinutes, lotId: null, note: '' };
+      const who = key.startsWith('e:') && !m.proposalId ? { employeeId: id, proposalId: null } : { employeeId: null, proposalId: m.proposalId ?? id };
+      return { ...who, state: m.state, minutes: m.minutes ?? null, overtimeMinutes, lotId: m.lotId ?? null, note: m.note ?? '' };
     });
 }
 
@@ -208,6 +225,8 @@ export function faces(view: SheetView, previous: readonly DayRow[] = []): { team
 export const REFUSALS = [
   'network',
   'queued',
+  'stale',
+  'storage',
   'pin',
   'self',
   'forbidden',

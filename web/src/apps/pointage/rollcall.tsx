@@ -5,7 +5,8 @@
 // A signed / validated sheet is read only; a sheet refused by the office opens again with the office's reason.
 // What the site sees: names, faces, trade, a red "Sans CNSS" chip. Never a CIN, a CNSS number, a rate or a gross.
 import { attendanceList, attendanceMySites, attendanceSheetGet, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import type { ApiClient } from '../../api/client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -16,7 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withEvent } from './events';
-import { adoptQueued, enqueue, remove as outboxRemove, flushOutbox, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
+import { adoptQueued, enqueue, saveKey, remove as outboxRemove, flushOutbox, outboxDurable, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
 import { PlusIcon } from '../../views/icons';
 import { AddWorkerDialog } from './journalier';
 import {
@@ -52,14 +53,28 @@ export interface SiteOption {
  * members). A shared site phone holds attendance.draft only (sites.view is not shop-safe): attendance.my_sites
  * (0105, shop-safe: visible and open sites, by name).
  */
+export async function loadActiveSites(client: ApiClient): Promise<SiteOption[]> {
+  const result = new Map<string, SiteOption>();
+  let offset = 0;
+  for (;;) {
+    const page = await client.callOp(chantiersList, {
+      filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset, limit: 80, groupKey: null,
+    });
+    for (const r of page.rows) if (!r.archived) result.set(r.projectId, { id: r.projectId, name: r.name });
+    offset += page.rows.length;
+    if (!page.rows.length || offset >= page.total) return [...result.values()];
+  }
+}
+
 export function useSites(): { sites: SiteOption[]; isPending: boolean; error: unknown; refetch: () => void } {
   const granted = usePermissions();
   const bySites = granted.has('sites.view');
-  const list = useOp(chantiersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null }, { enabled: bySites });
+  const client = useApiClient();
+  const list = useQuery({ queryKey: [chantiersList.name, 'attendance'], queryFn: () => loadActiveSites(client), enabled: bySites });
   const mine = useOp(attendanceMySites, {}, { enabled: !bySites });
   const q = bySites ? list : mine;
   const sites = useMemo<SiteOption[]>(
-    () => (bySites ? (list.data?.rows ?? []).filter((r) => !r.archived).map((r) => ({ id: r.projectId, name: r.name })) : (mine.data ?? []).map((r) => ({ id: r.projectId, name: r.name }))),
+    () => (bySites ? (list.data ?? []) : (mine.data ?? []).map((r) => ({ id: r.projectId, name: r.name }))),
     [bySites, list.data, mine.data],
   );
   return { sites, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -90,6 +105,7 @@ function watchBar(el: HTMLElement | null) {
 
 /** sheet_save failed for lack of network and the roll call was kept in the outbox. */
 class QueuedError extends Error {}
+class StorageError extends Error {}
 
 function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | undefined; editable: boolean; onMark: (m: Mark | undefined) => void }) {
   const { t } = useTranslation('pointage');
@@ -124,7 +140,7 @@ function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | u
             data-s={s}
             aria-pressed={mark?.state === s}
             disabled={!editable}
-            onClick={() => onMark(mark?.state === s ? undefined : { state: s, overtimeMinutes: s === 'absent' ? 0 : ot })}
+            onClick={() => onMark(mark?.state === s ? undefined : { ...mark, state: s, overtimeMinutes: s === 'absent' ? 0 : ot })}
           >
             <span className="o-pt-state__dot" aria-hidden="true" />
             {t(`state.${s}`)}
@@ -163,11 +179,11 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const prev = useOp(attendanceSheetGet, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
   const session = useSession();
   // FW3: a roll call kept on this phone (no network when it was saved) comes back as the marks being edited
-  const [edit, setEdit] = useState<{ key: string; marks: Marks } | null>(() => {
+  const [edit, setEdit] = useState<{ key: string; marks: Marks; revision: number; proof: string | null } | null>(() => {
     const queued = outboxFor(viewKey);
-    if (!queued) return null;
+    if (!queued || queued.who !== (session.displayName ?? '')) return null;
     adoptQueued(queued);
-    return { key: viewKey, marks: marksOfDays(queued.days) };
+    return { key: viewKey, marks: marksOfDays(queued.days, queued.resolvedEmployees), revision: queued.expectedRevision ?? 0, proof: queued.proofPhotoPath ?? null };
   });
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -182,56 +198,85 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const sheet = view.sheet;
   const base = marksFrom(view);
   const marks = edit && edit.key === viewKey ? edit.marks : base;
-  const dirty = !sameMarks(marks, base);
+  const revision = sheet?.revision ?? (sheet ? 1 : 0);
+  const proofPhotoPath = edit ? edit.proof : sheet?.proofPhotoPath ?? null;
+  const dirty = !sameMarks(marks, base) || proofPhotoPath !== (sheet?.proofPhotoPath ?? null);
+  // A background acknowledgement may have made this local copy identical
+  // to a newer server revision. New edits start from that acknowledged revision.
+  const expectedRevision = dirty ? edit?.revision ?? revision : revision;
+  const conflict = refusal?.r === 'stale' || (dirty && expectedRevision !== revision);
+  const discard = () => {
+    const queued = outboxFor(viewKey);
+    if (queued && queued.who === (session.displayName ?? '')) outboxRemove(viewKey, queued.clientEventId);
+    setEdit(null);
+    setRefusal(null);
+  };
   const editable = !sheet || sheet.status === 'brouillon' || sheet.status === 'rejete';
   const { team, others } = faces(view, prevDay ? (prev.data?.days ?? []) : []);
   const shown = showOthers ? [...team, ...others] : team;
   const c = countMarks(marks, shown.length);
   const setMark = (key: string, m: Mark | undefined) => {
+    if (sending.current || conflict) return;
     const next = { ...marks };
     if (m) next[key] = m;
     else delete next[key];
-    setEdit({ key: viewKey, marks: next });
+    setEdit({ key: viewKey, marks: next, revision: expectedRevision, proof: proofPhotoPath });
     setRefusal(null);
   };
 
   /** attendance.sheet_save with the event id of this content; answers the sheet id. */
   const save = async (): Promise<string> => {
     const days = daysInput(marks);
+    const resolvedEmployees: Record<string, string> = {};
+    for (const [key, mark] of Object.entries(marks)) {
+      if (key.startsWith('e:') && mark.proposalId) resolvedEmployees[mark.proposalId] = key.slice(2);
+    }
+    const pending = { key: viewKey, resolvedEmployees, expectedRevision, proofPhotoPath, projectId: siteId, workDate: day, days, who: session.displayName ?? '' };
     let sent: { clientEventId: string; deviceAt: string } | null = null;
     try {
-      const out = await withEvent(`save|${viewKey}|${JSON.stringify(days)}`, (clientEventId, deviceAt) => {
+      const out = await withEvent(saveKey(viewKey, days, expectedRevision, proofPhotoPath), async (clientEventId, deviceAt) => {
         sent = { clientEventId, deviceAt };
-        return client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt, proofPhotoPath: null, days });
+        // If this is an edit of an offline draft, replace that draft before
+        // sending. The acknowledgement below can then only remove this event.
+        const queued = outboxFor(viewKey);
+        if (queued && queued.who === pending.who && queued.clientEventId !== clientEventId) enqueue({ ...pending, ...sent });
+        const answer = await client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt, expectedRevision, proofPhotoPath, days });
+        outboxRemove(viewKey, clientEventId);
+        return answer;
       });
-      outboxRemove(viewKey);
       return out.id;
     } catch (e) {
       // FW3: no network = the roll call is kept on the phone and goes by itself when the network is back
       if (sent && refusalOf(e) === 'network') {
-        enqueue({ key: viewKey, ...(sent as { clientEventId: string; deviceAt: string }), projectId: siteId, workDate: day, days, who: session.displayName ?? '' });
-        throw new QueuedError();
+        const durable = enqueue({ ...pending, ...(sent as { clientEventId: string; deviceAt: string }) });
+        throw durable ? new QueuedError() : new StorageError();
       }
       throw e;
     }
   };
 
   const run = async (what: 'save' | 'sign') => {
-    if (sending.current) return;
+    if (sending.current || conflict) return;
     sending.current = true;
     setBusy(what);
     setRefusal(null);
     try {
       let sheetId = sheet?.id ?? null;
-      if (dirty || !sheetId || sheet?.status === 'rejete') sheetId = await save();
-      if (what === 'sign') await withEvent(`sign|${sheetId}`, (clientEventId) => client.callOp(attendanceSheetSign, { clientEventId, sheetId: sheetId! }));
+      let signedRevision = revision;
+      if (dirty || !sheetId || sheet?.status === 'rejete') {
+        sheetId = await save();
+        signedRevision = expectedRevision + 1;
+        setEdit({ key: viewKey, marks, revision: signedRevision, proof: proofPhotoPath });
+      }
+      if (what === 'sign') await withEvent(`sign|${sheetId}|${signedRevision}`, (clientEventId) =>
+        client.callOp(attendanceSheetSign, { clientEventId, sheetId: sheetId!, expectedRevision: signedRevision }));
       await queryClient.invalidateQueries();
       setEdit(null);
       toast.success(t(what === 'sign' ? 'roll.signed' : 'roll.saved'));
     } catch (e) {
-      const r: Refusal = e instanceof QueuedError ? 'queued' : refusalOf(e);
+      const r: Refusal = e instanceof QueuedError ? 'queued' : e instanceof StorageError ? 'storage' : refusalOf(e);
       setRefusal({ r, what });
-      if (r === 'invalid_transition' || r === 'invalid_event' || r === 'other') await queryClient.invalidateQueries();
+      if (r === 'stale' || what === 'sign' || r === 'invalid_transition' || r === 'invalid_event' || r === 'other') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(null);
@@ -247,7 +292,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           <SheetBadge status={sheet?.status ?? null} />
         </div>
         {editable && (
-          <button type="button" className="o-btn o-btn--secondary o-pt-big" onClick={() => setAdding(true)}>
+          <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={busy !== null || conflict} onClick={() => setAdding(true)}>
             <PlusIcon className="o-pt-plus" />
             {t('roll.addWorker')}
           </button>
@@ -265,7 +310,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
       ) : (
         <ul className="o-pt-grid" aria-label={t('roll.grid')}>
           {shown.map((f) => (
-            <FaceCard key={f.key} face={f} mark={marks[f.key]} editable={editable} onMark={(m) => setMark(f.key, m)} />
+            <FaceCard key={f.key} face={f} mark={marks[f.key]} editable={editable && !busy && !conflict} onMark={(m) => setMark(f.key, m)} />
           ))}
         </ul>
       )}
@@ -284,9 +329,18 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
             {t('roll.signForbidden')}
           </p>
         ) : (
-          <RefusalLine refusal={refusal?.r ?? null} />
+          <RefusalLine refusal={conflict ? 'stale' : refusal?.r ?? null} />
         )}
-        {editable && (
+        {conflict && (
+          <div className="o-pt-bar__buttons">
+            <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={!!busy || q.isFetching} onClick={discard}>{t('roll.useServer')}</button>
+            {editable && <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={!!busy || q.isFetching || revision === expectedRevision} onClick={() => {
+              setEdit({ key: viewKey, marks, revision, proof: proofPhotoPath });
+              setRefusal(null);
+            }}>{t('roll.keepMine')}</button>}
+          </div>
+        )}
+        {editable && !conflict && (
           <div className="o-pt-bar__buttons">
             <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={busy !== null || (!dirty && sheet?.status !== 'rejete')} onClick={() => void run('save')}>
               {t('roll.save')}
@@ -319,7 +373,7 @@ export function RollCallPage() {
   const { sites, isPending, error, refetch } = useSites();
   const days = rollCallDays();
   const day = pickDay(params.get('d'));
-  const siteId = sites.find((s) => s.id === params.get('site'))?.id ?? sites[0]?.id ?? null;
+  const siteId = params.has('site') ? sites.find(s => s.id === params.get('site'))?.id ?? null : sites[0]?.id ?? null;
   const set = (k: string, v: string) => {
     const p = new URLSearchParams(params);
     p.set(k, v);
@@ -331,6 +385,7 @@ export function RollCallPage() {
   let body;
   if (isPending) body = <Loading rows={6} />;
   else if (error) body = <ErrorState error={error} onRetry={refetch} />;
+  else if (!siteId && params.has('site')) body = <Empty title={t('roll.noSite')} />;
   else if (!siteId) body = <Empty title={t('roll.noSites')} help={t('roll.noSitesHelp')} />;
   else body = <Sheet key={`${siteId}|${day}`} siteId={siteId} siteName={sites.find((s) => s.id === siteId)?.name ?? ''} day={day} />;
 
@@ -340,8 +395,9 @@ export function RollCallPage() {
         start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
         middle={
           <div className="o-pt-pick" role="group" aria-label={t('roll.pick')}>
-            {sites.length > 1 && (
+            {(sites.length > 1 || (!siteId && sites.length > 0)) && (
               <select className="o-field__input o-pt-pick__site" aria-label={t('roll.site')} value={siteId ?? ''} onChange={(e) => set('site', e.target.value)}>
+                {!siteId && <option value="" disabled>{t('roll.noSite')}</option>}
                 {sites.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -360,7 +416,7 @@ export function RollCallPage() {
         }
       />
       <div className="o-content">
-        {outbox.length > 0 && (
+        {outboxDurable() && outbox.length > 0 && (
           <p className="o-pt-note o-pt-outbox" data-tone="info" role="status">
             {t('roll.outbox', { count: outbox.length })}
           </p>

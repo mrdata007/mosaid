@@ -6,36 +6,34 @@
 .o-crm-col__head {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 16px 4px;
+  gap: var(--mo-s-2);
+  padding: var(--mo-s-2);
 }
 
 .o-crm-col__line {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-block-size: 24px;
+  gap: var(--mo-s-2);
+  min-block-size: var(--mo-s-7);
 }
 
 .o-crm-col__title {
   flex: 1;
   min-inline-size: 0;
-  overflow: hidden;
-  font-size: 16.8px;
-  font-weight: 500;
+  overflow-wrap: anywhere;
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
   color: var(--o-color-text-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .o-crm-col__sum {
   margin-inline-start: auto;
-  font-weight: 500;
+  font-weight: var(--mo-weight-bold);
   white-space: nowrap;
 }
 
 .o-crm-col__count {
-  min-inline-size: 16px;
+  min-inline-size: var(--mo-s-5);
   color: var(--o-color-text);
   text-align: end;
 }
@@ -45,13 +43,25 @@
 }
 
 .o-crm-col__btn {
-  inline-size: 28px;
-  block-size: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--design-hit, var(--mo-s-10));
+  block-size: var(--design-hit, var(--mo-s-10));
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--mo-s-3);
   background: transparent;
   color: var(--o-color-muted);
   cursor: pointer;
+}
+
+.o-crm-col__btn svg {
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+}
+
+.o-crm-col__btn:last-child {
+  color: var(--o-color-link);
 }
 
 .o-crm-col__btn:hover {
@@ -99,14 +109,36 @@
 }
 
 .o-crm-card__title {
-  padding-inline-end: 48px;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--design-hit, var(--mo-s-10));
+  overflow-wrap: anywhere;
   color: var(--o-color-text-strong);
-  font-weight: 500;
+  font-weight: var(--mo-weight-bold);
   text-decoration: none;
 }
 
+.o-crm-card__ribbon + .o-crm-card__title {
+  padding-inline-end: var(--mo-s-10);
+}
+
+.o-crm-card__title:is(:hover, :focus-visible) {
+  color: var(--o-color-link);
+  text-decoration: underline;
+}
+
 .o-crm-card__amount {
-  font-weight: 500;
+  font-weight: var(--mo-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.o-crm-card__muted {
+  overflow-wrap: anywhere;
+}
+
+.o-crm-quick__required::after {
+  content: " *";
+  color: var(--o-color-danger);
 }
 
 .o-crm-card__muted,
@@ -313,7 +345,7 @@
   [data-form="crm.opportunity.form"] .o-cp { grid-template-columns: minmax(0, 1fr); }
   [data-form="crm.opportunity.form"] .o-field { grid-template-columns: minmax(5rem, 36%) minmax(0, 1fr); }
   [data-form="crm.opportunity.form"] .o-sheet__title-input { font-size: 1.5rem; }
-  .o-crm-col__btn, .o-crm-iconbtn { min-inline-size: 44px; min-block-size: 44px; }
+  .o-crm-iconbtn { min-inline-size: var(--design-hit, var(--mo-s-10)); min-block-size: var(--design-hit, var(--mo-s-10)); }
 }
 
 /* G6: on a tablet the stages share the width (4 stages side by side at 894 px) instead of 3 cut at 300 px each. */

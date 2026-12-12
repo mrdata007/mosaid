@@ -55,6 +55,17 @@ export function parseQty(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+// Parse the same decimal the server will persist, including half-thousandths.
+// Avoid binary rounding just below a half step (e.g. 1.0005).
+export function parseStockQty(text: string): number | null {
+  const n = parseQty(text);
+  if (n === null || n < 0 || n >= 100_000_000_000) return null;
+  const [whole, fraction = ''] = normalizeNumberText(text).replace(',', '.').split('.');
+  const milli = Number(whole) * 1000 + Number(fraction.padEnd(3, '0').slice(0, 3));
+  const qty = (milli + (Number(fraction[3]) >= 5 ? 1 : 0)) / 1000;
+  return qty < 100_000_000_000 ? qty : null;
+}
+
 /** "12.500" from the database -> "12,5" for display and editing. */
 export function qtyInput(decimal: string): string {
   const [i, f = ''] = decimal.split('.');

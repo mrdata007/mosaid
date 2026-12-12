@@ -494,3 +494,13 @@
 .o-calc-change { min-block-size: var(--o-calc-touch); margin-inline-start: 8px; }
 .o-calc-base-head { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--o-color-muted); }
 .o-calc-more__tools { display: flex; flex-direction: column; gap: var(--o-calc-gap); margin-block-start: 12px; }
+
+/* Fit the complete sale price in the result column, including long DH amounts. */
+.o-calc-bigprice { container-type: inline-size; }
+.o-calc-bigprice__value {
+  font-size: clamp(var(--mo-text-lg), 9cqi, var(--mo-text-2xl));
+}
+.o-calc-figures > div { flex-wrap: wrap; }
+.o-calc-figures dd { margin-inline-start: auto; }
+.o-calc-bigprice + .o-calc-make,
+.o-calc-light + .o-calc-make { margin-block-start: 0; }

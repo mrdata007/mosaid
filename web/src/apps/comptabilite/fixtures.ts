@@ -570,6 +570,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
+      if (q.supplierId) rows = rows.filter(r => r.supplierId === q.supplierId);
       const status = q.filters.filter((f) => ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled'].includes(f));
       if (status.length) rows = rows.filter((r) => (status as string[]).includes(r.status));
       // BTP-003: opening bills are listed with the invoices (as the server)

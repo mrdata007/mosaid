@@ -25,7 +25,7 @@ export function isAccountRefusal(e: unknown): e is ApiFailure & { code: AccountC
 }
 
 export interface ApiClient {
-  callOp<T extends OpDef>(op: T, input: OpInput<T>): Promise<OpOutput<T>>;
+  callOp<T extends OpDef>(op: T, input: OpInput<T>, signal?: AbortSignal): Promise<OpOutput<T>>;
   /**
    * A non-op route (e.g. the import upload / chunks): one request, its answer checked by `answer` (no `{ data }`
    * envelope), with the same hooks as callOp — no_session -> signed out, account refusals -> the shell. The PIN
@@ -50,7 +50,8 @@ export async function request<S extends z.ZodType>(
   let res: Answer;
   try {
     res = await send();
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiFailure && e.code === 'network') throw e;
     throw new ApiFailure(0, 'network');
   }
   if (res.status < 200 || res.status > 299) throw failureFromAnswer(res.status, res.body);
@@ -66,8 +67,8 @@ export async function request<S extends z.ZodType>(
 }
 
 export function createClient(transport: Transport, hooks: ClientHooks = {}): ApiClient {
-  const once = <T extends OpDef>(op: T, body: unknown) =>
-    request(() => transport.post(opPath(op), body), op.output, true) as Promise<OpOutput<T>>;
+  const once = <T extends OpDef>(op: T, body: unknown, signal?: AbortSignal) =>
+    request(() => transport.post(opPath(op), body, undefined, signal), op.output, true) as Promise<OpOutput<T>>;
 
   function signedOutIf(e: unknown): void {
     if (e instanceof ApiFailure && e.status === 401 && e.code === 'no_session') hooks.onSignedOut?.();
@@ -83,19 +84,19 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}): Api
         throw e;
       }
     },
-    async callOp(op, input) {
+    async callOp(op, input, signal) {
       const parsedInput = op.input.safeParse(input);
       if (!parsedInput.success) throw new ApiFailure(0, 'invalid_input');
       const body: unknown = parsedInput.data;
       try {
-        return await once(op, body);
+        return await once(op, body, signal);
       } catch (e) {
         signedOutIf(e);
         if (!(e instanceof ApiFailure && e.status === 401 && e.code === 'pin_required')) throw e;
         const confirmed = hooks.requestStepUp ? await hooks.requestStepUp() : false;
         if (!confirmed) throw e;
         try {
-          return await once(op, body);
+          return await once(op, body, signal);
         } catch (e2) {
           signedOutIf(e2);
           throw e2;
