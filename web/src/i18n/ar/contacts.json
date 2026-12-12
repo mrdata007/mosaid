@@ -1,5 +1,6 @@
 {
   "app": "جهات الاتصال",
+  "phoneAndCity": "{{number}} · {{city}}",
   "menu": {
     "contacts": "جهات الاتصال",
     "fournisseurs": "المورّدون",

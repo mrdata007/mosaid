@@ -1,5 +1,6 @@
 {
   "app": "Contacts",
+  "phoneAndCity": "{{number}} · {{city}}",
   "menu": {
     "contacts": "Contacts",
     "fournisseurs": "Fournisseurs",

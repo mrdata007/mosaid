@@ -1,7 +1,4 @@
-/* Documents (catalogue documents.md DO-01 + DO-01-documents-kanban.metrics.json; Odoo 20 trial for the inspector
-   with a selection). Search panel 220 wide (p 0 4 48 16, border-end), cards 220 x 270 (m 8, thumbnail 140), dark
-   inspector 320 wide (bg #3f3f3f, text #f2f2f2, info block border-top #4c4c4c). The inspector's dark colours are
-   the reference's own and exist nowhere else in the app, so they live here as local properties. */
+/* Documents · workspace selector, files and inspector. */
 .o-docs {
   --o-docs-ink: #3f3f3f;
   --o-docs-ink-text: #f2f2f2;
@@ -34,8 +31,8 @@
 /* ---------- workspace panel (DO-01 searchpanel) ---------- */
 .o-docs__panel {
   overflow: auto;
-  padding-block: 0 48px;
-  padding-inline: 16px 4px;
+  padding-block: 0 var(--mo-s-8);
+  padding-inline: var(--mo-s-3);
   border-inline-end: 1px solid var(--o-color-border);
   background: var(--o-color-surface);
   color: var(--o-color-text-strong);
@@ -47,7 +44,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 24px 0 8px;
+  padding: var(--mo-s-4) var(--mo-s-3) var(--mo-s-2);
   font-size: 14px;
   font-weight: 700;
   line-height: 21px;
@@ -67,91 +64,73 @@
   list-style: none;
 }
 
-/* DO-01 metrics: the active row at y 160, 4 px under the header */
-.o-docs__tree {
-  padding-block-start: 4px;
-}
-
-.o-docs__tree li {
-  margin-block-end: 8px;
-}
-
 .o-docs__ws-line {
   display: flex;
   align-items: center;
+  gap: var(--mo-s-2);
 }
 
-.o-docs__ws {
+.o-docs__ws,
+.o-docs__caret {
   display: flex;
   align-items: center;
-  gap: 4px;
-  inline-size: 189px;
-  max-inline-size: 100%;
-  min-block-size: 22px;
-  padding-block: 0;
-  padding-inline: 16px 4px;
+  min-block-size: var(--design-hit, var(--mo-s-10));
   border: 0;
-  border-radius: 0;
-  background: none;
+  border-radius: var(--mo-r-sm);
+  background: transparent;
   color: var(--o-color-text-strong);
-  font: inherit;
-  line-height: 21px;
-  text-align: start;
   cursor: pointer;
 }
 
-.o-docs__ws-line .o-docs__caret + .o-docs__ws {
-  padding-inline-start: 0;
+.o-docs__ws {
+  gap: var(--mo-s-3);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--mo-s-2) var(--mo-s-3);
+  font: inherit;
+  text-align: start;
 }
 
-.o-docs__ws:hover {
-  background: var(--o-color-hover, var(--o-color-action-bg));
-}
-
-.o-docs__ws[aria-current] {
-  background: var(--o-color-action-bg);
-  font-weight: 500;
+.o-docs__ws:hover,
+.o-docs__caret:hover {
+  background: var(--o-color-hover);
 }
 
 .o-docs__ws[data-level='none'] {
   color: var(--o-color-muted);
 }
 
-.o-docs__ws--trash {
-  padding-inline-start: 2px;
+.o-docs__ws[aria-current] {
+  background: var(--o-color-action-bg);
+  color: var(--o-color-link);
+  font-weight: var(--mo-weight-bold);
 }
 
 .o-docs__ws-name {
   flex: 1;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .o-docs__ws-icon,
-.o-docs__ws-ro {
-  inline-size: 12px;
-  block-size: 12px;
+.o-docs__ws-ro,
+.o-docs__chosen,
+.o-docs__caret svg {
   flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+.o-docs__ws:not([aria-current]) .o-docs__chosen {
+  display: none;
 }
 
 .o-docs__caret {
-  display: inline-flex;
-  align-items: center;
+  flex: none;
   justify-content: center;
-  inline-size: 16px;
-  block-size: 21px;
+  inline-size: var(--design-hit, var(--mo-s-10));
   padding: 0;
-  border: 0;
-  background: none;
-  color: var(--o-color-text);
-  cursor: pointer;
-}
-
-.o-docs__caret svg {
-  inline-size: 10px;
-  block-size: 10px;
 }
 
 .o-docs__caret-open {
@@ -166,9 +145,9 @@
 .o-docs__check {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  line-height: 21px;
+  gap: var(--mo-s-3);
+  min-block-size: var(--design-hit, var(--mo-s-10));
+  padding-inline: var(--mo-s-3);
 }
 
 /* M-DO-30: the storage meter at the panel's foot */
@@ -224,27 +203,27 @@
 }
 
 .o-docs__cards {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(3 * var(--mo-s-11))), 1fr));
+  gap: var(--mo-s-4);
   margin: 0;
-  padding: 0;
+  padding: var(--mo-s-2);
   list-style: none;
 }
 
 .o-docs__card-cell {
-  margin: 8px;
+  min-inline-size: 0;
 }
 
 .o-docs__card {
   display: flex;
   flex-direction: column;
-  inline-size: 220px;
-  block-size: 270px;
-  padding: 0 0 8px;
+  gap: var(--mo-s-3);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0 0 var(--mo-s-3);
   border: 1px solid var(--o-color-border);
-  /* DO-01 metrics: the thumbnail covers the top edge (image at y 120 like the card, title at 268) */
-  border-block-start: 0;
-  border-radius: 0;
+  border-radius: var(--mo-r-md);
   background: var(--o-color-surface);
   color: var(--o-color-text-strong);
   font: inherit;
@@ -263,14 +242,16 @@
   justify-content: center;
   flex: none;
   inline-size: 100%;
-  block-size: 140px;
+  block-size: var(--mo-s-11);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
   background: var(--o-color-page);
   color: var(--o-color-muted);
 }
 
 .o-docs__thumb-icon {
-  inline-size: 56px;
-  block-size: 56px;
+  inline-size: var(--mo-s-9);
+  block-size: var(--mo-s-9);
 }
 
 .o-docs__thumb[data-kind='pdf'] {
@@ -286,23 +267,19 @@
 }
 
 .o-docs__card-name {
-  margin: 8px 8px 0;
-  overflow: hidden;
-  font-size: 15.4px;
-  font-weight: 500;
-  line-height: 23.1px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-inline: var(--mo-s-3);
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 .o-docs__card-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  /* DO-01 metrics: first tag at y 307 (title 268 + 23.1 + 15) */
-  margin: 15px 8px 0;
-  overflow: hidden;
-  max-block-size: 44px;
+  gap: var(--mo-s-2);
+  margin-inline: var(--mo-s-3);
 }
 
 .o-docs__card-tag,
@@ -318,6 +295,13 @@
   font-weight: 400;
   line-height: 13px;
   white-space: nowrap;
+}
+
+.o-docs__card-tags .o-docs__card-tag {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: normal;
 }
 
 .o-docs__card-foot {
@@ -705,22 +689,14 @@
     overflow: visible;
   }
 
-  .o-docs__card-cell,
-  .o-docs__card {
-    inline-size: calc(100vw - 32px);
+  .o-docs__back {
+    min-block-size: var(--mo-s-10);
+    margin: var(--mo-s-3);
   }
 }
 
 .o-docs__after {
   margin-inline-start: 4px;
-}
-
-@media (width < 48em), (pointer: coarse) {
-  .o-docs__ws, .o-docs__check, .o-docs__caret {
-    min-block-size: 44px;
-  }
-  .o-docs__caret { min-inline-size: 44px; }
-  .o-docs__ws-name { white-space: normal; overflow-wrap: anywhere; }
 }
 
 html[data-customer]:not([data-theme="dark"]) .o-docs {
@@ -734,7 +710,7 @@ html[data-customer]:not([data-theme="dark"]) .o-docs__inspector { border-inline-
 html[data-customer]:not([data-theme="dark"]) .o-docs__inspector :is(a, .o-btn--link) { color: var(--o-color-link); }
 html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal { color: var(--o-color-danger); }
 @media (width < 48em) {
-  [data-customer] .o-docs__panel { max-block-size: 46dvh; overflow-y: auto; }
+  [data-customer] .o-docs__panel { max-block-size: 28dvh; overflow-y: auto; }
 }
 
 .o-docs__upload-help { margin: 0; padding: var(--mo-s-3); color: var(--o-color-text-muted); }

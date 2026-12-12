@@ -5,6 +5,7 @@ import '../../i18n/ns/contacts';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
 import type { AppScreens } from '../registry';
 import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, supplierFormDef } from '../comptabilite/fournisseurs';
@@ -22,15 +23,17 @@ const SUPPLIER_FORM = withPartnerFieldMessages(supplierFormDef(CLIENT_FORM as ne
 export function contactSubtitle(phone: string | null, city: string): string {
   if (!phone) return city;
   const number = `\u2066${phone}\u2069`;
-  return city ? `${number} · ${city}` : number;
+  return city ? i18n.t('phoneAndCity', { ns: 'contacts', number, city }) : number;
 }
 
 const customers = defineKanban({
   ...CLIENTS_KANBAN,
+  className: 'o-contacts-page',
   subtitle: (row) => contactSubtitle(row.phone, CLIENTS_KANBAN.subtitle(row)),
 });
 const suppliers = defineKanban({
   ...FOURNISSEURS_KANBAN,
+  className: 'o-contacts-page',
   subtitle: (row) => contactSubtitle(row.phone, FOURNISSEURS_KANBAN.subtitle(row)),
 });
 
