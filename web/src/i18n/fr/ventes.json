@@ -124,8 +124,8 @@
   },
   "devisForm": {
     "savedDraft": "Brouillon enregistré",
-    "productSetup": "Aucun produit trouvé. Essayez un autre nom ou ajoutez le produit et son unité dans Ventes › Produits.",
-    "productAsk": "Aucun produit trouvé. Essayez un autre nom ou demandez au responsable du catalogue de l’ajouter avec son unité.",
+    "productSetup": "Aucun produit trouvé. Créez-le ici ou ajoutez le produit et son unité dans Ventes › Produits.",
+    "productAsk": "Aucun produit trouvé. Pour continuer, demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité, puis relancez la recherche ici.",
     "savedTotal": "Total TTC",
     "draftTitle": "Devis",
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
