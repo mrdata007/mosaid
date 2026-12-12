@@ -131,7 +131,8 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     const c2Ref = 'OLD-INV-2025-002';
     const c1 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ reference: c1Ref, amountCentimes: 250_000 }));
     const c2 = await data<{ id: string }>('customer_open_items.add', ventes, custItem({ reference: c2Ref, amountCentimes: 70_000, dueDate: today }));
-    const s1 = await data<{ id: string }>('supplier_open_items.add', achats, supItem({ amountCentimes: 180_000, supplierRef: 'F-77' }));
+    const supplierOpeningRef = 'TEST-F-01';
+    const s1 = await data<{ id: string }>('supplier_open_items.add', achats, supItem({ amountCentimes: 180_000, supplierRef: 'F-77', reference: supplierOpeningRef }));
 
     // Not revenue, not VAT, not purchase analysis.
     expect(await vat()).toEqual(before.vat);
@@ -186,6 +187,9 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     expect(unpaid.rows.map((r) => r.id)).toEqual(expect.arrayContaining([c1.id, c2.id]));
     const bill = await data<{ kind: string; openCentimes: number; supplierRef: string }>('bills.get', fin, { billId: s1.id });
     expect(bill).toMatchObject({ kind: 'opening', openCentimes: 180_000, supplierRef: 'F-77' });
+    expect(bill).toMatchObject({ openingRef: supplierOpeningRef, vatCentimes: null });
+    const imports = await data<{ rows: unknown[] }>('bills.list', fin, { filters: ['invoices'], search: { field: 'reference', text: ' test-f-01 ' } });
+    expect(imports.rows).toMatchObject([{ id: s1.id, supplierRef: 'F-77', openingRef: supplierOpeningRef, vatCentimes: null, totalCentimes: 180_000 }]);
 
     // A payment allocated to an opening item (customer side and supplier side); VAT settled unchanged.
     const vatBeforePay = await vat();

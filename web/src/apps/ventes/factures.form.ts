@@ -355,14 +355,16 @@ function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' } | null {
 /** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */
 export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] {
   if (!r) return [];
-  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] = [
+  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] = r.kind === 'opening' ? [
+    { labelKey: k('openingSubtitle'), centimes: r.ttcCentimes, big: true },
+  ] : [
     { labelKey: k('totals.ht'), centimes: r.htCentimes },
     { labelKey: k('totals.vat'), centimes: r.vatCentimes },
     { labelKey: k('totals.ttc'), centimes: r.ttcCentimes, big: true },
   ];
   // Group the posted line values themselves so rounding and exemptions stay the database's.
   const rates = new Map<number, { base: number; tax: number }>();
-  for (const line of r.lines) {
+  for (const line of r.kind === 'opening' ? [] : r.lines) {
     const bucket = rates.get(line.vatRateBp) ?? { base: 0, tax: 0 };
     bucket.base += line.htCentimes;
     bucket.tax += line.vatCentimes;
@@ -533,7 +535,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     },
   ],
   tabs: [
-    { id: 'lines', labelKey: k('tabLines') },
+    { id: 'lines', labelKey: k('tabLines'), totalsOnlyLabel: (r) => r?.kind === 'opening' ? k('openingSubtitle') : null },
     { id: 'entries', labelKey: k('tabEntries'), stub: true },
     { id: 'other', labelKey: k('tabOther'), stub: true },
   ],
