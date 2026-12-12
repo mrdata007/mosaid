@@ -502,3 +502,25 @@
   block-size: auto;
   flex-wrap: wrap;
 }
+
+.o-btn.o-cw-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--design-hit, var(--mo-s-10));
+  white-space: normal;
+}
+
+.o-cw-add svg {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+@media (width < 48em) {
+  [data-form="chantiers.form"] .o-statusbar__buttons,
+  .o-cw-add {
+    inline-size: 100%;
+    justify-content: center;
+  }
+}

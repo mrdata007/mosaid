@@ -61,7 +61,7 @@ test('Wholesale: scan into a quote line, the rule applies, under the limit refus
 
   // the same quote now saves: net 860,00 is within 5 % of the proposal 900,00 (855,00)
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Enregistré', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').getByText('Enregistré', { exact: true })).toBeVisible();
   const sent = seen.filter((r) => r.path === '/v1/op/quotes.create').at(-1)!.body as { lines: unknown[] };
   expect(sent.lines[0]).toMatchObject({ itemId: TABLE.id, unitId: CARTON.id, qty: 3, unitPriceCentimes: 86000, listPriceCentimes: 100000, discountBp: 1400 });
 });

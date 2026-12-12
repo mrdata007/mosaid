@@ -543,6 +543,23 @@ describe('material requests', () => {
     expect(screen.queryByText('DM-2026-0002')).toBeNull();
   });
 
+  it('a site chief can start a request directly from the saved site', async () => {
+    const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    const shortcut = await screen.findByRole('link', { name: 'Demander du matériel' });
+    expect(shortcut).toHaveAttribute('href', `/a/chantiers/demande?p=${siteId(1)}`);
+    await user.click(shortcut);
+    expect(await screen.findByPlaceholderText('par ex. ciment 50 kg')).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, 'achats', 'Villa Bouskoura'],
+    [3, 'owner', 'Hangar Ain Sebaa'],
+  ] as const)('no request link on site %i for %s', async (id, role, name) => {
+    renderAt(`/a/chantiers/chantiers/${siteId(id)}`, { role });
+    await screen.findByRole('heading', { name });
+    expect(screen.queryByRole('link', { name: 'Demander du matériel' })).toBeNull();
+  });
+
   it('the form tab Demandes lists this site’s requests with a link to each', async () => {
     const { user } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
