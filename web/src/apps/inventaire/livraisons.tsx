@@ -240,7 +240,7 @@ function useDeliveryLocationHint(d: DeliveryDraft, r: Delivery | null): string |
   return deliveryStoreHintText(
     stores.byLocation,
     d.locationId || r.locationId,
-    r.lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qty) })),
+    r.lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qtyBase ?? l.qty) })),
   );
 }
 

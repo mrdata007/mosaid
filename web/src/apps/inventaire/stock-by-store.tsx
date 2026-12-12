@@ -62,14 +62,14 @@ export function deliveryStoreOptions(
 
 /**
  * Plain-language availability summary for the chosen source store of a delivery note.
- * Returns null when no stock rows are loaded yet.
+ * An undefined result is still loading or unavailable. A completed empty result means zero stock.
  */
 export function deliveryStoreAvailability(
-  byLocation: readonly Pick<StockByLocationRow, 'itemId' | 'locationId' | 'qtyBase'>[],
+  byLocation: readonly Pick<StockByLocationRow, 'itemId' | 'locationId' | 'qtyBase'>[] | undefined,
   locationId: string | null,
   lines: readonly { itemId: string; qtyBase: number }[],
 ): { covered: boolean; shortCount: number } | null {
-  if (!locationId || lines.length === 0 || byLocation.length === 0) return null;
+  if (!locationId || lines.length === 0 || !byLocation) return null;
   const stockAt = new Map<string, number>();
   for (const r of byLocation) {
     if (r.locationId === locationId) stockAt.set(r.itemId, (stockAt.get(r.itemId) ?? 0) + Number(r.qtyBase));
@@ -89,13 +89,13 @@ export function deliveryStoreAvailability(
 export function useDeliveryStores(
   itemIds: readonly string[],
   currentId: string | null = null,
-): { options: Option[]; defaultId: string | null; byLocation: StockByLocationRow[]; loading: boolean } {
+): { options: Option[]; defaultId: string | null; byLocation: StockByLocationRow[] | undefined; loading: boolean } {
   const uniqueIds = useMemo(() => [...new Set(itemIds.filter(Boolean))], [itemIds]);
   const locs = useOp(locationsList, {});
   const stock = useOp(stockByLocation, { itemIds: uniqueIds.length > 0 ? uniqueIds : [NO_ID] }, { enabled: uniqueIds.length > 0 });
   const rows = uniqueIds.length > 0 ? (stock.data ?? []) : [];
   const plan = deliveryStoreOptions(locs.data ?? [], rows, uniqueIds, currentId);
-  return { options: plan.options, defaultId: plan.defaultId, byLocation: rows, loading: locs.isPending };
+  return { options: plan.options, defaultId: plan.defaultId, byLocation: stock.isSuccess ? rows : undefined, loading: locs.isPending };
 }
 
 /** Shared per-store stock breakdown table: quantities for all, unit cost & value gated by permissions. */
@@ -159,7 +159,7 @@ export function StockRowExpand({ row }: { row: { id: string; unitCode: string } 
 
 /** Compact availability text for a chosen store on a delivery note or dialog. */
 export function deliveryStoreHintText(
-  byLocation: readonly Pick<StockByLocationRow, 'itemId' | 'locationId' | 'qtyBase'>[],
+  byLocation: readonly Pick<StockByLocationRow, 'itemId' | 'locationId' | 'qtyBase'>[] | undefined,
   locationId: string | null,
   lines: readonly { itemId: string; qtyBase: number }[],
 ): string | null {

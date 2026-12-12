@@ -159,6 +159,7 @@ describe('Comptabilité reads', () => {
     const sql = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM supplier_invoices WHERE company_id = $1', [L.co.companyId]));
     const bills = await data<{ total: number; totals: { count: number } }>('bills.list', tok(L, 'achats'), {});
     expect(bills.total).toBe(sql[0]!.n);
+    expect(await data('bills.list', tok(L, 'achats'), { supplierId: inv, limit: 1 })).toMatchObject({ total: 0, rows: [] });
     expect(bills.totals.count).toBe(sql[0]!.n);
     expect(await data('bills.get', tok(L, 'achats'), { billId: inv })).toBeNull();
     const regs = await data<{ name: string; balanceCentimes: number }[]>('cash.registers', tok(L, 'finance'));
@@ -191,6 +192,31 @@ describe('Comptabilité reads', () => {
     }
     expect(await op('bills.list', tok(L, 'ventes'), {})).toMatchObject({ status: 403 });
     expect(await op('vat.summary', tok(L, 'ventes'), { year: 2026, month: 1 })).toMatchObject({ status: 403 });
+  });
+
+  it('keeps the service project through a description edit, approval and actual costing', async () => {
+    const c = await seedInvoicing(t, 'Projet de transport');
+    const buyer = tok(c, 'achats');
+    const { id: projectId } = await data<{ id: string }>('chantiers.create', tok(c, 'owner'), {
+      clientEventId: randomUUID(), name: 'Chantier transport', siteMode: 'suivi', lots: [],
+    });
+    const today = (await t.asUser(c.as('owner'), q => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const { id: billId } = await data<{ id: string }>('bills.propose', buyer, {
+      clientEventId: randomUUID(),
+      header: { supplierId: c.p.supplier, supplierRef: 'TRANSPORT', invoiceDate: today, totalCentimes: 25000, vatCentimes: 0 },
+      lines: [{ description: 'Route', projectId, lineTotalCentimes: 25000, vatCentimes: 0 }],
+    });
+    const read = () => data<{ lines: { projectId: string; description: string; lineTotalCentimes: number }[] }>('bills.get', buyer, { billId });
+    const line = (await read()).lines[0]!;
+    expect(line.projectId).toBe(projectId);
+    await data('bills.update', buyer, { billId, header: {}, lines: [
+      { description: 'Transport', projectId: line.projectId, lineTotalCentimes: line.lineTotalCentimes, vatCentimes: 0 },
+    ] });
+    expect((await read()).lines[0]).toMatchObject({ projectId, description: 'Transport' });
+    const { checkId } = await data<{ checkId: string }>('bills.request_check', buyer, { billId });
+    await data('checks.decide', tok(c, 'checker'), { checkId, approve: true });
+    await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId });
+    expect(await t.asUser(c.as('owner'), q => q('SELECT total_cost_centimes::int AS cost FROM app.project_actuals($1)', [projectId]))).toEqual([{ cost: 25000 }]);
   });
 
   it('vat.summary returns 200 with a vatRateBp: null row when a confirmed supplier bill line has no VAT rate', async () => {

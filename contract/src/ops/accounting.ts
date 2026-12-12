@@ -110,7 +110,7 @@ export const BillsQuery = listQuery({
   searchFields: ['supplier', 'reference'],
   sortFields: ['date', 'due', 'total', 'supplier', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-}).extend(GroupKey);
+}).extend({ ...GroupKey, supplierId: Id.optional() });
 export const billsList = defineOp({ name: 'bills.list', input: BillsQuery, output: listPage(BillRow) });
 
 /** purchases.view. One vendor bill with its lines; null if not visible. */
@@ -159,6 +159,7 @@ export const billsGet = defineOp({
         /** C5: matched posted receipt line when goods were already received (null -> confirming creates stock). */
         receiptLineId: Id.nullable().optional(),
         poServiceLineId: Id.nullable().optional(),
+        projectId: Id.nullable().optional(),
         /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
         receiptSourceNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */

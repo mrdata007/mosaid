@@ -187,6 +187,7 @@ export function ReturnDialog({ rec, onClose }: { rec: Note; onClose: () => void 
     const event = returnCreateEvent(seed);
     try {
       const { id } = await client.callOp(deliveryReturnsCreate, { clientEventId: event.current, deliveryNoteId: rec.id, ...returnHeaderInput(head), lines: input.lines });
+      if (createEvents.get(seed) === event) createEvents.delete(seed);
       await queryClient.invalidateQueries();
       toast.success(label(k('created')));
       onClose();

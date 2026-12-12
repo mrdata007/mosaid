@@ -279,6 +279,7 @@ export const ACCOUNTING_ENTRIES = [
               FROM public.supplier_invoices b
               LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
              WHERE b.company_id = app.current_company_id()
+               AND ($11::uuid IS NULL OR b.supplier_id = $11)
                AND (NOT ('without_file' = ANY ($1::text[])) OR (b.kind <> 'opening' AND b.photo_path IS NULL))
                AND (NOT ($1::text[] && ARRAY['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled']) OR b.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
@@ -355,7 +356,7 @@ export const ACCOUNTING_ENTRIES = [
                                  coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: listParams,
+    params: i => [...listParams(i), i.supplierId ?? null],
     guard: { permission: 'purchases.view' },
     map: pageOf,
   }),
@@ -391,7 +392,7 @@ export const ACCOUNTING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
-                                      'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id,
+                                      'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id, 'projectId', l.project_id,
                                       'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
                                                                   THEN app._doc_display_number('purchase_order', po.year, po.number)
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL

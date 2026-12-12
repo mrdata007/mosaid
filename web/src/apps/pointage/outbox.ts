@@ -1,14 +1,15 @@
 // FW3 (MOS-UX-017): the roll call saved while the phone had no network is kept in this browser (lib/prefs.ts, the
 // one file that touches browser storage) and sent again, once, when the network is back, even after a reload.
 // "Once" = the same clientEventId and the same deviceAt as the first attempt: attendance.sheet_save answers the first
-// result for a known event id, so a second send never counts twice. Only ids, states and minutes are kept (employee
-// or proposal id, never a name, a CIN or a rate); never a PIN: signing is not queued (it asks the PIN again).
+// result for a known event id, so a second send never counts twice. The queued draft includes the attendance metadata and proof reference.
+// Signing and PINs are never queued.
 // An entry is dropped after the server answered it (sent, or refused with certainty), after 8 days (the roll call
 // only goes back 7), or when another person is signed in on this phone (it is theirs to send, not his).
 import { attendanceSheetSave } from '@erp/contract';
+import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
-import { isRecord, readPref, writePref } from '../../lib/prefs';
-import { adoptEvent } from './events';
+import { isRecord, readPref, tryWritePref, writePref } from '../../lib/prefs';
+import { adoptEvent, releaseEvent } from './events';
 import { daysInput, NOTHING_WRITTEN, refusalOf } from './logic';
 
 type Days = ReturnType<typeof daysInput>;
@@ -21,6 +22,10 @@ export interface OutboxEntry {
   projectId: string;
   workDate: string;
   days: Days;
+  expectedRevision?: number;
+  proofPhotoPath?: string | null;
+  conflict?: boolean;
+  resolvedEmployees?: Record<string, string>;
   who: string;
   queuedAt: string;
 }
@@ -40,6 +45,8 @@ const isEntry = (v: unknown): v is OutboxEntry =>
 const isEntries = (v: unknown): v is OutboxEntry[] => Array.isArray(v) && v.every(isEntry);
 
 const listeners = new Set<() => void>();
+let durable = true;
+export const outboxDurable = () => durable;
 let snapshot: OutboxEntry[] | null = null;
 
 function load(): OutboxEntry[] {
@@ -52,8 +59,9 @@ function load(): OutboxEntry[] {
 
 function store(next: OutboxEntry[]) {
   snapshot = next;
-  writePref(`pointage.outbox`, next);
+  durable = tryWritePref(`pointage.outbox`, next);
   listeners.forEach((l) => l());
+  return durable;
 }
 
 export const outboxEntries = (): OutboxEntry[] => load();
@@ -65,17 +73,25 @@ export function subscribeOutbox(l: () => void): () => void {
 export const outboxSnapshot = (): OutboxEntry[] => load();
 
 /** Keeps (or replaces) the pending roll call of a site and day. */
-export function enqueue(e: Omit<OutboxEntry, 'queuedAt'>): void {
-  store([...load().filter((x) => x.key !== e.key), { ...e, queuedAt: new Date().toISOString() }]);
+export function enqueue(e: Omit<OutboxEntry, 'queuedAt'>): boolean {
+  return store([...load().filter((x) => x.key !== e.key), { ...e, queuedAt: new Date().toISOString() }]);
 }
 
-export function remove(key: string): void {
-  if (load().some((e) => e.key === key)) store(load().filter((e) => e.key !== key));
+export function remove(key: string, event: string): boolean {
+  const record = load().find(e => e.key === key && e.clientEventId === event);
+  if (!record) return false;
+  releaseEvent(saveKey(key, record.days, record.expectedRevision, record.proofPhotoPath), event);
+  return store(load().filter(e => e !== record));
+}
+
+export function saveKey(key: string, days: Days, revision?: number, photo?: string | null): string {
+  return `save|${key}|${JSON.stringify(days)}` + (revision === undefined ? '' : `|${revision}|${photo ?? ''}`);
 }
 
 /** For tests: forget the in-memory copy (a reload) or everything. */
 export function resetOutbox(clearStorage = false): void {
   snapshot = null;
+  durable = true;
   if (clearStorage) writePref(`pointage.outbox`, []);
   listeners.forEach((l) => l());
 }
@@ -94,18 +110,22 @@ export function flushOutbox(client: ApiClient, who: string): Promise<FlushResult
   flushing = (async () => {
     const out: FlushResult = { sent: [], refused: [], kept: 0 };
     for (const e of load()) {
-      if (e.who !== who) {
+      if (e.who !== who || e.conflict) {
         out.kept++;
         continue;
       }
       try {
-        await client.callOp(attendanceSheetSave, { clientEventId: e.clientEventId, projectId: e.projectId, workDate: e.workDate, deviceAt: e.deviceAt, proofPhotoPath: null, days: e.days });
-        remove(e.key);
-        out.sent.push(e.key);
+        await client.callOp(attendanceSheetSave, { clientEventId: e.clientEventId, projectId: e.projectId, workDate: e.workDate, deviceAt: e.deviceAt, expectedRevision: e.expectedRevision ?? 0, proofPhotoPath: e.proofPhotoPath ?? null, days: e.days });
+        if (remove(e.key, e.clientEventId)) out.sent.push(e.key);
+        else out.kept++;
       } catch (err) {
-        if (NOTHING_WRITTEN.includes(refusalOf(err))) {
-          remove(e.key);
+        if (refusalOf(err) === 'stale' || (e.expectedRevision !== undefined && err instanceof ApiFailure && err.code === 'invalid_transition')) {
+          store(load().map(x => x.key === e.key && x.clientEventId === e.clientEventId ? { ...x, conflict: true } : x));
+          out.kept++;
           out.refused.push(e.key);
+        } else if (NOTHING_WRITTEN.includes(refusalOf(err))) {
+          if (remove(e.key, e.clientEventId)) out.refused.push(e.key);
+          else out.kept++;
         } else out.kept++;
       }
     }
@@ -118,5 +138,5 @@ export function flushOutbox(client: ApiClient, who: string): Promise<FlushResult
 
 /** Re-opens the pending event of a roll call after a reload: the same marks sent again carry the first event id. */
 export function adoptQueued(e: OutboxEntry): void {
-  adoptEvent(`save|${e.key}|${JSON.stringify(e.days)}`, e.clientEventId, e.deviceAt);
+  adoptEvent(saveKey(e.key, e.days, e.expectedRevision, e.proofPhotoPath), e.clientEventId, e.deviceAt);
 }

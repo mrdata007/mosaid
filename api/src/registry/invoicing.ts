@@ -118,10 +118,11 @@ export const INVOICING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
-                                      'qty', l.qty::text, 'salesOrderLineId', l.sales_order_line_id,
+                                      'qty', l.qty::text, 'qtyBase', l.qty_base::text, 'baseUnitId', item.base_unit_id, 'salesOrderLineId', l.sales_order_line_id,
                                       'returnedQty', coalesce(rt.returned_qty, 0)::numeric(14,3)::text,
                                       'draftReturnQty', coalesce(rt.draft_qty, 0)::numeric(14,3)::text) ORDER BY l.position)
                                FROM public.delivery_note_lines l
+                               JOIN public.items item ON item.company_id = l.company_id AND item.id = l.item_id
                                LEFT JOIN app.delivery_note_line_returns(ARRAY(SELECT x.id FROM public.delivery_note_lines x
                                                                               WHERE x.company_id = d.company_id AND x.delivery_note_id = d.id)) rt
                                       ON rt.delivery_note_line_id = l.id
@@ -306,7 +307,7 @@ export const INVOICING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
-                                      'qty', l.qty::text, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
+                                      'qty', l.qty::text, 'qtyBase', l.qty_base::text, 'baseUnitId', item.base_unit_id, 'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                       'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp,
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'vatOutOfScope', l.vat_out_of_scope, 'vatExemptionNote', l.vat_exemption_note,
@@ -314,7 +315,9 @@ export const INVOICING_ENTRIES = [
                                       'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)
                                     ORDER BY l.position)
-                               FROM public.invoice_lines l WHERE l.company_id = i.company_id AND l.invoice_id = i.id), '[]'::json))
+                               FROM public.invoice_lines l
+                               LEFT JOIN public.items item ON item.company_id = l.company_id AND item.id = l.item_id
+                              WHERE l.company_id = i.company_id AND l.invoice_id = i.id), '[]'::json))
                     FROM public.invoices i
                     JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
                     LEFT JOIN app.document_open('in', ARRAY[$1::uuid], app.today()) o ON o.document_id = i.id

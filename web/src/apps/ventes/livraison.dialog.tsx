@@ -19,7 +19,7 @@ import type { LabelKey } from '../registry';
 import { useUnitOptions } from './devis.form';
 import { deliveryStoreHintText, useDeliveryStores } from '../inventaire/stock-by-store';
 import { DELIVERY_PATH } from './links';
-import { deliverableLines, planDelivery, refusalOf, type DeliverableLine, type DeliveryInput, type DeliveryRefusal } from './livraison.logic';
+import { deliveryNeeds, deliverableLines, planDelivery, refusalOf, type DeliverableLine, type DeliveryInput, type DeliveryRefusal } from './livraison.logic';
 import './factures.css';
 
 type Order = NonNullable<OpOutput<typeof ordersGet>>;
@@ -53,7 +53,7 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
   const storeHint = deliveryStoreHintText(
     stores.byLocation,
     chosenStore,
-    lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(typed[l.orderLineId]?.replace(',', '.') || 0) || l.remaining })),
+    deliveryNeeds(lines, typed),
   );
 
   async function create() {

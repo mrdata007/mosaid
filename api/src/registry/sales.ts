@@ -406,6 +406,10 @@ export const SALES_ENTRIES = [
                                       'htCentimes', l.ht_centimes, 'vatCentimes', l.vat_centimes, 'ttcCentimes', l.ttc_centimes,
                                       'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id,
                                       'priceSource', l.price_source,
+                                      'factorToBase', CASE WHEN l.item_id IS NOT NULL THEN coalesce((
+                                        SELECT c.factor_to_base::text FROM public.item_unit_conversions c
+                                         WHERE c.company_id = l.company_id AND c.item_id = l.item_id AND c.unit_id = l.unit_id
+                                      ), '1') END,
                                       'orderedQty', l.ordered::numeric(14,3)::text, 'invoicePolicy', l.invoice_policy,
                                       'deliveredQty', l.delivered::numeric(14,3)::text,
                                       'invoicedQty', l.invoiced::numeric(14,3)::text,

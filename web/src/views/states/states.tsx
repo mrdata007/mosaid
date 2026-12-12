@@ -46,10 +46,12 @@ export function Empty({ title, help, action, secondary, icon }: { title?: string
   );
 }
 
-type ErrorKey = 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic';
+type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic';
 
 export function errorKey(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'errors.generic';
+  if (e.code === 'network' && e.detail === 'timeout') return 'errors.timeout';
+  if (e.code === 'network' && e.detail === 'cancelled') return 'errors.cancelled';
   if (e.code === 'network') return 'errors.network';
   // 0175: an app of the construction pack while the company has it off (Paramètres généraux)
   if (e.code === 'pack_off') return 'errors.packOff';

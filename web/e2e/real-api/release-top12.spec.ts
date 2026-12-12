@@ -80,6 +80,14 @@ function op<T = unknown>(page: Page, name: string, input: object): Promise<{ sta
   );
 }
 
+async function confirmCustomerInvoice(page: Page) {
+  await page.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: words('Confirmer cette facture ?', 'تأكيد هذه الفاتورة؟') });
+  await expect(dialog).toBeVisible();
+  await amount(dialog, '6000,00');
+  await dialog.getByRole('button', { name: words('Confirmer la facture', 'تأكيد الفاتورة'), exact: true }).click();
+}
+
 async function pinIfAsked(page: Page): Promise<void> {
   const pinInput = page.getByLabel(words(/^Code PIN/, /^رمز PIN/));
   const asked = await pinInput.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
@@ -115,9 +123,12 @@ async function pickMany2One(page: Page, comboboxLabel: string | RegExp, searchTe
   const box = page.getByRole('combobox', { name: comboboxLabel });
   await box.click();
   await box.fill(searchText);
-  const opt = page.getByRole('option', { name: optionText }).first();
+  // A quick-create action can contain the same text before the search results arrive.
+  const opt = page.getByRole('option', { name: optionText }).and(page.locator('.o-m2o__option:not(.o-m2o__create)')).first();
   await expect(opt).toBeVisible({ timeout: 10_000 });
   await opt.dispatchEvent('mousedown');
+  await expect(opt).toBeHidden();
+  await box.blur();
 }
 
 /** Checker approves the waiting text_check for a subject via the Vérification screen. */
@@ -251,7 +262,9 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/ventes/devis');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
     await pickMany2One(owner, words('Client', 'الزبون'), createdCustomerName, createdCustomerName);
-    await owner.getByRole('button', { name: words('Ajouter un produit', 'إضافة منتج') }).click();
+    await expect(owner.getByRole('combobox', { name: words('Client', 'الزبون') })).toHaveValue(createdCustomerName);
+    // New quotes already provide their first line.
+    await expect(owner.getByRole('combobox', { name: words('Produit 1', 'المنتج 1') })).toBeVisible();
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('5');
     await owner.getByLabel(words('Prix unitaire 1', 'ثمن الوحدة 1')).fill('1200,00');
@@ -300,7 +313,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true })).toHaveCount(0, { timeout: 10_000 });
 
     // First invoice for a new customer triggers check_required -> request check -> Checker approves -> Confirmer
-    await owner.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
+    await confirmCustomerInvoice(owner);
     await pinIfAsked(owner);
     const reqCheckBtn = owner.getByRole('dialog').getByRole('button', { name: words(/Demander la vérification/, /طلب التحقق/) });
     const needsCheck = await reqCheckBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
@@ -309,7 +322,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
       await expect(owner.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 });
       await approveCheckOnScreen(checkerPage, createdInvoiceId);
       await owner.reload();
-      await owner.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
+      await confirmCustomerInvoice(owner);
       await pinIfAsked(owner);
     }
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة'), { timeout: 15_000 });
@@ -318,7 +331,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await amount(owner.locator('.o-sheet'), '6000,00');
 
     // 3e. Record partial payment of 2 500,00 DH (Virement) -> open balance becomes 3 500,00 DH
-    await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء') }).click();
+    await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
     await payDialog.getByLabel(words('Montant', 'المبلغ')).fill('2500,00');
@@ -350,7 +363,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Libellé 1', 'البيان 1')).fill('Fourniture atelier');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1'), { exact: true }).fill('1');
     await owner.getByLabel(words('Hors taxes 1', 'دون ضريبة (HT) 1'), { exact: true }).fill('3000,00');
-    await owner.getByLabel(words('Taxes 1', 'الضرائب 1'), { exact: true }).selectOption('2000');
+    await owner.getByLabel(words('Taux de TVA 1', 'الضرائب 1'), { exact: true }).selectOption('2000');
 
     // Assert live totals before saving
     await amount(owner.locator('.o-sheet'), '3000,00');
@@ -371,7 +384,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مصادق عليه'), { timeout: 15_000 });
 
     // Record supplier payment of 1 600,00 DH (Virement) -> open balance becomes 2 000,00 DH
-    await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء') }).click();
+    await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
     await payDialog.getByLabel(words('Montant', 'المبلغ')).fill('1600,00');

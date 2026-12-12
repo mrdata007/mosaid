@@ -2,7 +2,7 @@ import { devicesRevoke, meCompany, mePermissions } from '@erp/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../client';
 import { ApiFailure } from '../errors';
-import { cookieTransport, failure, fixture, fixtureTransport, type Transport } from '../transport';
+import { bearerTransport, cookieTransport, failure, fixture, fixtureTransport, type Transport } from '../transport';
 import { DEMO_PERMISSIONS, demoFixtures } from '../../apps/fixtures';
 
 const DEVICE = '00000000-0000-4000-8000-000000000003';
@@ -212,5 +212,45 @@ describe('cookieTransport', () => {
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
     expect(document.cookie).toBe('');
+  });
+});
+
+describe('transport deadlines', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('aborts an unanswered mutation once, leaving the outcome ambiguous', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise(() => {}));
+    const client = createClient(cookieTransport({ fetch, timeoutMs: 30 }));
+    const failure = failureOf(client.callOp(devicesRevoke, { deviceId: DEVICE }));
+    await vi.advanceTimersByTimeAsync(31);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(await failure).toMatchObject({ code: 'network', detail: 'timeout' });
+  });
+
+  it('covers a stalled response body and allows a separate upload deadline', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(new ReadableStream()));
+    const t = cookieTransport({ fetch, timeoutMs: 10, uploadTimeoutMs: 50 });
+    const get = expect(t.get('/read')).rejects.toMatchObject({ detail: 'timeout' });
+    const upload = expect(t.upload!('/write', new Blob())).rejects.toMatchObject({ detail: 'timeout' });
+    await vi.advanceTimersByTimeAsync(12);
+    await get;
+    expect(fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(40);
+    await upload;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('cancels before dispatch, including while waiting for the phone keychain', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const controller = new AbortController();
+    const t = bearerTransport({ base: '', fetch, getToken: async () => null });
+    const answer = t.get('/read', controller.signal);
+    controller.abort();
+    await expect(answer).rejects.toMatchObject({ detail: 'cancelled' });
+    await expect(t.post('/write', {}, undefined, controller.signal)).rejects.toMatchObject({ detail: 'cancelled' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

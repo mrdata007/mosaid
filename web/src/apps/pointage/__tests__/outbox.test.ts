@@ -95,3 +95,35 @@ describe('Pointage outbox', () => {
     expect(seen).toEqual(['00000000-0000-4000-8000-00000000e001', '2026-11-18T09:00:00.000Z']);
   });
 });
+
+it.each([true, false])('a delayed acknowledgement cannot clear the replacement (success = %s)', async success => {
+  const original = entry({ expectedRevision: 4, proofPhotoPath: 'file:' + E1 });
+  enqueue(original);
+  const fake = client(async () => {
+    enqueue(entry({ clientEventId: 'next', expectedRevision: 5 }));
+    if (!success) throw new ApiFailure(409, 'invalid_transition');
+    return { id: 's' };
+  });
+  await flushOutbox(fake, 'Samir');
+  expect(fake.callOp.mock.calls[0]![1]).toMatchObject({ expectedRevision: 4, proofPhotoPath: 'file:' + E1 });
+  resetOutbox();
+  expect(outboxFor(original.key)?.clientEventId).toBe('next');
+});
+
+it('keeps a conflicting local copy and stops automatic retries', async () => {
+  enqueue(entry({ expectedRevision: 1 }));
+  const fake = client(async () => { throw new ApiFailure(409, 'stale'); });
+  await flushOutbox(fake, 'Samir');
+  resetOutbox();
+  await flushOutbox(fake, 'Samir');
+  expect(fake.callOp).toHaveBeenCalledTimes(1);
+  expect(outboxEntries()[0]).toMatchObject({ conflict: true, days });
+});
+
+it('reports quota failure and retains editable data in memory', () => {
+  const writer = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+  try {
+    expect(enqueue(entry())).toBe(false);
+    expect(outboxEntries()[0]?.days).toEqual(days);
+  } finally { writer.mockRestore(); }
+});

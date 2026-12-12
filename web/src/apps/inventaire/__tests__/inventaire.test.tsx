@@ -28,7 +28,7 @@ import { LOCATION_FORM, locationSaveInput, locationDraft } from '../configuratio
 import { StockEvent, withStockEvent } from '../events';
 import { demoReceipts, INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
-import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
+import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, receiptCreateEvent, saveReceipt, validateReceipt } from '../receptions';
 import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } from '../stock';
 import { batchLabel, batchTransferDraft, moveDraft, newTransferLine, saveBatchTransfer, saveMove, validateBatchTransfer, validateMove } from '../transferts';
 import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-store';
@@ -208,6 +208,32 @@ describe('receipts', () => {
     expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
     expect(sent[1]!.lines).toEqual([{ itemId: invItemId(1), unitId: null, qty: 13, description: null, batchNumber: null, expiryDate: null, poLineId: null }]);
     expect(inv.receipts.get(id)!.status).toBe('draft');
+  });
+
+  it('reconciles a committed receipt after a lost response, with a single stock movement', async () => {
+    const inv = inventaireServer();
+    const original = inv.entries.find(e => e.op.name === receiptsDraft.name)!;
+    const transport = fixtureTransport([
+      { op: receiptsDraft, answer: raw => {
+        original.answer(raw);
+        return failure(receiptsDraft, 503, 'internal').answer(raw);
+      } },
+      ...inv.entries,
+    ]);
+    const client = createClient(transport);
+    const form = receiptDraft(null);
+    const line = { key: 'a', item: { value: invItemId(1), label: 'Carreau' }, qty: '5', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '' };
+    const count = inv.receipts.size;
+    await expect(saveReceipt(client, { ...form, lines: [line] }, null)).rejects.toThrow();
+    expect(inv.receipts.size).toBe(count + 1);
+    const receiptId = await saveReceipt(client, { ...form, lines: [{ ...line, qty: '2' }] }, null);
+    expect(inv.receipts.size).toBe(count + 1);
+    expect(Number(inv.receipts.get(receiptId)!.lines[0]!.qty)).toBe(2);
+    const post = { receiptId, clientEventId: crypto.randomUUID(), confirmOver: false };
+    const before = inv.qtyAt(invItemId(1), locId(1));
+    await client.callOp(receiptsPost, post);
+    await client.callOp(receiptsPost, post);
+    expect(inv.qtyAt(invItemId(1), locId(1))).toBe(before + 2);
   });
 
   it('the list: printed reference, contact, state pill', async () => {
@@ -741,6 +767,24 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     expect(calls('receipts.update')[0]!.input).toMatchObject({ header: { locationId: d.location }, lines: [{ lineTotalCentimes: 12000 }] });
   });
 
+  it('finishes partial receipt initialization after a lost price update without creating a second draft', async () => {
+    const { client, calls } = clientOn([failure(receiptsUpdate, 503, 'internal')]);
+    const d = receiptDraft(null);
+    const first = receiptCreateEvent(d.seed);
+    d.lines = [{ key: 'price', item: { value: invItemId(1), label: 'Carreau' }, qty: '5', unitId: null,
+      description: null, batchNumber: null, expiryDate: null, expiryText: '', poLineId: null, lineTotalCentimes: null,
+      vatCentimes: null, lineTotalText: '120', vatText: '20' }];
+    await expect(saveReceipt(client, d, null)).rejects.toMatchObject({ status: 503 });
+    expect(receiptCreateEvent(d.seed)).toBe(first);
+    const id = await saveReceipt(client, d, null);
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+    const updates = calls(receiptsUpdate.name);
+    expect(updates).toHaveLength(2);
+    expect(updates[0]!.input).toEqual(updates[1]!.input);
+    expect(updates[1]!.input).toMatchObject({ receiptId: id });
+    expect(receiptCreateEvent(d.seed)).not.toBe(first);
+  });
+
   it('shows the refusal and keeps a drafter’s depot and price in the open form', async () => {
     const { user, calls, router } = renderAt('/a/inventaire/receptions/new', {
       // review S4: the amounts are typed with costs.view only
@@ -994,6 +1038,8 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     const plan = deliveryStoreOptions(locs, rows, [invItemId(1)], null);
     expect(plan.defaultId).toBe(locId(1));
     expect(plan.options.map((o) => o.value)).toEqual([locId(1), locId(2)]);
+    expect(deliveryStoreAvailability(undefined, locId(2), [{ itemId: invItemId(1), qtyBase: 1 }])).toBeNull();
+    expect(deliveryStoreAvailability([], locId(2), [{ itemId: invItemId(1), qtyBase: 1 }])).toEqual({ covered: false, shortCount: 1 });
     expect(deliveryStoreAvailability(rows, locId(2), [{ itemId: invItemId(1), qtyBase: 10 }])).toEqual({ covered: true, shortCount: 0 });
     expect(deliveryStoreAvailability(rows, locId(1), [{ itemId: invItemId(1), qtyBase: 10 }])).toEqual({ covered: false, shortCount: 1 });
   });

@@ -36,6 +36,8 @@
     "draft": "Brouillon"
   },
   "errors": {
+    "timeout": "Délai dépassé. Vérifiez le résultat avant de réessayer.",
+    "cancelled": "Demande interrompue. Vérifiez le résultat avant de réessayer.",
     "network": "Pas de connexion au serveur. Vérifiez votre connexion puis réessayez.",
     "packOff": "Le pack construction est désactivé pour la société (Paramètres généraux). Rien n'a été supprimé.",
     "planLocked": "Ce module n'est pas compris dans votre formule : vos données restent lisibles, mais rien ne peut y être ajouté ou modifié. Pour changer de formule : contact@mosaid.ma.",

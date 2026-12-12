@@ -128,17 +128,17 @@ const woodLine = (c: Co, extra: object = {}) => ({
 });
 
 /** A posted receipt of 10 WOOD at the given TTC total (VAT 0). Returns the receipt line id. */
-async function postedReceipt(c: Co, total: number): Promise<{ receipt: string; line: string }> {
+async function postedReceipt(c: Co, total: number, qty = 10): Promise<{ receipt: string; line: string }> {
   const receipt = await val<string>(c.as('magasin'), `SELECT app.draft_receipt($1, $2, 'test/bl.jpg', NULL, $3::jsonb)::text AS v`, [
     crypto.randomUUID(),
     c.p.supplier,
-    JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10 }]),
+    JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty }]),
   ]);
   await t.asUser(c.as('admin'), (q) =>
     q('SELECT app.update_receipt_draft($1, $2::jsonb, $3::jsonb)', [
       receipt,
       '{}',
-      JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty: 10, line_total_centimes: total, vat_centimes: 0 }]),
+      JSON.stringify([{ item_id: c.cat.wood, unit_id: c.cat.piece, qty, line_total_centimes: total, vat_centimes: 0 }]),
     ]),
   );
   await t.asUser(c.as('admin'), (q) => q('SELECT app.post_receipt($1)', [receipt]));
@@ -441,5 +441,54 @@ describe('opening balances', () => {
       'invalid_date',
     );
     expect(await moves(c.co.companyId)).toEqual([]);
+  });
+});
+
+describe('receipt allocation', () => {
+  it.each([1, 2, 10, 50, 100, 200])('revalues only the four remaining units across %i lines', async count => {
+    const c = await fresh();
+    const { line } = await postedReceipt(c, 100000);
+    await t.asUser(c.as('owner'), q => q(
+      "SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
+      [c.cat.wood, c.cat.warehouse]));
+    const id = await propose(c.as('magasin'), woodHeader(c), Array.from({ length: count }, () =>
+      woodLine(c, { receipt_line_id: line, qty: 10 / count, line_total_centimes: 120000 / count, vat_centimes: 20000 / count })));
+    const start = performance.now();
+    await confirm(c.as('admin'), id);
+    console.info('receipt allocation', count, (performance.now() - start).toFixed(1), 'ms');
+    expect(await costs(c.cat.wood)).toEqual({ qty: '4.000', value: 48000 });
+    expect((await moves(c.co.companyId)).filter(m => m.type === 'revaluation').reduce((a, m) => a + m.value, 0)).toBe(8000);
+    expect(await t.asAdmin(q => q(`SELECT sum(price_diff_unposted_centimes)::int AS remainder
+      FROM supplier_invoice_lines WHERE supplier_invoice_id=$1`, [id]))).toEqual([{ remainder: 12000 }]);
+  });
+
+  it('deducts earlier confirmed partial bills from the eligible four units', async () => {
+    const c = await fresh();
+    const { line } = await postedReceipt(c, 100000);
+    await t.asUser(c.as('owner'), q => q(
+      "SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
+      [c.cat.wood, c.cat.warehouse]));
+    for (const qty of [3, 7]) {
+      const id = await propose(c.as('magasin'), woodHeader(c, {
+        supplier_ref: 'PART-' + qty, total_centimes: qty * 12000, vat_centimes: qty * 2000,
+      }), [woodLine(c, { receipt_line_id: line, qty, line_total_centimes: qty * 12000, vat_centimes: qty * 2000 })]);
+      await confirm(c.as('admin'), id);
+    }
+    expect(await costs(c.cat.wood)).toEqual({ qty: '4.000', value: 48000 });
+    expect((await moves(c.co.companyId)).filter(m => m.type === 'revaluation').map(m => m.value)).toEqual([6000, 2000]);
+  });
+
+  it.each([true, false])('reconciles receipt cents across thirds, separate invoices = %s', async separate => {
+    const c = await fresh();
+    const { line } = await postedReceipt(c, 10000, 3);
+    const amounts = [3333, 3333, 3334];
+    for (const [i, parts] of (separate ? amounts.map(x => [x]) : [amounts]).entries()) {
+      const id = await propose(c.as('magasin'), woodHeader(c, {
+        supplier_ref: 'THIRDS-' + i, total_centimes: parts.reduce((a, x) => a + x, 0), vat_centimes: 0,
+      }), parts.map(x => woodLine(c, { receipt_line_id: line, qty: 1, line_total_centimes: x, vat_centimes: 0 })));
+      await confirm(c.as('admin'), id);
+    }
+    expect(await costs(c.cat.wood)).toEqual({ qty: '3.000', value: 10000 });
+    expect((await moves(c.co.companyId)).reduce((a, m) => a + m.value, 0)).toBe(10000);
   });
 });
