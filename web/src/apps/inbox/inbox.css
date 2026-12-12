@@ -402,3 +402,17 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+.o-inbox .o-statusbar__buttons .o-btn { min-block-size: var(--design-hit); }
+.o-inbox .o-statusbar__buttons .o-inbox-bin-btn {
+  color: var(--o-color-danger);
+  border-color: currentcolor;
+}
+.o-inbox .o-statusbar__buttons .o-btn svg {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+@media (width < 48em) {
+  .o-inbox .o-statusbar__buttons .o-btn { min-block-size: var(--mo-s-10); }
+}

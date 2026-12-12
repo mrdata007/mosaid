@@ -7,28 +7,33 @@
 }
 
 html[data-customer] {
-  --design-ink: #0e0e14;
+  --design-ink: var(--mo-ink);
   --design-muted: #535467;
   --design-page: #f3f3f8;
   --design-sheet: #fff;
   --design-inset: #f8f8fc;
   --design-rule: #dedee7;
   --design-edge: #818396;
-  --design-accent: #3b2bf5;
+  --design-accent: var(--mo-indigo);
   --design-bar: #8176ce;
   --design-on-accent: #fff;
   --design-selected: #e7e5fe;
   --design-selected-ink: #2217a3;
   --design-banner: linear-gradient(108deg, #5541d6, #332a89 58%, #1c1466);
   --design-radius: 18px;
-  --design-gap: clamp(16px, 1.7vw, 24px);
+  --design-gap: clamp(var(--mo-s-5), 1.7vw, var(--mo-s-7));
   --design-pad: var(--mo-s-5);
   --design-rail: clamp(192px, 17.5vw, 240px);
   --design-hit: 44px;
   --design-font: Archivo, 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --o-font: var(--design-font);
   --mo-font-ui: var(--design-font);
-  --mo-font-display: var(--design-font);
+  --o-font-size: var(--mo-text-md);
+  --o-title-font: var(--mo-text-2xl);
+  --design-title-mobile: 24px;
+  --o-title-line: var(--mo-leading-tight);
+  --o-title-h: var(--mo-s-9);
+  --design-heading-weight: var(--mo-weight-wordmark);
   --mo-text: var(--design-ink);
   --mo-text-2: var(--design-ink);
   --mo-paper: var(--design-page);
@@ -158,7 +163,20 @@ html[data-customer][data-theme='dark'] {
 }
 html[data-customer]:lang(ar) {
   --design-font: 'IBM Plex Sans Arabic', Archivo, system-ui, sans-serif;
+  --mo-font-display: var(--design-font);
+  --design-heading-weight: var(--mo-weight-bold);
+  --o-title-line: var(--mo-leading);
   line-height: 1.6;
+}
+@media (width < 48em) {
+  html[data-customer] {
+    --o-title-font: var(--design-title-mobile);
+  }
+}
+[data-customer] :is(.o-sheet__title, .design-banner h1, .design-panel > h2, .design-panel > header h2) {
+  font-family: var(--mo-font-display);
+  font-weight: var(--design-heading-weight);
+  overflow-wrap: anywhere;
 }
 [data-customer] .o-webclient {
   padding-inline: calc(var(--design-rail) + 2 * var(--design-gap)) var(--design-gap);
@@ -615,9 +633,8 @@ html[data-customer]:lang(ar) {
 .design-banner h1 {
   margin: 14px 0 16px;
   max-inline-size: 36ch;
-  font-size: 24px;
-  line-height: 1.16;
-  font-weight: 400;
+  font-size: var(--o-title-font);
+  line-height: var(--o-title-line);
 }
 .design-banner a,
 .design-records header a {
@@ -721,9 +738,8 @@ html[data-customer]:lang(ar) {
   background: var(--design-sheet);
 }
 .design-panel h2 {
-  font-size: 17px;
-  line-height: 1.3;
-  font-weight: 600;
+  font-size: var(--mo-text-xl);
+  line-height: var(--mo-leading);
   margin: 0;
 }
 .design-panel header {
@@ -957,9 +973,6 @@ html[data-customer]:lang(ar) {
   .design-banner {
     min-block-size: 146px;
     padding: 14px;
-  }
-  .design-banner h1 {
-    font-size: 21px;
   }
   [data-customer] .design-metrics .o-accueil__tile {
     padding: 12px;

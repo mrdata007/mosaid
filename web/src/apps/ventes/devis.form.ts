@@ -337,6 +337,9 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
   title: (r) => (r ? titleNumber(r) : null),
+  savedDraft: (r) => r.status === 'draft' ? {
+    status: 'ventes:devisForm.savedDraft', total: 'ventes:devisForm.savedTotal', centimes: r.ttcCentimes,
+  } : null,
   toDraft,
   // C1b: "Créer le devis" on a won tender (navigation state, never the URL)
   prefill: (state, base) => {

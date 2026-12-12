@@ -1038,3 +1038,85 @@ a.o-smart {
     grid-row: 2;
   }
 }
+
+.o-sheet__saved {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  flex-wrap: wrap;
+  margin-block-end: var(--mo-s-3);
+}
+.o-sheet__saved strong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+  margin-inline-start: auto;
+  font-size: var(--mo-text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.o-sheet__saved .o-sheet__title { min-block-size: auto; }
+[data-customer] .o-form-view[data-form="ventes.devis.form"] {
+  --o-sheet-pad: var(--mo-s-4);
+  --o-sheet-bg-pad-block: var(--mo-s-3);
+  --o-statusbar-gap: var(--mo-s-3);
+}
+
+@media (width < 48em) {
+  [data-customer] .o-form-view[data-form="ventes.devis.form"] {
+    --o-sheet-pad: var(--mo-s-3);
+    --o-sheet-bg-pad-inline: var(--mo-s-2);
+    --o-group-gap: var(--mo-s-3);
+  }
+  .o-sheet__saved strong { margin-inline-start: 0; }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__table {
+    display: block;
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__table :is(thead, tbody) {
+    display: block;
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__table thead tr {
+    display: flex;
+    justify-content: flex-end;
+  }
+  /* Keep the column menu in the header. Repeat each visible column's own label inside the card. */
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__table thead th:not(.o-list__opt) {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: var(--o-hairline);
+    overflow: hidden;
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--o-btn-radius);
+    margin-block-end: var(--mo-s-3);
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row td {
+    display: block;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row .o-lines__handle { display: none; }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row :is([data-col="product"], [data-col="description"], [data-col="ht"]) {
+    grid-column: 1 / -1;
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row [data-field-label]::before {
+    display: block;
+    content: attr(data-field-label);
+    color: var(--o-color-muted);
+    font-size: var(--mo-text-sm);
+  }
+  [data-customer] [data-form="ventes.devis.form"] .o-lines__row .o-field__input {
+    min-block-size: var(--mo-s-10);
+    inline-size: 100%;
+  }
+}

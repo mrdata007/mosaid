@@ -1,6 +1,6 @@
 // « Fait — et ensuite ? » (flow gap #6): after Confirmer on a quote, Confirmer on an invoice and a recorded payment,
 // a panel above the sheet offers the next step in big buttons, instead of a toast that says nothing more.
-//   quote confirmed     -> Créer la facture (the order's invoice dialog) · Retour aux devis
+//   quote confirmed     -> open its order for delivery · Créer la facture (the order's invoice dialog) · Retour aux devis
 //   invoice confirmed   -> Envoyer par e-mail · Enregistrer un paiement (when something is owed) · Retour aux factures
 //   payment recorded    -> Retour aux factures · Envoyer par e-mail (the invoice still owed also: Enregistrer un autre paiement)
 // The action that succeeds calls `markDone(kind, id)`; the panel (a notice of the form) shows while the record is in the
@@ -8,11 +8,13 @@
 // and ends with "Fermer" or with the first button used.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { TruckIcon } from '../../views/icons';
+import { useOpenable } from '../links';
 import { usePermissions } from '../../shell/context';
 import { InvoicePaymentDialog } from '../comptabilite/money';
 import { CreateInvoicesDialog } from './factures.dialog';
-import { INVOICE_PATH, QUOTE_PATH } from './links';
+import { INVOICE_PATH, ORDER_PATH, QUOTE_PATH, recordPath } from './links';
 import { InvoiceSendDialog } from './send-document';
 import './next-step.css';
 
@@ -87,6 +89,9 @@ function Panel({ rec, kind, onDone }: { rec: Doc; kind: NextStepKind; onDone: ()
   const [dialog, setDialog] = useState<Dialogs>(null);
   const canManage = granted.has('sales.manage');
   const quote = rec as QuoteDoc;
+  const openable = useOpenable();
+  const order = kind === 'quote-confirmed' && canManage && quote.orderId
+    ? openable(recordPath(ORDER_PATH, quote.orderId)) : null;
   const invoice = rec as InvoiceDoc;
   const owed = kind !== 'quote-confirmed' && invoice.openCentimes !== null && invoice.openCentimes > 0;
   const canPay = owed && granted.has('payments.record');
@@ -127,6 +132,11 @@ function Panel({ rec, kind, onDone }: { rec: Doc; kind: NextStepKind; onDone: ()
       </h2>
       <p className="o-next__said">{t(`next.said.${kind}`)}</p>
       <div className="o-next__buttons">
+        {order && (
+          <Link className="o-btn o-btn--outline o-next__btn o-next__order" to={order} onClick={onDone}>
+            <TruckIcon />{t('next.openOrder')}
+          </Link>
+        )}
         {shown.map((b) => (
           <button key={b.id} type="button" className={b.primary ? 'o-btn o-btn--primary o-next__btn' : 'o-btn o-btn--secondary o-next__btn'} onClick={b.run}>
             {b.label}

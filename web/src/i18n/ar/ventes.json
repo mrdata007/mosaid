@@ -113,6 +113,8 @@
     "calendarLabel": "{{customer}} ({{number}})"
   },
   "devisForm": {
+    "savedDraft": "تم حفظ المسودة",
+    "savedTotal": "المجموع مع الضريبة",
     "draftTitle": "جديد",
     "decidedToOrder": "تم تأكيد عرض الأثمان هذا بالفعل: طلبية {{order}}.",
     "customer": "الزبون",
@@ -1730,6 +1732,7 @@
     "send": "إرسال بالبريد الإلكتروني",
     "pay": "تسجيل أداء",
     "payAgain": "تسجيل أداء آخر",
+    "openOrder": "فتح الطلبية للتسليم",
     "backQuotes": "العودة إلى عروض الأثمان",
     "backInvoices": "العودة إلى الفواتير",
     "close": "إغلاق"

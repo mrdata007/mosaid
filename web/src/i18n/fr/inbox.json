@@ -278,7 +278,7 @@
     "downloadConfirmCancel": "Annuler"
   },
   "hrGate": {
-    "unknownBanner": "Ce document n'a pas de texte lisible. Vérifiez qu'il ne s'agit pas d'un document RH avant toute lecture.",
+    "unknownBanner": "Texte illisible. Avant la lecture, vérifiez que le document ne concerne pas les RH.",
     "hrBanner": "Classé automatiquement dans le dossier RH protégé : aucun modèle IA ne peut le lire."
   },
   "links": {

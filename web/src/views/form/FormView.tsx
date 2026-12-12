@@ -264,6 +264,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const savingForm = taskMenu ? isNew || dirty : isNew && !showStubs();
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
   const title = def.title(rec) ?? t('form.newTitle');
+  const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
+  const breadcrumb = savedDraft ? label(savedDraft.status) : title;
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   // the question answered yes: run the action asked about
@@ -328,8 +330,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 </Link>
               ) : null}
               <div className="o-form-crumbs__row">
-                <span className="o-form-crumbs__current" aria-current="page" title={title}>
-                  {title}
+                <span className="o-form-crumbs__current" aria-current="page" title={breadcrumb}>
+                  {breadcrumb}
                 </span>
                 {gear.length > 0 && (
                   <Dropdown label={t('actions')} button={taskMenu ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
@@ -464,6 +466,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                   <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
                 )}
               </>
+            );
+            if (savedDraft) return (
+              <div className="o-sheet__saved">
+                {titleNode}
+                <span className="o-badge" data-tone="success" role="status">{breadcrumb}</span>
+                <strong>{label(savedDraft.total)} <Money centimes={savedDraft.centimes} /></strong>
+              </div>
             );
             return def.titleStar ? (
               <div className="o-sheet__title-row">
