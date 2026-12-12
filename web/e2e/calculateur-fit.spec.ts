@@ -171,3 +171,40 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+for (const lang of ['fr', 'ar'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test('Price and quote action · ' + lang + ' · ' + theme, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      const estimate = {
+        ...ESTIMATE, lines: [ESTIMATE.lines[0]!], linesToFix: 0,
+        customerName: 'Résidences Atlas et Aménagement du Littoral SARL',
+        priceCentimes: 12_600_000_000, costCentimes: 10_080_000_000,
+      };
+      const preview = {
+        ...PREVIEW, exact: true, count: 1, costCentimes: estimate.costCentimes,
+        lines: [{ ...PREVIEW.lines[0]!, htCentimes: estimate.priceCentimes, listUnitPriceCentimes: estimate.priceCentimes }],
+        htCentimes: estimate.priceCentimes, basePriceCentimes: estimate.priceCentimes,
+        ttcCentimes: 15_120_000_000, vatCentimes: 2_520_000_000, checks: [], blockers: [],
+      };
+      await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, CODES),
+        ...companyServer(), ...planFixtures(), fixture(calcGet, estimate), fixture(calcQuotePreview, preview)] });
+      await page.goto(`/a/calculateur/calculs?id=${ID}&lang=${lang}`);
+      const phone = page.viewportSize()!.width < 768;
+      const steps = page.locator('.o-calc-steps button');
+      if (phone) await steps.nth(2).click();
+      const price = page.locator('.o-calc-bigprice__value');
+      await expect(price).toContainText(/126\s*000\s*000,00/);
+      await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(price).toBeInViewport({ ratio: 1 });
+      expect(await price.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      if (phone) await steps.last().click();
+      const action = page.locator('.o-calc-make button');
+      await expect(action).toBeEnabled();
+      await expect(action).toHaveCount(1);
+      await expect(action).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+}
