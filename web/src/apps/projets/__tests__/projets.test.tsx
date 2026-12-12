@@ -11,7 +11,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { i18n } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
@@ -168,6 +168,12 @@ describe('the board of one project', () => {
     expect(within(screen.getByRole('region', { name: 'Terminé' })).getByRole('link', { name: 'Prise de mesures' })).toBeInTheDocument();
     const keys = calls('tasks.list').map((c) => (c.input as OpInput<typeof tasksList>).groupKey?.value);
     expect(keys).toEqual(expect.arrayContaining([stageId(1), stageId(2), stageId(3)]));
+  });
+
+  it('a failed task read keeps the retry and never announces an empty stage', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { first: [failure(tasksList, 422, 'invalid_input')] });
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
+    expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
   });
 
   it('quick create in a column: tasks.create with that stage and an event id, the column read again', async () => {

@@ -246,6 +246,7 @@ export function ProjectBoard() {
       id: s.id,
       folded: s.folded,
       items: (columns[i]?.data?.rows ?? []) as Card[],
+      emptyState: columns[i]?.isPending ? <Loading rows={2} /> : columns[i]?.isError ? null : undefined,
       head: (
         <header className="o-pj-col__head">
           <span className="o-pj-col__title">{s.name}</span>
