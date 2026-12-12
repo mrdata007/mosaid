@@ -660,7 +660,9 @@ export function billNumber(r: {
   kind?: string | null;
   status?: string | null;
   supplierRef?: string | null;
+  openingRef?: string | null;
 }): string {
+  if (r.kind === 'opening' && r.openingRef?.trim()) return r.openingRef.trim();
   if (r.number !== null) return `${r.year ?? ''}/${String(r.number).padStart(4, '0')}`;
   const ref = r.supplierRef?.trim();
   // UX-06: opening or confirmed/posted bills without a sequential number never show "Brouillon"
