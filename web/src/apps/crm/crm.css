@@ -136,11 +136,6 @@
   overflow-wrap: anywhere;
 }
 
-.o-crm-quick__required::after {
-  content: " *";
-  color: var(--o-color-danger);
-}
-
 .o-crm-card__muted,
 .o-crm-muted {
   color: var(--o-color-muted);
@@ -252,6 +247,11 @@
   font-weight: 500;
 }
 
+.o-crm-quick .o-field__input,
+.o-crm-quick__buttons .o-btn {
+  min-block-size: var(--design-hit, var(--mo-s-10));
+}
+
 .o-crm-quick__buttons {
   display: flex;
   flex-wrap: wrap;
@@ -310,10 +310,11 @@
   color: var(--o-color-muted);
 }
 
-.o-crm-newstage {
+.o-btn.o-crm-newstage {
   flex: none;
   align-self: flex-start;
-  margin-block-start: 8px;
+  min-block-size: var(--mo-s-10);
+  margin-block-start: var(--mo-s-3);
   white-space: nowrap;
 }
 

@@ -18,6 +18,7 @@ import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { parseMoney } from '../../views/form/parse';
 import { GearIcon, PlusIcon } from '../../views/icons';
+import { QuickTitle } from '../../views/kanban/QuickTitle';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
 import { ActivityClock } from '../../views/list/ActivityClock';
@@ -107,10 +108,7 @@ function QuickCreate({ stageId, onDone, onClose }: { stageId: string; onDone: (s
         void add();
       }}
     >
-      <label className="o-crm-quick__label">
-        <span className="o-crm-quick__required">{label(ck('fields.name'))}</span>
-        <input className="o-field__input" aria-required="true" autoFocus placeholder={label(ck('board.namePlaceholder'))} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
+      <QuickTitle label={label(ck('fields.name'))} placeholder={label(ck('board.namePlaceholder'))} value={name} onChange={setName} />
       <label className="o-crm-quick__label">
         {label(ck('fields.partnerName'))}
         <input className="o-field__input" placeholder={label(ck('board.contactPlaceholder'))} value={contact} onChange={(e) => setContact(e.target.value)} />
@@ -125,7 +123,7 @@ function QuickCreate({ stageId, onDone, onClose }: { stageId: string; onDone: (s
         </p>
       )}
       <div className="o-crm-quick__buttons">
-        <button type="submit" className="o-btn o-btn--primary" disabled={busy || !name.trim()}>
+        <button type="submit" className="o-btn o-btn--primary" disabled={busy}>
           {label(ck('board.add'))}
         </button>
         <button type="button" className="o-btn o-btn--secondary" onClick={onClose}>

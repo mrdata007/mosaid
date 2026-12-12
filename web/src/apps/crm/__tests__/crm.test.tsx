@@ -260,6 +260,24 @@ describe('CR-01 pipeline board', () => {
     expect(screen.queryByRole('button', { name: '+ Étape' })).toBeNull();
   });
 
+  it('keeps blank names in the quick form, with a focused, explained error and no write', async () => {
+    const { user, calls } = renderAt('/a/crm/pipeline');
+    await user.click(await screen.findByRole('button', { name: 'Créer une opportunité dans Nouveau' }));
+    const form = within(screen.getByRole('form', { name: 'Créer une opportunité' }));
+    const name = form.getByLabelText('Opportunité');
+    expect(name).toHaveAttribute('required');
+    const submit = form.getByRole('button', { name: 'Ajouter' });
+    await user.click(submit);
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription('Ce champ est obligatoire');
+    await user.type(name, '   ');
+    await user.click(submit);
+    expect(form.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire');
+    expect(calls(opportunitiesCreate.name)).toHaveLength(0);
+    await user.type(name, 'Atelier');
+    expect(form.queryByRole('alert')).toBeNull();
+  });
+
   it('quick create at the top of a column: opportunities.create with a clientEventId', async () => {
     const { user, calls } = renderAt('/a/crm/pipeline');
     const nouveau = await region('Nouveau');

@@ -133,7 +133,8 @@
 }
 
 .o-fab-required::after {
-  content: " *";
+  content: "*" / "";
+  margin-inline-start: var(--mo-s-2);
   color: var(--o-color-danger);
 }
 
