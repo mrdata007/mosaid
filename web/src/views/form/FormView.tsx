@@ -313,7 +313,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const bureau = bureauView(a.app.id, def.key);
   const totals = openTab && (openTab.panel && rec !== null || openTab.left || openTab.right) || tabs.length === 0
     ? [] : (def.totals?.(rec, current, ctx) ?? []).map(x => ({ ...x, name: x.text ?? label(x.labelKey) }));
-  const summary = bureau && !!def.totals;
+  const totalsOnlyLabel = openTab?.totalsOnlyLabel?.(rec);
+  const summary = bureau && !!def.totals && !totalsOnlyLabel;
   const [details, showDetails] = useState(false);
   // A list opens its reading workspace. Direct links and the details command open
   // the full form, with its history, optional columns and related records.
@@ -579,7 +580,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     className="o-notebook__tab"
                     onClick={() => !x.stub && setTab(x.id)}
                   >
-                    {label(x.labelKey)}
+                    {label(x.totalsOnlyLabel?.(rec) ?? x.labelKey)}
                   </button>
                 ))}
             </div>
@@ -590,7 +591,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                 fieldGroups([openTab.left ?? [], openTab.right ?? []], def.left.length === 0 && def.right.length === 0)
               ) : (
                 <>
-                  {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} ctx={ctx} />}
+                  {def.lines && !totalsOnlyLabel && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} ctx={ctx} />}
                   {!summary && <RecordTotals rows={totals} card={false} />}
                 </>
               )}

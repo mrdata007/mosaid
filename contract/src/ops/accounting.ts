@@ -81,6 +81,8 @@ export const BillRow = z.strictObject({
   supplierId: Id.nullable(),
   supplierName: z.string().nullable(),
   supplierRef: z.string().nullable(),
+  /** Source document identifier for an imported balance, distinct from the supplier's own reference. */
+  openingRef: z.string().nullable().optional(),
   invoiceDate: IsoDate.nullable(),
   dueDate: IsoDate.nullable(),
   /** As printed; null on a proposal whose figure is still missing (needs_check; never null once confirmed). */

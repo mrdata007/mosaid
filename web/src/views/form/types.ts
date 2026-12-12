@@ -412,6 +412,8 @@ export interface FormDef<R, D, L = unknown> {
     labelKey: LabelKey;
     stub?: boolean;
     when?: (rec: R | null) => boolean;
+    /** Replace the tab title and omit the lines when only a balance was imported. */
+    totalsOnlyLabel?: (rec: R | null) => LabelKey | null;
     /** The tab's own two field groups (catalogue V-11 notebook); absent = the lines and totals. */
     left?: FieldDef<D, R>[];
     right?: FieldDef<D, R>[];

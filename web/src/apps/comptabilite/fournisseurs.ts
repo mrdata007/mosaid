@@ -70,10 +70,10 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'supplier', labelKey: b('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
     { id: 'invoiceDate', labelKey: b('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
     { id: 'dueDate', labelKey: b('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 120, danger: late, info: draftRow },
-    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', value: (r) => r.supplierRef, optional: 'show', width: 84, info: draftRow },
+    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', value: (r) => r.supplierRef ?? r.openingRef ?? null, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
     { id: 'file', labelKey: b('columns.file'), widget: 'badge', value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
-    { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
+    { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
     { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
     { id: 'payment', labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['supplier_payments.view'] },
@@ -554,7 +554,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     recordId: (r) => r.id,
     chatter: (r) => ({ recordType: 'supplier_invoice', recordId: r.id }),
-    titleLabelKey: (r) => ((r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
+    titleLabelKey: (r) => (r?.kind === 'opening' ? b('opening') : (r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
     title: (r) => (r ? billNumber(r) : null),
     toDraft: (r) => billDraft(r),
     validate(d) {
@@ -599,6 +599,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       {
         id: 'file',
         labelKey: b('fields.file'),
+        hidden: (r) => r?.kind === 'opening' && !r.photoPath,
         widget: 'char',
         get: (_d, r) => (r ? i18n.t(r.photoPath ? 'bills.fileAttached' : 'bills.sansPiece', { ns: 'compta' }) : i18n.t('bills.sansPiece', { ns: 'compta' })),
         readOnly: () => true,
@@ -608,8 +609,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
       // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
-      { ...field('total', b('fields.total'), 'money'), get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
-      { ...field('vat', b('fields.vat'), 'money'), get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
+      { ...field('total', b('fields.total'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
+      { ...field('vat', b('fields.vat'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -621,7 +622,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       },
     ],
     tabs: [
-      { id: 'lines', labelKey: b('tabLines') },
+      { id: 'lines', labelKey: b('tabLines'), totalsOnlyLabel: (r) => r?.kind === 'opening' ? b('opening') : null },
       { id: 'entries', labelKey: 'ventes:factureForm.tabEntries', stub: true },
       { id: 'other', labelKey: 'ventes:factureForm.tabOther', stub: true },
     ],
@@ -703,9 +704,13 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       const ttc = lineSum ? lineSum.ttcCentimes : typedTotal !== null ? typedTotal : (r?.totalCentimes ?? null);
       const vat = lineSum && lineSum.hasVat ? lineSum.vatCentimes : typedVat !== null ? typedVat : (r?.vatCentimes ?? null);
       const ht = lineSum ? lineSum.htCentimes : ttc !== null && vat !== null ? ttc - vat : null;
-      if (ht !== null) rows.push({ labelKey: b('totals.ht'), centimes: ht });
-      if (vat !== null) rows.push({ labelKey: b('totals.vat'), centimes: vat });
-      if (ttc !== null) rows.push({ labelKey: b('totals.total'), centimes: ttc, big: true });
+      if (r?.kind === 'opening') {
+        if (r.totalCentimes !== null) rows.push({ labelKey: b('opening'), centimes: r.totalCentimes, big: true });
+      } else {
+        if (ht !== null) rows.push({ labelKey: b('totals.ht'), centimes: ht });
+        if (vat !== null) rows.push({ labelKey: b('totals.vat'), centimes: vat });
+        if (ttc !== null) rows.push({ labelKey: b('totals.total'), centimes: ttc, big: true });
+      }
       if (r) {
         for (const p of r.payments.filter((x) => !x.released)) rows.push({ labelKey: b('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('bills.totals.paidOn', { ns: 'compta', date: formatDateValue(p.paidOn) }) });
         if (r.status === 'confirmed' && r.openCentimes !== null) rows.push({ labelKey: b('totals.due'), centimes: r.openCentimes, due: true });
