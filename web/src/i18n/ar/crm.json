@@ -265,5 +265,9 @@
       "cancelled": "ملغى",
       "abandoned": "متروك"
     }
+  },
+  "listEmpty": {
+    "activitiesTitle": "لا توجد أنشطة مجدولة",
+    "activitiesHelp": "ستظهر هنا الفرص التي تتضمن مكالمة أو موعداً أو متابعة مبرمجة."
   }
 }

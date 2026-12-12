@@ -106,6 +106,7 @@ export const REQUESTS_LIST = defineList({
   createStub: false,
   newPath: '/a/chantiers/demande',
   createNeeds: ['site_requests.draft'],
+  emptyHelp: { titleKey: 'chantiers:listEmpty.requestsTitle', bodyKeys: ['chantiers:listEmpty.requestsHelp'] },
 });
 
 // ---- M-CW-21 form --------------------------------------------------------------------------------------

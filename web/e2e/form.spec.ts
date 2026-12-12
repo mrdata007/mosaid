@@ -127,3 +127,22 @@ test('A3: on a 375 px phone fields stack label above input and unfocused inputs 
     expect(style.borderColor, theme).not.toBe(style.bg);
   }
 });
+
+test.describe('status steps on a phone (function test 2026-12-11: « Expiré » was cut off)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const rtl of [false, true]) {
+    test(`the current step is fully in view${rtl ? ', RTL' : ''}`, async ({ page }) => {
+      await ready(page, `/a/ventes/devis/${FORM_QUOTES.refused}${rtl ? '?rtl=1' : ''}`, 'DV-2026-1042');
+      const steps = page.locator('.o-statusbar__steps');
+      const current = steps.locator('[aria-current="step"]');
+      await expect(current).toBeVisible();
+      const box = await steps.boundingBox();
+      const cur = await current.boundingBox();
+      expect(box && cur).toBeTruthy();
+      expect(cur!.x).toBeGreaterThanOrEqual(box!.x - 1);
+      expect(cur!.x + cur!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390 + 1);
+    });
+  }
+});

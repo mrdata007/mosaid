@@ -122,6 +122,7 @@ export const PIPELINE_LIST = defineList({
 export const ACTIVITES_LIST = defineList({
   ...listBase,
   key: 'crm.mesActivites',
+  emptyHelp: { titleKey: 'crm:listEmpty.activitiesTitle', bodyKeys: ['crm:listEmpty.activitiesHelp'] },
   columns: [COL.name, COL.nextActivity, COL.nextDate, COL.activity, COL.contact, COL.salesperson, COL.stage, COL.revenue] as ColumnDef<OppRow>[],
   search: { ...OPP_SEARCH, defaultFilters: ['my_activities'] },
 });

@@ -53,6 +53,7 @@ export const ENROLMENTS_LIST = defineLocalList({
   createStub: false,
   // a link is made from its person's form (Ajouter un appareil)
   noCreate: true,
+  emptyHelp: { titleKey: 'parametres:listEmpty.enrolmentsTitle', bodyKeys: ['parametres:listEmpty.enrolmentsHelp'] },
 });
 
 function useEnrolment(id: string | null) {

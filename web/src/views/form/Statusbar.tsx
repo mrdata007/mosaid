@@ -1,5 +1,6 @@
 // Statusbar (catalogue V-03 §2): action buttons on the left (primary first), the record's steps as
 // chevrons on the right; the current step is highlighted. While an action runs, all buttons are disabled.
+import { useLayoutEffect, useRef } from 'react';
 import { useLabel } from '../../shell/context';
 import type { FormAction, Step } from './types';
 
@@ -22,6 +23,26 @@ export function Statusbar<R>({
   onStep?: ((stepId: string) => void) | undefined;
 }) {
   const label = useLabel();
+  const stepsRef = useRef<HTMLOListElement>(null);
+  // On a narrow screen the steps scroll sideways: keep the current one in view, and mark when more steps sit past the end.
+  useLayoutEffect(() => {
+    const ol = stepsRef.current;
+    if (!ol) return;
+    const cur = ol.querySelector<HTMLElement>('[aria-current="step"]');
+    if (cur && ol.scrollWidth > ol.clientWidth) {
+      const olBox = ol.getBoundingClientRect();
+      const curBox = cur.getBoundingClientRect();
+      if (curBox.left < olBox.left || curBox.right > olBox.right) ol.scrollLeft += curBox.left - olBox.left - (olBox.width - curBox.width) / 2;
+    }
+    const update = () => {
+      const more = Math.abs(ol.scrollLeft) + ol.clientWidth < ol.scrollWidth - 1;
+      if (more) ol.dataset.overflow = 'end';
+      else delete ol.dataset.overflow;
+    };
+    update();
+    ol.addEventListener('scroll', update, { passive: true });
+    return () => ol.removeEventListener('scroll', update);
+  }, [current, steps.length]);
   return (
     <div className="o-statusbar">
       <div className="o-statusbar__buttons">
@@ -39,7 +60,7 @@ export function Statusbar<R>({
           </button>
         ))}
       </div>
-      <ol className="o-statusbar__steps" aria-label={steps.map((s) => s.text ?? label(s.labelKey)).join(' / ')}>
+      <ol ref={stepsRef} className="o-statusbar__steps" aria-label={steps.map((s) => s.text ?? label(s.labelKey)).join(' / ')}>
         {steps.map((s) => (
           <li key={s.id} className="o-statusbar__step" aria-current={s.id === current ? 'step' : undefined}>
             {onStep && s.id !== current ? (

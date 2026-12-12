@@ -182,6 +182,7 @@
   line-height: 18px;
 }
 
+.o-crm-tag[data-color]:not([data-color="0"]) { color: #1e1b2e; }
 .o-crm-tag[data-color="1"] { background: #f4c4c4; }
 .o-crm-tag[data-color="2"] { background: #f9d9b6; }
 .o-crm-tag[data-color="3"] { background: #f6ecb0; }
