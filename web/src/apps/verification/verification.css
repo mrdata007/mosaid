@@ -129,8 +129,8 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 }
 
 .o-verif__age[data-old] {
-  background: var(--mo-warn-bg);
-  color: var(--mo-warn-ink);
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
   font-weight: var(--o-font-weight-strong);
 }
 
@@ -326,7 +326,7 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   display: inline-flex;
   gap: var(--mo-s-3);
   align-items: center;
-  color: var(--mo-info-ink);
+  color: var(--design-selected-ink, var(--o-color-text-strong));
   padding: 0;
   font: inherit;
   font-weight: var(--mo-weight-bold);
@@ -347,7 +347,7 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   font-size: .8em;
 }
 
-.o-verif__list tr:has(input:checked) { background: var(--mo-info-bg); }
+.o-verif__list tr:has(input:checked) { background: var(--o-color-row-selected-bg); }
 .o-verif__open:focus-visible { box-shadow: var(--mo-focus); border-radius: var(--mo-r-sm); }
 .o-verif__check label {
   display: inline-flex;
