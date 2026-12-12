@@ -175,10 +175,6 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
     display: none;
   }
-
-  .o-webclient:has(.o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary) .o-content {
-    padding-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

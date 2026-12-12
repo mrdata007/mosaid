@@ -64,6 +64,7 @@ export function FieldRow<D, R>({
     <div className="o-field" data-field={def.id} data-readonly={readOnly || undefined} data-stub={def.stub || undefined}>
       <label className="o-field__label" htmlFor={id}>
         {name}
+        {def.required && !readOnly && <span className="o-field__required" aria-hidden="true" />}
       </label>
       <div className="o-field__value">
         <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={invalid} describedBy={describedBy} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
