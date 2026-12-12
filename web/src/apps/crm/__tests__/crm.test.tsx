@@ -266,6 +266,8 @@ describe('CR-01 pipeline board', () => {
     await within(nouveau).findByRole('link', { name: 'Cuisine sur mesure' });
     await user.click(screen.getByRole('button', { name: 'Créer une opportunité dans Nouveau' }));
     const form = screen.getByRole('form', { name: 'Créer une opportunité' });
+    expect(within(form).getByLabelText('Opportunité')).toBeRequired();
+    expect(within(form).getByLabelText('Société')).not.toBeRequired();
     await user.type(within(form).getByLabelText('Opportunité'), 'Salle de bain');
     await user.type(within(form).getByLabelText('Société'), 'Hôtel Démo');
     await user.type(within(form).getByLabelText('Montant estimé'), '12000');
