@@ -36,6 +36,27 @@ describe.skipIf(!url)('pointage under parallel callers (real Postgres)', () => {
     await t?.db.close();
   });
 
+  it('only one device may replace revision 1 of the same site and day', async () => {
+    const owner = { userId: A.userIds.owner, companyId: A.companyId };
+    const sql = "SELECT app.attendance_sheet_save_once($1,$2,app.today()-1,NULL,NULL,'[]'::jsonb,$3)";
+    await t.asUser(owner, q => q(sql, [randomUUID(), sites[0], 0]));
+    const results = await Promise.allSettled(conns.slice(0, 2).map(async c => {
+      await c.exec('BEGIN');
+      try {
+        await c.exec('SET LOCAL ROLE app_user');
+        await c.query("SELECT set_config('app.user_id',$1,true),set_config('app.company_id',$2,true)", [owner.userId, owner.companyId]);
+        await c.query(sql, [randomUUID(), sites[0], 1]);
+        await c.exec('COMMIT');
+      } catch (error) {
+        await c.exec('ROLLBACK');
+        throw error;
+      }
+    }));
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(r => r.status === 'rejected')).toMatchObject([{ reason: { message: 'stale' } }]);
+    await expect(t.asUser(owner, q => q(sql, [randomUUID(), sites[0], 1]))).rejects.toThrow('stale');
+  });
+
   async function race(employee: string, state: string): Promise<PromiseSettledResult<string>[]> {
     await Promise.all(
       conns.map(async (c) => {

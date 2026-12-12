@@ -89,6 +89,8 @@ interface Day {
 }
 
 interface Sheet {
+  revision?: number;
+  proofPhotoPath?: string | null;
   id: string;
   projectId: string;
   workDate: string;
@@ -314,7 +316,8 @@ export function pointageServer(opts: PointageOptions = {}) {
             id: s.id,
             status: s.status,
             deviceAt: null,
-            proofPhotoPath: null,
+            revision: s.revision ?? 1,
+            proofPhotoPath: s.proofPhotoPath ?? null,
             headCount: s.status === 'brouillon' ? null : counts(s),
             signedBy: s.signedBy,
             signedByName: personName(s.signedBy),
@@ -473,6 +476,8 @@ export function pointageServer(opts: PointageOptions = {}) {
           if (!inWindow(i.workDate)) return fail(400, 'invalid_date');
           let s = sheetOf(i.projectId, i.workDate);
           if (s && (s.status === 'signe' || s.status === 'valide')) return fail(409, 'invalid_transition');
+          const revision = s ? s.revision ?? 1 : 0;
+          if ((i.expectedRevision ?? 0) !== revision) return fail(409, 'stale');
           // a full day on another site the same date
           for (const d of i.days) {
             if (!d.employeeId || d.state !== 'present') continue;
@@ -484,6 +489,8 @@ export function pointageServer(opts: PointageOptions = {}) {
             sheets.push(s);
           }
           s.status = 'brouillon';
+          s.revision = revision + 1;
+          s.proofPhotoPath = i.proofPhotoPath;
           s.days = i.days.map((d) => ({ id: nextId(), employeeId: d.employeeId ?? null, proposalId: d.proposalId ?? null, state: d.state, overtimeMinutes: d.overtimeMinutes ?? 0 }));
           s.updatedAt = POINTAGE_NOW;
           return ok({ id: s.id });

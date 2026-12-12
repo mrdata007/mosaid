@@ -625,6 +625,34 @@ describe('review fixes: late events and long intervals wait for the office', () 
   const decide = (c: UserCtx, id: string, accept: boolean): Promise<unknown> =>
     t.asUser(c, (q) => q('SELECT app.decide_step_event($1, $2)', [id, accept]));
 
+  it('holds an earlier duplicate start out of the live sequence and preserves closability', async () => {
+    const [worker] = await t.asAdmin(q => q<{ id: string }>(
+      "INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'Offline', 'test.jpg', 4000) RETURNING id", [C.companyId]));
+    const r = await createRun(cOffice(), pC.product, '1');
+    const now = Date.now() - 1000;
+    await event(cWorker(), r, pC.s1, worker!.id, 'start', iso(now - HOUR));
+    await event(cWorker(), r, pC.s1, worker!.id, 'finish', iso(now));
+    const older = await event(cWorker(), r, pC.s1, worker!.id, 'start', iso(now - 2 * HOUR));
+    expect(await reasonOf(older)).toEqual({ needs_check: true, check_reason: 'already_started' });
+    expect(await minutes(cOwner(), r)).toMatchObject([{ minutes: 60 }]);
+    await t.asUser(cOffice(), q => q('SELECT app.close_production_run($1)', [r]));
+  });
+
+  it('pairs a missing offline finish before a later start for office review', async () => {
+    const [worker] = await t.asAdmin(q => q<{ id: string }>(
+      "INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes) VALUES ($1, 'Offline', 'test.jpg', 4000) RETURNING id", [C.companyId]));
+    const r = await createRun(cOffice(), pC.product, '1');
+    const now = Date.now() - 4 * HOUR;
+    await event(cWorker(), r, pC.s1, worker!.id, 'start', iso(now + 2 * HOUR));
+    await event(cWorker(), r, pC.s1, worker!.id, 'finish', iso(now + 3 * HOUR));
+    const early = await event(cWorker(), r, pC.s1, worker!.id, 'start', iso(now));
+    await event(cWorker(), r, pC.s1, worker!.id, 'finish', iso(now + HOUR));
+    expect(await reasonOf(early)).toEqual({ needs_check: true, check_reason: 'past_event' });
+    await decide(cOffice(), early, true);
+    expect(await minutes(cOwner(), r)).toMatchObject([{ minutes: 120 }]);
+    await t.asUser(cOffice(), q => q('SELECT app.close_production_run($1)', [r]));
+  });
+
   it("probe: start 10 days ago, finish now -> 'past_event' + 'long_interval', not counted, run not closable", async () => {
     const r = await createRun(cOffice(), pC.product, '1');
     const now = Date.now() - 1000;

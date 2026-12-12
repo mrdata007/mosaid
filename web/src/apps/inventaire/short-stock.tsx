@@ -1,7 +1,7 @@
 // FW2 (UX audit 2026-12-01, MOS-UX-015): "Stock insuffisant" on Valider names the lines the store cannot cover, with what
 // is asked and what that store holds (stock.by_location, read after the refusal), and the way out (another store, a
 // stock count). The server's refusal (insufficient_stock, nothing written) stays the only rule: this list only explains
-// it. As the store hint of the draft note (stock-by-store.tsx), a line's quantity is compared in its own unit.
+// it. As the store hint of the draft note (stock-by-store.tsx), quantities are compared in the item's base unit.
 import { locationsList, stockByLocation, unitsList } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
@@ -14,6 +14,8 @@ export interface NoteLine {
   description: string;
   unitId: string;
   qty: string;
+  qtyBase?: string | null;
+  baseUnitId?: string | null;
 }
 
 /** The note's items whose total asked is above what the store holds (in the same order as the lines). Pure. */
@@ -25,7 +27,7 @@ export function shortLines(
   const held = new Map<string, number>();
   for (const r of byLocation) if (r.locationId === locationId) held.set(r.itemId, (held.get(r.itemId) ?? 0) + Number(r.qtyBase));
   const asked = new Map<string, number>();
-  for (const l of lines) asked.set(l.itemId, (asked.get(l.itemId) ?? 0) + Number(l.qty));
+  for (const l of lines) asked.set(l.itemId, (asked.get(l.itemId) ?? 0) + Number(l.qtyBase ?? l.qty));
   const seen = new Set<string>();
   const out: { line: NoteLine; asked: number; available: number }[] = [];
   for (const l of lines) {
@@ -55,7 +57,7 @@ export function ShortStockDetail({ rec }: { rec: { locationId: string; lines: re
     <ul className="o-dialog__text o-short-stock" data-testid="short-stock">
       {short.map((s) => (
         <li key={s.line.itemId}>
-          {t('shortStock.line', { item: s.line.description, asked: qtyInput(String(s.asked)), unit: unit(s.line.unitId), available: qtyInput(String(s.available)), store })}
+          {t('shortStock.line', { item: s.line.description, asked: qtyInput(String(s.asked)), unit: unit(s.line.baseUnitId ?? s.line.unitId), available: qtyInput(String(s.available)), store })}
         </li>
       ))}
     </ul>

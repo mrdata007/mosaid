@@ -25,6 +25,8 @@
   },
   "refusal": {
     "network": "Pas de réseau. Ne fermez pas cette page : appuyez à nouveau pour renvoyer.",
+    "stale": "Cet appel a changé sur un autre appareil. Vos modifications restent affichées. Choisissez la version à garder avant d’enregistrer.",
+    "storage": "Stockage indisponible ou plein. Gardez cette page ouverte et réessayez avec une connexion.",
     "queued": "Pas de réseau. L'appel est gardé sur ce téléphone et partira tout seul au retour du réseau. Signez ensuite.",
     "pin": "Code PIN non confirmé : rien n'a été signé.",
     "self": "Vous en êtes l'auteur : une autre personne du bureau doit décider.",
@@ -61,6 +63,8 @@
     "minus": "−",
     "plus": "+",
     "addWorker": "Ajouter un journalier",
+    "useServer": "Charger la version du serveur",
+    "keepMine": "Garder mes modifications",
     "noSite": "Ce chantier n'est pas visible pour vous.",
     "noSites": "Aucun chantier",
     "noSitesHelp": "Demandez au bureau de vous ajouter à l'équipe d'un chantier.",

@@ -2,6 +2,7 @@
 // script cannot read, plan W-D3); the phone wrap later uses `bearerTransport` with the secret kept in the
 // OS keychain; tests and Playwright use `fixtureTransport`. No transport ever stores a token.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
+import { ApiFailure } from './errors';
 import { searchFold, searchMatch } from '../lib/search-fold';
 import { isStandalone } from '../pwa/platform';
 
@@ -13,10 +14,10 @@ export interface Answer {
 
 export interface Transport {
   /** Throws only when no answer came back (offline, DNS): the client turns that into `network`. */
-  post(path: string, body: unknown, headers?: Record<string, string>): Promise<Answer>;
-  get(path: string): Promise<Answer>;
+  post(path: string, body: unknown, headers?: Record<string, string>, signal?: AbortSignal): Promise<Answer>;
+  get(path: string, signal?: AbortSignal): Promise<Answer>;
   /** Raw bytes (POST /v1/files: a scan / photo). Optional: a transport without it cannot attach files. */
-  upload?(path: string, file: Blob): Promise<Answer>;
+  upload?(path: string, file: Blob, signal?: AbortSignal): Promise<Answer>;
 }
 
 /** API base: empty = same origin (web). VITE_API_BASE is set only for the phone build. */
@@ -36,67 +37,65 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
-export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = {}): Transport {
+interface TransportOptions {
+  base?: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+  uploadTimeoutMs?: number;
+}
+
+// A timeout can happen after commit. Retain the network failure category so callers keep
+// their mutation id. Race the entire answer (including body reads and phone credentials).
+function httpTransport(opts: TransportOptions, credentials: RequestCredentials, headersFor: () => Record<string, string> | Promise<Record<string, string>>): Transport {
   const base = opts.base ?? apiBase();
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
-  const headersFor = (): Record<string, string> =>
-    isStandalone()
-      ? { Accept: 'application/json', 'X-Mosaid-Web': '1', 'X-Mosaid-Display': 'standalone' }
-      : { Accept: 'application/json', 'X-Mosaid-Web': '1' };
+  async function send(path: string, init: RequestInit, caller?: AbortSignal, upload = false): Promise<Answer> {
+    if (caller?.aborted) throw new ApiFailure(0, 'network', undefined, 'cancelled');
+    const controller = new AbortController();
+    const { signal } = controller;
+    const cancel = () => controller.abort(new ApiFailure(0, 'network', undefined, 'cancelled'));
+    caller?.addEventListener('abort', cancel, { once: true });
+    const ms = upload ? opts.uploadTimeoutMs ?? 120_000 : opts.timeoutMs ?? 30_000;
+    const timer = setTimeout(() => controller.abort(new ApiFailure(0, 'network', undefined, 'timeout')), ms);
+    const interrupted = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    async function execute() {
+      const headers = { ...init.headers, ...(await headersFor()) };
+      signal.throwIfAborted();
+      const res = await doFetch(base + path, { ...init, credentials, cache: 'no-store', headers, signal });
+      return { status: res.status, body: await readBody(res), headers: res.headers };
+    }
+    try {
+      return await Promise.race([interrupted, execute()]);
+    } finally {
+      clearTimeout(timer);
+      caller?.removeEventListener('abort', cancel);
+    }
+  }
   return {
-    async post(path, body, requestHeaders) {
-      const res = await doFetch(`${base}${path}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { ...requestHeaders, ...headersFor(), 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      return { status: res.status, body: await readBody(res), headers: res.headers };
-    },
-    async get(path) {
-      const res = await doFetch(`${base}${path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: headersFor() });
-      return { status: res.status, body: await readBody(res), headers: res.headers };
-    },
-    async upload(path, file) {
-      // the server reads the type from the bytes, never from this header (contract files.ts)
-      const res = await doFetch(`${base}${path}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { ...headersFor(), 'Content-Type': 'application/octet-stream' },
-        body: file,
-      });
-      return { status: res.status, body: await readBody(res) };
-    },
+    post: (path, body, headers, signal) => send(path, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }, signal),
+    get: (path, signal) => send(path, { method: 'GET' }, signal),
+    upload: (path, file, signal) => send(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+    }, signal, true),
   };
 }
 
-/** Phones (later): the token is read from secure storage for each call and never kept here. */
-export function bearerTransport(opts: { base: string; getToken: () => Promise<string | null>; fetch?: typeof fetch }): Transport {
-  const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
-  const headersFor = async (): Promise<Record<string, string>> => {
+export function cookieTransport(opts: TransportOptions = {}): Transport {
+  return httpTransport(opts, 'same-origin', () => ({
+    Accept: 'application/json', 'X-Mosaid-Web': '1', ...(isStandalone() && { 'X-Mosaid-Display': 'standalone' }),
+  }));
+}
+
+/** Phones read the token from secure storage for each call and never keep it here. */
+export function bearerTransport(opts: TransportOptions & { base: string; getToken: () => Promise<string | null> }): Transport {
+  return httpTransport(opts, 'omit', async () => {
     const token = await opts.getToken();
-    const h: Record<string, string> = { Accept: 'application/json' };
-    if (token) h.Authorization = `Bearer ${token}`;
-    return h;
-  };
-  return {
-    async post(path, body, requestHeaders) {
-      const res = await doFetch(`${opts.base}${path}`, {
-        method: 'POST',
-        credentials: 'omit',
-        cache: 'no-store',
-        headers: { ...requestHeaders, ...(await headersFor()), 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      return { status: res.status, body: await readBody(res), headers: res.headers };
-    },
-    async get(path) {
-      const res = await doFetch(`${opts.base}${path}`, { method: 'GET', credentials: 'omit', cache: 'no-store', headers: await headersFor() });
-      return { status: res.status, body: await readBody(res), headers: res.headers };
-    },
-  };
+    return { Accept: 'application/json', ...(token && { Authorization: 'Bearer ' + token }) };
+  });
 }
 
 // ---- fixtures ---------------------------------------------------------------------------------

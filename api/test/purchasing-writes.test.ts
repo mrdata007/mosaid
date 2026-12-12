@@ -402,3 +402,32 @@ describe('W2-C review S4: receipt line amounts with costs.view only', () => {
     expect(after.lines.map((l) => [l.qty, l.lineTotalCentimes, l.vatCentimes])).toEqual([['10.000', 12000, 2000], ['6.000', 600, 100]]);
   });
 });
+
+it('reconciles a committed 5-unit draft to 2 units after a lost reply and posts one movement', async () => {
+  const buyer = tok(B, 'achats');
+  const po = await op('purchase_orders.create', buyer, { clientEventId: randomUUID(), supplierId: B.p.supplier,
+    lines: [{ itemId: B.cat.wood, unitId: B.cat.piece, qty: 5, lineTotalCentimes: 6000, vatCentimes: 1000 }] });
+  expect(po.status).toBe(200);
+  const purchaseOrderId = po.body.data!.id;
+  expect((await op('purchase_orders.send', buyer, { clientEventId: randomUUID(), purchaseOrderId })).status).toBe(200);
+  const [orderLine] = await sql<{ id: string }>('SELECT id FROM purchase_order_lines WHERE purchase_order_id=$1', [purchaseOrderId]);
+  const line = { itemId: B.cat.wood, poLineId: orderLine!.id, qty: 5 };
+  const create = { clientEventId: randomUUID(), supplierId: B.p.supplier, purchaseOrderId, lines: [line] };
+  expect((await op('receipts.draft', buyer, create)).status).toBe(200);
+  const [committed] = await sql<{ id: string }>('SELECT id FROM receipts WHERE company_id=$1 AND client_event_id=$2',
+    [B.co.companyId, create.clientEventId]);
+  const edited = [{ ...line, qty: 2 }];
+  const retry = await op('receipts.draft', buyer, { ...create, lines: edited });
+  expect(retry.body.data?.id).toBe(committed!.id);
+  const receiptId = retry.body.data!.id;
+  const update = { clientEventId: randomUUID(), receiptId, header: {}, lines: edited };
+  expect((await op('receipts.update', buyer, update)).status).toBe(200);
+  expect((await op('receipts.update', buyer, update)).status).toBe(200);
+  const post = { clientEventId: randomUUID(), receiptId };
+  const result = await op('receipts.post', buyer, post);
+  expect(result.status).toBe(200);
+  expect(await op('receipts.post', buyer, post)).toEqual(result);
+  const [company] = await sql<{ basis: string }>('SELECT cost_basis::text AS basis FROM companies WHERE id=$1', [B.co.companyId]);
+  expect(await sql(`SELECT qty_base::text qty, value_centimes::int cost, vat_centimes::int vat FROM stock_movements
+    WHERE company_id=$1 AND item_id=$2 AND movement_type='receipt'`, [B.co.companyId, B.cat.wood])).toEqual([{ qty: '2.000', cost: company!.basis === 'ht' ? 2000 : 2400, vat: 400 }]);
+});

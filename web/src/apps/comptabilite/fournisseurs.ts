@@ -23,11 +23,12 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { createElement, lazy, Suspense } from 'react';
+import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
-import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { moneyInput, parseMoney, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { BILL_PATH, listWith, NEEDS, paymentsButton, PURCHASE_ORDER_LIST_PATH, SUPPLIER_PAYMENT_PATH } from '../ventes/links';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
@@ -145,6 +146,7 @@ export interface BillLine {
   /** B1: the item of a line read from bills.get (a bill made from a purchase order / receipt); absent on a typed line. */
   itemId?: string | null;
   poServiceLineId?: string;
+  projectId?: string;
   /** B1: every line of a bill that has item lines is read-only (a mixed bill is refused as a whole on save). */
   locked?: boolean;
 }
@@ -178,10 +180,19 @@ export function computeLineVat(htCentimes: number, rateBp: number): number {
 
 type LineAmounts = Pick<BillLine, 'total' | 'vat' | 'vatRateBp' | 'historicalTtc'>;
 
+function invalidQuantity(line: BillLine): boolean {
+  return line.qty.trim() !== '' && (parseStockQty(line.qty) ?? 0) <= 0;
+}
+
+function invalidVat(l: Pick<BillLine, 'vat'>): boolean {
+  return l.vat.trim() !== '' && (parseMoney(l.vat) ?? -1) < 0;
+}
+
 function lineAmounts(l: LineAmounts) {
+  if (invalidVat(l)) return { ht: null, vat: null, ttc: null };
   if (l.historicalTtc !== undefined) return { ht: null, vat: null, ttc: l.historicalTtc };
   const ht = parseMoney(l.total);
-  const vat = parseMoney(l.vat) ?? (ht !== null && l.vatRateBp ? computeLineVat(ht, Number(l.vatRateBp)) : null);
+  const vat = l.vat.trim() ? parseMoney(l.vat) : (ht !== null && l.vatRateBp ? computeLineVat(ht, Number(l.vatRateBp)) : null);
   return { ht, vat, ttc: ht === null ? null : ht + (vat ?? 0) };
 }
 
@@ -236,6 +247,7 @@ function billDraftBase(rec: Bill | null, seed: () => string): BillDraft {
       return {
         key: `${rec!.id}-${l.position}`,
         description: l.description ?? '',
+        ...(l.projectId ? { projectId: l.projectId } : {}),
         ...(l.poServiceLineId ? { poServiceLineId: l.poServiceLineId } : {}),
         qty: l.qty === null ? '' : qtyInput(l.qty),
         total: money(ht),
@@ -259,10 +271,11 @@ export function billLinesInput(lines: BillLine[]) {
   return lines
     .filter((l) => l.description.trim() || l.total.trim() || l.historicalTtc !== undefined)
     .map((l) => {
-      const qty = parseQty(l.qty);
+      const qty = parseStockQty(l.qty);
       const { vat, ttc } = lineAmounts(l);
       return {
         ...(l.description.trim() ? { description: l.description.trim() } : {}),
+        ...(l.projectId ? { projectId: l.projectId } : {}),
         ...(l.poServiceLineId ? { poServiceLineId: l.poServiceLineId } : {}),
         ...(qty !== null && qty > 0 ? { qty } : {}),
         ...(ttc !== null ? { lineTotalCentimes: ttc } : {}),
@@ -347,12 +360,16 @@ export function billUpdateLines(lines: BillLine[], rec: Bill): ReturnType<typeof
 }
 
 export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null, kind: 'invoice' | 'credit_note' = 'invoice'): Promise<string> {
+  if (d.lines.some(invalidQuantity)) throw new ApiFailure(400, 'invalid_quantity');
+  if (invalidVat(d) || d.lines.some(invalidVat)) throw new ApiFailure(400, 'invalid_amount');
   const header = billHeaderInput(d);
   if (!rec) {
     const lines = billLinesInput(d.lines);
     const event = proposeEvent(d.seed);
     try {
-      return (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
+      const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
+      if (proposeEvents.get(d.seed) === event) proposeEvents.delete(d.seed);
+      return id;
     } catch (e) {
       event.afterFailure(refusalOf(e));
       throw e;
@@ -448,7 +465,12 @@ export const confirmBillAction = a('confirm', {
     supplier_discount_account_unavailable: 'compta:money.refusal.supplier_discount_account_unavailable' as LabelKey,
     supplier_discount_stock_return: 'compta:money.refusal.supplier_discount_stock_return' as LabelKey,
   },
-  run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
+  run: async (c, r) => {
+    const clientEventId = confirmEvent(r.id);
+    const result = await c.callOp(billsConfirm, { clientEventId, billId: r.id, receiveLocationId: null });
+    if (confirmEvents.get(r.id) === clientEventId) confirmEvents.delete(r.id);
+    return result;
+  },
 });
 
 const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
@@ -536,10 +558,12 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     title: (r) => (r ? billNumber(r) : null),
     toDraft: (r) => billDraft(r),
     validate(d) {
-      const e: Record<string, 'required' | 'invalidAmount'> = {};
+      const e: Record<string, 'required' | 'invalidAmount' | 'invalidNumber'> = {};
       if (!d.supplier) e.supplier = 'required';
       if (d.total.trim() && parseMoney(d.total) === null) e.total = 'invalidAmount';
-      if (d.vat.trim() && parseMoney(d.vat) === null) e.vat = 'invalidAmount';
+      if (invalidVat(d)) e.vat = 'invalidAmount';
+      if (d.lines.some(invalidQuantity)) e.lines = 'invalidNumber';
+      if (d.lines.some(invalidVat)) e.lines = 'invalidAmount';
       return e;
     },
     save: (client, d, rec) => saveBill(client, d, rec, kind),
@@ -657,6 +681,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
         {
           id: 'vat',
           labelKey: b('line.vat'),
+          nonnegativePrice: true,
           widget: 'money',
           width: 106,
           get: (l) => l.vat,

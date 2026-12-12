@@ -2,12 +2,12 @@
 // screen so it can be tested. Nothing moves stock here: deliveries.create makes a DRAFT note; stock goes out only
 // when the note is validated (deliveries.post, PIN, in Inventaire).
 // Rules: only item lines of an open order, only what is still to deliver; the quantity is in the LINE's unit (the
-// server converts, the web never does) and may not exceed what is left (the server checks again when the note is
+// server converts, the web previews in base units) and may not exceed what is left (the server checks again when the note is
 // posted: over_delivered). One event id per dialog, made when it opens and reused on "Réessayer"; the body is
 // fixed the first time it is built, so a retry sends exactly the same request.
 import { deliveriesCreate, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { parseQty } from '../../views/form/parse';
+import { parseStockQty } from '../../views/form/parse';
 
 type Order = NonNullable<OpOutput<typeof ordersGet>>;
 export type DeliveryInput = Omit<OpInput<typeof deliveriesCreate>, 'clientEventId'>;
@@ -19,6 +19,7 @@ export interface DeliverableLine {
   description: string;
   /** What is left to deliver, in the line's unit ("2,5"): the quantity the dialog starts with and its ceiling. */
   remaining: number;
+  factorToBase: string;
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -30,9 +31,28 @@ export function deliverableLines(order: Order): DeliverableLine[] {
   for (const l of order.lines) {
     if (!l.itemId || l.deliveredLineQty === null) continue;
     const remaining = Math.max(0, round3(Number(l.qty) - Number(l.deliveredLineQty) - Number(l.returnedLineQty ?? 0)));
-    if (remaining > 0) out.push({ orderLineId: l.orderLineId, itemId: l.itemId, unitId: l.unitId, description: l.description, remaining });
+    if (remaining > 0) out.push({ factorToBase: l.factorToBase ?? String(Number(l.orderedQty) / Number(l.qty)), orderLineId: l.orderLineId, itemId: l.itemId, unitId: l.unitId, description: l.description, remaining });
   }
   return out;
+}
+
+export function deliveryNeeds(lines: DeliverableLine[], typed: Readonly<Record<string, string>>) {
+  const needs: { itemId: string; qtyBase: number }[] = [];
+  for (const l of lines) {
+    const text = typed[l.orderLineId];
+    if (!text?.trim()) continue;
+    const qty = parseStockQty(text);
+    if (qty === null || qty > l.remaining) return [];
+    if (!qty) continue;
+    const [whole, fraction = ''] = l.factorToBase.split('.');
+    if (!/^\d+(?:\.\d+)?$/.test(l.factorToBase)) return [];
+    const scale = 10n ** BigInt(fraction.length);
+    const milli = BigInt(Math.round(qty * 1000)) * BigInt(whole + fraction);
+    const qtyBase = Number((milli + scale / 2n) / scale) / 1000;
+    if (qtyBase <= 0) return [];
+    needs.push({ itemId: l.itemId, qtyBase });
+  }
+  return needs;
 }
 
 /** Whether the order form shows "Créer une livraison": something is left to deliver. */
@@ -49,9 +69,8 @@ export function planDelivery(order: Order, typed: Readonly<Record<string, string
   for (const l of deliverableLines(order)) {
     const text = (typed[l.orderLineId] ?? '').trim();
     if (text === '') continue;
-    const qty = parseQty(text);
-    if (qty === null || qty < 0) return { error: 'invalid' };
-    const q = round3(qty);
+    const q = parseStockQty(text);
+    if (q === null) return { error: 'invalid' };
     if (q === 0) continue;
     if (q > l.remaining) return { error: 'too_much' };
     lines.push({ itemId: l.itemId, ...(l.unitId ? { unitId: l.unitId } : {}), ...(l.description.trim() ? { description: l.description.trim().slice(0, 300) } : {}), qty: q, salesOrderLineId: l.orderLineId });

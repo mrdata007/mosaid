@@ -243,6 +243,28 @@ describe('paid reader in the worker', () => {
 });
 
 describe('QA fixes', () => {
+  it('continues the batch when loading pages and reporting the failure both throw', async () => {
+    const bad = await send('rep', [jpeg()]);
+    const good = await send('chef_chantier', [jpeg()]);
+    const { api, calls } = fakeApi(async () => message({ content: [{ type: 'text', text: JSON.stringify(answer('Independent')) }] }));
+    const broken: DbPool = {
+      async connect() {
+        const conn = await pool.connect();
+        return {
+          query: <T>(sql: string, params?: unknown[]) => params?.[0] === bad && /intake\.job_(pages|failed)/.test(sql)
+            ? Promise.reject(new Error('db blip')) : conn.query<T>(sql, params),
+          release: (d?: boolean) => conn.release(d),
+        };
+      },
+      end: async () => undefined,
+    };
+    const reader = new ModelDocReader(anthropicModelClient(api));
+    const result = await runInboxOnce({ pool: broken, reader, files: diskStore(dir), masterKey: master, log, batch: 20 });
+    expect(result[bad]).toBe('report_failed');
+    expect(result[good]).toBe('drafted');
+    expect(calls).toHaveLength(1);
+  });
+
   /** A pool whose apply_reading always fails (a database error after the paid call). */
   const failingApply: () => DbPool = () => ({
     connect: async () => {

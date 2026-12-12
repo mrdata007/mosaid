@@ -23,6 +23,7 @@ export function opKey<T extends OpDef>(op: T, input: OpInput<T>): readonly [stri
 }
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiFailure && error.detail === 'cancelled') return false;
   if (error instanceof ApiFailure && error.status >= 400 && error.status < 500) return false;
   if (error instanceof ApiFailure && (error.code === 'bad_answer' || error.code === 'invalid_input')) return false;
   return failureCount < 2;
@@ -99,7 +100,7 @@ export function useOp<T extends OpDef>(op: T, input: OpInput<T>, options: { enab
   const client = useApiClient();
   return useQuery<OpOutput<T>, ApiFailure>({
     queryKey: opKey(op, input),
-    queryFn: () => client.callOp(op, input),
+    queryFn: ({ signal }) => client.callOp(op, input, signal),
     enabled: options.enabled ?? true,
     ...(options.retry === false ? { retry: false } : {}),
     ...(options.keepPrevious ? { placeholderData: keepPreviousData } : {}),
@@ -115,10 +116,10 @@ export function useLazyOp<T extends OpDef>(name: string, load: () => Promise<T>,
   const client = useApiClient();
   return useQuery<OpOutput<T>, ApiFailure>({
     queryKey: [name, input] as const,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const op = await load();
       if (op.name !== name) throw new Error(`useLazyOp: loaded ${op.name}, expected ${name}`);
-      return client.callOp(op, input);
+      return client.callOp(op, input, signal);
     },
   });
 }

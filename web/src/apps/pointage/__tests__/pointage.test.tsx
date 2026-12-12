@@ -4,7 +4,7 @@
 // CIN in the note, wrong type refused, shared phone refused), the office (validate, self-validation refused,
 // proposal_pending, refuse with a reason), the new workers (accept with / without wages.edit, self-decision
 // refused, ID card on demand), the month (gross only with wages.view, "Sans n° CNSS", CSV export).
-import { attendanceSheetSave, mePermissions, payrollRunsList, workersPropose, workersReject, type OpOutput } from '@erp/contract';
+import { chantiersList, attendanceSheetSave, mePermissions, payrollRunsList, workersPropose, workersReject, type OpOutput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -27,12 +27,19 @@ const SITE_PHONE = ['attendance.draft'];
 const OFFICE = ['attendance.approve', 'employees.view', 'employees.edit', 'sites.view', 'sites.view_all', 'drive.view'];
 const apps = [...APPS.filter((a) => a.id !== POINTAGE.id), POINTAGE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: PointageOptions } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; waitForSave?: Promise<void>; server?: PointageOptions } = {}) {
   const s = pointageServer(opts.server);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? CHIEF), ...companyServer({ isOwner: opts.server?.isOwner ?? false }), ...s.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
     'POST /v1/files': photoUploadRoute,
   });
+  if (opts.waitForSave) {
+    const post = transport.post;
+    transport.post = async (path, ...args) => {
+      if (path.endsWith(attendanceSheetSave.name)) await opts.waitForSave;
+      return post(path, ...args);
+    };
+  }
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -108,6 +115,75 @@ describe('M-PT-01 Appel du jour', () => {
     expect(screen.queryByRole('button', { name: 'Signer' })).toBeNull();
     expect(within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' })).toBeDisabled();
     expect(within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('resolves the requested site on the second page and never silently opens another site', async () => {
+    const sites = Object.values(SITES);
+    const rows = Array.from({ length: 81 }, (_, i) => ({
+      projectId: i === 80 ? SITES.anfa.id : `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      name: i === 80 ? SITES.anfa.name : 'Site ' + i, number: i + 1, year: 2026, city: sites[0]!.city, address: '',
+      projectStatus: 'accepted' as const, archived: false, siteMode: 'direct' as const, siteLocationId: null,
+      siteChiefEmployeeId: null, siteChiefName: null, myRole: null, memberCount: 0, plannedStart: null, plannedEnd: null,
+      progressBp: null, openRequests: 0,
+    }));
+    const page = fixture(chantiersList, q => ({ rows: rows.slice(q.offset, q.offset + q.limit), total: 81, groups: [], totals: null }));
+    const { calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`, { first: [page, page] });
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    expect(calls(chantiersList.name).map(c => c.input)).toMatchObject([{ offset: 0 }, { offset: 80 }]);
+    expect(calls('attendance.sheet_get')[0]!.input).toMatchObject({ projectId: SITES.anfa.id });
+    cleanup();
+    const missing = renderAt('/a/pointage/appel?site=missing');
+    await screen.findByText("Ce chantier n'est pas visible pour vous.", { selector: ':not(option)' });
+    expect(missing.calls('attendance.sheet_get')).toHaveLength(0);
+  });
+
+  it('freezes marks and overtime while the sheet save is in flight', async () => {
+    let release!: () => void;
+    const waitForSave = new Promise<void>(resolve => { release = resolve; });
+    const { user, calls } = renderAt('/a/pointage/appel?site=' + SITES.anfa.id, { waitForSave });
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    const mark = within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' });
+    await user.click(mark);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(mark).toBeDisabled();
+    for (const control of within(card('Ahmed Benali')).getAllByRole('button')) expect(control).toBeDisabled();
+    await user.dblClick(mark);
+    expect(mark).toHaveAttribute('aria-pressed', 'true');
+    release();
+    await screen.findByText('Brouillon');
+    expect(calls('attendance.sheet_save')).toHaveLength(1);
+    await waitFor(() => expect(mark).toBeEnabled());
+  });
+
+  it('warns about unavailable storage and allows a retry without losing the mark', async () => {
+    const { user } = renderAt('/a/pointage/appel?site=' + SITES.anfa.id, { first: [failure(attendanceSheetSave, 503, 'internal')] });
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    const mark = within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' });
+    await user.click(mark);
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('denied', 'SecurityError'); });
+    try {
+      await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Stockage indisponible');
+      expect(screen.queryByText(/gardé sur ce téléphone/)).toBeNull();
+      expect(mark).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      spy.mockRestore();
+    }
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await screen.findByText('Brouillon');
+    expect(outboxEntries()).toHaveLength(0);
+  });
+
+  it('retains local changes on a stale save and offers explicit recovery', async () => {
+    const { user } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`, { first: [failure(attendanceSheetSave, 409, 'stale')] });
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    const mark = within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' });
+    await user.click(mark);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('autre appareil');
+    expect(mark).toHaveAttribute('aria-pressed', 'true');
+    expect(mark).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Charger la version du serveur' })).toBeInTheDocument();
   });
 
   it('a network failure keeps the same event id and the same phone clock: "appuyez encore" sends the same save', async () => {

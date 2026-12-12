@@ -452,3 +452,25 @@ function wrap(db: Db): TestDb {
       ),
   };
 }
+
+it('counts an overlapping start before its finish without charging open time', async () => {
+  const s = await fresh();
+  const first = await newRun(s.as('office'), s.prod.product, '1');
+  const second = await newRun(s.as('office'), s.prod.product, '1');
+  const tap = async (kind: 'start' | 'finish', minute: number) => {
+    await t.asUser(s.as('worker'), q => q('SELECT app.record_step_event($1,$2,$3,$4,$5,$6)',
+      [crypto.randomUUID(), second, s.prod.s1, s.prod.e1, kind, at(minute)]));
+    await acceptPendingSteps(t, s.as('office'), second);
+  };
+  await tap('start', 30);
+  await work(s, first, s.prod.s1, s.prod.e1, 0, 90);
+  await close(s.as('office'), first);
+  await expect(close(s.as('office'), second)).rejects.toThrow('run_not_closable');
+  await tap('finish', 120);
+  await close(s.as('office'), second);
+  for (const run of [first, second]) {
+    expect(await stepMinutes(s.as('owner'), run)).toEqual([{ minutes: 60, labour: 6000 }]);
+    expect(await t.asAdmin(q => q('SELECT daily_labour FROM run_step_totals WHERE run_id=$1', [run])))
+      .toEqual([{ daily_labour: { '2026-03-10': 6000 } }]);
+  }
+});

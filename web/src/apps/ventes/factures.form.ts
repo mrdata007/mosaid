@@ -307,7 +307,12 @@ export const creditPostAction: FormAction<Invoice> = a('post', {
     batch_required: k('errors.credit_batch_required'),
     invalid_event: k('errors.credit_invalid_event'),
   },
-  run: (c, r) => c.callOp(creditNotesPost, { clientEventId: creditPostEvent(r.id), creditNoteId: r.id }),
+  run: async (c, r) => {
+    const clientEventId = creditPostEvent(r.id);
+    const result = await c.callOp(creditNotesPost, { clientEventId, creditNoteId: r.id });
+    if (creditPostEvents.get(r.id) === clientEventId) creditPostEvents.delete(r.id);
+    return result;
+  },
 });
 
 /**

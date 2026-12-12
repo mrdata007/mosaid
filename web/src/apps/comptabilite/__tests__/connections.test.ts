@@ -4,9 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiClient } from '../../../api/client';
 import { parseViewState } from '../../../views/url-state';
-import { poSmartButtons, type PurchaseOrder } from '../../achats/commandes.form';
+import { ApiFailure } from '../../../api/errors';
+import { createEvent, poDraft, savePo, poSmartButtons, type PurchaseOrder } from '../../achats/commandes.form';
 import { paymentSmartButtons, type Payment } from '../clients';
-import { BILL_FORM, billDraft, billLinesUnchanged, BillLinesLockedError, saveBill, supplierSmartButtons, type Bill, type Supplier } from '../fournisseurs';
+import { proposeEvent, BILL_FORM, billDraft, billLinesUnchanged, BillLinesLockedError, saveBill, supplierSmartButtons, type Bill, type Supplier } from '../fournisseurs';
 
 const facet = (to: string | undefined) => parseViewState(to!.split('?')[1] ?? '');
 
@@ -146,4 +147,23 @@ describe('L7 supplier "Achats" and L4 purchase order -> bills', () => {
     expect(two.count).toBe(2);
     expect(facet(two.to).search).toEqual([{ field: 'supplier', text: 'Bois du Souss' }]);
   });
+});
+
+it('retains ambiguous creation ids and releases each successful order and bill', async () => {
+  const { client } = recorder();
+  const offline: ApiClient = { ...client, callOp: async () => { throw new ApiFailure(0, 'network'); } };
+  const po = { ...poDraft(null), supplier: { value: SUPPLIER, label: 'Bois' } };
+  const d = billDraft(bill([{}]));
+  for (let i = 0; i < 3; i++) {
+    const order = createEvent(po.seed);
+    const proposal = proposeEvent(d.seed);
+    await expect(savePo(offline, po, null)).rejects.toThrow('network');
+    await expect(saveBill(offline, d, null)).rejects.toThrow('network');
+    expect(createEvent(po.seed)).toBe(order);
+    expect(proposeEvent(d.seed)).toBe(proposal);
+    await savePo(client, po, null);
+    await saveBill(client, d, null);
+    expect(createEvent(po.seed)).not.toBe(order);
+    expect(proposeEvent(d.seed)).not.toBe(proposal);
+  }
 });

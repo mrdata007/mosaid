@@ -60,6 +60,8 @@ export const deliveriesGet = defineOp({
         description: z.string(),
         unitId: Id,
         qty: Decimal,
+        qtyBase: Decimal.nullable().optional(),
+        baseUnitId: Id.nullable().optional(),
         salesOrderLineId: Id.nullable(),
         /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
         returnedQty: Decimal,
@@ -228,6 +230,8 @@ export const invoicesGet = defineOp({
         description: z.string(),
         unitId: Id.nullable(),
         qty: Decimal,
+        qtyBase: Decimal.nullable().optional(),
+        baseUnitId: Id.nullable().optional(),
         unitPriceCentimes: z.number().int(),
         /** 0717 GA-09: the order line's list price and discount (bp) kept on the invoice / credit note; null on a plain price. */
         listPriceCentimes: z.number().int().nullable().optional(),

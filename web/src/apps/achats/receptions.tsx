@@ -17,7 +17,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { parseDateText, parseQty, qtyInput } from '../../views/form/parse';
+import { parseDateText, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
 import { RECEPTION_FORM as INV_RECEPTION_FORM, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
 import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, OverReceiptRefusal, receiptRefusalText, useReceivingLocations, useTrackedItems, type OverLine } from '../inventaire/receipt-lots';
@@ -76,7 +76,7 @@ export function receiveInput(lines: ReceiveLine[]): { itemId: string; unitId: nu
   const out = [];
   for (const l of lines) {
     if (!l.qty.trim()) continue;
-    const q = parseQty(l.qty);
+    const q = parseStockQty(l.qty);
     if (q === null || q < 0) return null;
     const expiry = parseDateText(l.expiryText ?? '');
     if (q > 0) out.push({ itemId: l.itemId, unitId: null, qty: q, poLineId: l.poLineId, description: null, batchNumber: l.lot?.trim() || null, expiryDate: expiry === 'invalid' ? null : expiry });
@@ -94,7 +94,7 @@ const minus = (a: number, b: number) => String(Math.round((a - b) * 1000) / 1000
 export function receiveOverLines(lines: ReceiveLine[]): OverLine[] {
   const out: OverLine[] = [];
   for (const l of lines) {
-    const q = parseQty(l.qty);
+    const q = parseStockQty(l.qty);
     const left = Number(l.remaining);
     if (q === null || !Number.isFinite(left) || q <= left) continue;
     out.push({ n: 0, name: l.itemName, ordered: l.ordered ?? null, received: l.received ?? null, qty: String(q), over: minus(q, Math.max(left, 0)) });
@@ -107,7 +107,7 @@ export function receiveOverLines(lines: ReceiveLine[]): OverLine[] {
  * not a date (by product name); null = nothing to say.
  */
 export function receiveLotProblem(lines: ReceiveLine[], tracked: ReadonlySet<string>): string | null {
-  const received = lines.filter((l) => (parseQty(l.qty) ?? 0) > 0);
+  const received = lines.filter((l) => (parseStockQty(l.qty) ?? 0) > 0);
   const noLot = received.filter((l) => tracked.has(l.itemId) && !l.lot?.trim());
   if (noLot.length > 0) return i18n.t('receiptLots.lotsMissing', { ns: 'inventaire', names: noLot.map((l) => l.itemName).join(', ') });
   const badDate = received.filter((l) => parseDateText(l.expiryText ?? '') === 'invalid');
@@ -164,6 +164,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
   // 0732 (GA-03): the over-receipt question, shown in place of this dialog while asked; stale = asked again with fresh figures
   const [asking, setAsking] = useState<{ lines: OverLine[]; stale: boolean } | null>(null);
   const storeApplied = useRef(false);
+  const draftContent = useRef<string | null>(null);
 
   /** `yes` = "Recevoir quand même" was clicked: receipts.post carries confirmOver. */
   async function submit(post: boolean, yes = false) {
@@ -177,7 +178,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
     if (badExpiry) return setMessage(badExpiry);
     if (post && lotProblem) return setMessage(lotProblem);
     // STK-02: an already expired lot: said once, the second Valider receives it anyway
-    const expired = hasExpiredLot(null, { lines: lines.filter((l) => (parseQty(l.qty) ?? 0) > 0).map((l) => ({ expiryText: l.expiryText ?? '' })) });
+    const expired = hasExpiredLot(null, { lines: lines.filter((l) => (parseStockQty(l.qty) ?? 0) > 0).map((l) => ({ expiryText: l.expiryText ?? '' })) });
     if (post && expired && !expiredAsked) {
       setExpiredAsked(true);
       return setMessage(label(lk('expiredAgain')));
@@ -196,6 +197,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
     try {
       if (id === null) {
         try {
+          draftContent.current ??= JSON.stringify(input);
           id = (await client.callOp(receiptsDraft, { clientEventId: draftEvent.current, supplierId: rec.supplierId, purchaseOrderId: rec.id, photoPath: null, lines: input })).id;
           setReceiptId(id);
         } catch (e) {
@@ -208,6 +210,25 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
       }
       // review B2: the store chosen (not the default one) is set on the draft before anything else; a failure keeps
       // the draft, says so, and the next click sets it again (never validated into the default store by mistake)
+      // Creation replays by event id. An edited retry must explicitly reconcile
+      // the returned draft before the server may post any movement.
+      const content = JSON.stringify(input);
+      if (draftContent.current !== content) {
+        const receipt = id;
+        if (!mayChooseStore) {
+          setMessage(label(k('receive.keptDraft')));
+          return;
+        }
+        try {
+          const replacement = input.map(l => ({ ...l, lineTotalCentimes: null, vatCentimes: null }));
+          await withEvent(`receipt-lines:${receipt}:${content}`, clientEventId =>
+            client.callOp(receiptsUpdate, { clientEventId, receiptId: receipt, header: {}, lines: replacement }));
+          draftContent.current = content;
+        } catch (e) {
+          setMessage(`${refusalText(e, refusalOf(e))} ${label(k('receive.keptDraft'))}`);
+          return;
+        }
+      }
       if (mayChooseStore && store !== null && store !== stores.defaultId && !storeApplied.current) {
         const receipt = id;
         try {

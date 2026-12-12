@@ -46,6 +46,20 @@ const rem = async (po: string) =>
   (await t.asUser(L.as('achats'), (q) => q<{ r: string; x: string }>('SELECT received_qty_base::text AS r, remaining_qty_base::text AS x FROM app.po_remaining($1)', [po])))[0]!;
 
 describe('app.po_remaining and supplier returns (#96)', () => {
+  it('counts replacements in open supply until a confirmed credit settles them', async () => {
+    const incoming = () => val<number>(L.as('admin'),
+      'SELECT coalesce(sum(on_order_qty_base),0)::int AS v FROM app.po_open_on_order() WHERE item_id=$1', [L.cat.wood]);
+    const baseline = await incoming();
+    const { po, pl } = await order(10);
+    const r = await receive(po, pl, 10);
+    const { inv, rl } = await billAndReturn(r, 10, 4, 'Reorder');
+    expect(await incoming()).toBe(baseline + 4);
+    await creditBack(inv, rl, 2, 'Partial');
+    expect(await incoming()).toBe(baseline + 2);
+    await receive(po, pl, 2);
+    expect(await incoming()).toBe(baseline);
+  });
+
   it('receive 10, return 4 for replacement -> 4 remaining; a receipt of 4 closes it again', async () => {
     const { po, pl } = await order(10);
     const r = await receive(po, pl, 10);

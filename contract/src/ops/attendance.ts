@@ -109,6 +109,7 @@ export const SheetView = z.strictObject({
       id: Id,
       status: SheetStatus,
       deviceAt: z.string().nullable(),
+      revision: z.number().int().positive().optional(),
       proofPhotoPath: z.string().nullable(),
       /** Present + half-day rows when signed; null before. */
       headCount: z.number().int().nullable(),
@@ -178,6 +179,7 @@ export const attendanceSheetSave = defineOp({
     workDate: IsoDate,
     /** The phone's clock when the roll call was made (the server time is kept apart). */
     deviceAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    expectedRevision: z.number().int().nonnegative().optional(),
     proofPhotoPath: PhotoPath.nullable().default(null),
     days: z.array(DayInput).max(300),
   }),
@@ -188,7 +190,7 @@ export const attendanceSheetSave = defineOp({
 /** attendance.draft (no PIN since the 2026-12-04 PIN reduction: pay is gated at payroll); never from a shared shop phone (403). brouillon -> signe. */
 export const attendanceSheetSign = defineOp({
   name: 'attendance.sheet_sign',
-  input: z.strictObject({ clientEventId: Id, sheetId: Id }),
+  input: z.strictObject({ clientEventId: Id, sheetId: Id, expectedRevision: z.number().int().positive().optional() }),
   output: IdAnswer,
 });
 

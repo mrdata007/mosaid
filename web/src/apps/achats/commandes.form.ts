@@ -23,7 +23,7 @@ import {
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
-import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { moneyInput, parseMoney, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { MoneyEvent, refusalOf } from '../comptabilite/money';
 import { purchasePicker } from '../PurchaseQuickCreate';
@@ -110,8 +110,8 @@ export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => cr
  */
 export function poLinesInput(lines: PoLineDraft[]) {
   return lines.map((l) => {
-    if (l.service && !l.item) return { serviceLabel: l.service.label, serviceUnit: l.service.unit, qty: parseQty(l.qty)!, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
-    const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseQty(l.qty)! };
+    if (l.service && !l.item) return { serviceLabel: l.service.label, serviceUnit: l.service.unit, qty: parseStockQty(l.qty)!, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
+    const base = { itemId: l.item!.value, unitId: l.unitId!, qty: parseStockQty(l.qty)! };
     return l.typed ? { ...base, ...l.typed } : { ...base, unitPriceCentimes: parseMoney(l.price)!, vatRateBp: Number(l.vatRateBp) };
   });
 }
@@ -146,7 +146,7 @@ export function parsePoPrefill(state: unknown): PoPrefill | null {
     const lines: PoPrefill['lines'] = [];
     for (const l of v.lines as Record<string, unknown>[]) {
       if (!isText(l.itemId, 40) || !uuid.test(l.itemId) || !isText(l.unitId, 40) || !uuid.test(l.unitId) || !isText(l.name, 200) || !isText(l.qty, 20)) return null;
-      const q = parseQty(l.qty);
+      const q = parseStockQty(l.qty);
       if (q === null || q <= 0) return null;
       lines.push({ itemId: l.itemId, name: l.name, unitId: l.unitId, qty: l.qty });
     }
@@ -171,7 +171,7 @@ export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumb
   const priced = d.lines.filter((l) => !l.typed);
   if (d.lines.length === 0) e.lines = 'noLines';
   else if (d.lines.some((l) => !l.service && (!l.item || !l.unitId)) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
-  else if (d.lines.some((l) => { const q = parseQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
+  else if (d.lines.some((l) => { const q = parseStockQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (priced.some((l) => { const p = parseMoney(l.price); return p === null || p < 0; })) e.lines = 'invalidAmount';
   return e;
 }
@@ -192,7 +192,9 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
   if (!rec) {
     const event = createEvent(d.seed);
     try {
-      return (await client.callOp(purchaseOrdersCreate, { clientEventId: event.current, supplierId: d.supplier!.value, lines, expectedDate: d.expectedDate, supplierRef })).id;
+      const id = (await client.callOp(purchaseOrdersCreate, { clientEventId: event.current, supplierId: d.supplier!.value, lines, expectedDate: d.expectedDate, supplierRef })).id;
+      if (createEvents.get(d.seed) === event) createEvents.delete(d.seed);
+      return id;
     } catch (e) {
       event.afterFailure(refusalOf(e));
       throw e;

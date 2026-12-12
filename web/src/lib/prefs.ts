@@ -15,9 +15,18 @@ export function readPref<T>(key: string, fallback: T, valid: (v: unknown) => v i
 }
 
 export function writePref(key: string, value: unknown): void {
+  tryWritePref(key, value);
+}
+
+export function tryWritePref(key: string, value: unknown): boolean {
   try {
-    globalThis.localStorage?.setItem(PREFIX + key, JSON.stringify(value));
+    const storage = globalThis.localStorage;
+    if (!storage) return false;
+    const raw = JSON.stringify(value);
+    storage.setItem(PREFIX + key, raw);
+    return storage.getItem(PREFIX + key) === raw;
   } catch {
+    return false;
     // storage full or off: the preference simply is not kept
   }
 }

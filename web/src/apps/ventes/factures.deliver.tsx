@@ -54,7 +54,7 @@ export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const sending = useRef(false);
-  const hint = deliveryStoreHintText(stores.byLocation, chosen, lines.map((l) => ({ itemId: l.itemId!, qtyBase: Number(l.qty) })));
+  const hint = deliveryStoreHintText(stores.byLocation, chosen, lines.map((l) => ({ itemId: l.itemId!, qtyBase: Number(l.qtyBase ?? l.qty) })));
 
   async function post() {
     if (sending.current || !chosen) return;
@@ -113,7 +113,7 @@ export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: 
         <div role="alert">
           <p className="o-dialog__text">{t(`deliverPost.refusal.${problem}`)}</p>
           {problem === 'insufficient_stock' && chosen && (
-            <ShortStockDetail rec={{ locationId: chosen, lines: lines.map((l) => ({ itemId: l.itemId!, description: l.description, unitId: l.unitId ?? '', qty: l.qty })) }} />
+            <ShortStockDetail rec={{ locationId: chosen, lines: lines.map((l) => ({ itemId: l.itemId!, description: l.description, unitId: l.baseUnitId ?? l.unitId ?? '', qty: l.qtyBase ?? l.qty })) }} />
           )}
         </div>
       )}

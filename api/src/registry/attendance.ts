@@ -44,7 +44,7 @@ export const ATTENDANCE_ENTRIES = [
   }),
 
   registerOp(attendanceSheetSave, {
-    sql: `SELECT app.attendance_sheet_save_once($1, $2, $3::date, $4::timestamptz, $5, $6::jsonb)::text AS id`,
+    sql: `SELECT app.attendance_sheet_save_once($1, $2, $3::date, $4::timestamptz,  $5, $6::jsonb, $7::integer)::text AS id`,
     params: (i) => [
       i.clientEventId,
       i.projectId,
@@ -52,14 +52,15 @@ export const ATTENDANCE_ENTRIES = [
       i.deviceAt,
       i.proofPhotoPath,
       JSON.stringify(i.days.map((d) => snakeKeys(d))),
+      i.expectedRevision ?? 0,
     ],
     guard: { permission: 'attendance.draft' },
     map: idOf,
   }),
 
   registerOp(attendanceSheetSign, {
-    sql: `SELECT app.attendance_sheet_sign_once($1, $2)::text AS id`,
-    params: (i) => [i.clientEventId, i.sheetId],
+    sql: `SELECT app.attendance_sheet_sign_once($1, $2, $3::integer)::text AS id`,
+    params: (i) => [i.clientEventId, i.sheetId, i.expectedRevision ?? null],
     guard: { permission: 'attendance.draft' },
     map: idOf,
   }),

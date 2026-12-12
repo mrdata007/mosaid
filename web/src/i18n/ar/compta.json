@@ -425,6 +425,9 @@
       "reasonReturn": "إرجاع",
       "reasonDiscount": "خصم خارج الفاتورة",
       "reasonSaved": "تم حفظ سبب إشعار الدائن.",
+      "loadingOriginal": "جارٍ البحث عن الفاتورة…",
+      "noOriginal": "لا توجد فاتورة لهذا المورد بهذا المرجع.",
+      "retryOriginal": "إعادة المحاولة",
       "originalReference": "مرجع فاتورة المورد",
       "originalInvoice": "الفاتورة الأصلية",
       "chooseOriginal": "اختر فاتورة"

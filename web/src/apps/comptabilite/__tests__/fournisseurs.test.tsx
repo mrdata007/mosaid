@@ -648,3 +648,22 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     expect(screen.queryByRole('heading', { name: 'Brouillon' })).toBeNull();
   });
 });
+
+it('filters the original by supplier before the 30-row limit and recovers from an empty search', async () => {
+  const credit = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: null };
+  const original = { ...bill('withFile'), id: billId(901), supplierRef: 'X', supplierId: credit.supplierId, status: 'confirmed' as const, invoiceDate: '2025-04-01' };
+  const others = Array.from({ length: 40 }, (_, i) => ({ ...original, supplierId: supplierId(950 + i), id: billId(950 + i), invoiceDate: '2026-04-01' }));
+  const { user, calls } = renderAt('/a/comptabilite/remboursements/' + credit.id, {
+    first: [fixture(billsGet, credit)], extraBills: [...others, original],
+  });
+  await user.click(await screen.findByRole('button', { name: 'Motif de l’avoir' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Motif de l’avoir' }));
+  await user.selectOptions(dialog.getByRole('combobox', { name: 'Motif de l’avoir' }), 'discount');
+  const ref = dialog.getByRole('textbox', { name: 'Référence de la facture fournisseur' });
+  await user.type(ref, 'Z');
+  await dialog.findByText(/Aucune facture de ce fournisseur/);
+  await user.clear(ref);
+  await user.type(ref, 'X');
+  expect(await dialog.findByRole('option', { name: 'X' })).toHaveValue(original.id);
+  expect(calls('bills.list').at(-1)?.input).toMatchObject({ supplierId: credit.supplierId, limit: 30 });
+});

@@ -131,7 +131,8 @@ type ConfirmRec = { id: string; lines?: Bill['lines']; kind?: Bill['kind']; supp
 export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const w = useMoneyWrite(confirmEventOf(rec.id));
+  const [event] = useState(() => confirmEventOf(rec.id));
+  const w = useMoneyWrite(event);
   const ids = useId();
   // C5: ask for a receiving store only when at least one item line has no matched receipt.
   const bringsStock = !rec.lines || rec.lines.some((l) => l.itemId !== null && (l.receiptLineId ?? null) === null);
@@ -144,7 +145,10 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: 
   const submit = () =>
     void w.run(
       (clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: bringsStock ? receiveLocationOf(choice) : null }),
-      onClose,
+      () => {
+        if (confirmEvents.get(rec.id) === event) confirmEvents.delete(rec.id);
+        onClose();
+      },
       'compta:bills.confirmed' as LabelKey,
     );
   return (
@@ -285,10 +289,10 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
   const needsOriginal = reason === 'discount' && !rec.correctsId;
   const search = reference.trim();
   const originals = useOp(billsList, {
-    filters: ['confirmed', 'invoices'], search: search ? { field: 'reference', text: search } : null,
+    filters: ['confirmed', 'invoices'], ...(rec.supplierId ? { supplierId: rec.supplierId } : {}), search: search ? { field: 'reference', text: search } : null,
     groupBy: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 30, groupKey: null,
-  }, { enabled: needsOriginal && !!search });
-  const options = (originals.data?.rows ?? []).filter((bill) => bill.supplierId === rec.supplierId);
+  }, { enabled: needsOriginal && !!search && !!rec.supplierId });
+  const options = (originals.data?.rows ?? []).filter((bill) => bill.supplierId === rec.supplierId && bill.kind === 'invoice');
   const canSave = !w.busy && !w.blocked && (!needsOriginal || options.some((bill) => bill.id === originalId));
 
   function save() {
@@ -331,7 +335,9 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
             <option value="">{label(linkKey('chooseOriginal'))}</option>
             {options.map((bill) => <option key={bill.id} value={bill.id}>{bill.supplierRef ?? bill.invoiceDate ?? bill.id}</option>)}
           </select>
-          {originals.isError && <p role="alert">{label(linkKey('loadError'))}</p>}
+          {search && rec.supplierId && originals.isPending && <p role="status">{label(linkKey('loadingOriginal'))}</p>}
+          {search && (!rec.supplierId || (originals.isSuccess && !options.length)) && <p role="status">{label(linkKey('noOriginal'))}</p>}
+          {originals.isError && <p role="alert">{label(linkKey('loadError'))} <button type="button" className="o-btn o-btn--link" onClick={() => void originals.refetch()}>{label(linkKey('retryOriginal'))}</button></p>}
         </div>
       )}
       <RefusalLine refusal={w.refusal} />
