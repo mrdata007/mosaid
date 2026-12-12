@@ -201,7 +201,7 @@ export function badges(l: CalcLine): { qty: string; cost: string | null } {
 const UNITS_AR: Record<string, string> = {
   voyage: 'رحلة', voyages: 'رحلة', forfait: 'جزافي', ff: 'جزافي', pers: 'شخص', personne: 'شخص', personnes: 'شخص',
   j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
-  u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
+  u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', 'pièces': 'قطعة', pieces: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
   kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
   km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
 };

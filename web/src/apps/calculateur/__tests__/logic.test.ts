@@ -143,6 +143,8 @@ describe('screen polish helpers', () => {
     expect(unitText('kg', 'fr', '120')).toBe('kg');
     expect(unitText('pers.', 'fr', '6')).toBe('pers.');
     expect(unitText('pièce', 'ar', '120')).toBe('قطعة');
+    expect(unitText('pièces', 'ar')).toBe('قطعة');
+    expect(unitText('Pieces', 'ar')).toBe('قطعة');
     expect(unitText('pièce', 'fr')).toBe('pièce');
   });
 });

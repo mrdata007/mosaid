@@ -1049,9 +1049,12 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
         <span className="o-calc-bigprice__label">{t(e.quoteHtCentimes !== null ? 'editor.quotePrice' : 'editor.salePrice')}</span>
         {toPrice ? <span className="o-calc-bigprice__value">{t('editor.toPrice')}</span> : <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>}
         {key && (
-          <span className="o-calc-bigprice__key">
-            {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
-          </span>
+          <>
+            <span className="o-calc-bigprice__key">
+              {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
+            </span>
+            <span className="o-calc-help">{t('editor.keyUnitRounding')}</span>
+          </>
         )}
       </div>
       {showCost && <dl className="o-calc-figures o-calc-figures--small">

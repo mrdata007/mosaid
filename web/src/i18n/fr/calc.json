@@ -208,6 +208,7 @@
     "lowMargin": "sous le minimum",
     "markup": "Coefficient (sur le coût)",
     "keyUnit": "Prix par {{unit}}",
+    "keyUnitRounding": "Le prix unitaire affiché est calculé à partir du total HT, puis arrondi au centime.",
     "mode": "Marge calculée",
     "mode_margin": "Sur le prix de vente",
     "mode_markup": "Sur le coût",
