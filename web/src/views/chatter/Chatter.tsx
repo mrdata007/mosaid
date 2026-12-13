@@ -55,7 +55,9 @@ const PAGE = 30;
 // the documents panel (Drive ops, upload code) loads only when the paperclip is opened
 const RecordDocuments = lazy(() => import('../../apps/documents/RecordDocuments').then((m) => ({ default: m.RecordDocuments })));
 
-export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?: Date }) {
+export function Chatter({ record, now: fixedNow, documents }: {
+  record: ChatterRecord; now?: Date; documents?: { open: boolean; setOpen: (open: boolean) => void };
+}) {
   const { t } = useTranslation('views');
   const [now] = useState(() => fixedNow ?? new Date());
   const summary = useOp(chatterSummary, record);
@@ -63,7 +65,9 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
   const [planning, setPlanning] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState<string | null>(null);
-  const [docsOpen, setDocsOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const docsOpen = documents?.open ?? localOpen;
+  const setDocsOpen = documents?.setOpen ?? setLocalOpen;
   const queryClient = useQueryClient();
   const session = useSession();
   const canSeeDocs = usePermissions().has('drive.view');

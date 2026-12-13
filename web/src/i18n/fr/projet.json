@@ -182,6 +182,20 @@
     "site": "Chantier",
     "runs": "Fabrication"
   },
+  "timer": {
+    "title": "Temps de travail",
+    "stop": "Arrêter et vérifier",
+    "save": "Enregistrer en brouillon",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "leave": "Quitter le chronomètre ?",
+    "stay": "Revenir au chronomètre",
+    "close": "Quitter",
+    "discard": "Le temps et la description seront perdus.",
+    "unknown": "Vérifiez la feuille de temps avant de saisir une autre ligne. Réessayer garde la même référence.",
+    "running": "Laissez cette fenêtre ouverte pendant le travail. Aucun temps ne sera enregistré sans votre accord.",
+    "review": "Vérifiez les minutes entières et la date de début. Vous pouvez corriger la durée avant l’enregistrement."
+  },
   "actions": {
     "accept": "Accepter",
     "close": "Clôturer",

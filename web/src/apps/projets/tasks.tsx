@@ -3,8 +3,8 @@
 // project is read-only, 409 project_closed). G12: ONE status, the board column (the project's stage). The form's
 // "Étape" lists the project's columns and moves the task there (tasks.set_stage, as a drag would), the list and the
 // cards show it; the server's state only follows the column (a closing column = done) and keeps "Annulé", shown
-// only then. Assignees are employees with their faces (rule 5). Sub-tasks: one level, added from the parent's tab. "Lancer" (the timer),
-// the favourite star and the Gantt are stubs (replica build only).
+// only then. Assignees are employees with their faces (rule 5). Sub-tasks: one level, added from the parent's tab.
+// The task timer logs the user's draft hours. Documents opens the same panel as the paperclip.
 import { projectsList, taskStagesList, tasksCalendar, tasksCreate, tasksGet, tasksList, tasksSetStage, tasksUpdate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -21,6 +21,7 @@ import { withProjectEvent } from './events';
 import { formatMinutes, parseHours, stageText, type TaskStateId } from './logic';
 import { useTagOptions } from './projects';
 import { TaskLinesPanel } from './timesheets';
+import { TaskTimer } from './TaskTimer';
 import { pk, Refusal, StateDot, useEmployeeOptions } from './ui';
 
 export type Task = NonNullable<OpOutput<typeof tasksGet>>;
@@ -239,8 +240,9 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   status: () => '',
   steps: [],
   extraSteps: [],
-  smartButtons: () => [{ id: 'documents', labelKey: pk('smart.documents'), count: null, icon: 'document', stub: true }],
-  actions: (r) => (r ? [{ id: 'start', labelKey: pk('actions.start'), primary: true, stub: true }] : []),
+  smartButtons: () => [{ id: 'documents', labelKey: pk('smart.documents'), count: null, icon: 'document', attachments: true }],
+  actions: (r) => r && !r.archived && r.state !== 'cancelled' && r.state !== 'done' && r.projectStatus !== 'closed' && r.projectStatus !== 'cancelled'
+    ? [{ id: 'start', labelKey: pk('actions.start'), primary: true, needs: ['timesheets.log'], dialog: TaskTimer }] : [],
   gear: (r) => (r ? [{ id: 'archive', labelKey: pk('actions.archive'), stub: true }, { id: 'duplicate', labelKey: pk('actions.duplicate'), stub: true }] : []),
   left: [
     { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, stageId: null }), readOnly: (r) => r !== null } satisfies TF,
