@@ -122,11 +122,14 @@ function Items<D,L>({ def, draft, editable, change, ctx, error }: LinesProps<D,L
         </footer>
       </div>;
       const price = parseMoney(String(value('price') ?? ''));
+      const quantity = col('qty');
       const discount = value('discount');
       const content = <>
         <span className="o-desk-index">{String(i + 1).padStart(2,'0')}</span>
         <span className="o-desk-product"><bdi>{value('description') ? field('description') : field('product')}</bdi>{canEdit && <Icon name="edit" />}</span>
-        <span className="o-desk-equation"><bdi dir="ltr">{field('qty')}{times}{price !== null ? <Money centimes={price} /> : field('price')}</bdi>
+        <span className="o-desk-equation">
+          {price === null && quantity ? <>{label(quantity.labelKey)} <bdi>{field('qty')}</bdi></>
+            : <bdi dir="ltr">{field('qty')}{times}{price !== null && <Money centimes={price} />}</bdi>}
           {discount != null && discount !== '' && <small>{t('bureau.discount') + ' ' + String(discount) + '%'}</small>}
         </span>
         <strong>{field('ht')}</strong>
