@@ -232,6 +232,20 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
       ON CONFLICT (company_id) DO UPDATE SET address = EXCLUDED.address, cnss_number = EXCLUDED.cnss_number`, [a.companyId]);
     const statement = "SELECT app.payroll_payslip_statement($1, $2, 'v2') AS doc";
     const reprint = async (date: string | null) => (await one<{ doc: Json }>(as(a, 'rh'), statement, [slip!.id, date])).doc;
+    // A planned date on an unpaid slip does not authorize a future settlement.
+    const [planned] = await admin<{ id: string; tomorrow: string }>(
+      'SELECT id, (app.today() + 1)::text AS tomorrow FROM payslips WHERE company_id = $1 AND run_id = $2 AND id <> $3 LIMIT 1',
+      [a.companyId, run1, slip!.id],
+    );
+    await expect(reprint('2026-02-28')).rejects.toThrow('invalid_input');
+    const future = (await one<{ doc: Json }>(as(a, 'rh'), statement, [planned!.id, planned!.tomorrow])).doc;
+    expect(future.mentions).toMatchObject({ paid_on: planned!.tomorrow, layout_version: 'v2' });
+    expect(future.settlement).toEqual({ state: 'unpaid', dates: [] });
+    await expect(q(as(a, 'rh'), PAY_RUN, [
+      randomUUID(), run1, 'wages', 'especes', planned!.tomorrow, 1, null, cashBox, null, null,
+    ])).rejects.toThrow('invalid_date');
+
+    // A past plan is also valid, independent of the eventual cash and bank dates.
     const initial = await reprint('2026-03-28');
     expect(initial.mentions).toMatchObject({ paid_on: '2026-03-28', layout_version: 'v2' });
     expect(initial.settlement).toEqual({ state: 'unpaid', dates: [] });
@@ -269,6 +283,9 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     const settled = await reprint('2026-04-10');
     expect(settled.mentions).toEqual(initial.mentions);
     expect(settled.settlement).toEqual({ state: 'settled', dates: ['2026-03-31'] });
+    const retried = (await one<{ doc: Json }>(as(a, 'rh'), statement, [planned!.id, '2026-03-31'])).doc;
+    expect(retried.mentions).toEqual(future.mentions);
+    expect(retried.settlement).toEqual(settled.settlement);
 
     // Every payment ledger entry uses source_type = 'pay_run' and balances.
     const payEntries = await admin<{ id: string; source_type: string; sum_dr: string; sum_cr: string }>(

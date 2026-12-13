@@ -6,6 +6,7 @@
 //     changed or truncated by any role (the migration login included); a payslip never points to a file; the nightly
 //     Drive purge run eleven years later leaves every payslip row in place.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
@@ -89,6 +90,13 @@ describe('payslip_mentions: the table', () => {
 });
 
 describe('app.payroll_payslip_print', () => {
+  it('can reapply the payslip settlement migration to an already migrated database', async () => {
+    const sql = readFileSync(new URL('../migrations/1509_payslip_settlement.sql', import.meta.url), 'utf8');
+    await t.db.exec(sql);
+    expect(await admin(`SELECT to_regprocedure('app.payroll_payslip_statement(uuid,date,text)') IS NOT NULL AS present`))
+      .toEqual([{ present: true }]);
+  });
+
   it('refuses a payslip with a mandatory mention missing, naming each missing field, and freezes nothing', async () => {
     // The company's legal card has no address and no CNSS affiliation yet; no payment date is given.
     expect(await refusal(print(as('rh'), slipSalma, null)))
