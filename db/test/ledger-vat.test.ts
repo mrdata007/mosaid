@@ -1097,6 +1097,23 @@ describe('declaration: order, replay, permissions, declared months', () => {
     await declare(M, 2025, 4);
   });
 
+  it('reports exactly the months covered by a quarter using the same rule as reopening, scoped to the active ledger', async () => {
+    const Q = await fresh({ settings: { vat_period: 'quarterly' } });
+    const other = await fresh();
+    const read = () => t.asUser(Q.as('finance'), q => q<{ id: string; declared: boolean }>(
+      `SELECT period_id AS id, app._ledger_period_declared(period_id) AS declared
+         FROM app.ledger_periods() WHERE start_date BETWEEN '2025-01-01' AND '2025-04-01' ORDER BY start_date`));
+    expect((await read()).map(p => p.declared)).toEqual([false, false, false, false]);
+    await declare(Q, 2025, 1);
+    const periods = await read();
+    expect(periods.map(p => p.declared)).toEqual([true, true, true, false]);
+    const id = periods[0]!.id;
+    expect(await val(owner(other), 'SELECT app._ledger_period_declared($1) AS v', [id])).toBe(false);
+    await expect(val(Q.as('ventes'), 'SELECT app._ledger_period_declared($1) AS v', [id])).rejects.toThrow('forbidden_role');
+    expect(await rows(`SELECT has_function_privilege('app_user', 'app._ledger_period_declared(uuid,uuid)', 'EXECUTE') AS internal`))
+      .toEqual([{ internal: false }]);
+  });
+
   it('a declared month cannot be unlocked (document_linked); the declaration needs an open month (period_locked)', async () => {
     const U = await fresh({ booksStart: '2025-03-01' });
     await declare(U, 2025, 3);

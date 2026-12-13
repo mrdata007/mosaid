@@ -434,6 +434,7 @@ describe('VAT ops', () => {
     expect(await op('ledger.vat_declare', tok(L, 'owner'), body)).toEqual(first);
     const periods = await data<{ startDate: string }[]>('ledger.periods', tok(L, 'finance'));
     expect(periods.find((p) => p.startDate === '2025-01-01')).toMatchObject({ vatDeclared: true });
+    expect(periods.find((p) => p.startDate === '2025-02-01')).toMatchObject({ vatDeclared: false });
     expect(await op('ledger.vat_declare', tok(L, 'owner'), { ...body, period: 2 })).toEqual({ status: 400, body: { code: 'invalid_event' } });
     const ov = { clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 };
     expect((await op('ledger.opening_vat_set', tok(L, 'finance'), ov)).status).toBe(404);
