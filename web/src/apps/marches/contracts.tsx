@@ -16,6 +16,7 @@ import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { showStubs } from '../../views/replica';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { dateText, parseDateText } from '../../views/form/parse';
 import { DragBoard, type BoardColumn } from '../../views/kanban/DragBoard';
@@ -160,14 +161,14 @@ export function ContractBoard() {
     ),
   }));
   return (
-    <>
+    <div className="o-mp-board" data-bureau={showStubs() ? undefined : 'pipeline'}>
       <ViewControlPanel search={CONTRACT_SEARCH} prefsKey={CONTRACTS_LIST.key} showNew={false} />
       <div className="o-content o-mp-board-content">
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('contract.emptyTitle'))} help={label(mk('contract.emptyHelp'))} /> : null}
         {!pending && <DragBoard columns={cols} idOf={(c) => c.id} card={(c) => <ContractCard c={c} />} columnLabel={(id) => label(contractStatusKey(id))} canDrag={false} onMove={async () => false} />}
       </div>
-    </>
+    </div>
   );
 }
 
