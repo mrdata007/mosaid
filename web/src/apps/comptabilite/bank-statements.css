@@ -82,6 +82,32 @@
   background: var(--o-color-surface-2);
 }
 
+.o-bank-match,
+.o-bank-match__undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+  overflow-wrap: anywhere;
+}
+
+.o-bank-match {
+  margin-block: var(--mo-s-4);
+}
+
+.o-bank-match__undo {
+  flex-basis: 100%;
+}
+
+.o-bank-match .o-btn,
+.o-bank-partial__form .o-btn {
+  min-block-size: var(--mo-s-10);
+  max-inline-size: 100%;
+  block-size: auto;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
 .o-bank-partial__check {
   display: inline-flex;
   align-items: center;
