@@ -53,10 +53,13 @@
     border-color: var(--design-rule);
   }
 
-  .o-status-tabs__chip {
-    justify-content: center;
+  .o-status-tabs .o-status-tabs__chip {
     min-block-size: max(var(--sales-target), var(--mo-s-10));
     min-inline-size: max(var(--sales-target), var(--mo-s-10));
+  }
+
+  .o-status-tabs__chip {
+    justify-content: center;
     padding-inline: var(--mo-s-4);
     border-color: transparent;
     border-radius: var(--mo-r-md);
