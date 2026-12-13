@@ -75,7 +75,7 @@ export function EspacesPage() {
   ).filter((c) => !c.stub || showStubs());
   const error = folders.error ?? cats.error;
   return (
-    <div className="o-list-view">
+    <div className="o-list-view" data-bureau={showStubs() ? undefined : 'list'} data-std="" data-list="documents.espaces">
       <ControlPanel
         start={
           <>

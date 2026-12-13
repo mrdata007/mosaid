@@ -188,6 +188,19 @@ describe('pure helpers', () => {
 });
 
 describe('DO-01 Documents by right', () => {
+  it('opens an expiring file in its workspace and restores the library on close', async () => {
+    const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    const scope = await screen.findByRole('navigation', { name: 'Filtres rapides' });
+    const soon = within(scope).getByRole('button', { name: 'Expire bientôt' });
+    await user.click(soon);
+    expect(soon).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');
+    await user.click(await screen.findByRole('button', { name: /Attestation fiscale 2026/ }));
+    await user.click(await screen.findByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('complementary', { name: 'Infos et étiquettes' })).toBeNull();
+    expect(soon).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('the owner sees every folder with counters, RH included; cards draw the type icon, no file is fetched', async () => {
     const { all } = renderAt('/a/documents/documents');
     await waitFor(() => expect(within(panel()).getByRole('button', { name: /^RH/ })).toBeInTheDocument());
@@ -221,7 +234,7 @@ describe('DO-01 Documents by right', () => {
   it('Charger: hidden (with the sentence kept) where the person cannot add files; shown in a folder the person may write in', async () => {
     // G3: it used to sit disabled next to "Vous ne pouvez pas ajouter de fichiers dans cet espace de travail"
     const { user } = renderAt('/a/documents/documents');
-    expect(await screen.findByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeInTheDocument();
+    expect(await screen.findByText('Pour ajouter un fichier, choisissez un espace de travail.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
     const all = within(panel()).getByRole('button', { name: 'Tous' });
     expect(all).toHaveAttribute('aria-current', 'true');
@@ -229,6 +242,7 @@ describe('DO-01 Documents by right', () => {
     expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');
     expect(all).not.toHaveAttribute('aria-current');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).toBeEnabled());
+    expect(screen.queryByText('Pour ajouter un fichier, choisissez un espace de travail.')).toBeNull();
     expect(screen.queryByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeNull();
   });
 
