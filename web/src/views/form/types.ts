@@ -291,6 +291,9 @@ export interface FormDef<R, D, L = unknown> {
    * remain available for editing metadata, printing and the activity thread. */
   document?: {
     labelKey: LabelKey;
+    listLabelKey?: LabelKey;
+    itemsLabelKey?: LabelKey;
+    totalLabels?: Partial<Record<LabelKey, LabelKey>>;
     party: (record: R, draft: D) => string;
     details: ComponentType<{ record: R; draft: D }>;
     dates: (record: R, draft: D) => { labelKey: LabelKey; value: string | null }[];

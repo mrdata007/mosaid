@@ -15,15 +15,6 @@ export function bureauView(app: string, key: string) {
   return modules.has(app);
 }
 
-/** Decorative linework, separate from the labelled figures and never a chart. */
-export function BureauMark() {
-  return <svg aria-hidden="true" className="o-bureau-mark" viewBox="0 0 240 120" fill="none">
-    {Array.from({ length: 16 }, (_, i) => <path key={i} stroke="currentColor" strokeWidth="1.2"
-      transform={`translate(${i * 5} ${i * -1.8})`}
-      d="M0 144V99a44 44 0 0 1 88 0v20-47a34 34 0 0 1 68 0v61" />)}
-  </svg>;
-}
-
 type Sums = { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null };
 
 export function ListSummary({ count, totals, allowed, only }: {
@@ -39,7 +30,7 @@ export function ListSummary({ count, totals, allowed, only }: {
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
-      <div><BureauMark /><dt>{t('bureau.count')}</dt><dd>{count}</dd></div>
+      <div><dt>{t('bureau.count')}</dt><dd>{count}</dd></div>
       {keys.map(key => <div key={key}><dt>{t(('bureau.' + key) as 'bureau.htCentimes')}</dt>
         <dd><Money centimes={totals[key]!} /></dd>
       </div>)}
@@ -64,13 +55,6 @@ export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: 
       className="o-bureau-expand" onClick={() => setExpanded(!expanded)}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 15 6-6 6 6" /></svg>
     </button>}
-    <BureauMark />
-    <h2>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-        <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6" />
-      </svg>
-      {t('bureau.summary')}
-    </h2>
     {list}
   </aside>;
 }

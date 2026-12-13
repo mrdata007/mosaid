@@ -10,7 +10,7 @@ import { Cell } from '../form/LinesEditor';
 import { parseMoney } from '../form/parse';
 import type { FormContext, FormDef, LinesDef } from '../form/types';
 import { Statusbar } from '../form/Statusbar';
-import { BureauMark, RecordTotals, type AmountRow } from './Bureau';
+import { RecordTotals, type AmountRow } from './Bureau';
 import './desk.css';
 
 type Option = { id: string; name: ReactNode; run: () => void; danger?: boolean };
@@ -22,7 +22,6 @@ const icons = {
   back: 'M20 12H4m7-7-7 7 7 7',
   next: 'm9 6 6 6-6 6',
   dots: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
-  doc: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6',
   plus: 'M5 12h14M12 5v14',
   edit: 'm4 16 12-12a2 2 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
 };
@@ -73,7 +72,7 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
     </nav>
     {page.length > 1 && <label className="o-desk-find">
       <Icon name="search" />
-      <input type="search" aria-label={t('bureau.find')} placeholder={t('bureau.find')} value={query}
+      <input type="search" aria-label={t('bureau.find')} placeholder={t('search.placeholder')} value={query}
         onChange={e => setQuery(e.target.value)} />
     </label>}
     <div className="o-desk-queue">
@@ -87,9 +86,9 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
   </aside>;
 }
 
-type LinesProps<D,L> = { def: LinesDef<D,L>; draft: D; editable: boolean; change: (draft: D) => void; ctx: FormContext; error?: string };
+type LinesProps<D,L> = { heading: string; def: LinesDef<D,L>; draft: D; editable: boolean; change: (draft: D) => void; ctx: FormContext; error?: string };
 
-function Items<D,L>({ def, draft, editable, change, ctx, error }: LinesProps<D,L>) {
+function Items<D,L>({ heading, def, draft, editable, change, ctx, error }: LinesProps<D,L>) {
   const label = useLabel();
   const { t } = useTranslation('views');
   const rows = def.get(draft);
@@ -118,7 +117,7 @@ function Items<D,L>({ def, draft, editable, change, ctx, error }: LinesProps<D,L
     requestAnimationFrame(() => list.current?.querySelectorAll<HTMLButtonElement>('.o-desk-read')[i]?.focus());
   };
   return <section className="o-desk-items" ref={list}>
-    <h2>{t('bureau.items')}<span>{rows.length}</span></h2>
+    <h2>{heading}</h2>
     <div className="o-desk-columns"><span>{t('bureau.item')}</span><span>{t('bureau.price')}</span><span>{t('bureau.amount')}</span></div>
     {rows.map((line, i) => {
       const key = def.key(line);
@@ -145,7 +144,6 @@ function Items<D,L>({ def, draft, editable, change, ctx, error }: LinesProps<D,L
       const quantity = col('qty');
       const discount = value('discount');
       const content = <>
-        <span className="o-desk-index">{String(i + 1).padStart(2,'0')}</span>
         <span className="o-desk-product"><bdi>{value('description') ? field('description') : field('product')}</bdi>{canEdit && <Icon name="edit" />}</span>
         <span className="o-desk-equation">
           {price === null && quantity ? <>{label(quantity.labelKey)} <bdi>{field('qty')}</bdi></>
@@ -233,8 +231,7 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
       <div className="o-desk-content">
         <div className="o-desk-paper">
           <div className="o-desk-id">
-            <BureauMark />
-            <span><Icon name="doc" />{label(spec.labelKey)}</span>
+            <span>{label(spec.labelKey)}</span>
             <h1><bdi>{p.title}</bdi></h1>
           </div>
           <article className="o-desk-party">
@@ -244,11 +241,12 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
               <span key={labelKey}>{label(labelKey)}<b dir="ltr">{value ? value.slice(0,10).split('-').reverse().join('/') : '—'}</b></span>)}</div>
             {p.related}
           </article>
-          <article className="o-desk-lines">
-            {p.notices}
-            {def.lines && <Items def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
-          </article>
         </div>
+        <article className="o-desk-lines">
+          {p.notices}
+          {def.lines && <Items heading={spec.itemsLabelKey ? label(spec.itemsLabelKey) : t('bureau.items')}
+            def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
+        </article>
         {p.totals.length > 0 && <RecordTotals rows={p.totals.map(row => row.big ? { ...row, name: t('bureau.ttcCentimes') } : row)} card />}
       </div>
     </div>

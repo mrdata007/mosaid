@@ -16,7 +16,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
-import { BureauMark, bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
+import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
@@ -325,9 +325,13 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         <Suspense fallback={<Loading rows={6} />}>
           <RecordDesk
             def={def} rec={rec} draft={current} ctx={ctx} title={savedDraft ? breadcrumb : title}
-            ids={pagerIds} index={index} go={go} parent={parent?.label ?? ''} busy={busy}
+            ids={pagerIds} index={index} go={go} parent={def.document.listLabelKey ? label(def.document.listLabelKey) : parent?.label ?? ''} busy={busy}
             listPath={(location.state as { from?: string } | null)?.from ?? listPath}
-            totals={totals} change={change} error={errors.lines}
+            totals={totals.map(row => {
+              const short = def.document?.totalLabels?.[row.labelKey];
+              return short && !row.text ? { ...row, name: label(short) } : row;
+            })}
+            change={change} error={errors.lines}
             editable={editable && grants(granted, def.document.editNeeds)}
             primary={dirty && grants(granted, def.document.editNeeds)
               ? { id: 'save', name: t('form.save'), run: () => void save() }
@@ -518,7 +522,6 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                   </h1>
                 ) : (
                   <h1 className="o-sheet__title">
-                    {summary && !savedDraft && !def.titleField && !def.titleStar && !def.titleLabelKey && !ribbon && !sheetBadge && <BureauMark />}
                     {def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}
                   </h1>
                 )}
