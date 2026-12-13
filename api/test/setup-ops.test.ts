@@ -605,6 +605,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id };
   },
   'accounting.dashboard': async () => ({}),
+  'accounting.invoice_gaps': async () => ({ offset: 0 }),
   'deliveries.list': async () => ({ filters: ['to_invoice'] }),
   'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
   'deliveries.create': async () => ({ clientEventId: randomUUID(), customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),
