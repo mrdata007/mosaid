@@ -19,8 +19,10 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { BulkActions } from './BulkActions';
 import { isContact, MAX_SELECTION, type CheckRow, type Selected } from './bulk';
 import { QueueFilters, pageInput, pageNumber } from './QueueFilters';
-import { ageDays, checksGetAny, checksWaitingAny, personName, subjectOf, type WaitingRow } from './logic';
+import { AGE_FILTERS, ageDays, checksGetAny, checksWaitingAny, personName, subjectOf, type WaitingRow } from './logic';
 import { StatusBadge } from './StatusBadge';
+import '../../views/status-tabs.css';
+import '../../views/bureau/bureau.css';
 import './verification.css';
 
 const CheckReview = lazy(() => import('./review').then(m => ({ default: m.CheckReview })));
@@ -46,7 +48,7 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
   const legacy = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: needsSnapshot });
   const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
   // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view)
-  return <div className="o-form-view o-verif"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={false} />} />
+  return <div className="o-form-view o-verif" data-bureau="form"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={false} />} />
     <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }
 
@@ -72,7 +74,7 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
       const name = row.partnerName || row.bill?.supplierName;
       const bulk = isContact(row.subjectType);
       const days = ageDays(row.requestedAt, new Date());
-      return <tr key={row.id} className="o-list__row" data-check={row.id} onClick={() => open(row.id)}>
+      return <tr key={row.id} className="o-list__row" data-check={row.id} aria-selected={bulk && !history ? selected.has(row.id) : undefined} onClick={() => open(row.id)}>
         {!history && <td className="o-list__cell o-verif__check" onClick={e => e.stopPropagation()}>
           <label title={bulk ? undefined : t('bulk.individual')}>
             <input type="checkbox" aria-label={bulk ? t('bulk.pick', { name: name || t(`subject.${type}`) }) : t('bulk.individual')}
@@ -184,14 +186,27 @@ function QueuePage({ history }: { history: boolean }) {
   const hasFilters = Boolean(input.search || input.types || input.requestedBy || input.age || input.decision || input.decidedBy || input.from || input.to);
   const canReset = hasFilters || input.sort === 'asc';
   const p = pageNumber(params);
-  return <div className="o-list-view o-verif"><ControlPanel start={<Breadcrumbs crumbs={crumbs} />}
+  const current = (history ? input.decision : input.age) ?? 'all';
+  const shortcuts = history
+    ? (['all', 'approved', 'rejected'] as const).map(value => ({ value, label: t(`quick.${value}`) }))
+    : AGE_FILTERS.map(value => ({ value, label: t(`filters.ages.${value}`) }));
+  return <div className="o-list-view o-verif" data-bureau="list"><ControlPanel start={<Breadcrumbs crumbs={crumbs} />}
     end={data && data.total > 0 && <Pager page={p} pageSize={50} total={data.total} onPage={n => change('page', String(n))} />} />
     <div className="o-content o-verif__content">
       <QueueFilters params={params} facets={data?.facets} history={history} change={change} />
-      <div className="o-verif__actions">
-        {canReset && <button type="button" className="o-btn" disabled={busy} onClick={clearFilters}>{t('filters.clear')}</button>}
-        {!history && eligible > selected.size && <button type="button" className="o-btn o-btn--secondary"
-          disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible })}</button>}
+      <div className="o-verif__strip">
+        <div className="o-status-tabs" role="group" aria-label={t(history ? 'col.status' : 'filters.age')}>
+          {shortcuts.map(({ value, label }) => (
+            <button key={value} type="button" className="o-status-tabs__chip"
+              aria-pressed={value === current} disabled={busy || selecting}
+              onClick={() => change(history ? 'decision' : 'age', value)}>{label}</button>
+          ))}
+        </div>
+        <div className="o-verif__actions">
+          {canReset && <button type="button" className="o-btn" disabled={busy} onClick={clearFilters}>{t('filters.clear')}</button>}
+          {!history && eligible > selected.size && <button type="button" className="o-btn o-btn--secondary"
+            disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible })}</button>}
+        </div>
       </div>
       {error && <p role="alert">{t('bulk.selectionError')}</p>}
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !data ? <Loading rows={6} /> :

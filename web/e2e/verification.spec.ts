@@ -42,6 +42,14 @@ test('identifies the customer in the queue and the open review in both languages
     await open(page, '/a/verification/attente?type=customer&lang=' + lang);
     const row = page.locator('[data-check="' + CK.customer + '"]');
     await expect(row).toContainText('Riad Essaouira');
+    const cards = page.locator('.o-verif__list tbody [data-check]');
+    expect(await cards.evaluateAll(items => items.every(card => {
+      const bounds = card.getBoundingClientRect();
+      return Array.from(card.querySelectorAll('td')).every(cell => {
+        const rect = cell.getBoundingClientRect();
+        return !rect.height || (rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1);
+      });
+    }))).toBe(true);
     const overflow = await row.locator('..').evaluate(tbody => {
       const scroller = tbody.closest('.o-verif__waiting')!;
       return scroller.scrollWidth - scroller.clientWidth;

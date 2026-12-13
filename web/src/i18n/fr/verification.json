@@ -1,5 +1,10 @@
 {
   "app": "Vérification",
+  "quick": {
+    "all": "Toutes",
+    "approved": "Approuvées",
+    "rejected": "Refusées"
+  },
   "menu": {
     "attente": "À vérifier",
     "historique": "Historique"
