@@ -54,6 +54,8 @@
     "day": "Jour",
     "today": "Aujourd'hui ({{day}})",
     "yesterday": "Hier ({{day}})",
+    "progressCount": "{{marked}} / {{total}}",
+    "progress": "Ouvriers pointés",
     "grid": "Ouvriers",
     "new": "Nouveau",
     "noCnss": "Sans CNSS",
