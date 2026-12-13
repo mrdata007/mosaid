@@ -179,6 +179,20 @@ describe('À vérifier', () => {
     expect(screen.getByText('1-12 / 12')).toBeInTheDocument();
   });
 
+  it('applies the Bureau age shortcut in one click and keeps the other filters', async () => {
+    const { user, router } = renderAt('/a/verification/attente?lang=fr&sort=asc');
+    await waitingRows();
+    const old = screen.getByRole('button', { name: 'Plus de 7 jours' });
+    await user.click(old);
+    expect(await waitingRows()).toHaveLength(2);
+    expect(old).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: 'Âge' })).toHaveValue('over7');
+    expect(router.state.location.search).toBe('?lang=fr&sort=asc&age=over7');
+    await user.click(screen.getByRole('button', { name: 'Toutes' }));
+    expect(router.state.location.search).toBe('?lang=fr&sort=asc');
+    expect(await waitingRows()).toHaveLength(12);
+  });
+
   it('filters by type, age and requester (kept in the URL)', async () => {
     const { user, router } = renderAt('/a/verification/attente');
     await waitingRows();

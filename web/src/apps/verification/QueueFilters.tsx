@@ -2,6 +2,7 @@ import { checksPage, type OpInput, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '../../styles/useMediaQuery';
+import { FilterIcon, SearchIcon } from '../../views/icons';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import '../../views/form/formbar.css';
@@ -75,8 +76,8 @@ export function QueueFilters({ params, facets, history, change }: {
   </div>;
   return <div className="o-verif__tools o-formbar" data-history={history || undefined}>
     <div className="o-field o-verif__search" data-size="wide"><label className="o-field__label" htmlFor={`${ids}-q`}>{t('filters.quickSearch')}</label>
-      <input id={`${ids}-q`} type="search" title={t('filters.search')} className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></div>
-    {phone ? <><button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(true)}>{t('filters.label')}</button>
+      <span className="o-verif__query"><SearchIcon /><input id={`${ids}-q`} type="search" title={t('filters.search')} className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></span></div>
+    {phone ? <><button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(true)}><FilterIcon />{t('filters.label')}</button>
       {sheet && <Dialog title={t('filters.label')} onClose={() => setSheet(false)} buttons={[
         { label: t('filters.show'), primary: true, onClick: () => setSheet(false) },
       ]}>{filters}</Dialog>}</> : filters}

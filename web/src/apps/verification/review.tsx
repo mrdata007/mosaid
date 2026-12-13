@@ -287,7 +287,7 @@ function BillBody({ bill, asked, billId }: { bill: Bill; asked: AskedBill | null
           <Compared label={t('bill.invoiceDate')} now={bill.invoiceDate} asked={a?.invoiceDate} render={date} />
           <Compared label={t('bill.dueDate')} now={bill.dueDate} render={date} />
         </div>
-        <div className="o-sheet__group">
+        <div className="o-sheet__group o-verif__amounts">
           <Compared label={t('bill.total')} now={bill.totalCentimes} asked={a?.totalCentimes} render={money} />
           <Compared label={t('bill.vat')} now={bill.vatCentimes} asked={a?.vatCentimes} render={money} />
           <Field label={t('bill.proposedBy')}><bdi>{personName(bill.proposedByName, t('deletedUser'))}</bdi></Field>
