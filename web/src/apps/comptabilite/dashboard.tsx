@@ -3,9 +3,9 @@
 // drawn (never a 0). Sales card: drafts to validate, unpaid, late (count + server sum), each a link to the
 // customer invoices with that filter; bills card: to validate (+ unpaid / late with supplier_payments.view);
 // cash / bank cards: the cash position (a bank balance only when one was typed). Bank connection,
-// the ⋮ menus, "Écarts dans la séquence",
 // the Point de vente card and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
 import { accountingDashboard, cashBankBalanceSet, cashMove, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
 import { lazy, Suspense, useId, useState } from 'react';
