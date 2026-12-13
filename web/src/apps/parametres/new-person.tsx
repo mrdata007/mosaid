@@ -84,7 +84,7 @@ export function NewPersonPage() {
   const show = (e: string | null) => (tried ? e : null);
   if (added)
     return (
-      <div className="o-form-view mo-new-person">
+      <div className="o-form-view mo-new-person" data-bureau="form">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} heading={false} />} />
         <div className="o-form-bg">
           <div className="o-sheet mo-admin__sheet">
@@ -105,7 +105,7 @@ export function NewPersonPage() {
       </div>
     );
   return (
-    <div className="o-form-view mo-new-person">
+    <div className="o-form-view mo-new-person" data-bureau="form">
       <ControlPanel
         start={
           <>

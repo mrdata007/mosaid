@@ -6,6 +6,7 @@ export function settingsList<T extends OpDef>(list: ListViewDef<T>): ListViewDef
   const Banner = list.banner;
   return {
     ...list,
+    phoneCards: true,
     banner: () => <div className="mo-settings-list-banner">{Banner && <Banner />}</div>,
   };
 }
