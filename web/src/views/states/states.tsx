@@ -73,7 +73,9 @@ export function errorKey(e: unknown): ErrorKey {
  * plan's refusals (0060) are said with the strip's words, never a code: read-only = the sentence for this
  * person (owner / others), blocked = the lock page's.
  */
-export function ErrorState({ error, onRetry, message, shape = 'danger' }: { error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn' }) {
+export function ErrorState({ error, onRetry, message, shape = 'danger', hideForbiddenRetry = false }: {
+  error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean;
+}) {
   const { t } = useTranslation();
   const plan = usePlan();
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
@@ -84,7 +86,7 @@ export function ErrorState({ error, onRetry, message, shape = 'danger' }: { erro
       <Shape s={shape} className="o-state__shape" />
       <p className="o-state__title">{message ?? t(errorKey(error))}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
-      {onRetry && !(error instanceof ApiFailure && error.status === 403) && (
+      {onRetry && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
         <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>
           {t('states.retry')}
         </button>

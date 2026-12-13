@@ -73,7 +73,7 @@ export function BilanPanel({ rec }: { rec: Project }) {
   const sheet = useOp(projectsSheet, { projectId: rec.id });
   const lines = useOp(projectsCostLines, { projectId: rec.id });
   if (sheet.isPending) return <Loading rows={5} />;
-  if (sheet.isError) return <ErrorState error={sheet.error} onRetry={() => void sheet.refetch()} />;
+  if (sheet.isError) return <ErrorState hideForbiddenRetry error={sheet.error} onRetry={() => void sheet.refetch()} />;
   const s = sheet.data;
   const basisNote = costBasisMarkerText(rec.costBasisMarker, rec.costBasisSwitchDate);
   return (
@@ -166,7 +166,7 @@ export function BilanPanel({ rec }: { rec: Project }) {
           </tbody>
         </table>
       </div>
-      {lines.isPending ? <Loading rows={2} /> : lines.isError ? <ErrorState error={lines.error} onRetry={() => void lines.refetch()} /> : <CostLines rec={rec} lines={lines.data} />}
+      {lines.isPending ? <Loading rows={2} /> : lines.isError ? <ErrorState hideForbiddenRetry error={lines.error} onRetry={() => void lines.refetch()} /> : <CostLines rec={rec} lines={lines.data} />}
     </div>
   );
 }
@@ -249,7 +249,7 @@ function JournalPage({ projectId, before, last, onMore }: { projectId: string; b
   const label = useLabel();
   const q = useOp(projectsJournal, { projectId, before, limit: PAGE });
   if (q.isPending) return <Loading rows={3} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ErrorState hideForbiddenRetry error={q.error} onRetry={() => void q.refetch()} />;
   const items = q.data;
   const next = nextBefore(items);
   return (

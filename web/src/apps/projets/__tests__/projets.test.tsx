@@ -173,6 +173,13 @@ describe('the board of one project', () => {
     expect(keys).toEqual(expect.arrayContaining([stageId(1), stageId(2), stageId(3)]));
   });
 
+  it('a project task permission refusal avoids repeated requests without hiding other retry controls', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { first: [failure(tasksList, 403, 'forbidden_role')] });
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
+  });
+
   it('a failed task read keeps the retry and never announces an empty stage', async () => {
     renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { first: [failure(tasksList, 422, 'invalid_input')] });
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument();

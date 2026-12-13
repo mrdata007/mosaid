@@ -347,7 +347,7 @@ export function SubtasksPanel({ rec }: { rec: Task }) {
       {q.isPending ? (
         <Loading rows={2} />
       ) : q.isError ? (
-        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        <ErrorState hideForbiddenRetry error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data.rows.length === 0 ? (
         <Empty help={label(pk('subtasks.empty'))} />
       ) : (
