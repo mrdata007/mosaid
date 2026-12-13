@@ -2,6 +2,7 @@
 // server gave them, each count a link to the list with the same filter; nothing to show -> the empty state.
 import { accountingDashboard, mePermissions } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
@@ -32,6 +33,16 @@ function renderAt(path: string, entries: FixtureEntry[], permissions: string[]) 
 const plain = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
 
 describe('dashboardCards', () => {
+  it('offers each shortcut only with the permissions needed by the destination', () => {
+    const sales = ['sales.manage', 'sales.view', 'partners.view'];
+    const bills = ['purchases.view', 'purchases.draft', 'inbox.process', 'inbox.view', 'inbox.submit'];
+    const bank = ['bank.view', 'bank.import'];
+    const card = (id: string, rights: string[]) => dashboardCards(demoDashboard(), new Set(rights)).find(c => c.id === id)!;
+    for (const remove of sales) expect(card('sales', sales.filter(s => s !== remove)).primary).toBeNull();
+    for (const remove of bills) expect(card('bills', bills.filter(s => s !== remove)).primary).toBeNull();
+    for (const remove of bank) expect(card('bank', bank.filter(s => s !== remove)).links.some(l => l.to?.includes('?entry='))).toBe(false);
+  });
+
   it('draws only the sections the server sent, in the reference order', () => {
     const all = dashboardCards(demoDashboard(), new Set(['purchases.draft']));
     expect(all.filter((c) => !c.stub).map((c) => c.id)).toEqual(['sales', 'bills', 'bank', 'cash']);
@@ -60,6 +71,20 @@ describe('dashboardCards', () => {
 });
 
 describe('Tableau de bord screen', () => {
+  it('opens the translated draft invoice and links to the upload and bank entry screens', async () => {
+    const user = userEvent.setup();
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], [
+      'sales.view', 'payments.view', 'sales.manage', 'partners.view', 'purchases.view', 'purchases.draft',
+      'inbox.process', 'inbox.view', 'inbox.submit', 'bank.view', 'bank.import', 'cash.view',
+    ]);
+    expect(await screen.findByRole('link', { name: 'Importer' })).toHaveAttribute('href', '/a/inbox/boite?upload=bill');
+    expect(screen.getByRole('link', { name: 'Nouvelle transaction' })).toHaveAttribute('href', '/a/comptabilite/rapprocher?entry=manual');
+    expect(screen.getByRole('link', { name: 'Importer un fichier' })).toHaveAttribute('href', '/a/comptabilite/rapprocher?entry=file');
+    await user.click(screen.getByRole('button', { name: 'Nouvelle facture' }));
+    const draft = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    expect(within(draft).getByRole('searchbox', { name: 'Client' })).toBeVisible();
+  });
+
   it('shows the cards with the server figures, and Créer manuellement only with purchases.draft', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
     const sales = await screen.findByRole('article', { name: 'Factures clients' });

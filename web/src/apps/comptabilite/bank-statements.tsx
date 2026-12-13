@@ -4,7 +4,8 @@ import {
   statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -89,7 +90,15 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
   const [selectedAccount, setSelectedAccount] = useState('');
   const [addingAccount, setAddingAccount] = useState(false);
   // G2: a labelled button opens the entry (it was a bare disclosure arrow); the dates are typed jj/mm/aaaa
-  const [open, setOpen] = useState(false);
+  const [params] = useSearchParams();
+  const entry = params.get('entry');
+  const [open, setOpen] = useState(entry === 'manual' || entry === 'file');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const rowsInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (entry === 'file') fileInput.current?.focus();
+    if (entry === 'manual') rowsInput.current?.focus();
+  }, [entry]);
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
   const ids = useId();
@@ -197,14 +206,14 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
         </div>
         <div className="o-bank-entry__field">
           <label className="o-bank-entry__label" htmlFor={`${ids}-file`}>{t('file')}</label>
-          <FilePicker id={`${ids}-file`} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
+          <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
         </div>
         {uploadError != null && <ErrorState error={uploadError} />}
         <label className="o-bank-entry__field o-bank-entry__grid">
           <span className="o-bank-entry__label">{t('grid')}</span>
           <span className="o-bank-entry__hint">{t('gridExample')}</span>
-          <textarea className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+          <textarea ref={rowsInput} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
             aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
         </label>
         {(headerIssues.length > 0 || lineIssues.length > 0) && (
