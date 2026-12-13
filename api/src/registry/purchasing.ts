@@ -326,13 +326,14 @@ export const PURCHASING_ENTRIES = [
 
   registerOp(receiptsList, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
+          valuator AS MATERIALIZED (SELECT app.receipt_valuator() AS assignment),
           candidates AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.receipt_date, r.supplier_id, s.name AS supplier_name, r.supplier_ref,
                    r.purchase_order_id, r.needs_check, r.drafted_at,
                    CASE WHEN r.status = 'draft' AND r.purchase_order_id IS NULL AND EXISTS (
                      SELECT 1 FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id
                        AND l.po_line_id IS NULL AND l.line_total_centimes IS NULL
-                   ) THEN (SELECT app.receipt_valuator()) END AS valuation
+                   ) THEN (SELECT assignment FROM valuator) END AS valuation
               FROM public.receipts r
               LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
              WHERE r.company_id = app.current_company_id()
