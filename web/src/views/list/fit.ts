@@ -160,7 +160,8 @@ export function columnNeeds<Row>(
   // longest word too (a pill never breaks inside a word: "Brouillon" in the 78 px Statut of Réceptions)
   if (c.width !== undefined && !opts.identity) min = Math.min(min, c.width);
   // never under its longest word (an amount written in a text, a code); a very long word (an e-mail) may break
-  const word = widest(words(sample.texts), fp, bold) + extra + pad;
+  const pieces = badge && c.singleLineBadge ? sample.texts : words(sample.texts);
+  const word = widest(pieces, fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
