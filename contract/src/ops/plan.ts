@@ -26,9 +26,12 @@ export const PlanSubscription = z.strictObject({
   graceUntil: z.iso.date().nullable(),
   daysToPaidUntil: z.number().int().nullable(),
   planTier: PlanTier,
-  period: PlanPeriod,
+  /** A period stored before the quarterly / yearly rule (monthly) stays readable. */
+  period: z.enum(['monthly', 'quarterly', 'yearly']),
   paymentRef: z.string(),
   amountHtCentimes: z.number().int(),
+  /** 1518: the setup fee still due on the next transfer (first quarterly period only); amountTtcCentimes includes it. */
+  setupHtCentimes: z.number().int().default(0),
   amountTtcCentimes: z.number().int(),
 });
 
@@ -44,10 +47,14 @@ export const PlanOffer = z.strictObject({
   quarterlyTtcCentimes: z.number().int(),
   yearlyHtCentimes: z.number().int(),
   yearlyTtcCentimes: z.number().int(),
+  /** 1518: the one-time setup fee of the tier (HT and TTC), charged on the first quarterly invoice, waived with a yearly one. */
+  setupHtCentimes: z.number().int().default(0),
+  setupTtcCentimes: z.number().int().default(0),
   maxLogins: z.number().int(),
   monthlyAiDocs: z.number().int(),
 });
-export const PlanOffers = z.strictObject({ vatBp: z.number().int(), tiers: z.array(PlanOffer) });
+/** setupDue (1518): the caller's company has never paid and is a trial, so its first quarterly invoice would carry the setup fee. */
+export const PlanOffers = z.strictObject({ vatBp: z.number().int(), setupDue: z.boolean().default(false), tiers: z.array(PlanOffer) });
 
 /** 1455 (owner only): one RISMA invoice in the list of the subscription page. */
 export const PlanInvoiceItem = z.strictObject({
@@ -108,6 +115,8 @@ export const planInvoicePrint = defineOp({
     periodEnd: z.iso.date(),
     listHtCentimes: z.number().int(),
     discountReason: z.string().nullable(),
+    /** 1518: the setup fee inside htCentimes (printed as its own line « Frais de mise en service »). */
+    setupHtCentimes: z.number().int().default(0),
     htCentimes: z.number().int(),
     vatBp: z.number().int(),
     vatCentimes: z.number().int(),

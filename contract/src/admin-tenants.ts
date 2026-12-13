@@ -138,10 +138,16 @@ export const AdminTenantOverviewAnswer = z.strictObject({
       status: z.enum(['pending', 'active']),
       paymentRef: z.string(),
       amountHtCentimes: z.number().int(),
+      /** 1518: the setup fee still due on the next transfer; amountTtcCentimes includes it. */
+      setupHtCentimes: z.number().int().default(0),
       amountTtcCentimes: z.number().int(),
     })
     .nullable(),
-  priceGrid: z.array(z.strictObject({ planTier: PlanTier, label: z.string(), quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int() })),
+  /** 1518: a first quarterly payment of this company would carry the setup fee. */
+  setupDue: z.boolean().default(false),
+  priceGrid: z.array(
+    z.strictObject({ planTier: PlanTier, label: z.string(), quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int(), setupHtCentimes: z.number().int().default(0) }),
+  ),
   vatBp: z.number().int(),
   graceDays: z.number().int(),
   payments: z.array(
@@ -198,6 +204,8 @@ export const AdminActivateVirementAnswer = z.strictObject({
     paidUntil: Day,
     graceUntil: Day,
     ttcCentimes: z.number().int(),
+    /** 1518: the setup fee inside the amount (0 unless it is the company's first quarterly payment). */
+    setupHtCentimes: z.number().int().default(0),
     reference: z.string(),
   }),
 });
