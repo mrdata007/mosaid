@@ -108,6 +108,7 @@ export const PROJETS_LIST = defineList({
 /** PR-01: one card per project; it opens the board of its tasks. */
 export const PROJETS_KANBAN = defineKanban({
   list: PROJETS_LIST,
+  className: 'o-pj-projects',
   title: (r) => r.name,
   subtitle: (r) => [r.customerName ?? '', i18n.t('kanban.tasks', { ns: 'projet', count: r.openTaskCount })].filter(Boolean).join(' · '),
   badge: (r) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: statusKey(r.status) }),
