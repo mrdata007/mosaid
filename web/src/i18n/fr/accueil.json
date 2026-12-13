@@ -1,4 +1,8 @@
 {
+  "bureau": {
+    "overview": "Vue d’ensemble",
+    "priority": "À traiter en priorité"
+  },
   "today": {
     "title": "Aujourd’hui",
     "quote": "Nouveau devis",

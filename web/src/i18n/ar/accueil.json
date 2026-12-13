@@ -1,4 +1,8 @@
 {
+  "bureau": {
+    "overview": "نظرة عامة",
+    "priority": "أولوية اليوم"
+  },
   "today": {
     "title": "اليوم",
     "quote": "عرض ثمن جديد",
