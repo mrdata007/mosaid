@@ -140,6 +140,29 @@ describe('Paramètres généraux sidebar (computer)', () => {
     expect(await screen.findByRole('link', { name: 'Gérer les rôles' })).toHaveAttribute('href', '/a/parametres/roles');
   });
 
+  it('finds an allowed section without accents, clears the filter and offers the existing add-person route', async () => {
+    const { user } = renderAt('/a/parametres/general');
+    const nav = await screen.findByRole('navigation', { name: NAV });
+    const search = within(nav).getByRole('searchbox', { name: 'Chercher un réglage' });
+    await user.type(search, 'roles');
+    expect(within(nav).getByRole('link', { name: 'Rôles' })).toHaveAttribute('href', sectionHref('roles'));
+    expect(within(nav).queryByRole('link', { name: 'Utilisateurs' })).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(within(nav).getByRole('link', { name: 'Utilisateurs' })).toBeInTheDocument();
+    await user.type(search, 'personne');
+    expect(within(nav).getByRole('link', { name: 'Ajouter une personne' })).toHaveAttribute('href', '/a/parametres/nouvel-utilisateur');
+  });
+
+  it('offers no shortcut to a person without users.manage', async () => {
+    const { user } = renderAt('/a/parametres/general', { permissions: ['company.edit'], owner: false });
+    const nav = await screen.findByRole('navigation', { name: NAV });
+    await user.type(within(nav).getByRole('searchbox'), 'personne');
+    expect(within(nav).queryByRole('link')).toBeNull();
+    expect(within(nav).getByRole('status')).toHaveTextContent('Aucun réglage trouvé');
+    await user.click(within(nav).getByRole('button', { name: 'Effacer' }));
+    expect(within(nav).getByRole('searchbox')).toHaveFocus();
+  });
+
   it('a deep link opens its section directly', async () => {
     renderAt('/a/parametres/general?section=voix');
     expect(await screen.findByRole('region', { name: 'Voix' })).toBeInTheDocument();

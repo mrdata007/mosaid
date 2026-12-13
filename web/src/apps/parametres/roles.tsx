@@ -21,6 +21,7 @@ import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { CODE_GROUPS, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode } from './catalogue';
+import { settingsList } from './list-banner';
 import { roleLabel, roleRecs, rolesPage, withoutPackRoles, type RoleRec } from './logic';
 
 const k = (s: string) => `parametres:roles.${s}` as LabelKey;
@@ -88,8 +89,8 @@ const ownerRolesList = (pack: boolean) =>
   createStub: false,
   createNeeds: MANAGE,
   });
-export const ROLES_LIST = ownerRolesList(true);
-export const ROLES_LIST_NO_PACK = ownerRolesList(false);
+export const ROLES_LIST = settingsList(ownerRolesList(true));
+export const ROLES_LIST_NO_PACK = settingsList(ownerRolesList(false));
 
 /** Anyone else with users.manage: the roles he may give (roles.assignable), read only, no "Nouveau". */
 const assignableRolesList = (pack: boolean) =>
@@ -108,8 +109,8 @@ const assignableRolesList = (pack: boolean) =>
   createStub: false,
   noCreate: true,
   });
-export const ROLES_ASSIGNABLE_LIST = assignableRolesList(true);
-export const ROLES_ASSIGNABLE_LIST_NO_PACK = assignableRolesList(false);
+export const ROLES_ASSIGNABLE_LIST = settingsList(assignableRolesList(true));
+export const ROLES_ASSIGNABLE_LIST_NO_PACK = settingsList(assignableRolesList(false));
 
 /** The Rôles screen: the owner's list, or the read-only list with a plain note for everybody else. */
 export function RolesPage() {

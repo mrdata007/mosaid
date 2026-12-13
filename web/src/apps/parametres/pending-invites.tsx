@@ -6,6 +6,7 @@
 import { peopleList } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Shape } from '../../mosaid/Shape';
 import { useOp } from '../../api/query';
 import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
 import { usePermissions } from '../../shell/context';
@@ -32,9 +33,12 @@ export function PendingInvites() {
           return (
             <li key={p.userId} className="o-pending__row">
               <span className="o-pending__who">
-                <strong>{p.displayName}</strong> <span className="o-pending__role">{roleLabel(p.roleName)}</span>
+                <strong><bdi>{p.displayName}</bdi></strong> <span className="o-pending__role">{roleLabel(p.roleName)}</span>
               </span>
-              <span className="o-pending__state">{st === 'none' ? t('pending.none') : t(st === 'valid' ? 'pending.valid' : 'pending.expired', { date: sheetUntil(p.invitedUntil ?? '') })}</span>
+              <span className="o-pending__state" data-state={st}>
+                <Shape s={st === 'expired' ? 'warn' : 'info'} />
+                {st === 'none' ? t('pending.none') : t(st === 'valid' ? 'pending.valid' : 'pending.expired', { date: sheetUntil(p.invitedUntil ?? '') })}
+              </span>
               {canIssueCredentials(p) && (
                 <button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(p)}>
                   {t(st === 'none' ? 'pending.give' : 'pending.resendSheet')}

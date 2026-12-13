@@ -85,6 +85,7 @@ export const USERS_LIST = defineLocalList({
 });
 
 export const USERS_KANBAN = defineKanban({
+  className: 'mo-settings-people',
   list: USERS_LIST,
   title: (p: Person) => p.displayName,
   subtitle: (p: Person) => roleLabel(p.roleName),
