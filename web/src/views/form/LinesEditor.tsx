@@ -20,7 +20,7 @@ const noReadOnly = () => false;
 const noAutoShow = (): readonly string[] => [];
 const noHidden = (): readonly string[] => [];
 
-function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
+export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const errorId = useId();

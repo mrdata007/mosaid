@@ -1,9 +1,10 @@
 // A list screen from its definition (plan W7): search model <-> URL <-> ListQuery -> the op -> table.
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import { useQuoteReview } from '../../apps/ventes/direction/mode';
 import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
@@ -31,6 +32,8 @@ import { importHref, loadImportRoute } from '../import/route';
 import { ExportDialog } from './ExportDialog';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
+
+const QuoteIndex = lazy(() => import('../../apps/ventes/direction/Index'));
 
 interface Page<Row> {
   rows: Row[];
@@ -425,6 +428,26 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
 
+  const review = useQuoteReview(def.key === 'ventes.devis.list');
+  if (review.active && !groupBy) {
+    return (
+      <Suspense fallback={<div aria-busy="true" />}>
+        <QuoteIndex
+          rows={rows}
+          count={page?.total ?? 0}
+          totals={page?.totals ?? null}
+          pending={pending}
+          failed={q.isError}
+          retry={() => void q.refetch()}
+          create={hasCreate ? () => navigate('/a/ventes/devis/new') : undefined}
+          open={id => a.openRecord(id, rows.map(def.rowId))}
+          active={activeFilterIds}
+          sort={onSort}
+          classic={review.exit}
+        />
+      </Suspense>
+    );
+  }
   return (
     <div className="o-list-view" data-std="">
       <ControlPanel
