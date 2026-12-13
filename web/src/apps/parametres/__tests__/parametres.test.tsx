@@ -618,6 +618,7 @@ describe('Paramètres généraux and Sociétés', () => {
   it('the general page: people and devices counts, links, no e-mail invitation, the AI switches disabled', async () => {
     const { user } = renderAt('/a/parametres/general');
     const nav = await screen.findByRole('navigation', { name: 'Sections des paramètres' });
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Nouvelle personne' })).toHaveAttribute('href', '/a/parametres/nouvel-utilisateur');
     expect(within(nav).getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/a/ventes/parametres');
     expect(within(nav).getByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/parametres');
     expect(await within(screen.getByRole('main')).findByText('Atelier Démo')).toBeInTheDocument();
@@ -696,6 +697,7 @@ describe('Paramètres généraux and Sociétés', () => {
   it('company.edit only (no users.manage): the company box, no people section', async () => {
     const { calls } = renderAt('/a/parametres/general', { permissions: ['company.edit'] });
     await waitFor(() => expect(within(screen.getByRole('main')).getByText('Atelier Démo')).toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Nouvelle personne' })).toBeNull();
     expect(screen.queryByText('Utilisateurs')).toBeNull();
     expect(calls('people.list')).toHaveLength(0);
   });

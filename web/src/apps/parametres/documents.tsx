@@ -43,7 +43,7 @@ export function DocumentsAcceptedPage() {
   else body = <Overview data={q.data} uiLang={uiLang} onOpen={setOpen} />;
 
   return (
-    <div className="o-form-view mo-docs">
+    <div className="o-form-view mo-docs" data-bureau="form">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.documents-acceptes') }]} />} />
       <div className="o-form-sheet mo-docs__sheet">{open ? <TextView open={open} onClose={() => setOpen(null)} /> : body}</div>
     </div>

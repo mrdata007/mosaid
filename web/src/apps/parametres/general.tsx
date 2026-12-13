@@ -11,6 +11,7 @@ import '../../i18n/ns/parametres';
 import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
+import '../../views/bureau/bureau.css';
 import './parametres.css';
 import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
@@ -33,6 +34,7 @@ import {
   LayersIcon,
   LockIcon,
   PersonIcon,
+  PlusIcon,
   PhoneIcon,
   SalesIcon,
   SearchIcon,
@@ -81,7 +83,7 @@ function Go({ to, children, primary = false }: { to: string; children: ReactNode
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section className="o-settings__section" aria-labelledby={`settings-${id}`}>
+    <section className="o-settings__section" data-section={id} aria-labelledby={`settings-${id}`}>
       <h2 className="o-settings__h2" id={`settings-${id}`}>
         {title}
       </h2>
@@ -574,7 +576,7 @@ export function GeneralSettingsPage() {
     if (phone && picked) main.focus();
   }, [open, phone, picked]);
   return (
-    <div className="o-settings mo-general">
+    <div className="o-settings mo-general" data-bureau={stubs ? undefined : 'settings'}>
       <ControlPanel
         start={
           <>
@@ -593,6 +595,11 @@ export function GeneralSettingsPage() {
             <Breadcrumbs crumbs={a.crumbs} />
           </>
         }
+        end={!stubs && manage && !picked && !query && (
+          <Link to="/a/parametres/nouvel-utilisateur" className="o-btn o-btn--primary mo-setnav__add">
+            <PlusIcon />{t('general.addPersonLink')}
+          </Link>
+        )}
         middle={
           stubs ? (
             <div className="o-settings__search" aria-disabled="true">
@@ -606,6 +613,7 @@ export function GeneralSettingsPage() {
         {(!phone || list) && (
           <nav className="mo-setnav" aria-label={t('general.nav.label')}>
             {!stubs && <div className="mo-setnav__filter">
+              <SearchIcon className="mo-setnav__lens" />
               <input type="search" className="o-field__input" ref={search} value={filter}
                 placeholder={t('general.nav.search')} aria-label={t('general.nav.search')}
                 onChange={e => setFilter(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') clearFilter(); }} />
