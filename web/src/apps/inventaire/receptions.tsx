@@ -499,7 +499,8 @@ export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
 
 export function receiptSmartButtons(r: Receipt): SmartButton[] {
   return [
-    { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
+    ...(r.number !== null ? [{ id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document' as const,
+      to: `/a/inventaire/historique?receipt=${r.id}` }] : []),
     ...(r.purchaseOrderId ? [{ id: 'po', labelKey: k('smart.po'), count: null, icon: 'sales' as const, fit: true, to: `/a/achats/bons/${r.purchaseOrderId}` }] : []),
   ];
 }

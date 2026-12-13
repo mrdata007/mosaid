@@ -355,13 +355,16 @@ export const INVENTORY_ENTRIES = [
           lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
           -- 1340 (#281): a produced item's movement values blank on an AI channel (empty set elsewhere)
           hid AS MATERIALIZED (SELECT x AS item_id FROM app.ai_cost_hidden_items() x),
-          base AS (
+          movements AS (
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
                    u.code AS unit_code, m.location_id,
                    coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id)) AS location_name,
                    m.batch_id, b.batch_number, m.qty_base,
                    m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, coalesce(m.reason, e.reason) AS reason,
-                   CASE WHEN NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = m.item_id) THEN v.value_centimes END AS value_centimes,
+                   -- On a receipt drill-down keep the form's costs.view boundary. The general
+                   -- ledger retains the explicit purchase-price rule for receipts in 0171.
+                   CASE WHEN ($12::uuid IS NULL OR (SELECT app.has_permission('costs.view')))
+                         AND NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = m.item_id) THEN v.value_centimes END AS value_centimes,
                    e.movement_id AS destruction_id,
                    CASE WHEN NOT app.has_permission('purchases.view') THEN NULL
                         WHEN m.source_type = 'site_direct'
@@ -370,7 +373,11 @@ export const INVENTORY_ENTRIES = [
                         WHEN m.source_type IN ('receipt', 'receipt_line')
                         THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
                                WHERE rl.company_id = m.company_id AND (rl.stock_movement_id = m.id OR rl.id = m.source_id) LIMIT 1)
-                   END AS receipt_id
+                   END AS receipt_id,
+                   CASE WHEN m.source_type = 'delivery_note_line' AND app.has_permission('sales.view')
+                        THEN (SELECT dl.delivery_note_id FROM public.delivery_note_lines dl
+                               WHERE dl.company_id = m.company_id AND dl.id = m.source_id)
+                   END AS delivery_note_id
               FROM g, lf, public.stock_movements m
               JOIN public.items i ON i.company_id = m.company_id AND i.id = m.item_id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
@@ -395,6 +402,11 @@ export const INVENTORY_ENTRIES = [
                     OR ($3::text = 'reason' AND strpos(lower(coalesce(m.reason, e.reason, '')), lower($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN m.item_id::text
                     WHEN 'location' THEN m.location_id::text ELSE m.movement_type::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          base AS (
+            SELECT * FROM movements
+             WHERE ($12::uuid IS NULL OR receipt_id = $12::uuid)
+               AND ($13::uuid IS NULL OR delivery_note_id = $13::uuid)
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -421,6 +433,8 @@ export const INVENTORY_ENTRIES = [
                                                     'sourceId', r.source_id, 'transferId', r.transfer_id, 'projectId', r.project_id,
                                                     'reversesId', r.reverses_id, 'reason', r.reason, 'valueCentimes', r.value_centimes,
                                                     'receiptId', r.receipt_id)
+                                    || CASE WHEN r.delivery_note_id IS NULL THEN '{}'::jsonb
+                                            ELSE jsonb_build_object('deliveryNoteId', r.delivery_note_id) END
                                     || CASE WHEN r.destruction_id IS NULL THEN '{}'::jsonb
                                             ELSE jsonb_build_object('destructionId', r.destruction_id) END
                                   ORDER BY r.rn)
@@ -433,7 +447,8 @@ export const INVENTORY_ENTRIES = [
                                  count(*)::int AS n
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g, lf`,
-    params: (i) => [...listParams(i), i.locationId ?? null],
+    params: (i) => [...listParams(i), i.locationId ?? null,
+      i.picking?.kind === 'receipt' ? i.picking.id : null, i.picking?.kind === 'delivery' ? i.picking.id : null],
     guard: { permission: 'stock.view_movements' },
     map: pageOf,
   }),

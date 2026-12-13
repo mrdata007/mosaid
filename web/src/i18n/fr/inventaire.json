@@ -492,6 +492,7 @@
     }
   },
   "moves": {
+    "all": "Tous les mouvements",
     "columns": {
       "date": "Date",
       "type": "Mouvement",

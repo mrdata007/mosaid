@@ -201,7 +201,8 @@ export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
 export function deliverySmartButtons(r: Delivery): SmartButton[] {
   const returns = noteReturnsButton(r);
   return [
-    { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
+    ...(r.displayNumber !== null ? [{ id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document' as const,
+      to: `/a/inventaire/historique?delivery=${r.id}` }] : []),
     ...(r.salesOrderId ? [{ id: 'order', labelKey: k('smart.order'), count: null, icon: 'sales' as const, fit: true, to: `/a/ventes/commandes/${r.salesOrderId}` }] : []),
     ...(returns ? [returns] : []),
   ];

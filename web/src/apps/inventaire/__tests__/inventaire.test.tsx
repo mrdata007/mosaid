@@ -536,6 +536,31 @@ describe('stock on hand, ledger, products', () => {
     expect(screen.queryByRole('row', { name: /Chantier/ })).toBeNull();
   });
 
+  it.each([
+    ['receptions', 'receipt', INV_RECEIPTS.posted],
+    ['livraisons', 'delivery', INV_DELIVERIES.posted],
+  ])('opens only the movements for the selected %s document and keeps the filter on sorting', async (path, kind, id) => {
+    const { user, router, calls } = renderAt(`/a/inventaire/${path}/${id}`);
+    await user.click(await screen.findByRole('link', { name: 'Opérations détaillées' }));
+    const all = await screen.findByRole('link', { name: 'Tous les mouvements' });
+    const header = await screen.findByRole('columnheader', { name: /Quantité/ });
+    await user.click(within(header).getByRole('button', { name: /Quantité/ }));
+    await waitFor(() => expect(calls(stockMoves.name).length).toBeGreaterThan(1));
+    for (const c of calls(stockMoves.name)) expect(c.input).toMatchObject({ picking: { kind, id } });
+    expect(router.state.location.search).toContain(kind + '=' + id);
+    await user.click(all);
+    await waitFor(() => expect(calls(stockMoves.name).at(-1)!.input).not.toHaveProperty('picking'));
+  });
+
+  it.each([
+    ['receptions', INV_RECEIPTS.draft],
+    ['livraisons', INV_DELIVERIES.draft],
+  ])('has no ledger link on a draft in %s', async (path, id) => {
+    renderAt(`/a/inventaire/${path}/${id}`);
+    await screen.findByRole('button', { name: 'Valider' });
+    expect(screen.queryByRole('link', { name: 'Opérations détaillées' })).toBeNull();
+  });
+
   it('Historique: outgoing quantities in red', async () => {
     renderAt('/a/inventaire/historique?f=outgoing');
     const row = await screen.findByRole('row', { name: /Ciment CPJ 45/ });
@@ -548,6 +573,7 @@ describe('stock on hand, ledger, products', () => {
     expect(movePath({ ...row, type: 'to_damaged' })).toBe('/a/inventaire/rebut/t1');
     expect(movePath({ ...row, type: 'transfer_out', reason: 'Sac percé' })).toBe('/a/inventaire/rebut/t1');
     expect(movePath({ ...row, type: 'receipt', transferId: null, receiptId: 'r1' })).toBe('/a/inventaire/receptions/r1');
+    expect(movePath({ ...row, type: 'delivery', transferId: null, deliveryNoteId: 'd1' })).toBe('/a/inventaire/livraisons/d1');
     expect(movePath({ ...row, type: 'adjustment', transferId: null })).toBeNull();
   });
 

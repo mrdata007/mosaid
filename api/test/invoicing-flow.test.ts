@@ -102,6 +102,13 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     // PIN reduction 2026-12-04: posting a delivery note asks no PIN: a 61-minute-old PIN posts it
     const posted = await data<{ number: number }>('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dn });
     expect(posted.number).toBe(1);
+    const picking = { kind: 'delivery', id: dn };
+    const moves = await data('stock.moves', tok(L, 'owner'), { picking });
+    expect(moves).toMatchObject({ total: 1, rows: [{ deliveryNoteId: dn, qtyBase: '-2.000', receiptId: null }] });
+    expect(await data('stock.moves', tok(L, 'owner'), { picking: { kind: 'receipt', id: dn } })).toMatchObject({ total: 0 });
+    for (const caller of [tok(A, 'owner'), tok(L, 'magasin')]) {
+      expect(await data('stock.moves', caller, { picking })).toMatchObject({ total: 0, rows: [] });
+    }
     expect(await data('deliveries.get', ventes, { deliveryNoteId: dn })).toMatchObject({
       status: 'posted',
       number: 1,
