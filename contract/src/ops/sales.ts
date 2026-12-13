@@ -414,8 +414,12 @@ export const quotesConfirm = defineOp({
   output: z.strictObject({ orderId: Id }),
 });
 
-/** sales.manage. Annuler: draft or sent -> cancelled (0049). Otherwise already_decided. */
-export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObject({ quoteId: Id }), output: Ok });
+/** sales.manage. Annuler allows sent quotes. Supprimer requires a draft under the row lock. */
+export const quotesCancel = defineOp({
+  name: 'quotes.cancel',
+  input: z.strictObject({ quoteId: Id, draftOnly: z.boolean().optional() }),
+  output: Ok,
+});
 
 /**
  * sales.manage. Annuler: open -> cancelled (app.cancel_sales_order). The BC number is kept; the quote

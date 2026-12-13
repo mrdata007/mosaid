@@ -192,8 +192,8 @@ export const SALES_ENTRIES = [
     map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
   }),
   registerOp(quotesCancel, {
-    sql: `SELECT app.cancel_quote($1) AS done`,
-    params: (i) => [i.quoteId],
+    sql: `SELECT app.cancel_quote($1, $2::boolean) AS done`,
+    params: (i) => [i.quoteId, i.draftOnly ?? false],
     guard: { permission: 'sales.manage' },
     map: ok,
   }),

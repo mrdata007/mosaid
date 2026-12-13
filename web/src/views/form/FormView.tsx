@@ -407,7 +407,8 @@ function FormScreen({ def, rec, isNew, source }: { def: AnyForm; rec: unknown; i
                           className="o-menu__item"
                           data-destructive={taskMenu && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
-                          disabled={busy}
+                          disabled={busy || (x.requiresClean && dirty)}
+                          title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
                           onClick={() => {
                             if (x.stub) return;
                             close();

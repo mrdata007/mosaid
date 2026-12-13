@@ -53,6 +53,37 @@ describe('0049 quotes check', () => {
   });
 });
 
+describe('draft-only quote removal', () => {
+  const remove = (id: string) => t.asUser(L.as('ventes'), x => x('SELECT app.cancel_quote($1, true)', [id]));
+  it('keeps the unnumbered draft, lines, actor and cancellation date', async () => {
+    const id = await draft();
+    await remove(id);
+    const row = await t.asAdmin(q => q(
+      `SELECT status::text, number, cancelled_by, cancelled_at IS NOT NULL AS dated,
+              (SELECT count(*)::int FROM quote_lines WHERE quote_id = a.id) AS lines
+         FROM quotes a WHERE id = $1`, [id]));
+    expect(row).toEqual([{ status: 'cancelled', number: null, cancelled_by: L.co.userIds.ventes, dated: true, lines: 1 }]);
+    await expect(remove(id)).rejects.toThrow('already_decided');
+  });
+
+  it('a stale draft action cannot cancel a sent or accepted quote', async () => {
+    const id = await draft();
+    await t.asUser(L.as('ventes'), q => q('SELECT app.send_quote($1)', [id]));
+    await expect(remove(id)).rejects.toThrow('already_decided');
+    await t.asUser(L.as('ventes'), q => q('SELECT app.confirm_quote($1)', [id]));
+    await expect(remove(id)).rejects.toThrow('already_decided');
+    expect(await t.asAdmin(q => q('SELECT status::text, cancelled_at FROM quotes WHERE id=$1', [id])))
+      .toEqual([{ status: 'accepted', cancelled_at: null }]);
+  });
+
+  it('requires sales.manage in the owning company', async () => {
+    const id = await draft();
+    const other = await seedInvoicing(t, 'TEST autre société');
+    await expect(t.asUser(L.as('worker'), q => q('SELECT app.cancel_quote($1, true)', [id]))).rejects.toThrow('forbidden_role');
+    await expect(t.asUser(other.as('owner'), q => q('SELECT app.cancel_quote($1, true)', [id]))).rejects.toThrow('not_found');
+  });
+});
+
 describe('0051 quote transitions (any role, direct UPDATE included)', () => {
   const as = (id: string, from: string) => t.asUser(L.as('owner'), (x) => x(from, [id]));
   it('accepted or refused -> cancelled or sent: invalid_transition even as the admin connection; back to draft stays refused (immutable_row, 0028)', async () => {

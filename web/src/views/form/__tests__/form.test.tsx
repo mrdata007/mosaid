@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { chatterServer } from '../../../apps/chatter-fixtures';
+import { companyServer } from '../../../apps/fixtures';
+import { draftFromSale } from '../../../apps/ventes/order-copy';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -22,7 +24,7 @@ const VIEWS: ViewRenderers = {
 
 function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
@@ -433,6 +435,61 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     const items = await gearItems(user);
     expect(items).toContain('Marquer le devis comme Envoyé');
     expect(items).not.toContain('Marquer comme refusé');
+  });
+
+  it('copies only quoted lines with their own units and discounts and never changes the VAT basis', () => {
+    const source = { ...QUOTE, projectId: QUOTE.id, lines: [{ ...QUOTE.lines[0]!, qty: '2.125', quoteLineId: QUOTE.id,
+      priceRuleId: QUOTE.id, listPriceCentimes: 4000, discountBp: 500, unitPriceCentimes: 3800 }] };
+    expect(draftFromSale(source, true, 'event')).toBeNull();
+    expect(draftFromSale(source, false, 'event')).toEqual({
+      customerId: QUOTE.customerId, clientEventId: 'event', projectId: null, validUntil: null,
+      lines: [{ itemId: source.lines[0]!.itemId, unitId: source.lines[0]!.unitId, description: 'Table en noyer',
+        qty: 2.125, vatRateBp: 2000, listPriceCentimes: 4000, discountBp: 500, unitPriceCentimes: 3800, priceSource: 'manual' }],
+    });
+  });
+
+  it('shares only the internal quote path and opens a separate draft after confirmation', async () => {
+    const { user, server, calls, router } = renderForm(path() + '?lang=fr#lines', [demoQuote('sent')]);
+    await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
+    expect(await gearItems(user)).not.toContain('Supprimer');
+    await user.click(screen.getByRole('menuitem', { name: 'Partager' }));
+    expect(await screen.findByLabelText('Lien interne')).toHaveValue(window.location.origin + path());
+    await user.keyboard('{Escape}');
+    await gearItems(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(calls('quotes.create')).toHaveLength(0);
+    await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));
+    await waitFor(() => expect(router.state.location.pathname).not.toBe(path()));
+    const copy = server.quotes.get(router.state.location.pathname.split('/').at(-1)!);
+    expect(copy).toMatchObject({ status: 'draft', customerId: QUOTE.customerId, number: null, ttcCentimes: QUOTE.ttcCentimes });
+    expect(calls('quotes.create')).toHaveLength(1);
+    expect(server.quotes.get(QUOTE.id)?.status).toBe('sent');
+  });
+
+  it('removing a draft needs explicit confirmation and leaves it in cancelled quotes', async () => {
+    const { user, server, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    for (const confirm of [false, true]) {
+      await gearItems(user);
+      await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Supprimer le brouillon ?' });
+      expect(dialog).toHaveTextContent(QUOTE.customerName);
+      expect(calls('quotes.cancel')).toHaveLength(0);
+      await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Annuler' }));
+    }
+    await waitFor(() => expect(server.quotes.get(QUOTE.id)?.status).toBe('cancelled'));
+    expect(calls('quotes.cancel').map(c => c.input)).toEqual([{ quoteId: QUOTE.id, draftOnly: true }]);
+    await screen.findByText('Annulé', { selector: '.o-statusbar__step' });
+    expect(await gearItems(user)).not.toContain('Supprimer');
+  });
+
+  it('does not copy or remove a quote while its unsaved lines differ', async () => {
+    const { user } = renderForm(path());
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '9');
+    await gearItems(user);
+    for (const name of ['Dupliquer', 'Supprimer']) expect(screen.getByRole('menuitem', { name })).toBeDisabled();
   });
 
   it('without sales.manage: no Confirmer, no Annuler, no refuse or send in the gear', async () => {

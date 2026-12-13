@@ -21,7 +21,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { COMMANDES_CALENDAR } from '../commandes.analysis';
 import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
-import { quoteFromOrder } from '../order-copy';
+import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -114,13 +114,13 @@ describe('Order form (V-03 order states)', () => {
     const o = demoOrder('invoiced');
     const order = { ...o, pricesIncludeVat: false, lines: [{ ...o.lines[0]!, qty: '1.125', orderedQty: '1125.000',
       listPriceCentimes: 3000, discountBp: 1000, unitPriceCentimes: 2700 }] };
-    const copy = quoteFromOrder(order, false, 'retry');
+    const copy = draftFromSale(order, false, 'retry');
     expect(copy).toMatchObject({ customerId: o.customerId, clientEventId: 'retry', projectId: null, validUntil: null,
       lines: [{ qty: 1.125, priceSource: 'manual', listPriceCentimes: 3000, discountBp: 1000, unitPriceCentimes: 2700 }] });
     expect(copy!.lines[0]).not.toHaveProperty('orderLineId');
     expect(copy!.lines[0]).not.toHaveProperty('priceRuleId');
-    expect(quoteFromOrder(order, true, 'other')).toBeNull();
-    expect(quoteFromOrder({ ...order, pricesIncludeVat: undefined }, true, 'old')).toBeNull();
+    expect(draftFromSale(order, true, 'other')).toBeNull();
+    expect(draftFromSale({ ...order, pricesIncludeVat: undefined }, true, 'old')).toBeNull();
   });
 
   it('a cancelled order only proposes a new draft, never a second order or a deletion', async () => {

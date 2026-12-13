@@ -14,7 +14,7 @@
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
 import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
-import { OrderCopyDialog } from './order-copy';
+import { CopyToQuoteDialog } from './order-copy';
 import { shareRecord } from '../../views/form/share-record';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
@@ -199,7 +199,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     if (!r) return [];
     return [
       { id: 'print', labelKey: 'ventes:commandeForm.gear.print', pdf: 'order' },
-      { id: 'duplicate', labelKey: 'ventes:commandeForm.gear.duplicate', needs: MANAGE, dialog: OrderCopyDialog },
+      { id: 'duplicate', labelKey: 'ventes:commandeForm.gear.duplicate', needs: MANAGE, dialog: CopyToQuoteDialog },
       shareRecord<Order>(),
     ];
   },

@@ -150,6 +150,8 @@ export interface FormAction<R> {
   labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   destructive?: boolean;
+  /** Gear actions that must operate on the exact saved record on screen. */
+  requiresClean?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;
   /**

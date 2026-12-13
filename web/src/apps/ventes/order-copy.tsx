@@ -9,14 +9,15 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading } from '../../views/states/states';
 import type { Order } from './commandes.form';
+import type { Quote } from './devis.form';
 import { QUOTE_PATH, recordPath } from './links';
 
 /** Copy line units, not base quantities. Recheck any discount under the current writer's limits. */
-export function quoteFromOrder(order: Order, pricesIncludeVat: boolean, clientEventId: string): OpInput<typeof quotesCreate> | null {
-  if (order.pricesIncludeVat !== pricesIncludeVat) return null;
+export function draftFromSale(source: Order | Quote, pricesIncludeVat: boolean, clientEventId: string): OpInput<typeof quotesCreate> | null {
+  if (source.pricesIncludeVat !== pricesIncludeVat) return null;
   return {
-    clientEventId, customerId: order.customerId, projectId: null, validUntil: null,
-    lines: order.lines.map((line) => ({
+    clientEventId, customerId: source.customerId, projectId: null, validUntil: null,
+    lines: source.lines.map((line) => ({
       ...(line.itemId ? { itemId: line.itemId } : {}),
       ...(line.unitId ? { unitId: line.unitId } : {}),
       description: line.description, qty: Number(line.qty), vatRateBp: line.vatRateBp,
@@ -26,7 +27,7 @@ export function quoteFromOrder(order: Order, pricesIncludeVat: boolean, clientEv
   };
 }
 
-export function OrderCopyDialog({ rec, onClose }: { rec: Order; onClose: () => void }) {
+export function CopyToQuoteDialog({ rec, onClose }: { rec: Order | Quote; onClose: () => void }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const company = useOp(meCompany, {});
@@ -37,7 +38,8 @@ export function OrderCopyDialog({ rec, onClose }: { rec: Order; onClose: () => v
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const input = company.data && quoteFromOrder(rec, company.data.pricesIncludeVat, event);
+  const quote = 'quoteDate' in rec;
+  const input = company.data && draftFromSale(rec, company.data.pricesIncludeVat, event);
 
   async function create() {
     if (!input || inFlight.current) return;
@@ -59,15 +61,16 @@ export function OrderCopyDialog({ rec, onClose }: { rec: Order; onClose: () => v
 
   return (
     <Dialog title={t('actionsMenu.duplicate')} onClose={() => { if (!inFlight.current) onClose(); }} buttons={[
-      ...(input ? [{ label: label('ventes:commandeForm.actions.toQuote'), onClick: () => void create(), primary: true, disabled: busy }] : []),
+      ...(input ? [{ label: quote ? t('actionsMenu.newQuote') : label('ventes:commandeForm.actions.toQuote'), onClick: () => void create(), primary: true, disabled: busy }] : []),
       { label: t('dialog.cancel'), disabled: busy, onClick: onClose },
     ]}>
       {company.isPending ? <Loading rows={2} /> : company.error ? <ErrorState error={company.error} onRetry={company.refetch} />
         : input ? <>
-          <p>{t('actionsMenu.orderCopy', { customer: rec.customerName, number: rec.displayNumber })}</p>
+          <p>{quote ? t('actionsMenu.quoteCopy', { customer: rec.customerName })
+            : t('actionsMenu.orderCopy', { customer: rec.customerName, number: rec.displayNumber })}</p>
           <p>{label('ventes:factureForm.totals.ttc')} <Money centimes={rec.ttcCentimes} /></p>
         </> : <>
-          <p>{t('actionsMenu.orderPriceChange')}</p>
+          <p>{quote ? t('actionsMenu.quotePriceChange') : t('actionsMenu.orderPriceChange')}</p>
           <Link to={recordPath(QUOTE_PATH, 'new')}>{t('actionsMenu.newQuote')}</Link>
         </>}
       {error != null && <ErrorState error={error} />}
