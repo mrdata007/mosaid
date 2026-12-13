@@ -283,6 +283,19 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
   .o-cell__avatar { max-inline-size: 100%; }
   .o-avatar { font-size: var(--mo-text-xs); border-radius: 50%; }
 
+  /* In the split list the creation date and status share a row with the client and total. */
+  &[data-panel] [data-col="createdAt"] .o-cell__part + .o-cell__part { display: none; }
+
+  @media (width < 80em) {
+    &[data-panel] .o-breadcrumbs__title { font-size: var(--mo-text-2xl); }
+  }
+  @media (width < 48em) {
+    .o-list__row [data-col="status"] .o-badge {
+      padding-inline: var(--mo-s-2);
+      gap: var(--mo-s-1);
+    }
+  }
+
   &[data-panel] .o-status-tabs {
     flex: 1 1 auto;
     flex-direction: column;

@@ -1,6 +1,7 @@
 // Ventes › Commandes › Devis — list (catalogue V-01). Backed by quotes.list (S1). Columns the database
 // does not have (Vendeur) are left out (gap list in replica-spec later); Activités = the row's activityState.
 import { quotesList } from '@erp/contract';
+import { i18n } from '../../i18n';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { listNumber } from './display-number';
@@ -43,7 +44,10 @@ export const DEVIS_LIST = defineList({
       labelKey: 'ventes:devis.columns.status',
       widget: 'badge',
       value: (r) => r.status,
-      badge: (r) => DEVIS_STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
+      // Keep the label together when the table measures its column, including beside the filters.
+      badge: (r) => r.status === 'accepted'
+        ? { ...DEVIS_STATUS.accepted!, text: i18n.t('devis.status.accepted', { ns: 'ventes' }).replaceAll(' ', '\u00a0') }
+        : DEVIS_STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
       // Ali 2026-11-30: 131 cut "Bon de commande" (the pill with its shape is about 140 wide): the whole label
