@@ -481,7 +481,15 @@ export function AccueilPage() {
   // The strip opens collections when available, otherwise just overdue invoices.
   const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
   const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
-  const today = <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />;
+  const today = (
+    <div className="o-bureau-day">
+      <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
+      <aside className="design-work-side" aria-label={shellText('profile')}>
+        <ProfilePanel canSeeActivities={w.activities} />
+        <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
+      </aside>
+    </div>
+  );
   const body = () => {
     const failed = asked.filter((q) => q.isError);
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
@@ -534,8 +542,6 @@ export function AccueilPage() {
 
   return (
     <div className="o-accueil-view">
-      {/* FW4 (MOS-UI-016): the customer build draws no control panel here, so the view's one H1 is the title, unseen (the header shows it) */}
-      {!showStubs() && <h1 className="o-sr-only">{a.crumbs[a.crumbs.length - 1]?.label}</h1>}
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
         {showStubs() ? (
@@ -555,22 +561,28 @@ export function AccueilPage() {
             {body()}
           </>
         ) : (
-          <div className="design-workspace">
+          <div className="design-workspace o-bureau-home">
             <div className="design-work-main">
+              <h1>{t('bureau.overview')}</h1>
               {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
               {install}
               {urgent && (
                 <div className="design-strip" data-urgent="">
-                  <span>
-                    {t('urgent', { count: urgent.count })}
-                    {DOT}
-                    <Money centimes={urgent.centimes} />
-                  </span>
+                  <div className="o-bureau-priority">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 4h16v16H4zM8 2v4m8-4v4M4 9h16m-8 3v2m0 3h.01" />
+                    </svg>
+                    <div><span>{t('bureau.priority')}</span><h2>{t('urgent', { count: urgent.count })}</h2></div>
+                  </div>
+                  <strong className="o-bureau-due"><FitMoney centimes={urgent.centimes} /></strong>
                   {urgentTarget && (
                     <Link className="o-btn o-btn--primary" to={urgentTarget}>
                       {chase ? t('chaseOverdue') : t('reviewOverdue')}
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 12h16m-7-7 7 7-7 7" />
+                      </svg>
                     </Link>
                   )}
                 </div>
@@ -588,10 +600,6 @@ export function AccueilPage() {
               </ErrorBoundary>
               {body()}
             </div>
-            <aside className="design-work-side" aria-label={shellText('profile')}>
-              <ProfilePanel canSeeActivities={w.activities} />
-              <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
-            </aside>
           </div>
         )}
         {!showStubs() && <StartToggle />}
