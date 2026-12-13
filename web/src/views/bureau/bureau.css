@@ -570,14 +570,45 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
     padding: var(--mo-s-5);
     gap: var(--mo-s-5);
     min-block-size: 0;
-    overflow: auto;
-    scrollbar-width: thin;
+    overflow: visible;
     border-radius: var(--bureau-radius);
     box-shadow: var(--bureau-shadow);
     background: var(--bureau-ink);
     color: var(--bureau-on-dark);
   }
   .o-bureau-filters h2 { margin: 0; font-size: var(--bureau-section); }
+  .o-bureau-filters > :last-child {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--mo-line-strong) transparent;
+    padding-block-end: var(--mo-s-10);
+  }
+  .o-searchview__facets { max-block-size: calc(2 * var(--mo-s-11)); overflow: auto; }
+  .o-bureau-filters .o-searchview__suggestions { inset-inline: auto 0; min-inline-size: calc(5 * var(--mo-s-11)); }
+  .o-bureau-filters .o-dropdown__menu { max-block-size: 55dvh; overflow: auto; }
+  .o-list__under-item { color: var(--mo-muted); font-size: var(--mo-text-xs); margin-block-start: var(--mo-s-2); }
+  .o-list__under:empty { display: none; }
+  .o-switcher { gap: var(--mo-s-1); padding-inline-start: var(--mo-s-3); border-inline-start: var(--bureau-border); }
+  .o-switcher .o-switcher__btn {
+    border: 0;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    color: var(--mo-muted);
+  }
+  .o-switcher .o-switcher__btn:is(:hover,[aria-pressed="true"]) {
+    background: var(--bureau-card);
+    color: var(--bureau-link);
+    box-shadow: var(--bureau-shadow);
+  }
+  .o-cp__end { gap: var(--mo-s-3); }
+  > .o-cp { row-gap: 0; }
+  > .o-cp > .o-cp__middle:not(:empty) { margin-block-start: var(--mo-s-3); }
+  .o-list__row > td[data-col]:first-of-type { font-size: var(--mo-text-md); }
+  .o-list__row > td[data-col] + td[data-col] { padding-inline-start: var(--mo-s-3); }
+  .o-list__row > td[data-num] .mo-money { font-size: var(--mo-text-lg); }
+  .o-list__head[data-num] .o-list__sort { justify-content: end; }
   .o-searchview { flex: none; min-inline-size: 0; inline-size: 100%; color: var(--mo-text); }
   .o-searchview__box { min-inline-size: 0; }
   .o-searchview__input { inline-size: 100%; min-inline-size: var(--bureau-hit); }

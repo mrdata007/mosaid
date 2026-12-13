@@ -27,6 +27,8 @@ export interface ListGroupData {
 
 export interface ListTableProps<Row> {
   phoneCards?: boolean;
+  /** Preserve the metadata of a document when the panel reduces the space for columns. */
+  documentPanel?: boolean;
   columns: ColumnDef<Row>[];
   optional: ColumnDef<Row>[];
   shownOptional: ReadonlySet<string>;
@@ -105,7 +107,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // audit MOS-UI-001); on a phone, where the row is the card, every column that went (dates, words, people, the
   // activity clock), only a star or a drag handle is not said
   const said = (c: ColumnDef<Row>, i: number) =>
-    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
+    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
   const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
@@ -281,7 +283,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">
                 {under.map((h) =>
-                  h.widget !== 'activity' && cellText(h, r, label) === '' ? null : (
+                  (h.widget === 'activity' ? p.documentPanel && h.value(r) === 'none' : cellText(h, r, label) === '') ? null : (
                     <span key={h.id} className="o-list__under-item" data-col={h.id} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
                       {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />

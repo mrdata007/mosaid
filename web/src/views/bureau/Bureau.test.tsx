@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '../../i18n';
 import '../../i18n/ns/views';
@@ -31,5 +31,18 @@ describe('Bureau', () => {
     expect(screen.queryByRole('complementary')).toBeNull();
     rerender(<DocumentFrame rows={[{ name: 'Total TTC', big: true, centimes: 2366231245 }]}><article /></DocumentFrame>);
     expect(within(screen.getByRole('complementary')).getByText('23 662 312,45 DH')).toHaveAttribute('dir', 'ltr');
+  });
+  it('opens the editor breakdown without replacing the current input or altering the stored figures', () => {
+    const rows = [{ name: 'HT', centimes: 1000 }, { name: 'TVA', centimes: 200 }, { name: 'TTC', centimes: 1200, big: true }];
+    render(<DocumentFrame rows={rows}><input defaultValue="3" /></DocumentFrame>);
+    const input = screen.getByRole('textbox');
+    const toggle = screen.getByRole('button', { name: 'Récapitulatif' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('12,00 DH')).toHaveAttribute('dir', 'ltr');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('textbox')).toBe(input);
   });
 });

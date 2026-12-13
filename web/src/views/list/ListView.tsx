@@ -334,6 +334,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-list__scroll o-list--help">
         <ListTable
           phoneCards={def.phoneCards === true}
+          documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
@@ -391,6 +392,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {bureau && !groupBy && page.totals && <ListSummary count={page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true}
+          documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
