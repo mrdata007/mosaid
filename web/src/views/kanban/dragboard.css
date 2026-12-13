@@ -38,6 +38,11 @@
   cursor: grab;
 }
 
+/* TouchSensor prevents scrolling only after the long press activates the drag. */
+.o-dragboard[data-touch-hold] .o-dragboard__item {
+  touch-action: auto;
+}
+
 .o-dragboard__item[data-dragging] {
   opacity: 0.4;
 }

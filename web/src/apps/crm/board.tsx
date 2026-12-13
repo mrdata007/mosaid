@@ -16,16 +16,19 @@ import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
+import { activityTypeLabel } from '../../views/chatter/activity-type-label';
 import { parseMoney } from '../../views/form/parse';
 import { GearIcon, PlusIcon } from '../../views/icons';
 import { QuickTitle } from '../../views/kanban/QuickTitle';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
 import { ActivityClock } from '../../views/list/ActivityClock';
-import { toListQuery } from '../../views/search/model';
+import { formatDateValue } from '../../views/list/widgets';
+import { toListQuery, toggleFilter } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { grants } from '../permissions';
+import '../../views/bureau/bureau.css';
 import { StageDialog } from './config';
 import { withCrmEvent } from './events';
 import { stageLabel, activityBar, BASE, ck, columnInput } from './logic';
@@ -47,19 +50,26 @@ function OppCard({ o }: { o: OppRow }) {
           {label(ck('state.lost'))}
         </span>
       )}
-      <Link className="o-crm-card__title" to={`${BASE}/${o.id}`}>
-        {o.name}
+      <Link className="o-crm-card__title" to={`${BASE}/${o.id}`} title={o.name}>
+        <bdi>{o.name}</bdi>
       </Link>
+      {who && <bdi className="o-crm-card__muted">{who}</bdi>}
       {o.expectedRevenueCentimes > 0 && (
         <span className="o-crm-card__amount">
           <Money centimes={o.expectedRevenueCentimes} />
         </span>
       )}
-      {who && <span className="o-crm-card__muted">{who}</span>}
       <TagChips ids={o.tagIds} />
+      {o.nextActivity && (
+        <div className="o-crm-card__next" data-state={o.activityState}>
+          <bdi>{o.nextActivity.summary || activityTypeLabel(o.nextActivity.typeName)}</bdi>
+          <bdi dir="ltr"><time dateTime={o.nextActivity.dueDate}>{formatDateValue(o.nextActivity.dueDate)}</time></bdi>
+        </div>
+      )}
       <div className="o-crm-card__bottom">
         <Stars value={o.priority} />
         <ActivityClock state={o.activityState} />
+        {o.nextActivity && o.activityState !== 'none' && <span>{label(`views:activityView.due.${o.activityState}`)}</span>}
         <span className="o-crm-card__end">{o.salespersonName && <Avatar name={o.salespersonName} />}</span>
       </div>
     </article>
@@ -148,14 +158,7 @@ function ActivityBar({ s }: { s: { count: number; overdue: number; today: number
   );
 }
 
-function NewStageButton({ onClick }: { onClick: () => void }) {
-  const label = useLabel();
-  return (
-    <button type="button" className="o-btn o-btn--secondary o-crm-newstage" onClick={onClick}>
-      {label(ck('board.newStage'))}
-    </button>
-  );
-}
+const shortcuts = OPP_SEARCH.filters.filter(({ id }) => id === 'my_activities' || id === 'overdue');
 
 export function PipelineBoard() {
   const label = useLabel();
@@ -198,13 +201,22 @@ export function PipelineBoard() {
   let body;
   if (stages.isPending) body = <Loading rows={4} />;
   else if (stages.isError) body = <ErrorState error={stages.error} onRetry={() => void stages.refetch()} />;
-  else if (stages.data.length === 0) body = <Empty help={label(ck('board.noStage'))} />;
-  else {
+  else if (stages.data.length === 0) {
+    body = (
+      <Empty
+        title={label(ck('stages.emptyTitle'))}
+        help={label(ck(canConfigure ? 'board.noStage' : 'board.awaitStage'))}
+        action={canConfigure ? { label: label(ck('board.newStage')), onClick: () => setStageEdit('new') } : undefined}
+      />
+    );
+  } else {
     const failed = columns.find((c) => c.isError);
     const pending = columns.some((c) => c.isPending);
+    const filtered = base.search || base.filters.some((id) => id !== 'mine');
     const empty = !pending && columns.every((c) => (c.data?.rows.length ?? 0) === 0);
     const cols: BoardColumn<OppRow>[] = stages.data.map((s, i) => {
-      const sum = agg.data?.byStage.find((x) => x.stageId === s.id);
+      const sum = agg.isSuccess ? agg.data.byStage.find((x) => x.stageId === s.id) : undefined;
+      const title = stageLabel(s.name);
       return {
         id: s.id,
         folded: s.folded,
@@ -212,7 +224,7 @@ export function PipelineBoard() {
         head: (
           <header className="o-crm-col__head">
             <div className="o-crm-col__line">
-              <span className="o-crm-col__title">{stageLabel(s.name)}</span>
+              <span className="o-crm-col__title" title={title}><bdi>{title}</bdi></span>
               {canConfigure && (
                 <button type="button" className="o-crm-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'crm', stage: stageLabel(s.name) })} title={label(ck('stages.edit'))} onClick={() => setStageEdit(s)}>
                   <GearIcon />
@@ -224,13 +236,13 @@ export function PipelineBoard() {
                 </button>
               )}
             </div>
-            <div className="o-crm-col__line">
-              {sum && <ActivityBar s={sum} />}
-              <span className="o-crm-col__sum">{sum && sum.expectedRevenueCentimes > 0 && <Money centimes={sum.expectedRevenueCentimes} />}</span>
-              <span className="o-crm-col__count" data-zero={(sum?.count ?? 0) === 0 || undefined}>
-                {sum?.count ?? 0}
-              </span>
-            </div>
+            {agg.isSuccess && (
+              <div className="o-crm-col__line">
+                <span className="o-crm-col__count" data-zero={!sum?.count || undefined}>{sum?.count ?? 0}</span>
+                <span className="o-crm-col__sum">{sum && sum.expectedRevenueCentimes > 0 && <Money centimes={sum.expectedRevenueCentimes} />}</span>
+                {sum && <ActivityBar s={sum} />}
+              </div>
+            )}
           </header>
         ),
         top: quick === s.id ? <QuickCreate stageId={s.id} onDone={(sid) => reread([sid])} onClose={() => setQuick(null)} /> : undefined,
@@ -238,20 +250,63 @@ export function PipelineBoard() {
     });
     body = (
       <>
-        {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
+        <div className="o-crm-tools">
+          {shortcuts.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="o-btn o-btn--secondary"
+              aria-pressed={base.filters.includes(f.id)}
+              onClick={() => a.setState({ ...a.state, ...toggleFilter(OPP_SEARCH, a.state, f.id), page: 1 })}
+            >
+              {label(f.labelKey)}
+            </button>
+          ))}
+          {canWrite && !empty && !pending && (
+            <p className="o-crm-hint">
+              <span>{label(ck('board.dragHint'))}</span>
+              <span className="o-crm-hint__touch">{label(ck('board.holdHint'))}</span>
+            </p>
+          )}
+          {canConfigure && (
+            <button type="button" className="o-btn o-btn--secondary o-crm-newstage" onClick={() => setStageEdit('new')}>
+              {label(ck('board.newStage'))}
+            </button>
+          )}
+        </div>
+        {(failed || agg.isError) && (
+          <ErrorState error={failed?.error ?? agg.error} onRetry={() => {
+            columns.forEach((c) => { if (c.isError) void c.refetch(); });
+            if (agg.isError) void agg.refetch();
+          }} />
+        )}
         <Refusal error={refusal} />
-        {empty && !failed && quick === null && <Empty title={label(ck('board.emptyTitle'))} help={label(ck('board.emptyHelp'))} />}
-        {canWrite && !empty && !pending && <p className="o-crm-hint">{label(ck('board.dragHint'))}</p>}
-        {pending ? <Loading rows={4} /> : <DragBoard columns={cols} idOf={(o) => o.id} card={(o) => <OppCard o={o} />} columnLabel={(id) => stageLabel(stages.data.find((s) => s.id === id)?.name ?? '')} canDrag={canWrite} onMove={move} after={canConfigure ? <NewStageButton onClick={() => setStageEdit('new')} /> : undefined} />}
-        {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
+        {empty && !failed && quick === null && (
+          <Empty
+            title={label(ck(canWrite && !filtered ? 'board.emptyTitle' : 'board.nothingVisible'))}
+            help={label(ck(canWrite && !filtered ? 'board.emptyHelp' : 'board.checkFilters'))}
+          />
+        )}
+        {pending ? <Loading rows={4} /> : (
+          <DragBoard
+            columns={cols}
+            idOf={(o) => o.id}
+            card={(o) => <OppCard o={o} />}
+            columnLabel={(id) => stageLabel(stages.data.find((s) => s.id === id)?.name ?? '')}
+            canDrag={canWrite}
+            touchHold
+            onMove={move}
+          />
+        )}
       </>
     );
   }
   return (
-    <>
-      <ViewControlPanel search={OPP_SEARCH} prefsKey={PIPELINE_LIST.key} showNew={canWrite} newPath={`${BASE}/new`} />
+    <div className="o-view" data-bureau="pipeline">
+      <ViewControlPanel search={OPP_SEARCH} prefsKey={PIPELINE_LIST.key} showNew={canWrite && !!stages.data?.length} newPath={`${BASE}/new`} />
       <div className="o-content o-crm-board-content">{body}</div>
-    </>
+      {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
+    </div>
   );
 }
 

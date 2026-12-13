@@ -26,6 +26,12 @@ describe('Bureau', () => {
     expect(block.queryByText('Reste à payer')).toBeNull();
   });
 
+  it('keeps the ordinary HT label when a column has no custom measure', () => {
+    render(<ListSummary count={1} totals={{ htCentimes: 9153, ttcCentimes: null }} allowed={[{ groupSum: 'htCentimes' }]} />);
+    expect(screen.getByText('Total HT')).toBeVisible();
+    expect(screen.getByText('91,53 DH')).toBeVisible();
+  });
+
   it('does not manufacture a sum when the document has no amount rows', () => {
     const { rerender } = render(<DocumentFrame rows={null}><article /></DocumentFrame>);
     expect(screen.queryByRole('complementary')).toBeNull();

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
-import type { GroupSum } from '../list/types';
+import { useLabel } from '../../shell/context';
+import type { ColumnDef } from '../list/types';
 import { showStubs } from '../replica';
 import './bureau.css';
 
@@ -21,19 +22,24 @@ type Sums = { htCentimes: number | null; ttcCentimes: number | null; openCentime
 export function ListSummary({ count, totals, allowed, only }: {
   count: number;
   totals: Sums;
-  allowed: readonly { groupSum?: GroupSum }[];
+  allowed: readonly Pick<ColumnDef<unknown>, 'groupSum' | 'groupSumLabelKey'>[];
   only?: 'confirmed' | 'posted';
 }) {
   const { t } = useTranslation('views');
-  const keys = (['htCentimes', 'ttcCentimes', 'openCentimes'] as const).filter(k =>
-    typeof totals[k] === 'number' && allowed.some(c => c.groupSum === k));
-  if (keys.length === 0) return null;
+  const label = useLabel();
+  const sums = (['htCentimes', 'ttcCentimes', 'openCentimes'] as const).flatMap(key => {
+    const column = allowed.find(c => c.groupSum === key);
+    const amount = totals[key];
+    if (!column || typeof amount !== 'number') return [];
+    return [{ key, amount, name: column.groupSumLabelKey ? label(column.groupSumLabelKey) : t(`bureau.${key}`) }];
+  });
+  if (sums.length === 0) return null;
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
       <div><dt>{t('bureau.count')}</dt><dd>{count}</dd></div>
-      {keys.map(key => <div key={key}><dt>{t(('bureau.' + key) as 'bureau.htCentimes')}</dt>
-        <dd><Money centimes={totals[key]!} /></dd>
+      {sums.map(({ key, amount, name }) => <div key={key}><dt>{name}</dt>
+        <dd><Money centimes={amount} /></dd>
       </div>)}
     </dl>
   </section>;

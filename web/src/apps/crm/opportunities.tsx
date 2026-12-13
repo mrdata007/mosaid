@@ -77,7 +77,7 @@ const COL = {
   city: { id: 'city', labelKey: ck('columns.city'), widget: 'text', value: (r: OppRow) => r.city || null, width: 120, optional: 'show' },
   salesperson: { id: 'salesperson', labelKey: ck('columns.salesperson'), widget: 'avatar', value: (r: OppRow) => r.salespersonName, width: 160 },
   stage: { id: 'stage', labelKey: ck('columns.stage'), widget: 'text', value: (r: OppRow) => stageLabel(r.stageName), width: 130 },
-  revenue: { id: 'revenue', labelKey: ck('columns.revenue'), widget: 'money', value: (r: OppRow) => r.expectedRevenueCentimes, sort: 'expected_revenue', groupSum: 'htCentimes', width: 150, emphasis: true },
+  revenue: { id: 'revenue', labelKey: ck('columns.revenue'), widget: 'money', value: (r: OppRow) => r.expectedRevenueCentimes, sort: 'expected_revenue', groupSum: 'htCentimes', groupSumLabelKey: ck('columns.totalEstimated'), width: 150, emphasis: true },
   close: { id: 'close', labelKey: ck('columns.close'), widget: 'date', value: (r: OppRow) => r.expectedClose, sort: 'expected_close', width: 120, optional: 'show' },
   activity: { id: 'activity', labelKey: ck('columns.activity'), widget: 'activity', value: (r: OppRow) => r.activityState, width: 90, optional: 'show' },
   state: {

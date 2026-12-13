@@ -8,7 +8,9 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MouseSensor,
   PointerSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useDraggable,
@@ -122,6 +124,7 @@ export function DragBoard<T>({
   card,
   columnLabel,
   canDrag,
+  touchHold = false,
   onMove,
   after,
 }: {
@@ -131,12 +134,17 @@ export function DragBoard<T>({
   /** The column's accessible name. */
   columnLabel: (columnId: string) => string;
   canDrag: boolean;
+  /** A quick touch gesture scrolls a wide board. A sustained press starts a move. */
+  touchHold?: boolean;
   /** Sends the move; true = done (the columns are read again by the screen), false = refused (the card goes back). */
   onMove: (m: Move) => Promise<boolean>;
   /** After the last column (e.g. "+ Étape"). */
   after?: ReactNode;
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }), useSensor(KeyboardSensor));
+  const pointer = useSensor(PointerSensor, { activationConstraint: { distance: 5 } });
+  const mouse = useSensor(MouseSensor, { activationConstraint: { distance: 5 } });
+  const touch = useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } });
+  const sensors = useSensors(touchHold ? mouse : pointer, touchHold ? touch : null, useSensor(KeyboardSensor));
   const [active, setActive] = useState<T | null>(null);
   const [pending, setPending] = useState<(Move & { item: T }) | null>(null);
   const find = (itemId: string) => {
@@ -175,14 +183,19 @@ export function DragBoard<T>({
 
   return (
     <DndContext sensors={sensors} collisionDetection={collide} onDragStart={start} onDragEnd={(e) => void end(e)} onDragCancel={() => setActive(null)}>
-      <div className="o-dragboard" aria-busy={pending !== null || undefined}>
+      <div className="o-dragboard" data-touch-hold={touchHold || undefined} aria-busy={pending !== null || undefined}>
         {columns.map((c) => (
           <Column key={c.id} id={c.id} head={c.head} top={c.top} emptyState={c.emptyState} folded={c.folded} label={columnLabel(c.id)}>
-            {withPending(c.id, c.items, idOf, pending).map((t) => (
-              <DraggableCard key={idOf(t)} id={idOf(t)} column={c.id} disabled={!canDrag || pending !== null}>
-                {card(t)}
-              </DraggableCard>
-            ))}
+            {/* Disabled draggable controls also disable their links for assistive technology. */}
+            {withPending(c.id, c.items, idOf, pending).map((t) =>
+              canDrag ? (
+                <DraggableCard key={idOf(t)} id={idOf(t)} column={c.id} disabled={pending !== null}>
+                  {card(t)}
+                </DraggableCard>
+              ) : (
+                <div key={idOf(t)}>{card(t)}</div>
+              ),
+            )}
           </Column>
         ))}
         {after}

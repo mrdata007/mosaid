@@ -50,6 +50,8 @@ export interface ColumnDef<Row> {
   showWhenFilter?: readonly string[];
   /** Group rows show this server sum in the column. */
   groupSum?: GroupSum;
+  /** Label when the server reuses a sum field for a different measure, such as estimated revenue. */
+  groupSumLabelKey?: LabelKey;
   /** The flexible column that takes the remaining width. */
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
