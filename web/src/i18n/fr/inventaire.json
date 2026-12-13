@@ -161,6 +161,14 @@
     }
   },
   "receipts": {
+    "valuation": {
+      "pending": "En attente de valorisation",
+      "mine": "À valoriser par moi",
+      "queue": "{{count}} à valoriser",
+      "assigned": "{{name}} doit saisir les montants puis valider la réception. Le stock n’a pas encore changé.",
+      "instructions": "Saisissez le montant TTC de chaque ligne, puis validez la réception pour mettre le stock à jour.",
+      "unassigned": "Aucune personne habilitée. Demandez au propriétaire d’attribuer les droits sur les coûts et les réceptions."
+    },
     "draftRefused": "Enregistrement refusé. La modification de l'emplacement ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
     "columns": {
       "supplierRef": "Référence fournisseur"

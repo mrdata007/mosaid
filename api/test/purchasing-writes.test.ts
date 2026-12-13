@@ -104,6 +104,7 @@ describe('Achats writes', () => {
     const d = await op('receipts.draft', tok(L, 'achats'), draft);
     expect(d.status).toBe(200);
     receipt = d.body.data!.id as string;
+    expect((await op('receipts.get', tok(L, 'achats'), { receiptId: receipt })).body.data).toMatchObject({ valuation: null });
     expect(await op('receipts.draft', tok(L, 'achats'), draft)).toEqual(d);
     expect(await count('receipts')).toBe(1);
     expect((await op('receipts.update', tok(L, 'achats'), { clientEventId: randomUUID(), receiptId: receipt, header: { supplierRef: 'BL-77' } })).status).toBe(200);
@@ -168,6 +169,31 @@ describe('Achats writes', () => {
       status: 409,
       body: { code: 'already_decided' },
     });
+  });
+
+  it('routes an unpriced draft to the owner until priced without exposing prices to the buyer', async () => {
+    const buyer = tok(L, 'achats');
+    const owner = tok(L, 'owner');
+    const queue = async (token: string) => (await op('receipts.list', token, { filters: ['my_valuations'] })).body.data;
+    const line = { itemId: L.cat.wood, qty: 8 };
+    const draft = await op('receipts.draft', buyer, { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [line] });
+    const receiptId = draft.body.data!.id;
+    const read = async (token: string) => (await op('receipts.get', token, { receiptId })).body.data;
+    expect(await read(buyer)).toMatchObject({ status: 'draft', valuation: { mine: false, assigneeName: expect.any(String) } });
+    expect(await queue(owner)).toMatchObject({ total: 1, rows: [{ id: receiptId, valuation: { mine: true } }] });
+    expect(await queue(buyer)).toMatchObject({ total: 0 });
+    expect(await queue(tok(B, 'owner'))).toMatchObject({ total: 0 });
+    const priced = { ...line, lineTotalCentimes: 96000, vatCentimes: 16000 };
+    const price = (lines: object[]) => op('receipts.update', owner, { receiptId, clientEventId: randomUUID(), lines });
+    expect((await price([priced, { itemId: L.cat.screw, qty: 1 }])).status).toBe(200);
+    expect(await queue(owner)).toMatchObject({ total: 1 });
+    expect((await price([priced])).status).toBe(200);
+    expect(await read(owner)).toMatchObject({ valuation: null, lines: [{ lineTotalCentimes: 96000, vatCentimes: 16000 }] });
+    expect(await read(buyer)).toMatchObject({ valuation: null, lines: [{ lineTotalCentimes: null, vatCentimes: null }] });
+    expect(await queue(owner)).toMatchObject({ total: 0 });
+    const before = Number(await woodQty());
+    expect((await op('receipts.post', owner, { receiptId, clientEventId: randomUUID() })).status).toBe(200);
+    expect(Number(await woodQty())).toBe(before + 8);
   });
 
   it('another company -> 404 on every write; an event id of company L reused in B is B’s own; roles without the code -> 403', async () => {

@@ -326,9 +326,13 @@ export const PURCHASING_ENTRIES = [
 
   registerOp(receiptsList, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
-          base AS (
+          candidates AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.receipt_date, r.supplier_id, s.name AS supplier_name, r.supplier_ref,
-                   r.purchase_order_id, r.needs_check, r.drafted_at
+                   r.purchase_order_id, r.needs_check, r.drafted_at,
+                   CASE WHEN r.status = 'draft' AND r.purchase_order_id IS NULL AND EXISTS (
+                     SELECT 1 FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id
+                       AND l.po_line_id IS NULL AND l.line_total_centimes IS NULL
+                   ) THEN (SELECT app.receipt_valuator()) END AS valuation
               FROM public.receipts r
               LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
              WHERE r.company_id = app.current_company_id()
@@ -345,6 +349,10 @@ export const PURCHASING_ENTRIES = [
                     OR ($3::text = 'reference' AND r.supplier_ref = $4::text))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN r.supplier_id::text
                     ELSE r.status::text END) IS NOT DISTINCT FROM $10::text))
+          ),
+          base AS (
+            SELECT * FROM candidates
+             WHERE NOT ('my_valuations' = ANY ($1::text[])) OR (valuation->>'mine')::boolean
           ),
           ranked AS (
             SELECT b.*, row_number() OVER (ORDER BY
@@ -368,7 +376,8 @@ export const PURCHASING_ENTRIES = [
                                                     'displayNumber', app._doc_display_number('receipt', r.year, r.number),
                                                     'status', r.status, 'receiptDate', r.receipt_date,
                                                     'supplierId', r.supplier_id, 'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref,
-                                                    'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check) ORDER BY r.rn)
+                                                    'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check,
+                                                    'valuation', r.valuation) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
@@ -390,6 +399,11 @@ export const PURCHASING_ENTRIES = [
                            'displayNumber', app._doc_display_number('receipt', r.year, r.number), 'status', r.status, 'receiptDate', r.receipt_date,
                            'supplierId', r.supplier_id, 'supplierName', s.name, 'supplierRef', r.supplier_ref,
                            'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check, 'locationId', r.location_id,
+                           -- Decide before masking prices. A masked amount never puts a priced receipt back in the queue.
+                           'valuation', CASE WHEN r.status = 'draft' AND r.purchase_order_id IS NULL AND EXISTS (
+                             SELECT 1 FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id
+                               AND l.po_line_id IS NULL AND l.line_total_centimes IS NULL
+                           ) THEN (SELECT app.receipt_valuator()) END,
                            'lines', coalesce((
                              SELECT json_agg(json_build_object('position', l.position, 'itemId', l.item_id, 'description', l.description,
                                                                'unitId', l.unit_id, 'qty', l.qty::text, 'batchNumber', l.batch_number,

@@ -939,6 +939,23 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(await screen.findByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
   });
 
+  it('hands an unpriced standalone receipt to the named valuator, keeping costs and validation out of the buyer form', async () => {
+    const r = inventaireServer().receipts.get(INV_RECEIPTS.draftNoPo)!;
+    const assigned = (mine: boolean) => fixture(receiptsGet, { ...r, valuation: { mine, assigneeName: 'TEST Amina' } });
+    renderAt(`/a/inventaire/receptions/${r.id}`, { overrides: [assigned(false)] });
+    expect(await screen.findByText('En attente de valorisation')).toBeInTheDocument();
+    expect(screen.getByText(/TEST Amina/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Montant TTC' })).toBeNull();
+    cleanup();
+    renderAt(`/a/inventaire/receptions/${r.id}`, { permissions: [...STOREKEEPER, 'costs.view'], overrides: [assigned(true)] });
+    expect(await screen.findByText(/Saisissez le montant TTC de chaque ligne/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Montant TTC' })).toBeInTheDocument();
+    const cards = overviewCards({ receiptsDraft: 3, receiptsCheck: 1, myValuations: 2, deliveriesDraft: null, internal: false });
+    expect(cards[0]!.links).toContainEqual({ id: 'valuations', text: '2 à valoriser', to: '/a/inventaire/receptions?f=my_valuations' });
+  });
+
   it('without a lot-tracked line the Lot columns stay in the columns menu', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [tracked([])] });
     await screen.findByRole('columnheader', { name: 'Quantité' });

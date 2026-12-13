@@ -19,7 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseDateText, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
-import { RECEPTION_FORM as INV_RECEPTION_FORM, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
+import { RECEPTION_FORM as INV_RECEPTION_FORM, receiptPostAction, valuationBadge, valuationFilter, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
 import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, OverReceiptRefusal, receiptRefusalText, useReceivingLocations, useTrackedItems, type OverLine } from '../inventaire/receipt-lots';
 import { OverReceiptQuestion, overReceiptDialog } from '../inventaire/over-receipt';
 import type { ApiClient } from '../../api/client';
@@ -507,7 +507,7 @@ export const RECEPTIONS_LIST = defineList({
     { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 130 },
     { id: 'reference', labelKey: k('columns.reference'), widget: 'text', value: (r) => r.supplierRef, optional: 'show', width: 140 },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => RECEIPT_STATE[r.status] ?? null, sort: 'status', width: 120 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : RECEIPT_STATE[r.status] ?? null, sort: 'status', width: 210 },
   ],
   search: {
     filters: [
@@ -515,6 +515,7 @@ export const RECEPTIONS_LIST = defineList({
       { id: 'posted', labelKey: k('status.posted'), group: 1 },
       { id: 'cancelled', labelKey: k('status.cancelled'), group: 1 },
       { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
+      valuationFilter,
     ],
     groupBys: [
       { id: 'supplier', labelKey: k('columns.supplier') },
@@ -588,7 +589,7 @@ const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: Ca
 
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [postReceiptAction, cancelReceiptAction];
+  if (r.status === 'draft') return [receiptPostAction(r, postReceiptAction), cancelReceiptAction];
   if (r.status === 'posted') return [cancelReceiptAction];
   return [];
 }

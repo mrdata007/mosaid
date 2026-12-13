@@ -41,6 +41,28 @@ type ReceiptRow = OpOutput<typeof receiptsList>['rows'][number];
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
+export const valuationBadge: Badge = { tone: 'warning', s: 'warn', labelKey: k('valuation.pending') };
+export const valuationFilter = { id: 'my_valuations', labelKey: k('valuation.mine'), group: 5 } as const;
+
+/** Both receipt screens must honour the same hand-off. Ordered and priced receipts keep their post action. */
+export function receiptPostAction(r: Receipt, action: FormAction<Receipt>): FormAction<Receipt> {
+  return r.valuation ? { ...action, needs: ['purchases.post', 'purchases.manage', 'costs.view'] } : action;
+}
+
+function ValuationNotice({ rec }: { rec: Receipt }) {
+  const v = rec.valuation;
+  if (!v) return null;
+  const ns = 'inventaire';
+  return (
+    <p className="o-form-banner" role="status" data-tone="warning">
+      <strong>{i18n.t('receipts.valuation.pending', { ns })} </strong>
+      {v.mine ? i18n.t('receipts.valuation.instructions', { ns })
+        : v.assigneeName ? i18n.t('receipts.valuation.assigned', { ns, name: iso(v.assigneeName) })
+        : i18n.t('receipts.valuation.unassigned', { ns })}
+    </p>
+  );
+}
+
 export const PICKING_STATE: Record<string, Badge> = {
   draft: { tone: 'neutral', s: 'draft', labelKey: p('status.draft') },
   posted: { tone: 'success', s: 'ok', labelKey: p('status.done') },
@@ -74,7 +96,7 @@ export const RECEPTIONS_LIST = defineList({
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
     { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 78 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status] ?? null, sort: 'status', width: 210 },
   ],
   search: {
     filters: [
@@ -82,6 +104,7 @@ export const RECEPTIONS_LIST = defineList({
       { id: 'posted', labelKey: p('status.done'), group: 1 },
       { id: 'cancelled', labelKey: p('status.cancelled'), group: 1 },
       { id: 'needs_check', labelKey: k('filters.needsCheck'), group: 2 },
+      valuationFilter,
       { id: 'late', labelKey: p('filters.late'), group: 3, stub: true },
       { id: 'backorders', labelKey: p('filters.backorders'), group: 4, stub: true },
     ],
@@ -116,7 +139,7 @@ export const RECEPTIONS_KANBAN = defineKanban({
   list: RECEPTIONS_LIST,
   title: (r) => receiptNumber(r),
   subtitle: (r) => [r.supplierName ?? '', r.receiptDate ? r.receiptDate.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
-  badge: (r) => PICKING_STATE[r.status]!,
+  badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status]!,
 });
 
 // ---- choices --------------------------------------------------------------------------------------
@@ -468,7 +491,7 @@ const labelsAction = ra('printLabels', { stub: true });
 /** Buttons by state (I-11): Brouillon = Valider · Annuler; Fait = Annuler (Odoo: Retourner, mirrored here); Annulé = none. */
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [validateReceiptAction, printAction, labelsAction, cancelAction];
+  if (r.status === 'draft') return [receiptPostAction(r, validateReceiptAction), printAction, labelsAction, cancelAction];
   if (r.status === 'posted') return [returnToSupplierAction, labelsAction, printAction, cancelAction];
   return [labelsAction];
 }
@@ -547,6 +570,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         ? { tone: 'warning', labelKey: k('banner.needsCheck') }
         : null,
   smartButtons: receiptSmartButtons,
+  notice: ValuationNotice,
   actions: (r) => receiptActions(r),
   gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('unreserve', { stub: true }), ra('scrap', { stub: true })] : []),
   left: [
