@@ -182,6 +182,7 @@
     "review": "Vérifier la période",
     "entries": "Écritures",
     "vatFirst": "Vérifiez la déclaration de TVA avant de verrouiller. Un verrouillage empêche de comptabiliser la déclaration de cette période.",
+    "latePosting": "Les factures fournisseurs, dépenses et mouvements de stock datés dans un mois clôturé sont reportés au premier jour ouvert.",
     "confirm": "J’ai vérifié les comptes. Le verrouillage numérote les écritures et empêche toute nouvelle écriture dans ce mois.",
     "lock": "Verrouiller la période",
     "unlock": "Rouvrir avec le code PIN",

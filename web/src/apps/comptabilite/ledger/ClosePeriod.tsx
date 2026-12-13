@@ -231,6 +231,7 @@ function MonthPicker({ settings, rights, periods }: { settings: Settings; rights
 }
 
 export function ClosePeriod() {
+  const label = useLabel();
   const action = useAction();
   const plan = usePlan();
   const permissions = usePermissions();
@@ -240,6 +241,7 @@ export function ClosePeriod() {
     <div className="o-pf-view mo-books">
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
+        <p className="o-pf-legal">{label(k('latePosting'))}</p>
         {settings.isPending ? <Loading /> : settings.isError ? <ErrorState error={settings.error} onRetry={() => void settings.refetch()} /> :
           settings.data.live ? <Periods settings={settings.data} rights={rights} /> :
             <Activation paused={settings.data.paused} allowed={rights.owner && rights.close} />}
