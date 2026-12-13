@@ -161,6 +161,7 @@ type Props<R,D,L> = {
   choices: Option[];
   change: (value: D) => void;
   totals: AmountRow[];
+  related: ReactNode;
   notices: ReactNode;
   error?: string;
   details: () => void;
@@ -216,6 +217,7 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
           <div><h2><bdi>{party}</bdi></h2><spec.details record={rec} draft={draft} /></div>
           <div className="o-desk-dates">{spec.dates(rec,draft).map(({labelKey,value}) =>
             <span key={labelKey}>{label(labelKey)}<b dir="ltr">{value ? value.slice(0,10).split('-').reverse().join('/') : '—'}</b></span>)}</div>
+          {p.related}
         </article>
         <article className="o-desk-lines">
           {p.notices}

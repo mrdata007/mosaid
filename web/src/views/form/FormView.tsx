@@ -339,6 +339,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               })),
             ]}
             details={() => showDetails(true)}
+            related={smart.length > 0 && (
+              <div className="o-desk-related">
+                {smart.map((b) => <SmartButtonView key={b.id} b={b} />)}
+              </div>
+            )}
             notices={<>
               {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
               {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}

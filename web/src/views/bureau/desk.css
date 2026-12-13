@@ -111,6 +111,21 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
 .o-desk-dates span { color: var(--mo-muted); font-size: var(--mo-text-xs); display: flex; gap: var(--mo-s-3); align-items: baseline; }
 .o-desk-dates span + span { border-inline-start: var(--bureau-border); padding-inline-start: var(--desk-space); }
 .o-desk-dates b { font-size: var(--mo-text-md); color: var(--mo-text); font-variant-numeric: tabular-nums; }
+.o-desk-related { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--mo-s-3); }
+.o-desk .o-desk-related .o-smart {
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: var(--bureau-hit);
+  border: 0;
+  padding-inline: var(--mo-s-4);
+  color: var(--bureau-link);
+  background: var(--bureau-tint);
+  border-radius: var(--mo-r-md);
+}
+.o-desk-related .o-smart__text { flex-direction: row; align-items: center; gap: var(--mo-s-3); }
+.o-desk-related .o-smart__value { color: inherit; font-variant-numeric: tabular-nums; }
+.o-desk-related .o-smart[aria-disabled="true"] { color: var(--mo-muted); background: var(--bureau-page); }
+.o-desk-related a:hover { text-decoration: underline; }
 .o-desk-content .o-bureau-totals { grid-column: 2; grid-row: 2 / span 2; padding: var(--desk-space); inset-block-start: calc(var(--mo-s-11) + var(--mo-s-9)); }
 .o-desk-items h2 { display: flex; align-items: center; gap: var(--mo-s-3); }
 .o-desk-items h2 span { border-radius: var(--mo-r-full); padding: var(--mo-s-2) var(--mo-s-3); background: var(--bureau-tint); color: var(--bureau-link); font: 600 var(--bureau-small)/1.2 var(--mo-font-ui); }
