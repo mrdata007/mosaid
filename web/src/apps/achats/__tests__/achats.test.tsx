@@ -142,6 +142,27 @@ describe('order rules', () => {
     expect(validatePo({ ...ok, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
   });
 
+  it('a copy has its own event, no receipt or supplier reference, and no guessed legacy or converted price', () => {
+    const r = po('draft');
+    const ctx = { company: { lockConfirmedOrders: false, invoicingLive: false, pricesIncludeVat: r.pricesIncludeVat } };
+    const copy = PO_FORM.duplicate!(r, poDraft(null, () => 'fresh'), ctx);
+    expect(copy).toMatchObject({ seed: 'fresh', supplierRef: '', expectedDate: null, supplier: { value: r.supplierId } });
+    expect(copy.lines[0]).toMatchObject({ price: '2000,00', received: null, billed: null, over: null, savedHt: null });
+    expect(copy.lines[0]!.key).not.toBe(r.lines[0]!.poLineId);
+    expect(copy.lines[1]).toMatchObject({ price: '', typed: null, vatRateBp: null });
+    expect(validatePo(copy)).toEqual({ lines: 'required' });
+    ctx.company.pricesIncludeVat = !r.pricesIncludeVat;
+    expect(PO_FORM.duplicate!(r, poDraft(null), ctx).lines[0]!.price).toBe('');
+  });
+
+  it('only the draft gear can remove a purchase order', () => {
+    expect(PO_FORM.gear!(po('draft')).find((a) => a.id === 'gear.delete')).toMatchObject({ destructive: true, needs: ['purchases.manage'] });
+    const sent = PO_FORM.gear!({ ...po('draft'), status: 'sent' });
+    expect(sent.some((a) => a.id === 'gear.delete')).toBe(false);
+    expect(sent.find((a) => a.id === 'gear.duplicate')).toMatchObject({ needs: ['purchases.manage'], opens: 'duplicate' });
+    expect(sent.find((a) => a.id === 'share')?.dialog).toBeDefined();
+  });
+
   it('an older typed line: read only, a note, sent back as stored (TTC / VAT), its HT shown from the server', () => {
     const d = poDraft(po('draft'));
     const [priced, typed] = d.lines;
