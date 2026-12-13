@@ -45,7 +45,7 @@ export function FactoryCost({ e, line }: { e: CalcEstimate; line: CalcLine }) {
       {(products.isError || cost.isError) && <ErrorState error={products.error ?? cost.error} />}
       {cost.data && (cost.data.per100Centimes !== null && cost.data.per100Centimes > 0
         ? <button type="button" className="o-btn" disabled={w.busy} onClick={() => void w.run(() => client.callOp(productsApplyCalcCost,
-          { id: e.id, revision: e.revision, lineId: line.id, productId: product }))}>{t('bridge.useFactory', { amount: money(cost.data.per100Centimes), runs: cost.data.runs })}</button>
+          { id: e.id, revision: e.revision, lineId: line.id, productId: product }))}>{t('bridge.useFactory', { amount: money(cost.data.per100Centimes), count: cost.data.runs })}</button>
         : <p>{t('bridge.noHistory')}</p>)}
       {cost.data && cost.data.per100Centimes !== null && cost.data.per100Centimes > 0 && <p className="o-calc-help">{t('bridge.factoryOverhead')}</p>}
       <Refusal code={w.refusal} />
