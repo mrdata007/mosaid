@@ -205,7 +205,7 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
     .o-totals__row dt { font-size: var(--mo-text-md); }
     .o-totals__row[data-big] { gap: var(--mo-s-3); padding-block-end: var(--mo-s-5); }
     .o-totals__row[data-big] dt { text-align: start; font-size: var(--mo-touch-text-md); color: var(--mo-text); font-weight: 650; }
-    .o-totals__row[data-big] dd { font-size: min(13cqi, var(--mo-s-9)); margin-inline-start: 0; font-weight: 800; text-align: start; }
+    .o-totals__row[data-big] dd { font-size: min(13cqi, var(--mo-s-9), var(--bureau-fit)); margin-inline-start: 0; font-weight: 800; text-align: start; }
   }
 }
 .o-desk-lines {

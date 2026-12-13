@@ -394,7 +394,13 @@ html[data-customer] [data-bureau] .o-bureau-totals .o-totals__row[data-big] {
   padding-block-end: var(--bureau-gap);
   border-block-end: var(--bureau-border);
 }
-html[data-customer] [data-bureau] .o-bureau-totals [data-big] dd { font-size: min(11.5cqi,var(--mo-touch-num-md)); line-height: 1.22; font-weight: 750; }
+html[data-customer] [data-bureau] .o-bureau-totals [data-big] dd {
+  /* Reserve space for every formatted digit, separator and the currency. */
+  --bureau-fit: calc(100cqi / (var(--bureau-chars) * .58));
+  font-size: min(11.5cqi,var(--mo-touch-num-md),var(--bureau-fit));
+  line-height: 1.22;
+  font-weight: 750;
+}
 html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: inherit; font-variant-numeric: tabular-nums; }
 @container (width >= 52em) {
   .o-bureau-document { grid-template-columns: minmax(0,1fr) minmax(calc(4 * var(--mo-s-11)),28%); }

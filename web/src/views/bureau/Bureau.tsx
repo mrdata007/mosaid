@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import type { GroupSum } from '../list/types';
 import { showStubs } from '../replica';
@@ -46,7 +47,10 @@ export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: 
   const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
   const list = <dl className="o-totals">
     {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
-      <dt>{x.name}</dt><dd><Money centimes={x.centimes} /></dd>
+      <dt>{x.name}</dt>
+      <dd style={card && x.big ? { ['--bureau-chars' as string]: formatMoney(x.centimes).length } : undefined}>
+        <Money centimes={x.centimes} />
+      </dd>
     </div>)}
   </dl>;
   if (!card) return list;
