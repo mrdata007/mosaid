@@ -518,6 +518,8 @@
     "withholdingShort": "الضريبة المقتطعة",
     "net": "الصافي المستحق",
     "netPaid": "الصافي المؤدى",
+    "netCancelled": "المبلغ الصافي الملغى",
+    "netDiscarded": "المبلغ الصافي للمسودة المحذوفة",
     "amounts": "المبالغ",
     "method": {
       "virement": "تحويل",

@@ -518,6 +518,8 @@
     "withholdingShort": "IR retenu",
     "net": "Net à payer",
     "netPaid": "Net payé",
+    "netCancelled": "Net annulé",
+    "netDiscarded": "Net du brouillon supprimé",
     "amounts": "Montants",
     "method": {
       "virement": "Virement",
