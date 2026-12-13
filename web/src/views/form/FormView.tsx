@@ -16,7 +16,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
-import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
+import { BureauMark, bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
@@ -517,7 +517,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                     />
                   </h1>
                 ) : (
-                  <h1 className="o-sheet__title">{def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}</h1>
+                  <h1 className="o-sheet__title">
+                    {summary && !savedDraft && !def.titleField && !def.titleStar && !def.titleLabelKey && !ribbon && !sheetBadge && <BureauMark />}
+                    {def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}
+                  </h1>
                 )}
               </>
             );
