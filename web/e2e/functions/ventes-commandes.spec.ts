@@ -66,7 +66,7 @@ test('ventes: commandes record', async ({ browser }) => {
     await openMenu(page!, 'Annuler');
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(new RegExp(`Annuler la commande ${o0.displayNumber}`));
-    await dlg.getByRole('button', { name: 'Confirmer', exact: true }).click();
+    await dlg.getByRole('button', { name: 'Annuler la commande', exact: true }).click();
     await ready(page!);
     expect((await order(c.orderId)).status).toBe('cancelled');
     // refusal when a posted delivery exists
@@ -99,7 +99,15 @@ test('ventes: commandes record', async ({ browser }) => {
     expect((await order(id)).locked).toBe(false);
   });
 
-  await m.row(S, 'Mettre en devis', async () => { throw new Skip('not in live: stub on cancelled orders'); });
+  await m.row(S, 'Mettre en devis', async () => {
+    const c = await takeBy('cancelled_order', async (x) => (await order(x.orderId)).status === 'cancelled');
+    await go(c.orderId);
+    await openMenu(page!, 'Dupliquer');
+    await page!.getByRole('button', { name: 'Mettre en devis', exact: true }).click();
+    await expect(page!).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
+    expect((await order(c.orderId)).status).toBe('cancelled');
+    expect((await api.op<any>('quotes.get', { quoteId: page!.url().split('/').pop()! })).status).toBe('draft');
+  });
 
   await m.row(S, 'Devis (smart button)', async () => {
     const c = take('order');
@@ -146,8 +154,18 @@ test('ventes: commandes record', async ({ browser }) => {
     const c = take('order');
     await go(c.orderId);
     const items = await gearItems(page!);
-    for (const x of ['Dupliquer', 'Supprimer', 'Partager']) expect(items).not.toContain(x);
-    throw new Skip('not in live: replica stubs (absent from the live gear)');
+    expect(items).not.toContain('Supprimer');
+    expect(items).toContain('Dupliquer');
+    expect(items).toContain('Partager');
+    await openMenu(page!, 'Partager');
+    await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
+    await page!.keyboard.press('Escape');
+    await openMenu(page!, 'Dupliquer');
+    await page!.getByRole('button', { name: 'Mettre en devis' }).click();
+    await expect(page!).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
+    const q = await api.op<any>('quotes.get', { quoteId: page!.url().split('/').pop()! });
+    expect(q.status).toBe('draft');
+    expect(q.customerId).toBe((await order(c.orderId)).customerId);
   });
 });
 

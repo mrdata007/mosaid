@@ -261,6 +261,8 @@ describe('§4 what a CLOSED order still allows (pinned, not changed)', () => {
     expect((await call('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, salesOrderId: o, lines: [{ description: 'Frais', qty: 1, unitPriceCentimes: 500, vatRateBp: 2000 }] })).status).toBe(200);
     const g = await data<Order>('orders.get', k, { orderId: o });
     expect(g).toMatchObject({ status: 'closed' });
+    const stored = await t.asAdmin((q) => q<{ basis: boolean }>('SELECT prices_include_vat AS basis FROM sales_orders WHERE id = $1', [o]));
+    expect(g).toMatchObject({ pricesIncludeVat: stored[0]!.basis });
     expect(g.lines[0]).toMatchObject({ orderedQty: '5.000', deliveredQty: '3.000', invoicedQty: '3.000', toInvoiceQty: '0.000' });
   });
 });

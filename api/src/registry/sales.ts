@@ -387,6 +387,7 @@ export const SALES_ENTRIES = [
                            'displayNumber', app._doc_display_number('sales_order', o.year, o.number),
                            'status', o.status, 'orderDate', o.order_date, 'customerId', o.customer_id, 'customerName', o.customer_name,
                            'quoteId', o.quote_id, 'locked', o.locked,
+                           'pricesIncludeVat', o.prices_include_vat,
                            'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
                                                    WHERE q.company_id = o.company_id AND q.id = o.quote_id),
                            'projectId', o.project_id, 'createdAt', o.created_at,

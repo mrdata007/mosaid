@@ -254,6 +254,8 @@ export const ordersGet = defineOp({
     locked: z.boolean(),
     ...Salesperson,
     quoteDisplayNumber: z.string().nullable(),
+    /** Price basis stored on the accepted order. Older replies do not support copying prices. */
+    pricesIncludeVat: z.boolean().optional(),
     projectId: Id.nullable(),
     createdAt: Timestamp,
     lines: z.array(

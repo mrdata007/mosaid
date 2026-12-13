@@ -14,6 +14,8 @@
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
 import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
+import { OrderCopyDialog } from './order-copy';
+import { shareRecord } from '../../views/form/share-record';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
 import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from '@erp/contract';
@@ -174,13 +176,13 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   // Aperçu (every state), Annuler (open, unlocked), Verrouiller / Déverrouiller after it (Odoo 17 header).
   // With the setting off (the default and the reference account) an unlocked order shows no lock button,
   // so the form equals the catalogued V-03. Live since V5: Créer une facture. Stubs: e-mail (Ali's OK), PRO FORMA (later);
-  // "Mettre en devis" never becomes live (a cancelled order keeps its number; a new deal = a new quote).
+  // A cancelled order keeps its number. Dupliquer → Mettre en devis starts another quotation.
   actions(r, ctx) {
     if (!r) return [];
     // V9: Aperçu = the order as the customer would see it (in the app only); e-mail = stub, composer preview
     // in the replica build only (no e-mail is sent)
     const preview = a('preview', { opens: 'preview' });
-    if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview, a('toQuote', { stub: true })];
+    if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
@@ -192,12 +194,14 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
     ];
   },
-  // Gear: the catalogued entries (V-03-gear), stubs in the replica build only.
+  // All sales orders are confirmed, numbered records. Only the normal guarded cancellation can retire an open one.
   gear(r) {
     if (!r) return [];
-    const stub = (id: string): FormAction<Order> => ({ id, labelKey: `ventes:commandeForm.gear.${id}` as FormAction<Order>['labelKey'], stub: true });
-    // V9: Imprimer = the server's order PDF ("Bon de commande"; ANNULÉ on a cancelled order)
-    return [{ id: 'print', labelKey: 'ventes:commandeForm.gear.print', pdf: 'order' }, stub('duplicate'), stub('delete'), stub('share')];
+    return [
+      { id: 'print', labelKey: 'ventes:commandeForm.gear.print', pdf: 'order' },
+      { id: 'duplicate', labelKey: 'ventes:commandeForm.gear.duplicate', needs: MANAGE, dialog: OrderCopyDialog },
+      shareRecord<Order>(),
+    ];
   },
   smartButtons: orderSmartButtons,
   left: [
