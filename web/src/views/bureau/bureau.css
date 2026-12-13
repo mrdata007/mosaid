@@ -63,6 +63,13 @@ html[data-customer] [data-bureau] :is(.o-btn, .o-cp__gear, .o-form-dirty__btn, .
   min-inline-size: var(--bureau-hit);
   font-weight: var(--mo-weight-bold);
 }
+html[data-customer] [data-bureau] .o-dialog__close {
+  --o-dialog-close: var(--bureau-hit);
+  padding: 0;
+  flex: none;
+  border-radius: var(--mo-r-md);
+}
+html[data-customer] [data-bureau] .o-dialog__close:hover { background: var(--bureau-tint); }
 html[data-customer] [data-bureau] .o-btn--primary {
   background: var(--mo-indigo);
   color: var(--design-on-ink);
