@@ -1,6 +1,7 @@
 {
   "app": "Comptabilité",
   "ledgerErrors": {
+    "vat_review_changed": "Les chiffres ou les déductions ont changé. Rien n’a été enregistré. Vérifiez à nouveau la déclaration avant de confirmer.",
     "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
     "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
     "unbalanced_entry": "L'écriture n'est pas équilibrée (débit différent du crédit). Rien n'a été enregistré.",

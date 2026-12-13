@@ -551,6 +551,15 @@ export const ledgerVatDeductions = defineOp({
   ),
 });
 
+const VatReviewPeriod = { ...VatPeriodInput, kind: VatPeriodKind };
+const VatRevision = z.string().regex(/^[0-9a-f]{64}$/);
+/** Both existing reports in one database snapshot. The revision binds the confirmation to what was displayed. */
+export const ledgerVatReview = defineOp({
+  name: 'ledger.vat_review',
+  input: z.strictObject(VatReviewPeriod),
+  output: z.strictObject({ figures: ledgerVatReturn.output, deductions: ledgerVatDeductions.output, revision: VatRevision }),
+});
+
 /** ledger.view. The relevé as CSV text (';' separated, deducted rows only). A separate read op: the screen saves the text as a file. */
 export const ledgerVatDeductionsCsv = defineOp({
   name: 'ledger.vat_deductions_csv',
@@ -565,7 +574,7 @@ export const ledgerVatDeductionsCsv = defineOp({
  */
 export const ledgerVatDeclare = defineOp({
   name: 'ledger.vat_declare',
-  input: z.strictObject({ clientEventId: Id, year: Year, period: z.number().int().min(1).max(12) }),
+  input: z.strictObject({ clientEventId: Id, ...VatReviewPeriod, revision: VatRevision }),
   output: IdAnswer,
   stepUp: true,
 });
@@ -675,6 +684,7 @@ export const LEDGER_OPS = [
   ledgerBalanceSheet,
   ledgerCpc,
   ledgerVatReturn,
+  ledgerVatReview,
   ledgerVatDeductions,
   ledgerVatDeductionsCsv,
   ledgerPeriods,

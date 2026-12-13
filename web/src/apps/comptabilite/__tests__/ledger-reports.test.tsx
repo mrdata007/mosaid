@@ -1,10 +1,10 @@
-import { ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerPeriods, ledgerSettings, ledgerTrialBalance, mePermissions } from '@erp/contract';
+import { ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerPeriods, ledgerSettings, ledgerTrialBalance, ledgerVatDeclare, ledgerVatReview, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
@@ -13,6 +13,7 @@ import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { COMPTABILITE, visibleMenu } from '../../registry';
 import { day, reports, sourcePath, trialTotals } from '../ledger/model';
+import { vatTotals } from '../ledger/vat';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const start = '2026-10-01';
@@ -31,14 +32,51 @@ function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view
   const transport = fixtureTransport([
     ...first, fixture(mePermissions, rights), ...companyServer(), fixture(ledgerSettings, settings),
     fixture(ledgerJournals, []), fixture(ledgerEntryGet, { ...entry, createdAt: start, cashCountId: null, lines: [] }),
-  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'TEST' } } });
+  ], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'TEST' } },
+    'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
+    'POST /v1/web/step-up': { status: 200, body: { ok: true } },
+  });
   const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/' + route] });
-  render(<SessionGate transport={transport} queryClient={createQueryClient()}>
+  const queryClient = createQueryClient();
+  render(<SessionGate transport={transport} queryClient={queryClient}>
     <ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider>
   </SessionGate>);
-  return { user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { queryClient, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 afterEach(async () => { await setLanguage('fr'); });
+
+it('VAT review forgets a checked preview after a same-month refresh and fetches new figures on 409', async () => {
+  const snapshot = (revision: string, due: string) => fixture(ledgerVatReview, {
+    revision: revision.repeat(64), deductions: [],
+    figures: vatTotals.map(line => ({
+      side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: line === 'due' ? due : '0', flag: null,
+    })),
+  });
+  const { user, queryClient, calls } = mount('declaration-tva?asOf=2026-10-01', [
+    fixture(ledgerPeriods, []), snapshot('a', '0'), snapshot('b', '5000'), snapshot('c', '20000'),
+    failure(ledgerVatDeclare, 409, 'vat_review_changed'),
+  ], ['ledger.view', 'periods.close']);
+  const confirm = await screen.findByRole('checkbox', { name: /J’ai vérifié/ });
+  const post = screen.getByRole('button', { name: 'Enregistrer la déclaration avec le code PIN' });
+  await user.click(confirm);
+  expect(post).toBeEnabled();
+  await queryClient.invalidateQueries({ queryKey: [ledgerVatReview.name] });
+  await waitFor(() => expect(confirm).not.toBeChecked());
+  expect(post).toBeDisabled();
+  await user.click(confirm);
+  await user.click(post);
+  const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+  await user.type(within(pin).getByLabelText(/^Code PIN/), '483920');
+  await user.click(within(pin).getByRole('button', { name: 'Valider' }));
+  expect(await screen.findByText(/Les chiffres ou les déductions ont changé/)).toBeVisible();
+  expect(calls(ledgerVatDeclare.name)).toHaveLength(1);
+  expect(calls(ledgerVatDeclare.name)[0]!.input).toMatchObject({ year: 2026, period: 10, kind: 'monthly', revision: 'b'.repeat(64) });
+  expect(calls(ledgerVatReview.name)).toHaveLength(3);
+  expect(screen.getByText(/200,00\s+DH/)).toBeVisible();
+  expect(confirm).not.toBeChecked();
+  expect(post).toBeDisabled();
+});
 
 it('a read-only journal URL never loads a manual draft or the account rules', async () => {
   const { calls } = mount('journal-cgnc?new=OD', [fixture(ledgerEntries, [])]);

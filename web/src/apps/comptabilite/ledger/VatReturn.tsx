@@ -1,6 +1,7 @@
-import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatReturn, type OpOutput } from '@erp/contract';
-import { useState } from 'react';
+import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatReview, type OpOutput } from '@erp/contract';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { ApiFailure } from '../../../api/errors';
 import { useOp, useOpMutation } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
@@ -72,26 +73,27 @@ function Deductions({ rows }: { rows: OpOutput<typeof ledgerVatDeductions> }) {
 function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filingState> }) {
   const label = useLabel();
   const args = { year: f.year, period: f.period, kind: f.kind };
-  const figures = useOp(ledgerVatReturn, args);
-  const deductions = useOp(ledgerVatDeductions, args);
+  const review = useOp(ledgerVatReview, args);
   const csv = useOpMutation(ledgerVatDeductionsCsv);
   const cmd = useLedgerCommand();
   const [, setParams] = useSearchParams();
-  const [confirmed, setConfirmed] = useState(false);
-  if (figures.isError) return <ErrorState error={figures.error} onRetry={() => void figures.refetch()} />;
-  if (deductions.isError) return <ErrorState error={deductions.error} onRetry={() => void deductions.refetch()} />;
-  if (figures.isPending || deductions.isPending) return <Loading />;
-  const complete = vatTotals.every((line) => figures.data.some((r) => r.side === 'total' && r.line === line));
-  const warned = figures.data.some((r) => r.flag) || deductions.data.some((r) => r.status === 'excluded' || r.flag);
+  const [approved, setApproved] = useState<string | null>(null);
+  useEffect(() => { setApproved(null); }, [review.data?.revision]);
+  if (review.isError) return <ErrorState error={review.error} onRetry={() => void review.refetch()} />;
+  if (review.isPending) return <Loading />;
+  const { figures, deductions, revision } = review.data;
+  const confirmed = approved === revision;
+  const complete = vatTotals.every((line) => figures.some((r) => r.side === 'total' && r.line === line));
+  const warned = figures.some((r) => r.flag) || deductions.some((r) => r.status === 'excluded' || r.flag);
   const range = { from: f.start, to: f.end };
   const error = messageKey(cmd.error);
   return (
     <>
       <p className="o-pf-legal">{label(k(state === 'frozen' ? 'frozen' : 'preview'))}</p>
       {warned && <p role="alert">{label(k('warning'))}</p>}
-      <FiguresTable rows={figures.data} />
+      <FiguresTable rows={figures} />
       <h2>{label(k('deductions'))}</h2>
-      <Deductions rows={deductions.data} />
+      <Deductions rows={deductions} />
       <button className="o-btn o-btn--secondary" disabled={csv.isPending}
         onClick={() => csv.mutate(args, { onSuccess: ({ csv: text }) => saveDeductions(f, text) })}>
         {label(k('export'))}
@@ -102,15 +104,25 @@ function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filing
           <p>{label(k('scope'))}</p>
           {!complete && <p role="alert">{label(k('incomplete'))}</p>}
           <label className="mo-books-confirm">
-            <input type="checkbox" checked={confirmed} disabled={cmd.busy} onChange={(e) => setConfirmed(e.target.checked)} />
+            <input type="checkbox" checked={confirmed} disabled={cmd.busy || review.isFetching}
+              onChange={(e) => { cmd.clearError(); setApproved(e.target.checked ? revision : null); }} />
             {label(k('confirm'))}
           </label>
           <button className="o-btn o-btn--primary"
-            disabled={!complete || !confirmed || cmd.busy || figures.isFetching || deductions.isFetching}
+            disabled={!complete || !confirmed || cmd.busy || review.isFetching}
             onClick={() => {
               setParams({ asOf: f.start }, { replace: true });
-              void cmd.run('vat-' + f.start, k('recorded'), (clientEventId) =>
-                cmd.client.callOp(ledgerVatDeclare, { clientEventId, year: f.year, period: f.period }), true);
+              void cmd.run('vat-' + f.start + '-' + revision, k('recorded'), async (clientEventId) => {
+                try {
+                  await cmd.client.callOp(ledgerVatDeclare, { clientEventId, ...args, revision });
+                } catch (e) {
+                  if (e instanceof ApiFailure && e.code === 'vat_review_changed') {
+                    setApproved(null);
+                    await review.refetch();
+                  }
+                  throw e;
+                }
+              }, true);
             }}>
             {label(k('post'))}
           </button>
