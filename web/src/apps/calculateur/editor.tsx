@@ -1026,7 +1026,7 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
   const showCost = e.canPrice;
   const tone = empty || !showCost ? 'neutral' : marginTone(f.marginBp, e.minMarginBp);
   const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
-  const key = keyUnitValue(e, price);
+  const key = keyUnitValue(e, toPrice ? null : price);
   const perms = usePermissions();
   const own = useOp(calcOwnHints, { id: e.id }, { enabled: showCost && perms.has('purchase_prices.view') });
   const usual = own.data?.usualMarginBp ?? null;

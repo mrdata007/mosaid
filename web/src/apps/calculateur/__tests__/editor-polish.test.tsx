@@ -101,6 +101,16 @@ describe('desktop (owner)', () => {
     expect(screen.queryByText(/arrondi au centime/)).toBeNull();
   });
 
+  it('shows only the request for pricing while the seller has a weight and no price', () => {
+    show(estimate({
+      canPrice: false, costCentimes: null, rateBp: null, quoteHtCentimes: null,
+      priceCentimes: null, targetHtCentimes: null, keyUnit: { unit: 'kg', from: 'poids' }, published: { poids: '1.12' },
+    }));
+    expect(document.querySelector('.o-calc-bigprice__value')).toHaveTextContent('À chiffrer');
+    expect(document.querySelector('.o-calc-bigprice__key')).toBeNull();
+    expect(screen.queryByText(/arrondi au centime/)).toBeNull();
+  });
+
   it('one menu per line holds « Article du stock », « Prix depuis mes achats », « Enlever »; no loose text buttons', async () => {
     show(estimate());
     expect(screen.queryByRole('button', { name: 'Enlever' })).toBeNull();
