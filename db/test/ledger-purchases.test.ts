@@ -476,6 +476,20 @@ describe('locked month, off, rejected', () => {
     await expectClean(L);
   });
 
+  it('a bank-paid expense skips consecutive locked months and keeps the receipt date', async () => {
+    const L = await fresh();
+    await mapFixtureExpenseCategory(t, L.as('owner'), L.category);
+    await lockPeriodForTest(t, L.co.companyId, 2025, 2);
+    await lockPeriodForTest(t, L.co.companyId, 2025, 3);
+    const id = await confirmExpense(L, expenseFields(L, {
+      paid_from: 'bank', cash_register_id: null, expense_date: '2025-02-17',
+    }));
+    expect(await entryOf(L.co.companyId, 'expense', id, 'confirm')).toMatchObject({
+      date: '2025-04-01', docDate: '2025-02-17',
+    });
+    await expectClean(L);
+  });
+
   it('ledger off: confirmed, no entry, no source-event row; rejected bill / rejected expense: nothing', async () => {
     const id = await bill(O, 120000, 20000, [goodsLine(O, 120000, 20000)]);
     expect(await entryOf(O.co.companyId, 'supplier_invoice', id)).toBeNull();

@@ -296,6 +296,14 @@ describe('décompte invoice with holdbacks, and the release of the retenue', () 
     await expectClean(M);
   });
 
+  it('a locked release date leaves the contractual retention outstanding', async () => {
+    await lockPeriodForTest(t, M.co.companyId, 2025, 11);
+    await expect(val(M.as('admin'), 'SELECT app.release_holdback_once($1, $2, $3::date)::text AS v',
+      [randomUUID(), hbRetenue, '2025-11-10'])).rejects.toThrow('period_locked');
+    expect(await rows('SELECT released_on FROM invoice_holdbacks WHERE id = $1', [hbRetenue])).toEqual([{ released_on: null }]);
+    expect(await entryOf(M.co.companyId, 'invoice_holdback', hbRetenue, 'release')).toBeNull();
+  });
+
   it('release_holdback_once -> Dr 3421 70000 / Cr 3423 70000; replay = same id; again -> already_decided; penalty -> invalid_event', async () => {
     const ev = randomUUID();
     const rel = (event: string, hb: string, day: string, who: UserCtx = M.as('admin')): Promise<string> =>

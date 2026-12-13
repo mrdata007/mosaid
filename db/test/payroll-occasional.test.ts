@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -205,6 +205,26 @@ describe('confirm, posting and reversal (ledger live)', () => {
     await admin("DELETE FROM ledger_account_rules WHERE company_id = $1 AND key = 'occasional_pay'", [co.companyId]);
     await expect(q(as(co, 'rh'), CONFIRM, [randomUUID(), id])).rejects.toThrow('rule_missing');
     expect((await one(as(co, 'rh'), GET, [id])).p).toMatchObject({ status: 'brouillon', number: null });
+  });
+
+  it('a locked occasional payment cannot be reversed or joined by another confirmation', async () => {
+    const co = await seedCompany(t, 'TEST clôture occasionnels');
+    await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await ledgerOn(t, co.companyId, '2026-01-01');
+    const w = await payee(co, 'Prestataire fictif', 'ZB100009');
+    const posted = await draft(co, w, '2026-04-08', 100000);
+    const pending = await draft(co, w, '2026-04-20', 120000);
+    await q(as(co, 'rh'), CONFIRM, [randomUUID(), posted]);
+    const entry = await entryOf(co, posted);
+    expect(entry).toBeTruthy();
+    await lockPeriodForTest(t, co.companyId, 2026, 4);
+    await expect(q(as(co, 'owner'), REVERSE, [randomUUID(), posted, 'TEST correction'])).rejects.toThrow('period_locked');
+    await expect(q(as(co, 'rh'), CONFIRM, [randomUUID(), pending])).rejects.toThrow('period_locked');
+    expect(await entryOf(co, posted)).toBe(entry);
+    expect(await entryOf(co, posted, 'reverse')).toBeNull();
+    expect(await entryOf(co, pending)).toBeNull();
+    expect((await one(as(co, 'rh'), GET, [posted])).p.status).toBe('valide');
+    expect((await one(as(co, 'rh'), GET, [pending])).p).toMatchObject({ status: 'brouillon', number: null });
   });
 
   it('ledger off: confirming posts nothing now; the lines wait for the replay (pending events)', async () => {
