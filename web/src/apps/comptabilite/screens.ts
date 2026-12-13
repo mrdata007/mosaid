@@ -23,7 +23,6 @@ import { LettresBanque } from './lettres-banque';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
-const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 import { ReleveClient } from './releve';
 import { RelancesPage } from './relances';
 import { REMISE_FORM, REMISES_LIST } from './remises';
@@ -36,6 +35,8 @@ import { FinanceLettersPage } from './finance/FinanceLettersPage';
 import { FinanceSettingsPage } from './finance/FinanceSettingsPage';
 import { CashForecastPage } from './cash-forecast/CashForecastPage';
 import { ClosePeriod } from './ledger/ClosePeriod';
+
+const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },
