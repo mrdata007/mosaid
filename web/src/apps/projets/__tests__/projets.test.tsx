@@ -310,6 +310,55 @@ describe('project form by role', () => {
 
 describe('task actions', () => {
   const path = `/a/projet/taches/${taskId(2)}`;
+  it('copies the plan into an editable unsaved task, leaving dates, people and history behind', async () => {
+    const { user, calls, router } = renderAt(path);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Dupliquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Préparer la copie' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/projet/taches/new'));
+    const title = await screen.findByRole('textbox', { name: /Titre de la tâche/ });
+    expect(title).toHaveValue('Découpe des panneaux');
+    expect(calls('tasks.create')).toHaveLength(0);
+    await user.type(title, ' B');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('tasks.create')).toHaveLength(1));
+    expect(calls('tasks.create')[0]!.input).toMatchObject({
+      title: 'Découpe des panneaux B', projectId: projId(1), stageId: null,
+      plannedMinutes: 600, priority: 1, assigneeIds: [], deadline: null,
+    });
+    expect(calls('tasks.update')).toHaveLength(0);
+    expect(calls('timesheets.log')).toHaveLength(0);
+  });
+
+  it('confirms archive and restores the same record without erasing time', async () => {
+    const { user, calls } = renderAt(path);
+    const choose = async (name: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Actions' }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(dialog.getByText(/Découpe des panneaux/)).toBeVisible();
+      return dialog;
+    };
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Annuler' }));
+    expect(calls('tasks.archive')).toHaveLength(0);
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Archiver' }));
+    await screen.findByText(/Tâche archivée/);
+    expect(screen.queryByRole('button', { name: 'Lancer' })).toBeNull();
+    await user.click((await choose('Désarchiver')).getByRole('button', { name: 'Désarchiver' }));
+    await screen.findByRole('button', { name: 'Lancer' });
+    expect(calls('tasks.archive').map(c => c.input)).toEqual([
+      { taskId: taskId(2), archived: true }, { taskId: taskId(2), archived: false },
+    ]);
+    expect(calls('timesheets.delete_draft')).toHaveLength(0);
+  });
+
+  it('withholds task management on closed projects and for readers, and ignores malformed copies', () => {
+    for (const r of [{ canEdit: false }, { canEdit: true, projectStatus: 'closed' }, { canEdit: true, projectStatus: 'cancelled' }]) {
+      expect(TASK_FORM.gear!(r as Task)).toEqual([]);
+    }
+    expect(TASK_FORM.prefill!({ taskCopy: { title: 'bad' } }, TASK_FORM.toDraft(null))).toBeNull();
+  });
+
   it('counts completed seconds from the start and never infers a negative duration', () => {
     expect([0, 1, 2, 60000, 60001].map(end => elapsedSeconds(1, end))).toEqual([0, 0, 0, 59, 60]);
   });

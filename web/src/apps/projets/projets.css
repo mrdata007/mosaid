@@ -4,6 +4,15 @@
   background: var(--o-color-page);
 }
 
+[data-customer] [data-form="projet.task.form"] .o-form-crumbs__row:has(.o-cp__gear) {
+  block-size: auto;
+}
+
+[data-customer] [data-form="projet.task.form"] :is(.o-cp__gear, .o-menu__item, .o-form-dirty > .o-btn) {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
+}
+
 .o-pj-col__head {
   display: flex;
   align-items: center;

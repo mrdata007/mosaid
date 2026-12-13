@@ -5,13 +5,14 @@
 // cards show it; the server's state only follows the column (a closing column = done) and keeps "Annulé", shown
 // only then. Assignees are employees with their faces (rule 5). Sub-tasks: one level, added from the parent's tab.
 // The task timer logs the user's draft hours. Documents opens the same panel as the paperclip.
-import { projectsList, taskStagesList, tasksCalendar, tasksCreate, tasksGet, tasksList, tasksSetStage, tasksUpdate, type OpOutput } from '@erp/contract';
+import { projectsList, taskStagesList, tasksArchive, tasksCalendar, tasksCreate, tasksGet, tasksList, tasksSetStage, tasksUpdate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useLabel } from '../../shell/context';
 import type { CalendarViewDef } from '../../views/analysis/types';
+import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormDef, Many2OneSource, Option } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
@@ -190,6 +191,32 @@ function useAssigneeOptions(d: TaskDraft): Option[] {
 
 type TF = FieldDef<TaskDraft, Task>;
 
+// Pass only the editable plan to a new form. No assignment, date, stage, time, attachment or parent link.
+const copyFields = tasksGet.output.unwrap().pick({
+  title: true, projectId: true, projectName: true, description: true, plannedMinutes: true, priority: true, tagIds: true,
+});
+
+function CopyTask({ rec, onClose }: { rec: Task; onClose: () => void }) {
+  const label = useLabel();
+  const navigate = useNavigate();
+  const prepare = () => {
+    const { title, projectId, projectName, description, plannedMinutes, priority, tagIds } = rec;
+    onClose();
+    void navigate('/a/projet/taches/new', { state: { taskCopy: { title, projectId, projectName, description, plannedMinutes, priority, tagIds } } });
+  };
+  return (
+    <Dialog title={label(pk('actions.duplicate'))} onClose={onClose} buttons={[
+      { label: label(pk('taskCopy.prepare')), primary: true, onClick: prepare },
+      { label: label('views:dialog.cancel'), onClick: onClose },
+    ]}>
+      <strong>{rec.title}</strong>
+      <p>{label(pk('taskCopy.help'))}</p>
+    </Dialog>
+  );
+}
+
+const mayManage = (r: Task) => r.canEdit && r.projectStatus !== 'closed' && r.projectStatus !== 'cancelled';
+
 export const TASK_FORM: FormDef<Task, TaskDraft> = {
   key: 'projet.task.form',
   editNeeds: ['tasks.manage'],
@@ -204,6 +231,14 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   titleField: { id: 'title', labelKey: pk('fields.title'), widget: 'char', required: true, placeholderKey: pk('fields.titlePlaceholder'), get: (d) => d.title, set: (d, v) => ({ ...d, title: String(v ?? '') }) },
   title: (r) => r?.title ?? null,
   toDraft: taskDraft,
+  prefill: (state, base) => {
+    if (!state || typeof state !== 'object' || !('taskCopy' in state)) return null;
+    const copy = copyFields.safeParse(state.taskCopy);
+    if (!copy.success) return null;
+    const r = copy.data;
+    return { ...base, title: r.title, project: { value: r.projectId, label: r.projectName }, description: r.description,
+      planned: formatMinutes(r.plannedMinutes), tags: r.tagIds, priority: r.priority === 1 };
+  },
   validate: (d, r) => {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.title.trim()) e.title = 'required';
@@ -235,15 +270,29 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
     return r.id;
   },
   saveErrorKeys: { project_closed: pk('errors.project_closed'), invalid_event: pk('errors.invalid_event') },
-  canEdit: (r) => r === null || r.canEdit,
-  banner: (r) => (r.state === 'cancelled' ? { tone: 'warning', labelKey: pk('banner.taskCancelled') } : null),
+  canEdit: (r) => r === null || (mayManage(r) && !r.archived),
+  banner: (r) => r.archived ? { tone: 'info', labelKey: pk('banner.taskArchived') }
+    : r.state === 'cancelled' ? { tone: 'warning', labelKey: pk('banner.taskCancelled') } : null,
   status: () => '',
   steps: [],
   extraSteps: [],
   smartButtons: () => [{ id: 'documents', labelKey: pk('smart.documents'), count: null, icon: 'document', attachments: true }],
   actions: (r) => r && !r.archived && r.state !== 'cancelled' && r.state !== 'done' && r.projectStatus !== 'closed' && r.projectStatus !== 'cancelled'
     ? [{ id: 'start', labelKey: pk('actions.start'), primary: true, needs: ['timesheets.log'], dialog: TaskTimer }] : [],
-  gear: (r) => (r ? [{ id: 'archive', labelKey: pk('actions.archive'), stub: true }, { id: 'duplicate', labelKey: pk('actions.duplicate'), stub: true }] : []),
+  gear: (r) => {
+    if (!r || !mayManage(r)) return [];
+    const labelKey = pk(r.archived ? 'actions.restore' : 'actions.archive');
+    return [
+      {
+        id: 'archive', labelKey, needs: ['tasks.manage'], destructive: !r.archived,
+        confirm: { titleKey: labelKey, bodyKey: pk(r.archived ? 'taskCopy.restore' : 'taskCopy.archive'),
+          confirmKey: labelKey, values: (rec) => ({ title: rec.title }) },
+        run: (client, rec) => client.callOp(tasksArchive, { taskId: rec.id, archived: !r.archived }),
+        errorKeys: { project_closed: pk('errors.project_closed') },
+      },
+      { id: 'duplicate', labelKey: pk('actions.duplicate'), needs: ['tasks.manage'], dialog: CopyTask },
+    ];
+  },
   left: [
     { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, stageId: null }), readOnly: (r) => r !== null } satisfies TF,
     { id: 'parent', labelKey: pk('fields.parent'), widget: 'char', get: (_d, r) => r?.parentTitle ?? null, readOnly: () => true, hidden: (r) => !r?.parentTitle } satisfies TF,
@@ -312,7 +361,7 @@ export function SubtasksPanel({ rec }: { rec: Task }) {
           ))}
         </ul>
       )}
-      {rec.canEdit && (
+      {mayManage(rec) && !rec.archived && (
         <form
           className="o-pj-inline"
           onSubmit={(e) => {
