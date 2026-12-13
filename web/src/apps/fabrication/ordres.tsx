@@ -143,6 +143,8 @@ export const ORDRES_LIST = defineList({
     { id: 'availability', labelKey: k('actions.availability'), stub: true },
     { id: 'cancel', labelKey: k('actions.cancel'), stub: true },
   ],
+  // the status group shows « En cours (5) », not the raw key « open (5) » (function test 2026-12-11)
+  groupLabel: (by, key, label) => (by === 'status' && key && key in RUN_STATE ? i18n.t(RUN_STATE[key as RunRow['status']].labelKey as never) : label),
   actionMenu: [],
   createStub: false,
   createNeeds: MANAGE,

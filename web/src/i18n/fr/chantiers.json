@@ -309,7 +309,8 @@
     "submit": "Transférer",
     "from": "Depuis",
     "qty": "Quantité (unité de base)",
-    "unitHelp": "Tapez la quantité dans l'unité de stock de l'article, affichée à côté. Si le chantier a demandé dans une autre unité, la case reste vide."
+    "unitHelp": "Tapez la quantité dans l'unité de stock de l'article, affichée à côté. Si le chantier a demandé dans une autre unité, la case reste vide.",
+    "invalid": "Chaque ligne requiert un article et une quantité."
   },
   "refuse": {
     "title": "Refuser la demande",
