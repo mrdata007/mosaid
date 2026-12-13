@@ -66,15 +66,15 @@ const overview = (over: Record<string, unknown> = {}) => ({
   billing: null,
   seats: { maxLogins: 10, activeLogins: 3, activeUsers: 4, totalUsers: 5, byRole: [{ role: 'Gérant', owner: true, active: 1 }, { role: 'Magasin', owner: false, active: 3 }] },
   modules: { sectors: ['btp'], industries: ['menuiserie'], constructionPack: true, extraAiDocs: 100, monthlyAiDocs: 200, usedAiDocs: 12, aiSwitchesOn: 2, aiSwitchesTotal: 3 },
-  subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 149700, amountTtcCentimes: 179640 },
+  subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 239700, amountTtcCentimes: 287640 },
   priceGrid: [
-    { planTier: 'atelier', label: 'Atelier', quarterlyHtCentimes: 74700, yearlyHtCentimes: 249000 },
-    { planTier: 'pro', label: 'Pro', quarterlyHtCentimes: 149700, yearlyHtCentimes: 499000 },
+    { planTier: 'atelier', label: 'Atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000 },
+    { planTier: 'pro', label: 'Pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000 },
     { planTier: 'marches', label: 'Marchés', quarterlyHtCentimes: 224700, yearlyHtCentimes: 749000 },
   ],
   vatBp: 2000,
   graceDays: 10,
-  payments: [{ id: '44444444-4444-4444-8444-444444444444', receivedOn: '2026-10-15', reference: 'VIR 4411', planTier: 'pro', period: 'quarterly', periodStart: '2026-10-16', periodEnd: '2027-01-15', ttcCentimes: 179640, invoiceNumber: 'FAC-2026-0001' }],
+  payments: [{ id: '44444444-4444-4444-8444-444444444444', receivedOn: '2026-10-15', reference: 'VIR 4411', planTier: 'pro', period: 'quarterly', periodStart: '2026-10-16', periodEnd: '2027-01-15', ttcCentimes: 287640, invoiceNumber: 'FAC-2026-0001' }],
   planEvents: [],
   ...over,
 });
@@ -224,7 +224,7 @@ describe('tenants directory', () => {
     const start = addDays(T, 31);
     return { T, paidUntil: addDays(T, 30), graceUntil: addDays(T, 40), start, end: periodEnd(start, 'quarterly') };
   };
-  const answer = (end: string) => ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'quarterly', periodStart: end, paidUntil: end, graceUntil: end, ttcCentimes: 179640, reference: 'VIR 777' } });
+  const answer = (end: string) => ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'quarterly', periodStart: end, paidUntil: end, graceUntil: end, ttcCentimes: 287640, reference: 'VIR 777' } });
 
   it('activation by transfer: one POST with plan, amount, reference and note, no typed date; toast; list and overview reload', async () => {
     const d = rel();
@@ -237,7 +237,7 @@ describe('tenants directory', () => {
     const { user, calls } = renderTenants(routes, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveAttribute('readonly');
-    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveValue('1796,40');
+    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveValue('2876,40');
     expect(within(form).getByLabelText('Début de la période')).toHaveValue(formatDay(d.start));
     expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveAttribute('readonly');
     expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveValue(formatDay(d.end));
@@ -245,7 +245,7 @@ describe('tenants directory', () => {
     await user.type(within(form).getByLabelText('Note interne'), 'Reçu par la banque');
     await user.click(within(form).getByRole('button', { name: 'Activer' }));
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'quarterly', receivedOn: d.T, amountTtcCentimes: 179640, reference: 'VIR 777', note: 'Reçu par la banque' });
+    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'quarterly', receivedOn: d.T, amountTtcCentimes: 287640, reference: 'VIR 777', note: 'Reçu par la banque' });
     expect(posted[0]).not.toHaveProperty('paidUntil');
     expect(await screen.findByText(/Virement enregistré : accès payé jusqu'au/)).toBeInTheDocument();
     await waitFor(() => expect(listCalls(calls)).toBe(2));
@@ -347,7 +347,7 @@ describe('executive overview', () => {
 
 describe('renewals', () => {
   const rows = [
-    { companyId: A, name: 'Menuiserie Atlas', kind: 'paid', dueOn: '2026-12-04', daysLeft: -5, graceUntil: '2026-12-14', status: 'active', planTier: 'pro', city: 'Casablanca', ownerName: 'Karim', ownerEmailMasked: 'k***@atlas.ma', period: 'quarterly', amountTtcCentimes: 179640, lastPaymentOn: '2026-09-04' },
+    { companyId: A, name: 'Menuiserie Atlas', kind: 'paid', dueOn: '2026-12-04', daysLeft: -5, graceUntil: '2026-12-14', status: 'active', planTier: 'pro', city: 'Casablanca', ownerName: 'Karim', ownerEmailMasked: 'k***@atlas.ma', period: 'quarterly', amountTtcCentimes: 287640, lastPaymentOn: '2026-09-04' },
     { companyId: B, name: 'Négoce Sud', kind: 'trial', dueOn: '2026-12-16', daysLeft: 7, graceUntil: null, status: 'trial', planTier: 'atelier', city: null, ownerName: null, ownerEmailMasked: null, period: null, amountTtcCentimes: null, lastPaymentOn: null },
   ];
 
@@ -357,7 +357,7 @@ describe('renewals', () => {
     const r = within(table).getAllByRole('row');
     expect(r[1]).toHaveTextContent('en retard de 5 jours');
     expect(r[1]).toHaveTextContent('En retard');
-    expect(r[1]).toHaveTextContent('1 796,40');
+    expect(r[1]).toHaveTextContent('2 876,40');
     expect(r[2]).toHaveTextContent('dans 7 jours');
     expect(r[2]).toHaveTextContent('Essai');
     expect(calls.find((c) => c.path === '/renewals')!.query.get('days')).toBe('14');
@@ -465,8 +465,8 @@ describe('activation rules (same as the database)', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
   it('TTC rounds half up; amounts in DH parse with a comma or a point', () => {
-    expect(ttcOf(74700, 2000)).toBe(89640);
-    expect(ttcOf(499000, 2000)).toBe(598800);
+    expect(ttcOf(89700, 2000)).toBe(107640);
+    expect(ttcOf(799000, 2000)).toBe(958800);
     expect(dhToCentimes('1 796,40')).toBe(179640);
     expect(dhToCentimes('896.4')).toBe(89640);
     expect(dhToCentimes('abc')).toBeNull();

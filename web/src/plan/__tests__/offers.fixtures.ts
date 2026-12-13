@@ -4,15 +4,15 @@ import type { DemoPlan } from '../../apps/fixtures';
 export const OFFERS: NonNullable<DemoPlan['offers']> = {
   vatBp: 2000,
   tiers: [
-    { tier: 'atelier', label: 'Atelier', monthlyHtCentimes: 24900, quarterlyHtCentimes: 74700, quarterlyTtcCentimes: 89640, yearlyHtCentimes: 249000, yearlyTtcCentimes: 298800, maxLogins: 5, monthlyAiDocs: 100 },
-    { tier: 'pro', label: 'Pro', monthlyHtCentimes: 49900, quarterlyHtCentimes: 149700, quarterlyTtcCentimes: 179640, yearlyHtCentimes: 499000, yearlyTtcCentimes: 598800, maxLogins: 12, monthlyAiDocs: 300 },
-    { tier: 'marches', label: 'Marchés', monthlyHtCentimes: 89900, quarterlyHtCentimes: 269700, quarterlyTtcCentimes: 323640, yearlyHtCentimes: 899000, yearlyTtcCentimes: 1078800, maxLogins: 25, monthlyAiDocs: 600 },
+    { tier: 'atelier', label: 'Atelier', monthlyHtCentimes: 29900, quarterlyHtCentimes: 89700, quarterlyTtcCentimes: 107640, yearlyHtCentimes: 299000, yearlyTtcCentimes: 358800, maxLogins: 5, monthlyAiDocs: 100 },
+    { tier: 'pro', label: 'Pro', monthlyHtCentimes: 79900, quarterlyHtCentimes: 239700, quarterlyTtcCentimes: 287640, yearlyHtCentimes: 799000, yearlyTtcCentimes: 958800, maxLogins: 12, monthlyAiDocs: 300 },
+    { tier: 'marches', label: 'Marchés', monthlyHtCentimes: 149900, quarterlyHtCentimes: 449700, quarterlyTtcCentimes: 539640, yearlyHtCentimes: 1499000, yearlyTtcCentimes: 1798800, maxLogins: 25, monthlyAiDocs: 600 },
   ],
 };
 
 export const INVOICE_ID = '7f1c2a3e-1111-4222-8333-444455556666';
 export const INVOICES: NonNullable<DemoPlan['invoices']> = [
-  { id: INVOICE_ID, invoiceNumber: 'FAC-2026-0007', invoiceDate: '2026-12-01', planLabel: 'Pro', periodStart: '2026-12-01', periodEnd: '2027-02-28', ttcCentimes: 179640 },
+  { id: INVOICE_ID, invoiceNumber: 'FAC-2026-0007', invoiceDate: '2026-12-01', planLabel: 'Pro', periodStart: '2026-12-01', periodEnd: '2027-02-28', ttcCentimes: 287640 },
 ];
 
 export const withOffers = (plan: DemoPlan, extra: Partial<DemoPlan> = {}): DemoPlan => ({ ...plan, offers: OFFERS, ...extra });

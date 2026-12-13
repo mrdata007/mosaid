@@ -16,12 +16,12 @@ const plan = {
   planLabel: 'Atelier',
   period: 'quarterly',
   status: 'active',
-  listHtCentimes: 74700,
+  listHtCentimes: 89700,
   discountReason: null,
-  amountHtCentimes: 74700,
+  amountHtCentimes: 89700,
   vatBp: 2000,
-  vatCentimes: 14940,
-  amountTtcCentimes: 89640,
+  vatCentimes: 17940,
+  amountTtcCentimes: 107640,
   paymentRef: 'MOS-1111-2703',
   chosenAt: '2026-12-01T10:00:00.000Z',
 };
@@ -44,11 +44,11 @@ const sub = (over: Record<string, unknown> = {}) => ({
       period: 'quarterly',
       periodStart: '2026-12-01',
       periodEnd: '2027-02-28',
-      listHtCentimes: 74700,
+      listHtCentimes: 89700,
       discountReason: null,
-      htCentimes: 74700,
-      vatCentimes: 14940,
-      ttcCentimes: 89640,
+      htCentimes: 89700,
+      vatCentimes: 17940,
+      ttcCentimes: 107640,
       invoiceNumber: 'FAC-2026-0001',
       invoiceDate: '2026-12-01',
       recordedAt: '2026-12-01T12:00:00.000Z',
@@ -58,9 +58,9 @@ const sub = (over: Record<string, unknown> = {}) => ({
   buyerHasIce: true,
   testCompany: false,
   priceGrid: [
-    { planTier: 'atelier', quarterlyHtCentimes: 74700, yearlyHtCentimes: 249000 },
-    { planTier: 'pro', quarterlyHtCentimes: 149700, yearlyHtCentimes: 499000 },
-    { planTier: 'marches', quarterlyHtCentimes: 269700, yearlyHtCentimes: 899000 },
+    { planTier: 'atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000 },
+    { planTier: 'pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000 },
+    { planTier: 'marches', quarterlyHtCentimes: 449700, yearlyHtCentimes: 1499000 },
   ],
   ...over,
 });
@@ -77,7 +77,7 @@ describe('company page: subscription section', () => {
       expect(within(section).getByText('28/02/2027')).toBeInTheDocument();
       expect(within(section).getByText('10/03/2027')).toBeInTheDocument();
       expect(within(section).getByText('Atelier, Trimestrielle')).toBeInTheDocument();
-      expect(within(section).getByText(/747,00 DH HT, soit 896,40 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
+      expect(within(section).getByText(/897,00 DH HT, soit 1 076,40 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
       expect(within(section).getByText('MOS-1111-2703')).toBeInTheDocument();
       expect(within(section).getByText('VIR 4411')).toBeInTheDocument();
       expect(within(section).getByText('du 01/12/2026 au 28/02/2027')).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('company page: subscription section', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer la formule choisie' }));
     const d = await screen.findByRole('dialog');
     await user.selectOptions(within(d).getByLabelText('Formule'), 'pro');
-    expect(within(d).getByText(/Prix de la grille : 1.497,00.DH HT/)).toBeInTheDocument();
+    expect(within(d).getByText(/Prix de la grille : 2.397,00.DH HT/)).toBeInTheDocument();
     await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
     const go = () => within(d).getByRole('button', { name: 'Continuer' });
     expect(go()).toBeEnabled();
@@ -227,7 +227,7 @@ describe('company page: subscription section', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
     const d = await screen.findByRole('dialog');
-    expect(within(d).getByLabelText('Montant reçu (DH TTC)')).toHaveValue('896,40');
+    expect(within(d).getByLabelText('Montant reçu (DH TTC)')).toHaveValue('1076,40');
     const go = () => within(d).getByRole('button', { name: 'Continuer' });
     await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
     expect(go()).toBeEnabled();
@@ -236,14 +236,14 @@ describe('company page: subscription section', () => {
     await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), 'abc');
     expect(go()).toBeDisabled();
     await user.clear(within(d).getByLabelText('Montant reçu (DH TTC)'));
-    await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), '896,40');
+    await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), '1076,40');
     await user.clear(within(d).getByLabelText('Date de réception du virement'));
     await user.type(within(d).getByLabelText('Date de réception du virement'), '2026-12-01');
     await user.type(within(d).getByLabelText('Référence du virement'), 'VIR 4411');
     await user.click(go());
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/payment'))).toBe(true));
     const body = calls.find((c) => c.method === 'POST' && c.path.endsWith('/payment'))!.body as Record<string, unknown>;
-    expect(body).toMatchObject({ receivedOn: '2026-12-01', amountTtcCentimes: 89640, reference: 'VIR 4411', reason: REASON });
+    expect(body).toMatchObject({ receivedOn: '2026-12-01', amountTtcCentimes: 107640, reference: 'VIR 4411', reason: REASON });
   });
 
   it('an unclear failure (server error): the payments are read again first, then the retry reuses the SAME clientEventId', async () => {
