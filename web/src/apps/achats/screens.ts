@@ -32,6 +32,8 @@ import { ACHATS_PRODUIT_FORM } from './produits';
 import { RECEPTION_FORM, RECEPTIONS_LIST } from './receptions';
 import './achats.css';
 
+import './purchase-documents.css';
+
 export const SCREENS: AppScreens = {
   demandes: { list: DEMANDES_LIST, kanban: DEMANDES_KANBAN, pivot: DEMANDES_PIVOT, graph: DEMANDES_GRAPH, calendar: DEMANDES_CALENDAR, activity: DEMANDES_ACTIVITY, form: PO_FORM },
   bons: { list: BONS_LIST, kanban: BONS_KANBAN, pivot: BONS_PIVOT, graph: BONS_GRAPH, calendar: BONS_CALENDAR, activity: BONS_ACTIVITY, form: PO_FORM },

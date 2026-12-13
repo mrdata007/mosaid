@@ -63,7 +63,7 @@ export function PoKpis() {
           <span className="o-po-kpis__rowlabel">{t('kpis.all')}</span>
           {tiles(d, false)}
         </div>
-        <div className="o-po-kpis__row o-po-kpis__row--mine">
+        <div className="o-po-kpis__row o-po-kpis__row--mine" id="o-po-kpis-mine" data-open={open || undefined}>
           <span className="o-po-kpis__rowlabel">{t('kpis.mine')}</span>
           {tiles(d?.mine, true)}
         </div>
@@ -72,7 +72,7 @@ export function PoKpis() {
         type="button"
         className="o-po-kpis__more"
         aria-expanded={open}
-        aria-controls="o-po-kpis-figures"
+        aria-controls="o-po-kpis-mine o-po-kpis-figures"
         onClick={() => setOpen((v) => !v)}
       >
         {open ? t('kpis.hideFigures') : t('kpis.showFigures')}

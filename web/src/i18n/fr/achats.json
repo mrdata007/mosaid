@@ -2,6 +2,10 @@
   "app": "Achats",
   "draftNumber": "Brouillon",
   "calendarLabel": "{{supplier}} · {{number}}",
+  "emptyRequest": {
+    "title": "Aucune demande de prix pour le moment",
+    "help": "Une demande réunit un fournisseur, les produits et les quantités souhaitées. Elle apparaîtra ici une fois enregistrée."
+  },
   "menu": {
     "commandes": "Commandes",
     "demandes": "Demandes de prix",
@@ -99,13 +103,13 @@
     "toSend": "À envoyer",
     "waiting": "En attente",
     "late": "En retard",
-    "avg": "Valeur moyenne d'une commande",
+    "avg": "Commande moyenne",
     "bought7d": "Achats des 7 derniers jours",
     "lead": "Délai d'approvisionnement",
-    "sent7d": "Demandes de prix envoyées ces 7 derniers jours",
+    "sent7d": "Demandes envoyées en 7 jours",
     "days": "{{n}} jours",
-    "showFigures": "Voir les chiffres",
-    "hideFigures": "Masquer les chiffres"
+    "showFigures": "Mes demandes et les chiffres clés",
+    "hideFigures": "Masquer les détails"
   },
   "form": {
     "none": "—",
