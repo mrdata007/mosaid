@@ -117,7 +117,10 @@ export function NoticeMenu() {
                 <div className="o-activity-menu__title">
                   {noticeText(t, n)}
                 </div>
-                <div className="o-activity-menu__counts">{relativeTime(n.createdAt, now)}</div>
+                <div className="o-activity-menu__counts">
+                  {!n.read && <span className="o-notice__unread">{t('systray.unread')}</span>}
+                  {relativeTime(n.createdAt, now)}
+                </div>
               </div>
             </Link>
           ))}

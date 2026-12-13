@@ -1,42 +1,60 @@
-/* Global search dialog: one box and the grouped results. Logical properties only. */
+/* A shorter reading line for search. Keep the query visible while results scroll. */
+.o-dialog:has(.o-gsearch) { inline-size: min(100%, calc(var(--mo-sheet-max) * 0.56)); }
+
+.o-dialog:has(.o-gsearch) :is(.o-dialog__close, .o-dialog__footer .o-btn),
+.o-dialog .o-gsearch .o-gsearch__input,
+.o-dialog .o-gsearch .o-gsearch__hit {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
+}
+
 .o-gsearch {
   display: grid;
-  gap: 0.5rem;
-  min-inline-size: min(30rem, 80vw);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mo-s-3);
 }
 
 .o-gsearch__input {
   inline-size: 100%;
-  padding: 0.5rem 0.625rem;
+  padding-inline: var(--mo-s-4);
   border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
   font: inherit;
+  font-size: var(--mo-text-lg);
 }
 
-.o-gsearch__hint {
+.o-gsearch__input::placeholder { color: var(--o-color-muted); opacity: 1; }
+
+.o-gsearch__hint,
+.o-gsearch__detail {
   margin: 0;
   color: var(--o-color-muted);
-  font-size: 0.875rem;
+  font-size: var(--mo-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .o-gsearch__results {
   display: grid;
-  gap: 0.5rem;
-  max-block-size: 50vh;
+  gap: var(--mo-s-4);
+  max-block-size: 50dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--mo-s-2);
 }
 
 .o-gsearch__heading {
-  margin: 0 0 0.125rem;
-  color: var(--o-color-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
+  margin: 0 0 var(--mo-s-3);
+  color: var(--o-color-text-strong);
+  font-size: var(--mo-text-lg);
+  font-family: var(--mo-font-display);
+  font-weight: var(--mo-weight-wordmark);
 }
 
 .o-gsearch__list {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--mo-s-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -45,13 +63,40 @@
 .o-gsearch__hit {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: var(--o-dropdown-radius);
+  align-items: center;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  padding: var(--mo-s-3);
+  border-radius: var(--mo-r-md);
   color: var(--o-color-text);
   text-decoration: none;
 }
+
+.o-gsearch__icon {
+  flex: none;
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+  color: var(--o-color-link);
+}
+
+.o-gsearch__title {
+  font-weight: var(--mo-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-gsearch__list[data-shortcuts] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-s-3);
+}
+
+.o-gsearch__list[data-shortcuts] .o-gsearch__hit {
+  block-size: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  border: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-gsearch__list[data-shortcuts] .o-gsearch__detail { grid-column: 2; }
 
 @media (hover: hover) and (pointer: fine) {
   a.o-gsearch__hit:hover {
@@ -64,18 +109,8 @@ a.o-gsearch__hit:focus-visible {
   background: var(--o-color-hover);
 }
 
-.o-gsearch__title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
+.o-gsearch :is(input, a):focus-visible { box-shadow: var(--mo-focus); }
 
-.o-gsearch__detail {
-  color: var(--o-color-muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-/* the answers of the previous text while the new one is being typed */
 .o-gsearch__results[data-stale] {
   opacity: 0.5;
   pointer-events: none;

@@ -18,7 +18,7 @@ import { ActivityMenu, useActivitySummary } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
-import { AppIcon } from './HomeGrid';
+import { AppIcon } from './AppIcon';
 import { CustomerNav } from './CustomerNav';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 

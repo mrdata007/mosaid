@@ -2,6 +2,7 @@
    A small non-modal floating window above the round button: calm warm background, plain answers with a
    mascot mark, soft user bubbles, one raised rounded composer. Mosaid indigo / Outfit / mascot. */
 .mo-asst-panel {
+  --asst-target: calc(var(--mo-s-9) + var(--mo-s-2));
   --asst-bg: #faf9f7;
   --asst-surface: #fff;
   --asst-ink: var(--design-ink, #14172b);
@@ -147,8 +148,8 @@ html[data-theme="dark"] .mo-asst-panel {
 .mo-asst-tool {
   display: inline-grid;
   place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: var(--asst-target);
+  block-size: var(--asst-target);
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -224,28 +225,28 @@ html[data-theme="dark"] .mo-asst-panel {
 }
 
 .mo-asst-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-block-start: 14px;
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-s-3);
+  margin-block-start: var(--mo-s-3);
 }
 
 .mo-asst-suggestion {
-  min-block-size: 40px;
-  padding-block: 8px;
-  padding-inline: 14px;
-  border: 1px solid var(--asst-rule-strong);
-  border-radius: 999px;
+  min-block-size: var(--asst-target);
+  padding: var(--mo-s-3);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
   background: var(--asst-surface);
   color: var(--asst-ink);
   font: inherit;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-medium);
   line-height: 1.3;
-  box-shadow: 0 1px 2px rgb(var(--asst-shadow-rgb) / 5%);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+  transition: background-color var(--mo-slow) ease, border-color var(--mo-slow) ease;
 }
 
 .mo-asst-suggestion:hover:not(:disabled) {
@@ -338,7 +339,7 @@ html[data-theme="dark"] .mo-asst-panel {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-block-size: 38px;
+  min-block-size: var(--asst-target);
   padding-block: 6px;
   padding-inline: 14px 12px;
   border: 1px solid var(--asst-rule-strong);
@@ -527,7 +528,7 @@ html[data-theme="dark"] .mo-asst-panel {
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
-  min-block-size: 44px;
+  min-block-size: var(--asst-target);
   padding-block: 8px;
   padding-inline: 14px;
   border: 1px solid var(--asst-rule-strong);
@@ -646,18 +647,20 @@ html[data-theme="dark"] .mo-asst-panel {
 }
 
 .mo-asst-send {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--asst-target);
+  padding-inline: var(--mo-s-5);
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--mo-r-full);
   background: var(--asst-accent);
   color: var(--asst-on-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 2px 6px -1px rgb(59 43 245 / 40%);
+  font: inherit;
+  font-weight: var(--mo-weight-bold);
   cursor: pointer;
-  transition: background-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
+  transition: background-color var(--mo-slow) ease;
 }
 
 .mo-asst-send:hover:not(:disabled) {
@@ -680,7 +683,7 @@ html[data-theme="dark"] .mo-asst-panel {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
+  min-block-size: var(--asst-target);
   padding-inline: 14px 16px;
   border: 0;
   border-radius: 999px;
@@ -776,7 +779,7 @@ html[data-theme="dark"] .mo-asst-panel {
 /* ---- focus, screen-reader-only ---------------------------------------------------------------------- */
 .mo-asst-panel :is(.mo-asst-icon-btn, .mo-asst-tool, .mo-asst-send, .mo-asst-stop, .mo-asst-suggestion, .mo-asst-link, .mo-asst-budget__cta):focus-visible {
   outline: none;
-  box-shadow: var(--mo-focus, 0 0 0 2px #fff, 0 0 0 4px #3b2bf5);
+  box-shadow: var(--mo-focus);
 }
 
 .mo-asst-sr {
@@ -791,11 +794,12 @@ html[data-theme="dark"] .mo-asst-panel {
 @media (width < 48em) {
   .mo-asst-panel,
   .mo-asst-panel[data-side="start"] {
+    --asst-target: var(--mo-s-10);
     --asst-lift: calc(82px + env(safe-area-inset-bottom, 0px)); /* button (16 px + 56 px) + 10 px gap */
 
     inset-inline: 12px;
     inline-size: auto;
-    block-size: clamp(420px, 60dvh, 75dvh);
+    block-size: clamp(calc(6 * var(--mo-s-11) + var(--mo-s-8)), 65dvh, 75dvh);
     max-block-size: calc(100dvh - var(--asst-lift) - 12px);
   }
 
@@ -811,15 +815,19 @@ html[data-theme="dark"] .mo-asst-panel {
 }
 
 /* Short screens (a laptop at 150 %, a small phone): a lighter empty state so the suggestions stay in view. */
-@media (height < 760px) {
+@media (height < 47.5em) {
+  .mo-asst-thread {
+    padding-block: var(--mo-s-3);
+  }
+
   .mo-asst-empty .mo-mascot {
-    inline-size: 48px;
+    inline-size: var(--mo-s-9);
     block-size: auto;
   }
 
   .mo-asst-empty__greeting {
-    margin-block-start: 4px;
-    font-size: 18px;
+    margin-block-start: 0;
+    font-size: var(--mo-text-lg);
   }
 
   .mo-asst-empty__hint {
@@ -827,12 +835,12 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 
   .mo-asst-suggestions {
-    margin-block-start: 10px;
+    margin-block-start: var(--mo-s-2);
   }
 }
 
 /* Short desktop screens (e.g. 1280x631 at 150 % zoom): keep the panel below the top navbar + trial strip. */
-@media (width >= 48em) and (height < 760px) {
+@media (width >= 48em) and (height < 47.5em) {
   .mo-asst-panel {
     max-block-size: calc(100dvh - var(--asst-lift) - 124px);
   }

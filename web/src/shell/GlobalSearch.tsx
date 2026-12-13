@@ -12,6 +12,7 @@ import { Loading } from '../views/states/states';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
+import { AppIcon } from './AppIcon';
 import { findPages } from './global-search-pages';
 import { searchText, SEARCH_MIN, SOURCES, type Hit } from './global-search';
 import './global-search.css';
@@ -39,9 +40,12 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
 
   // pages: instant, no ask; the menu's own visibility rule (global-search-pages.ts)
   const typed = searchText(raw);
+  const shortcuts = raw.trim() === '';
+  const pageGroup = shortcuts ? t('search.shortcuts') : t('search.pages');
   const pages = useMemo(
-    () => (typed === null ? [] : findPages(apps, granted, typed, label, (id) => (id === 'comptabilite' ? financeHidden : NO_HIDDEN), showStubs())),
-    [typed, apps, granted, label, financeHidden],
+    () => findPages(apps, granted, shortcuts ? null : typed ?? '', label,
+      (id) => (id === 'comptabilite' ? financeHidden : NO_HIDDEN), showStubs()),
+    [shortcuts, typed, apps, granted, label, financeHidden],
   );
 
   // only the sources whose screen this person may open
@@ -56,11 +60,11 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
     })),
   });
 
-  const groups = sources
+  const groups = (typed === null ? [] : sources)
     .map((s, i) => ({ source: s, hits: (results[i]?.data ?? []) as Hit[], pending: results[i]?.isPending === true && asked !== null }))
     .filter((g) => g.hits.length > 0);
-  const waiting = asked !== null && results.some((r) => r.isPending);
-  const typing = searchText(raw) !== asked;
+  const waiting = typed !== null && asked !== null && results.some((r) => r.isPending);
+  const typing = typed !== asked;
   const allFailed = asked !== null && sources.length > 0 && results.every((r) => r.isError);
   const empty = asked !== null && !waiting && !typing && !allFailed && groups.length === 0 && pages.length === 0;
 
@@ -85,19 +89,23 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
             {t('search.failed')}
           </p>
         )}
-        <div className="o-gsearch__results" aria-live="polite" data-stale={typing || undefined}>
+        <div className="o-gsearch__results" aria-live="polite" data-stale={(!shortcuts && typing) || undefined}>
           {pages.length > 0 && (
-            <section className="o-gsearch__group" aria-label={t('search.pages')}>
-              <h3 className="o-gsearch__heading">{t('search.pages')}</h3>
-              <ul className="o-gsearch__list">
-                {pages.map((p) => (
-                  <li key={p.id}>
-                    <Link className="o-gsearch__hit" to={p.to} onClick={onClose}>
-                      <span className="o-gsearch__title">{p.title}</span>
-                      <span className="o-gsearch__detail">{p.detail}</span>
-                    </Link>
-                  </li>
-                ))}
+            <section className="o-gsearch__group" aria-label={pageGroup}>
+              <h3 className="o-gsearch__heading">{pageGroup}</h3>
+              <ul className="o-gsearch__list" data-shortcuts={shortcuts || undefined}>
+                {pages.map((p) => {
+                  const app = apps.find((a) => a.id === p.id.split('/')[0]);
+                  return (
+                    <li key={p.id}>
+                      <Link className="o-gsearch__hit" to={p.to} onClick={onClose}>
+                        {app && <AppIcon app={app} className="o-gsearch__icon" />}
+                        <span className="o-gsearch__title">{p.title}</span>
+                        {p.title !== p.detail && <span className="o-gsearch__detail">{p.detail}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}
