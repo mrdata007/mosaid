@@ -106,7 +106,9 @@ html[data-customer] [data-bureau="journal"] {
     gap: var(--mo-s-3);
   }
   > .o-cp :is(.o-cp__middle, .o-cp__end):empty { display: none; }
-  .o-breadcrumbs { order: -1; flex: 1 1 auto; }
+  .o-breadcrumbs { flex: 1 1 0; min-inline-size: 0; white-space: normal; }
+  .o-breadcrumbs__item { min-inline-size: 0; white-space: normal; }
+  .o-cp__start > .o-btn { max-inline-size: 48%; white-space: normal; block-size: auto; }
   .o-breadcrumbs__title { white-space: normal; overflow-wrap: anywhere; }
   .o-pf-content {
     padding: var(--mo-s-3) var(--bureau-pad) var(--mo-s-7);
@@ -247,4 +249,44 @@ html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fi
     font-size: var(--mo-text-2xl);
     line-height: 1.2;
   }
+}
+
+/* On phone the figures must fit in the same width as the invoice cards. */
+@media (width < 48em) {
+  html[data-customer] [data-bureau="list"][data-list^="compta."] .o-list[data-phone-cards] {
+    tfoot { display: block; inline-size: 100%; }
+    tfoot tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      padding: var(--mo-s-4);
+      background: var(--bureau-wash);
+      border-radius: var(--bureau-radius);
+      gap: var(--mo-s-3);
+    }
+    tfoot tr td {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      padding: 0;
+      gap: var(--mo-s-2);
+      block-size: auto;
+      inline-size: auto;
+      min-inline-size: 0;
+      background: none;
+    }
+    tfoot tr td:empty { display: none; }
+    tfoot td[data-sum-label]::before {
+      content: attr(data-sum-label);
+      color: var(--mo-muted);
+      font-size: var(--bureau-small);
+      font-weight: var(--mo-weight-bold);
+    }
+  }
+}
+
+html[data-customer] [data-bureau="journal"] .o-formbar {
+  align-items: end;
+  .o-field__value, .o-formbar__actions { align-items: end; }
+  .o-formbar__actions .o-btn, .o-field__input, .o-date__btn { block-size: var(--bureau-hit); }
 }
