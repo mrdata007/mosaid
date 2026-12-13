@@ -4,6 +4,10 @@
 // customers.credit_colour and the sentence only, never an amount. Only on an open quote (draft / sent): once
 // confirmed the order shows no orange alert (Odoo). 0186: a customer on manual credit hold gets the red strip
 // (CreditHold.tsx) instead, on the quote and on the open order.
+import { useContext } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Money } from '../../../i18n/Money';
+import { CompactCredit } from '../direction/mode';
 import { customersCreditCheck, customersCreditColour } from '@erp/contract';
 import { useOp } from '../../../api/query';
 import { usePermissions } from '../../../shell/context';
@@ -20,8 +24,23 @@ interface Doc {
   ttcCentimes: number;
 }
 
-function AlertBox({ lines }: { lines: string[] }) {
+function AlertBox({ lines, limit }: { lines: string[]; limit?: number | null }) {
+  const compact = useContext(CompactCredit);
+  const { t } = useTranslation('ventes');
   if (lines.length === 0) return null;
+  if (compact) return (
+    <details className="dq-alert">
+      <summary>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" /><path d="M12 7v6m0 2v2" />
+        </svg>
+        <span>{limit != null ? t('direction.limit') : t('direction.credit')}</span>
+        {limit != null && <Money centimes={limit} />}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </summary>
+      {lines.map(l => <p key={l}>{l}</p>)}
+    </details>
+  );
   return (
     <div className="o-credit-alert" role="alert">
       {lines.map((l) => (
@@ -34,7 +53,7 @@ function AlertBox({ lines }: { lines: string[] }) {
 function WithFigures({ doc, kind }: { doc: Doc; kind: 'quote' | 'order' }) {
   const q = useOp(customersCreditCheck, { customerId: doc.customerId, extraCentimes: Math.max(doc.ttcCentimes, 0), excludeOrderId: kind === 'order' ? doc.id : null });
   // loading / refused: nothing (the alert is a hint; the document stays usable)
-  return q.data ? <AlertBox lines={alertLines(doc.customerName, q.data)} /> : null;
+  return q.data ? <AlertBox lines={alertLines(doc.customerName, q.data)} limit={q.data.overLimit ? q.data.creditLimitCentimes : null} /> : null;
 }
 
 function ColourOnly({ doc }: { doc: Doc }) {
