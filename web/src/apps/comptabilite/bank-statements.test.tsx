@@ -34,6 +34,17 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
   expect(transport.calls.some(c => c.name === 'bank_statements.confirm')).toBe(false);
 });
 
+it.each(['file', 'manual'])('opens the statement form from the %s shortcut without making an entry', async entry => {
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(), fixture(statementAccounts, []), fixture(bankStatementsList, []),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=' + entry] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router}/></ShellConfigProvider></SessionGate>);
+  expect(await screen.findByRole('button', { name: 'Saisir un relevé' })).toHaveAttribute('aria-expanded', 'true');
+  expect(document.querySelector(entry === 'file' ? '.o-bank-entry input[type=file]' : 'textarea[name=rows]')).toHaveFocus();
+  expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
+});
+
 it('previews a file and saves its edited facts and fingerprint only on confirmation', async () => {
   const accountId = '11111111-1111-4111-8111-111111111111';
   const transport = fixtureTransport([fixture(mePermissions,['bank.import','bank.view']), ...companyServer(),

@@ -15,6 +15,7 @@
 //   customer's terms: app._resolved_due), so a draft confirmed another day is never back-dated.
 // - MOS-UX-008: every problem at once, each under its own line and field (aria-invalid + aria-describedby), a
 //   summary line, the focus on the first one. Untouched empty lines are left out, as on the quote form.
+import '../../i18n/ns/ventes';
 import { customersGet, meCompany } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -91,7 +92,7 @@ function useCustomerTerms(customer: Partner | null): number | null {
   return enabled ? (q.data?.paymentTermsDays ?? null) : null;
 }
 
-export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
+export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH }: { onClose: () => void; invoicePath?: string }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -201,7 +202,7 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
       await queryClient.invalidateQueries();
       onClose();
       toast.success(label(k('made')));
-      navigate(`${INVOICE_PATH}/${encodeURIComponent(r.id)}`, { state: { from: `${location.pathname}${location.search}` } });
+      navigate(`${invoicePath}/${encodeURIComponent(r.id)}`, { state: { from: `${location.pathname}${location.search}` } });
     } finally {
       sending.current = false;
       setBusy(false);
