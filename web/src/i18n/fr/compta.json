@@ -1296,6 +1296,7 @@
     "reservedBill": "Chèque préparé sur cette facture",
     "calibration": "Régler une imprimante",
     "formBook": "Carnet à calibrer",
+    "followOnly": "Carnet épuisé, suivi uniquement",
     "cheque": "Chèque",
     "lcn": "LCN",
     "printer": "Nom de l’imprimante",
