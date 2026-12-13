@@ -1713,6 +1713,7 @@
     "none": "Aucune proposition exacte.",
     "empty": "Aucun relevé bancaire.",
     "confirm": "Confirmer le rapprochement",
+    "confirmAllocation": "Rapprocher le montant saisi",
     "undo": "Annuler le lien",
     "personal": "Masquer ce libellé personnel",
     "date": "Date",

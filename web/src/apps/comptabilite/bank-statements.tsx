@@ -341,7 +341,8 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
           </div>
           <div className="o-formbar__actions">
             <button type="submit" className="o-btn o-btn--primary" disabled={write.busy || !current || !amount.ok || amount.centimes <= 0}>
-              {t('confirm')}
+              {t('confirmAllocation')}
+              {amount.ok && amount.centimes > 0 && <>{separator}<StatementAmount value={String(amount.centimes)} /></>}
             </button>
           </div>
           {list.isError && (
@@ -381,7 +382,7 @@ function InstrumentDialog({ choice, incoming, onConfirm, onClose }: {
   const ready = deposit ? !!slip.data?.lines.length && !slip.isFetching && !tooLarge : !!payment.data && !payment.isFetching;
   const allocations = payment.data?.allocations.filter(a => !a.released) ?? [];
   return <Dialog title={t(deposit ? 'confirmSlip' : 'confirmBounce')} onClose={onClose}
-    buttons={[{ label: t('cancelEffect'), onClick: onClose }, { label: t('confirm'), primary: true, disabled: !ready || !!error, onClick: onConfirm }]}>
+    buttons={[{ label: t('cancelEffect'), onClick: onClose }, { label: t('confirm') + separator + formatBigIntMoney(choice.amount), primary: true, disabled: !ready || !!error, onClick: onConfirm }]}>
     {error ? <ErrorState error={error} /> : deposit ? slip.data ? <>
       <p>{t('instrumentsCleared')}</p>
       <ul>{slip.data.lines.map(l => <li key={l.paymentId}>{l.instrumentNumber || l.paymentId}{separator}<StatementAmount value={String(l.amountCentimes)} /></li>)}</ul>
@@ -466,7 +467,7 @@ function ManualIssuedInstrument({ lineId, accountId, debitCentimes }: { lineId: 
               </div>
               <div className="o-formbar__actions">
                 <button type="submit" className="o-btn o-btn--primary" disabled={write.busy || !current}>
-                  {t('confirmIssuedLink')}
+                  {t('confirmIssuedLink')}{separator}<StatementAmount value={String(debitCentimes)} />
                 </button>
               </div>
             </>
@@ -508,20 +509,26 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
   return <section aria-label={t('choices')}>
     {balanced && choices.isError && <ErrorState error={choices.error} />}
     {balanced && choices.isSuccess && choices.data.length === 0 && <p>{t('none')}</p>}
-    {choices.data?.map(p => <p key={p.kind + p.id + p.action}>
-      <strong>{t(p.kind)} {p.reference}</strong>{separator}<StatementAmount value={p.amount} />{separator}{t(p.action)}
+    {choices.data?.map(p => <p className="o-bank-match" key={p.kind + p.id + p.action}>
+      <span><strong>{t(p.kind)} {p.reference}</strong>{separator}<StatementAmount value={p.amount} />{separator}{t(p.action)}</span>
       {mayConfirm && (p.kind !== 'issued_instrument' || perms.has('cheques.issue')) && <button type="button" className="o-btn" disabled={write.busy} onClick={() => {
         if (p.action === 'bounce' || p.kind === 'deposit') setEffect(p);
         else confirmChoice(p);
-      }}>{t('confirm')}</button>}
+      }}>{t('confirm')}{separator}<StatementAmount value={p.amount} /></button>}
     </p>)}
     {effect && <InstrumentDialog choice={effect} incoming={incoming} onClose={() => setEffect(null)} onConfirm={() => confirmChoice(effect)} />}
     {matches.isError && <ErrorState error={matches.error} />}
     {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
-    {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}<StatementAmount value={m.amount} />{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}
-      {mayConfirm && m.action === 'link' && m.kind !== 'issued_instrument' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
-        onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button></span>}
-    </p>)}
+    {matches.data?.map(m => <div className="o-bank-match" key={m.matchId}>
+      <span>{t('matched')}{separator}{t(m.kind)}{separator}<StatementAmount value={m.amount} />{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}</span>
+      {mayConfirm && m.action === 'link' && m.kind !== 'issued_instrument' && (
+        <div className="o-bank-match__undo">
+          <span id={`undo-${m.matchId}`}>{t('undoWarning')}</span>
+          <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} aria-describedby={`undo-${m.matchId}`}
+            onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button>
+        </div>
+      )}
+    </div>)}
     {mayConfirm && balanced && !flagged && <ManualPayment lineId={lineId} incoming={incoming} />}
     {mayConfirm && balanced && !flagged && !incoming && perms.has('cheques.issue') && (
       <ManualIssuedInstrument lineId={lineId} accountId={accountId} debitCentimes={-BigInt(lineAmount)} />
