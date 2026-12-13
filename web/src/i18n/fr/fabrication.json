@@ -27,6 +27,9 @@
     "title": "Ordres de mise au rebut"
   },
   "runs": {
+    "printTitle": "Ordre de fabrication",
+    "print": "Imprimer",
+    "planned": "Quantité prévue",
     "titleLabel": "Référence de l'OF",
     "created": "Ordre de fabrication créé",
     "toCheck": "À vérifier",

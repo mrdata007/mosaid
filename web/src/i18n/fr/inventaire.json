@@ -109,6 +109,12 @@
       "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
     }
   },
+  "stockSheet": {
+    "receipt": "Bon de réception",
+    "expiry": "Péremption",
+    "loading": "Préparation de l’impression…",
+    "unavailable": "Certaines lignes sont incomplètes. Vérifiez les articles, les quantités et les unités avant d’imprimer."
+  },
   "picking": {
     "status": {
       "draft": "Brouillon",

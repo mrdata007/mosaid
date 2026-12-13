@@ -45,6 +45,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { PrintSheet } from '../../views/dialog/PrintSheet';
 import { DateInput } from '../../views/form/DateInput';
 import { Many2One } from '../../views/form/Many2One';
 import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
@@ -305,16 +306,30 @@ const ra = (id: string, extra: Partial<FormAction<Run>> = {}): FormAction<Run> =
  * l'anomalie · Annuler l'ordre (production.manage); Fait / Annulé = none.
  */
 export function runActions(r: Run | null): FormAction<Run>[] {
-  // a new run: the reference's Confirmer is our save (a run is born open); both buttons drawn inert in the replica build only
-  if (!r) return [ra('confirm', { primary: true, stub: true }), ra('printLabels', { stub: true })];
-  if (r.status !== 'open') return [ra('printLabels', { stub: true })];
+  if (!r) return [ra('confirm', { primary: true, stub: true })];
+  if (r.status !== 'open') return [];
   return [
     ra('close', { primary: true, needs: MANAGE, dialog: CloseRunDialog }),
     ra('addUsage', { needs: CONFIRM, dialog: AddUsageDialog }),
-    ra('printLabels', { stub: true }),
     r.isAbnormal ? ra('clearAbnormal', { needs: MANAGE, dialog: AbnormalDialog }) : ra('markAbnormal', { needs: MANAGE, dialog: AbnormalDialog }),
     ra('cancelRun', { needs: MANAGE, dialog: CancelRunDialog }),
   ];
+}
+
+function OrderLabel({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const made = rec.status === 'closed' && rec.outputQty !== null;
+  return (
+    <PrintSheet title={label(k('printTitle'))} print={label(k('print'))} close={label(k('dialog.back'))} onClose={onClose}>
+      <dl>
+        <dt>{label(k('titleLabel'))}</dt><dd><bdi dir="ltr">{runRef(rec)}</bdi></dd>
+        <dt>{label(k('columns.status'))}</dt><dd>{label(RUN_STATE[rec.status].labelKey)}</dd>
+        <dt>{label(k('fields.product'))}</dt><dd><bdi>{rec.productName}</bdi></dd>
+        <dt>{label(k(made ? 'fields.produced' : 'planned'))}</dt>
+        <dd><bdi dir="ltr">{qtyInput(made ? rec.outputQty! : rec.quantity)} {rec.unitCode}</bdi></dd>
+      </dl>
+    </PrintSheet>
+  );
 }
 
 /** The project a run is made for opens in Projet (L10). */
@@ -362,7 +377,10 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   sheetBadge: (r) => (r.status === 'closed' && r.costDeclared ? { labelKey: costKey('declaredBadge'), tone: 'warning' } : null),
   smartButtons: runSmartButtons,
   actions: (r) => runActions(r),
-  gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true })] : []),
+  gear: (r) => (r ? [
+    ...(r.status !== 'cancelled' ? [ra('printLabels', { dialog: OrderLabel })] : []),
+    ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true }),
+  ] : []),
   left: [
     {
       id: 'product',

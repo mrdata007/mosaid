@@ -26,7 +26,7 @@ import { anyValue, floorSteps } from '../apercu';
 import { FABRICATION } from '../app';
 import { confirmInput, reasonText } from '../consommations';
 import { FAB_PRODUCTS, FAB_RUNS, fabricationServer, stepId, usageId, workerId, type FabricationOptions } from '../fixtures';
-import { closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, runSmartButtons, validateRun, type Run } from '../ordres';
+import { ORDRE_FORM, closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, runSmartButtons, validateRun, type Run } from '../ordres';
 import { addStepInput, productDraft, productSaveInput, stepsSaveInput, validateProduct, type Product } from '../produits';
 
 const VIEWS: ViewRenderers = {
@@ -172,6 +172,18 @@ describe('Ordres de fabrication', () => {
     renderAt(`/a/fabrication/ordres/${FAB_RUNS.closed}`, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
     expect(await screen.findByText("Main-d'œuvre (HT)")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
+  });
+
+  it('offers labels for open and finished orders only, with no cost or labour figures', async () => {
+    const { user } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Imprimer les étiquettes' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('2026/0001');
+    expect(dialog).toHaveTextContent('Quantité prévue');
+    expect(dialog).not.toHaveTextContent('DH');
+    expect(ORDRE_FORM.gear!(run('cancelled')).some((a) => a.id === 'printLabels')).toBe(false);
+    expect(ORDRE_FORM.gear!(run('closed')).some((a) => a.id === 'printLabels' && a.dialog)).toBe(true);
   });
 
   it('a person without production.manage sees an open run without its buttons', async () => {

@@ -32,6 +32,7 @@ import { DeliveryHoldNotice } from '../ventes/wholesale/CreditHold';
 import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
+import { StockPrint } from './stock-print';
 import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
 import { ShortStockDetail } from './short-stock';
@@ -190,11 +191,11 @@ export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dial
 /** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Créer une facture (when not invoiced yet) · Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [validateDeliveryAction, da('printLabels', { stub: true }), cancelAction];
+  if (r.status === 'draft') return [validateDeliveryAction, cancelAction];
   // N2: a posted note not yet on a live invoice is invoiced from here (the draft opens; posting stays in Comptabilité)
   const invoice: FormAction<Delivery>[] = r.toInvoice ? [{ id: 'invoice', labelKey: 'ventes:commandeForm.actions.invoice' as LabelKey, primary: true, needs: ['sales.manage'], dialog: DeliveryInvoiceDialog }] : [];
-  if (r.status === 'posted') return [...invoice, da('printLabels', { stub: true }), printAction, returnDeliveryAction, cancelAction];
-  return [da('printLabels', { stub: true })];
+  if (r.status === 'posted') return [...invoice, printAction, returnDeliveryAction, cancelAction];
+  return [];
 }
 
 export function deliverySmartButtons(r: Delivery): SmartButton[] {
@@ -363,7 +364,10 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: p('status.cancelled') }],
   smartButtons: deliverySmartButtons,
   actions: (r) => deliveryActions(r),
-  gear: (r) => (r ? [da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true })] : []),
+  gear: (r) => (r ? [
+    ...(r.status === 'posted' ? [da('printLabels', { dialog: (props) => <StockPrint {...props} reference={deliveryNumber(props.rec)} labels /> })] : []),
+    da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true }),
+  ] : []),
   left: [
     { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.livraisons', { ns: 'inventaire' }), readOnly: ro } satisfies DF,

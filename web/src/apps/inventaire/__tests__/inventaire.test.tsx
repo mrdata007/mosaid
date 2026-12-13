@@ -310,6 +310,28 @@ describe('receipts', () => {
     expect(inv.qtyAt(invItemId(1), locId(1))).toBe(before + 120);
   });
 
+  it('prints the posted receipt and its original lot labels without any amounts', async () => {
+    const { user, inv } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    Object.assign(inv.receipts.get(INV_RECEIPTS.posted)!.lines[0]!, {
+      batchNumber: 'TEST-LOT', expiryDate: '2027-04-05', lineTotalCentimes: 123456, vatCentimes: 23456,
+    });
+    for (const name of ['Imprimer', 'Imprimer les étiquettes']) {
+      await user.click(await screen.findByRole('button', { name: 'Actions' }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => expect(dialog).toHaveTextContent('BRF-2026-0041'));
+      expect(dialog).toHaveTextContent('500');
+      expect(dialog).toHaveTextContent('TEST-LOT');
+      expect(dialog).toHaveTextContent('05/04/2027');
+      expect(dialog).not.toHaveTextContent(/DH|234,56|TVA/);
+      if (name === 'Imprimer') {
+        expect(dialog).toHaveTextContent('BL-7781');
+        expect(dialog).toHaveTextContent('12/11/2026');
+      }
+      await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
+    }
+  });
+
   it('a receipt from an order links to it; the destination is the depot of the receipt', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
     expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
@@ -368,6 +390,16 @@ describe('deliveries', () => {
     renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { permissions: [...STOREKEEPER, 'sales.manage'] });
     await screen.findByRole('button', { name: 'Valider' });
     expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+  });
+
+  it('labels refer to the posted delivery and retain its document quantity', async () => {
+    const { user } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Imprimer les étiquettes' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('BL-2026-0211'));
+    expect(dialog).toHaveTextContent('50');
+    expect(dialog).not.toHaveTextContent('DH');
   });
 
   it('list shows the printed BL number; a posted note offers Imprimer', async () => {
