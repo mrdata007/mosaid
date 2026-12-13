@@ -73,9 +73,9 @@ export function QueueFilters({ params, facets, history, change }: {
     {select('sort', t(history ? 'col.decidedAt' : 'col.requestedAt'),
       (['asc','desc'] as const).map(value => ({ value, label: t(`filters.${value}`) })), 'desc')}
   </div>;
-  return <div className="o-verif__tools o-formbar">
-    <div className="o-field o-verif__search" data-size="wide"><label className="o-field__label" htmlFor={`${ids}-q`}>{t('filters.search')}</label>
-      <input id={`${ids}-q`} type="search" className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></div>
+  return <div className="o-verif__tools o-formbar" data-history={history || undefined}>
+    <div className="o-field o-verif__search" data-size="wide"><label className="o-field__label" htmlFor={`${ids}-q`}>{t('filters.quickSearch')}</label>
+      <input id={`${ids}-q`} type="search" title={t('filters.search')} className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></div>
     {phone ? <><button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(true)}>{t('filters.label')}</button>
       {sheet && <Dialog title={t('filters.label')} onClose={() => setSheet(false)} buttons={[
         { label: t('filters.show'), primary: true, onClick: () => setSheet(false) },

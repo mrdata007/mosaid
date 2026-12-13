@@ -101,9 +101,9 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
             {t('rejectDialog.reason')}
           </label>
           <div className="o-field__value">
-            <textarea id={id} className="o-field__input o-verif-dialog__reason" rows={3} value={note} aria-invalid={(touched && err !== null) || undefined} onChange={(e) => setNote(e.target.value)} />
+            <textarea id={id} required aria-describedby={touched && err ? id + '-error' : undefined} className="o-field__input o-verif-dialog__reason" rows={3} value={note} aria-invalid={(touched && err !== null) || undefined} onChange={(e) => setNote(e.target.value)} />
             {touched && err && (
-              <div className="o-field__error" role="alert">
+              <div id={id + '-error'} className="o-field__error" role="alert">
                 {t(`rejectDialog.${err}`)}
               </div>
             )}
@@ -189,19 +189,19 @@ function BillLines({ lines, caption, priceBasis }: { lines: readonly ShownLine[]
         {lines.map((l, i) => (
           <tr key={i} className="o-list__row">
             <td className="o-list__cell">{l.description ?? t('partner.empty')}</td>
-            <td className="o-list__cell" data-num="">
+            <td className="o-list__cell" data-num="" data-label={t('bill.qty')}>
               {l.qty === null ? '' : formatQty(l.qty)}
             </td>
-            <td className="o-list__cell" data-num="">
+            <td className="o-list__cell" data-num="" data-label={t(priceBasis === 'ttc' ? 'bill.unitPriceTtc' : 'bill.unitPriceHt')}>
               {l.unitPriceCentimes === null ? '' : <Money centimes={l.unitPriceCentimes} />}
             </td>
-            <td className="o-list__cell" data-num="">
+            <td className="o-list__cell" data-num="" data-label={t('bill.vatRate')}>
               {l.vatRateBp === null ? '' : `${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`}
             </td>
-            <td className="o-list__cell" data-num="">
+            <td className="o-list__cell" data-num="" data-label={t('bill.lineHt')}>
               {lineHt(l) === null ? '' : <Money centimes={lineHt(l)!} />}
             </td>
-            <td className="o-list__cell" data-num="">
+            <td className="o-list__cell" data-num="" data-label={t('bill.lineTtc')}>
               {l.lineTotalCentimes === null ? '' : <Money centimes={l.lineTotalCentimes} />}
             </td>
           </tr>

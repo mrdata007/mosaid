@@ -223,7 +223,7 @@ function TenderBody({ tender, lines, papers, askedRev }: { tender: Tender; lines
           <Fact label={mt('fields.qualification')}>{orEmpty(tender.qualificationText, empty)}</Fact>
           <PapersList papers={papers} />
         </section>
-        <section className="o-verif__prices" aria-label={mt('tabs.lines')}>
+        <section className="o-verif__prices" tabIndex={0} aria-label={mt('tabs.lines')}>
           <p className="o-verif__muted">{mt('lines.htOnly')}</p>
           <LinesTable tender={tender} lines={lines} />
         </section>

@@ -194,6 +194,17 @@ describe('À vérifier', () => {
     expect(await screen.findByText('Aucune demande ne correspond à ces filtres.')).toBeInTheDocument();
   });
 
+  it('clears queue filters and their selection in one action, retaining the language', async () => {
+    const { user, router } = renderAt('/a/verification/attente?lang=fr&type=customer&sort=asc');
+    const rows = await waitingRows();
+    await user.click(within(rows[0]!).getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Désélectionner' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
+    expect(router.state.location.search).toBe('?lang=fr');
+    expect(await waitingRows()).toHaveLength(12);
+    expect(screen.queryByRole('button', { name: 'Désélectionner' })).not.toBeInTheDocument();
+  });
+
   it('empty and error states', async () => {
     renderAt('/a/verification/attente', { first: [fixture(checksPage, { rows: [], total: 0, facets: { types: [], requesters: [], deciders: [] } })] });
     expect(await screen.findByText('Rien à vérifier.')).toBeInTheDocument();

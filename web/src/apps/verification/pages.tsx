@@ -6,7 +6,7 @@ import { checksBulkIds, checksCount, checksPage, type OpOutput } from '@erp/cont
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
@@ -86,7 +86,7 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
           {!row.partnerName && bulk && t('waiting.partnerHidden')}
           {/* BTP-010: the worker, the tender, the contract... (checks.waiting subjectLabel) */}
           {!row.partnerName && !bulk && !row.bill && row.subjectLabel && <bdi>{row.subjectLabel}</bdi>}
-          {row.bill && <span className="o-verif__bill"><bdi>{[row.bill.supplierName,row.bill.supplierRef].filter(Boolean).join(' · ')}</bdi>
+          {row.bill && <span className="o-verif__bill"><bdi>{row.bill.supplierName && row.bill.supplierRef ? t('billReference', { name: row.bill.supplierName, ref: row.bill.supplierRef }) : row.bill.supplierName || row.bill.supplierRef}</bdi>
             {row.bill.totalCentimes !== null && <Money centimes={row.bill.totalCentimes} />}</span>}</td>
         <td className="o-list__cell"><small className="o-verif__mobile-label">{t('col.requestedBy')} </small><bdi>{personName(row.requestedByName, unknown)}</bdi></td>
         {history ? <>
@@ -96,7 +96,7 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
           <td className="o-list__cell"><time dir="ltr" dateTime={row.decidedAt!}>{formatDateValue(row.decidedAt!)}</time></td>
         </> : <>
           <td className="o-list__cell"><time dir="ltr" dateTime={row.requestedAt}>{formatDateValue(row.requestedAt)}</time></td>
-          <td className="o-list__cell"><span className="o-verif__age" data-old={days >= 7 || undefined}>{days ? t('age.days', { count: days }) : t('age.today')}</span></td>
+          <td className="o-list__cell"><span className="o-verif__age" data-old={days >= 7 || undefined}>{days >= 7 && <Shape s="warn" />}{days ? t('age.days', { count: days }) : t('age.today')}</span></td>
         </>}
       </tr>;
     })}</tbody></table>
@@ -106,6 +106,7 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
 function QueuePage({ history }: { history: boolean }) {
   const { t } = useTranslation('verification');
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const input = pageInput(params, history);
   const q = useOp(checksPage, input);
   const api = useApiClient();
@@ -123,14 +124,21 @@ function QueuePage({ history }: { history: boolean }) {
     const p = new URLSearchParams(params);
     if (value === '' || value === 'all' || (key === 'page' && value === '1')) p.delete(key);
     else p.set(key, value);
-    if (key !== 'page' && key !== 'c') {
-      p.delete('page');
-      selectRequest.current++;
-      setSelecting(false);
-      setError(false);
-      setSelected(new Map());
-    }
-    setParams(p, { replace: key === 'q' });
+    if (key === 'page' || key === 'c') return setParams(p);
+    applyFilters(p, key === 'q');
+  }
+  function applyFilters(p: URLSearchParams, replace = false) {
+    p.delete('page');
+    selectRequest.current++;
+    setSelecting(false);
+    setError(false);
+    setSelected(new Map());
+    setParams(p, { replace });
+  }
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    for (const key of ['q', 'type', 'by', 'age', 'decision', 'decidedBy', 'from', 'to', 'sort']) next.delete(key);
+    applyFilters(next);
   }
   function toggle(rows: CheckRow[], add: boolean) {
     setSelected(old => {
@@ -174,19 +182,25 @@ function QueuePage({ history }: { history: boolean }) {
   }
   const data: OpOutput<typeof checksPage> | undefined = q.data;
   const hasFilters = Boolean(input.search || input.types || input.requestedBy || input.age || input.decision || input.decidedBy || input.from || input.to);
+  const canReset = hasFilters || input.sort === 'asc';
   const p = pageNumber(params);
   return <div className="o-list-view o-verif"><ControlPanel start={<Breadcrumbs crumbs={crumbs} />}
     end={data && data.total > 0 && <Pager page={p} pageSize={50} total={data.total} onPage={n => change('page', String(n))} />} />
     <div className="o-content o-verif__content">
       <QueueFilters params={params} facets={data?.facets} history={history} change={change} />
-      {!history && eligible > selected.size && <button type="button" className="o-btn o-btn--secondary"
-        disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible })}</button>}
+      <div className="o-verif__actions">
+        {canReset && <button type="button" className="o-btn" disabled={busy} onClick={clearFilters}>{t('filters.clear')}</button>}
+        {!history && eligible > selected.size && <button type="button" className="o-btn o-btn--secondary"
+          disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible })}</button>}
+      </div>
       {error && <p role="alert">{t('bulk.selectionError')}</p>}
       {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : !data ? <Loading rows={6} /> :
         data.rows.length ? <QueueTable rows={data.rows} history={history} selected={selected} toggle={toggle}
           locked={busy || selecting} open={id => change('c', id)} /> :
         p > 1 ? <button className="o-btn" onClick={() => change('page','1')}>{t('filters.first')}</button> :
-        <Empty title={t(hasFilters ? 'waiting.noMatch' : history ? 'history.empty' : 'waiting.empty')} help={hasFilters || history ? undefined : t('waiting.emptyHelp')} />}
+        <Empty title={t(hasFilters ? 'waiting.noMatch' : history ? 'history.empty' : 'waiting.empty')} help={hasFilters || history ? undefined : t('waiting.emptyHelp')}
+          action={hasFilters ? undefined : { label: t(history ? 'waiting.title' : 'history.title'),
+            onClick: () => navigate(history ? '/a/verification/attente' : '/a/verification/historique') }} />}
       {!history && <BulkActions selected={selected} selecting={selecting} onClear={() => setSelected(new Map())} onProcessed={processed} onBusy={setBusy} />}
     </div>
   </div>;
