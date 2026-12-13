@@ -181,6 +181,7 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
         paidUntil: r.paidUntil,
         graceUntil: r.graceUntil,
         ttcCentimes: num(r.ttcCentimes),
+        setupHtCentimes: num(r.setupHtCentimes),
         reference: r.reference,
       },
     });
