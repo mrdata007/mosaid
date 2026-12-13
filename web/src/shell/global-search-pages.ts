@@ -4,6 +4,9 @@
 // case-insensitive, plus a few alias words per page (what people call it, not what the menu says).
 import { visibleApps, visibleMenu, type AppDef, type LabelKey, type MenuNode } from '../apps/registry';
 
+// A blank search offers common destinations, in this order, from the same filtered menu.
+const SHORTCUTS = ['verification/attente', 'parametres/utilisateurs', 'ventes/devis', 'achats/demandes', 'contacts/contacts', 'documents/documents'];
+
 /** Pages shown at most. */
 export const PAGE_LIMIT = 8;
 
@@ -33,19 +36,19 @@ function leaves(nodes: readonly MenuNode[]): MenuNode[] {
 }
 
 /**
- * Pages matching `text` (already trimmed, at least SEARCH_MIN characters). `hiddenFor` gives the menu's extra hidden
+ * Pages matching `text` (null for shortcuts, otherwise at least SEARCH_MIN characters). `hiddenFor` gives the menu's extra hidden
  * actions per app (the finance-agent switch); `label` translates a registry key in the current language.
  */
 export function findPages(
   apps: readonly AppDef[],
   granted: ReadonlySet<string>,
-  text: string,
+  text: string | null,
   label: (key: LabelKey) => string,
   hiddenFor: (appId: string) => ReadonlySet<string>,
   stubs = false,
 ): PageHit[] {
-  const q = fold(text.trim());
-  if (!q) return [];
+  const q = text === null ? null : fold(text.trim());
+  if (q === '') return [];
   const scored: { hit: PageHit; rank: number }[] = [];
   const seen = new Set<string>();
   for (const app of visibleApps(apps, granted)) {
@@ -54,13 +57,16 @@ export function findPages(
       const id = `${app.id}/${action}`;
       if (seen.has(id)) continue;
       const title = label(n.labelKey);
-      const words = [title, ...(PAGE_ALIASES[id] ?? [])].map(fold);
       let rank = -1;
-      for (const w of words) {
-        const at = w.indexOf(q);
-        if (at < 0) continue;
-        const r = at === 0 ? 0 : w[at - 1] === ' ' || w[at - 1] === '-' ? 1 : 2;
-        rank = rank < 0 ? r : Math.min(rank, r);
+      if (q === null) {
+        rank = SHORTCUTS.indexOf(id);
+      } else {
+        for (const w of [title, ...(PAGE_ALIASES[id] ?? [])].map(fold)) {
+          const at = w.indexOf(q);
+          if (at < 0) continue;
+          const r = at === 0 ? 0 : w[at - 1] === ' ' || w[at - 1] === '-' ? 1 : 2;
+          rank = rank < 0 ? r : Math.min(rank, r);
+        }
       }
       if (rank < 0) continue;
       seen.add(id);

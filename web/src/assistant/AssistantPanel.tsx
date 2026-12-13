@@ -852,6 +852,7 @@ export default function AssistantPanel({
               </button>
             ) : (
               <button type="submit" className="mo-asst-send" aria-label={t('send')} title={t('send')} disabled={!canSend}>
+                <span>{t('send')}</span>
                 <SendIcon />
               </button>
             )}

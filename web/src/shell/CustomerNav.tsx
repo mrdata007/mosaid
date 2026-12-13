@@ -7,7 +7,7 @@ import { firstAction, grantsAction, visibleApps } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
-import { AppIcon } from './HomeGrid';
+import { AppIcon } from './AppIcon';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
@@ -165,24 +165,25 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       <span>{label(a.nameKey)}</span>
     </Link>
   );
+  const heading = (
+    <>
+      <strong className="o-navbar__brand-text" title={title}>{title}</strong>
+      {companyName && (
+        <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
+          <bdi>{companyName}</bdi>
+        </span>
+      )}
+    </>
+  );
   return (
     <>
       <header className="o-navbar design-header">
         <div className="design-heading">
-          <strong title={title}>
-            {app ? (
-              <Link className="o-navbar__brand" title={title} to={`/a/${app.id}/${firstAction(app, granted)}`}>
-                <span className="o-navbar__brand-text">{title}</span>
-              </Link>
-            ) : (
-              <span className="o-navbar__brand-text">{title}</span>
-            )}
-          </strong>
-          {companyName && (
-            <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
-              <bdi>{companyName}</bdi>
-            </span>
-          )}
+          {app ? (
+            <Link className="o-navbar__brand" title={title} to={`/a/${app.id}/${firstAction(app, granted)}`}>
+              {heading}
+            </Link>
+          ) : heading}
         </div>
         <button className="design-search" type="button" onClick={search} aria-label={t('search.menu')}>
           <SearchIcon />

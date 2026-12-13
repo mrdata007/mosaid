@@ -23,6 +23,16 @@ describe('findPages', () => {
     expect(ids(word, ['sales.view'])).not.toContain('inventaire/ajustements');
   });
 
+  it('offers only visible menu shortcuts before typing and never for a partial query', () => {
+    const granted = new Set(['users.manage']);
+    const users = '/a/parametres/utilisateurs';
+    expect(findPages(APPS, granted, null, label, none).map((p) => p.to)).toContain(users);
+    expect(findPages(APPS, new Set(), null, label, none).map((p) => p.to)).not.toContain(users);
+    const hidden = (id: string) => id === 'parametres' ? new Set(['utilisateurs']) : none();
+    expect(findPages(APPS, granted, null, label, hidden).map((p) => p.to)).not.toContain(users);
+    expect(findPages(APPS, granted, '', label, none)).toEqual([]);
+  });
+
   it('folds accents and case', () => {
     expect(fold('Chèques ÉMIS')).toBe('cheques emis');
   });
