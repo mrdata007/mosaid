@@ -235,7 +235,17 @@ export const LEDGER_ENTRIES = [
     map: (rows) => ({ csv: String(rows[0]?.csv ?? '') }),
   }),
   registerOp(ledgerPeriods, {
-    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) AS rows FROM app.ledger_periods() x`,
+    sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object(
+                   'vat_declared', EXISTS (SELECT 1 FROM public.vat_returns v
+                      WHERE v.company_id = app.current_company_id()
+                        AND v.period_start <= x.end_date AND v.period_end >= x.start_date),
+                   'history', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                      'id', e.id, 'action', e.action, 'at', e.at, 'actor', u.display_name,
+                      'reason', e.reason, 'numbered_count', e.numbered_count) ORDER BY e.at DESC, e.id)
+                    FROM public.ledger_period_events e
+                    LEFT JOIN public.users u ON u.id = e."by"
+                   WHERE e.company_id = app.current_company_id() AND e.period_id = x.period_id), '[]'::jsonb)
+                 ) ORDER BY x.start_date), '[]'::jsonb) AS rows FROM app.ledger_periods() x`,
     params: () => [],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
