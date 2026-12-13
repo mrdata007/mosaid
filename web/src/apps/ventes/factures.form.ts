@@ -47,6 +47,7 @@ import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
 import { CreditSendDialog, InvoiceSendDialog } from './send-document';
 import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
+import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
 
@@ -549,8 +550,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   ],
   tabs: [
     { id: 'lines', labelKey: k('tabLines'), totalsOnlyLabel: (r) => r?.kind === 'opening' ? k('openingSubtitle') : null },
-    { id: 'entries', labelKey: k('tabEntries'), stub: true },
-    { id: 'other', labelKey: k('tabOther'), stub: true },
+    { id: 'entries', labelKey: k('tabEntries'), panel: InvoiceEntries, needs: ['ledger.view'], when: r => r?.status === 'posted' && r.ledgerEntries != null },
+    { id: 'other', labelKey: k('tabOther'), panel: InvoiceInformation, when: r => r !== null },
   ],
   lines: {
     get: (d) => d.lines,

@@ -68,6 +68,44 @@ async function confirmSheet(user: ReturnType<typeof userEvent.setup>, kind: 'inv
   await user.click(within(sheet).getByRole('button', { name: kind === 'invoice' ? 'Confirmer la facture' : "Confirmer l'avoir" }));
 }
 
+describe('invoice sources', () => {
+  const posted = demoInvoice('posted', demoOrder('invoiced'));
+  const path = '/a/comptabilite/factures/' + posted.id;
+  const [delivery, entry] = ids(2);
+  const linked = {
+    ...posted, paymentTermsText: 'Fin du mois',
+    deliveryNotes: [{ id: delivery!, displayNumber: 'BL-2026-0005' }],
+    ledgerEntries: [{ id: entry!, journal: 'VT', number: null, seq: 82, date: '2026-11-16' }],
+  };
+  it('opens the exact journal day and delivery, shows the payment terms and returns to lines', async () => {
+    const { user } = renderAt(path, { permissions: [...ALL, 'stock.view_movements', 'ledger.view'], first: [fixture(invoicesGet, linked)] });
+    await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
+    expect(await screen.findByRole('link', { name: /VT #82/ })).toHaveAttribute('href',
+      '/a/comptabilite/journal-cgnc?from=2026-11-16&to=2026-11-16&entry=' + entry);
+    await user.click(screen.getByRole('tab', { name: 'Autres informations' }));
+    expect(await screen.findByRole('link', { name: 'BL-2026-0005' })).toHaveAttribute('href', '/a/inventaire/livraisons/' + delivery);
+    expect(screen.getByText('Fin du mois')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Lignes de facture' }));
+    expect(screen.queryByText('Fin du mois')).toBeNull();
+  });
+  it('does not offer finance and stock links to a salesperson without those rights', async () => {
+    const { user } = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await user.click(await screen.findByRole('tab', { name: 'Autres informations' }));
+    expect(screen.queryByRole('tab', { name: 'Écritures comptables' })).toBeNull();
+    expect(await screen.findByText('BL-2026-0005')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'BL-2026-0005' })).toBeNull();
+  });
+  it('never invents a posting for an opening balance', async () => {
+    const { user } = renderAt(path, { permissions: [...ALL, 'ledger.view'],
+      first: [fixture(invoicesGet, { ...posted, kind: 'opening', ledgerEntries: [], lines: [] })] });
+    await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
+    expect(await screen.findByText(/Aucune écriture/)).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Autres informations' }));
+    expect(screen.getByText('Création du document')).toBeVisible();
+    expect(screen.queryByText('Prix saisis')).toBeNull();
+  });
+});
+
 describe('V5 logic: event ids and results', () => {
   it('InvoiceRun makes one event id per order when it is built, and keeps it', () => {
     const made = ids(3);

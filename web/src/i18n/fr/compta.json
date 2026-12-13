@@ -119,6 +119,13 @@
         "withholding_not_recorded": "Vérifiez la retenue à la source."
       }
     },
+    "noInvoiceEntries": "Aucune écriture n’est liée directement à ce document.",
+    "invoiceCreated": "Création du document",
+    "invoiceTerms": "Conditions de paiement",
+    "invoiceBasis": "Prix saisis",
+    "invoiceHt": "Hors taxes",
+    "invoiceTtc": "Toutes taxes comprises",
+    "invoiceDeliveries": "Bons de livraison",
     "empty": "Aucune écriture pour cette période.",
     "date": "Date comptable",
     "docDate": "Date de la pièce",
