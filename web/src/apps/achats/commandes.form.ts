@@ -10,6 +10,7 @@
 // HT / VAT / TTC per line and the totals are the database's (app._line_amounts), shown once saved — never
 // multiplied or summed here. An older line typed as printed (priceSource 'typed_total': its TTC / VAT, no unit
 // price) is shown read only with a note and sent back as it is.
+import { RequestDetails } from './request-details';
 import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import {
   purchaseOrdersCancel,
@@ -315,6 +316,19 @@ const edited = (l: PoLineDraft, patch: Partial<PoLineDraft>): PoLineDraft => ({ 
 
 export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   key: 'achats.po.form',
+  document: {
+    labelKey: k('subtitle.rfq'),
+    totalLabels: {
+      'achats:form.totals.ht': 'views:bureau.htCentimes',
+      'achats:form.totals.vat': 'achats:measures.vat',
+    },
+    party: (r) => r.supplierName,
+    details: RequestDetails,
+    editNeeds: MANAGE,
+    dates: (_r, d) => [{ labelKey: k('fields.expectedDate'), value: d.expectedDate }],
+    // Confirmed orders need the full receiving and billing columns, including excess receipts.
+    canReviewLines: (r) => r.status === 'draft',
+  },
   refresh: 'document',
   editNeeds: MANAGE,
   useRecord(id) {
