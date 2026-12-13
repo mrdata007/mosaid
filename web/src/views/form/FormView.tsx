@@ -300,6 +300,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     <div className="o-sheet__groups">
       {groups.map((group, gi) => (
         <div key={gi} className="o-sheet__group">
+          {first && !showStubs() && def.groupLabels?.[gi] && <h2 className="o-sheet__group-title">{label(def.groupLabels[gi])}</h2>}
           {group.filter(shownField).map((f, fi) => (
             // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
             <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} blocked={`${f.id}!` in errors} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
@@ -505,24 +506,26 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           {def.titleLabelKey && <div className="o-sheet__title-label">{label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey)}</div>}
           {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
           {(() => {
+            const titleValue = def.titleField ? String(def.titleField.get(current, rec) ?? '') : '';
             const titleNode = (
               <>
                 {def.titleField && editable ? (
-                  <h1 className="o-sheet__title">
+                  <h1 className="o-sheet__title" data-title={def.wrapTitle && titleValue ? titleValue : undefined}>
                     <input
+                      dir={def.wrapTitle ? 'auto' : undefined}
                       className="o-sheet__title-input"
                       aria-label={label(def.titleField.labelKey)}
                       aria-invalid={errors[def.titleField.id] ? true : undefined}
                       aria-describedby={errors[def.titleField.id] ? titleErrorId : undefined}
                       aria-required={def.titleField.required || undefined}
                       placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
-                      value={String(def.titleField.get(current, rec) ?? '')}
+                      value={titleValue}
                       onChange={(e) => change(def.titleField!.set!(current, e.target.value))}
                     />
                   </h1>
                 ) : (
                   <h1 className="o-sheet__title">
-                    {def.titleField ? String(def.titleField.get(current, rec) ?? '') || title : title}
+                    {titleValue || title}
                   </h1>
                 )}
               </>
@@ -722,7 +725,7 @@ function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }
   if (b.to && !menu)
     return (
       // the opened record's breadcrumb leads back here
-      <Link className={b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ from: `${location.pathname}${location.search}` }}>
+      <Link className={b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ searchCaption: b.searchCaption, from: `${location.pathname}${location.search}` }}>
         <Icon className="o-smart__icon" />
         <span className="o-smart__text">
           <span className="o-smart__label">{label(b.labelKey)}</span>

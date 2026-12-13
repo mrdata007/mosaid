@@ -167,6 +167,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const bureau = bureauView(a.app.id, def.key);
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
+  const directory = bureau ? a.action.kanban?.directory : undefined;
   const activeFilterIds = useMemo(() => new Set(activeFilters(def.search, a.state)), [def.search, a.state]);
   const columns = useMemo(
     () => allowed.filter((c) => !c.optional || shownOptional.has(c.id) || (c.showWhenFilter?.some((f) => activeFilterIds.has(f)) ?? false)),
@@ -359,7 +360,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
     const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
     const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
-    const guidance = filtered ? undefined : def.emptyHelp;
+    const guidance = filtered ? undefined : (directory && canCreate ? a.action.kanban?.emptyHelp : undefined) ?? def.emptyHelp;
     const related = guidance?.link;
     const withButtons = def.emptyActions === true && !filtered;
     const offerCreate = filtered ? hasCreate : withButtons && canCreate;
@@ -438,7 +439,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
 
-  const search = <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
+  const search = <SearchBar searchCaption={location.state?.searchCaption} def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
     <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}
       data-panel={panel ? true : undefined} data-documents={bureau && def.bureauList ? true : undefined}>
@@ -477,6 +478,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           </>
         }
       />
+      {directory && <directory.filters />}
       {def.banner && (panel ? (
         <aside className="o-bureau-filters" aria-label={t('search.filters')}>
           <h2>{t('search.filters')}</h2>

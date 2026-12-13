@@ -1,6 +1,23 @@
 {
   "app": "جهات الاتصال",
   "phoneAndCity": "{{number}} · {{city}}",
+  "directory": {
+    "emptyClients": "لا يوجد عملاء بعد",
+    "emptySuppliers": "لا يوجد مورّدون بعد",
+    "start": "ابدأ بالاسم. يمكنك إضافة بيانات الاتصال لاحقًا.",
+    "all": "الكل",
+    "filters": "تصفية جهات الاتصال",
+    "byCity": "حسب المدينة",
+    "location": "{{kind}} · {{city}}",
+    "company": "شركة",
+    "person": "فرد",
+    "supplier": "مورّد",
+    "call": "الاتصال بـ {{name}} على الرقم {{phone}}",
+    "noIce": "غير مسجّل",
+    "noPhone": "رقم الهاتف غير مسجّل",
+    "identity": "العنوان والهوية القانونية",
+    "terms": "الهاتف والدفع"
+  },
   "menu": {
     "contacts": "جهات الاتصال",
     "fournisseurs": "المورّدون",

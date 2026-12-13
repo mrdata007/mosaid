@@ -259,6 +259,7 @@ export interface Step {
 
 /** A smart button of the control panel (catalogue V-03: "Livraison 1", "Factures 1"): a count from the record. */
 export interface SmartButton {
+  searchCaption?: import('../search/model').SearchCaption;
   id: string;
   labelKey: LabelKey;
   /** null = no count in the database (a stub draws the label alone, never an invented number). */
@@ -325,6 +326,8 @@ export interface FormDef<R, D, L = unknown> {
    */
   topRadio?: FieldDef<D, R>;
   titleField?: FieldDef<D, R>;
+  /** Let the sheet show the full name over several lines while the input is at rest. */
+  wrapTitle?: boolean;
   picture?: (draft: D) => 'company' | 'person';
   /** A line above the sheet about the record's state (e.g. a customer's Checker status), or null. */
   banner?: (rec: R, ctx: FormContext) => { tone: 'info' | 'success' | 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null;
@@ -399,6 +402,8 @@ export interface FormDef<R, D, L = unknown> {
   onDecided?: (client: ApiClient, rec: R) => Promise<string | null>;
   /** Entries of the record's gear menu (catalogue V-03-gear); stubs shown in replica builds only. */
   gear?: (rec: R | null) => FormAction<R>[];
+  /** Optional headings for the two primary field groups, in reading order. */
+  groupLabels?: readonly [LabelKey, LabelKey];
   left: FieldDef<D, R>[];
   right: FieldDef<D, R>[];
   /** Notebook tabs; `when` = shown only for these records (e.g. Produits optionnels on quotes only). */

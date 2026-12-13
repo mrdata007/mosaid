@@ -8,7 +8,7 @@ import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, CloseIcon, FilterIcon, LayersIcon, SearchIcon } from '../icons';
 import type { ViewState } from '../url-state';
-import { facets, removeFacet, removeLastFacet, setSearch, type Facet, type SearchDef, type SearchState } from './model';
+import { facets, removeFacet, removeLastFacet, setSearch, type Facet, type SearchCaption, type SearchDef, type SearchState } from './model';
 import { SearchPanel, type Favorite } from './SearchPanel';
 
 const isFavorites = (v: unknown): v is Favorite[] =>
@@ -20,7 +20,7 @@ export const textDir = (s: string): 'ltr' | 'rtl' | undefined => {
   return /\p{L}/u.test(s) ? 'ltr' : undefined;
 };
 
-export function SearchBar({ def, prefsKey, state, onChange, title }: { def: SearchDef; prefsKey: string; state: ViewState; onChange: (s: SearchState) => void; title: string }) {
+export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption }: { searchCaption?: SearchCaption; def: SearchDef; prefsKey: string; state: ViewState; onChange: (s: SearchState) => void; title: string }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const placeholder = t('search.placeholder');
@@ -32,6 +32,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
 
   const facetLabel = (f: Facet): string => {
     if (f.kind === 'search') {
+      if (searchCaption?.field === f.field && searchCaption.value === f.text && typeof searchCaption.name === 'string' && searchCaption.name.trim()) return searchCaption.name;
       const field = def.searchFields.find((s) => s.id === f.field);
       return t('search.facetField', { field: field ? label(field.labelKey) : f.field, text: f.text });
     }
@@ -88,7 +89,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
                   {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
                 </span>
               )}
-              <bdi className="o-facet__values">{facetLabel(f)}</bdi>
+              <bdi className="o-facet__values" title={searchCaption && f.kind === 'search' ? facetLabel(f) : undefined}>{facetLabel(f)}</bdi>
               <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: facetLabel(f) })} onClick={() => onChange(removeFacet(def, state, f))}>
                 <CloseIcon />
               </button>

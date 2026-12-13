@@ -15,6 +15,7 @@ import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { grants } from '../../apps/permissions';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
+import { bureauView } from '../bureau/Bureau';
 import { ActivityClock } from '../list/ActivityClock';
 import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
@@ -51,6 +52,10 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
   const label = useLabel();
   const navigate = useNavigate();
   const onOpen = def.openPath ? () => void navigate(def.openPath!(row)) : openRecord;
+  if (def.directory && !showStubs()) {
+    const DirectoryCard = def.directory.card;
+    return <DirectoryCard row={row} initials={initialsOf(def.title(row))} onOpen={onOpen} />;
+  }
   const amount = def.amount?.(row) ?? null;
   const badge = def.badge?.(row);
   const bar = def.progress?.(row) ?? null;
@@ -181,7 +186,7 @@ function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean })
   const granted = usePermissions();
   if (showStubs()) return <Empty />;
   const filtered = a.state.search.length > 0 || activeFilters(list.search, a.state).length > 0;
-  const guidance = filtered ? undefined : (def.emptyHelp ?? list.emptyHelp);
+  const guidance = filtered || (def.directory && !canCreate) ? undefined : (def.emptyHelp ?? list.emptyHelp);
   const withButtons = list.emptyActions === true && !filtered;
   const startNew = !withButtons || !canCreate || list.createDialog ? undefined : () => navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
   const startImport = withButtons && canImport(granted, list.importTarget) ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
@@ -201,7 +206,9 @@ function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean })
       <Empty
         title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
         {...(help ? { help } : {})}
-        action={startNew && { label: t('new'), onClick: startNew }}
+        action={def.directory && filtered
+          ? { label: t('list.clearSearch'), onClick: () => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 }) }
+          : startNew && { label: t('new'), onClick: startNew }}
         secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
       />
     </div>
@@ -211,6 +218,7 @@ function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean })
 function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
+  const directory = bureauView(a.app.id, list.key) ? def.directory : undefined;
   const granted = usePermissions();
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = list.createNeeds ?? formNeeds ?? [];
@@ -244,7 +252,8 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
     );
 
   return (
-    <div className={def.className ? `o-view o-kanban-view ${def.className}` : 'o-view o-kanban-view'}>
+    <div className={def.className ? `o-view o-kanban-view ${def.className}` : 'o-view o-kanban-view'}
+      data-std={directory ? '' : undefined} data-bureau={directory ? 'list' : undefined}>
       <ViewControlPanel
         search={list.search}
         prefsKey={list.key}
@@ -254,6 +263,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
       />
       {list.banner && <list.banner />}
+      {directory && <directory.filters />}
       <div className="o-content o-kanban-content">{body}</div>
     </div>
   );
