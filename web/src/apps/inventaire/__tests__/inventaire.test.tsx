@@ -118,6 +118,58 @@ describe('overview cards', () => {
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
   });
 
+  it('filters visible cards locally by operation or depot and recovers from a miss', async () => {
+    const { user, calls } = renderAt('/a/inventaire/apercu');
+    await screen.findByRole('article', { name: 'Réceptions' });
+    const search = screen.getByRole('searchbox', { name: 'Rechercher une opération ou un dépôt' });
+    await user.type(search, 'reception');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('article', { name: 'Réceptions' })).toBeInTheDocument();
+    await user.type(search, 'zzz');
+    expect(screen.getByText(/Aucune opération trouvée/)).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'depot');
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    await user.clear(search);
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(calls('receipts.list')).toHaveLength(1);
+  });
+
+  it.each(['production.manage', 'production.confirm'])('links to production orders for %s without requesting them', async right => {
+    const { user, calls } = renderAt('/a/inventaire/apercu', { permissions: [...STOREKEEPER, right] });
+    const card = within(await screen.findByRole('article', { name: 'Fabrication' }));
+    expect(card.getByRole('link', { name: 'Ordres en cours' })).toHaveAttribute('href', '/a/fabrication/ordres?f=open');
+    await user.click(card.getByRole('button', { name: 'Actions · Fabrication' }));
+    expect(card.getByRole('menuitem', { name: 'Tout afficher' })).toHaveAttribute('href', '/a/fabrication/ordres?f=');
+    expect(card.getByRole('menuitem', { name: 'Ordres clôturés' })).toHaveAttribute('href', '/a/fabrication/ordres?f=closed');
+    const create = card.queryByRole('menuitem', { name: 'Nouvel ordre de fabrication' });
+    if (right === 'production.manage') expect(create).toHaveAttribute('href', '/a/fabrication/ordres/new');
+    else expect(create).toBeNull();
+    expect(calls('runs.list')).toHaveLength(0);
+  });
+
+  it.each([true, false])('limits card destinations by rights (can create = %s)', async canCreate => {
+    const permissions = ['stock.view_movements', 'purchases.view', 'production.draft', ...(canCreate ? ['stock.post', 'purchases.draft'] : [])];
+    const { user, calls } = renderAt('/a/inventaire/apercu', { permissions });
+    const receipts = within(await screen.findByRole('article', { name: 'Réceptions' }));
+    expect(screen.queryByRole('article', { name: 'Fabrication' })).toBeNull();
+    expect(screen.queryByRole('article', { name: 'Retours' })).toBeNull();
+    await user.click(receipts.getByRole('button'));
+    expect(receipts.getByRole('menuitem', { name: 'Brouillons' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft');
+    expect(receipts.getByRole('menuitem', { name: 'Opérations validées' })).toHaveAttribute('href', '/a/inventaire/receptions?f=posted');
+    const create = receipts.queryByRole('menuitem', { name: 'Nouvelle réception' });
+    if (canCreate) expect(create).toHaveAttribute('href', '/a/inventaire/receptions/new');
+    else expect(create).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(receipts.getByRole('button')).toHaveFocus();
+    const internal = within(screen.getByRole('article', { name: 'Transferts internes' }));
+    await user.click(internal.getByRole('button'));
+    const transfer = internal.queryByRole('menuitem', { name: 'Nouveau transfert' });
+    if (canCreate) expect(transfer).toHaveAttribute('href', '/a/inventaire/interne/new');
+    else expect(transfer).toBeNull();
+    expect(calls('deliveries.list')).toHaveLength(0);
+  });
+
   it('renders the server totals and the latest five posted movements', async () => {
     const { calls, inv } = renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });

@@ -212,6 +212,35 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
 .o-opcard[data-operation="deliveries"] .o-opcard__title svg { color: var(--mo-warning); }
 .o-stock-access { margin: var(--mo-s-3) var(--design-gap); }
 
+.o-opcards-search {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.o-opcards-view .o-opcard__actions {
+  font-size: var(--mo-text-lg);
+  padding-inline: var(--mo-s-2);
+}
+html[data-customer] .o-opcards-view {
+  --opcard-hit: var(--design-hit);
+  @media (pointer: coarse), (width < 48em) {
+    --opcard-hit: var(--mo-s-10);
+  }
+  .o-cp .o-opcards-search,
+  .o-opcard :is(.o-opcard__title, .o-opcard__link, .o-opcard__btn, .o-opcard__actions, .o-menu__item) {
+    min-block-size: var(--opcard-hit);
+    min-inline-size: var(--opcard-hit);
+  }
+}
+.o-opcard .o-menu__item {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.o-opcard .o-menu {
+  max-inline-size: min(80vw, calc(5 * var(--mo-s-10)));
+}
+
 /* L3 count sheet: a table on a desktop, one card per line on a phone (large number field, - / + buttons) */
 .o-count {
   display: flex;
