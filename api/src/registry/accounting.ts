@@ -343,7 +343,7 @@ export const ACCOUNTING_ENTRIES = [
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
                            'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
                            'openingRef', r.opening_ref, 'totalCentimes', r.total_centimes,
-                           'vatCentimes', CASE WHEN r.kind <> 'opening' THEN r.vat_centimes END, 'withoutFile', r.without_file,
+                           'vatCentimes', r.vat_centimes, 'withoutFile', r.without_file,
                            'openCentimes', r.open_c, 'paymentState', r.pay_state, 'overdueDays', r.overdue) ORDER BY r.rn)
                     FROM page r) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
@@ -370,7 +370,7 @@ export const ACCOUNTING_ENTRIES = [
                            'id', b.id, 'kind', b.kind, 'status', b.status, 'number', b.number, 'year', b.year, 'supplierId', b.supplier_id,
                            'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
                            'openingRef', b.opening_ref, 'totalCentimes', b.total_centimes,
-                           'vatCentimes', CASE WHEN b.kind <> 'opening' THEN b.vat_centimes END, 'checkReason', b.check_reason,
+                           'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
                            'madeWithoutFile', b.made_without_file, 'fromPurchaseOrder', b.from_purchase_order, 'correctsId', b.corrects_id,
                            'fiscalOperation', b.cgi_operation, 'creditNoteReason', app.supplier_credit_note_reason(b.id),
