@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatNumber0, formatNumber2 } from './format';
+import { formatBigIntMoney, formatMoney, formatNumber0, formatNumber2 } from './format';
 
 const NN = ' ';
+
+describe('formatBigIntMoney', () => {
+  it('keeps the minus sign below one dirham for both input types', () => {
+    expect(formatBigIntMoney(-50n)).toBe('-0,50 DH');
+    expect(formatBigIntMoney('-50')).toBe('-0,50 DH');
+  });
+
+  it('keeps adjacent centimes distinct above 2^53 and groups the whole amount', () => {
+    const first = (2n ** 53n) + 1n;
+    expect(formatBigIntMoney(first)).toBe(`90${NN}071${NN}992${NN}547${NN}409,93 DH`);
+    expect(formatBigIntMoney(String(first + 1n))).toBe(`90${NN}071${NN}992${NN}547${NN}409,94 DH`);
+  });
+});
 
 describe('money format: thousands are always grouped, whatever the size', () => {
   it.each([
