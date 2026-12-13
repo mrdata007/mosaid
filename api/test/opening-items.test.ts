@@ -187,9 +187,9 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     expect(unpaid.rows.map((r) => r.id)).toEqual(expect.arrayContaining([c1.id, c2.id]));
     const bill = await data<{ kind: string; openCentimes: number; supplierRef: string }>('bills.get', fin, { billId: s1.id });
     expect(bill).toMatchObject({ kind: 'opening', openCentimes: 180_000, supplierRef: 'F-77' });
-    expect(bill).toMatchObject({ openingRef: supplierOpeningRef, vatCentimes: null });
+    expect(bill).toMatchObject({ kind: 'opening', openingRef: supplierOpeningRef, vatCentimes: 0 });
     const imports = await data<{ rows: unknown[] }>('bills.list', fin, { filters: ['invoices'], search: { field: 'reference', text: ' test-f-01 ' } });
-    expect(imports.rows).toMatchObject([{ id: s1.id, supplierRef: 'F-77', openingRef: supplierOpeningRef, vatCentimes: null, totalCentimes: 180_000 }]);
+    expect(imports.rows).toMatchObject([{ id: s1.id, kind: 'opening', supplierRef: 'F-77', openingRef: supplierOpeningRef, vatCentimes: 0, totalCentimes: 180_000 }]);
 
     // A payment allocated to an opening item (customer side and supplier side); VAT settled unchanged.
     const vatBeforePay = await vat();
