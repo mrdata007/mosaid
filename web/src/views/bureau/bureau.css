@@ -751,15 +751,23 @@ html[data-customer] [data-bureau="form"] .o-sheet:has(> .o-sheet__title > .o-bur
   }
 }
 @media (width >= 48em) {
+  html[data-customer] .o-webclient [data-bureau="form"][data-form] > .o-content:has(.o-bureau-document .o-lines__table) {
+    padding-block-end: 0;
+    scroll-padding-block-end: calc(var(--mo-s-11) + var(--mo-s-5));
+  }
   @container (52em <= width < 80em) {
     html[data-customer] [data-bureau="form"] .o-bureau-document:has(.o-lines__table) .o-bureau-totals {
       position: sticky;
       z-index: 2;
       inset-block: auto 0;
       padding: var(--mo-s-3) var(--mo-s-5);
-      h2 { display: none; }
+      padding-inline-end: var(--mo-s-11);
+      border-end-end-radius: 0;
+      border-end-start-radius: 0;
+      h2, .o-bureau-mark { display: none; }
       .o-totals { display: flex; gap: var(--mo-s-5); align-items: center; flex-wrap: wrap; }
-      .o-totals__row { display: grid; gap: 0; justify-items: end; text-align: end; }
+      .o-totals .o-totals__row { display: flex; gap: var(--mo-s-3); align-items: baseline; }
+      .o-totals .o-totals__row dt { font-size: var(--mo-text-xs); }
       .o-totals__row[data-big] {
         order: 1;
         padding: 0;

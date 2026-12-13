@@ -19,3 +19,7 @@
 |---|---|---|
 | FR clair · 1280 × 800 | [Avant](flow-avant-1280-fr-light.png) | [Après](flow-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](flow-avant-390-ar-dark.png) | [Après](flow-apres-390-ar-dark.png) |
+
+## Bureau · deuxième version
+
+Le total et le nombre de résultats sont regroupés. Le lecteur garde le récapitulatif à côté du document. Dans l’éditeur sur téléphone, un geste ouvre le détail HT et TVA.
