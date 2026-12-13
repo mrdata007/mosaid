@@ -4,6 +4,7 @@
 // $7 offset, $8 limit, $9 group key on, $10 group key value.
 import {
   accountingDashboard,
+  accountingInvoiceGaps,
   billsGet,
   billsList,
   cashRegisters,
@@ -100,6 +101,36 @@ export const ACCOUNTING_ENTRIES = [
     params: () => [],
     guard: 'member_no_shop',
     map: (rows) => ({ sales: col(rows, 'sales'), bills: col(rows, 'bills'), cash: col(rows, 'cash') }) as never,
+  }),
+
+  // Separate yearly sequences. Never expand a skipped range into individual numbers
+  // or infer gaps from the starting number, drafts, openings or a reserved counter.
+  registerOp(accountingInvoiceGaps, {
+    sql: `WITH g AS MATERIALIZED (
+            SELECT app.require_permission('sales.view') AS sales,
+                   app.require_permission('payments.view') AS payments,
+                   app.require_permission('numbering.view') AS numbering
+          ), series AS (
+            SELECT i.id, i.display_number, i.kind, i.year, i.number,
+                   lag(i.id) OVER w AS prev_id, lag(i.display_number) OVER w AS prev_ref,
+                   lag(i.number) OVER w AS prev
+              FROM public.invoices i
+             WHERE i.company_id = app.current_company_id() AND i.status = 'posted'
+               AND i.kind IN ('invoice', 'credit_note') AND i.number IS NOT NULL
+            WINDOW w AS (PARTITION BY i.kind, i.year ORDER BY i.number)
+          ), gaps AS (
+            SELECT * FROM series WHERE number - prev > 1
+             ORDER BY year DESC, kind, number LIMIT 31 OFFSET $1::int
+          )
+          SELECT g.sales IS NULL AND g.payments IS NULL AND g.numbering IS NULL AS checked,
+                 coalesce((SELECT json_agg(json_build_object(
+                   'kind', kind, 'year', year, 'beforeId', prev_id, 'beforeRef', prev_ref,
+                   'afterId', id, 'afterRef', display_number, 'first', prev + 1, 'last', number - 1
+                 ) ORDER BY year DESC, kind, number) FROM gaps), '[]'::json) AS ranges
+            FROM g`,
+    params: (i) => [i.offset],
+    guard: { allOf: ['sales.view', 'payments.view', 'numbering.view'] },
+    map: (rows) => col(rows, 'ranges') as never,
   }),
 
   registerOp(paymentsList, {

@@ -675,6 +675,12 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(audit).toEqual([{ dump_floor: 1, restart_floor: 7, gap: 6, reason: 'reprise après restauration' }]);
     expect(await op('invoices.post', sales, { invoiceId: id })).toMatchObject({ number: 8 });
     expect(await op('invoices.get', tok('finance'), { invoiceId: id })).toMatchObject({ status: 'posted', displayNumber: `FA-${year}-0008` });
+    expect(await op('accounting.invoice_gaps', tok('owner'))).toEqual([{
+      kind: 'invoice', year, beforeId: invoiceId, beforeRef: `FA-${year}-0001`,
+      afterId: id, afterRef: `FA-${year}-0008`, first: 2, last: 7,
+    }]);
+    expect(await op('accounting.invoice_gaps', tok('owner'), { offset: 1 })).toEqual([]);
+    expect((await call('accounting.invoice_gaps', sales)).status).toBe(403);
     expect((await ledgerStep()).net).toEqual({ '3421': 12_000, '7124': -10_000, '4455': -2_000 });
   });
 

@@ -5,6 +5,18 @@
   min-block-size: 0;
 }
 
+[data-customer] .o-jcard__left button.o-jcard__link,
+[data-customer] .o-gap-docs > a {
+  min-block-size: var(--mo-s-10);
+}
+
+.o-gap-docs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  margin-block-start: var(--mo-s-1);
+}
+
 [data-customer] .o-jcard .o-jcard__body {
   display: flex;
   flex-direction: column;

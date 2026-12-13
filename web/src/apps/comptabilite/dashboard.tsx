@@ -27,6 +27,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { planLockedToken, type LabelKey } from '../registry';
 import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
 import { canImportBill } from '../inbox/app';
+import { InvoiceGaps } from './invoice-gaps';
 import './comptabilite.css';
 import './dashboard.css';
 
@@ -46,7 +47,7 @@ export interface StatLine {
   stub?: boolean;
 }
 
-export type DashboardDialogAction = 'bankBalance' | 'defaultRegister' | 'cashDeposit' | 'invoice';
+export type DashboardDialogAction = 'bankBalance' | 'defaultRegister' | 'cashDeposit' | 'invoice' | 'gaps';
 
 export interface Card {
   id: string;
@@ -78,12 +79,12 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       accent: true,
       primary: grants(granted, ['sales.view', 'sales.manage', 'partners.view'])
         ? { labelKey: k('newInvoice'), action: 'invoice' } : null,
-      links: [],
+      links: grants(granted, ['sales.view', 'payments.view', 'numbering.view'])
+        ? [{ id: 'gaps', labelKey: k('sequenceGaps'), action: 'gaps' }] : [],
       stats: [
         { id: 'draft', text: count('toValidate', d.sales.draft.count), centimes: d.sales.draft.centimes, to: `${BASE}/factures?f=draft` },
         { id: 'unpaid', text: count('unpaid', d.sales.unpaid.count), centimes: d.sales.unpaid.centimes, to: `${BASE}/factures?f=unpaid` },
         { id: 'overdue', text: count('overdue', d.sales.overdue.count), centimes: d.sales.overdue.centimes, to: `${BASE}/factures?f=overdue` },
-        { id: 'gaps', text: i18n.t('dashboard.sequenceGaps', { ns: 'compta' }), centimes: null, warning: true, stub: true },
       ],
       chart: 'bars',
     });
@@ -562,6 +563,7 @@ export function ComptaDashboard() {
     <div className="o-jdash-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-jdash-content">{body()}</div>
+      {dialog === 'gaps' && <InvoiceGaps onClose={() => setDialog(null)} />}
       {dialog === 'invoice' && (
         <Suspense fallback={<Loading />}>
           <NewInvoiceDialog onClose={() => setDialog(null)} invoicePath={`${BASE}/factures`} />
