@@ -110,6 +110,16 @@
   },
   "switcher": "Changer de vue",
   "actionsMenu": {
+    "copyOf": "Copie de « {{name}} ». Vérifiez et complétez les informations avant d’enregistrer.",
+    "share": "Partager",
+    "access": "Seules les personnes qui ont déjà accès à cette fiche peuvent ouvrir ce lien.",
+    "link": "Lien interne",
+    "copyLink": "Copier le lien",
+    "copied": "Lien copié.",
+    "manual": "Sélectionnez le lien et copiez-le manuellement.",
+    "close": "Fermer",
+    "removePartner": "Supprimer « {{name}} » des contacts actifs ?",
+    "keepPartner": "La fiche sera archivée. Ses documents et son historique seront conservés. Vous pourrez la désarchiver.",
     "export": "Exporter",
     "duplicate": "Dupliquer",
     "delete": "Supprimer"

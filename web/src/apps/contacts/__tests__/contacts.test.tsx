@@ -75,6 +75,43 @@ describe('Contacts app', () => {
     expect(contactSubtitle(null, '')).toBe('');
   });
 
+  it('shares only the internal path and hides write actions from a reader', async () => {
+    const row = demoCustomers().find((r) => r.active)!;
+    const path = `/a/contacts/contacts/${row.id}`;
+    const { user, calls } = renderAt(`${path}?lang=fr#section`, ['partners.view', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Supprimer|Archiver/ })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Partager' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByLabelText('Lien interne')).toHaveValue(window.location.origin + path);
+    await user.click(dialog.getByText('Copier le lien'));
+    expect(await dialog.findByText('Lien copié.')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe(window.location.origin + path);
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
+  it('starts a separate unsaved copy with fresh identity and contact details', async () => {
+    const row = demoCustomers().find((r) => r.active && r.city)!;
+    const { user, calls } = renderAt(`/a/contacts/contacts/${row.id}`, ['partners.view', 'partners.edit', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(await screen.findByText(/Copie de «/)).toHaveTextContent(row.name);
+    expect(screen.getByLabelText('Ville')).toHaveValue(row.city);
+    for (const field of ['Nom', 'Téléphone', 'ICE', 'Raison sociale']) expect(screen.getByLabelText(field)).toHaveValue('');
+    expect(calls('customers.create')).toHaveLength(0);
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
+  it('keeps the original if the user backs out of a soft delete', async () => {
+    const row = demoCustomers().find((r) => r.active)!;
+    const { user, calls } = renderAt(`/a/contacts/contacts/${row.id}`, ['partners.view', 'partners.edit', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(row.name);
+    await user.keyboard('{Escape}');
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
   it('Contacts opens the customers kanban on customers.list', async () => {
     const { calls } = renderAt('/a/contacts/contacts', ['partners.view', 'sales.view']);
     await waitFor(() => expect(calls('customers.list').length).toBeGreaterThan(0));

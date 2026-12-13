@@ -39,17 +39,22 @@ type AnyForm = FormDef<any, any, any>;
 
 export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) {
   const isNew = recordId === 'new';
-  const q = def.useRecord(isNew ? null : recordId);
+  const location = useLocation();
+  const copy = location.state?.duplicate;
+  // Only pass the ID between screens. Read the source again under the current company and permissions.
+  const sourceId = isNew && def.duplicate && copy?.form === def.key && typeof copy.id === 'string' ? copy.id : null;
+  const readId = isNew ? sourceId : recordId;
+  const q = def.useRecord(readId);
   const granted = usePermissions();
   const a = useAction();
   const { t } = useTranslation('views');
   if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
     return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
   }
-  if (!isNew && q.isPending) return <Loading rows={6} />;
-  if (!isNew && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  if ((!isNew && !q.data) || (isNew && def.createStub)) return <NotFound />;
-  return <FormScreen key={recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} />;
+  if (readId && q.isPending) return <Loading rows={6} />;
+  if (readId && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
+  if ((readId && !q.data) || (isNew && def.createStub)) return <NotFound />;
+  return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} />;
 }
 
 /** The record does not exist (or is another company's): the way back stays. */
@@ -65,7 +70,7 @@ function NotFound() {
   );
 }
 
-function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: boolean }) {
+function FormScreen({ def, rec, isNew, source }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const granted = usePermissions();
@@ -80,7 +85,10 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const defaults = def.useDefaults?.(rec) ?? null;
   const resolvedBase = useMemo(() => (defaults ? { ...(base as Record<string, unknown>), ...(defaults as Record<string, unknown>) } : base), [base, defaults]);
   // null = untouched; a new record may start from what the screen before handed over (def.prefill): then it is a draft not yet saved
-  const [draft, setDraft] = useState<unknown>(() => (isNew && def.prefill ? def.prefill(location.state, def.toDraft(null)) : null));
+  const [draft, setDraft] = useState<unknown>(() => {
+    if (source && def.duplicate) return def.duplicate(source, def.toDraft(null));
+    return isNew && def.prefill ? def.prefill(location.state, def.toDraft(null)) : null;
+  });
   const current = draft ?? resolvedBase;
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
@@ -150,7 +158,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       await refreshAfterWrite(queryClient, def.refresh);
       const note = def.savedKey?.(current, rec) ?? null;
       toast.success(note ? label(note) : t('form.saved'));
-      if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: location.state });
+      if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: source ? null : location.state });
       return true;
     } catch (e) {
       const known = e instanceof ApiFailure ? def.saveErrorKeys?.[e.code] : undefined;
@@ -183,7 +191,9 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     setFailure(null);
     setFailureText(null);
     try {
-      if (action.opens === 'preview' && rec) {
+      if (action.opens === 'duplicate' && rec && def.duplicate) {
+        navigate(`${listPath}/new`, { state: { duplicate: { form: def.key, id: def.recordId(rec) } } });
+      } else if (action.opens === 'preview' && rec) {
         navigate(`${listPath}/${encodeURIComponent(def.recordId(rec))}/apercu`, { state: location.state });
       } else if (action.opens === 'email' && rec) {
         setEmailing(true);
@@ -482,6 +492,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             {banner.text ?? label(banner.labelKey)}
           </p>
         )}
+        {source != null && <p role="status">{t('actionsMenu.copyOf', { name: def.title(source) ?? '' })}</p>}
         {isNew && def.newIntro && <def.newIntro state={location.state} />}
         {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
         {rec !== null && def.notice && <def.notice rec={rec} />}
