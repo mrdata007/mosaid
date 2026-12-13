@@ -1,4 +1,4 @@
-import { ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerSettings, ledgerTrialBalance, mePermissions } from '@erp/contract';
+import { ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerPeriods, ledgerSettings, ledgerTrialBalance, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -55,6 +55,16 @@ it('reports no books before activation instead of showing zero balances', async 
   const { calls } = mount('balance-cgnc', [fixture(ledgerSettings, { ...settings, live: false, liveAt: null, booksStart: null })]);
   expect(await screen.findByText(/pas encore activée/)).toBeInTheDocument();
   expect(calls(ledgerTrialBalance.name)).toHaveLength(0);
+});
+
+it.each([
+  ['fr', 'Les factures fournisseurs, dépenses et mouvements de stock datés dans un mois clôturé sont reportés au premier jour ouvert.'],
+  ['ar', 'تُرحَّل فواتير الموردين والمصاريف وحركات المخزون المؤرخة في شهر مقفل إلى أول يوم مفتوح.'],
+] as const)('explains late posting on the read-only close screen in %s', async (lang, text) => {
+  await setLanguage(lang);
+  const { calls } = mount('cloture-periode', [fixture(ledgerPeriods, [])]);
+  expect(await screen.findByText(text)).toBeVisible();
+  await waitFor(() => expect(calls('ledger.periods')).toHaveLength(1));
 });
 
 it('rejects a reversed period and invalid calendar days before requesting totals', async () => {
