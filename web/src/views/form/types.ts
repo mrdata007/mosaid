@@ -287,6 +287,16 @@ export interface FormContext {
 }
 
 export interface FormDef<R, D, L = unknown> {
+  /** Reading layout when a saved document is opened from its list. Full details
+   * remain available for editing metadata, printing and the activity thread. */
+  document?: {
+    labelKey: LabelKey;
+    party: (record: R, draft: D) => string;
+    details: ComponentType<{ record: R; draft: D }>;
+    dates: (record: R, draft: D) => { labelKey: LabelKey; value: string | null }[];
+    editNeeds: readonly PermissionCode[];
+    canReviewLines?: (record: R) => boolean;
+  };
   key: string;
   /**
    * What a save, an action or a step refreshes (GA-04): absent = every query; 'document' = all but the shell and

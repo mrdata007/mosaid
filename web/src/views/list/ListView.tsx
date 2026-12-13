@@ -15,6 +15,7 @@ import { grants } from '../../apps/permissions';
 import { visibleMenu, type MenuNode } from '../../apps/registry';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
+import { bureauView, ListSummary } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PlusIcon, PrintIcon, TrashIcon } from '../icons';
@@ -163,6 +164,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const optional = allowed.filter((c) => c.optional);
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
+  const bureau = bureauView(a.app.id, def.key);
   const activeFilterIds = useMemo(() => new Set(activeFilters(def.search, a.state)), [def.search, a.state]);
   const columns = useMemo(
     () => allowed.filter((c) => !c.optional || shownOptional.has(c.id) || (c.showWhenFilter?.some((f) => activeFilterIds.has(f)) ?? false)),
@@ -378,6 +380,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   else
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
+        {bureau && !groupBy && page.totals && <ListSummary count={page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true}
           columns={columns}
@@ -426,7 +429,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     );
 
   return (
-    <div className="o-list-view" data-std="">
+    <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}>
       <ControlPanel
         start={
           <>

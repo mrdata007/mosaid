@@ -5,7 +5,7 @@
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
-import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -16,6 +16,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
+import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
@@ -30,6 +31,8 @@ import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
+
+const RecordDesk = lazy(() => import('../bureau/RecordDesk'));
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
 type AnyForm = FormDef<any, any, any>;
@@ -306,9 +309,45 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const bureau = bureauView(a.app.id, def.key);
+  const totals = openTab && (openTab.panel && rec !== null || openTab.left || openTab.right) || tabs.length === 0
+    ? [] : (def.totals?.(rec, current, ctx) ?? []).map(x => ({ ...x, name: x.text ?? label(x.labelKey) }));
+  const summary = bureau && !!def.totals;
+  const [details, showDetails] = useState(false);
+  // A list opens its reading workspace. Direct links and the details command open
+  // the full form, with its history, optional columns and related records.
+  const readDocument = bureau && !!def.document && !details && Array.isArray(ids) && index >= 0 && !!rec
+    && (def.document.canReviewLines?.(rec) ?? true);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined}>
+    <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined}>
+      {readDocument && rec && def.document && pagerIds ? (
+        <Suspense fallback={<Loading rows={6} />}>
+          <RecordDesk
+            def={def} rec={rec} draft={current} ctx={ctx} title={savedDraft ? breadcrumb : title}
+            ids={pagerIds} index={index} go={go} parent={parent?.label ?? ''} busy={busy}
+            listPath={(location.state as { from?: string } | null)?.from ?? listPath}
+            totals={totals} change={change} error={errors.lines}
+            editable={editable && grants(granted, def.document.editNeeds)}
+            primary={dirty && grants(granted, def.document.editNeeds)
+              ? { id: 'save', name: t('form.save'), run: () => void save() }
+              : primary ? { id: primary.id, name: label(primary.labelKey), run: () => press(primary) } : null}
+            choices={[
+              ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
+              ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
+                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive,
+              })),
+            ]}
+            details={() => showDetails(true)}
+            notices={<>
+              {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+              {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
+              {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
+              {def.notice && <def.notice rec={rec} />}
+            </>}
+          />
+        </Suspense>
+      ) : (<>
       <ControlPanel
         start={
           <>
@@ -435,6 +474,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {isNew && def.newIntro && <def.newIntro state={location.state} />}
         {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
         {rec !== null && def.notice && <def.notice rec={rec} />}
+        <DocumentFrame rows={summary ? totals : null}>
         <div className="o-sheet">
           {ribbon && (
             <div className="o-ribbon" data-tone={ribbon.tone}>
@@ -537,25 +577,18 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
               ) : (
                 <>
                   {def.lines && <LinesEditor def={def.lines} draft={current} editable={editable} onChange={change} error={errors.lines} ctx={ctx} />}
-                  <dl className="o-totals">
-                    {(def.totals?.(rec, current, ctx) ?? []).map((x, i) => (
-                      <div key={`${x.labelKey}-${i}`} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
-                        <dt>{x.text ?? label(x.labelKey)}</dt>
-                        <dd>
-                          <Money centimes={x.centimes} />
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {!summary && <RecordTotals rows={totals} card={false} />}
                 </>
               )}
             </div>
           </div>
           )}
         </div>
+        </DocumentFrame>
         {rec !== null && def.chatter && grants(granted, def.chatterNeeds ?? []) && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
+      </>)}
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
       {dialogFor?.dialog && rec !== null && <dialogFor.dialog rec={rec} onClose={() => setDialogFor(null)} />}
       {refusal && (

@@ -108,6 +108,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
   rowId: (row: RowOf<T>) => string;
+  /** Identity in the document switcher, from the already loaded result page. */
+  recordPreview?: (row: RowOf<T>) => { id: string; name: string; number: string | null; status: string };
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;
   sortFields: readonly string[];

@@ -1,0 +1,225 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router';
+import { Money } from '../../i18n/Money';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel } from '../../shell/context';
+import { Dropdown } from '../Dropdown';
+import { Cell } from '../form/LinesEditor';
+import { parseMoney } from '../form/parse';
+import type { FormContext, FormDef, LinesDef } from '../form/types';
+import { Statusbar } from '../form/Statusbar';
+import { RecordTotals, type AmountRow } from './Bureau';
+import './desk.css';
+
+type Option = { id: string; name: ReactNode; run: () => void; danger?: boolean };
+type Preview = { id: string; name: string; number: string | null; status: string };
+
+const icons = {
+  back: 'M20 12H4m7-7-7 7 7 7',
+  next: 'm9 6 6 6-6 6',
+  dots: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
+  doc: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6',
+  plus: 'M5 12h14M12 5v14',
+  edit: 'm4 16 12-12a2 2 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+};
+
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={name === 'dots' ? 3.5 : 1.8} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
+}
+
+function Queue({ ids, index, title, go }: { ids: string[]; index: number; title: string; go: (i: number) => void }) {
+  const { t } = useTranslation('views');
+  const { action } = useAction();
+  const op = action.list?.op.name;
+  const describe = action.list?.recordPreview;
+  const cache = useQueryClient();
+  // Read only the page used by the native pager. No background or cross-page fetch.
+  const [page] = useState(() => {
+    if (!op || !describe) return [];
+    const pages = cache.getQueriesData<{ rows: never[] }>({ queryKey: [op] });
+    for (const [, data] of pages) {
+      if (!data?.rows || data.rows.length !== ids.length) continue;
+      const rows: Preview[] = data.rows.map(describe);
+      if (rows.every((r,i) => r.id === ids[i])) return rows;
+    }
+    return [];
+  });
+  const current = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }); }, [index]);
+  const brand = 'Mosaid';
+  return <aside className="o-desk-rail">
+    <span className="o-desk-logo" dir="ltr"><img src="/favicon.svg" alt="" />{brand}</span>
+    <nav aria-label={title}>
+      <strong>{title}</strong>
+      <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
+      <button type="button" aria-label={t('pager.previous')} disabled={index === 0} onClick={() => go(index - 1)}><Icon name="next" /></button>
+      <button type="button" aria-label={t('pager.next')} disabled={index + 1 >= ids.length} onClick={() => go(index + 1)}><Icon name="next" /></button>
+    </nav>
+    <div className="o-desk-queue">
+      {page.map((row,i) => <button key={row.id} type="button" aria-current={i === index ? 'page' : undefined}
+        ref={i === index ? current : undefined} onClick={() => go(i)}>
+        <strong><bdi>{row.name}</bdi></strong>
+        <span><i data-status={row.status} /><bdi>{row.number || t('bureau.draft')}</bdi></span>
+      </button>)}
+    </div>
+  </aside>;
+}
+
+type LinesProps<D,L> = { def: LinesDef<D,L>; draft: D; editable: boolean; change: (draft: D) => void; ctx: FormContext; error?: string };
+
+function Items<D,L>({ def, draft, editable, change, ctx, error }: LinesProps<D,L>) {
+  const label = useLabel();
+  const { t } = useTranslation('views');
+  const rows = def.get(draft);
+  const [active, setActive] = useState<string | null>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (active !== null) {
+      editor.current?.scrollIntoView?.({ block: 'nearest' });
+      editor.current?.focus({ preventScroll: true });
+    }
+  }, [active]);
+  const hidden = def.useHiddenColumns?.(rows);
+  const cols = def.columns.filter(c => !hidden?.includes(c.id));
+  const extra = def.extra;
+  const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : def.fixed;
+  const Extra = extra;
+  const times = ' × ';
+  const add = () => {
+    const line = def.newLine();
+    change(def.set(draft, [...rows, line]));
+    setActive(def.key(line));
+  };
+  const close = (i: number) => {
+    setActive(null);
+    requestAnimationFrame(() => list.current?.querySelectorAll<HTMLButtonElement>('.o-desk-read')[i]?.focus());
+  };
+  return <section className="o-desk-items" ref={list}>
+    <h2>{t('bureau.items')}<span>{rows.length}</span></h2>
+    <div className="o-desk-columns"><span>{t('bureau.item')}</span><span>{t('bureau.price')}</span><span>{t('bureau.amount')}</span></div>
+    {rows.map((line, i) => {
+      const key = def.key(line);
+      const col = (id: string) => cols.find(c => c.id === id);
+      const value = (id: string) => col(id)?.get(line,ctx);
+      const canEdit = editable && !def.lineReadOnly?.(line);
+      const replace = (next: L) => change(def.set(draft,rows.map((old,n) => n === i ? next : old)));
+      const field = (id: string) => {
+        const c = col(id);
+        return c && <Cell col={c} line={line} ctx={ctx} rowLabel={String(i + 1)} editable={false} onChange={replace} />;
+      };
+      if (canEdit && active === key) return <div className="o-desk-edit" ref={editor} tabIndex={-1} role="group" aria-label={t('bureau.edit')} key={key}>
+        {cols.filter(c => c.id !== 'ht' && c.optional !== 'hide').map(c =>
+          <div key={c.id} data-col={c.id}>
+            <span>{label(c.labelKey)}{c.positive && ' *'}</span>
+            <Cell col={c} line={line} ctx={ctx} rowLabel={String(i + 1)} editable onChange={replace} />
+          </div>)}
+        <footer>
+          {!fixed && <button type="button" onClick={() => { change(def.set(draft,rows.filter((_,n) => n !== i))); close(i); }}>{t('form.deleteLine')}</button>}
+          <button type="button" onClick={() => close(i)}>{t('bureau.done')}</button>
+        </footer>
+      </div>;
+      const price = parseMoney(String(value('price') ?? ''));
+      const discount = value('discount');
+      const content = <>
+        <span className="o-desk-index">{String(i + 1).padStart(2,'0')}</span>
+        <span className="o-desk-product"><bdi>{value('description') ? field('description') : field('product')}</bdi>{canEdit && <Icon name="edit" />}</span>
+        <span className="o-desk-equation"><bdi dir="ltr">{field('qty')}{times}{price !== null ? <Money centimes={price} /> : field('price')}</bdi>
+          {discount != null && discount !== '' && <small>{t('bureau.discount') + ' ' + String(discount) + '%'}</small>}
+        </span>
+        <strong>{field('ht')}</strong>
+      </>;
+      return canEdit
+        ? <button type="button" key={key} className="o-desk-line o-desk-read" onClick={() => setActive(key)}>{content}</button>
+        : <div key={key} className="o-desk-line">{content}</div>;
+    })}
+    {error && <p role="alert" className="o-field__error">{t(('form.' + error) as 'form.noLines')}</p>}
+    {editable && !fixed && !def.noAdd && <button className="o-desk-add" type="button" onClick={add}><Icon name="plus" />{t('bureau.add')}</button>}
+    {editable && Extra && <Extra draft={draft} editable={editable} onChange={change} />}
+  </section>;
+}
+
+type Props<R,D,L> = {
+  def: FormDef<R,D,L>;
+  rec: R;
+  draft: D;
+  ctx: FormContext;
+  ids: string[];
+  index: number;
+  go: (i: number) => void;
+  title: string;
+  parent: string;
+  listPath: string;
+  busy: boolean;
+  editable: boolean;
+  primary?: Option | null;
+  choices: Option[];
+  change: (value: D) => void;
+  totals: AmountRow[];
+  notices: ReactNode;
+  error?: string;
+  details: () => void;
+};
+
+export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const { def, rec, draft, primary } = p;
+  const spec = def.document!;
+  const party = spec.party(rec, draft);
+  const initials = party.trim().split(/\s+/).slice(0,2).map(v => v[0]).join('').toUpperCase();
+  const status = def.status(rec);
+  const stage = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    stage.current?.focus({ preventScroll: true });
+    // An open document owns the keyboard until it is closed. Leave dialogs and toasts available.
+    const targets: HTMLElement[] = [];
+    let el = stage.current?.parentElement;
+    while (el && el !== document.body) {
+      for (const next of el.parentElement?.children ?? []) {
+        if (next instanceof HTMLElement && next !== el && !next.inert && !next.matches('script,style,link,[role="status"],[role="dialog"],.o-dialog-backdrop')) {
+          next.inert = true;
+          targets.push(next);
+        }
+      }
+      el = el.parentElement;
+    }
+    return () => { for (const next of targets) next.inert = false; };
+  }, []);
+  return <div className="o-desk" ref={stage} tabIndex={-1}>
+    <Queue ids={p.ids} index={p.index} title={p.parent} go={p.go} />
+    <div className="o-desk-body">
+      <header className="o-desk-bar">
+        <Link to={p.listPath}><Icon name="back" />{p.parent}</Link>
+        <Statusbar actions={[]} steps={[...def.steps, ...def.extraSteps.filter(s => s.id === status)]}
+          current={status} busy={p.busy} onAction={() => {}} />
+        <div className="o-desk-tools">
+          {primary && <button type="button" className="o-btn o-btn--primary" disabled={p.busy} onClick={primary.run}>{primary.name}</button>}
+          <Dropdown label={t('actions')} button={<Icon name="dots" />} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu" align="end">
+            {close => <>
+              <button className="o-menu__item" type="button" role="menuitem" onClick={() => { close(); p.details(); }}>{t('bureau.details')}</button>
+              {p.choices.map(x => <button className="o-menu__item" key={x.id} type="button" role="menuitem" disabled={p.busy}
+                data-destructive={x.danger || undefined} onClick={() => { close(); x.run(); }}>{x.name}</button>)}
+            </>}
+          </Dropdown>
+        </div>
+      </header>
+      <div className="o-desk-content">
+        <div className="o-desk-id"><span><Icon name="doc" />{label(spec.labelKey)}</span><h1><bdi>{p.title}</bdi></h1></div>
+        <article className="o-desk-party">
+          <span className="o-desk-initials" aria-hidden="true">{initials}</span>
+          <div><h2><bdi>{party}</bdi></h2><spec.details record={rec} draft={draft} /></div>
+          <div className="o-desk-dates">{spec.dates(rec,draft).map(({labelKey,value}) =>
+            <span key={labelKey}>{label(labelKey)}<b dir="ltr">{value ? value.slice(0,10).split('-').reverse().join('/') : '—'}</b></span>)}</div>
+        </article>
+        <article className="o-desk-lines">
+          {p.notices}
+          {def.lines && <Items def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
+        </article>
+        {p.totals.length > 0 && <RecordTotals rows={p.totals} card />}
+      </div>
+    </div>
+  </div>;
+}
