@@ -136,8 +136,16 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
     font-size: var(--mo-text-sm);
   }
   .o-pt-symbol { flex: none; inline-size: var(--mo-s-5); color: var(--pt-ink); }
-  .o-pt-state:enabled:hover { background: var(--bureau-card); }
+  .o-pt-state[data-s="demi"] .o-pt-state__dot {
+    box-sizing: border-box;
+    inline-size: var(--mo-text-md);
+    block-size: var(--mo-text-md);
+    border: var(--mo-s-1) solid var(--pt-ink);
+    background: linear-gradient(90deg, transparent 50%, var(--pt-track, var(--bureau-page)) 50%) var(--pt-ink);
+  }
+  .o-pt-state:enabled:hover { --pt-track: var(--bureau-card); background: var(--pt-track); }
   .o-pt-state[aria-pressed="true"][data-s] {
+    --pt-track: var(--pt-soft);
     color: var(--pt-ink);
     background: var(--pt-soft);
     box-shadow: inset 0 0 0 var(--o-hairline) currentColor;

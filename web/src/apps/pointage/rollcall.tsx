@@ -142,11 +142,13 @@ function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | u
             disabled={!editable}
             onClick={() => onMark(mark?.state === s ? undefined : { ...mark, state: s, overtimeMinutes: s === 'absent' ? 0 : ot })}
           >
-            <svg className="o-pt-symbol" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              {s === 'present' ? <path d="m2 8 4 4 8-8" /> : s === 'absent' ? <path d="m3 3 10 10M3 13 13 3" /> : (
-                <><circle cx="8" cy="8" r="6" /><path d="M8 2a6 6 0 0 0 0 12Z" fill="currentColor" /></>
-              )}
-            </svg>
+            {s === 'demi' ? (
+              <span className="o-pt-state__dot" aria-hidden="true" />
+            ) : (
+              <svg className="o-pt-symbol" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={s === 'present' ? 'm2 8 4 4 8-8' : 'm3 3 10 10M3 13 13 3'} />
+              </svg>
+            )}
             {t(`state.${s}`)}
           </button>
         ))}
