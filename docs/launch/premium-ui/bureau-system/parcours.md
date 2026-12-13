@@ -20,6 +20,6 @@
 | FR clair · 1280 × 800 | [Avant](flow-avant-1280-fr-light.png) | [Après](flow-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](flow-avant-390-ar-dark.png) | [Après](flow-apres-390-ar-dark.png) |
 
-## Bureau · deuxième version
+## Bureau · Option 1
 
-Le total et le nombre de résultats sont regroupés. Le lecteur garde le récapitulatif à côté du document. Dans l’éditeur sur téléphone, un geste ouvre le détail HT et TVA.
+Le récapitulatif se place à droite du client et les lignes utilisent toute la largeur disponible. Sur téléphone, les totaux restent en bas. Dans l’éditeur, le champ de validité dispose de sa propre ligne. Les parcours ont conservé le même nombre de gestes depuis la version précédente de Bureau. Le tableau compare avec la version initiale.
