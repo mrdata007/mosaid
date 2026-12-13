@@ -154,7 +154,7 @@ html[data-customer] [data-bureau="journal"] {
     font-weight: 600;
   }
   .o-bank-table .o-badge { margin-inline-start: var(--mo-s-3); }
-  .o-bank-table [data-bank-state="active"] { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
+  .o-bank-table [data-bank-state="active"] { color: var(--design-positive-ink); background: var(--design-positive-bg); }
   .o-bank-table [data-bank-state="inactive"] { color: var(--mo-muted); background: var(--bureau-page); }
   .o-pf-table thead th {
     color: var(--mo-muted);
