@@ -655,11 +655,26 @@ html[data-customer] .o-list-view[data-bureau] {
     > .o-cp { padding-block: var(--mo-s-2); }
     .o-form-bg { padding-inline: var(--mo-s-3); }
     .o-statusbar { gap: var(--mo-s-2); margin-block-end: var(--mo-s-2); }
-    .o-sheet__groups > :has(> .o-field:nth-child(2):last-child) {
-      display: grid;
-      grid-template-columns: minmax(0,1.65fr) minmax(0,1fr);
-      align-items: start;
-      column-gap: var(--mo-s-3);
+    /* The saved state is already printed on the sheet. Keep its return link readable. */
+    .o-form-crumbs:has(.o-form-crumbs__parent) {
+      .o-form-crumbs__parent {
+        max-inline-size: none;
+        min-block-size: var(--bureau-hit);
+        display: inline-flex;
+        align-items: center;
+        overflow-wrap: normal;
+        white-space: normal;
+      }
+      .o-form-crumbs__parent::after { content: none; }
+      .o-form-crumbs__row { flex: none; margin-inline-start: auto; }
+      .o-form-crumbs__current { position: absolute; inline-size: var(--o-hairline); block-size: var(--o-hairline); overflow: hidden; clip-path: inset(50%); }
+    }
+    .o-sheet__groups .o-field[data-field="quoteDate"]:not(:has(input)) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--mo-s-3);
+      .o-field__value, .o-field__text { min-block-size: 0; }
     }
     .o-sheet__groups .o-field { margin-block-end: var(--mo-s-2); }
     .o-sheet__groups .o-field:has(.o-date) { min-inline-size: 0; }

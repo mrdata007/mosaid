@@ -134,7 +134,7 @@ html[data-customer] [data-bureau] .o-desk-find input:focus-visible { outline: no
 html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; min-inline-size: 0; flex-wrap: nowrap; gap: 0; }
 .o-desk-tools { display: flex; gap: var(--mo-s-3); align-items: center; flex-shrink: 0; }
 @media (width >= 75em) {
-  .o-desk .o-desk-tools > .o-btn { min-inline-size: calc(2 * var(--mo-s-11)); }
+  html[data-customer] [data-bureau] .o-desk-tools > .o-btn { min-inline-size: calc(2 * var(--mo-s-11)); }
   .o-desk .o-desk-bar > a { min-inline-size: calc(2 * var(--mo-s-11)); }
 }
 .o-desk-tools .o-menu { max-block-size: 65dvh; overflow: auto; }
