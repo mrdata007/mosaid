@@ -22,3 +22,7 @@
 |---|---|---|
 | FR clair · 1280 × 800 | [Avant](achats-avant-1280-fr-light.png) | [Après](achats-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](achats-avant-390-ar-dark.png) | [Après](achats-apres-390-ar-dark.png) |
+
+## Bureau · deuxième version
+
+Le volet latéral réunit les deux groupes de demandes. Le fournisseur ouvre la ligne et le montant la termine. Les commandes confirmées gardent leurs colonnes de réception et de facturation.

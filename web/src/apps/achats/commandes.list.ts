@@ -123,6 +123,7 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
     op: purchaseOrdersList,
     key: `achats.${kind}.list`,
     phoneCards: true,
+    ...(rfq ? { bureauList: { partner: 'supplier', amount: 'total' } } : {}),
     rowId: (r) => r.id,
     recordPreview: (r) => ({ id: r.id, name: r.supplierName, number: r.displayNumber, status: r.status }),
     columns,
