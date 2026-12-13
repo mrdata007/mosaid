@@ -148,7 +148,7 @@
      "name": "Comment se fait le paiement ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Par virement bancaire ou par chèque, au trimestre et d’avance. Avec l’abonnement annuel, vous payez 10 mois pour 12."
+      "text": "Par virement bancaire uniquement, d’avance, par trimestre ou par an, sur facture de RISMA Technologies. Le chèque n’est pas accepté. Avec l’abonnement annuel, vous payez 10 mois pour 12 et la mise en service est offerte."
      }
     },
     {
@@ -169,10 +169,10 @@
     },
     {
      "@type": "Question",
-     "name": "Que comprend la mise en route ?",
+     "name": "Que comprend la mise en service ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Seul, c’est gratuit : un import guidé reprend vos données depuis Excel ou Odoo. Si vous préférez, Mosaid s’en charge pour 1 500 DH HT, payés une seule fois : import de vos données et formation de votre équipe."
+      "text": "L’ouverture de votre société dans Mosaid, l’import de vos données par notre équipe (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation. Elle est facturée une seule fois, sur la première facture après l’essai : 990 DH HT (Atelier), 1 990 DH HT (Pro) ou 3 990 DH HT (Marchés). Elle est offerte avec l’abonnement annuel."
      }
     },
     {
@@ -198,7 +198,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=85f456c8">
-<link rel="stylesheet" href="tarifs.css?v=6a127bb4">
+<link rel="stylesheet" href="tarifs.css?v=54a90a04">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -322,7 +322,7 @@
         <p class="tf-lead">Trois formules, selon votre métier. Vous essayez 30 jours gratuitement, puis vous choisissez.</p>
         <fieldset class="bill">
           <legend class="sr-only">Période de facturation</legend>
-          <label><input class="sr-only" type="radio" name="bill" id="bill-m" value="m" checked><span>Mensuel</span></label>
+          <label><input class="sr-only" type="radio" name="bill" id="bill-m" value="q" checked><span>Trimestriel</span></label>
           <label><input class="sr-only" type="radio" name="bill" id="bill-y" value="y"><span>Annuel <b class="bill__tag">2 mois offerts</b></span></label>
         </fieldset>
         <p class="tf-ht">Tous les prix sont en dirhams, hors taxes (<abbr title="hors taxes">HT</abbr>). TVA en sus, ajoutée sur la facture.</p>
@@ -338,10 +338,10 @@
         <h3 class="plan__name" id="plan-atelier">Atelier</h3>
         <p class="plan__who">Pour le commerce, le petit atelier, le négociant.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num">299</span><span class="plan__unit">DH HT / mois</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num">2 990</span><span class="plan__unit">DH HT / an</span></p>
+          <p class="plan__row price-row"><span class="plan__num">299</span><span class="plan__unit">DH HT / mois</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">Facturé par trimestre, d’avance.<br>Ou 2 990 DH HT par an, 2 mois offerts.</span><span class="is-y">12 mois pour le prix de 10.<br>Vous économisez 598 DH HT par an.</span></p>
+        <p class="plan__bill"><span class="is-m">Facturé 897 DH HT par trimestre, d’avance.<br>Ou 2 990 DH HT par an, 2 mois offerts.</span><span class="is-y">Facturé 2 990 DH HT par an, d’avance.<br>12 mois pour le prix de 10 : vous économisez 598 DH HT.</span></p>
+        <p class="plan__setup"><span class="is-m">Mise en service : 990 DH HT, une seule fois, sur la première facture. Offerte avec l’abonnement annuel.</span><span class="is-y">Mise en service offerte avec l’abonnement annuel (au lieu de 990 DH HT).</span></p>
         <a class="btn btn--lg btn--dark plan__btn" href="demo.html" data-demo>Essai gratuit 30 jours</a>
         <p class="plan__nocard">Sans carte bancaire</p>
         <ul class="plan__caps">
@@ -364,10 +364,10 @@
         <h3 class="plan__name" id="plan-pro">Pro</h3>
         <p class="plan__who">Pour le fabricant, l’entreprise de BTP d’une dizaine de personnes, le grossiste avec des commerciaux.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num">799</span><span class="plan__unit">DH HT / mois</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num">7 990</span><span class="plan__unit">DH HT / an</span></p>
+          <p class="plan__row price-row"><span class="plan__num">799</span><span class="plan__unit">DH HT / mois</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">Facturé par trimestre, d’avance.<br>Ou 7 990 DH HT par an, 2 mois offerts.</span><span class="is-y">12 mois pour le prix de 10.<br>Vous économisez 1 598 DH HT par an.</span></p>
+        <p class="plan__bill"><span class="is-m">Facturé 2 397 DH HT par trimestre, d’avance.<br>Ou 7 990 DH HT par an, 2 mois offerts.</span><span class="is-y">Facturé 7 990 DH HT par an, d’avance.<br>12 mois pour le prix de 10 : vous économisez 1 598 DH HT.</span></p>
+        <p class="plan__setup"><span class="is-m">Mise en service : 1 990 DH HT, une seule fois, sur la première facture. Offerte avec l’abonnement annuel.</span><span class="is-y">Mise en service offerte avec l’abonnement annuel (au lieu de 1 990 DH HT).</span></p>
         <a class="btn btn--lg btn--primary plan__btn" href="demo.html" data-demo>Essai gratuit 30 jours</a>
         <p class="plan__nocard">Sans carte bancaire</p>
         <ul class="plan__caps">
@@ -391,10 +391,10 @@
         <h3 class="plan__name" id="plan-marches">Marchés</h3>
         <p class="plan__who">Pour l’entreprise qui soumissionne aux marchés publics.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num">1 499</span><span class="plan__unit">DH HT / mois</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num">14 990</span><span class="plan__unit">DH HT / an</span></p>
+          <p class="plan__row price-row"><span class="plan__num">1 499</span><span class="plan__unit">DH HT / mois</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">Facturé par trimestre, d’avance.<br>Ou 14 990 DH HT par an, 2 mois offerts.</span><span class="is-y">12 mois pour le prix de 10.<br>Vous économisez 2 998 DH HT par an.</span></p>
+        <p class="plan__bill"><span class="is-m">Facturé 4 497 DH HT par trimestre, d’avance.<br>Ou 14 990 DH HT par an, 2 mois offerts.</span><span class="is-y">Facturé 14 990 DH HT par an, d’avance.<br>12 mois pour le prix de 10 : vous économisez 2 998 DH HT.</span></p>
+        <p class="plan__setup"><span class="is-m">Mise en service : 3 990 DH HT, une seule fois, sur la première facture. Offerte avec l’abonnement annuel.</span><span class="is-y">Mise en service offerte avec l’abonnement annuel (au lieu de 3 990 DH HT).</span></p>
         <a class="btn btn--lg btn--dark plan__btn" href="demo.html" data-demo>Essai gratuit 30 jours</a>
         <p class="plan__nocard">Sans carte bancaire</p>
         <ul class="plan__caps">
@@ -412,7 +412,7 @@
         <p class="plan__note">Vous créez l’appel d’offres à la main et gardez le lien de l’avis.</p>
       </article>
         </div>
-        <ul class="tf-sure"><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>30 jours d’essai, sans carte bancaire</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Prix HT, TVA en sus, ajoutée sur la facture</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Paiement par virement ou par chèque</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Import guidé depuis Excel ou Odoo, gratuit</span></li></ul>
+        <ul class="tf-sure"><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>30 jours d’essai, sans carte bancaire</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Prix HT, TVA en sus, ajoutée sur la facture</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Paiement d’avance par virement bancaire</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Mise en service offerte avec l’abonnement annuel</span></li></ul>
         <p class="tf-team"><a class="link-arrow" href="demo.html" data-demo>Parler à l’équipe <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
       </div>
     </section>
@@ -423,7 +423,7 @@
         <table class="cmp" role="table">
           <caption class="sr-only">Comparaison des formules Atelier, Pro et Marchés</caption>
           <colgroup><col><col class="cmp__col"><col class="cmp__col"><col class="cmp__col"></colgroup>
-          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="cmp__corner"><span class="sr-only">Fonctionnalité</span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name">Atelier</span><span class="cmp__price"><span class="is-m">299 DH HT / mois</span><span class="is-y">2 990 DH HT / an</span></span></th><th scope="col" role="columnheader" class="cmp__h cmp__pick"><span class="cmp__name">Pro</span><span class="cmp__price"><span class="is-m">799 DH HT / mois</span><span class="is-y">7 990 DH HT / an</span></span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name">Marchés</span><span class="cmp__price"><span class="is-m">1 499 DH HT / mois</span><span class="is-y">14 990 DH HT / an</span></span></th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="cmp__corner"><span class="sr-only">Fonctionnalité</span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name">Atelier</span><span class="cmp__price"><span class="is-m">897 DH HT / trimestre</span><span class="is-y">2 990 DH HT / an</span></span></th><th scope="col" role="columnheader" class="cmp__h cmp__pick"><span class="cmp__name">Pro</span><span class="cmp__price"><span class="is-m">2 397 DH HT / trimestre</span><span class="is-y">7 990 DH HT / an</span></span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name">Marchés</span><span class="cmp__price"><span class="is-m">4 497 DH HT / trimestre</span><span class="is-y">14 990 DH HT / an</span></span></th></tr></thead>
       <tbody role="rowgroup">
         <tr class="cmp__grouprow" role="row"><th scope="rowgroup" colspan="4" class="cmp__group" role="columnheader" aria-colspan="4">Utilisateurs et documents</th></tr>
         <tr class="cmp__row" role="row"><th scope="row" role="rowheader">Comptes utilisateurs</th><td class="" role="cell"><span class="cmp__num">5</span></td><td class="cmp__pick" role="cell"><span class="cmp__num">12</span></td><td class="" role="cell"><span class="cmp__num">25</span></td></tr>
@@ -489,21 +489,21 @@
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-table"/></svg>
-          <h3>Mise en route par vous-même</h3>
-          <p class="extra__price">Gratuit</p>
-          <p>Un import guidé reprend vos données depuis Excel ou Odoo.</p>
+          <h3>Mise en service</h3>
+          <p class="extra__price">990 à 3 990 DH HT <small>une seule fois</small></p>
+          <p>Atelier 990, Pro 1 990, Marchés 3 990 DH HT, sur la première facture, jamais pendant l’essai. Offerte avec l’abonnement annuel. Elle comprend l’ouverture de votre société, l’import de vos données (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation.</p>
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-chat"/></svg>
-          <h3>Mise en route par Mosaid</h3>
-          <p class="extra__price">1 500 DH HT <small>une seule fois</small></p>
-          <p>Nous importons vos données et nous formons votre équipe.</p>
+          <h3>Abonnement annuel</h3>
+          <p class="extra__price extra__price--text">2 mois offerts</p>
+          <p>10 mois payés pour 12, et la mise en service offerte.</p>
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-cash"/></svg>
-          <h3>Paiement</h3>
-          <p class="extra__price extra__price--text">Par trimestre, d’avance</p>
-          <p>Par virement bancaire ou par chèque. Abonnement annuel : 10 mois payés pour 12.</p>
+          <h3>Comment payer</h3>
+          <p class="extra__price extra__price--text">Par trimestre ou par an, d’avance</p>
+          <p>Par virement bancaire uniquement, sur facture de RISMA Technologies. Pas de chèque, pas de carte.</p>
         </article>
       </div>
       <p class="tf-ht tf-ht--after">Tous les prix sont en dirhams, hors taxes (HT). TVA en sus, ajoutée sur la facture.</p>
@@ -520,10 +520,10 @@
         <div class="tf-faq__list">
         <details class="q" open><summary><h3>Les prix affichés sont-ils hors taxes ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Oui. Tous les prix de cette page sont en dirhams, hors taxes (HT). TVA en sus, ajoutée sur la facture.</p></details>
         <details class="q"><summary><h3>Comment se passe l’essai gratuit ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Vous avez 30 jours d’accès complet, sans carte bancaire. Si vous ne vous abonnez pas, le compte passe en lecture seule pendant 30 jours : vous consultez vos données sans pouvoir en saisir. Ensuite il est verrouillé. Vos données sont conservées.</p></details>
-        <details class="q"><summary><h3>Comment se fait le paiement ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Par virement bancaire ou par chèque, au trimestre et d’avance. Avec l’abonnement annuel, vous payez 10 mois pour 12.</p></details>
+        <details class="q"><summary><h3>Comment se fait le paiement ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Par virement bancaire uniquement, d’avance, par trimestre ou par an, sur facture de RISMA Technologies. Le chèque n’est pas accepté. Avec l’abonnement annuel, vous payez 10 mois pour 12 et la mise en service est offerte.</p></details>
         <details class="q"><summary><h3>Qu’est-ce qu’un « document lu par l’IA » ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>C’est une facture fournisseur ou un bon de livraison que Mosaid lit à partir d’une photo ou d’un fichier, pour préparer un brouillon. La lecture peut se tromper, surtout sur une photo : vous vérifiez et vous validez chaque brouillon. Cette lecture est en pilote : elle n’est pas activée par défaut.</p></details>
         <details class="q"><summary><h3>Et si j’ai plus de documents que mon quota ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Vous ajoutez 100 documents pour 99 DH HT. Écrivez-nous : notre équipe les ajoute à votre compte. L’ajout n’est pas automatique.</p></details>
-        <details class="q"><summary><h3>Que comprend la mise en route ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Seul, c’est gratuit : un import guidé reprend vos données depuis Excel ou Odoo. Si vous préférez, Mosaid s’en charge pour 1 500 DH HT, payés une seule fois : import de vos données et formation de votre équipe.</p></details>
+        <details class="q"><summary><h3>Que comprend la mise en service ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>L’ouverture de votre société dans Mosaid, l’import de vos données par notre équipe (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation. Elle est facturée une seule fois, sur la première facture après l’essai : 990 DH HT (Atelier), 1 990 DH HT (Pro) ou 3 990 DH HT (Marchés). Elle est offerte avec l’abonnement annuel.</p></details>
         <details class="q"><summary><h3>L’application est-elle en arabe ? Faut-il l’installer sur le téléphone ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>L’application est en français et des écrans sont disponibles en arabe ; les documents PDF gardent des intitulés en français. Il n’y a rien à installer : Mosaid s’utilise sur ordinateur et dans le navigateur de votre téléphone.</p></details>
         <details class="q"><summary><h3>Que veut dire « pilote » dans la formule Marchés ?</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>Les recommandations d’appels d’offres et l’avis de l’IA sur un dossier sont en pilote. Vous créez l’appel d’offres à la main et gardez le lien de l’avis.</p></details>
         </div>

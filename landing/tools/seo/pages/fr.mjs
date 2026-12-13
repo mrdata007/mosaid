@@ -42,7 +42,7 @@ export default enrichMoney([
       },
       {
         id: 'prix', h2: 'ERP : prix au Maroc avec Mosaid', toc: 'Prix',
-        body: `<p>Trois formules, en dirhams hors taxes par mois : <strong>Atelier à 299 DH</strong>, <strong>Pro à 799 DH</strong> et <strong>Marchés à 1 499 DH</strong>. L’abonnement annuel est facturé dix mois et le paiement se fait par trimestre, d’avance, par virement ou par chèque. La mise en route est gratuite si vous la faites vous-même, ou à 1 500 DH HT si notre équipe importe vos données et forme vos utilisateurs.</p>
+        body: `<p>Trois formules, en dirhams hors taxes par mois : <strong>Atelier à 299 DH</strong>, <strong>Pro à 799 DH</strong> et <strong>Marchés à 1 499 DH</strong>. L’abonnement annuel est facturé dix mois et le paiement se fait d’avance, par virement bancaire, par trimestre ou par an. La mise en service (990, 1 990 ou 3 990 DH HT selon la formule, une seule fois) comprend l’import de vos données par notre équipe et une séance de formation ; elle est offerte avec l’abonnement annuel.</p>
 <p>Le détail des modules et du nombre d’accès figure sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
       {
@@ -53,7 +53,7 @@ export default enrichMoney([
     ],
     faq: [
       ['Quel est le meilleur ERP pour PME au Maroc ?', 'Il n’y a pas de réponse unique. Le bon choix est celui qui traite vos opérations principales sans développement particulier, que votre équipe comprend et dont le prix complet reste prévisible. Testez-le sur vos propres pièces avant de décider.'],
-      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en route, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 299 à 1 499 DH HT par mois et la mise en route est gratuite ou à 1 500 DH HT avec accompagnement.'],
+      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en route, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 299 à 1 499 DH HT par mois et la mise en service (import des données et formation) coûte de 990 à 3 990 DH HT une seule fois, offerte avec l’abonnement annuel.'],
       ['Mosaid convient-il comme ERP pour TPE et PME ?', 'La formule Atelier vise les petits commerces et ateliers avec cinq accès. La formule Pro (douze accès) ajoute la fabrication, les chantiers et le négoce ; la formule Marchés (vingt-cinq accès) y ajoute les marchés publics.'],
       ['Puis-je essayer cette solution ERP au Maroc avant de payer ?', 'Oui. L’essai complet dure 30 jours, sans carte bancaire. L’accès passe ensuite en lecture seule pendant 30 jours, puis il est verrouillé et vos données sont conservées.'],
     ],
@@ -482,7 +482,7 @@ export default enrichMoney([
       {
         id: 'excel-csv', h2: 'Import guidé Excel et CSV pour démarrer proprement', toc: 'Import Excel et CSV',
         body: `<p>Changer d’outil ne veut pas dire tout ressaisir à la main. Mosaid intègre un import guidé Excel et un import CSV des clients, articles, fournisseurs, salariés, quantités de stock de départ, factures encore ouvertes, règles de prix et bordereaux des prix pour les marchés publics.</p>
-<p>Chaque fichier est contrôlé ligne par ligne avant validation (dans la limite de 20 000 lignes) et une liste des rejets signale les erreurs à corriger dans votre classeur source. Cet import par vous-même est gratuit et inclus dans toutes les formules. Si vous préférez confier la reprise à notre équipe, la mise en route par Mosaid (import de vos données et formation de votre équipe) est facturée 1 500 DH HT une seule fois — voir la <a href="tarifs.html">page des tarifs</a> et notre guide pour <a href="articles/passer-excel-erp.html">passer d’Excel à un ERP</a>.</p>`,
+<p>Chaque fichier est contrôlé ligne par ligne avant validation (dans la limite de 20 000 lignes) et une liste des rejets signale les erreurs à corriger dans votre classeur source. Cet import est inclus dans toutes les formules. Lors de la mise en service, notre équipe ouvre votre société, importe vos données et forme votre équipe : 990, 1 990 ou 3 990 DH HT selon la formule, une seule fois, offerte avec l’abonnement annuel — voir la <a href="tarifs.html">page des tarifs</a> et notre guide pour <a href="articles/passer-excel-erp.html">passer d’Excel à un ERP</a>.</p>`,
       },
       {
         id: 'odoo', h2: 'Reprise depuis un export Odoo', toc: 'Export Odoo',
@@ -504,7 +504,7 @@ export default enrichMoney([
     ],
     faq: [
       ['Mosaid se connecte-t-il directement à ma banque marocaine ?', 'Non. Mosaid ne se connecte pas directement à votre banque. Vous importez votre relevé bancaire en CSV ou Excel, puis vous effectuez le rapprochement bancaire dans Mosaid.'],
-      ['Puis-je importer mes données depuis Excel ou un export Odoo gratuitement ?', 'Oui. L’import guidé depuis Excel ou CSV (y compris un export Odoo) est inclus gratuitement dans toutes les formules. Si vous souhaitez que notre équipe réalise l’import et forme vos utilisateurs, la mise en route est proposée à 1 500 DH HT une seule fois.'],
+      ['Puis-je importer mes données depuis Excel ou un export Odoo ?', 'Oui. L’import guidé depuis Excel ou CSV (y compris un export Odoo) est inclus dans toutes les formules. Lors de la mise en service, notre équipe réalise l’import et forme vos utilisateurs : 990 à 3 990 DH HT une seule fois, offerte avec l’abonnement annuel.'],
       ['Existe-t-il aujourd’hui une intégration WhatsApp ou un connecteur ChatGPT / Claude ?', 'Non, pas aujourd’hui. Mosaid ne propose pas d’intégration WhatsApp ni de connecteur vers ChatGPT ou Claude.'],
     ],
   },

@@ -38,6 +38,8 @@
 .plan__num { font: 800 clamp(48px, 4.44vw, 64px)/1 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; }
 .plan__unit { font: 500 18px/1.2 var(--body); color: var(--ink); }
 .plan__bill { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); min-height: 42px; }
+/* one-time setup fee, under the billed amount (offered with the annual plan) */
+.plan__setup { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--ink); }
 .plan__btn { width: 100%; margin-top: 22px; }
 .plan__nocard { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
 .plan__caps { list-style: none; margin: 22px 0 0; padding: 20px 0 0; border-top: 1px solid var(--border); display: grid; gap: 10px; }
