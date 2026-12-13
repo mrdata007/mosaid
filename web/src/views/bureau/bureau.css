@@ -462,7 +462,7 @@ html[data-customer] [data-bureau="form"] .o-bureau-document .o-sheet__group > .o
   html[data-customer] [data-bureau="form"] .o-bureau-totals .o-totals__row[data-due] { grid-column: 1 / -1; display: flex; justify-content: space-between; }
   html[data-customer] [data-bureau="form"] .o-bureau-totals dt { font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="form"]:has(.o-bureau-document) > .o-content { scroll-padding-block-end: calc(var(--mo-s-11) * 2); }
-  html[data-customer] [data-bureau="form"]:not(:has(.o-statusbar__buttons > .o-btn--primary)) .o-bureau-totals { position: static; }
+  html[data-customer] [data-bureau="form"]:not(:has(.o-statusbar__buttons > .o-btn--primary)) .o-bureau-document .o-bureau-totals { position: static; }
 }
 
 @media (width < 48em) {
