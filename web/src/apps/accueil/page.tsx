@@ -349,6 +349,29 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
   );
 }
 
+/** The clock and stacked invoices identify the collection task in either language. */
+function InvoiceStack() {
+  return (
+    <svg className="o-home-print" viewBox="0 0 174 136" aria-hidden="true" fill="none" strokeLinejoin="round" strokeLinecap="round">
+      <g transform="rotate(-16 78 70)">
+        <rect x="33" y="14" width="78" height="98" rx="8" fill="var(--mo-indigo)" stroke="var(--mo-indigo-300)" />
+        <path d="M39 35v60" stroke="var(--mo-indigo-300)" strokeWidth="2" />
+      </g>
+      <g transform="rotate(9 90 68)">
+        <path d="M56 14h57l18 18v78a7 7 0 0 1-7 7H56a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7Z" fill="var(--mo-indigo-100)" />
+        <path d="M113 14v12q0 6 6 6h12" fill="var(--mo-indigo-300)" />
+        <path d="M63 34h17m-17 8h27" stroke="var(--mo-indigo)" strokeWidth="4" />
+        <path d="M63 59h28m14 0h11M63 69h23m19 0h11M63 79h34m8 0h11" stroke="var(--mo-indigo-300)" strokeWidth="3" />
+        <path d="M63 98h22" stroke="var(--mo-ink)" strokeWidth="4" />
+      </g>
+      <circle cx="128" cy="97" r="31" fill="var(--mo-ink)" />
+      <circle cx="128" cy="97" r="26" fill="var(--mo-indigo)" stroke="var(--mo-indigo-300)" strokeWidth="2" />
+      <path d="M128 82v15l11 6" stroke="var(--design-on-ink)" strokeWidth="4" />
+      <path d="M146 30l8-9m-4 19 12-1M20 58l-9-5" stroke="var(--mo-indigo-300)" strokeWidth="3" />
+    </svg>
+  );
+}
+
 function Today({ tiles, receipts, hasUrgentAction }: { tiles: Tile[]; receipts: boolean; hasUrgentAction: boolean }) {
   const { t } = useTranslation('accueil');
   const granted = usePermissions();
@@ -570,11 +593,10 @@ export function AccueilPage() {
               {install}
               {urgent && (
                 <div className="design-strip" data-urgent="">
+                  <InvoiceStack />
                   <div className="o-bureau-priority">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 4h16v16H4zM8 2v4m8-4v4M4 9h16m-8 3v2m0 3h.01" />
-                    </svg>
-                    <div><span>{t('bureau.priority')}</span><h2>{t('urgent', { count: urgent.count })}</h2></div>
+                    <span>{t('bureau.priority')}</span>
+                    <h2>{t('urgent', { count: urgent.count })}</h2>
                   </div>
                   <strong className="o-bureau-due" style={fitStyle(formatMoney(urgent.centimes))}>
                     <Money centimes={urgent.centimes} />
