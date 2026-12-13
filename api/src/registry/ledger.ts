@@ -236,9 +236,7 @@ export const LEDGER_ENTRIES = [
   }),
   registerOp(ledgerPeriods, {
     sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object(
-                   'vat_declared', EXISTS (SELECT 1 FROM public.vat_returns v
-                      WHERE v.company_id = app.current_company_id()
-                        AND v.period_start <= x.end_date AND v.period_end >= x.start_date),
+                   'vat_declared', app._ledger_period_declared(x.period_id),
                    'history', coalesce((SELECT jsonb_agg(jsonb_build_object(
                       'id', e.id, 'action', e.action, 'at', e.at, 'actor', u.display_name,
                       'reason', e.reason, 'numbered_count', e.numbered_count) ORDER BY e.at DESC, e.id)
