@@ -131,18 +131,30 @@ function Journal({ range }: { range: Range }) {
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const journal = q.data.find((j) => j.code === params.get('journal'))?.code ?? null;
+  function choose(code: string) {
+    const query = new URLSearchParams(params);
+    query.set('journal', code);
+    setParams(query);
+  }
   return (
     <>
-      <label className="o-field mo-books-choice">{label(key('journal'))}
-        <select className="o-field__input" value={journal ?? ''} onChange={(e) => {
-          const query = new URLSearchParams(params);
-          query.set('journal', e.target.value);
-          setParams(query);
-        }}>
-          <option value="">{label(key('all'))}</option>
-          {q.data.map((j) => <option key={j.id} value={j.code}>{j.code}{separator}{j.name}</option>)}
-        </select>
-      </label>
+      {q.data.length <= 5 ? (
+        <div className="mo-book-filter" role="group" aria-label={label(key('journal'))}>
+          <button type="button" aria-pressed={!journal} onClick={() => choose('')}>{label(key('all'))}</button>
+          {q.data.map(j => (
+            <button type="button" key={j.id} data-journal-code={j.code} aria-pressed={journal === j.code} onClick={() => choose(j.code)}>
+              <bdi>{j.code}</bdi>{j.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <label className="o-field mo-books-choice">{label(key('journal'))}
+          <select className="o-field__input" value={journal ?? ''} onChange={(e) => choose(e.target.value)}>
+            <option value="">{label(key('all'))}</option>
+            {q.data.map((j) => <option key={j.id} value={j.code}>{j.code}{separator}{j.name}</option>)}
+          </select>
+        </label>
+      )}
       <Movements key={journal} range={range} journal={journal} accountId={null} />
     </>
   );
@@ -246,7 +258,7 @@ function Body({ report, range, entry, manual }: { report: string; range: Range; 
     <>
       {q.data.paused && <p className="o-pf-legal" role="status">{label(key('paused'))}</p>}
       {report === 'journal-cgnc' && !entry && canWrite && q.data.live && !q.data.paused &&
-        <Link className="o-btn o-btn--primary" to={reportUrl('journal-cgnc', range, { new: 'OD' })}>{label('compta:dashboard.newEntry')}</Link>}
+        <Link className="o-btn o-btn--primary mo-book-create" to={reportUrl('journal-cgnc', range, { new: 'OD' })}>{label('compta:dashboard.newEntry')}</Link>}
       {report === 'journal-cgnc' && (entry ? <Detail id={entry} range={range} /> : <Journal range={range} />)}
       {report === 'grand-livre-cgnc' && <Book range={range} />}
       {report === 'balance-cgnc' && <TrialBalance range={range} />}
@@ -278,7 +290,7 @@ export function LedgerReports() {
     setParams(next);
   }
   return (
-    <div className="o-pf-view mo-books">
+    <div className="o-pf-view mo-books" data-bureau="books" data-report={entry ? 'entry' : manual ? 'manual' : report}>
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
         <nav className="o-pf-bar" aria-label={label(key('navigation'))}>
@@ -287,7 +299,7 @@ export function LedgerReports() {
           <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
           <Link className="o-link" to={'/a/comptabilite/declaration-tva?asOf=' + range.to}>{label('compta:menu.declaration-tva')}</Link>
         </nav>
-        {!entry && !manual && <div className="o-pf-bar">
+        {!entry && !manual && <div className="o-pf-bar mo-book-range">
           {!asOf && <div className="o-field">
             <label htmlFor="books-start">{label(key('from'))}</label>
             <DateInput id="books-start" value={from || null} onChange={(v) => change('from', v)} required />

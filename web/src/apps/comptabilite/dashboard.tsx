@@ -19,6 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { ArrowRightIcon } from '../../views/icons';
 import { ClockIcon } from '../../views/icons-shell';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
@@ -29,6 +30,7 @@ import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './m
 import { canImportBill } from '../inbox/app';
 import { InvoiceGaps } from './invoice-gaps';
 import './comptabilite.css';
+import '../../views/bureau/bureau.css';
 import './dashboard.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
@@ -429,7 +431,17 @@ function DefaultRegisterDialog({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-function JournalStat({ stat: s, stubs }: { stat: StatLine; stubs: boolean }) {
+function JournalIcon({ id }: { id: string }) {
+  // One visual cue per journal. The heading supplies its accessible name.
+  const outline = id === 'sales' ? 'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4'
+    : id === 'bills' ? 'M4 8h16l-1 13H5zM8 10V7a4 4 0 0 1 8 0v3'
+    : id === 'bank' ? 'm3 8 9-5 9 5H3Zm3 4v5m6-5v5m6-5v5M3 21h18'
+    : 'M3 7h18v12H3zM4 7l13-4v4M16 11h5v4h-5a2 2 0 0 1 0-4Z';
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={outline} /></svg>;
+}
+
+function JournalStat({ stat: s, stubs, featured }: { stat: StatLine; stubs: boolean; featured: boolean }) {
   const amount = s.centimes !== null && (
     <span className="o-jcard__amount">
       <Money centimes={s.centimes} />
@@ -437,7 +449,7 @@ function JournalStat({ stat: s, stubs }: { stat: StatLine; stubs: boolean }) {
   );
   if (s.to && !stubs) {
     return (
-      <li className="o-jcard__stat" data-stat={s.id}>
+      <li className="o-jcard__stat" data-stat={s.id} data-featured={featured || undefined}>
         <Link className="o-jcard__link o-jcard__destination" to={s.to}>
           <span className="o-jcard__label">
             {s.id === 'overdue' && <ClockIcon />}
@@ -449,7 +461,7 @@ function JournalStat({ stat: s, stubs }: { stat: StatLine; stubs: boolean }) {
     );
   }
   return (
-    <li className="o-jcard__stat" data-stat={s.id}>
+    <li className="o-jcard__stat" data-stat={s.id} data-featured={featured || undefined}>
       {s.to ? (
         <Link className="o-jcard__link" to={s.to}>{s.text}</Link>
       ) : (
@@ -466,12 +478,16 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
   const label = useLabel();
   const stubs = showStubs();
   const shown = <T extends { stub?: boolean }>(x: T) => !x.stub || stubs;
+  const stats = card.stats.filter(shown);
+  const featured = stubs ? undefined : stats.find(s => s.id === 'unpaid') ?? stats[0];
+  const ordered = featured ? [featured, ...stats.filter(s => s !== featured)] : stats;
   return (
-    <article className="o-jcard" data-accent={card.accent || undefined} aria-labelledby={`jcard-${card.id}`}>
+    <article data-journal={card.id} className="o-jcard" data-accent={card.accent || undefined} aria-labelledby={`jcard-${card.id}`}>
       <div className="o-jcard__head">
+        {!stubs && <span className="o-jcard__icon"><JournalIcon id={card.id} /></span>}
         {card.to ? (
           <Link id={`jcard-${card.id}`} className="o-jcard__title" to={card.to}>
-            {label(card.titleKey)}
+            {label(card.titleKey)}{!stubs && <ArrowRightIcon />}
           </Link>
         ) : (
           <span id={`jcard-${card.id}`} className="o-jcard__title">
@@ -489,22 +505,22 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
         <div className="o-jcard__left">
           {card.primary && shown(card.primary) && (
             card.primary.to ? (
-              <Link className="o-btn o-btn--primary o-jcard__btn" to={card.primary.to}>
+              <Link className={stubs ? 'o-btn o-btn--primary o-jcard__btn' : 'o-btn o-btn--secondary o-jcard__btn'} to={card.primary.to}>
                 {label(card.primary.labelKey)}
               </Link>
             ) : card.primary.action ? (
-              <button type="button" className="o-btn o-btn--primary o-jcard__btn" onClick={() => onAction(card.primary!.action!)}>
+              <button type="button" className={stubs ? 'o-btn o-btn--primary o-jcard__btn' : 'o-btn o-btn--secondary o-jcard__btn'} onClick={() => onAction(card.primary!.action!)}>
                 {label(card.primary.labelKey)}
               </button>
             ) : (
-              <button type="button" className="o-btn o-btn--primary o-jcard__btn" aria-disabled={card.primary.stub || undefined}>
+              <button type="button" className={stubs ? 'o-btn o-btn--primary o-jcard__btn' : 'o-btn o-btn--secondary o-jcard__btn'} aria-disabled={card.primary.stub || undefined}>
                 {label(card.primary.labelKey)}
               </button>
             )
           )}
           {card.links.filter(shown).map((l) =>
             l.to ? (
-              <Link key={l.id} className="o-jcard__link" to={l.to}>
+              <Link key={l.id} className={!stubs && l.id === 'manual' ? 'o-btn o-btn--secondary o-jcard__btn' : 'o-jcard__link'} to={l.to}>
                 {label(l.labelKey)}
               </Link>
             ) : l.action ? (
@@ -520,8 +536,8 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
         </div>
         {card.id === 'bank' && !card.stats.length && !stubs && <p className="o-jcard__hint">{label(k('bankMissing'))}</p>}
         <ul className="o-jcard__stats">
-          {card.stats.filter(shown).map((s) => (
-            <JournalStat key={s.id} stat={s} stubs={stubs} />
+          {ordered.map((s) => (
+            <JournalStat key={s.id} stat={s} stubs={stubs} featured={s === featured} />
           ))}
         </ul>
       </div>
@@ -547,7 +563,11 @@ export function ComptaDashboard() {
   const q = useOp(accountingDashboard, {});
   const [dialog, setDialog] = useState<DashboardDialogAction | null>(null);
   const body = () => {
-    if (q.isPending) return <Loading rows={4} />;
+    if (q.isPending) return showStubs() ? <Loading rows={4} /> : (
+      <div className="o-jdash" aria-busy="true">
+        {['a', 'b', 'c', 'd'].map(id => <div key={id} className="o-jcard"><Loading rows={3} /></div>)}
+      </div>
+    );
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
     const cards = dashboardCards(q.data, granted).filter((c) => !c.stub || showStubs());
     if (!cards.some((c) => !c.stub)) return <Empty help={label(k('empty'))} />;
@@ -560,8 +580,15 @@ export function ComptaDashboard() {
     );
   };
   return (
-    <div className="o-jdash-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+    <div className="o-jdash-view" data-bureau={showStubs() ? undefined : 'accounts'}>
+      {showStubs() ? <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} /> : (
+        <header className="o-jdash-header">
+          <h1>{label('compta:menu.tableau-de-bord')}</h1>
+          {grants(granted, ['collection.view']) && (
+            <Link to={`${BASE}/relances`} className="o-btn o-btn--primary">{label('compta:menu.relances')}<ArrowRightIcon /></Link>
+          )}
+        </header>
+      )}
       <div className="o-content o-jdash-content">{body()}</div>
       {dialog === 'gaps' && <InvoiceGaps onClose={() => setDialog(null)} />}
       {dialog === 'invoice' && (

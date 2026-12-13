@@ -1,110 +1,161 @@
-/* Comptabilité dashboard, customer build: each card is a list of rows "label (start, may wrap) · amount (end,
-   fixed column, never wraps)"; the buttons / links sit under the rows; cards size to their content.
-   The replica build (no [data-customer]) keeps the Odoo geometry from comptabilite.css. */
-[data-customer] .o-jcard {
-  min-block-size: 0;
-}
-
-[data-customer] .o-jcard__left button.o-jcard__link,
-[data-customer] .o-gap-docs > a {
-  min-block-size: var(--mo-s-10);
-}
-
-.o-gap-docs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mo-s-2);
-  margin-block-start: var(--mo-s-1);
-}
-
-[data-customer] .o-jcard .o-jcard__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mo-s-2);
-}
-
-[data-customer] .o-jcard .o-jcard__stats {
-  order: 1;
-}
-
-[data-customer] .o-jcard .o-jcard__hint {
-  order: 1;
-  margin: 0;
-}
-
-[data-customer] .o-jcard .o-jcard__left {
-  order: 2;
-  align-items: flex-start;
-  gap: var(--mo-s-1);
-}
-
-[data-customer] .o-jcard .o-jcard__stat {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
-  column-gap: var(--mo-s-3);
-  border-block-end: var(--o-hairline) solid var(--o-color-border);
-}
-
-[data-customer] .o-jcard .o-jcard__stat:last-child {
-  border-block-end: 0;
-}
-
-[data-customer] .o-jcard .o-jcard__stat > :first-child {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-[data-customer] .o-jcard .o-jcard__amount {
-  justify-self: end;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-customer] .o-jcard .o-jcard__amount .mo-money {
-  white-space: nowrap;
-}
-
-/* A single focus stop per destination. Balances without a destination stay plain text. */
-[data-customer] .o-jcard .o-jcard__destination {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: var(--mo-s-1) var(--mo-s-3);
-  align-items: center;
-  min-block-size: var(--mo-s-10);
-  border-radius: var(--mo-s-3);
-}
-
-[data-customer] .o-jcard__destination:is(:hover, :focus-visible) {
-  background: var(--o-color-primary-light);
-}
-
-[data-customer] .o-jcard__label {
-  display: flex;
-  align-items: center;
-  gap: var(--mo-s-2);
-  min-inline-size: 0;
-}
-
-[data-customer] .o-jcard__label svg {
-  flex: none;
-  inline-size: var(--mo-s-5);
-  block-size: var(--mo-s-5);
-}
-
-[data-customer] .o-jcard__stat[data-stat="overdue"] .o-jcard__label {
-  font-weight: var(--mo-weight-bold);
-}
-
-[data-customer] .o-jcard__destination .o-jcard__amount {
-  color: var(--o-color-text-strong);
-  font-weight: var(--mo-weight-bold);
-}
-
-@media (width < 48em) {
-  [data-customer] .o-jcard .o-jcard__destination {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: var(--mo-s-2);
+/* Commercial dashboard. The replica keeps its existing card layout. */
+html[data-customer] .o-jdash-view[data-bureau] {
+  --journal-inset: var(--bureau-pad);
+  :is(.o-jcard__head, .o-jcard__label, .o-jdash-header) svg {
+    flex: none;
+    inline-size: var(--mo-s-5);
+    block-size: var(--mo-s-5);
+  }
+  :is(.o-jcard__title, .o-jdash-header) svg:dir(rtl) { transform: scaleX(-1); }
+  .o-jdash-header {
+    display: flex;
+    gap: var(--mo-s-3);
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--mo-s-5) var(--journal-inset);
+    h1 {
+      margin: 0;
+      font-size: var(--bureau-title);
+      color: var(--mo-text);
+      overflow-wrap: anywhere;
+    }
+    a { display: inline-flex; gap: var(--mo-s-3); align-items: center; text-decoration: none; }
+  }
+  .o-jdash-content { padding: 0 var(--journal-inset) var(--mo-s-11); }
+  .o-jdash {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24em), 1fr));
+    padding: 0;
+    gap: var(--bureau-gap);
+    align-items: start;
+  }
+  .o-jcard {
+    container-type: inline-size;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    overflow: visible;
+    border: none;
+    border-radius: var(--bureau-radius);
+    color: var(--mo-text);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    &::after { content: none; }
+    :is(a,button) { min-block-size: var(--bureau-hit); }
+    a { text-decoration: none; }
+  }
+  .o-jcard__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: start;
+    gap: 0 var(--mo-s-4);
+    padding: var(--mo-s-4) var(--mo-s-6);
+  }
+  .o-jcard__icon {
+    display: grid;
+    place-items: center;
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    border-radius: var(--mo-r-md);
+    width: var(--mo-s-9);
+    height: var(--mo-s-9);
+    svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+  }
+  :is([data-journal="cash"],[data-journal="bank"]) .o-jcard__icon {
+    background: var(--bureau-page);
+    color: var(--mo-text-2);
+  }
+  .o-jcard__title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-3);
+    font: var(--design-heading-weight) var(--bureau-section)/1.25 var(--mo-font-display);
+    color: var(--mo-text);
+    min-block-size: var(--bureau-hit);
+    svg { color: var(--mo-muted); }
+  }
+  .o-jcard a.o-jcard__title:hover { color: var(--bureau-link); }
+  .o-jcard__body { display: flex; flex-direction: column; margin: 0; }
+  .o-jcard__stats { order: 1; }
+  .o-jcard__hint { margin: 0; padding: 0 var(--mo-s-6) var(--mo-s-5); color: var(--mo-muted); }
+  .o-jcard__stat {
+    display: block;
+    margin-inline: var(--mo-s-6);
+    &:not(:last-child) { border-block-end: var(--bureau-border); }
+    &:last-child { margin-block-end: var(--mo-s-3); }
+    &[data-featured] {
+      margin-inline: 0;
+      border: none;
+      background: var(--bureau-page);
+      &:last-child { margin-block-end: 0; border-end-start-radius: var(--bureau-radius); border-end-end-radius: var(--bureau-radius); }
+    }
+    &:not(:has(a)), .o-jcard__destination {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--mo-s-2) var(--mo-s-3);
+      padding-block: var(--mo-s-3);
+      min-block-size: var(--mo-s-10);
+      color: var(--mo-text-2);
+    }
+    &[data-featured]:not(:has(a)), &[data-featured] .o-jcard__destination {
+      padding: var(--mo-s-5) var(--mo-s-6);
+      min-block-size: calc(var(--mo-s-10) + var(--mo-s-6));
+    }
+    .o-jcard__label { display: flex; align-items: center; gap: var(--mo-s-2); min-inline-size: 0; }
+    .o-jcard__label svg { flex: none; }
+    .o-jcard__amount {
+      margin-inline-start: auto;
+      text-align: end;
+      color: var(--mo-text);
+      white-space: nowrap;
+      font: var(--mo-weight-display) var(--mo-text-lg)/1.25 var(--bureau-numbers);
+      font-variant-numeric: tabular-nums;
+    }
+    &[data-featured] .o-jcard__amount {
+      font-size: clamp(var(--mo-text-xl), 6.2cqi, var(--mo-text-2xl));
+      font-weight: var(--mo-weight-wordmark);
+    }
+    &[data-featured] .o-jcard__label { font-weight: var(--mo-weight-bold); }
+    &[data-stat="overdue"] .o-jcard__label {
+      color: var(--o-color-badge-warning-text);
+      background: var(--o-color-badge-warning);
+      padding: var(--mo-s-2) var(--mo-s-3);
+      border-radius: var(--mo-r-full);
+      font-size: var(--mo-text-sm);
+      font-weight: var(--mo-weight-bold);
+    }
+    .o-jcard__destination:is(:hover,:focus-visible) .o-jcard__amount { color: var(--bureau-link); }
+    .o-jcard__destination:hover .o-jcard__label { text-decoration: underline; }
+    > span.o-jcard__link { color: var(--mo-text-2); overflow-wrap: anywhere; }
+  }
+  .o-jcard__left {
+    order: 2;
+    display: flex;
+    align-items: center;
+    flex-flow: row wrap;
+    gap: var(--mo-s-2) var(--mo-s-5);
+    padding: var(--mo-s-3) var(--mo-s-6);
+    border-block-start: var(--bureau-border);
+    &:empty { display: none; }
+    :is(button,a) { margin: 0; color: var(--bureau-link); font-weight: var(--mo-weight-bold); }
+    .o-jcard__link:hover { text-decoration: underline; }
+  }
+  [data-journal="sales"] [data-featured] { background: var(--bureau-wash); }
+  .o-jcard:not([data-journal]) { padding: var(--journal-inset); min-block-size: calc(4 * var(--mo-s-11)); }
+  @container (width < 27em) {
+    .o-jcard__head { padding: var(--mo-s-3) var(--mo-s-5); gap: 0 var(--mo-s-3); }
+    .o-jcard__stat { margin-inline: var(--mo-s-5); }
+    .o-jcard__stat[data-featured] .o-jcard__destination,
+    .o-jcard__stat[data-featured]:not(:has(a)) { padding-inline: var(--mo-s-5); }
+    .o-jcard__left { padding-inline: var(--mo-s-5); }
+  }
+  @media (width < 48em) {
+    --journal-inset: var(--mo-s-3);
+    .o-jdash-header { padding-block: var(--mo-s-4); }
+    .o-jdash-header a { padding-inline: var(--mo-s-4); }
+    .o-jdash { grid-template-columns: minmax(0, 1fr); }
   }
 }
