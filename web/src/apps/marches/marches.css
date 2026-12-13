@@ -1221,3 +1221,74 @@ html[data-customer] .tender-workboard .o-dragboard {
   block-size: auto;
   flex-wrap: wrap;
 }
+
+/* Keep the tender estimate aligned when dates or qualification names wrap. */
+html[data-customer] .o-action-manager:has(.tender-workboard),
+html[data-customer] .o-form-view[data-form="marches.tender.form"] {
+  --o-field-h: var(--design-hit);
+
+  :is(.o-searchview__box, .o-searchview__input, .o-searchview__toggle, .o-facet__remove, .o-btn, .o-smart,
+      .o-form-crumbs__parent, .o-date__btn, .o-field__input, .o-sheet__title-input, .o-notebook__tab) {
+    min-block-size: var(--design-hit);
+    min-inline-size: var(--design-hit);
+  }
+
+  .o-cp__start { gap: var(--mo-s-3); }
+  .o-form-crumbs__parent { display: inline-flex; align-items: center; }
+  .o-breadcrumbs__title, .o-sheet__title-input {
+    font-family: var(--mo-font-display);
+    font-weight: var(--mo-weight-wordmark);
+  }
+
+  .o-field__label { color: var(--design-muted); font-weight: var(--mo-weight-bold); }
+  .o-sheet__groups .o-field { gap: var(--mo-s-2); margin-block-end: var(--mo-s-3); }
+  .o-mp-col__sum { text-align: end; font-weight: var(--mo-weight-bold); }
+  .tender-card .o-mp-card__amount {
+    gap: var(--mo-s-2);
+    font-size: var(--mo-text-xl);
+    font-weight: var(--mo-weight-display);
+    text-align: end;
+    line-height: var(--mo-leading-tight);
+  }
+
+  .o-mp-card__facts dd { font-variant-numeric: tabular-nums; }
+  :is(.o-mp-card__title, .o-mp-card__link, .o-smart, .o-form-crumbs__parent):focus-visible { box-shadow: var(--mo-focus); }
+
+  @media (width < 48em) {
+    --design-hit: var(--mo-s-10);
+    --o-sheet-pad: var(--mo-s-4);
+
+    .o-cp { padding-inline: var(--mo-s-2); }
+    .o-cp__start { gap: var(--mo-s-2); }
+    .o-cp__start .o-btn { padding-inline: var(--mo-s-2); }
+    .o-form-crumbs__parent {
+      max-inline-size: 38%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: var(--mo-leading-tight);
+    }
+
+    .o-statusbar__buttons { inline-size: 100%; }
+    .o-statusbar__buttons > .o-btn {
+      flex: 1 1 calc(50% - var(--mo-s-3));
+      white-space: normal;
+      justify-content: center;
+    }
+
+    .o-statusbar__steps { flex-wrap: wrap; gap: var(--mo-s-2); inline-size: 100%; mask-image: none; }
+    .o-statusbar__step {
+      flex: 1 1 auto;
+      justify-content: center;
+      border-radius: var(--mo-r-sm);
+      padding-inline: var(--mo-s-3);
+      font-size: var(--mo-text-sm);
+    }
+
+    .o-statusbar__step::after { content: none; }
+
+    .o-smart-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); inline-size: 100%; }
+    .o-smart { inline-size: 100%; }
+    .o-sheet__groups .o-field { grid-template-columns: minmax(0, 1fr); }
+    .o-smart__label { white-space: normal; overflow-wrap: anywhere; }
+  }
+}
