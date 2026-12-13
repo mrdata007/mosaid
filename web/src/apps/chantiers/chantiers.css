@@ -545,7 +545,33 @@
     .o-searchview__toggle { block-size: auto; }
   }
 
+  .o-kanban__entry {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+  }
+
+  .o-kanban__card:has(+ .o-cw-add) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .o-kanban__entry .o-cw-add {
+    justify-content: center;
+    color: var(--design-selected-ink);
+    background: var(--o-color-surface);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-block-start: 0;
+    border-radius: 0 0 var(--mo-r-md) var(--mo-r-md);
+    box-shadow: none;
+    font-size: var(--mo-text-md);
+  }
+
+  .o-kanban__entry .o-cw-add:hover { background: var(--design-selected); }
+  .o-kanban__entry .o-cw-add:focus-visible { box-shadow: var(--mo-focus); }
+
   .o-kanban__card {
+    flex: 1;
     padding: var(--mo-s-5);
     gap: var(--mo-s-3);
     border-radius: var(--mo-r-md);

@@ -211,6 +211,27 @@ describe('chantiers kanban, list and create', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/chantiers/chantiers/${siteId(1)}`));
   });
 
+  it('the site card opens a material request for that site in one action without submitting it', async () => {
+    const { user, router, calls } = renderAt('/a/chantiers/chantiers', { role: 'chef' });
+    const shortcut = await screen.findByRole('link', { name: /Demander du matériel · Villa Bouskoura/ });
+    expect(shortcut.closest('[role="button"]')).toBeNull();
+    expect(shortcut).toHaveAttribute('href', `/a/chantiers/demande?p=${siteId(1)}`);
+    shortcut.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByPlaceholderText('par ex. ciment 50 kg')).toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?p=${siteId(1)}`);
+    expect(calls(siteRequestsDraft.name)).toHaveLength(0);
+  });
+
+  it.each([
+    ['/a/chantiers/chantiers', 'achats', 'Villa Bouskoura'],
+    ['/a/chantiers/chantiers?f=archived', 'owner', 'Hangar Ain Sebaa'],
+  ] as const)('hides the request shortcut on %s for %s', async (path, role, name) => {
+    renderAt(path, { role });
+    await screen.findByText(name);
+    expect(screen.queryByRole('link', { name: /Demander du matériel/ })).toBeNull();
+  });
+
   it('the site row rule: the chief sees only the site he is a member of', async () => {
     renderAt('/a/chantiers/chantiers', { role: 'chef' });
     await screen.findByText('Villa Bouskoura');
