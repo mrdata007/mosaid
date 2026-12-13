@@ -26,7 +26,7 @@ import { anyValue, floorSteps } from '../apercu';
 import { FABRICATION } from '../app';
 import { confirmInput, reasonText } from '../consommations';
 import { FAB_PRODUCTS, FAB_RUNS, fabricationServer, stepId, usageId, workerId, type FabricationOptions } from '../fixtures';
-import { ORDRE_FORM, closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, runSmartButtons, validateRun, type Run } from '../ordres';
+import { ORDRE_FORM, closeInput, minutesText, runActions, runBanner, runCode, runCreateInput, runDraft, runRef, runSmartButtons, splitQuantities, validateRun, type Run } from '../ordres';
 import { addStepInput, productDraft, productSaveInput, stepsSaveInput, validateProduct, type Product } from '../produits';
 
 const VIEWS: ViewRenderers = {
@@ -106,6 +106,30 @@ describe('runs: pure rules', () => {
     expect(live(run('closed'))).toEqual([]);
     expect(live(run('cancelled'))).toEqual([]);
     expect(runActions(null).filter((a) => !a.stub)).toEqual([]);
+  });
+
+  it('offers split and removal only to planners on untouched orders with enough quantity', () => {
+    const live = (r: Run) => ORDRE_FORM.gear!(r).map((a) => [a.id, a.needs]);
+    const open = { ...run('open'), canReplan: true, quantity: '1.000' };
+    expect(live(open)).toEqual([['duplicate', ['production.manage']], ['split', ['production.manage']], ['delete', ['production.manage']]]);
+    expect(live({ ...open, quantity: '0.001' }).map((a) => a[0])).toEqual(['duplicate', 'delete']);
+    for (const run of [{ ...open, canReplan: false }, { ...open, status: 'closed' as const }, { ...open, status: 'cancelled' as const }]) {
+      expect(live(run)).toEqual([['duplicate', ['production.manage']]]);
+    }
+    expect(ORDRE_FORM.gear!(null)).toEqual([]);
+  });
+
+  it('copies product, quantity and store only into a new draft', () => {
+    const source = { ...run('closed'), quantity: '2.125', locationId: 'store', projectId: 'old' };
+    const draft = ORDRE_FORM.duplicate!(source, runDraft(null));
+    expect(runCreateInput(draft)).toEqual({ productId: source.productId, quantity: 2.125, locationId: 'store', projectId: null });
+    expect(draft.lines).toEqual([]);
+  });
+
+  it('previews the remaining thousandths before sending anything', () => {
+    expect(splitQuantities('2.125', '0,126')).toEqual({ qty: 0.126, remaining: '1,999' });
+    expect(splitQuantities('2.125', '2.124')).toEqual({ qty: 2.124, remaining: '0,001' });
+    for (const value of ['0', '', 'abc', '-1', '2.125', '3', '0,0001', '1.9999']) expect(splitQuantities('2.125', value)).toBeNull();
   });
 
   it('banner: an abnormal run says why; a run with something to check says so; a closed run says nothing', () => {

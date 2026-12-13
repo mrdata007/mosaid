@@ -31,13 +31,14 @@ import {
   runsGet,
   runsList,
   runsSetAbnormal,
+  runsSplit,
   usagesAdd,
   usagesLots,
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useId, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -357,6 +358,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   titleStar: true,
   title: (r) => (r ? runRef(r) : null),
   toDraft: runDraft,
+  duplicate: (r, base) => ({ ...base, product: { value: r.productId, label: r.productName }, qty: qtyInput(r.quantity), location: r.locationId }),
   validate: (d) => validateRun(d),
   save: (client, d) => createRun(client, d),
   saveErrorKeys: {
@@ -374,13 +376,18 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   ],
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   banner: (r) => runBanner(r),
+  notice: SplitLinks,
   sheetBadge: (r) => (r.status === 'closed' && r.costDeclared ? { labelKey: costKey('declaredBadge'), tone: 'warning' } : null),
   smartButtons: runSmartButtons,
   actions: (r) => runActions(r),
-  gear: (r) => (r ? [
+  gear: (r) => r ? [
     ...(r.status !== 'cancelled' ? [ra('printLabels', { dialog: OrderLabel })] : []),
-    ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true }),
-  ] : []),
+    ra('duplicate', { needs: MANAGE, opens: 'duplicate' }),
+    ...(r.canReplan && r.status === 'open' ? [
+      ...(Number(r.quantity) > 0.001 ? [ra('split', { needs: MANAGE, dialog: SplitRunDialog })] : []),
+      ra('delete', { needs: MANAGE, destructive: true, dialog: RemoveRunDialog }),
+    ] : []),
+  ] : [],
   left: [
     {
       id: 'product',
@@ -717,7 +724,92 @@ export function AbnormalDialog({ rec, onClose }: { rec: Run; onClose: () => void
 
 // ---- Annuler l'ordre (W2-E) -------------------------------------------------------------------------------------
 
-export function CancelRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+function SplitLinks({ rec }: { rec: Run }) {
+  const label = useLabel();
+  if (!rec.splitFromId && !rec.splitChildren?.length) return null;
+  return (
+    <div className="o-fab-split-links">
+      {rec.splitFromId && (
+        <>
+          <Link to={`/a/fabrication/ordres/${rec.splitFromId}`}>{label(k('split.source'))}</Link>
+          <bdi>{rec.splitReason}</bdi>
+        </>
+      )}
+      {rec.splitChildren?.map((row) => (
+        <Link key={row.id} to={`/a/fabrication/ordres/${row.id}`}>
+          {tf('runs.split.child', { ref: runRef(row), qty: qtyInput(row.quantity), status: label(RUN_STATE[row.status].labelKey) })}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Only complete thousandths can be assigned to either order. */
+export function splitQuantities(total: string, text: string) {
+  const qty = parseQty(text);
+  if (qty === null || qty <= 0 || qty >= Number(total) || /[.,]\d{4}/.test(text.trim())) return null;
+  const rest = Math.round(Number(total) * 1000) - Math.round(qty * 1000);
+  if (rest <= 0 || Math.round(qty * 1000) / 1000 !== qty) return null;
+  return { qty, remaining: qtyInput((rest / 1000).toFixed(3)) };
+}
+
+function SplitRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const fid = useId();
+  const [qty, setQty] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const last = useRef<{ key: string; id: string } | null>(null);
+  const parts = splitQuantities(rec.quantity, qty);
+  async function submit() {
+    if (busy || !parts || !reason.trim()) return;
+    const key = JSON.stringify([rec.id, rec.quantity, parts.qty, reason.trim()]);
+    if (last.current?.key !== key) last.current = { key, id: crypto.randomUUID() };
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { id } = await client.callOp(runsSplit, {
+        clientEventId: last.current.id, runId: rec.id, expectedQuantity: Number(rec.quantity), quantity: parts.qty, reason: reason.trim(),
+      });
+      await queryClient.invalidateQueries();
+      onClose();
+      navigate(`/a/fabrication/ordres/${id}`);
+    } catch (e) {
+      if (runCode(e) === 'invalid_transition') {
+        setMessage(label(k('split.changed')));
+        await queryClient.invalidateQueries();
+      } else setMessage(runRefusalText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={label(k('actions.split'))} onClose={onClose} buttons={[
+      { label: label(k('actions.split')), primary: true, disabled: busy || !parts || !reason.trim(), onClick: () => void submit() },
+      { label: label(k('dialog.back')), onClick: onClose },
+    ]}>
+      <p className="o-fab-dialog__text">{tf('runs.split.intro', { ref: runRef(rec), qty: qtyInput(rec.quantity) })}</p>
+      <div className="o-fab-dialog__fields o-fab-replan">
+        <label className="o-fab-dialog__label" htmlFor={fid}>{label(k('split.qty'))}</label>
+        <input id={fid} className="o-field__input" inputMode="decimal" dir="ltr" disabled={busy} value={qty} onChange={(e) => setQty(e.target.value)} />
+        <p className="o-fab-dialog__hint" aria-live="polite">{parts ? tf('runs.split.remaining', { qty: parts.remaining }) : label(k('split.range'))}</p>
+        <label className="o-fab-dialog__label" htmlFor={fid + '-why'}>{label(k('cancel.reason'))}</label>
+        <textarea id={fid + '-why'} className="o-field__input o-field__textarea" maxLength={500} disabled={busy} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+      {message && <p className="o-fab-dialog__error" role="alert">{message}</p>}
+    </Dialog>
+  );
+}
+
+function RemoveRunDialog(props: { rec: Run; onClose: () => void }) {
+  return <CancelRunDialog {...props} remove />;
+}
+
+export function CancelRunDialog({ rec, onClose, remove }: { rec: Run; onClose: () => void; remove?: boolean }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -733,12 +825,12 @@ export function CancelRunDialog({ rec, onClose }: { rec: Run; onClose: () => voi
     setBusy(true);
     setMessage(null);
     try {
-      await client.callOp(runsCancel, { runId: rec.id, reason: reason.trim() });
+      await client.callOp(runsCancel, { runId: rec.id, reason: reason.trim(), ...(remove ? { untouchedQuantity: Number(rec.quantity) } : {}) });
       await queryClient.invalidateQueries();
       toast.success(label(k('cancel.done')));
       onClose();
     } catch (e) {
-      setMessage(runRefusalText(e));
+      setMessage(remove && runCode(e) === 'invalid_transition' ? label(k('split.changed')) : runRefusalText(e));
       if (runCode(e) === 'invalid_transition') await queryClient.invalidateQueries();
     } finally {
       setBusy(false);
@@ -747,15 +839,15 @@ export function CancelRunDialog({ rec, onClose }: { rec: Run; onClose: () => voi
 
   return (
     <Dialog
-      title={label(k('cancel.title'))}
+      title={label(k(remove ? 'actions.delete' : 'cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k(remove ? 'actions.delete' : 'cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('dialog.back')), onClick: onClose },
       ]}
     >
-      <p className="o-fab-dialog__text">{label(k('cancel.body'))}</p>
-      <div className="o-fab-dialog__fields">
+      <p className="o-fab-dialog__text">{remove ? tf('runs.split.remove', { ref: runRef(rec) }) : label(k('cancel.body'))}</p>
+      <div className="o-fab-dialog__fields o-fab-replan">
         <label className="o-fab-dialog__label" htmlFor={fid}>
           {label(k('cancel.reason'))}
         </label>

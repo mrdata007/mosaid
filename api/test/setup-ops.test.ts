@@ -497,6 +497,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'stock.post': async () => ({ itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
   'runs.open': async () => ({}),
   'runs.create': async () => ({ clientEventId: randomUUID(), productId: prod.product, quantity: 1 }),
+  'runs.split': async () => ({ clientEventId: randomUUID(), runId: await asOwner('SELECT app.create_production_run($1, 2)::text AS id', [prod.product]), expectedQuantity: 2, quantity: 1, reason: 'probe' }),
   'runs.close': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]) }),
   'runs.set_abnormal': async () => ({ runId: run, abnormal: false }),
   // W2-E (0680): a fresh run per call (a cancelled run stays cancelled)

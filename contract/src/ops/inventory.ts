@@ -424,6 +424,10 @@ export const runsGet = defineOp({
   input: z.strictObject({ runId: Id }),
   output: RunRow.extend({
     abnormalReason: z.string().nullable(),
+    canReplan: z.boolean().optional(),
+    splitFromId: Id.nullable().optional(),
+    splitReason: z.string().nullable().optional(),
+    splitChildren: z.array(RunRow.pick({ id: true, number: true, year: true, quantity: true, status: true })).optional(),
     /** W2-E (0680): the run's store (null = the default warehouse) and its name. */
     locationId: Id.nullable(),
     locationName: z.string().nullable(),

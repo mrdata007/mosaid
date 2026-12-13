@@ -837,6 +837,11 @@ export const INVENTORY_ENTRIES = [
                     'projectName', r.project_name, 'unitCode', r.unit_code, 'costDeclared', r.cost_declared,
                     'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
                     'locationId', r.location_id, 'locationName', r.location_name, 'cancelReason', r.cancel_reason,
+                    'canReplan', app.run_can_replan(r.id), 'splitFromId', r.split_from_id, 'splitReason', r.split_reason,
+                    'splitChildren', coalesce((
+                      SELECT json_agg(json_build_object('id', c.id, 'number', c.number, 'year', c.year, 'quantity', c.quantity::text, 'status', c.status)
+                                      ORDER BY c.year, c.number)
+                        FROM public.production_runs c WHERE c.company_id = r.company_id AND c.split_from_id = r.id), '[]'::json),
                     'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN
                       (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = r.output_movement_id) END,
                     'minutes', (SELECT coalesce(sum(tm.minutes), 0) FROM tm),
