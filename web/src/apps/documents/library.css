@@ -133,8 +133,8 @@ html[data-customer] .o-docs[data-bureau="library"] {
     background: color-mix(in srgb, currentColor 8%, var(--bureau-card));
     border-radius: var(--mo-r-md);
   }
-  .o-docs__thumb[data-kind="excel"] { color: var(--mo-ok-ink); background: var(--mo-ok-bg); }
-  .o-docs__thumb[data-kind="pdf"] { color: var(--mo-danger-ink); background: var(--mo-danger-bg); }
+  .o-docs__thumb[data-kind="excel"] { color: var(--design-positive-ink); background: var(--design-positive-bg); }
+  .o-docs__thumb[data-kind="pdf"] { color: var(--o-color-text-danger); background: var(--design-danger-bg); }
   .o-docs__thumb[data-kind="word"] { color: var(--bureau-link); }
   .o-docs__thumb-icon { inline-size: var(--mo-s-8); block-size: var(--mo-s-8); }
   .o-docs__file-meta {
@@ -175,8 +175,8 @@ html[data-customer] .o-docs[data-bureau="library"] {
     font-weight: 600;
     background: var(--bureau-page);
   }
-  .o-docs__expiry-dot[data-state="expired"] { color: var(--mo-danger-ink); background: var(--mo-danger-bg); }
-  .o-docs__expiry-dot[data-state="soon"] { color: var(--mo-warn-ink); background: var(--mo-warn-bg); }
+  .o-docs__expiry-dot[data-state="expired"] { color: var(--o-color-text-danger); background: var(--design-danger-bg); }
+  .o-docs__expiry-dot[data-state="soon"] { color: var(--o-color-badge-warning-text); background: var(--o-color-badge-warning); }
   .o-docs__expiry-dot::before { background: currentColor; }
   .o-docs__inspector-head { padding: var(--mo-s-3) var(--mo-s-5); border-block-end: var(--bureau-border); }
   .o-docs__created { font-size: var(--bureau-small); color: var(--mo-muted); font-variant-numeric: tabular-nums; }
