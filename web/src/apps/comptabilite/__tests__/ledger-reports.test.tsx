@@ -31,9 +31,9 @@ const entry = {
   label: 'TEST facture', totalCentimes: '2366231245', sourceType: 'invoice', sourceId: id, sourceEvent: 'post',
   reversesId: null, crossedYear: false,
 };
-function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view']) {
+function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view'], plan = demoPlan({ state: 'active' })) {
   const transport = fixtureTransport([
-    ...first, fixture(mePermissions, rights), ...companyServer(), fixture(ledgerSettings, settings),
+    ...first, fixture(planStatus, plan), fixture(mePermissions, rights), ...companyServer(), fixture(ledgerSettings, settings),
     fixture(ledgerJournals, []), fixture(ledgerEntryGet, { ...entry, createdAt: start, cashCountId: null, lines: [] }),
   ], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'TEST' } },
@@ -108,9 +108,8 @@ it('VAT review forgets a checked preview after a same-month refresh and fetches 
 });
 
 it('a read-only plan prevents manual entry both from the journal and the direct OD URL', async () => {
-  const { calls } = mount('journal-cgnc?new=OD', [
-    fixture(planStatus, demoPlan({ access: 'read_only' })), fixture(ledgerEntries, []),
-  ], ['ledger.view', 'ledger.post_manual']);
+  const { calls } = mount('journal-cgnc?new=OD', [fixture(ledgerEntries, [])],
+    ['ledger.view', 'ledger.post_manual'], demoPlan({ access: 'read_only' }));
   await waitFor(() => expect(calls(ledgerEntries.name)).toHaveLength(1));
   expect(calls(ledgerRules.name)).toHaveLength(0);
   expect(screen.queryByRole('link', { name: 'Nouvelle écriture' })).toBeNull();
