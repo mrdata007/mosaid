@@ -23,6 +23,6 @@
 | FR clair · 1280 × 800 | [Avant](achats-avant-1280-fr-light.png) | [Après](achats-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](achats-avant-390-ar-dark.png) | [Après](achats-apres-390-ar-dark.png) |
 
-## Bureau · deuxième version
+## Bureau · Option 1
 
-Le volet latéral réunit les deux groupes de demandes. Le fournisseur ouvre la ligne et le montant la termine. Les commandes confirmées gardent leurs colonnes de réception et de facturation.
+Le volet clair réunit les six filtres et les indicateurs. Dans la demande de prix, le nom du fournisseur et les montants précèdent les lignes. Les deux flèches restent alignées même si le titre occupe plusieurs lignes. Les parcours ont conservé le même nombre de gestes depuis la version précédente de Bureau. Le tableau compare avec la version initiale.
