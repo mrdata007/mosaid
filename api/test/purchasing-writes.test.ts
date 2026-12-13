@@ -196,6 +196,61 @@ describe('Achats writes', () => {
     expect(Number(await woodQty())).toBe(before + 8);
   });
 
+  it('refuses a direct receipts.post by Achats on an unpriced standalone receipt without moving stock', async () => {
+    const buyer = tok(L, 'achats');
+    const draft = await op('receipts.draft', buyer, {
+      clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [{ itemId: L.cat.wood, qty: 4 }],
+    });
+    expect(draft.status).toBe(200);
+    const receiptId = draft.body.data!.id;
+    const before = await woodQty();
+    expect(await op('receipts.post', buyer, { receiptId, clientEventId: randomUUID() })).toMatchObject({
+      status: 400, body: { code: 'price_required' },
+    });
+    expect(await woodQty()).toBe(before);
+    expect((await op('receipts.get', buyer, { receiptId })).body.data).toMatchObject({
+      status: 'draft', number: null, purchaseOrderId: null, valuation: { mine: false },
+      lines: [{ lineTotalCentimes: null, vatCentimes: null }],
+    });
+    expect((await op('receipts.cancel', buyer, { clientEventId: randomUUID(), receiptId, reason: 'TEST' })).status).toBe(200);
+  });
+
+  it('intersects my_valuations and draft, excluding priced drafts and receipts assigned to someone else', async () => {
+    const owner = tok(L, 'owner');
+    const buyer = tok(L, 'achats');
+    const line = { itemId: L.cat.wood, qty: 1 };
+    const make = async () => {
+      const result = await op('receipts.draft', buyer, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [line],
+      });
+      expect(result.status).toBe(200);
+      return result.body.data!.id;
+    };
+    const first = await make();
+    const priced = await make();
+    const second = await make();
+    expect((await op('receipts.update', owner, {
+      clientEventId: randomUUID(), receiptId: priced, lines: [{ ...line, lineTotalCentimes: 1200, vatCentimes: 200 }],
+    })).status).toBe(200);
+    const list = async (token: string, filters: string[]) => {
+      const result = await op('receipts.list', token, { filters });
+      expect(result.status).toBe(200);
+      return result.body.data;
+    };
+    expect((await list(owner, ['draft']))!.rows).toContainEqual(expect.objectContaining({ id: priced, valuation: null }));
+    const queue = await list(owner, ['my_valuations', 'draft']);
+    expect(queue).toMatchObject({ total: 2, totals: { count: 2 } });
+    expect(queue!.rows).toEqual(expect.arrayContaining([first, second].map(id =>
+      expect.objectContaining({ id, status: 'draft', valuation: expect.objectContaining({ mine: true }) }))));
+    expect(await list(owner, ['draft', 'my_valuations'])).toEqual(queue);
+    expect(await list(buyer, ['draft', 'my_valuations'])).toMatchObject({ total: 0, rows: [] });
+    expect(await list(owner, ['posted', 'my_valuations'])).toMatchObject({ total: 0, rows: [] });
+    for (const receiptId of [first, priced, second]) {
+      expect((await op('receipts.cancel', owner, { clientEventId: randomUUID(), receiptId, reason: 'TEST' })).status).toBe(200);
+    }
+    expect(await list(owner, ['draft', 'my_valuations'])).toMatchObject({ total: 0, rows: [] });
+  });
+
   it('another company -> 404 on every write; an event id of company L reused in B is B’s own; roles without the code -> 403', async () => {
     const d = (await op('purchase_orders.create', tok(L, 'achats'), { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: LINES() })).body.data!.id as string;
     const r = (await op('receipts.draft', tok(L, 'achats'), { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [{ itemId: L.cat.wood, qty: 1 }] })).body.data!.id as string;
