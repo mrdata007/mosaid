@@ -21,3 +21,7 @@
 |---|---|---|
 | FR clair · 1280 × 800 | [Avant](devis-avant-1280-fr-light.png) | [Après](devis-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](devis-avant-390-ar-dark.png) | [Après](devis-apres-390-ar-dark.png) |
+
+## Bureau · deuxième version
+
+Les filtres occupent le volet latéral sur grand écran. Le nom et le numéro permettent de retrouver un devis dans la page ouverte. Sur téléphone, le sélecteur permet de passer à un dossier éloigné en deux gestes.

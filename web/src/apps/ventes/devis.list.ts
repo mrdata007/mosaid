@@ -23,6 +23,7 @@ export const DEVIS_LIST = defineList({
   op: quotesList,
   key: 'ventes.devis.list',
   phoneCards: true,
+  bureauList: { partner: 'customer', amount: 'total' },
   banner: DevisTabs,
   emptyActions: true,
   emptyHelp: { titleKey: 'ventes:devis.emptyTitle', bodyKeys: ['ventes:devis.emptyHelp'] },
@@ -32,7 +33,7 @@ export const DEVIS_LIST = defineList({
     { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
     { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136, narrowHide: true },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
-    { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'avatar', monogram: true, value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 116, narrowHide: true },
     { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
