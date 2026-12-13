@@ -270,8 +270,22 @@ export const accountingDashboard = defineOp({
   }),
 });
 
+/** Only internal intervals between issued numbers. A first number above 1 is valid on takeover. */
+export const accountingInvoiceGaps = defineOp({
+  name: 'accounting.invoice_gaps',
+  input: z.strictObject({ offset: z.number().int().min(0).max(2147483600).default(0) }),
+  output: z.array(z.strictObject({
+    kind: z.enum(['invoice', 'credit_note']),
+    year: z.number().int(),
+    beforeId: Id, beforeRef: z.string(),
+    afterId: Id, afterRef: z.string(),
+    first: z.number().int().positive(), last: z.number().int().positive(),
+  })).max(31),
+});
+
 export const ACCOUNTING_OPS = [
   accountingDashboard,
+  accountingInvoiceGaps,
   paymentsList,
   supplierPaymentsList,
   paymentsGet,

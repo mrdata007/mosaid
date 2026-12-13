@@ -1,6 +1,6 @@
 // C-01 Tableau de bord: one card per section the server sent (null = no card, never a 0), the figures as the
 // server gave them, each count a link to the list with the same filter; nothing to show -> the empty state.
-import { accountingDashboard, mePermissions } from '@erp/contract';
+import { accountingDashboard, accountingInvoiceGaps, mePermissions } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -81,6 +81,34 @@ describe('dashboardCards', () => {
 });
 
 describe('Tableau de bord screen', () => {
+  it('reviews numbering only on request, with both source documents and a bounded next page', async () => {
+    const user = userEvent.setup();
+    const id = (n: number) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const gap = (n: number) => ({
+      kind: 'invoice' as const, year: 2026, first: n + 1, last: n + 2,
+      beforeId: id(n), beforeRef: `FA-${n}`, afterId: id(n + 3), afterRef: `FA-${n + 3}`,
+    });
+    const result = fixture(accountingInvoiceGaps, ({ offset }) => offset
+      ? [{ ...gap(1), kind: 'credit_note' as const, last: 2, afterId: id(3), beforeRef: 'AV-1', afterRef: 'AV-3' }]
+      : Array.from({ length: 31 }, (_, i) => gap(i * 4 + 1)));
+    const { calls } = renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(), result],
+      ['sales.view', 'payments.view', 'numbering.view']);
+    const open = await screen.findByRole('button', { name: 'Trous dans la numérotation' });
+    expect(calls('accounting.invoice_gaps')).toHaveLength(0);
+    await user.click(open);
+    const modal = within(await screen.findByRole('dialog'));
+    expect(await modal.findByText('2–3')).toBeVisible();
+    expect(modal.getByText('FA-1').closest('a')).toHaveAttribute('href', `/a/comptabilite/factures/${id(1)}`);
+    expect(modal.getByText('FA-4').closest('a')).toHaveAttribute('href', `/a/comptabilite/factures/${id(4)}`);
+    expect(modal.queryByText('FA-121')).toBeNull();
+    await user.click(modal.getByRole('button', { name: 'Suivant' }));
+    expect(await modal.findByText('2')).toBeVisible();
+    expect(modal.getByText('AV-3').closest('a')).toHaveAttribute('href', `/a/comptabilite/avoirs/${id(3)}`);
+    expect(modal.getByRole('button', { name: 'Suivant' })).toBeDisabled();
+    await user.click(modal.getByRole('button', { name: 'Précédent' }));
+    expect(await modal.findByText('2–3')).toBeVisible();
+  });
+
   it('opens the translated draft invoice and links to the upload and bank entry screens', async () => {
     const user = userEvent.setup();
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], [
@@ -102,7 +130,7 @@ describe('Tableau de bord screen', () => {
     const bills = screen.getByRole('article', { name: 'Factures fournisseurs' });
     expect(within(bills).getByRole('link', { name: 'Créer manuellement' })).toHaveAttribute('href', '/a/comptabilite/factures-fournisseurs/new');
     expect(screen.getByRole('article', { name: 'Espèces' })).toHaveTextContent(/12 500,75/);
-    // stubs (no op) are not drawn in the pilot build
+    // No numbering.view or sales.manage in this session.
     expect(screen.queryByText('Trous dans la numérotation')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
   });

@@ -343,6 +343,7 @@ export function requiredPlanForOp(opName: string, input: unknown): PlanTierValue
 export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'account.get',
   'accounting.dashboard',
+  'accounting.invoice_gaps',
   'activities.for_record',
   'activities.mine',
   'activities.my_summary',

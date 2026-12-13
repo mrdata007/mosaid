@@ -232,6 +232,7 @@ export const READ_OPS = new Set([
   'checks.get',
   'suppliers.get',
   'accounting.dashboard',
+  'accounting.invoice_gaps',
   // A3c Achats reads
   'purchase_orders.kpis',
   'purchase_orders.aggregate',
