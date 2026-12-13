@@ -124,6 +124,7 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
     key: `achats.${kind}.list`,
     phoneCards: true,
     rowId: (r) => r.id,
+    recordPreview: (r) => ({ id: r.id, name: r.supplierName, number: r.displayNumber, status: r.status }),
     columns,
     search: search(kind),
     sortFields: ['date', 'number', 'supplier', 'total', 'status'],
