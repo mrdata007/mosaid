@@ -42,7 +42,8 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   const location = useLocation();
   const copy = location.state?.duplicate;
   // Only pass the ID between screens. Read the source again under the current company and permissions.
-  const sourceId = isNew && def.duplicate && copy?.form === def.key && typeof copy.id === 'string' ? copy.id : null;
+  const navigate = useNavigate();
+  const sourceId = isNew && (def.duplicate || def.duplicateDialog) && copy?.form === def.key && typeof copy.id === 'string' ? copy.id : null;
   const readId = isNew ? sourceId : recordId;
   const q = def.useRecord(readId);
   const granted = usePermissions();
@@ -53,7 +54,9 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   }
   if (readId && q.isPending) return <Loading rows={6} />;
   if (readId && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
-  if ((readId && !q.data) || (isNew && def.createStub)) return <NotFound />;
+  if (readId && !q.data) return <NotFound />;
+  if (sourceId && def.duplicateDialog) return <def.duplicateDialog rec={q.data} onClose={() => void navigate(-1)} />;
+  if (isNew && def.createStub) return <NotFound />;
   return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} />;
 }
 
@@ -191,7 +194,7 @@ function FormScreen({ def, rec, isNew, source }: { def: AnyForm; rec: unknown; i
     setFailure(null);
     setFailureText(null);
     try {
-      if (action.opens === 'duplicate' && rec && def.duplicate) {
+      if (action.opens === 'duplicate' && rec && (def.duplicate || def.duplicateDialog)) {
         navigate(`${listPath}/new`, { state: { duplicate: { form: def.key, id: def.recordId(rec) } } });
       } else if (action.opens === 'preview' && rec) {
         navigate(`${listPath}/${encodeURIComponent(def.recordId(rec))}/apercu`, { state: location.state });

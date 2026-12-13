@@ -110,6 +110,10 @@
   },
   "switcher": "Changer de vue",
   "actionsMenu": {
+    "invoiceCopy": "Nouvelle facture indépendante. Vérifiez les prix et les dates. Les liens aux commandes, livraisons et paiements ne sont pas repris.",
+    "reenterPrices": "Le mode de prix HT ou TTC a changé. Saisissez les prix dans le mode actuel.",
+    "removeDraft": "Supprimer ce brouillon ?",
+    "keepDraft": "Le document sera annulé. Il restera consultable avec son historique.",
     "copyOf": "Copie de « {{name}} ». Vérifiez et complétez les informations avant d’enregistrer.",
     "share": "Partager",
     "access": "Seules les personnes qui ont déjà accès à cette fiche peuvent ouvrir ce lien.",

@@ -17,6 +17,8 @@
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
 import { CustomerAddress } from './customer-address';
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
+import { shareRecord } from '../../views/form/share-record';
+import { DuplicateInvoice } from './factures.new';
 import { createElement } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
@@ -415,6 +417,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // never typed from scratch in this form: an order / delivery notes (V5) or the list's "Nouveau" dialog (N2,
   // factures.new.tsx: one event id per dialog) make the draft, which then opens here
   createStub: true,
+  duplicateDialog: DuplicateInvoice,
   useRecord(id) {
     const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -476,12 +479,17 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
     if (r.kind === 'opening') return release;
-    const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
+    const copy: FormAction<Invoice>[] = r.kind === 'invoice'
+      ? [{ id: 'duplicate', labelKey: k('gear.duplicate'), opens: 'duplicate', needs: MANAGE }] : [];
+    const remove: FormAction<Invoice>[] = r.status === 'draft' ? [{
+      ...cancelDraftAction, id: 'delete', labelKey: k('gear.delete'),
+      confirm: { titleKey: 'views:actionsMenu.removeDraft', bodyKey: 'views:actionsMenu.keepDraft', confirmKey: k('cancelConfirm.confirm'), backKey: k('back') },
+    }] : [];
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
     if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
   },
   smartButtons: invoiceSmartButtons,
   left: [

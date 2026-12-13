@@ -25,6 +25,7 @@ import { creditPlan, creditRefusalOf, defaultEdits, defaultLot } from '../factur
 const creditInput = (rec: Parameters<typeof defaultEdits>[0], clientEventId: string) => ({ clientEventId, invoiceId: rec.id, ...(creditPlan(rec, defaultEdits(rec)) as { lines: { invoiceLineId: string; qty: number }[] }), date: null });
 import { demoInvoice, FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
+import { copiedInvoiceLines } from '../factures.new';
 import { salesServer } from '../fixtures';
 import { ApiFailure } from '../../../api/errors';
 
@@ -541,6 +542,47 @@ describe('V5 screens', () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+  });
+
+  it('copies only editable line values and never reinterprets an HT price as TTC or vice versa', () => {
+    const invoice = demoInvoice('posted', demoOrder('invoiced'));
+    for (const basis of [false, true]) {
+      const source = { ...invoice, pricesIncludeVat: basis };
+      const lines = copiedInvoiceLines(source, basis);
+      expect(lines).toHaveLength(source.lines.length);
+      expect(lines[0]!.price).not.toBe('');
+      expect(lines[0]!.description).toBe(source.lines[0]!.description);
+      expect(lines[0]).not.toHaveProperty('salesOrderLineId');
+      expect(lines[0]).not.toHaveProperty('deliveryNoteLineId');
+      expect(lines[0]).not.toHaveProperty('lineId');
+      expect(copiedInvoiceLines(source, !basis).every((l) => l.price === '')).toBe(true);
+    }
+  });
+
+  it('the gear offers a draft copy and a private link on posted invoices, never removal', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Partager' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Nouvelle facture indépendante');
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('a reader can share a draft link without being able to remove or duplicate it', async () => {
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: ['sales.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Supprimer/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Partager' })).toBeVisible();
+  });
+
+  it('removal cancels a draft once, only after confirmation', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+    expect(calls('invoices.cancel_draft')).toHaveLength(0);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler le brouillon' }));
+    await waitFor(() => expect(calls('invoices.cancel_draft').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
   });
 
   it('draft: Annuler asks, then invoices.cancel_draft; the order is to invoice again', async () => {

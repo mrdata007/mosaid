@@ -229,8 +229,20 @@ test('ventes: factures record', async ({ browser }) => {
     const c = await postedInvoice();
     await go(c.invoiceIds[0]);
     const items = await gearItems(page!);
-    for (const x of ['Dupliquer', 'Supprimer', 'Partager']) expect(items).not.toContain(x);
-    throw new Skip('not in live: replica stubs (absent from the live gear)');
+    expect(items).not.toContain('Supprimer');
+    await openMenu(page!, 'Partager');
+    await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
+    await page!.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
+    await openMenu(page!, 'Dupliquer');
+    await btn('Créer la facture brouillon').click();
+    await expect(page!).toHaveURL(/\/factures\/[0-9a-f-]{36}$/);
+    const id = page!.url().split('/').pop()!;
+    expect(id).not.toBe(c.invoiceIds[0]);
+    expect((await inv(id)).status).toBe('draft');
+    await openMenu(page!, 'Supprimer');
+    await btn('Annuler le brouillon').click();
+    await expect.poll(async () => (await inv(id)).status).toBe('cancelled');
+    expect((await inv(c.invoiceIds[0])).status).toBe('posted');
   });
 
   void take;

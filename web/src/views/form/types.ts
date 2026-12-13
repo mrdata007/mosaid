@@ -366,6 +366,8 @@ export interface FormDef<R, D, L = unknown> {
   toDraft: (rec: R | null) => D;
   /** Opt in to a copy. Start from new defaults and select reusable fields from the freshly loaded record. */
   duplicate?: (source: R, base: D) => D;
+  /** Forms whose normal creation flow is a standalone dialog, e.g. invoices. */
+  duplicateDialog?: ComponentType<{ rec: R; onClose: () => void }>;
   /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
   useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
