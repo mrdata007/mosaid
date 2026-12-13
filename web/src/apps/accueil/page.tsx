@@ -31,12 +31,12 @@ import { AccueilInstallCard } from '../../pwa/InstallCard';
 import { FinanceWeekTile } from './FinanceWeekTile';
 import { CashForecastTile } from './CashForecastTile';
 import { CalcTiles } from './CalcTiles';
-import { FitMoney, FitText } from './Fit';
+import { FitMoney, FitText, fitStyle } from './Fit';
 import { NextReceipts } from './NextReceipts';
 import { showStubs } from '../../views/replica';
 import { useApiClient, useOp } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatNumber0 } from '../../i18n/format';
+import { formatMoney, formatNumber0 } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
@@ -482,13 +482,13 @@ export function AccueilPage() {
   const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
   const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
   const today = (
-    <div className="o-bureau-day">
+    <>
       <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
       <aside className="design-work-side" aria-label={shellText('profile')}>
         <ProfilePanel canSeeActivities={w.activities} />
         <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
       </aside>
-    </div>
+    </>
   );
   const body = () => {
     const failed = asked.filter((q) => q.isError);
@@ -544,6 +544,7 @@ export function AccueilPage() {
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
+        {!showStubs() && <h1 className="o-home-title">{t('bureau.overview')}</h1>}
         {showStubs() ? (
           <>
             <TalkToSaid />
@@ -563,7 +564,6 @@ export function AccueilPage() {
         ) : (
           <div className="design-workspace o-bureau-home">
             <div className="design-work-main">
-              <h1>{t('bureau.overview')}</h1>
               {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
@@ -576,7 +576,9 @@ export function AccueilPage() {
                     </svg>
                     <div><span>{t('bureau.priority')}</span><h2>{t('urgent', { count: urgent.count })}</h2></div>
                   </div>
-                  <strong className="o-bureau-due"><FitMoney centimes={urgent.centimes} /></strong>
+                  <strong className="o-bureau-due" style={fitStyle(formatMoney(urgent.centimes))}>
+                    <Money centimes={urgent.centimes} />
+                  </strong>
                   {urgentTarget && (
                     <Link className="o-btn o-btn--primary" to={urgentTarget}>
                       {chase ? t('chaseOverdue') : t('reviewOverdue')}
