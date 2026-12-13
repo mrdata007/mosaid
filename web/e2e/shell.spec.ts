@@ -92,15 +92,21 @@ test('preview and record Back preserve the quote list filters', async ({ page })
   await page.locator('tr.o-list__row').first().click();
   const record = '/a/ventes/devis/' + FORM_QUOTES.draft;
   await expect(page).toHaveURL(record);
-  await page.getByRole('button', { name: 'Aperçu', exact: true }).click();
+  // The document reader puts secondary actions in the menu and links back to Devis.
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  const preview = page.getByRole('menuitem', { name: 'Aperçu', exact: true });
+  await expect(preview).toBeVisible();
+  await preview.click();
   await expect(page).toHaveURL(record + '/apercu');
   await expect(page.locator('.o-preview-view')).toBeVisible();
   const back = page.getByRole('link', { name: 'Retour', exact: true });
   await expect(back).toHaveAttribute('href', record);
   await back.click();
   await expect(page).toHaveURL(record);
-  await expect(back).toHaveAttribute('href', '/a/ventes/devis?f=draft');
-  await back.click();
+  await expect(page.getByRole('heading', { name: 'Détail du devis', exact: true })).toBeVisible();
+  const quotes = page.getByRole('link', { name: 'Devis', exact: true });
+  await expect(quotes).toHaveAttribute('href', '/a/ventes/devis?f=draft');
+  await quotes.click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\?f=draft$/);
 });
 

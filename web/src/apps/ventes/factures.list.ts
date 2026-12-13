@@ -38,9 +38,10 @@ export const FACTURES_LIST = defineList({
   phoneCards: true,
   banner: FacturesTabs,
   rowId: (r) => r.id,
+  recordPreview: (r) => ({ id: r.id, name: r.customerName, number: r.displayNumber, status: r.status }),
   columns: [
     { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : i18n.t('factureForm.draftTitle', { ns: 'ventes' })), sort: 'number', strong: true, width: 110 },
-    { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'customer', labelKey: f('columns.customer'), widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },
     // BTP-007: an opening has one amount (VAT not split): no HT cell, out of the HT sum, in the Total sum

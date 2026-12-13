@@ -12,6 +12,7 @@
 // N1: "Créer une livraison" (sales.manage) opens a dialog of what is left to deliver and makes a DRAFT delivery note
 // (stock moves only when it is validated in Inventaire). V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
@@ -131,6 +132,14 @@ export function orderSmartButtons(r: Order): SmartButton[] {
 
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
+  document: {
+    labelKey: 'ventes:commandeForm.preview.doc',
+    dates: (r) => [{ labelKey: 'ventes:commandeForm.orderDate', value: r.orderDate }],
+    canReviewLines: (r) => !r.locked,
+    party: (r) => r.customerName,
+    details: CustomerAddress,
+    editNeeds: MANAGE,
+  },
   refresh: 'document',
   usesCompany: true,
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)

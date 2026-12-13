@@ -32,11 +32,12 @@ export const COMMANDES_LIST = defineList({
   key: 'ventes.commandes.list',
   phoneCards: true,
   rowId: (r) => r.id,
+  recordPreview: (r) => ({ id: r.id, name: r.customerName, number: r.displayNumber, status: r.status }),
   columns: [
     { id: 'number', labelKey: 'ventes:commandes.columns.number', widget: 'text', value: (r) => r.displayNumber, sort: 'number', strong: true, width: 110 }, // BC-2026-0211 (as the Devis list, W10c)
     { id: 'orderDate', labelKey: 'ventes:commandes.columns.orderDate', widget: 'date', value: (r) => r.orderDate, sort: 'date', optional: 'show', width: 160 },
-    { id: 'customer', labelKey: 'ventes:commandes.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
-    { id: 'activity', labelKey: 'ventes:commandes.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 },
+    { id: 'customer', labelKey: 'ventes:commandes.columns.customer', widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'activity', labelKey: 'ventes:commandes.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 116 },
     { id: 'ht', labelKey: 'ventes:commandes.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'toInvoice', labelKey: 'ventes:commandes.columns.toInvoice', widget: 'money', value: (r) => r.toInvoiceHtCentimes, optional: 'hide', width: 122 },
     { id: 'total', labelKey: 'ventes:commandes.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, info: (r) => r.invoiceStatus === 'to_invoice', width: 122 }, // V-05: totals of orders to invoice in the text-info colour

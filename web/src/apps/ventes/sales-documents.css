@@ -244,3 +244,122 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
   .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
 }
+
+/* The clock's translated accessible name also explains what is overdue on screen. */
+[data-bureau][data-list^="ventes."] .o-activity-clock[data-state="overdue"] {
+  display: inline-flex;
+  gap: var(--mo-s-2);
+  inline-size: auto;
+  block-size: auto;
+  align-items: center;
+  background: var(--design-danger-bg);
+  color: var(--o-color-text-danger);
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: var(--mo-r-md);
+}
+[data-bureau][data-list^="ventes."] .o-activity-clock[data-state="overdue"]::after {
+  content: attr(aria-label);
+  white-space: normal;
+  font-size: var(--mo-text-xs);
+  line-height: 1.2;
+}
+[data-bureau][data-list^="ventes."] .o-cell__avatar { display: inline-flex; align-items: center; gap: var(--mo-s-3); }
+[data-bureau][data-list^="ventes."] .o-cell__avatar .o-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: var(--mo-s-8);
+  block-size: var(--mo-s-8);
+  border-radius: var(--mo-r-md);
+  background: var(--bureau-tint);
+  color: var(--bureau-link);
+}
+/* The desk reuses the active search, saved filters, selection and tab controls. */
+html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
+  .o-list__row [data-col="customer"] { font-weight: var(--mo-weight-bold); }
+  .o-list__row [data-col="number"] { color: var(--mo-muted); font-size: var(--mo-text-sm); }
+  .o-list__row [data-col="activity"] { text-align: center; }
+  .o-list__row [data-col="total"] .mo-money { font-weight: var(--mo-weight-display); }
+  .o-cell__avatar { max-inline-size: 100%; }
+  .o-avatar { font-size: var(--mo-text-xs); border-radius: 50%; }
+
+  /* In the split list the creation date and status share a row with the client and total. */
+  &[data-panel] [data-col="createdAt"] .o-cell__part + .o-cell__part { display: none; }
+
+  @media (width < 80em) {
+    &[data-panel] .o-breadcrumbs__title { font-size: var(--mo-text-2xl); }
+  }
+  @media (width < 48em) {
+    .o-list__row [data-col="status"] .o-badge {
+      padding-inline: var(--mo-s-2);
+      gap: var(--mo-s-1);
+    }
+  }
+
+  &[data-panel] .o-status-tabs {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: var(--mo-s-5) 0 0;
+    border-radius: 0;
+    border-block-start: var(--bureau-border);
+    gap: var(--mo-s-3);
+    overflow: auto;
+    .o-status-tabs__chip {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      inline-size: 100%;
+      color: var(--mo-text-2);
+      gap: var(--mo-s-4);
+      padding-inline: var(--mo-s-4);
+      font-size: var(--mo-text-md);
+    }
+    .o-status-tabs__chip::before {
+      content: '';
+      inline-size: var(--mo-s-3);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--mo-line-strong);
+    }
+    [data-tab="draft"]::before { background: var(--design-draft-mark); }
+    [data-tab="sent"]::before { background: var(--mo-indigo-300); }
+    [data-tab="accepted"]::before { background: var(--design-positive-ink); }
+    [data-tab="closed"]::before { background: var(--mo-line-strong); }
+    .o-status-tabs__chip[aria-pressed="true"] { color: var(--bureau-link); background: var(--bureau-selection); box-shadow: none; }
+    .o-status-tabs__chip[aria-pressed="true"]::before { background: currentColor; }
+    .o-status-tabs__chip[aria-pressed="false"]:hover { background: var(--bureau-tint); }
+  }
+  &:not([data-panel]) .o-status-tabs {
+    background: transparent;
+    padding: 0;
+    margin-block-end: 0;
+    .o-status-tabs__chip[aria-pressed="false"] { color: var(--mo-muted); background: var(--bureau-card); }
+    .o-status-tabs__chip:focus-visible { outline-color: var(--mo-indigo-300); }
+  }
+  @media (width < 48em) {
+    .o-list__row > [data-col="number"] { grid-area: 2 / 2; }
+    .o-list__row [data-col="customer"] { font-size: var(--mo-text-lg); }
+    .o-list__row [data-col="total"] .mo-money { font-size: var(--mo-touch-text-md); }
+    .o-list__row:has(.o-activity-clock[data-state="overdue"]) > [data-col="activity"] { grid-area: 4 / 2 / 5 / -1; justify-self: start; }
+  }
+}
+html[data-customer] [data-bureau] .o-desk-lines .o-credit-alert:not(:has([open])) {
+  background: transparent;
+  color: var(--o-color-badge-warning-text);
+  padding: 0;
+  margin: 0;
+  max-inline-size: none;
+  font-size: var(--mo-text-lg);
+  @media (width < 48em) { font-size: var(--mo-text-md); }
+  summary {
+    min-block-size: var(--mo-s-11);
+    font-weight: 500;
+    bdi { font-weight: 700; }
+    @media (width < 48em), (height < 45em) { min-block-size: var(--mo-s-10); }
+  }
+  border-block-end: var(--bureau-border);
+  border-radius: 0;
+  summary svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+}

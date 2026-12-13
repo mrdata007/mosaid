@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { CustomerAddress, useCustomerBlock } from './customer-address';
 import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import {
@@ -187,26 +188,7 @@ export function useSalesVatLineOptions(line: { vatRateBp: string | null }): Opti
   return vatOptionsFor(useVatOptions(), null, { keep: line.vatRateBp });
 }
 
-/** The customer's address block under the name (catalogue V-03: address lines, city, "ICE : …"). */
-export function useCustomerBlock(customer: Option | null): string | null {
-  const q = useOp(
-    customersList,
-    {
-      filters: [],
-      groupBy: null,
-      search: customer ? { field: 'name', text: customer.label } : null,
-      sort: { field: 'name', dir: 'asc' },
-      offset: 0,
-      limit: 8,
-      groupKey: null,
-    },
-    { enabled: customer !== null && customer.label !== '' },
-  );
-  const c = customer ? q.data?.rows.find((r) => r.id === customer.value) : undefined;
-  if (!c) return null;
-  const lines = [c.address, c.city, c.ice ? i18n.t('devisForm.iceLine', { ns: 'ventes', ice: c.ice }) : null].filter((x): x is string => Boolean(x));
-  return lines.length ? lines.join('\n') : null;
-}
+export { useCustomerBlock } from './customer-address';
 
 /** Item names for lines already saved (the quote stores the item id, the description and the unit): one items.names call for all the lines (GA-04). */
 export { useItemName };
@@ -328,6 +310,22 @@ function withNextStep(Own: ComponentType<{ rec: Quote }>): ComponentType<{ rec: 
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
+  document: {
+    labelKey: 'ventes:devisForm.preview.doc',
+    listLabelKey: 'ventes:bureau.quotes',
+    itemsLabelKey: 'ventes:bureau.lines',
+    totalLabels: {
+      'ventes:devisForm.totals.ht': 'views:bureau.htCentimes',
+      'ventes:devisForm.totals.vat': 'ventes:devisForm.line.vat',
+    },
+    dates: (r, d) => [
+      { labelKey: 'ventes:bureau.issued', value: r.quoteDate },
+      { labelKey: 'ventes:bureau.valid', value: d.validUntil },
+    ],
+    party: (r) => r.customerName,
+    details: CustomerAddress,
+    editNeeds: MANAGE,
+  },
   // GA-04: a save / Confirmer refreshes the quote's reads, not the shell and the catalogue lookups
   refresh: 'document',
   // GA-13: company VAT mode (HT vs TTC) for live line HT and totals before saving
