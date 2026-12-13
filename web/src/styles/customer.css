@@ -8,6 +8,13 @@
 
 html[data-customer] {
   --design-ink: var(--mo-ink);
+  /* Semantic pairs for customer documents and dashboards. Ink stays dark in both themes. */
+  --design-on-ink: var(--mo-nav-text);
+  --design-positive-ink: var(--mo-ok-ink);
+  --design-positive-bg: var(--mo-ok-bg);
+  --design-danger: var(--mo-danger);
+  --design-danger-bg: var(--mo-danger-bg);
+  --design-draft-mark: var(--mo-draft);
   --design-muted: #535467;
   --design-page: #f3f3f8;
   --design-sheet: #fff;

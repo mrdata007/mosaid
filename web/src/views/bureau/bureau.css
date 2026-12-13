@@ -1,11 +1,11 @@
 /* Bureau. Scoped tokens keep custom modules and replica screens independent. */
 html[data-customer] [data-bureau] {
-  --bureau-page: color-mix(in srgb, var(--mo-paper) 84%, var(--mo-ok-bg));
+  --bureau-page: color-mix(in srgb, var(--mo-paper) 84%, var(--design-positive-bg));
   --bureau-card: var(--mo-surface);
   --bureau-ink: var(--mo-ink);
-  --bureau-mint: color-mix(in srgb, var(--mo-ok-bg) 80%, var(--bureau-card));
-  --bureau-positive: var(--mo-ok-ink);
-  --bureau-on-dark: var(--mo-nav-text);
+  --bureau-mint: color-mix(in srgb, var(--design-positive-bg) 80%, var(--bureau-card));
+  --bureau-positive: var(--design-positive-ink);
+  --bureau-on-dark: var(--design-on-ink);
   --bureau-rule: color-mix(in srgb, var(--mo-text) 11%, transparent);
   --bureau-border: var(--o-hairline) solid var(--bureau-rule);
   --bureau-radius: var(--mo-s-5);
@@ -33,9 +33,9 @@ html[data-customer] [data-bureau] {
 }
 html[data-customer][data-theme="dark"] [data-bureau] {
   --bureau-page: var(--mo-ink);
-  --bureau-card: color-mix(in srgb, var(--mo-ok-bg) 14%, var(--mo-surface));
+  --bureau-card: color-mix(in srgb, var(--design-positive-bg) 14%, var(--mo-surface));
   --bureau-link: var(--mo-indigo-300);
-  --bureau-mint: var(--mo-ok-bg);
+  --bureau-mint: var(--design-positive-bg);
   --bureau-tint: color-mix(in srgb, var(--mo-indigo) 20%, var(--bureau-card));
 }
 html[data-customer] [data-bureau] :is(h1, h2, .o-breadcrumbs__title, .o-sheet__title, .o-state__title) {
@@ -65,7 +65,7 @@ html[data-customer] [data-bureau] :is(.o-btn, .o-cp__gear, .o-form-dirty__btn, .
 }
 html[data-customer] [data-bureau] .o-btn--primary {
   background: var(--mo-indigo);
-  color: var(--mo-nav-text);
+  color: var(--design-on-ink);
   border-color: transparent;
   box-shadow: none;
   border-radius: var(--mo-r-md);
@@ -293,7 +293,7 @@ html[data-customer] [data-bureau="form"] .o-field:not([data-readonly]) .o-field_
   font-size: var(--mo-text-md);
 }
 html[data-customer] [data-bureau="form"] .o-field .o-field__input:is(:focus, :focus-within) { border-color: var(--bureau-link); }
-html[data-customer] [data-bureau="form"] .o-field .o-field__input[aria-invalid="true"] { border-color: var(--mo-danger); }
+html[data-customer] [data-bureau="form"] .o-field .o-field__input[aria-invalid="true"] { border-color: var(--design-danger); }
 html[data-customer] [data-bureau="form"] .o-statusbar {
   gap: var(--mo-s-4);
   margin-block: 0 var(--bureau-gap);

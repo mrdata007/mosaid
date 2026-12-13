@@ -50,7 +50,7 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
   useLayoutEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }); }, [index]);
   const brand = 'Mosaid';
   return <aside className="o-desk-rail">
-    <span className="o-desk-logo" dir="ltr"><img src="/favicon.svg" alt="" />{brand}</span>
+    <span className="o-desk-logo" dir="ltr"><img src="/favicon.svg" alt={''} aria-hidden="true" />{brand}</span>
     <nav aria-label={title}>
       <strong>{title}</strong>
       <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
