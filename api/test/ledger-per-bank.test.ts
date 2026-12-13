@@ -137,6 +137,13 @@ describe('W4-5 API: per-bank ledger sub-accounts, journals, matching, and report
     expect(entriesBq2).toHaveLength(1);
     expect(entriesBq2[0]).toMatchObject({ journal: 'BQ2', totalCentimes: '30000' });
 
+    const detail = async (journal: string) => {
+      const [row] = await data<{ id: string }[]>('ledger.entries', ownerA, { journal, from: '2026-01-01', to: '2026-02-28' });
+      return data('ledger.entry_get', ownerA, { id: row!.id });
+    };
+    expect(await detail('BQ1')).toMatchObject({ sourceType: 'payment', paymentDirection: 'in' });
+    expect(await detail('BQ2')).toMatchObject({ sourceType: 'payment', paymentDirection: 'out' });
+
     // Import statement on b1 and reconcile.
     const stB1 = (await data<{ id: string }>('bank_statements.grid', ownerA, {
       clientEventId: randomUUID(),

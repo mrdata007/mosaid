@@ -115,6 +115,8 @@ export const ledgerEntryGet = defineOp({
     totalCentimes: ExactCentimes,
     sourceType: z.string().nullable(),
     sourceId: Id.nullable(),
+    /** Payment status entries may have no partner line. Use the originating payment's direction. */
+    paymentDirection: z.enum(['in', 'out']).nullable().optional(),
     sourceEvent: z.string().nullable(),
     reversesId: Id.nullable(),
     crossedYear: z.boolean(),

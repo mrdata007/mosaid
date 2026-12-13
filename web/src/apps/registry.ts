@@ -1,6 +1,7 @@
 // The apps of the home grid, their top menus and their actions (plan W6). Screens are data: an action
 // points at view definitions rendered by the generic components in views/ (W7: list).
 import type { Namespace } from '../i18n';
+import { reports as cgncReports } from './comptabilite/ledger/model';
 import type { ComponentType } from 'react';
 import type { FormDef } from '../views/form/types';
 import type { ActivityViewDef, AggregateViewDef, CalendarViewDef } from '../views/analysis/types';
@@ -317,11 +318,8 @@ export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'n
 // ---- Comptabilité (catalogue comptabilite.md C-00 … C-77; plan §7 W3) ---------------------------------------
 // Live: the home cards (accounting.dashboard), customer invoices / credit notes / payments, vendor bills /
 // refunds / supplier payments, suppliers, customers (the Ventes screens), Paramètres (owner switches) and
-// Taxes (vat.rates). The CGNC general ledger backend (0300-0314) is live via API, while its accountant web
-// screens (plan-comptable, journaux, pieces, ecritures, verrouillage, bilan, compte-resultat, grand-livre,
-// balance-generale, rapport-journal, livre-tiers) and other not-yet-built screens stay hidden in pilot/prod
-// builds (`replicaOnly: true` on the menu entry AND the action, so not reachable by URL either; decided: they open
-// only after the accountant's review) and show the "not built" stub page in replica mode.
+// Taxes (vat.rates). The working reports use the CGNC ledger (0300-0314). The reference catalogue's
+// unfinished screens remain replica-only, including the original preview URLs.
 const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
 /** Replica-only menu entries and their "not built" actions (hidden when stubs=false; gaps C-00). */
 const COMPTA_STUBS = [
@@ -349,6 +347,7 @@ export const COMPTABILITE: AppDef = {
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('cheques-emis'), cl('lettres-banque'), cl('carnets'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
+      ch('h-cgnc', cgncReports.map(cl)),
       ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cl('tresorerie-previsionnelle'), cs('resume-general'), cl('rapport-taxes')]),
       ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
       ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
@@ -369,6 +368,7 @@ export const COMPTABILITE: AppDef = {
   loadScreens: () => import('./comptabilite/screens').then((m) => m.SCREENS),
   actions: {
     ...(Object.fromEntries(COMPTA_STUBS.map((id) => [id, { ...compta(`compta:menu.${id}` as LabelKey, []), replicaOnly: true }])) as Record<string, ActionDef>),
+    ...Object.fromEntries(cgncReports.map((id) => [id, compta(`compta:menu.${id}` as LabelKey, ['ledger.view'])])),
     // C-01: one card per section the person may see (accounting.dashboard answers null for the others)
     'tableau-de-bord': { titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [] },
     // C-10 / C-13: List · Kanban · Activity in the reference (kanban / activity: not built)

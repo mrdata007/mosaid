@@ -5,6 +5,8 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { lazy } from 'react';
+import { reports } from './ledger/model';
 import type { AppScreens } from '../registry';
 import { CLIENT_FORM } from '../ventes/clients.form';
 import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';
@@ -21,6 +23,7 @@ import { LettresBanque } from './lettres-banque';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
+const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 import { ReleveClient } from './releve';
 import { RelancesPage } from './relances';
 import { REMISE_FORM, REMISES_LIST } from './remises';
@@ -41,6 +44,7 @@ export const SCREENS: AppScreens = {
   'alertes-finance': { page: FinanceAlertsPage },
   'reglages-finance': { page: FinanceSettingsPage },
   'tresorerie-previsionnelle': { page: CashForecastPage },
+  ...Object.fromEntries(reports.map((id) => [id, { page: LedgerReports }])),
   'tableau-de-bord': { page: ComptaDashboard },
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },

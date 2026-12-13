@@ -104,6 +104,10 @@ export const LEDGER_ENTRIES = [
     // Money as exact base-10 strings (jsonb keeps the numeric exact; ->> gives its text): a merged line can exceed 2^53.
     sql: `SELECT CASE WHEN e IS NULL THEN NULL ELSE e || jsonb_build_object(
                    'total_centimes', e ->> 'total_centimes',
+                   'payment_direction', CASE WHEN e ->> 'source_type' = 'payment' THEN (
+                     SELECT p.direction FROM public.payments p
+                      WHERE p.company_id = app.current_company_id() AND p.id = (e ->> 'source_id')::uuid
+                   ) END,
                    'lines', (SELECT coalesce(jsonb_agg(l || jsonb_build_object('debit_centimes', l ->> 'debit_centimes', 'credit_centimes', l ->> 'credit_centimes',
                                                                                 'vat_base_centimes', l ->> 'vat_base_centimes') ORDER BY o), '[]'::jsonb)
                                FROM jsonb_array_elements(e -> 'lines') WITH ORDINALITY AS t(l, o))) END AS entry
