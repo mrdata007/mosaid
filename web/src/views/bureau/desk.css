@@ -157,6 +157,8 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   .o-desk-bar { padding-inline: var(--bureau-gap); }
 }
 @media (width < 48em) {
+  html[data-customer] [data-bureau] .o-desk { --bureau-hit: var(--mo-s-10); }
+  html[data-customer] [data-bureau] .o-desk :is(button,summary,.o-desk-bar > a) { min-block-size: var(--mo-s-10); min-inline-size: var(--mo-s-10); }
   .o-desk-body { flex: 1; display: flex; flex-direction: column; }
   .o-desk-bar { flex: none; flex-wrap: wrap; gap: var(--mo-s-2); padding-block: var(--mo-s-3); }
   .o-desk .o-desk-bar > a { flex: 1; font-size: var(--mo-text-sm); }

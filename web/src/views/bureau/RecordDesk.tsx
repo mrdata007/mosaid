@@ -218,7 +218,7 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
           {p.notices}
           {def.lines && <Items def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
         </article>
-        {p.totals.length > 0 && <RecordTotals rows={p.totals} card />}
+        {p.totals.length > 0 && <RecordTotals rows={p.totals.map(row => row.big ? { ...row, name: t('bureau.ttcCentimes') } : row)} card />}
       </div>
     </div>
   </div>;
