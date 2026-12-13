@@ -526,13 +526,13 @@ a.o-accueil__tile:focus-visible {
    activity sit beside the day's work, so the figures keep room for long amounts. */
 html[data-customer] .o-accueil:has(.o-bureau-home) {
   --home-rule: color-mix(in srgb, var(--mo-text) 11%, transparent);
-  --home-mint: color-mix(in srgb, var(--design-positive-bg) 80%, var(--mo-surface));
+  --home-wash: color-mix(in srgb, var(--design-selected) 42%, var(--mo-surface));
   --home-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent), 0 0 0 var(--o-hairline) var(--home-rule);
   --home-gap: var(--mo-s-5);
   --home-pad: var(--mo-s-7);
   --home-hit: var(--design-hit);
   --design-gap: var(--home-gap);
-  background: color-mix(in srgb, var(--mo-paper) 84%, var(--design-positive-bg));
+  background: var(--mo-surface-2);
   padding: var(--home-pad);
   color: var(--mo-text);
 }
@@ -555,38 +555,23 @@ html[data-customer] .o-accueil .o-bureau-home {
 
   .design-strip[data-urgent] {
     display: grid;
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 3fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0,1fr) minmax(0,.82fr) auto;
     align-items: center;
-    column-gap: var(--home-pad);
-    row-gap: var(--mo-s-3);
-    padding: var(--mo-s-5) var(--home-pad);
-    border: var(--o-hairline) solid var(--home-rule);
+    gap: var(--home-pad);
+    padding: var(--home-pad);
+    border: none;
     border-radius: var(--mo-s-5);
-    background: var(--mo-ink);
-    color: var(--design-on-ink);
+    background: var(--mo-surface);
+    color: var(--mo-text);
     box-shadow: var(--home-shadow);
-    &::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      background: radial-gradient(ellipse 44% 180% at 0% 100%,var(--mo-indigo) 0%, transparent 95%),
-        repeating-radial-gradient(circle at 4% 85%,transparent 0 var(--mo-s-4),color-mix(in srgb,var(--mo-indigo-300) 20%,transparent) var(--mo-s-4) calc(var(--mo-s-4) + var(--o-hairline)));
-      mask-image: linear-gradient(to right,var(--mo-ink),transparent 50%);
-    }
-    &:dir(rtl)::before { transform: scaleX(-1); }
   }
-  .o-home-print { grid-row: 1 / span 2; inline-size: 100%; max-block-size: calc(var(--mo-s-11) * 2); }
-  .o-bureau-priority { grid-row: 1 / span 2; }
   .o-bureau-priority span {
     display: inline-flex;
     align-items: center;
     gap: var(--mo-s-3);
     font-size: var(--mo-text-sm);
-    color: var(--mo-indigo-100);
+    color: var(--mo-muted);
+    font-weight: var(--mo-weight-bold);
   }
   .o-bureau-priority span::before {
     content: '';
@@ -606,8 +591,8 @@ html[data-customer] .o-accueil .o-bureau-home {
     display: block;
     container-type: inline-size;
     text-align: end;
-    align-self: end;
-    font: var(--mo-weight-display) var(--mo-s-9)/1.2 var(--mo-font-ui);
+    align-self: center;
+    font: var(--mo-weight-display) var(--mo-s-8)/1.2 var(--mo-font-ui);
     font-variant-numeric: tabular-nums;
   }
   .o-bureau-due > .mo-money {
@@ -615,7 +600,7 @@ html[data-customer] .o-accueil .o-bureau-home {
     white-space: nowrap;
   }
   .design-strip[data-urgent] .o-btn {
-    align-self: start;
+    align-self: center;
     justify-self: end;
     max-inline-size: 100%;
     padding-inline: var(--mo-s-5);
@@ -627,7 +612,7 @@ html[data-customer] .o-accueil .o-bureau-home {
     border-radius: var(--mo-r-md);
   }
   .design-strip[data-urgent] .o-btn:hover { background: var(--mo-indigo-hover); }
-  .design-strip[data-urgent] .o-btn:focus-visible { outline-color: var(--design-on-ink); }
+  .design-strip[data-urgent] .o-btn:focus-visible { outline-color: var(--design-accent); }
   .design-strip[data-urgent] .o-btn svg { inline-size: var(--mo-s-5); }
   .design-strip[data-urgent] .o-btn:dir(rtl) svg { transform: scaleX(-1); }
 
@@ -659,9 +644,8 @@ html[data-customer] .o-accueil .o-bureau-home {
   .design-metrics .o-accueil__head { min-block-size: 0; gap: var(--mo-s-3); }
   .design-metrics .o-accueil__title { font-size: var(--mo-text-md); font-weight: var(--mo-weight-bold); }
   .design-metrics .o-accueil__icon { border-radius: var(--mo-r-md); background: var(--design-selected); color: var(--design-selected-ink); }
-  [data-tile="cash"] .o-accueil__tile { background: var(--home-mint); }
-  [data-tile="cash"] :is(.o-accueil__big:not([data-danger]), .o-accueil__title) { color: var(--design-positive-ink); }
-  [data-tile="cash"] .o-accueil__icon { color: var(--design-positive-ink); background: var(--mo-surface); }
+  [data-tile="cash"] .o-accueil__tile { background: var(--home-wash); }
+  [data-tile="cash"] :is(.o-accueil__big:not([data-danger]), .o-accueil__title) { color: var(--mo-text); }
   .design-metrics .o-accueil__big { font-size: var(--mo-text-2xl); text-align: end; }
   .o-accueil__lines { border-color: var(--home-rule); }
   .design-metrics .o-accueil__line { font-size: var(--mo-text-sm); line-height: var(--mo-leading-tight); }
@@ -676,8 +660,7 @@ html[data-customer] .o-accueil .o-bureau-home {
       > :not(.design-work-side) { grid-column: 1; }
       > .design-work-side { grid-area: 1 / 2 / span 4; }
       .design-strip[data-urgent] { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-      .o-home-print { display: none; }
-      .o-bureau-priority { grid-row: auto; }
+
       .o-bureau-priority h2 { font-size: var(--mo-text-xl); }
       .design-strip[data-urgent] .o-btn { grid-column: 1 / -1; justify-self: end; max-inline-size: 100%; }
       .design-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -744,8 +727,7 @@ html[data-customer] .o-accueil .o-bureau-home {
 
   @media (width < 61em) {
     .design-strip[data-urgent] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--mo-s-4); }
-    .o-home-print { display: none; }
-    .o-bureau-priority { grid-row: auto; }
+
     .o-bureau-due { align-self: center; }
     .design-strip[data-urgent] .o-btn { grid-column: 1 / -1; inline-size: 100%; max-inline-size: 100%; justify-content: center; }
     .design-work-main .design-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -770,14 +752,13 @@ html[data-customer] .o-accueil .o-bureau-home {
     .design-metrics .o-accueil__line { font-size: var(--mo-text-xs); }
     .design-strip[data-urgent] {
       padding: var(--mo-s-5);
-      grid-template-columns: var(--mo-s-11) minmax(0,1fr);
+      grid-template-columns: minmax(0,1fr);
       column-gap: var(--mo-s-4);
       row-gap: var(--mo-s-2);
     }
-    .o-home-print { display: block; }
-    .o-bureau-due { grid-column: 2; text-align: start; }
+
+    .o-bureau-due { text-align: end; }
     .design-strip[data-urgent] .o-btn { margin-block-start: var(--mo-s-3); }
-    .o-bureau-priority { grid-row: auto; }
     .o-bureau-priority h2 { margin-block-start: var(--mo-s-2); font-size: var(--mo-touch-text-md); }
     .o-bureau-priority span { font-size: var(--mo-text-xs); }
     .o-bureau-due { font-size: var(--mo-text-2xl); }
