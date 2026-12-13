@@ -526,13 +526,13 @@ a.o-accueil__tile:focus-visible {
    activity sit beside the day's work, so the figures keep room for long amounts. */
 html[data-customer] .o-accueil:has(.o-bureau-home) {
   --home-rule: color-mix(in srgb, var(--mo-text) 11%, transparent);
-  --home-mint: color-mix(in srgb, var(--mo-ok-bg) 80%, var(--mo-surface));
+  --home-mint: color-mix(in srgb, var(--design-positive-bg) 80%, var(--mo-surface));
   --home-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent), 0 0 0 var(--o-hairline) var(--home-rule);
   --home-gap: var(--mo-s-5);
   --home-pad: var(--mo-s-7);
   --home-hit: var(--design-hit);
   --design-gap: var(--home-gap);
-  background: color-mix(in srgb, var(--mo-paper) 84%, var(--mo-ok-bg));
+  background: color-mix(in srgb, var(--mo-paper) 84%, var(--design-positive-bg));
   padding: var(--home-pad);
   color: var(--mo-text);
 }
@@ -556,7 +556,7 @@ html[data-customer] .o-accueil .o-bureau-home {
     align-items: center;
     gap: var(--home-pad);
     background: var(--mo-ink);
-    color: var(--mo-nav-text);
+    color: var(--design-on-ink);
     border-radius: var(--mo-s-5);
     border: var(--o-hairline) solid var(--home-rule);
     box-shadow: var(--home-shadow);
@@ -581,7 +581,7 @@ html[data-customer] .o-accueil .o-bureau-home {
   }
   .design-strip[data-urgent] .o-btn {
     padding-inline: var(--mo-s-5);
-    color: var(--mo-nav-text);
+    color: var(--design-on-ink);
     background: var(--mo-indigo);
     gap: var(--mo-s-4);
     box-shadow: none;
@@ -589,7 +589,7 @@ html[data-customer] .o-accueil .o-bureau-home {
     border-radius: var(--mo-r-md);
   }
   .design-strip[data-urgent] .o-btn:hover { background: var(--mo-indigo-hover); }
-  .design-strip[data-urgent] .o-btn:focus-visible { outline-color: var(--mo-nav-text); }
+  .design-strip[data-urgent] .o-btn:focus-visible { outline-color: var(--design-on-ink); }
   .design-strip[data-urgent] .o-btn svg { inline-size: var(--mo-s-5); }
   .design-strip[data-urgent] .o-btn:dir(rtl) svg { transform: scaleX(-1); }
 
@@ -609,8 +609,8 @@ html[data-customer] .o-accueil .o-bureau-home {
   .design-metrics .o-accueil__title { font-size: var(--mo-text-md); font-weight: var(--mo-weight-bold); }
   .design-metrics .o-accueil__icon { border-radius: var(--mo-r-md); background: var(--design-selected); color: var(--design-selected-ink); }
   [data-tile="cash"] .o-accueil__tile { background: var(--home-mint); }
-  [data-tile="cash"] :is(.o-accueil__big:not([data-danger]), .o-accueil__title) { color: var(--mo-ok-ink); }
-  [data-tile="cash"] .o-accueil__icon { color: var(--mo-ok-ink); background: var(--mo-surface); }
+  [data-tile="cash"] :is(.o-accueil__big:not([data-danger]), .o-accueil__title) { color: var(--design-positive-ink); }
+  [data-tile="cash"] .o-accueil__icon { color: var(--design-positive-ink); background: var(--mo-surface); }
   .design-metrics .o-accueil__big { font-size: var(--mo-text-2xl); text-align: end; }
   .o-accueil__lines { border-color: var(--home-rule); }
   .design-metrics .o-accueil__line { font-size: var(--mo-text-sm); line-height: var(--mo-leading-tight); }
