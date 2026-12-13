@@ -399,11 +399,13 @@ describe('Accueil page', () => {
   });
 
   it('shop-only account: no op asked, the empty state, never a Réessayer', async () => {
-    const { asked } = renderAt('/a/accueil/accueil', ['stock.view_movements', 'production.draft']);
+    const { asked, router, user } = renderAt('/a/accueil/accueil', ['stock.view_movements', 'production.draft']);
     expect(await screen.findByText('Rien à afficher ici pour vous.')).toBeInTheDocument();
     expect(asked()).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
     expect(document.querySelector('[data-tile]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Applications' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
   });
 
   it('one figure fails: its tile is left out, one line offers Réessayer', async () => {

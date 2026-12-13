@@ -22,7 +22,7 @@ import {
 } from '@erp/contract';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
 import { CostBasisNotice } from './CostBasisNotice';
@@ -399,6 +399,7 @@ function Today({ tiles, receipts, hasUrgentAction }: { tiles: Tile[]; receipts: 
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
   const { t: shellText } = useTranslation('shell');
+  const navigate = useNavigate();
   const a = useAction();
   const granted = usePermissions();
   const { apps } = useShellConfig();
@@ -488,7 +489,7 @@ export function AccueilPage() {
     const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
     if (!tiles.length && pending) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
-    if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
+    if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} action={{ label: shellText('apps'), onClick: () => void navigate('/apps') }} />;
     return (
       <>
         {failed.length > 0 && (
