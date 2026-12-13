@@ -782,3 +782,32 @@ describe('FW3 (MOS-UX-014) the owner in no team is not stopped on the phone', ()
     expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
   });
 });
+
+describe('Bureau filter bars on Chantiers and Demandes', () => {
+  it('switches site filters and city grouping in one click while keeping Mes chantiers combinable', async () => {
+    const { user } = renderAt('/a/chantiers/chantiers');
+    await screen.findByText('Villa Bouskoura');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des chantiers' });
+    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Mes chantiers' }));
+    expect(screen.getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.queryByText('Immeuble Maarif')).toBeNull());
+    expect(screen.getByText('Villa Bouskoura')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mes chantiers' }));
+    await user.click(within(bar).getByRole('button', { name: 'Archivés' }));
+    expect(await screen.findByText('Hangar Ain Sebaa')).toBeInTheDocument();
+    expect(screen.queryByText('Villa Bouskoura')).toBeNull();
+  });
+
+  it('filters material requests by status in one click on Demandes', async () => {
+    const { user } = renderAt('/a/chantiers/demandes');
+    await screen.findByText('DM-2026-0001');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des demandes' });
+    await user.click(within(bar).getByRole('button', { name: 'Refusée' }));
+    await waitFor(() => expect(screen.queryByText('DM-2026-0001')).toBeNull());
+    expect(await screen.findByText('DM-2026-0003')).toBeInTheDocument();
+  });
+});

@@ -48,6 +48,7 @@ import { isRetiredRate } from '../vat-rates-2026';
 import { withSiteEvent } from './events';
 import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requestErrors, requestLinesInput, statusKey, transferQtyFor, type OrderLineDraft, type RequestLineDraft, type TransferLineDraft } from './logic';
 import { useWrite } from './panels';
+import { RequestsFilters } from './SiteDirectory';
 import { BigButton, Refusal, Row } from './ui';
 
 /** The request as the form shows it; transferPath = where its transfers open (null: none, or no right to open them). */
@@ -106,6 +107,7 @@ export const REQUESTS_LIST = defineList({
   createStub: false,
   newPath: '/a/chantiers/demande',
   createNeeds: ['site_requests.draft'],
+  banner: RequestsFilters,
   emptyHelp: { titleKey: 'chantiers:listEmpty.requestsTitle', bodyKeys: ['chantiers:listEmpty.requestsHelp'] },
 });
 
@@ -222,6 +224,7 @@ export const REQUEST_FORM: FormDef<SiteRequest, Record<string, never>> = {
   recordId: (r) => r.id,
   title: (r) => r?.displayNumber ?? null,
   titleLabelKey: ck('request.titleLabel'),
+  groupLabels: [ck('request.sectionDetails'), ck('request.sectionDecision')],
   toDraft: () => ({}),
   validate: () => ({}),
   save: async (_c, _d, r) => r?.id ?? NO_ID,
@@ -668,7 +671,7 @@ export function RequestPage() {
   const [params] = useSearchParams();
   const projectId = params.get('p');
   return (
-    <div className="o-cw-page o-cw-phone">
+    <div className="o-cw-page o-cw-phone" data-bureau="list" data-std="">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-cw-phone__body">
         {projectId ? (

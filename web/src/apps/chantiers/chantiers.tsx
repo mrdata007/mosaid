@@ -20,6 +20,7 @@ import { employeeSource } from '../projets/ui';
 import { withSiteEvent } from './events';
 import { ck, formatBp, lotLabel, modeKey, type SiteMode } from './logic';
 import { LotCostsPanel, LotsPanel, RequestLink, RequestsPanel, TeamPanel } from './panels';
+import { ChantiersFilters, SiteCard } from './SiteDirectory';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
 import { importActions } from '../../views/import/ImportGear';
@@ -103,6 +104,7 @@ function SiteRequestAction({ rec }: { rec: ChantierRow }) {
 export const CHANTIERS_KANBAN = defineKanban({
   list: CHANTIERS_LIST,
   className: 'o-cw-sites',
+  directory: { filters: ChantiersFilters, card: SiteCard },
   cardAction: SiteRequestAction,
   title: (r) => r.name,
   subtitle: cardSubtitle,
@@ -422,6 +424,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   recordId: (r) => r.projectId,
   title: (r) => r?.name ?? null,
   titleLabelKey: ck('form.titleLabel'),
+  groupLabels: [ck('form.sectionInfo'), ck('form.sectionPlanning')],
   toDraft: chantierDraft,
   validate: (d) => {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
