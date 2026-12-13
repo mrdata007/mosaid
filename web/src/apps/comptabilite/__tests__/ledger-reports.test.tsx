@@ -73,9 +73,9 @@ it('reports no books before activation instead of showing zero balances', async 
 });
 
 it.each([
-  ['fr', 'Les factures fournisseurs, dépenses et mouvements de stock datés dans un mois clôturé sont reportés au premier jour ouvert.'],
-  ['ar', 'تُرحَّل فواتير الموردين والمصاريف وحركات المخزون المؤرخة في شهر مقفل إلى أول يوم مفتوح.'],
-] as const)('explains late posting on the read-only close screen in %s', async (lang, text) => {
+  ['fr', 'Les factures fournisseurs et les dépenses datées dans un mois clôturé sont reportées au premier jour ouvert. Pour le stock, ce report s’applique si chaque mouvement est comptabilisé séparément. En mode mensuel, les mouvements de stock sont comptabilisés à la prochaine clôture mensuelle.'],
+  ['ar', 'تُرحَّل فواتير الموردين والمصاريف المؤرخة في شهر مقفل إلى أول يوم مفتوح. وينطبق ذلك على حركات المخزون عند تسجيل كل حركة على حدة. أما في الوضع الشهري، فتُسجَّل حركات المخزون عند الإقفال الشهري المقبل.'],
+] as const)('explains first-open-day posting and the monthly stock close on the read-only screen in %s', async (lang, text) => {
   await setLanguage(lang);
   const { calls } = mount('cloture-periode', [fixture(ledgerPeriods, [])]);
   expect(await screen.findByText(text)).toBeVisible();
