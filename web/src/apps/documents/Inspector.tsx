@@ -145,10 +145,16 @@ export function Inspector({ docId, folders, categories, onGone, onMissing, onRea
   useEffect(() => {
     if (!q.isPending) onReady();
   }, [docId, q.isPending, onReady]);
-  // the server answers null: not visible (another company, no right, purged): the selection goes
+  // A direct link may point at a document we can no longer show. When a
+  // previously displayed file disappears after a write, keep its own confirmation.
+  const displayed = useRef<string | null>(null);
   useEffect(() => {
-    if (q.data === null) onMissing();
-  }, [q.data, onMissing]);
+    if (q.data) displayed.current = docId;
+    if (q.data === null) {
+      if (displayed.current === docId) onGone();
+      else onMissing();
+    }
+  }, [docId, q.data, onGone, onMissing]);
   if (q.isPending) {
     return (
       <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))} aria-busy="true">
