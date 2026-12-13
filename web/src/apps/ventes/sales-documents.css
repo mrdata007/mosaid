@@ -212,12 +212,13 @@
 
     .o-statusbar__steps { flex-wrap: wrap; }
     .o-sheet__saved strong { inline-size: 100%; justify-content: space-between; }
-    .o-sheet__groups > :has(> [data-field="validUntil"] + [data-field="quoteDate"]) {
-      display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    /* Only the static issue date can share its line with its label. */
+    .o-sheet__groups .o-field[data-field="quoteDate"]:not(:has(input)) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
       gap: var(--mo-s-3);
-      align-items: start;
+      margin-block-end: 0;
     }
-    .o-field[data-field="salesperson"] { grid-column: 1 / -1; }
   }
 }
