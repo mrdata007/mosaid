@@ -1,0 +1,153 @@
+{
+ "id": 1,
+ "title": {
+  "fr": "Faire une facture en 1 minute",
+  "ar": "أنشئ فاتورة في دقيقة واحدة"
+ },
+ "steps": [
+  {
+   "img": {
+    "fr": "s1-1-fr.webp",
+    "ar": "s1-1-ar.webp"
+   },
+   "w": 585,
+   "h": 398,
+   "hotspot": {
+    "x": 6.2,
+    "y": 43.9,
+    "w": 20.3,
+    "h": 16.6,
+    "ar": {
+     "x": 80.9,
+     "y": 43.9,
+     "w": 13,
+     "h": 16.6
+    }
+   },
+   "caption": {
+    "fr": "Dans Ventes, appuyez sur « Nouveau » pour créer une facture.",
+    "ar": "في «المبيعات»، اضغط «جديد» لإنشاء فاتورة."
+   }
+  },
+  {
+   "img": {
+    "fr": "s1-2-fr.webp",
+    "ar": "s1-2-ar.webp"
+   },
+   "w": 585,
+   "h": 840,
+   "hotspot": {
+    "x": 18.7,
+    "y": 45.4,
+    "w": 24.9,
+    "h": 7.9,
+    "ar": {
+     "x": 56.3,
+     "y": 42.4,
+     "w": 25,
+     "h": 7.9
+    }
+   },
+   "caption": {
+    "fr": "Tapez les premières lettres, puis choisissez votre client.",
+    "ar": "اكتب أولى حروف اسم الزبون ثم اخترْه."
+   }
+  },
+  {
+   "img": {
+    "fr": "s1-3-fr.webp",
+    "ar": "s1-3-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 8.5,
+    "y": 89.5,
+    "w": 45,
+    "h": 5.2,
+    "ar": {
+     "x": 59.1,
+     "y": 89.5,
+     "w": 32.4,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Remplissez la ligne : la TVA 20 % est déjà choisie. Créez le brouillon.",
+    "ar": "املأ السطر: الضريبة 20% محددة مسبقاً. أنشئ المسودة."
+   }
+  },
+  {
+   "img": {
+    "fr": "s1-4-fr.webp",
+    "ar": "s1-4-ar.webp"
+   },
+   "w": 585,
+   "h": 1050,
+   "hotspot": {
+    "x": 6.2,
+    "y": 38.5,
+    "w": 21.9,
+    "h": 6.3,
+    "ar": {
+     "x": 81.3,
+     "y": 38.5,
+     "w": 12.5,
+     "h": 6.3
+    }
+   },
+   "caption": {
+    "fr": "Le brouillon est prêt. Appuyez sur Confirmer pour le valider.",
+    "ar": "المسودة جاهزة. اضغط «تأكيد» لاعتمادها."
+   }
+  },
+  {
+   "img": {
+    "fr": "s1-5-fr.webp",
+    "ar": "s1-5-ar.webp"
+   },
+   "w": 585,
+   "h": 795,
+   "hotspot": {
+    "x": 8.5,
+    "y": 86.3,
+    "w": 37.4,
+    "h": 8.3,
+    "ar": {
+     "x": 68.4,
+     "y": 77.1,
+     "w": 23.1,
+     "h": 8.3
+    }
+   },
+   "caption": {
+    "fr": "Vérifiez le total TTC : 10 800 DH. Confirmez la facture.",
+    "ar": "راجع المجموع شامل الضريبة: 10 800 DH، ثم أكّد الفاتورة."
+   }
+  },
+  {
+   "img": {
+    "fr": "s1-6-fr.webp",
+    "ar": "s1-6-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 12.6,
+    "y": 40.4,
+    "w": 36.9,
+    "h": 5.2,
+    "ar": {
+     "x": 50.5,
+     "y": 41.2,
+     "w": 36.9,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Aperçu de la facture : téléchargez le PDF et envoyez-le.",
+    "ar": "معاينة الفاتورة: حمّل ملف PDF وأرسله لزبونك."
+   }
+  }
+ ]
+}
