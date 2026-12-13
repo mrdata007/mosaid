@@ -1,3 +1,5 @@
+import { textChatStatus } from '@erp/contract';
+import { fixture } from '../src/api/transport';
 import { demoQuotes, quotesFixture } from '../src/apps/ventes/fixtures';
 import { expect, test } from './settled';
 import { PERMISSION_CODES } from '../src/apps/permissions';
@@ -8,6 +10,53 @@ const rows = demoQuotes(3).map(row => ({ ...row, customerName, htCentimes: 10_50
 
 for (const lang of ['fr', 'ar'] as const) {
   for (const theme of ['light', 'dark'] as const) {
+    test('Bureau shortcuts open a permitted page in one click · ' + lang + ' · ' + theme, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      const quotes = quotesFixture(rows);
+      const ops = defaultOps({ permissions: [...PERMISSION_CODES] }).filter(f => f.op !== quotes.op);
+      await mockApi(page, { ops: [...ops, quotes] });
+      await page.goto(`/apps?lang=${lang}`);
+      const entry = page.locator('.mo-launch a[href="/a/ventes/devis"]');
+      await expect(entry).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.locator('.o-apps .o-app__caption').evaluateAll(labels =>
+        labels.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1),
+      )).toBe(true);
+      await entry.click();
+      await expect(page.locator('tr.o-list__row').first()).toContainText(customerName);
+    });
+
+    test('Mosaid IA clears the list and its button at 375 px · ' + lang + ' · ' + theme, async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.emulateMedia({ colorScheme: theme });
+      const quotes = quotesFixture(rows);
+      const chat = fixture(textChatStatus, {
+        available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: false,
+      });
+      const ops = defaultOps({ permissions: [...PERMISSION_CODES] }).filter(f => f.op !== quotes.op && f.op !== textChatStatus);
+      await mockApi(page, { ops: [...ops, quotes, chat] });
+      await page.goto(`/a/ventes/devis?lang=${lang}`);
+      await expect(page.locator('tr.o-list__row').first()).toContainText(customerName);
+      const content = page.locator('.o-action-manager');
+      const bottom = () => content.evaluate(el => el.getBoundingClientRect().bottom);
+      const closed = await bottom();
+      const button = page.locator('.mo-asst-fab');
+      await button.click();
+      const panel = page.locator('.mo-asst-panel');
+      await expect(panel).toBeInViewport({ ratio: 1 });
+      await expect(panel.locator('.mo-asst-suggestion')).toHaveCount(4);
+      await page.evaluate(() => document.fonts.ready);
+      const top = await button.evaluate(el => el.getBoundingClientRect().top);
+      expect(await bottom()).toBeLessThanOrEqual(top - 8);
+      await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(top - 8);
+      for (const suggestion of await panel.locator('.mo-asst-suggestion').all()) {
+        await expect(suggestion).toBeInViewport({ ratio: 1 });
+      }
+      await button.click();
+      await expect(panel).toHaveCount(0);
+      expect(await bottom()).toBe(closed);
+    });
+
     test('Search by task and open the same Mosaid IA panel · ' + lang + ' · ' + theme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       const quotes = quotesFixture(rows);
@@ -25,6 +74,11 @@ for (const lang of ['fr', 'ar'] as const) {
       await shortcut.click();
       await expect(page.locator('.mo-asst-root [role="dialog"]')).toBeVisible();
       await expect(page.locator('.mo-asst-fab')).toHaveAttribute('aria-expanded', 'true');
+      if (await page.evaluate(() => matchMedia('(width < 48em)').matches)) {
+        const bottom = await page.locator('.o-action-manager').evaluate(el => el.getBoundingClientRect().bottom);
+        const buttonTop = await page.locator('.mo-asst-fab').evaluate(el => el.getBoundingClientRect().top);
+        expect(bottom).toBeLessThanOrEqual(buttonTop);
+      }
       await shortcut.click();
       await expect(shortcut).toBeFocused();
       const floating = page.locator('.mo-asst-fab');

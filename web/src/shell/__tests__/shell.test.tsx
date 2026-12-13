@@ -65,6 +65,13 @@ describe('registry', () => {
 });
 
 describe('home grid and menus', () => {
+  it('the launcher offers the same permitted shortcuts as an empty search', async () => {
+    renderShell('/apps', ['users.manage']);
+    const links = await screen.findByRole('navigation', { name: 'Accès rapide' });
+    expect(within(links).getByRole('link', { name: 'Accès rapide à Utilisateurs' })).toHaveAttribute('href', '/a/parametres/utilisateurs');
+    expect(links.querySelector('a[href="/a/ventes/devis"]')).toBeNull();
+  });
+
   it('a tile is hidden without its permission', async () => {
     renderShell('/', ['partners.view']);
     await screen.findByRole('navigation', { name: 'Applications' });

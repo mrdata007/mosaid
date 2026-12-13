@@ -7,17 +7,21 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/query';
 import { CATALOGUE_TILES } from '../apps/catalogue';
+import { hiddenFinanceActions } from '../apps/comptabilite/finance/agent-menu';
 import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { useOptionalSession } from '../auth/session';
 import { readPref } from '../lib/prefs';
 import { usePlan } from '../plan/context';
-import { StubAppIcon } from '../views/icons-shell';
+import { ChevronIcon, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './app-screens';
 import { AppIcon } from './AppIcon';
+import { findPages } from './global-search-pages';
+import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';
 
+const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
 const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';
 
@@ -68,6 +72,9 @@ export function HomeGrid() {
   if (ownerDefaultAccueil) return <Navigate to={loc.search ? `${ACCUEIL_PATH}${loc.search}` : ACCUEIL_PATH} replace />;
   if (shown.length === 0 && old.length === 0) return <Empty />;
 
+  // Reuse the empty search's visible shortcuts. No extra finance status request on the launcher.
+  const shortcuts = showStubs() ? [] : findPages(shown, granted, null, label,
+    id => id === 'comptabilite' ? hiddenFinanceActions(undefined) : NO_HIDDEN);
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
     return (
@@ -77,6 +84,7 @@ export function HomeGrid() {
             <AppIcon app={a} />
           </span>
           <span className="o-app__caption">{label(a.nameKey)}</span>
+          {!showStubs() && <ChevronIcon className="mo-launch__arrow" />}
         </Link>
       </li>
     );
@@ -84,6 +92,19 @@ export function HomeGrid() {
 
   return (
     <section className="o-home" aria-label={t('apps')}>
+      {shortcuts.length > 0 && (
+        <nav className="mo-launch" aria-label={t('search.shortcuts')}>
+          <h2>{t('search.shortcuts')}</h2>
+          {shortcuts.map(p => {
+            const app = shown.find(a => a.id === p.id.split('/')[0]);
+            return <Link key={p.id} to={p.to} aria-label={t('search.shortcut', { page: p.title })}>
+              {app && <AppIcon app={app} />}
+              <span>{p.title}</span>
+            </Link>;
+          })}
+        </nav>
+      )}
+      {!showStubs() && <h1 className="mo-launch__title">{t('apps')}</h1>}
       <ul className="o-apps">
         {showStubs()
           ? CATALOGUE_TILES.map((c) => {

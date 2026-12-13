@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { useApiClient } from '../api/query';
 import { grantedRecordPath } from '../apps/record-links';
 import { Dialog } from '../views/dialog/Dialog';
+import { SearchIcon } from '../views/icons';
 import { Loading } from '../views/states/states';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { showStubs } from '../views/replica';
@@ -71,16 +72,19 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={t('search.title')} onClose={onClose} buttons={[{ label: t('search.close'), onClick: onClose }]}>
       <div className="o-gsearch">
-        <input
-          className="o-gsearch__input"
-          type="search"
-          role="searchbox"
-          aria-label={t('search.title')}
-          placeholder={t('search.placeholder')}
-          maxLength={100}
-          value={raw}
-          onChange={(e) => setRaw(e.target.value)}
-        />
+        <div className="o-gsearch__field">
+          <SearchIcon />
+          <input
+            className="o-gsearch__input"
+            type="search"
+            role="searchbox"
+            aria-label={t('search.title')}
+            placeholder={t('search.placeholder')}
+            maxLength={100}
+            value={raw}
+            onChange={(e) => setRaw(e.target.value)}
+          />
+        </div>
         {asked === null && !waiting && <p className="o-gsearch__hint">{t('search.hint', { count: SEARCH_MIN })}</p>}
         {waiting && <Loading rows={1} />}
         {empty && <p className="o-gsearch__hint">{t('search.none')}</p>}
