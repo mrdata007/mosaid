@@ -24,14 +24,14 @@ test('new quote from the list: Client, a line, save -> the draft opens with serv
   await page.getByRole('option', { name: 'Lampe en cuivre' }).click();
   await page.getByRole('textbox', { name: 'Prix unitaire 1' }).fill('850');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  // the saved draft opens on its own URL; a draft has no number yet, so its title stays "Nouveau" (W10c)
+  // A saved draft has its own URL and says Devis until the server assigns a number.
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Devis' })).toBeVisible();
   await expect(page.locator('.o-totals')).toContainText('1 020,00 DH'.replace(' ', ' '));
 });
 
 test('leaving with unsaved changes asks first', async ({ page }) => {
-  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis');
   await page.getByRole('textbox', { name: 'Quantité 1' }).fill('3');
   await page.getByRole('link', { name: 'Devis et commandes' }).click();
   await expect(page.getByRole('dialog', { name: 'Modifications non enregistrées' })).toBeVisible();
@@ -41,7 +41,7 @@ test('leaving with unsaved changes asks first', async ({ page }) => {
 
 const STATES = [
   ['new', '/a/ventes/devis/new', 'Nouveau'],
-  ['draft', `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau'],
+  ['draft', `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis'],
   ['sent', `/a/ventes/devis/${FORM_QUOTES.sent}`, 'DV-2026-1042'],
   ['accepted', `/a/ventes/devis/${FORM_QUOTES.accepted}`, 'DV-2026-1042'],
 ] as const;
@@ -57,7 +57,7 @@ for (const [state, path, title] of STATES) {
 }
 
 test('baseline: quote form draft, RTL', async ({ page }) => {
-  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}?rtl=1`, 'Nouveau');
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}?rtl=1`, 'Devis');
   await expect(page.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer');
   await expect(page).toHaveScreenshot('quote-draft-rtl.png');
 });
@@ -66,7 +66,7 @@ test.describe('date field under an en-US browser (W-D4b §5)', () => {
   test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
 
   test('shows 16/12/2026, takes 20/12/2026 typed, refuses 31/02/2026', async ({ page }) => {
-    await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+    await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis');
     expect(await page.evaluate(() => navigator.language)).toBe('en-US');
     const exp = page.getByRole('textbox', { name: 'Expiration' });
     await expect(exp).toHaveAttribute('type', 'text');
@@ -84,7 +84,7 @@ test.describe('date field under an en-US browser (W-D4b §5)', () => {
 
 test('send -> "Marquer comme refusé": Refusé, no Confirmer, no order made (W10c-6)', async ({ page }) => {
   const seen = await mockApi(page);
-  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis');
   await page.getByRole('button', { name: 'Actions' }).click();
   await page.getByRole('menuitem', { name: 'Marquer le devis comme Envoyé' }).click();
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Envoyé');
@@ -99,7 +99,7 @@ test('send -> "Marquer comme refusé": Refusé, no Confirmer, no order made (W10
 
 test('A3: on a 375 px phone fields stack label above input and unfocused inputs have a visible border', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis');
   const firstField = page.locator('.o-field:has(.o-field__input)').first();
   const labelBox = (await firstField.locator('.o-field__label').boundingBox())!;
   const input = firstField.locator('.o-field__input').first();

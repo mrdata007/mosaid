@@ -7,9 +7,9 @@ describe('display numbers (W10c-4): the server string, never built here', () => 
     expect(titleNumber({ displayNumber: 'DV-2026-10000' })).toBe('DV-2026-10000');
   });
 
-  it('drafts: "Brouillon" in the list, "Nouveau" as the title', () => {
+  it('drafts: "Brouillon" in the list, "Devis" as the saved title', () => {
     expect(listNumber({ displayNumber: null })).toBe('Brouillon');
-    expect(titleNumber({ displayNumber: null })).toBe('Nouveau');
+    expect(titleNumber({ displayNumber: null })).toBe('Devis');
   });
 
   it('no web code builds a DV- number (only the fixtures, which stand in for the server)', async () => {

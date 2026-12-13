@@ -214,7 +214,7 @@ describe('Envoyer par e-mail — a quote', () => {
 
   it('without sales.manage the button is not drawn; a sent quote has it, an accepted one does not', async () => {
     renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: ['sales.view'] });
-    await screen.findByRole('heading', { level: 1, name: /Nouveau|Brouillon/ });
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
     expect(screen.queryByRole('button', { name: 'Envoyer par e-mail' })).toBeNull();
   });
 

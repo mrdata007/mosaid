@@ -1,0 +1,246 @@
+/* Only the quote and customer invoice lists have the sales status filter. */
+[data-customer] .o-list-view:has(.o-status-tabs),
+[data-customer] .o-form-view:is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"]) {
+  --sales-target: var(--design-hit);
+  --o-list-check-col: var(--sales-target);
+  --o-list-check-pad-inline: 0;
+  --o-field-h: var(--sales-target);
+  --o-lines-trash-w: var(--sales-target);
+  --o-lines-handle-w: var(--mo-s-3);
+
+  :is(.o-btn, .o-form-dirty__btn, .o-cp__gear, .o-list__select, .o-list__sort, .o-list__opt-btn, .o-date__btn, .o-searchview__toggle, .o-smart, .o-chatter__tool, .o-lines__delete, .o-notebook__tab, .o-pager__btn) {
+    min-block-size: var(--sales-target);
+    min-inline-size: var(--sales-target);
+  }
+
+  :is(.o-field__input, .o-m2o__option, .o-searchview__input) {
+    min-block-size: var(--sales-target);
+  }
+
+  .o-cp__gear,
+  .o-list__select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .o-list__check { padding-inline: 0; }
+  .o-list__sort { justify-content: start; }
+  [data-num] .o-list__sort { justify-content: end; }
+
+  .o-list__scroll > .o-list {
+    background: var(--design-sheet);
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background: var(--design-inset);
+    }
+
+    tfoot { background: var(--design-inset); }
+
+    :is([data-emphasis], tfoot [data-num]) {
+      font-weight: var(--mo-weight-display);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .o-status-tabs {
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-2) var(--mo-s-5);
+    border-color: var(--design-rule);
+  }
+
+  .o-status-tabs__chip {
+    justify-content: center;
+    min-block-size: var(--sales-target);
+    min-inline-size: var(--sales-target);
+    padding-inline: var(--mo-s-4);
+    border-color: transparent;
+    border-radius: var(--mo-r-md);
+    color: var(--design-muted);
+    font-weight: var(--mo-weight-medium);
+  }
+
+  .o-status-tabs__chip:hover {
+    background: var(--design-inset);
+    color: var(--design-ink);
+  }
+
+  .o-status-tabs__chip[aria-pressed="true"] {
+    background: var(--design-selected);
+    color: var(--design-selected-ink);
+    font-weight: var(--mo-weight-bold);
+    box-shadow: inset 0 calc(-1 * var(--mo-s-1)) var(--design-accent);
+  }
+
+  .o-status-tabs__chip:focus-visible { box-shadow: var(--mo-focus); }
+
+  .o-form-crumbs__parent,
+  a.o-field__text {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--sales-target);
+  }
+
+  .o-sheet__saved strong {
+    align-items: baseline;
+    justify-content: flex-end;
+    font-size: var(--mo-text-md);
+    color: var(--design-muted);
+  }
+
+  .o-sheet__saved strong > :last-child {
+    font-size: var(--mo-text-xl);
+    color: var(--design-ink);
+    font-weight: var(--mo-weight-display);
+  }
+
+  .o-sheet__groups .o-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-2);
+    margin-block-end: var(--mo-s-3);
+  }
+
+  /* The catalogue opens with up to twenty products. Keep each choice touch-sized. */
+  .o-lines__row [data-col="product"] .o-m2o__list:popover-open:has(.o-m2o__option:nth-child(10)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    padding: var(--mo-s-2);
+
+    .o-m2o__option {
+      display: flex;
+      align-items: center;
+      padding: var(--mo-s-2);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border-radius: var(--mo-r-md);
+    }
+
+    .o-m2o__empty { grid-column: 1 / -1; }
+  }
+
+  .o-searchview__box { min-block-size: var(--sales-target); }
+  .o-form-crumbs__parent { min-inline-size: var(--sales-target); }
+
+  .o-field__label {
+    color: var(--design-muted);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-lines__row :is([data-col="price"], [data-col="ht"], [data-col="discount"], [data-col="qty"]) .o-field__input {
+    direction: ltr;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-lines__row [data-col="ht"] {
+    font-weight: var(--mo-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (width >= 48em) {
+    .o-sheet__groups > :last-child:has(> .o-field:nth-child(2):last-child) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--mo-s-4);
+      align-items: start;
+    }
+
+    .o-form-crumbs { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--mo-s-3); }
+    .o-lines__table { table-layout: auto; }
+    .o-lines__row [data-col="price"] { min-inline-size: calc(var(--mo-s-11) * 2); }
+    .o-lines__row [data-col="product"] { min-inline-size: calc(var(--mo-s-11) * 2); }
+    .o-lines__row [data-col="vat"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-9)); }
+    .o-lines__row [data-col="unit"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-4)); }
+  }
+
+  @media (width < 48em) {
+    --sales-target: var(--mo-s-10);
+    --mo-tap-min: var(--sales-target);
+
+    .o-form-crumbs__parent {
+      display: block;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      align-content: center;
+    }
+
+    .o-breadcrumbs__title { white-space: normal; line-height: var(--mo-leading-tight); }
+
+    .o-status-tabs {
+      padding-inline: var(--mo-s-2);
+      gap: var(--mo-s-1);
+      flex-wrap: wrap;
+    }
+
+    .o-status-tabs__chip {
+      flex: 1 1 min-content;
+      padding-inline: var(--mo-s-2);
+      font-size: var(--mo-text-sm);
+      line-height: var(--mo-leading-tight);
+      white-space: normal;
+      text-wrap: balance;
+    }
+
+    .o-list[data-phone-cards] .o-list__row > [data-col="customer"] {
+      grid-column: 2 / -1;
+      display: block;
+      overflow-wrap: anywhere;
+      -webkit-line-clamp: unset;
+    }
+
+    .o-list[data-phone-cards] .o-list__row > [data-emphasis] {
+      grid-area: 2 / 3;
+      font-size: var(--mo-text-lg);
+      font-weight: var(--mo-weight-display);
+    }
+    .o-list[data-phone-cards] .o-list__row > [data-col="status"] { grid-row: 3; }
+    .o-list[data-phone-cards] .o-list__row > [data-col="invoiceStatus"] { grid-row: 4; }
+    .o-list[data-phone-cards] .o-list__row > [data-col="createdAt"] {
+      grid-area: 3 / 2;
+      align-self: center;
+    }
+
+    .o-list[data-phone-cards] .o-list__row > [data-col="activity"] {
+      grid-area: 3 / 1;
+      justify-self: center;
+    }
+
+    .o-statusbar__steps { flex-wrap: wrap; }
+    .o-sheet__saved strong { inline-size: 100%; justify-content: space-between; }
+    /* Only the static issue date can share its line with its label. */
+    .o-sheet__groups .o-field[data-field="quoteDate"]:not(:has(input)) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--mo-s-3);
+      margin-block-end: 0;
+    }
+  }
+}
+
+/* Leave one prominent action when the results area offers a next step. */
+html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
+  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) .o-cp__start > .o-btn--primary {
+    background: var(--design-sheet);
+    color: var(--design-accent);
+    border-color: var(--design-rule);
+    box-shadow: none;
+  }
+
+  .o-state--error .o-btn {
+    background: var(--design-accent);
+    color: var(--design-on-accent);
+    min-block-size: var(--mo-s-10);
+  }
+
+  .o-state .o-btn:focus-visible, .o-cp__start > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+
+  .o-state__title { font-weight: var(--mo-weight-display); }
+  .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
+  .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
+}

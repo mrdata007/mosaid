@@ -58,7 +58,7 @@ const money = (c: number) => formatMoney(c).replace(/\s/g, ' ');
 describe('Aperçu (V9, J12)', () => {
   it('Aperçu on a draft opens the preview page: BROUILLON — sans valeur, no number, the record\'s lines and totals; no PDF made', async () => {
     const { user, router, posts } = renderAt(`/a/ventes/devis/${DRAFT}`);
-    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
     await user.click(screen.getByRole('button', { name: 'Aperçu' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/ventes/devis/${DRAFT}/apercu`));
     const doc = await screen.findByRole('article', { name: 'Document' });

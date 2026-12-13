@@ -46,6 +46,8 @@ import { ZonesPage } from './wholesale/ZonesPage';
 import { CODES_BARRES_LIST, CONDITIONNEMENTS_LIST } from './wholesale/packaging.lists';
 import { LISTE_PRIX_FORM, LISTES_PRIX_LIST } from './wholesale/pricelists';
 
+import './sales-documents.css';
+
 export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
   commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, calendar: COMMANDES_CALENDAR, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },

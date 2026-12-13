@@ -123,9 +123,11 @@ describe('kanban view (W13)', () => {
   });
 
   it('empty and not filtered: says what to do next (the list\'s words), not a bare title (UI sweep round 2)', async () => {
-    renderKanban('/a/ventes/devis?view=kanban', [fixture(quotesList, { rows: [], total: 0, groups: [], totals: { count: 0, htCentimes: 0, ttcCentimes: 0 } })]);
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
-    expect(screen.getByText(/Cliquez sur « Nouveau »/)).toBeInTheDocument();
+    const { user, router } = renderKanban('/a/ventes/devis?view=kanban', [fixture(quotesList, { rows: [], total: 0, groups: [], totals: { count: 0, htCentimes: 0, ttcCentimes: 0 } })]);
+    expect(await screen.findByText('Aucun devis pour le moment')).toBeInTheDocument();
+    expect(screen.getByText('Le premier devis apparaîtra ici dès son enregistrement. Vous pourrez ensuite suivre son envoi et son acceptation.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nouveau' }));
+    expect(router.state.location.pathname).toBe('/a/ventes/devis/new');
   });
 
   it('error: retry', async () => {

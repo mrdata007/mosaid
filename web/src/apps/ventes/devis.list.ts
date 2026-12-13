@@ -24,6 +24,8 @@ export const DEVIS_LIST = defineList({
   key: 'ventes.devis.list',
   phoneCards: true,
   banner: DevisTabs,
+  emptyActions: true,
+  emptyHelp: { titleKey: 'ventes:devis.emptyTitle', bodyKeys: ['ventes:devis.emptyHelp'] },
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)

@@ -409,7 +409,7 @@ describe('suppliers (C-18)', () => {
   it('shows a missing certificate alongside the Checker warning, and shows an expired certificate to readers', async () => {
     const { router } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(2)}`, { permissions: BUYER.filter((p) => p !== 'partners.edit') });
     expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
-    expect(screen.getByText(/en attente du Contrôleur/i)).toBeInTheDocument();
+    expect(screen.getByText(/en attente du Vérificateur/i)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Date d.attestation/ })).not.toBeInTheDocument();
     await router.navigate(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
     expect(await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.')).toBeInTheDocument();
