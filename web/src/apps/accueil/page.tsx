@@ -22,7 +22,7 @@ import {
 } from '@erp/contract';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
 import { CostBasisNotice } from './CostBasisNotice';
@@ -349,7 +349,7 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
   );
 }
 
-function Today({ tiles, receipts }: { tiles: Tile[]; receipts: boolean }) {
+function Today({ tiles, receipts, hasUrgentAction }: { tiles: Tile[]; receipts: boolean; hasUrgentAction: boolean }) {
   const { t } = useTranslation('accueil');
   const granted = usePermissions();
   const { apps } = useShellConfig();
@@ -369,7 +369,7 @@ function Today({ tiles, receipts }: { tiles: Tile[]; receipts: boolean }) {
     <section className="o-accueil-today" aria-label={t('today.title')}>
       <header>
         <h2>{t('today.title')}</h2>
-        {quotes && <Link className="o-btn o-btn--primary" to={quotes + '/new'}><PlusIcon />{t('today.quote')}</Link>}
+        {quotes && <Link className={hasUrgentAction ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} to={quotes + '/new'}><PlusIcon />{t('today.quote')}</Link>}
       </header>
       <div className="o-accueil-today__grid">
         {(receipts || tasks) && (
@@ -399,6 +399,7 @@ function Today({ tiles, receipts }: { tiles: Tile[]; receipts: boolean }) {
 export function AccueilPage() {
   const { t } = useTranslation('accueil');
   const { t: shellText } = useTranslation('shell');
+  const navigate = useNavigate();
   const a = useAction();
   const granted = usePermissions();
   const { apps } = useShellConfig();
@@ -476,7 +477,11 @@ export function AccueilPage() {
   };
   // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
   const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
-  const today = <Today tiles={tiles} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />;
+  const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
+  // The strip opens collections when available, otherwise just overdue invoices.
+  const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
+  const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
+  const today = <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />;
   const body = () => {
     const failed = asked.filter((q) => q.isError);
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
@@ -484,7 +489,7 @@ export function AccueilPage() {
     const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
     if (!tiles.length && pending) return <Loading rows={4} />;
     if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
-    if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} />;
+    if (tiles.length === 0) return <Empty title={t('empty')} help={t('emptyHelp')} action={{ label: shellText('apps'), onClick: () => void navigate('/apps') }} />;
     return (
       <>
         {failed.length > 0 && (
@@ -556,28 +561,20 @@ export function AccueilPage() {
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
               {install}
-              {(() => {
-                const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
-                // Owner daily check: the red strip opens Relances (the collections queue); without the right to it, the plain overdue list.
-                const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
-                const to = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
-                if (urgent) {
-                  const text = (
-                    <span>
-                      {t('urgent', { count: urgent.count })}
-                      {DOT}
-                      <Money centimes={urgent.centimes} />
-                    </span>
-                  );
-                  return (
-                    <div className="design-strip" data-urgent="">
-                      {text}
-                      {to && <Link className="o-btn o-btn--primary" to={to}>{chase ? t('chaseOverdue') : t('reviewOverdue')}</Link>}
-                    </div>
-                  );
-                }
-                return null; // Ali 2026-11-22: no greeting line, the strip only shows something urgent
-              })()}
+              {urgent && (
+                <div className="design-strip" data-urgent="">
+                  <span>
+                    {t('urgent', { count: urgent.count })}
+                    {DOT}
+                    <Money centimes={urgent.centimes} />
+                  </span>
+                  {urgentTarget && (
+                    <Link className="o-btn o-btn--primary" to={urgentTarget}>
+                      {chase ? t('chaseOverdue') : t('reviewOverdue')}
+                    </Link>
+                  )}
+                </div>
+              )}
               {!tiles.length && today}
               <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               <ErrorBoundary fallback={() => null}>

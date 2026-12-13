@@ -227,40 +227,86 @@ a.o-accueil__tile:focus-visible {
   box-shadow: inset 0 0 0 1px var(--design-accent);
 }
 
-/* "Solde bancaire à renseigner" is a sentence, not a corner chip: with no bank balance it is the tile's first line, so
-   it is taken out of the corner (customer.css pins a first line top-right, where it wrapped onto the label) and
-   reads as a plain note under the figure. */
-[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line[data-line="bankMissing"]:first-child {
-  position: static;
-  max-inline-size: none;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--design-muted, var(--o-color-muted));
-  white-space: normal;
+/* Keep every detail in flow. The four headline cards share one title and amount row. */
+[data-customer] .o-accueil-view .design-metrics {
+  gap: var(--mo-s-3);
+
+  .o-accueil__tile {
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-4);
+    justify-content: start;
+  }
+
+  .o-accueil__head {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-block-size: var(--design-hit);
+  }
+
+  .o-accueil__icon { flex: none; inline-size: var(--mo-s-8); block-size: var(--mo-s-8); padding: var(--mo-s-2); }
+  .o-accueil__title {
+    margin: 0;
+    padding: 0;
+    font-weight: var(--mo-weight-bold);
+    color: var(--design-ink);
+    overflow-wrap: anywhere;
+  }
+
+  .o-accueil__big {
+    font-size: var(--mo-text-title-mobile);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  .o-accueil__lines {
+    gap: var(--mo-s-2);
+    border-block-start: var(--o-hairline) solid var(--design-rule);
+    padding-block-start: var(--mo-s-3);
+  }
+
+  .o-accueil__lines .o-accueil__line {
+    position: static;
+    max-inline-size: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    visibility: visible;
+    z-index: auto;
+    gap: var(--mo-s-1) var(--mo-s-2);
+    overflow-wrap: anywhere;
+  }
+
+  .o-accueil__line:first-child { color: var(--design-muted); }
+  [data-line="bankAsOf"] { font-variant-numeric: tabular-nums; }
+  .o-accueil__amount {
+    margin-inline-start: auto;
+    text-align: end;
+    white-space: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
+  a.o-accueil__tile:focus-visible { box-shadow: var(--mo-focus); }
 }
 
-/* Every other corner chip (a tile's first line): one line, cut with an ellipsis (the full text is its title), and
-   never wider than the room beside the icon, so it cannot sit on the label. */
-[data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) {
-  flex-wrap: nowrap;
-  max-inline-size: min(calc(100% - 68px), 55%);
-  white-space: normal;
+[data-customer] .o-accueil-view {
+  .design-strip[data-urgent] { gap: var(--mo-s-3); }
+  .design-strip[data-urgent] > span { flex: 1; min-inline-size: 0; }
+  .design-strip[data-urgent] a { white-space: normal; text-align: center; }
+  .o-accueil-today a:focus-visible { box-shadow: var(--mo-focus); }
+
+  @media (width < 48em) {
+    :is(.design-strip[data-urgent] a, .o-accueil-today a, .o-accueil__info > summary, .o-accueil__start label) {
+      min-block-size: var(--mo-s-10);
+    }
+
+    .o-accueil__info > summary { min-inline-size: var(--mo-s-10); }
+    .design-strip[data-urgent] a { max-inline-size: 50%; }
+  }
 }
 
-/* UI sweep A (2026-12-11): "12 demandes" was cut to "12 deman…" in a 4-tile row at 1280 px. The chip now takes a second
-   line when the words do not fit (never more than two, so it cannot reach the label); only a text longer than that is cut. */
-[data-customer] .design-metrics .o-accueil__line:first-child:not([data-line="bankMissing"]) > span:first-child {
-  display: -webkit-box;
-  min-inline-size: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  text-align: center;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Tender agent V1 (switch on only): the "IA" chip and "lu le …" on a pick */
 .o-accueil__ia {
   margin-inline-start: 6px;
   padding: 0 6px;
@@ -408,18 +454,6 @@ a.o-accueil__tile:focus-visible {
   }
 }
 
-/* FW2 (MOS-UX-010): the Trésorerie tile shows its detail, the bank and the cash boxes, under its figure and without a
-   hover (the corner note keeps the statement's date); never the hover card of the other figures */
-[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line.o-accueil__line:not(:first-child) {
-  position: static;
-  z-index: auto;
-  visibility: visible;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
 .design-workspace .o-accueil-today {
   display: grid;
   gap: var(--mo-s-3);
@@ -480,4 +514,10 @@ a.o-accueil__tile:focus-visible {
 @media (width < 64em) {
   .o-accueil-today__grid { grid-template-columns: minmax(0, 1fr); }
   .o-accueil-today a { min-block-size: var(--mo-s-10); }
+}
+
+/* Make the next action reachable even for a profile with no dashboard tiles. */
+[data-customer] .o-accueil-view :is(.o-state__actions .o-btn, .o-state--error .o-btn, .o-accueil__retry) {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
 }

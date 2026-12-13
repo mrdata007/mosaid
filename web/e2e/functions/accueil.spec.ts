@@ -56,10 +56,10 @@ test('accueil: every function', async ({ browser }) => {
     await expect(main()).not.toContainText(/Stock valorisé TTC/);
     throw new Skip('owner-only notice when stock is valued TTC while charging VAT; company is on HT: absence verified');
   });
-  await m.row(N, 'Red strip « n factures en retard » (Relancer les clients)', async () => {
+  await m.row(N, 'Red strip « n factures en retard » (Ouvrir les relances)', async () => {
     const strip = page!.getByText(/factures? en retard/).first();
     await expect(strip).toBeVisible();
-    const link = page!.getByRole('link', { name: /Relancer les clients/ }).or(page!.getByRole('button', { name: /Relancer les clients/ })).first();
+    const link = page!.getByRole('link', { name: /Ouvrir les relances/ }).or(page!.getByRole('button', { name: /Ouvrir les relances/ })).first();
     await link.click();
     await ready(page!);
     await expect(page!).toHaveURL(/\/a\/comptabilite\/.*relances|\/a\/comptabilite\//);
