@@ -13,7 +13,11 @@ const modules = new Set(['ventes', 'achats', 'contacts', 'crm', 'documents', 'ch
 
 export function bureauView(app: string, key: string) {
   if (showStubs()) return false;
-  if (app === 'comptabilite') return /^(ventes|achats|contacts)\./.test(key);
+  if (app === 'comptabilite') {
+    // Opt in the commercial journals by key. Never include reports, configuration or taxes.
+    return /^(ventes|achats|contacts)\./.test(key)
+      || /^compta\.(invoices|credit_notes|bills|paiements|remises|portefeuille|fournisseurs)\./.test(key);
+  }
   return modules.has(app);
 }
 

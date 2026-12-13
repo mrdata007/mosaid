@@ -170,7 +170,7 @@ export function FinanceAlertsPage() {
   const alert = detail.data ?? null;
 
   return (
-    <div className="mo-fin-page" data-finance-alerts="">
+    <div className="mo-fin-page" data-bureau="journal" data-finance-alerts="">
       <header className="mo-fin-header">
         <h1>{t('financeAgent.alertsTitle')}</h1>
       </header>

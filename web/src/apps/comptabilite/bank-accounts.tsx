@@ -231,7 +231,7 @@ export function BankAccounts() {
   >(null);
 
   return (
-    <div className="o-pf-view">
+    <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
         start={
           <>
@@ -268,11 +268,11 @@ export function BankAccounts() {
                   <tr key={a.id}>
                     <td>
                       {a.label}
-                      {a.isDefault && <span className="o-badge" style={{ marginInlineStart: '0.5rem' }}>{label(bk('defaultBadge'))}</span>}
+                      {a.isDefault && <span className="o-badge">{label(bk('defaultBadge'))}</span>}
                     </td>
                     <td data-label={label(bk('bankName'))}>{a.bankName}</td>
                     <td dir="ltr" data-label={label(bk('rib'))}>{ribMask(a.ribLast4)}</td>
-                    <td data-label={label(bk('status'))}>{label(bk(a.active ? 'active' : 'inactive'))}</td>
+                    <td data-label={label(bk('status'))}><span data-bank-state={a.active ? 'active' : 'inactive'}>{label(bk(a.active ? 'active' : 'inactive'))}</span></td>
                     {canManage && (
                       <td className="o-carnets-actions">
                         <div className="o-actions-inline">

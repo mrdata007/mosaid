@@ -22,6 +22,8 @@ import { ChequesEmis } from './cheques-emis';
 import { LettresBanque } from './lettres-banque';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
+import '../../views/bureau/bureau.css';
+import './journals.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
 import { ReleveClient } from './releve';
 import { RelancesPage } from './relances';

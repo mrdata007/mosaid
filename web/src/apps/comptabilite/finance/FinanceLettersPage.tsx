@@ -83,7 +83,7 @@ export function FinanceLettersPage() {
 
   if (status.isError) {
     return (
-      <div className="mo-fin-page">
+      <div className="mo-fin-page" data-bureau="journal">
         <ErrorState error={status.error} onRetry={() => void status.refetch()} />
       </div>
     );
@@ -91,7 +91,7 @@ export function FinanceLettersPage() {
 
   if (!status.data?.available) {
     return (
-      <div className="mo-fin-page">
+      <div className="mo-fin-page" data-bureau="journal">
         <Empty title={t('financeAgent.unavailableTitle')} />
       </div>
     );
@@ -99,7 +99,7 @@ export function FinanceLettersPage() {
 
   if (!status.data.enabled) {
     return (
-      <div className="mo-fin-page">
+      <div className="mo-fin-page" data-bureau="journal">
         <Empty title={t('financeAgent.offTitle')} help={t('financeAgent.offHelp')} />
         {status.data.isOwner && (
           <p>
@@ -114,7 +114,7 @@ export function FinanceLettersPage() {
 
   if (!status.data.isOwner) {
     return (
-      <div className="mo-fin-page">
+      <div className="mo-fin-page" data-bureau="journal">
         <Empty title={t('financeAgent.ownerOnly')} />
       </div>
     );
@@ -172,7 +172,7 @@ export function FinanceLettersPage() {
   const s = letter?.sections;
 
   return (
-    <div className="mo-fin-page" data-finance-letters="">
+    <div className="mo-fin-page" data-bureau="journal" data-finance-letters="">
       <header className="mo-fin-header">
         <div>
           <h1>{t('financeAgent.lettersTitle')}</h1>

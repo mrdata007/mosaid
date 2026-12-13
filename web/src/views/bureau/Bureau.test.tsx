@@ -10,6 +10,12 @@ describe('Bureau', () => {
       expect(bureauView(app, app + '.list')).toBe(false);
     }
     expect(bureauView('comptabilite', 'comptabilite.ledger.list')).toBe(false);
+    for (const key of ['compta.taxes.list', 'compta.cloture.form', 'compta.ledger.list', 'compta.vat.list']) {
+      expect(bureauView('comptabilite', key)).toBe(false);
+    }
+    for (const key of ['compta.invoices.list', 'compta.bills.invoice.form', 'compta.paiements.in.list']) {
+      expect(bureauView('comptabilite', key)).toBe(true);
+    }
     expect(bureauView('ventes', 'ventes.devis.form')).toBe(true);
     expect(bureauView('achats', 'achats.bons.list')).toBe(true);
   });

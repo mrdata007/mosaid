@@ -7,6 +7,7 @@
 // as printed on the supplier's bill (typed, never recomputed); open amounts are the server's and null without
 // supplier_payments.view (nothing drawn). Confirmer needs the PIN (bills.confirm, one event id per page and
 // bill). Supplier payments: "Enregistrer un paiement" (supplier_payments.record + allocation, PIN).
+import { JournalFilters } from './JournalFilters';
 import { PurchaseFiscalDialog } from './fiscal-operation';
 import {
   billsConfirm,
@@ -68,20 +69,22 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
   const columns: ColumnDef<BillRow>[] = [
     { id: 'number', labelKey: b('columns.number'), widget: 'text', value: (r) => billNumber(r), strong: true, width: 139, danger: lateTitle, info: draftRow },
     { id: 'supplier', labelKey: b('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
-    { id: 'invoiceDate', labelKey: b('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
-    { id: 'dueDate', labelKey: b('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 120, danger: late, info: draftRow },
+    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
+    { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 120, danger: late, info: draftRow },
     { id: 'reference', labelKey: b('columns.reference'), widget: 'text', value: (r) => r.supplierRef, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
     { id: 'file', labelKey: b('columns.file'), widget: 'badge', value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
     { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
     { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
-    { id: 'payment', labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['supplier_payments.view'] },
+    { id: 'payment', singleLineBadge: true, labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['supplier_payments.view'] },
     { id: 'status', labelKey: b('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => BILL_STATUS[r.status] ?? null, sort: 'status', optional: 'show', width: 126 },
   ];
   return defineList({
+    banner: JournalFilters,
     op: billsList,
     key: `compta.bills.${kind}.list`,
+    phoneCards: true,
     totalsOnly: 'confirmed',
     rowId: (r) => r.id,
     columns,

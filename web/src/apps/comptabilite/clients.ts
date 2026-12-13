@@ -5,6 +5,7 @@
 // without payments.view: nothing is drawn then, never a 0. Payments: payments.list / get (+ supplier twins),
 // status moves (deposited / cleared / bounced / cancelled) and allocation of the free amount, each with the PIN
 // and one event id per dialog (money.tsx).
+import { JournalFilters } from './JournalFilters';
 import { invoicesList, paymentsGet, paymentsList, supplierPaymentsGet, supplierPaymentsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -82,11 +83,11 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
       info: draftRow,
     },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
-    { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
-    { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'text', value: dueCell, sort: 'due', optional: 'show', width: 116, danger: late, info: draftRow },
+    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
+    { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 116, danger: late, info: draftRow },
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },
     // BTP-007: an opening (imported balance) has one amount, VAT not split: no HT cell, out of the HT sum, in the Total sum
-    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), optional: 'show', groupSum: 'htCentimes', width: 106, info: draftRow },
+    { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), priority: 4, optional: 'show', groupSum: 'htCentimes', width: 106, info: draftRow },
     { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 116, info: draftRow },
     // D1: "Montant dû" shown by default on Factures clients (and forced on whenever unpaid / overdue filter is on)
@@ -102,14 +103,16 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
       width: 122,
       needs: ['payments.view'],
     },
-    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: paymentValue, badge: paymentBadge, optional: 'show', width: 158, needs: ['payments.view'] },
+    { id: 'payment', singleLineBadge: true, labelKey: f('columns.payment'), widget: 'badge', value: paymentValue, badge: paymentBadge, optional: 'show', width: 158, needs: ['payments.view'] },
     // BTP-007: Paiement / Statut wide enough for "Partiellement réglée" / "Solde d'ouverture" with their shape (no clipped
     // pill); the dates and amounts give the room back, so the row is as wide as before
     { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 150 },
   ];
   return defineList({
+    banner: JournalFilters,
     op: invoicesList,
     key: `compta.${kind}.list`,
+    phoneCards: true,
     totalsOnly: 'posted',
     rowId: (r) => r.id,
     columns,
@@ -179,6 +182,7 @@ export function paymentNumber(r: { number: number | null; year: number | null })
 function paymentsListDef(direction: Direction) {
   const partnerKey = direction === 'in' ? p('columns.customer') : p('columns.supplier');
   return defineList({
+    banner: JournalFilters,
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
     key: `compta.paiements.${direction}.list`,
     rowId: (r: PaymentRow) => r.id,
@@ -189,7 +193,7 @@ function paymentsListDef(direction: Direction) {
       { id: 'method', labelKey: p('columns.method'), widget: 'text', value: (r: PaymentRow) => i18n.t(`money.method.${r.method}`, { ns: 'compta' }), width: 141 },
       { id: 'partner', labelKey: partnerKey, widget: 'text', value: (r: PaymentRow) => r.partnerName, sort: 'partner', grow: true },
       { id: 'instrument', labelKey: p('columns.instrument'), widget: 'text', value: (r: PaymentRow) => r.instrumentNumber, optional: 'hide', width: 130 },
-      { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', emphasis: true, phoneWidth: 96, width: 130 },
+      { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', groupSumLabelKey: p('columns.amount'), emphasis: true, phoneWidth: 96, width: 130 },
       { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => PAYMENT_STATUS[r.status] ?? null, sort: 'status', phoneWidth: 109, width: 132 },
     ],
     search: {

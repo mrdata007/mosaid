@@ -406,7 +406,7 @@ function Aging({ side }: { side: AgingSide }) {
   else if (visible.length === 0) body = <Empty help={label(k('aging.noMatch'))} />;
   else body = <AgingTable side={side} rows={visible} sort={sort} onToggleSort={toggleSort} />;
   return (
-    <div className="o-pf-view">
+    <div className="o-pf-view" data-bureau="journal">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
         <p className="o-pf-legal" role="note">

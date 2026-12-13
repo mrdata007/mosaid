@@ -1,4 +1,11 @@
 {
+  "journal": {
+    "allInvoices": "Toutes",
+    "allPayments": "Tous",
+    "date": "Date",
+    "dueDate": "Échéance",
+    "filters": "Filtrer par statut"
+  },
   "app": "Comptabilité",
   "ledgerErrors": {
     "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",

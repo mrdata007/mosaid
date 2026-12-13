@@ -118,6 +118,24 @@ describe('money rules', () => {
 });
 
 describe('Factures clients (C-10)', () => {
+  it('filters overdue invoices in one click and restores the full list', async () => {
+    const { user } = renderAt('/a/comptabilite/factures');
+    await screen.findByText('FA-2026-0003');
+    await user.click(screen.getByRole('button', { name: 'En retard' }));
+    await waitFor(() => expect(screen.queryByText('FA-2026-0003')).toBeNull());
+    expect(await screen.findByText('FA-2026-0005')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'En retard' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Toutes' }));
+    expect(await screen.findByText('FA-2026-0003')).toBeVisible();
+  });
+
+  it('keeps document filters available without exposing payment shortcuts', async () => {
+    renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
+    await screen.findByText('FA-2026-0005');
+    expect(screen.queryByRole('button', { name: 'En retard' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
+  });
+
   it('shows the Paiement pill and "il y a N jours" from the server', async () => {
     renderAt('/a/comptabilite/factures');
     const row = (await screen.findByText('FA-2026-0005')).closest('tr')!;
