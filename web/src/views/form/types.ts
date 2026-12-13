@@ -317,6 +317,8 @@ export interface FormDef<R, D, L = unknown> {
   editNeeds?: PermissionNeeds | ((rec: R | null) => PermissionNeeds);
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
+  /** When creating the record immediately starts work, name that effect on the save button. */
+  createLabelKey?: LabelKey;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
   savedKey?: (draft: D, rec: R | null) => LabelKey | null;
   /**

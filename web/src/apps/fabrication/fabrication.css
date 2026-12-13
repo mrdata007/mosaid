@@ -351,3 +351,8 @@
   block-size: auto;
   flex-wrap: wrap;
 }
+
+[data-customer] [data-form="fabrication.run.form"] .o-form-dirty:has(> .o-btn--primary) > button {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
+}

@@ -225,8 +225,13 @@ describe('Ordres de fabrication', () => {
     await user.type(qty, '3');
     await user.click(screen.getByRole('combobox', { name: 'Projet' }));
     await user.click(await screen.findByRole('option', { name: 'Cuisine Villa Anfa' }));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const confirm = screen.getByRole('button', { name: 'Enregistrer et confirmer' });
+    expect(confirm).toHaveClass('o-btn--primary');
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    await user.click(confirm);
     await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer et confirmer' })).toBeNull());
     const sent = calls(runsCreate.name).map((c) => c.input as OpInput<typeof runsCreate>);
     expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001', locationId: null }]);
   });

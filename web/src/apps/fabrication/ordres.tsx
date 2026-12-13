@@ -307,6 +307,7 @@ const ra = (id: string, extra: Partial<FormAction<Run>> = {}): FormAction<Run> =
  * l'anomalie · Annuler l'ordre (production.manage); Fait / Annulé = none.
  */
 export function runActions(r: Run | null): FormAction<Run>[] {
+  // The single create action confirms the new run. Labels are printed from a saved order.
   if (!r) return [ra('confirm', { primary: true, stub: true })];
   if (r.status !== 'open') return [];
   return [
@@ -360,6 +361,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   toDraft: runDraft,
   duplicate: (r, base) => ({ ...base, product: { value: r.productId, label: r.productName }, qty: qtyInput(r.quantity), location: r.locationId }),
   validate: (d) => validateRun(d),
+  createLabelKey: k('actions.saveAndConfirm'),
   save: (client, d) => createRun(client, d),
   saveErrorKeys: {
     not_found: k('errors.productGone'),
