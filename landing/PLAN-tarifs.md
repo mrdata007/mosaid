@@ -11,7 +11,7 @@ Design source: `landing/styles.css`, `landing/index.html`, `landing/PLAN-rillet-
 3. Trial: 30 days full access, no card; then 30 days read-only; then locked; data kept.
 4. Never on these two pages, in body, nav, footer or meta: WhatsApp, voice / darija voice, accounting / general ledger / accountant export, automatic tender feed, online card payment, iPhone or Android app, costs, margins, break-even, AI budget cap in USD, accountant-partner offer, reading-accuracy percentages.
 5. Wording fixed by the grid: "suivi des impayés et relevés clients" (never "relances"); the AI connector "prépare des devis brouillons" and is "activé entreprise par entreprise"; tender recommendations are tagged "pilote".
-6. All copy is in sections 6 and 7. The builder writes no copy. French: non-breaking space before `: ; ? !` and inside « »; narrow no-break space (`&#8239;`) as thousands separator (2&#8239;490).
+6. All copy is in sections 6 and 7. The builder writes no copy. French: non-breaking space before `: ; ? !` and inside « »; narrow no-break space (`&#8239;`) as thousands separator (2&#8239;990).
 7. No new font, no library, no tracking, no request to another host. No JavaScript is needed for this page beyond the existing `main.js` and `form.js`.
 
 ## 1. What works on other pricing pages (layout research, 2026-11-21)
@@ -112,7 +112,7 @@ Set `content-visibility: visible` on `.tf-compare` (the sticky table header and 
 ```
 
 - `display: none` also hides the inactive version from screen readers, so only one price is read.
-- **Default and fallback:** monthly is checked in the HTML. Without `:has()` (and with CSS off) the reader sees the monthly price plus the small line "ou 2 490 DH HT par an", which is in the `.is-m` block. JavaScript plays no part.
+- **Default and fallback:** monthly is checked in the HTML. Without `:has()` (and with CSS off) the reader sees the monthly price plus the small line "ou 2 990 DH HT par an", which is in the `.is-m` block. JavaScript plays no part.
 - The state is not stored; a reload returns to monthly.
 
 ### B. Plan cards (`.tf-plans`)
@@ -213,7 +213,7 @@ Reassurance line under the grid, `ul.tf-sure`: margin-top 30 / 22; `display: fle
   - `html:lang(ar) summary, html:lang(ar) .extra h3 { font-weight: 600; line-height: 1.5; }`
   - `html:lang(ar) .cmp__group { font-size: 14px; }`
   - `html:lang(ar) .plan__who { min-height: 92px; }` at 1000 px and up.
-- **Numbers:** every figure (prices, 30, 5 / 12 / 25, 100 / 300 / 600, 10, 12) sits in `<bdi dir="ltr">`, Western digits, e.g. `<bdi dir="ltr">2&#8239;490</bdi> درهم`. The price figure keeps Archivo 800 expanded (`.plan__num:lang(fr)` pattern: put `lang="fr"` on the `<bdi>` so the Latin font and weight apply, as `styles.css` does for `.fact b:lang(fr)`).
+- **Numbers:** every figure (prices, 30, 5 / 12 / 25, 100 / 300 / 600, 10, 12) sits in `<bdi dir="ltr">`, Western digits, e.g. `<bdi dir="ltr">2&#8239;990</bdi> درهم`. The price figure keeps Archivo 800 expanded (`.plan__num:lang(fr)` pattern: put `lang="fr"` on the `<bdi>` so the Latin font and weight apply, as `styles.css` does for `.fact b:lang(fr)`).
 - **Latin words** (Atelier, Pro, Marchés, Claude, ChatGPT, Excel, CSV, Odoo, Drive, PIN, CRM, Mosaid): wrap in `<span lang="fr" dir="ltr">`.
 - **Price unit order in Arabic:** figure, then "درهم", then the small line "دون احتساب الرسوم / في الشهر". The unit `.plan__unit` is 17 px / 600 in Arabic and wraps under the figure if needed.
 - `demo.html` and `legal.html` are French only: links to them keep `hreflang="fr"` as on `ar.html`.
@@ -260,10 +260,10 @@ Billing line, two lines per state (`<br>` between them). Amounts: quarter = 3 mo
 
 | | Atelier | Pro | Marchés |
 |---|---|---|---|
-| Monthly figure | 249 | 499 | 899 |
-| Yearly figure | 2&#8239;490 | 4&#8239;990 | 8&#8239;990 |
-| Quarter amount | 747 | 1&#8239;497 | 2&#8239;697 |
-| Saving | 498 | 998 | 1&#8239;798 |
+| Monthly figure | 299 | 799 | 1&#8239;499 |
+| Yearly figure | 2&#8239;990 | 7&#8239;990 | 14&#8239;990 |
+| Quarter amount | 897 | 2&#8239;397 | 4&#8239;497 |
+| Saving | 598 | 1&#8239;598 | 2&#8239;998 |
 | Accounts | 5 | 12 | 25 |
 | AI documents | 100 | 300 | 600 |
 
@@ -479,12 +479,12 @@ On `tarifs.html` and `ar-tarifs.html`:
 
 | Tag | `tarifs.html` | `ar-tarifs.html` |
 |---|---|---|
-| `<title>` | Tarifs Mosaid — ERP pour PME marocaines, dès 249 DH HT | أسعار Mosaid: نظام تسيير للمقاولات المغربية ابتداءً من 249 درهماً |
-| `meta description` | Trois formules : Atelier 249, Pro 499, Marchés 899 DH HT par mois. Essai gratuit de 30 jours sans carte bancaire. Deux mois offerts sur l'abonnement annuel. | ثلاث صيغ: Atelier بـ249، Pro بـ499، Marchés بـ899 درهماً في الشهر دون احتساب الرسوم. تجربة مجانية لمدة 30 يوماً دون بطاقة بنكية، وشهران مجاناً مع الاشتراك السنوي. |
+| `<title>` | Tarifs Mosaid — ERP pour PME marocaines, dès 299 DH HT | أسعار Mosaid: نظام تسيير للمقاولات المغربية ابتداءً من 299 درهماً |
+| `meta description` | Trois formules : Atelier 299, Pro 799, Marchés 1&#8239;499 DH HT par mois. Essai gratuit de 30 jours sans carte bancaire. Deux mois offerts sur l'abonnement annuel. | ثلاث صيغ: Atelier بـ299، Pro بـ799، Marchés بـ1&#8239;499 درهماً في الشهر دون احتساب الرسوم. تجربة مجانية لمدة 30 يوماً دون بطاقة بنكية، وشهران مجاناً مع الاشتراك السنوي. |
 | `canonical` | `https://mosaid.ma/tarifs.html` | `https://mosaid.ma/ar-tarifs.html` |
 | `hreflang` | fr → `tarifs.html`, ar → `ar-tarifs.html` (both tags on both pages) | same |
 | `og:title` | same as title | same as title |
-| `og:description` | Atelier 249, Pro 499, Marchés 899 DH HT par mois. Essai gratuit de 30 jours. | ثلاث صيغ ابتداءً من 249 درهماً في الشهر دون احتساب الرسوم. تجربة مجانية 30 يوماً. |
+| `og:description` | Atelier 299, Pro 799, Marchés 1&#8239;499 DH HT par mois. Essai gratuit de 30 jours. | ثلاث صيغ ابتداءً من 299 درهماً في الشهر دون احتساب الرسوم. تجربة مجانية 30 يوماً. |
 | `og:locale` | `fr_MA` | `ar_MA` |
 | `theme-color` | as home | as home |
 
@@ -517,7 +517,7 @@ On `tarifs.html` and `ar-tarifs.html`:
 2. At 390 px: cards stacked at 342 px; the table shows a label line then three centred cells, with the plan names stuck under the nav; no sideways scroll at 390 or at 320.
 3. Toggle: mouse, keyboard and screen reader; every price on the page (cards and table header) changes together. With JavaScript off it still works. With `:has()` unsupported (test by temporarily renaming the selector) the toggle is hidden and monthly plus the yearly line show.
 4. Search both HTML files for these words and find none: WhatsApp, واتساب, darija, الدارجة, voix, Comptabilité, المحاسبة, grand livre, carte bancaire en ligne, iPhone, Android, App Store, marge, USD, "20 %", "en arabe" other than in "écrans en arabe à venir" and Q7, relance. ("sans carte bancaire" for the trial is allowed.)
-5. Every amount on both pages is followed by HT / دون احتساب الرسوم. Amounts match the grid: 249 / 499 / 899; 2 490 / 4 990 / 8 990; 99; 1 500; 5 / 12 / 25; 100 / 300 / 600.
+5. Every amount on both pages is followed by HT / دون احتساب الرسوم. Amounts match the grid: 299 / 799 / 1&#8239;499; 2 990 / 7 990 / 14 990; 99; 1 500; 5 / 12 / 25; 100 / 300 / 600.
 6. `tools/check.mjs` passes on both new pages (nav, phone menu, dialog, RTL) and still passes on `index.html` and `ar.html`; `tools/contrast.mjs` 0 failures; Lighthouse as in section 11.
 7. Arabic page: all numbers read left to right, nothing flipped; reviewed by a native reader.
 8. The "Tarifs" link works from both home pages (desktop menu, phone menu, footer) and shows as current on the pricing pages.
@@ -525,7 +525,7 @@ On `tarifs.html` and `ar-tarifs.html`:
 ## 13. Your calls (Ali)
 
 1. **VAT rate.** The plan prints "La TVA est ajoutée sur la facture" with no rate, because the corrected grid says 20 % is expected but not yet checked with the accountant. Say the word and "(20 %)" goes into the HT line and Q1.
-2. **Quarterly amounts.** Cards show "Facturé par trimestre : 747 / 1 497 / 2 697 DH HT" (3 × the monthly price). The grid gives the rule, not these figures. OK to print them? And is the yearly plan paid in one payment? The page does not say either way.
+2. **Quarterly amounts.** Cards show "Facturé par trimestre : 897 / 2 397 / 4 497 DH HT" (3 × the monthly price). The grid gives the rule, not these figures. OK to print them? And is the yearly plan paid in one payment? The page does not say either way.
 3. **The trial button opens the contact form**, with the intro "notre équipe vous recontacte pour ouvrir votre essai". Correct for now (trials opened by hand), or is there a self-service sign-up to link to?
 4. **Home page conflicts with the grid.** `index.html` and `ar.html` still advertise Comptabilité, WhatsApp inbox and Voix en darija, and the Arabic page suggests Said answers in Arabic. This plan removes those entries from the nav and footer of the pricing pages only. The home pages need their own clean-up job.
 5. **Reading accuracy.** The grid gives 88 % of lines and 76 % of quantities on photos. The FAQ only says "la lecture peut se tromper, surtout sur une photo". Publish the figures or keep it as is?

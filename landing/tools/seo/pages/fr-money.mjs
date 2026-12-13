@@ -6,7 +6,7 @@
 const PRICE = (lead, formule) => ({
   id: 'prix', h2: 'Prix : ce que coûte Mosaid', toc: 'Prix',
   body: `<p>${lead}</p>
-<table><thead><tr><th scope="col">Formule</th><th scope="col">Prix par mois, HT</th><th scope="col">Accès</th></tr></thead><tbody><tr><th scope="row">Atelier</th><td>249 DH</td><td>5 comptes</td></tr><tr><th scope="row">Pro</th><td>499 DH</td><td>12 comptes</td></tr><tr><th scope="row">Marchés</th><td>899 DH</td><td>25 comptes</td></tr></tbody></table>
+<table><thead><tr><th scope="col">Formule</th><th scope="col">Prix par mois, HT</th><th scope="col">Accès</th></tr></thead><tbody><tr><th scope="row">Atelier</th><td>299 DH</td><td>5 comptes</td></tr><tr><th scope="row">Pro</th><td>799 DH</td><td>12 comptes</td></tr><tr><th scope="row">Marchés</th><td>1 499 DH</td><td>25 comptes</td></tr></tbody></table>
 <p>${formule} L’abonnement annuel est facturé dix mois pour douze. Le paiement se fait par trimestre, d’avance, par virement ou par chèque. La mise en route est gratuite si vous importez vos données vous-même, ou à 1 500 DH HT si notre équipe les importe et forme vos utilisateurs. L’essai dure 30 jours, sans carte bancaire ; ensuite l’accès passe en lecture seule pendant 30 jours. Tous les détails sont sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
 });
 
@@ -27,9 +27,9 @@ const cluster = (self) => ({
 const EXTRA = {
   'comptabilite-facturation-maroc.html': {
     title: 'Logiciel de facturation au Maroc pour PME | Mosaid',
-    description: 'Logiciel de facturation au Maroc pour PME : devis, factures numérotées, avoirs, TVA du mois, règlements et impayés dès 249 DH HT par mois. Essai 30 jours.',
+    description: 'Logiciel de facturation au Maroc pour PME : devis, factures numérotées, avoirs, TVA du mois, règlements et impayés dès 299 DH HT par mois. Essai 30 jours.',
     h1: 'Logiciel de facturation au Maroc : du devis au règlement, pour les PME',
-    lead: 'Émettez vos devis et factures en dirhams, suivez ce que chaque client vous doit et remettez à votre comptable des pièces complètes. Dès 249 DH HT par mois, essai gratuit de 30 jours.',
+    lead: 'Émettez vos devis et factures en dirhams, suivez ce que chaque client vous doit et remettez à votre comptable des pièces complètes. Dès 299 DH HT par mois, essai gratuit de 30 jours.',
     after: {
       factures: [{
         id: 'exemple', h2: 'Exemple : un devis, un acompte, un solde', toc: 'Exemple',
@@ -50,10 +50,10 @@ const EXTRA = {
 <p>L’import guidé est gratuit. Si vous préférez, notre équipe le fait pour vous et forme vos utilisateurs (1 500 DH HT, une seule fois). Pour la méthode complète, lisez l’article <a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation</a>.</p>`,
       }],
     },
-    before: { ressources: [PRICE('La facturation, les avoirs, les règlements et le résumé de TVA sont inclus dès la formule Atelier. Les formules plus grandes ajoutent des métiers, pas de la facturation en plus.', 'Pour la facturation seule, la formule Atelier à 249 DH HT par mois suffit.')] },
+    before: { ressources: [PRICE('La facturation, les avoirs, les règlements et le résumé de TVA sont inclus dès la formule Atelier. Les formules plus grandes ajoutent des métiers, pas de la facturation en plus.', 'Pour la facturation seule, la formule Atelier à 299 DH HT par mois suffit.')] },
     append: [cluster('facturation')],
     faq: [
-      ['Combien coûte un logiciel de facturation au Maroc avec Mosaid ?', 'La formule Atelier, qui contient devis, factures, avoirs, règlements et suivi des impayés, coûte 249 DH hors taxes par mois pour cinq comptes. L’essai gratuit dure 30 jours, sans carte bancaire.'],
+      ['Combien coûte un logiciel de facturation au Maroc avec Mosaid ?', 'La formule Atelier, qui contient devis, factures, avoirs, règlements et suivi des impayés, coûte 299 DH hors taxes par mois pour cinq comptes. L’essai gratuit dure 30 jours, sans carte bancaire.'],
       ['Mosaid ajoute-t-il la TVA automatiquement ?', 'Les documents de vente proposent les taux courants (20 %, 10 % et 0 %) et calculent les montants. Vous choisissez le taux de chaque ligne, puis un résumé donne la TVA du mois, collectée et déductible. La déclaration se fait sur le service en ligne de la DGI, par vous ou votre comptable.'],
       ['Peut-on facturer un acompte puis le solde ?', 'Oui. La facture d’acompte est enregistrée avec son règlement, puis déduite de la facture de solde, qui montre le reste à payer.'],
       ['Puis-je reprendre mes clients et mes factures depuis Excel ?', 'Oui. Les clients, les articles et les factures encore ouvertes s’importent depuis Excel ou CSV, avec un contrôle avant validation.'],
@@ -61,10 +61,10 @@ const EXTRA = {
   },
 
   'logiciel-erp-maroc.html': {
-    title: 'ERP Maroc : logiciel ERP pour PME, dès 249 DH | Mosaid',
-    description: 'ERP Maroc pour PME : ventes, achats, stock, chantiers, atelier et marchés publics dans un seul logiciel. Dès 249 DH HT par mois, essai gratuit 30 jours.',
+    title: 'ERP Maroc : logiciel ERP pour PME, dès 299 DH | Mosaid',
+    description: 'ERP Maroc pour PME : ventes, achats, stock, chantiers, atelier et marchés publics dans un seul logiciel. Dès 299 DH HT par mois, essai gratuit 30 jours.',
     h1: 'ERP Maroc : le logiciel ERP qui réunit la gestion de votre PME',
-    lead: 'Ventes, achats, stock, chantiers, atelier et marchés publics dans le même logiciel ERP, en dirhams, dès 249 DH HT par mois. Essai gratuit de 30 jours, sans carte bancaire.',
+    lead: 'Ventes, achats, stock, chantiers, atelier et marchés publics dans le même logiciel ERP, en dirhams, dès 299 DH HT par mois. Essai gratuit de 30 jours, sans carte bancaire.',
     after: {
       exemple: [{
         id: 'avant-apres', h2: 'ERP ou fichiers Excel : ce qui change au quotidien', toc: 'ERP ou Excel',
@@ -94,9 +94,9 @@ const EXTRA = {
 
   'logiciel-gestion-stock-achats.html': {
     title: 'Logiciel de gestion de stock au Maroc : dépôts | Mosaid',
-    description: 'Logiciel de gestion de stock au Maroc : dépôts, transferts, lots, inventaires, stock minimum, commandes fournisseurs et réceptions. Dès 249 DH HT par mois.',
+    description: 'Logiciel de gestion de stock au Maroc : dépôts, transferts, lots, inventaires, stock minimum, commandes fournisseurs et réceptions. Dès 299 DH HT par mois.',
     h1: 'Logiciel de gestion de stock au Maroc : dépôts, inventaires et achats',
-    lead: 'Sachez ce qui est disponible, dans quel dépôt, et ce qu’il faut commander avant la rupture. Stock et achats inclus dès 249 DH HT par mois, essai gratuit de 30 jours.',
+    lead: 'Sachez ce qui est disponible, dans quel dépôt, et ce qu’il faut commander avant la rupture. Stock et achats inclus dès 299 DH HT par mois, essai gratuit de 30 jours.',
     after: {
       stock: [{
         id: 'ecarts', h2: 'D’où viennent les écarts de stock dans une PME ?', toc: 'Écarts de stock',
@@ -127,7 +127,7 @@ const EXTRA = {
       body: `<p>Pour décider en connaissance de cause : la lecture des codes-barres par l’appareil photo du téléphone n’est pas proposée (une douchette suffit pour la saisie), le logiciel ne fonctionne pas hors ligne, et il ne se connecte pas à une balance ou à un terminal de scan portable. Le stock se consulte sur ordinateur ou dans le navigateur du téléphone, avec une connexion internet.</p>`,
     }],
     append: [
-      PRICE('Le stock, les achats et les inventaires sont inclus dès la formule Atelier. Vous ne payez pas de module de stock en plus de la facturation.', 'Pour un commerce ou un dépôt avec cinq utilisateurs au plus, la formule Atelier à 249 DH HT par mois suffit ; la formule Pro (12 comptes) ajoute la fabrication, les chantiers et le négoce.'),
+      PRICE('Le stock, les achats et les inventaires sont inclus dès la formule Atelier. Vous ne payez pas de module de stock en plus de la facturation.', 'Pour un commerce ou un dépôt avec cinq utilisateurs au plus, la formule Atelier à 299 DH HT par mois suffit ; la formule Pro (12 comptes) ajoute la fabrication, les chantiers et le négoce.'),
       cluster('stock'),
     ],
     faq: [
@@ -140,9 +140,9 @@ const EXTRA = {
 
   'logiciel-btp-suivi-chantier.html': {
     title: 'Logiciel BTP au Maroc : chantiers, pointage | Mosaid',
-    description: 'Logiciel BTP au Maroc pour entreprises de travaux : pointage sur téléphone, matériaux, stock de chantier et situations. Dès 499 DH HT par mois.',
+    description: 'Logiciel BTP au Maroc pour entreprises de travaux : pointage sur téléphone, matériaux, stock de chantier et situations. Dès 799 DH HT par mois.',
     h1: 'Logiciel BTP au Maroc : chantiers, pointage, matériaux et situations de travaux',
-    lead: 'Reliez le terrain au bureau : qui était présent, quels matériaux sont arrivés et ce qui reste à facturer. Formule Pro à 499 DH HT par mois, essai gratuit de 30 jours.',
+    lead: 'Reliez le terrain au bureau : qui était présent, quels matériaux sont arrivés et ce qui reste à facturer. Formule Pro à 799 DH HT par mois, essai gratuit de 30 jours.',
     after: {
       pointage: [{
         id: 'circuit', h2: 'Le circuit d’un chantier, du devis à la dernière situation', toc: 'Circuit d’un chantier',
@@ -167,7 +167,7 @@ const EXTRA = {
       body: `<p>Mosaid ne gère pas aujourd’hui les engins, le carburant ni les métrés, et il ne fait pas de reconnaissance faciale pour le pointage. Il n’y a pas d’application à installer : le suivi de chantier s’ouvre dans le navigateur du téléphone et demande une connexion internet, il ne fonctionne donc pas hors ligne. Prévoyez de saisir ou de valider le pointage là où vous captez le réseau.</p>`,
     }],
     append: [
-      PRICE('Les devis et factures sont inclus dans toutes les formules ; le suivi des chantiers, le stock de chantier, le pointage et la paie sont dans la formule Pro.', 'Pour une entreprise de BTP, la formule Pro à 499 DH HT par mois (12 comptes) convient ; la formule Marchés à 899 DH HT par mois y ajoute les appels d’offres, les contrats et les décomptes.'),
+      PRICE('Les devis et factures sont inclus dans toutes les formules ; le suivi des chantiers, le stock de chantier, le pointage et la paie sont dans la formule Pro.', 'Pour une entreprise de BTP, la formule Pro à 799 DH HT par mois (12 comptes) convient ; la formule Marchés à 1 499 DH HT par mois y ajoute les appels d’offres, les contrats et les décomptes.'),
       cluster('btp'),
     ],
     faq: [
@@ -180,9 +180,9 @@ const EXTRA = {
 
   'logiciel-gestion-commerciale-negoce.html': {
     title: 'Logiciel de gestion commerciale au Maroc pour PME | Mosaid',
-    description: 'Logiciel de gestion commerciale au Maroc : devis, livraisons, factures, tarifs de gros, crédit client, chèques et LCN, CRM. Dès 249 DH HT par mois.',
+    description: 'Logiciel de gestion commerciale au Maroc : devis, livraisons, factures, tarifs de gros, crédit client, chèques et LCN, CRM. Dès 299 DH HT par mois.',
     h1: 'Logiciel de gestion commerciale au Maroc : ventes, crédit client et négoce',
-    lead: 'Du devis à l’encaissement : appliquez le bon tarif, contrôlez le crédit avant de livrer et suivez vos factures et règlements. Dès 249 DH HT par mois, essai gratuit de 30 jours.',
+    lead: 'Du devis à l’encaissement : appliquez le bon tarif, contrôlez le crédit avant de livrer et suivez vos factures et règlements. Dès 299 DH HT par mois, essai gratuit de 30 jours.',
     after: {
       'tarifs-clients': [{
         id: 'circuit-vente', h2: 'Le circuit commercial, de la demande au règlement', toc: 'Circuit de vente',
@@ -204,22 +204,22 @@ const EXTRA = {
 <p>Mosaid, par exemple, ne se connecte pas à votre banque, ne calcule pas de tournées de livraison et ne tient pas la comptabilité générale.</p>`,
     }] },
     append: [
-      PRICE('La vente, les achats et le stock sont dans la formule Atelier. Les fonctions de négoce (listes de prix, plafonds de remise et de crédit, commerciaux, chèques et LCN, retours) et le CRM sont dans la formule Pro.', 'Un petit commerce démarre à 249 DH HT par mois ; un grossiste avec des commerciaux prendra la formule Pro à 499 DH HT par mois.'),
+      PRICE('La vente, les achats et le stock sont dans la formule Atelier. Les fonctions de négoce (listes de prix, plafonds de remise et de crédit, commerciaux, chèques et LCN, retours) et le CRM sont dans la formule Pro.', 'Un petit commerce démarre à 299 DH HT par mois ; un grossiste avec des commerciaux prendra la formule Pro à 799 DH HT par mois.'),
       cluster('commercial'),
     ],
     faq: [
       ['Peut-on bloquer une commande quand un client dépasse son plafond de crédit ?', 'Oui. Vous fixez un plafond et un retard maximum par client. Au-delà, la commande attend la décision d’une personne autorisée.'],
       ['Les commerciaux voient-ils tous les clients ?', 'Non. Les commerciaux ne voient que leurs clients, selon les droits que vous leur donnez.'],
-      ['Quelle formule pour un grossiste ?', 'La formule Pro, à 499 DH HT par mois pour 12 comptes, contient les listes de prix, les plafonds de crédit, les chèques et LCN, les commerciaux, les retours et le CRM. La formule Atelier suffit pour vendre, acheter et suivre le stock sans ces fonctions.'],
+      ['Quelle formule pour un grossiste ?', 'La formule Pro, à 799 DH HT par mois pour 12 comptes, contient les listes de prix, les plafonds de crédit, les chèques et LCN, les commerciaux, les retours et le CRM. La formule Atelier suffit pour vendre, acheter et suivre le stock sans ces fonctions.'],
     ],
   },
   'logiciel-gestion-production-atelier.html': {
     title: 'Logiciel GPAO Maroc : gestion de production atelier',
-    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 499 DH HT par mois.',
+    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 799 DH HT par mois.',
     h1: 'Logiciel de gestion de production pour ateliers et petites usines au Maroc',
     lead: 'Lancez un ordre de fabrication, laissez l’atelier pointer ses étapes et ses matières sur un téléphone, puis lisez ce que la commande a vraiment coûté, en dirhams.',
     append: [
-      PRICE('La fabrication et l’écran d’atelier sont dans la formule Pro et dans la formule Marchés. Ils ne sont pas dans la formule Atelier, qui contient la facturation, les achats et le stock.', 'Un atelier qui veut les ordres de fabrication prend au moins la formule Pro, à 499 DH HT par mois.'),
+      PRICE('La fabrication et l’écran d’atelier sont dans la formule Pro et dans la formule Marchés. Ils ne sont pas dans la formule Atelier, qui contient la facturation, les achats et le stock.', 'Un atelier qui veut les ordres de fabrication prend au moins la formule Pro, à 799 DH HT par mois.'),
       cluster('atelier'),
     ],
     faq: [],

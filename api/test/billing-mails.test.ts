@@ -67,7 +67,7 @@ beforeAll(async () => {
     await sql(
       `INSERT INTO app.subscription_payments (id, company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
           list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
-       VALUES ($1, $2, $3, $4::date, $5, 'pro', 'Pro', 'quarterly', $4::date, $4::date + 89, 149700, 149700, 2000, 29940, 179640, $6, $4::date, $7::jsonb, $8::jsonb)`,
+       VALUES ($1, $2, $3, $4::date, $5, 'pro', 'Pro', 'quarterly', $4::date, $4::date + 89, 239700, 239700, 2000, 47940, 287640, $6, $4::date, $7::jsonb, $8::jsonb)`,
       [id, companyId, randomUUID(), d, `MOS-REF-${n}`, `FAC-2026-${9100 + n}`, JSON.stringify({ company_name: 'Acheteur SARL', ice: '001234567000089' }),
        JSON.stringify({ legal_name: 'RISMA Technologies', legal_form: 'SASU', ice: '003456789000012', tax_id: '54321098', trade_register: '123456', city: 'Casablanca' })],
     );
@@ -131,9 +131,9 @@ describe('the job', () => {
     expect(mail.params).toMatchObject({
       PLAN: 'Pro',
       DAYS_LEFT: 10,
-      MONTANT_TTC: '1 796,40 MAD',
-      MONTANT_HT: '1 497,00 MAD',
-      MONTANT_TVA: '299,40 MAD',
+      MONTANT_TTC: '2 876,40 MAD',
+      MONTANT_HT: '2 397,00 MAD',
+      MONTANT_TVA: '479,40 MAD',
       PAYMENT_REF: `MOS-${co.companyId.replaceAll('-', '').slice(0, 4)}-2612`,
       PAID_UNTIL: addDays(d, 10).split('-').reverse().join('/'),
       BENEFICIAIRE: 'RISMA Technologies SASU',
@@ -250,14 +250,14 @@ describe('pure pieces', () => {
   const row = (kind: DueRow['kind'], over: Partial<DueRow> = {}): DueRow => ({
     company_id: 'c', kind, anchor: '2027-03-31', company_name: 'A & B <x> SARL', owner_name: 'Salma', owner_email: 's@mosaid.test', lang: 'fr',
     plan_label: 'Pro', trial_ends_on: '2027-03-31', paid_until: '2027-03-31', grace_until: '2027-04-10',
-    ht_centimes: '149700', vat_centimes: '29940', ttc_centimes: '179640', payment_ref: 'MOS-abcd-2703', rib: null, holder: null, bank: null, ...over,
+    ht_centimes: '239700', vat_centimes: '47940', ttc_centimes: '287640', payment_ref: 'MOS-abcd-2703', rib: null, holder: null, bank: null, ...over,
   });
 
   it('every kind builds the params its template reads (the RIB and the bank only when set; the days left are real days)', () => {
     expect(billingParams(row('trial_1d'), '2027-03-30')).toEqual({ NOM: 'Salma', ENTREPRISE: 'A & B <x> SARL', READONLY_FROM: '31/03/2027' });
     expect(billingParams(row('trial_readonly'), '2027-03-31')).toMatchObject({ READONLY_LAST_DAY: '29/04/2027', LOCK_DATE: '30/04/2027' });
     const r = billingParams(row('renewal_3'), '2027-03-29');
-    expect(r).toMatchObject({ DAYS_LEFT: 2, MONTANT_TTC: '1 796,40 MAD', PAID_UNTIL: '31/03/2027', BENEFICIAIRE: 'RISMA Technologies SASU' });
+    expect(r).toMatchObject({ DAYS_LEFT: 2, MONTANT_TTC: '2 876,40 MAD', PAID_UNTIL: '31/03/2027', BENEFICIAIRE: 'RISMA Technologies SASU' });
     expect(r).not.toHaveProperty('RIB');
     expect(r).not.toHaveProperty('BANQUE');
     expect(billingParams(row('overdue_3'), '2027-04-03')).toMatchObject({ GRACE_END: '10/04/2027' });
@@ -387,8 +387,8 @@ describe('the owner\'s invoice PDF and the plan page data', () => {
 
   it('plan.status carries the price grid (TTC) for everyone and the invoices for the owner only', async () => {
     const owner = (await status('aOwner')).data;
-    expect(owner.offers.tiers.map((x: { label: string; quarterlyTtcCentimes: number }) => [x.label, x.quarterlyTtcCentimes])).toEqual([['Atelier', 89640], ['Pro', 179640], ['Marchés', 323640]]);
-    expect(owner.invoices).toEqual([expect.objectContaining({ id: payA, invoiceNumber: 'FAC-2026-9101', ttcCentimes: 179640 })]);
+    expect(owner.offers.tiers.map((x: { label: string; quarterlyTtcCentimes: number }) => [x.label, x.quarterlyTtcCentimes])).toEqual([['Atelier', 107640], ['Pro', 287640], ['Marchés', 539640]]);
+    expect(owner.invoices).toEqual([expect.objectContaining({ id: payA, invoiceNumber: 'FAC-2026-9101', ttcCentimes: 287640 })]);
     const worker = (await status('aWorker')).data;
     expect(worker.offers.tiers).toHaveLength(3);
     expect(worker).not.toHaveProperty('invoices');

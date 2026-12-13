@@ -60,8 +60,8 @@ function paying(over: { access?: DemoPlan['access']; days: number; isOwner?: boo
             planTier: 'atelier',
             period: 'quarterly',
             paymentRef: 'MOS-ab12-2612',
-            amountHtCentimes: 74700,
-            amountTtcCentimes: 89640,
+            amountHtCentimes: 89700,
+            amountTtcCentimes: 107640,
           },
         }
       : {}),
@@ -112,7 +112,7 @@ describe('renewal strip (owner, paid, full access)', () => {
     await screen.findByText(/se termine dans 3 jours/);
     const area = strip() as HTMLElement;
     await user.click(within(area).getByText('Paiement par virement bancaire'));
-    expect(plain(area.textContent)).toContain('Montant à virer : 896,40 DH TTC (747,00 DH HT)');
+    expect(plain(area.textContent)).toContain('Montant à virer : 1 076,40 DH TTC (897,00 DH HT)');
     expect(plain(area.textContent)).toContain('Référence à écrire sur le virement : MOS-ab12-2612');
   });
 

@@ -222,8 +222,8 @@ describe('tenants: executive KPIs', () => {
     const before = await get(lectCookie, '/admin/v1/executive');
     expect(before.status).toBe(200);
     const k = before.body as { mrr: { value: number; previous: number }; paying: { value: number; previous: number }; trials: { value: number }; asOf: string };
-    // 74 700 centimes HT a quarter = 24 900 a month
-    expect(k.mrr.value).toBeGreaterThanOrEqual(24900);
+    // 89 700 centimes HT a quarter = 29 900 a month
+    expect(k.mrr.value).toBeGreaterThanOrEqual(29900);
     expect(k.paying.value).toBeGreaterThanOrEqual(1);
     expect(k.paying.value).toBe(before0.paying.value + 1);
     expect(k.paying.previous).toBeLessThan(k.paying.value);
@@ -246,7 +246,7 @@ describe('tenants: activate by transfer', () => {
     const body = { clientEventId: ev, tier: 'pro', period: 'yearly', receivedOn: day, reference: 'VIR 2026/12', note: NOTE };
     const r = await post(admCookie, url, body);
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ planTier: 'pro', period: 'yearly', ttcCentimes: 598800, reference: 'VIR 2026/12' });
+    expect(r.body.data).toMatchObject({ planTier: 'pro', period: 'yearly', ttcCentimes: 958800, reference: 'VIR 2026/12' });
     const again = await post(admCookie, url, body);
     expect(again.body).toEqual(r.body);
     const o = await get(lectCookie, `/admin/v1/tenants/${co.companyId}/overview`);

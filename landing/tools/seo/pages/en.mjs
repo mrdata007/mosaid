@@ -6,7 +6,7 @@ export default [
     file: 'erp-software-morocco.html', lang: 'en', updated: '2026-12-06', crumb: 'ERP software in Morocco',
     alternates: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
     title: 'ERP software in Morocco for small businesses | Mosaid',
-    description: 'ERP Morocco: invoicing and stock from MAD 249 a month, construction and payroll from MAD 499, public tenders MAD 899, before tax.',
+    description: 'ERP Morocco: invoicing and stock from MAD 299 a month, construction and payroll from MAD 799, public tenders MAD 1,499, before tax.',
     h1: 'ERP software in Morocco for small and mid-sized companies',
     lead: 'Mosaid brings invoicing software for Morocco, purchasing, stock, payroll, cheques and LCN, workshops, construction sites and public tenders into one web application. The interface is in French, with Arabic screens; it is not available in English.',
     card: ['ERP software in Morocco', 'English overview.'],
@@ -27,7 +27,7 @@ export default [
       },
       {
         id: 'price', h2: 'Price and trial',
-        body: `<p>Prices per month before tax, billed quarterly in advance: Atelier MAD 249 (sales, purchasing, stock), Pro MAD 499 (adds construction, workshops and trade), Marchés MAD 899 (adds public tenders). A yearly subscription is billed as ten months. The trial lasts 30 days with no bank card, and our team opens the account.</p>`,
+        body: `<p>Prices per month before tax, billed quarterly in advance: Atelier MAD 299 (sales, purchasing, stock), Pro MAD 799 (adds construction, workshops and trade), Marchés MAD 1,499 (adds public tenders). A yearly subscription is billed as ten months. The trial lasts 30 days with no bank card, and our team opens the account.</p>`,
       },
     ],
     faq: [

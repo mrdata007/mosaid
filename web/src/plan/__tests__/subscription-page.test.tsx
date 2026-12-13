@@ -60,7 +60,7 @@ describe('plan names and prices', () => {
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
     expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['أتولييه', 'برو', 'الصفقات']);
-    expect(plain(cards[1]!)).toContain('1 796,40 DH');
+    expect(plain(cards[1]!)).toContain('2 876,40 DH');
     expect(plain(cards[1]!)).toContain('بعد احتساب الضريبة');
     expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
   });
@@ -89,7 +89,7 @@ describe('the RISMA invoices', () => {
     const section = await screen.findByRole('region', { name: 'Vos factures Mosaid' });
     expect(within(section).getByText(/FAC-2026-0007/)).toBeInTheDocument();
     expect(plain(section)).toContain('Du 01/12/2026 au 28/02/2027');
-    expect(plain(section)).toContain('1 796,40 DH TTC');
+    expect(plain(section)).toContain('2 876,40 DH TTC');
     await user.click(within(section).getByRole('button', { name: 'Télécharger la facture FAC-2026-0007 en PDF' }));
     await waitFor(() => expect(save).toHaveBeenCalledWith('FAC-2026-0007.pdf'));
     expect(calls(`POST /v1/plan/invoices/${INVOICE_ID}/pdf`)).toHaveLength(1);

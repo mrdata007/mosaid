@@ -178,9 +178,9 @@ describe('each trigger day', () => {
 
 describe('amounts: TTC first, VAT 20 %, to the centime', () => {
   it.each([
-    ['atelier', 'quarterly', 74700, 14940, 89640],
-    ['pro', 'quarterly', 149700, 29940, 179640],
-    ['marches', 'yearly', 899000, 179800, 1078800],
+    ['atelier', 'quarterly', 89700, 17940, 107640],
+    ['pro', 'quarterly', 239700, 47940, 287640],
+    ['marches', 'yearly', 1499000, 299800, 1798800],
   ] as const)('%s %s: HT %i, VAT %i, TTC %i centimes, with the reference of the plan choice', async (tier, period, ht, vat, ttc) => {
     const d = await today();
     const P = await plus(d, 10);
@@ -322,9 +322,9 @@ describe('the owner\'s views: price grid and RISMA invoices', () => {
       const v = r[0]!.v;
       expect(v.vatBp).toBe(2000);
       expect(v.tiers.map((x) => [x.tier, x.label, x.quarterlyHtCentimes, x.quarterlyTtcCentimes, x.yearlyHtCentimes, x.yearlyTtcCentimes])).toEqual([
-        ['atelier', 'Atelier', 74700, 89640, 249000, 298800],
-        ['pro', 'Pro', 149700, 179640, 499000, 598800],
-        ['marches', 'Marchés', 269700, 323640, 899000, 1078800],
+        ['atelier', 'Atelier', 89700, 107640, 299000, 358800],
+        ['pro', 'Pro', 239700, 287640, 799000, 958800],
+        ['marches', 'Marchés', 449700, 539640, 1499000, 1798800],
       ]);
     }
   });
@@ -335,7 +335,7 @@ describe('the owner\'s views: price grid and RISMA invoices', () => {
     await sql(
       `INSERT INTO app.subscription_payments (id, company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
           list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
-       VALUES ($1, $2, $3, $4::date, $5, 'pro', 'Pro', 'quarterly', $4::date, $4::date + 89, 149700, 149700, 2000, 29940, 179640, $6, $4::date, $7::jsonb, $8::jsonb)`,
+       VALUES ($1, $2, $3, $4::date, $5, 'pro', 'Pro', 'quarterly', $4::date, $4::date + 89, 239700, 239700, 2000, 47940, 287640, $6, $4::date, $7::jsonb, $8::jsonb)`,
       [id, companyId, randomUUID(), d, `MOS-REF-${n}`, `FAC-2026-${String(9000 + n + seq)}`, JSON.stringify({ company_name: 'Acheteur SARL' }), JSON.stringify({ legal_name: 'RISMA Technologies' })],
     );
     return id;
@@ -348,14 +348,14 @@ describe('the owner\'s views: price grid and RISMA invoices', () => {
     const pb = await pay(b.companyId, 2);
     const asA = (who: 'owner' | 'admin' | 'worker') => ({ userId: a.userIds[who], companyId: a.companyId });
     const list = await t.asUser(asA('owner'), (q) => q<{ v: { id: string; ttcCentimes: number }[] }>('SELECT app.subscription_invoices() AS v'));
-    expect(list[0]!.v.map((x) => [x.id, x.ttcCentimes])).toEqual([[pa, 179640]]);
+    expect(list[0]!.v.map((x) => [x.id, x.ttcCentimes])).toEqual([[pa, 287640]]);
     for (const who of ['admin', 'worker'] as const) {
       const l = await t.asUser(asA(who), (q) => q<{ v: unknown[] }>('SELECT app.subscription_invoices() AS v'));
       expect(l[0]!.v, who).toEqual([]);
       await expect(t.asUser(asA(who), (q) => q('SELECT app.subscription_invoice($1) AS v', [pa])), who).rejects.toThrow('forbidden_role');
     }
     const mine = await t.asUser(asA('owner'), (q) => q<{ v: { invoiceNumber: string; ttcCentimes: number; buyer: object } | null }>('SELECT app.subscription_invoice($1) AS v', [pa]));
-    expect(mine[0]!.v).toMatchObject({ ttcCentimes: 179640, buyer: { company_name: 'Acheteur SARL' } });
+    expect(mine[0]!.v).toMatchObject({ ttcCentimes: 287640, buyer: { company_name: 'Acheteur SARL' } });
     const theirs = await t.asUser(asA('owner'), (q) => q<{ v: unknown }>('SELECT app.subscription_invoice($1) AS v', [pb]));
     expect(theirs[0]!.v).toBeNull();
   });
