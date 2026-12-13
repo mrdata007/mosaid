@@ -76,7 +76,7 @@ export function PartnerCard({ row, initials, onOpen }: {
       <button type="button" className="o-directory-open" onClick={onOpen}>
         <bdi className="o-directory-avatar" aria-hidden="true">{initials}</bdi>
         <span className="o-directory-id">
-          <span className="o-kanban__title"><bdi>{row.name}</bdi></span>
+          <span className="o-kanban__title" title={row.name}><bdi>{row.name}</bdi></span>
           <span>{row.city ? t('directory.location', { kind, city: '\u2068' + row.city + '\u2069' }) : kind}</span>
         </span>
         {customer && <ActivityClock state={row.activityState} />}
