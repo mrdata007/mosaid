@@ -143,7 +143,21 @@ test('ventes: factures record', async ({ browser }) => {
     expect((await inv(id)).status).toBe('posted');
   });
 
-  await m.row(S, 'Envoyer & Imprimer, Enregistrer un paiement (credit note)', async () => { throw new Skip('not in live: replica stubs on posted credit notes'); });
+  await m.row(S, 'Envoyer & Imprimer, Enregistrer un paiement (credit note)', async () => {
+    const id = (globalThis as any).__creditNote as string;
+    expect(id).toBeTruthy();
+    await go(id);
+    await btn('Envoyer & Imprimer').click();
+    const dlg = page!.getByRole('dialog');
+    const pdf = await clickForPdf(page!, () => dlg.getByRole('button', { name: 'Imprimer', exact: true }).click());
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    await page!.keyboard.press('Escape');
+    await btn('Enregistrer un paiement').click();
+    const original = (await inv(id)).corrects.invoiceId;
+    await expect(dlg.getByRole('link')).toHaveAttribute('href', new RegExp(original));
+    await expect(dlg.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);
+    await page!.keyboard.press('Escape');
+  });
 
   await m.row(S, 'Facture corrigée (smart)', async () => {
     const id = (globalThis as any).__creditNote as string | undefined;

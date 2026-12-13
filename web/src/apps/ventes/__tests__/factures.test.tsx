@@ -2,7 +2,7 @@
 // order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
-import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
+import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -451,6 +451,30 @@ describe('V5 screens', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
     expect(calls('credit_notes.post')).toHaveLength(1);
     expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it.each([
+    ['paid', 0, 0, 'La facture est soldée'],
+    ['in_payment', 0, 0, 'Un paiement en cours'],
+    ['paid', 0, 10000, 'Crédit en faveur du client'],
+    ['partial', 8500, 0, 'Reste à encaisser'],
+  ] as const)('checks the invoice for a credit with state %s due %i and credit %i', async (paymentState, openCentimes, creditCentimes, text) => {
+    const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState, openCentimes, creditCentimes };
+    const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',
+      corrects: { invoiceId: original.id, displayNumber: original.displayNumber, invoiceDate: original.invoiceDate },
+      openCentimes: null, paymentState: null, creditCentimes: null };
+    const { user, calls } = renderAt(`/a/comptabilite/avoirs/${note.id}`, {
+      permissions: [...ALL, 'payments.record'],
+      first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
+    });
+    expect(await screen.findByRole('button', { name: 'Envoyer & Imprimer' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
+    const dlg = within(screen.getByRole('dialog'));
+    expect(await dlg.findByText(new RegExp(text))).toBeVisible();
+    expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
+    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
+    expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
+    expect(calls('payments.record')).toHaveLength(0);
   });
 
   it('N3: a credit note by line: a lower quantity, a skipped line, goods back to stock; nothing sent when it is not valid', async () => {

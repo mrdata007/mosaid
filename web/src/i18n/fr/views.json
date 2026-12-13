@@ -110,6 +110,12 @@
   },
   "switcher": "Changer de vue",
   "actionsMenu": {
+    "inPayment": "Un paiement en cours couvre déjà le solde. Vérifiez son encaissement sur la facture d’origine.",
+    "corrected": "Facture d’origine",
+    "remaining": "Reste à encaisser après déduction de l’avoir",
+    "creditDue": "Crédit en faveur du client. Aucun encaissement à enregistrer.",
+    "settled": "La facture est soldée. Aucun encaissement à enregistrer.",
+    "unavailable": "Le solde de la facture d’origine est indisponible.",
     "invoiceCopy": "Nouvelle facture indépendante. Vérifiez les prix et les dates. Les liens aux commandes, livraisons et paiements ne sont pas repris.",
     "reenterPrices": "Le mode de prix HT ou TTC a changé. Saisissez les prix dans le mode actuel.",
     "removeDraft": "Supprimer ce brouillon ?",

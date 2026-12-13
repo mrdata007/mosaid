@@ -9,8 +9,8 @@
 // API client on pin_required), its two known refusals answered by their own plain-French dialogs —
 // not_live (the company has not switched invoicing on) and check_required (first invoice of a customer:
 // "Demander la vérification" = invoices.request_check) —; Aperçu = the server's PDF (draft mark, no
-// number); Annuler = invoices.cancel_draft (sales.manage, asks first). Posted: Envoyer & Imprimer and
-// Enregistrer un paiement are stubs (no e-mail; payments are the Comptabilité step); Avoir (sales.manage)
+// number); Annuler = invoices.cancel_draft (sales.manage, asks first). The issued credit can be sent or
+// printed. A collection after a credit applies to the corrected invoice only. Avoir (sales.manage)
 // opens the C-11 Avoir dialog: one draft credit note of the whole invoice (credit_notes.create with the
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
@@ -44,7 +44,8 @@ import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReview
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
 import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
-import { InvoiceSendDialog } from './send-document';
+import { CreditSendDialog, InvoiceSendDialog } from './send-document';
+import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
@@ -465,7 +466,11 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.kind === 'credit_note') {
       // C-13: as the invoice, no Avoir
       if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
-      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, ...ubl];
+      if (r.status === 'posted') return [
+        a('sendPrint', { primary: true, needs: MANAGE, dialog: CreditSendDialog }),
+        ...(r.corrects ? [a('payment', { needs: ['payments.view', 'payments.record'], dialog: CreditPaymentDialog })] : []),
+        preview, ...ubl,
+      ];
       return [preview];
     }
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
