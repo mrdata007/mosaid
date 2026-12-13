@@ -318,6 +318,10 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   key: 'achats.po.form',
   document: {
     labelKey: k('subtitle.rfq'),
+    totalLabels: {
+      [k('totals.ht')]: 'views:bureau.htCentimes',
+      [k('totals.vat')]: 'achats:measures.vat',
+    },
     party: (r) => r.supplierName,
     details: RequestDetails,
     editNeeds: MANAGE,
