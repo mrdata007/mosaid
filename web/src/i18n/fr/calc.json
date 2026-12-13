@@ -517,6 +517,8 @@
     "purchaseHelp": "Vérifiez le fournisseur, le prix HT et la TVA de chaque achat. Les prix proposés viennent du calcul figé. Les commandes seront enregistrées en brouillon.",
     "createDrafts": "Créer les commandes brouillon",
     "createJob": "Créer le projet / chantier",
+    "openProject": "Ouvrir le projet",
+    "openSite": "Ouvrir les lots du chantier",
     "createProject": "Affecter le budget au projet",
     "createSite": "Créer les lots du chantier",
     "purchases": "Préparer les achats",

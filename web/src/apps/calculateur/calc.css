@@ -323,6 +323,7 @@
 .o-calc-connections { margin-block: 12px; }
 .o-calc-connections fieldset { border: 1px solid var(--o-color-border); padding: 10px; }
 .o-calc-connections button { justify-self: start; }
+.o-calc-connections > .o-btn { min-block-size: var(--o-calc-touch); justify-self: start; }
 .o-calc-connections h3,
 .o-calc-connections p { margin-block: 4px; }
 .o-calc-table-wrap { overflow-x: auto; }
