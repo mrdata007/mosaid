@@ -13,6 +13,6 @@
 | FR clair · 1280 × 800 | [Avant](home-avant-1280-fr-light.png) | [Après](home-apres-1280-fr-light.png) |
 | AR sombre · 390 × 844 | [Avant](home-avant-390-ar-dark.png) | [Après](home-apres-390-ar-dark.png) |
 
-## Bureau · deuxième version
+## Bureau · Option 1
 
-Le bandeau de relance réunit les factures échues, leur montant et le lien vers les relances. Les quatre chiffres clés restent groupés au-dessus des tâches.
+Le nombre de factures échues, le montant et le bouton de relance forment une seule ligne sur grand écran. Sur téléphone, le bouton occupe toute la largeur. La trésorerie est légèrement teintée. Les parcours ont conservé le même nombre de gestes depuis la version précédente de Bureau. Le tableau compare avec la version initiale.
