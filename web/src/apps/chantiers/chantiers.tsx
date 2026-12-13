@@ -98,6 +98,7 @@ export function cardSubtitle(r: Pick<ChantierRow, 'city' | 'openRequests'>): str
 /** M-CW-01: one card per site; it opens the site's form. */
 export const CHANTIERS_KANBAN = defineKanban({
   list: CHANTIERS_LIST,
+  className: 'o-cw-sites',
   title: (r) => r.name,
   subtitle: cardSubtitle,
   progress: (r) => (r.progressBp === null ? null : { bp: r.progressBp, text: formatBp(r.progressBp), label: i18n.t('kanban.progress', { ns: 'chantiers', value: formatBp(r.progressBp) }) }),

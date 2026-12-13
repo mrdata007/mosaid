@@ -524,3 +524,92 @@
     justify-content: center;
   }
 }
+
+/* Give the progress caption its own line on each site card. */
+[data-customer] .o-cw-sites {
+  .o-cp__start { gap: var(--mo-s-3); }
+  :is(.o-btn, .o-searchview__toggle, .o-searchview__input, .o-facet__remove, .o-pager__btn) {
+    min-block-size: var(--design-hit);
+    min-inline-size: var(--design-hit);
+  }
+
+  .o-searchview__box { min-block-size: var(--design-hit); }
+  .o-breadcrumbs__title {
+    font: var(--mo-weight-wordmark) var(--mo-text-xl) / var(--mo-leading-tight) var(--mo-font-display);
+  }
+
+  @media (width < 48em) {
+    --design-hit: var(--mo-s-10);
+
+    .o-searchview:has(.o-facet) .o-searchview__input { flex: 1 1 var(--mo-s-11); }
+    .o-searchview__toggle { block-size: auto; }
+  }
+
+  .o-kanban__card {
+    padding: var(--mo-s-5);
+    gap: var(--mo-s-3);
+    border-radius: var(--mo-r-md);
+  }
+
+  .o-kanban__line--end { align-items: center; gap: var(--mo-s-3); flex-wrap: wrap; }
+  .o-kanban__title, .o-kanban__sub { white-space: normal; overflow-wrap: anywhere; }
+  .o-kanban__title {
+    margin: 0;
+    padding: 0;
+    font: var(--mo-weight-wordmark) var(--mo-text-lg) / var(--mo-leading-tight) var(--mo-font-display);
+    color: var(--design-ink);
+  }
+
+  .o-kanban__sub { flex: 1 1 var(--mo-s-11); color: var(--design-muted); font-size: var(--mo-text-md); }
+  .o-kanban__badge {
+    padding: var(--mo-s-1) var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    font-size: var(--mo-text-xs);
+    line-height: var(--mo-leading);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-kanban__progress {
+    block-size: auto;
+    margin: 0;
+    gap: var(--mo-s-3);
+    background: transparent;
+    font-size: var(--mo-text-md);
+    color: var(--design-ink);
+  }
+
+  .o-pbar { background: var(--design-selected); block-size: var(--mo-s-2); }
+  .o-pbar__fill { background: var(--design-accent); }
+  :is(.o-kanban__card, .o-facet__remove):focus-visible { box-shadow: var(--mo-focus); }
+}
+
+[data-customer] :is(.o-cw-request, .o-cw-create) {
+  --o-field-h: var(--mo-s-10);
+
+  :is(.o-field__input, .o-cw-stepper__btn, .o-cw-linkbtn, .o-date__btn, .o-cw-photo__btn) {
+    min-block-size: var(--o-field-h);
+    min-inline-size: var(--o-field-h);
+  }
+
+  .o-cw-line__qty { gap: var(--mo-s-3); flex-wrap: wrap; }
+  .o-cw-unit { flex: 1 1 var(--mo-s-11); }
+  .o-cw-line__label { gap: var(--mo-s-2); font-weight: var(--mo-weight-bold); }
+  .o-cw-lots-pick__item, .o-cw-choice__item { min-block-size: var(--o-field-h); align-items: center; }
+  .o-cw-stepper__input { font-variant-numeric: tabular-nums; }
+  .o-cw-photo .o-btn {
+    min-block-size: var(--design-hit);
+    color: var(--design-selected-ink);
+    background: var(--design-selected);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .o-cw-photo .o-btn:hover { text-decoration: underline; }
+  .o-cw-photo__btn:has(~ input:focus-visible), .o-cw-photo .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+}
+
+[data-customer] .o-cw-request { gap: var(--mo-s-3); padding-block-end: var(--mo-s-10); }
+
+[data-customer] .o-form-view[data-form="chantiers.form"] .o-cw-add {
+  min-block-size: var(--mo-s-10);
+}
