@@ -43,6 +43,16 @@ describe('dashboardCards', () => {
     for (const remove of bank) expect(card('bank', bank.filter(s => s !== remove)).links.some(l => l.to?.includes('?entry='))).toBe(false);
   });
 
+  it('offers the OD links only with read and write permission', () => {
+    const card = (...rights: string[]) => dashboardCards(demoDashboard(), new Set(rights)).find(c => c.id === 'misc' && !c.stub);
+    expect(card('ledger.view')).toBeUndefined();
+    expect(card('ledger.post_manual')).toBeUndefined();
+    expect(card('ledger.view', 'ledger.post_manual')).toMatchObject({
+      to: '/a/comptabilite/journal-cgnc?journal=OD',
+      primary: { to: '/a/comptabilite/journal-cgnc?new=OD' },
+    });
+  });
+
   it('draws only the sections the server sent, in the reference order', () => {
     const all = dashboardCards(demoDashboard(), new Set(['purchases.draft']));
     expect(all.filter((c) => !c.stub).map((c) => c.id)).toEqual(['sales', 'bills', 'bank', 'cash']);

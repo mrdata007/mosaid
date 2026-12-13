@@ -13,6 +13,7 @@ export function messageKey(error: unknown): LabelKey | undefined {
   if (!(error instanceof ApiFailure)) return;
   switch (error.code) {
     case 'period_locked': case 'year_closed': case 'ledger_mismatch': case 'ledger_not_live':
+    case 'account_not_postable': case 'control_account': case 'unbalanced_entry':
     case 'ledger_cli_required': case 'basis_conflict': case 'supplier_discount_activation_blocked':
       return `compta:ledgerErrors.${error.code}` as LabelKey;
     case 'invalid_date': case 'invalid_transition': case 'document_linked': case 'already_decided':

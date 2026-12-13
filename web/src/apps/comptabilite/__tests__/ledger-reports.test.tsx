@@ -40,6 +40,21 @@ function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view
 }
 afterEach(async () => { await setLanguage('fr'); });
 
+it('a read-only journal URL never loads a manual draft or the account rules', async () => {
+  const { calls } = mount('journal-cgnc?new=OD', [fixture(ledgerEntries, [])]);
+  await waitFor(() => expect(calls('ledger.entries')).toHaveLength(1));
+  expect(calls('ledger.rules')).toHaveLength(0);
+  expect(screen.queryByText('Nouvelle écriture')).toBeNull();
+});
+
+it('a paused ledger shows the route to activation and does not start a manual entry', async () => {
+  const { calls } = mount('journal-cgnc?new=OD', [fixture(ledgerSettings, { ...settings, live: false, paused: true })],
+    ['ledger.view', 'ledger.post_manual']);
+  await waitFor(() => expect(document.querySelectorAll('a[href="/a/comptabilite/cloture-periode"]').length).toBeGreaterThan(1));
+  expect(calls('ledger.rules')).toHaveLength(0);
+  expect(calls('ledger.post_manual')).toHaveLength(0);
+});
+
 it('live menu and direct routes require ledger.view, no report calls without it', async () => {
   const menu = (rights: string[]) => JSON.stringify(visibleMenu(COMPTABILITE, new Set(rights), false));
   for (const name of reports) {

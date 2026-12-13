@@ -4,7 +4,7 @@
 // customer invoices with that filter; bills card: to validate (+ unpaid / late with supplier_payments.view);
 // cash / bank cards: the cash position (a bank balance only when one was typed). Bank connection,
 // the ⋮ menus, "Écarts dans la séquence",
-// the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
+// the Point de vente card and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
 import { accountingDashboard, cashBankBalanceSet, cashMove, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
@@ -108,7 +108,13 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       chart: 'bars',
     });
   }
-  cards.push({ id: 'misc', titleKey: k('misc'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
+  if (grants(granted, ['ledger.view', 'ledger.post_manual'])) {
+    cards.push({
+      id: 'misc', titleKey: k('misc'), to: `${BASE}/journal-cgnc?journal=OD`,
+      primary: { labelKey: k('newEntry'), to: `${BASE}/journal-cgnc?new=OD` },
+      links: [], stats: [], chart: null,
+    });
+  }
   if (d.cash) {
     const c = d.cash;
     const canManageCash = grants(granted, ['cash.manage']);
