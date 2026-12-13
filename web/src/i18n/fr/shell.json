@@ -73,6 +73,7 @@
     "placeholder": "Un numéro (DV-2026-0211) ou un nom…",
     "hint": "Tapez au moins {{count}} caractères pour chercher une page, un nom ou un numéro.",
     "shortcuts": "Accès rapide",
+    "shortcut": "Accès rapide à {{page}}",
     "none": "Aucune fiche trouvée. Essayez un autre numéro ou un autre nom.",
     "failed": "La recherche n'a pas abouti (réseau ou droits). Réessayez.",
     "pages": "Pages",

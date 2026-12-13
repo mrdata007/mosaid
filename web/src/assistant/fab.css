@@ -190,6 +190,16 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
     padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px));
   }
 
+  /* The inset, button and gap are shared by the panel and the page behind it. */
+  .o-webclient:has(.mo-asst-root) {
+    --asst-phone-clearance: calc(var(--mo-s-5) + var(--mo-s-10) + 2 * var(--mo-s-3) + env(safe-area-inset-bottom, 0rem));
+  }
+
+  /* Nested lists scroll independently. Keep their viewport clear until the closing panel unmounts. */
+  [data-customer] .o-webclient:has(.mo-asst-panel) .o-action-manager {
+    margin-block-end: var(--asst-phone-clearance);
+  }
+
   .mo-asst-root[data-side="start"] {
     inset-inline-end: auto;
     inset-inline-start: 14px;

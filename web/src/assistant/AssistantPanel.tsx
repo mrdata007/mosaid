@@ -34,7 +34,7 @@ import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { contactHref } from '../plan/contact';
 import { usePermissions } from '../shell/context';
-import { ArrowRightIcon, CloseIcon } from '../views/icons';
+import { ArrowRightIcon, BarChartIcon, ClockIcon, CloseIcon, InvoiceIcon, LayersIcon } from '../views/icons';
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
 import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import type { Phase } from '../voice-chat/session';
@@ -50,6 +50,7 @@ const COMPOSER_MAX_PX = 6 * 24;
 /** A visual viewport shorter than the layout one by more than this = the on-screen keyboard is open. */
 const KEYBOARD_MIN_PX = 80;
 
+const promptIcons = { debts: <InvoiceIcon />, late: <ClockIcon />, lowStock: <LayersIcon />, monthSales: <BarChartIcon /> };
 export const SUGGESTION_KEYS = ['debts', 'late', 'lowStock', 'monthSales'] as const;
 
 const VOICE_MASCOT: Record<Phase, MascotState> = {
@@ -689,7 +690,7 @@ export default function AssistantPanel({
                     disabled={sending}
                     onClick={() => void sendMessage(t(`suggestions.${k}`))}
                   >
-                    {t(`suggestions.${k}`)}
+                    {promptIcons[k]}<span>{t(`suggestions.${k}`)}</span>
                   </button>
                 ))}
               </div>
