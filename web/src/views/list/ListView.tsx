@@ -440,7 +440,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
 
   const search = <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
-    <div className="o-list-view" data-std="" data-panel={panel ? true : undefined} data-bureau={bureau ? 'list' : undefined} data-list={def.key}>
+    <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}
+      data-panel={panel ? true : undefined} data-documents={bureau && def.bureauList ? true : undefined}>
       <ControlPanel
         start={
           <>

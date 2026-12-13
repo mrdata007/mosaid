@@ -779,3 +779,26 @@ html[data-customer] [data-bureau="form"] .o-sheet:has(> .o-sheet__title > .o-bur
     }
   }
 }
+
+/* Keep the final phone row and totals above the floating assistant. */
+@media (width < 48em) and (height >= 43em) {
+  html[data-customer] .o-webclient .o-list-view[data-bureau][data-documents] > .o-content:has(> .o-pager--footer:last-child) {
+    padding-block-end: 0;
+    scroll-padding-block-end: calc(var(--mo-s-11) + var(--mo-s-5));
+    > .o-pager--footer {
+      position: sticky;
+      inset-block-end: 0;
+      z-index: 2;
+      min-block-size: calc(var(--mo-s-11) + var(--mo-s-5));
+      padding-block: var(--mo-s-3);
+      padding-inline: var(--mo-s-4) calc(var(--mo-s-11) + var(--mo-s-4));
+      background: var(--bureau-card);
+      border-block-start: var(--bureau-border);
+      color: var(--mo-muted);
+      font-size: var(--mo-text-sm);
+      white-space: normal;
+      .o-pager__value { overflow-wrap: anywhere; }
+      .o-pager__btn { min-inline-size: var(--bureau-hit); min-block-size: var(--bureau-hit); }
+    }
+  }
+}
