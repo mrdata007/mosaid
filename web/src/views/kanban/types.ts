@@ -10,6 +10,11 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   list: ListViewDef<T>;
   /** Optional page styling, independent of the route and shell navigation. */
   className?: string;
+  /** Partner directory. Its filters stay available when switching between cards and rows. */
+  directory?: {
+    filters: ComponentType;
+    card: ComponentType<{ row: RowOf<T>; initials: string; onOpen: () => void }>;
+  };
   /** Card line 1, start: the record's name (15.4 / 500). */
   title: (row: RowOf<T>) => string;
   /** Card line 1, end: an amount in centimes (14 / 700), from the server. */

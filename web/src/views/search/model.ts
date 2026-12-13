@@ -33,6 +33,13 @@ export interface GroupByDef {
   stub?: true;
 }
 
+/** A human-readable caption for an exact search supplied by an in-app link. */
+export interface SearchCaption {
+  field: string;
+  value: string;
+  name: string;
+}
+
 export interface SearchFieldDef {
   id: string;
   labelKey: LabelKey;

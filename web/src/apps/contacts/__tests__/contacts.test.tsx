@@ -149,3 +149,25 @@ describe('Contacts form: field messages', () => {
     await waitFor(() => expect(ice).toHaveFocus());
   });
 });
+
+describe('Contacts directory shortcuts', () => {
+  const first = demoCustomers()[0]!;
+
+  it('shows the dial link and targets the exact customer for posted invoices', async () => {
+    renderAt('/a/contacts/contacts', ['partners.view', 'sales.view']);
+    const card = within(await screen.findByRole('article', { name: first.name }));
+    expect(card.getByRole('link', { name: /Appeler/ })).toHaveAttribute('href', 'tel:' + first.phone!.replaceAll(' ', ''));
+    const href = card.getByRole('link', { name: /Factures/ }).getAttribute('href')!;
+    const url = new URL(href, 'http://localhost');
+    expect(url.pathname).toBe('/a/ventes/factures');
+    expect(url.searchParams.get('q')).toBe('customerId:' + first.id);
+    expect(url.searchParams.get('f')).toBe('posted');
+  });
+
+  it('hides sales and invoice links without sales.view, even if the fixture provides counters', async () => {
+    renderAt('/a/contacts/contacts', ['partners.view']);
+    const card = within(await screen.findByRole('article', { name: first.name }));
+    expect(card.queryByRole('link', { name: /Ventes|Factures/ })).toBeNull();
+    expect(card.getByRole('button', { name: /Atelier Atlas/ })).toBeEnabled();
+  });
+});

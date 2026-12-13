@@ -1,6 +1,23 @@
 {
   "app": "Contacts",
   "phoneAndCity": "{{number}} · {{city}}",
+  "directory": {
+    "emptyClients": "Aucun client pour le moment",
+    "emptySuppliers": "Aucun fournisseur pour le moment",
+    "start": "Commencez par le nom. Vous pourrez compléter les coordonnées plus tard.",
+    "all": "Tous",
+    "filters": "Filtrer les contacts",
+    "byCity": "Par ville",
+    "location": "{{kind}} · {{city}}",
+    "company": "Société",
+    "person": "Particulier",
+    "supplier": "Fournisseur",
+    "call": "Appeler {{name}} au {{phone}}",
+    "noIce": "Non renseigné",
+    "noPhone": "Téléphone non renseigné",
+    "identity": "Adresse et identité légale",
+    "terms": "Téléphone et règlement"
+  },
   "menu": {
     "contacts": "Contacts",
     "fournisseurs": "Fournisseurs",

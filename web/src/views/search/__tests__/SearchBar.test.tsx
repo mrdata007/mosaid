@@ -25,3 +25,17 @@ describe('SearchBar direction', () => {
     expect(input.getAttribute('dir')).toBe(textDir(input.getAttribute('placeholder') ?? ''));
   });
 });
+
+it('uses a readable caption only for its original filter value', () => {
+  const props = {
+    def: { ...def, searchFields: [{ id: 'customerId', labelKey: 'ventes:clients.columns.name' as const }] },
+    prefsKey: 'invoices', title: 'Factures', onChange: () => {},
+    searchCaption: { field: 'customerId', value: 'customer-a', name: 'Atelier Atlas' },
+  };
+  const state = { ...EMPTY_VIEW_STATE, search: [{ field: 'customerId', text: 'customer-a' }] };
+  const { rerender } = render(<SearchBar {...props} state={state} />);
+  expect(screen.getByTitle('Atelier Atlas')).toHaveTextContent('Atelier Atlas');
+  rerender(<SearchBar {...props} state={{ ...state, search: [{ field: 'customerId', text: 'customer-b' }] }} />);
+  expect(screen.queryByText('Atelier Atlas')).toBeNull();
+  expect(screen.getByText(/customer-b/)).toBeVisible();
+});

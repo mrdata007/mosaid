@@ -65,6 +65,8 @@ export function withPartnerFieldMessages<R, D extends PartnerFieldsDraft, L = un
   };
   return {
     ...def,
+    wrapTitle: true,
+    groupLabels: ['contacts:directory.identity', 'contacts:directory.terms'],
     left: def.left.map(phoneHint),
     right: def.right.map(phoneHint),
     validate: (d, rec) => partnerFieldErrors<R, D>(def.validate(d, rec), d, rec),
