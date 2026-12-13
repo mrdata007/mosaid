@@ -787,6 +787,13 @@ html[data-customer] :is(.design-header, .design-path, .design-rail, .mo-profile,
   min-block-size: var(--shell-target);
 }
 
+/* Leave room for the full-size Back button on laptops with six or more menu entries. */
+@media (width < 84em) {
+  .design-path .o-navbar__sections:has(> :nth-child(6)) .o-navbar__item {
+    padding-inline: var(--mo-s-2);
+  }
+}
+
 html[data-customer] .design-rail[data-folded] { padding-inline: var(--mo-s-3); }
 
 .design-rail[data-folded] :is(button, a),
