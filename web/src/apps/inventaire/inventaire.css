@@ -236,25 +236,63 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
   color: var(--o-color-muted);
 }
 
+/* Fixed table layout takes column widths from the first row. Reserve both
+   step buttons, the full number field, the gaps and the cell padding. */
+.o-count__table {
+  --count-input: calc(2 * var(--mo-s-10));
+  --count-gap: var(--mo-s-2);
+}
+
+.o-count__table .o-count__counted {
+  inline-size: calc(var(--count-input) + 2 * (var(--mo-s-10) + var(--count-gap) + var(--o-list-cell-pad-inline)));
+}
+
+.o-count__table .o-count__remove {
+  inline-size: calc(var(--mo-s-10) + 2 * var(--o-list-cell-pad-inline));
+}
+
+.o-count__table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .o-count__qty {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--count-gap, var(--mo-s-2));
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.o-count__qty .o-field__error {
+  flex-basis: 100%;
+  white-space: normal;
 }
 
 .o-count__input {
-  width: 96px;
+  inline-size: var(--count-input, auto);
+  min-block-size: var(--mo-s-10);
+  min-inline-size: 0;
   text-align: end;
 }
 
-.o-count__step {
-  min-width: 36px;
+html[data-customer] .o-count .o-count__step,
+html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
+  inline-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--mo-s-10);
+  padding-inline: 0;
 }
 
 .o-count__reason {
   display: inline-flex;
+  max-inline-size: 100%;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.o-count__reason > .o-field__input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .o-count__row[data-stale] td,
