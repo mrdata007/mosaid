@@ -40,6 +40,7 @@ import {
   ledgerVatDeductions,
   ledgerVatDeductionsCsv,
   ledgerVatReturn,
+  ledgerVatHistory,
   ledgerVatReview,
   ledgerOpeningVatSet,
   ledgerVatWithholdingCancel,
@@ -220,6 +221,16 @@ export const LEDGER_ENTRIES = [
                                                        'base_centimes', x.base_centimes::text, 'vat_centimes', x.vat_centimes::text, 'flag', x.flag)), '[]'::jsonb) AS rows
             FROM app.ledger_vat_return($1::integer, $2::integer, $3::text) x`,
     params: (i) => [i.year, i.period, i.kind],
+    guard: { permission: 'ledger.view' },
+    map: rowsOf,
+  }),
+  registerOp(ledgerVatHistory, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('ledger.view') AS ok)
+          SELECT coalesce(jsonb_agg(jsonb_build_object('year', r.year, 'period', r.period_no, 'kind', r.period_kind,
+                                                       'start', r.period_start, 'end', r.period_end) ORDER BY r.period_start), '[]'::jsonb) AS rows
+            FROM public.vat_returns r
+           WHERE r.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)`,
+    params: () => [],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),

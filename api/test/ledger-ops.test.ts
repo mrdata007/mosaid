@@ -111,6 +111,7 @@ const readBodies = (): Record<string, object> => ({
   'ledger.balance_sheet': { asOf: '2025-12-31' },
   'ledger.cpc': { from: '2025-01-01', to: '2025-12-31' },
   'ledger.vat_return': { year: 2025, period: 1 },
+  'ledger.vat_history': {},
   'ledger.vat_review': { year: 2025, period: 1, kind: 'monthly' },
   'ledger.vat_deductions': { year: 2025, period: 1 },
   'ledger.vat_deductions_csv': { year: 2025, period: 1 },
@@ -147,12 +148,12 @@ const writeBodies = (): Record<string, object> => ({
 });
 
 describe('the contract: what is a ledger op', () => {
-  it('21 reads and 21 writes (the VAT return, review, relevé, CSV, declaration, opening VAT and bank reports included)', () => {
+  it('22 reads and 21 writes (the VAT return, history, review, relevé, CSV, declaration, opening VAT and bank reports included)', () => {
     expect(LEDGER_READS.map((o) => o.name).sort()).toEqual(
       [
         'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.bank_lines', 'ledger.bank_reconciliation', 'ledger.trial_balance',
         'ledger.partner_ledger', 'ledger.balance_sheet', 'ledger.cpc', 'ledger.vat_return', 'ledger.vat_deductions', 'ledger.vat_deductions_csv', 'ledger.periods', 'ledger.checks', 'ledger.partner_checks',
-        'ledger.close_checklist', 'ledger.rules', 'ledger.settings', 'ledger.vat_review',
+        'ledger.close_checklist', 'ledger.rules', 'ledger.settings', 'ledger.vat_review', 'ledger.vat_history',
       ].sort(),
     );
     expect(LEDGER_WRITES).toHaveLength(21);
@@ -435,6 +436,8 @@ describe('VAT ops', () => {
 
   it('declare: owner only (finance 403), twice with the same event = same id, other content = invalid_event; opening VAT unknown document -> 404, office 403', async () => {
     const period = { year: 2025, period: 1, kind: 'monthly' };
+    expect(await data('ledger.vat_history', tok(L, 'finance'))).toEqual([]);
+    expect(await op('ledger.vat_history', tok(L, 'office'), {})).toEqual(forbidden);
     const { revision } = await data<{ revision: string }>('ledger.vat_review', tok(L, 'owner'), period);
     const body = { clientEventId: randomUUID(), ...period, revision };
     expect(await op('ledger.vat_declare', tok(L, 'finance'), body)).toEqual(forbidden);
@@ -444,6 +447,8 @@ describe('VAT ops', () => {
     const first = await op('ledger.vat_declare', tok(L, 'owner'), body);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     expect(await op('ledger.vat_declare', tok(L, 'owner'), body)).toEqual(first);
+    expect(await data('ledger.vat_history', tok(L, 'finance'))).toEqual([{ ...period, start: '2025-01-01', end: '2025-01-31' }]);
+    expect(await data('ledger.vat_review', tok(L, 'finance'), period)).toMatchObject({ filed: true, revision });
     const periods = await data<{ startDate: string }[]>('ledger.periods', tok(L, 'finance'));
     expect(periods.find((p) => p.startDate === '2025-01-01')).toMatchObject({ vatDeclared: true });
     expect(periods.find((p) => p.startDate === '2025-02-01')).toMatchObject({ vatDeclared: false });

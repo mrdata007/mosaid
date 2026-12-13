@@ -14,6 +14,22 @@ ALTER FUNCTION app._ledger_period_declared(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._ledger_period_declared(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app._ledger_period_declared(uuid) TO app_user;
 
+-- A nil settlement has no journal entry. Ensure the fiscal calendar at the same
+-- transaction boundary as the return, including filings through the original op.
+CREATE OR REPLACE FUNCTION app.tg_vat_return_calendar() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app._ledger_ensure_period(NEW.company_id, NEW.period_end);
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_vat_return_calendar() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_vat_return_calendar() FROM PUBLIC, app_user;
+CREATE OR REPLACE TRIGGER vat_return_calendar BEFORE INSERT ON public.vat_returns
+  FOR EACH ROW WHEN (NEW.entry_id IS NULL) EXECUTE FUNCTION app.tg_vat_return_calendar();
+
 -- Read the two reports on one snapshot. The revision covers every line and deduction,
 -- including warnings and invoice references. Sorting makes the digest independent of scan order.
 CREATE OR REPLACE FUNCTION app.ledger_vat_review(p_year integer, p_period integer, p_kind text) RETURNS jsonb
@@ -37,7 +53,12 @@ CREATE OR REPLACE FUNCTION app.ledger_vat_review(p_year integer, p_period intege
       INTO v_deductions FROM app.ledger_vat_deductions(p_year, p_period, p_kind) x;
     v_revision := encode(sha256(convert_to(jsonb_build_array(app.current_company_id(), p_year,
                     p_period, p_kind, v_figures, v_deductions)::text, 'UTF8')), 'hex');
-    RETURN jsonb_build_object('figures', v_figures, 'deductions', v_deductions, 'revision', v_revision);
+    -- A period overlapping an old filing of another frequency is still a live preview.
+    RETURN jsonb_build_object('figures', v_figures, 'deductions', v_deductions, 'revision', v_revision,
+      'filed', jsonb_array_length(v_figures) > 0 AND EXISTS (
+        SELECT 1 FROM public.vat_returns r WHERE r.company_id = app.current_company_id()
+          AND r.year = p_year AND r.period_no = p_period AND r.period_kind = p_kind
+      ));
   END
   $$;
 ALTER FUNCTION app.ledger_vat_review(integer, integer, text) OWNER TO app_owner;

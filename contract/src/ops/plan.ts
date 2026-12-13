@@ -537,6 +537,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'ledger.vat_deductions',
   'ledger.vat_deductions_csv',
   'ledger.vat_return',
+  'ledger.vat_history',
   'ledger.vat_review',
   'locations.list',
   'mail.outbox_list',

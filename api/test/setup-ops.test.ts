@@ -705,6 +705,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
   'ledger.cpc': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.vat_return': async () => ({ year: 2026, period: 1 }),
+  'ledger.vat_history': async () => ({}),
   'ledger.vat_review': async () => ({ year: 2026, period: 1, kind: 'monthly' }),
   'ledger.vat_deductions': async () => ({ year: 2026, period: 1 }),
   'ledger.vat_deductions_csv': async () => ({ year: 2026, period: 1 }),

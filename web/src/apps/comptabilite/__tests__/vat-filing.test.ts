@@ -33,7 +33,18 @@ it('the final month determines the settlement lock and declared status', () => {
   const first = (periods: Period[]) => filings(jan.startDate, 'quarterly', periods, today)[0]!;
   expect(first([jan]).locked).toBe(false);
   expect(first([jan, mar]).locked).toBe(true);
-  expect(first([{ ...mar, vatDeclared: true }]).frozen).toBe(true);
+  const declared = [{ ...mar, vatDeclared: true }];
+  const q1 = { year: 2026, period: 1, kind: 'quarterly' as const, start: jan.startDate, end: mar.endDate };
+  expect(filings(jan.startDate, 'quarterly', declared, today, [q1])[0]).toMatchObject({ ...q1, locked: true, frozen: true });
+  expect(first(declared).frozen).toBe(false); // Overlap alone cannot identify the filing.
+});
+
+it('a stored nil quarter without fiscal months stays frozen and the next monthly period is ready', () => {
+  const q1 = { year: 2026, period: 1, kind: 'quarterly' as const, start: '2026-01-01', end: '2026-03-31' };
+  const all = filings(q1.start, 'monthly', [], today, [q1]);
+  expect(all[0]).toMatchObject({ ...q1, frozen: true });
+  expect(all[1]).toMatchObject({ start: '2026-04-01', period: 4, kind: 'monthly', frozen: false });
+  expect(filingState(all[1]!, all, today, true)).toBe('ready');
 });
 
 it('links the settlement journal to the return and renders basis points with Western digits', () => {

@@ -476,7 +476,7 @@ const pay = (c: InvoicingCo, doc: string, amount: number, day: string, method = 
   suppPay(c, method, amount, day, { box, allocs: [{ document_id: doc, amount_centimes: amount }] });
 
 describe('reviewed VAT filing', () => {
-  const review = (c: Co, kind = 'monthly') => val<{ revision: string; deductions: unknown[] }>(
+  const review = (c: Co, kind = 'monthly') => val<{ revision: string; deductions: unknown[]; filed: boolean }>(
     owner(c), 'SELECT app.ledger_vat_review(2025, 1, $1) AS v', [kind],
   );
   const file = (c: Co, event: string, revision: string, kind = 'monthly') => val<string>(
@@ -487,6 +487,26 @@ describe('reviewed VAT filing', () => {
     await t.db.exec(readFileSync(new URL('../migrations/1508_ledger_period_declared.sql', import.meta.url), 'utf8'));
     expect(await rows(`SELECT has_function_privilege('app_user',
       'app.declare_reviewed_vat_return_once(uuid,integer,integer,text,text)', 'EXECUTE') AS granted`)).toEqual([{ granted: true }]);
+  });
+
+  it('a nil return starts the quiet third fiscal year and the next quarter is ready to file', async () => {
+    const c = await fresh({ booksStart: '2023-10-01', settings: { vat_period: 'quarterly' } });
+    await declare(c, 2023, 4);
+    for (const p of [1, 2, 3, 4]) await declare(c, 2024, p);
+    const calendar = () => t.asUser(c.as('finance'), q => q<{ declared: boolean }>(
+      `SELECT app._ledger_period_declared(period_id) AS declared FROM app.ledger_periods()
+        WHERE start_date BETWEEN '2025-01-01' AND '2025-04-01' ORDER BY start_date`));
+    expect(await calendar()).toEqual([]);
+    const before = await review(c, 'quarterly');
+    expect(before.filed).toBe(false);
+    const id = await file(c, randomUUID(), before.revision, 'quarterly');
+    expect(await rows('SELECT entry_id FROM vat_returns WHERE id = $1', [id])).toEqual([{ entry_id: null }]);
+    expect((await calendar()).map(p => p.declared)).toEqual([true, true, true, false]);
+    expect(await review(c, 'quarterly')).toMatchObject({ filed: true, revision: before.revision });
+    expect((await review(c, 'monthly')).filed).toBe(false);
+    await expect(declare(c, 2025, 2)).resolves.toBeTruthy();
+    expect((await calendar()).map(p => p.declared)).toEqual([true, true, true, true]);
+    await expectLedgerClean(t, owner(c));
   });
 
   it('an intervening receipt invalidates the unpaid review with no frozen return, settlement or event', async () => {
@@ -1339,6 +1359,12 @@ describe('security read fixes (Task 13)', () => {
     for (const p of [1, 2, 3]) await declare(Q, 2025, p);
     await saveSettings(Q, { vat_period: 'quarterly' });
     const frozen = await t.asUser(owner(Q), (q) => q<{ v: string }>(`SELECT vat_centimes::text AS v FROM app.ledger_vat_return(2025, 3, 'monthly') WHERE side = 'total' AND line = 'deductible'`));
+    const snapshot = (kind: string) => val<{ filed: boolean; figures: { line: string; vat_centimes: string }[] }>(
+      owner(Q), 'SELECT app.ledger_vat_review(2025, 3, $1) AS v', [kind]);
+    const march = await snapshot('monthly');
+    expect(march.filed).toBe(true);
+    expect(march.figures.find(r => r.line === 'deductible')?.vat_centimes).toBe('12000');
+    expect((await snapshot('quarterly')).filed).toBe(false);
     expect(frozen[0]!.v).toBe('12000');
     const rel = await t.asUser(owner(Q), (q) => q<{ n: string }>(`SELECT count(*)::text AS n FROM app.ledger_vat_deductions(2025, 3, 'monthly')`));
     expect(rel[0]!.n).toBe('1');
