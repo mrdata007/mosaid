@@ -418,9 +418,8 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
     .o-searchview__toggle { block-size: 100%; }
     .o-switcher__btn { min-inline-size: var(--crm-hit); min-block-size: var(--crm-hit); }
     .o-crm-star svg { inline-size: var(--mo-s-4); block-size: var(--mo-s-4); }
-    .o-crm-star[data-on] { color: var(--mo-warn); }
-    .o-activity-clock[data-state="today"] { color: var(--mo-warn); }
-    .o-crm-bar__part[data-tone="today"] { background: var(--mo-warn); }
+    .o-crm-star[data-on], .o-activity-clock[data-state="today"] { color: var(--o-color-badge-warning-text); }
+    .o-crm-bar__part[data-tone="today"] { background: var(--o-color-badge-warning-text); }
     .o-dragboard__column:not([data-folded]) { container-type: inline-size; }
   }
 
@@ -501,7 +500,7 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  .o-crm-card__next[data-state="overdue"] time { color: var(--mo-danger-ink); font-weight: var(--mo-weight-bold); }
+  .o-crm-card__next[data-state="overdue"] time { color: var(--o-color-danger); font-weight: var(--mo-weight-bold); }
   .o-crm-card__bottom {
     flex-wrap: wrap;
     gap: var(--mo-s-1);
