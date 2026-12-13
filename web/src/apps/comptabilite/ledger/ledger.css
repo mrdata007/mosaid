@@ -50,6 +50,33 @@
   min-block-size: calc(var(--books-target) * 2);
   resize: vertical;
 }
+.mo-od {
+  display: grid;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.mo-od :is(.mo-od-head, .mo-od-line) {
+  display: grid;
+  gap: var(--mo-s-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--books-target) * 4)), 1fr));
+  align-items: start;
+  padding: var(--mo-s-3);
+  min-inline-size: 0;
+  border: 1px solid var(--o-color-border);
+}
+.mo-od .o-field {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--mo-s-1);
+}
+.mo-od .o-btn {
+  align-self: end;
+  justify-self: start;
+}
+.mo-od [role="alert"] {
+  grid-column: 1 / -1;
+}
 .mo-books-choice {
   display: grid;
   gap: var(--mo-s-2);

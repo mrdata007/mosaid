@@ -16,6 +16,33 @@
     "supplier_discount_activation_blocked": "Un avoir fournisseur enregistré avant l’activation n’a pas de provenance comptable exploitable. Demandez au comptable de vérifier la facture et la ligne d’origine."
   },
   "books": {
+    "manual": {
+      "guide": "Saisissez au moins 2 lignes. Les comptes de stock et de caisse se mettent à jour depuis leurs pièces. Confirmez l’écriture avec votre PIN après avoir vérifié les montants.",
+      "ref": "Référence de la pièce (facultative)",
+      "line": "Ligne",
+      "remove": "Retirer la ligne",
+      "add": "Ajouter une ligne",
+      "amount": "Saisissez un montant positif au débit ou au crédit de cette ligne, avec 2 décimales au maximum.",
+      "choose": "Choisissez un compte de détail actif proposé dans la liste.",
+      "customer": "Client",
+      "supplier": "Fournisseur",
+      "pickPartner": "Sélectionnez le tiers associé à ce compte.",
+      "find": "Rechercher par nom",
+      "loading": "Recherche en cours…",
+      "none": "Aucun résultat.",
+      "failed": "La recherche a échoué. Réessayez.",
+      "difference": "Écart",
+      "header": "Indiquez le libellé de l’écriture.",
+      "dateError": "Choisissez une date entre le début de la comptabilité et aujourd’hui.",
+      "incomplete": "Complétez les lignes signalées ou retirez les lignes inutiles.",
+      "imbalance": "Le total au débit doit être égal au total au crédit.",
+      "post": "Comptabiliser avec le PIN",
+      "done": "Écriture enregistrée dans le journal des opérations diverses.",
+      "leave": "Quitter la saisie ?",
+      "unsaved": "Les lignes de cette écriture ne sont pas enregistrées.",
+      "stay": "Continuer la saisie",
+      "discard": "Quitter sans enregistrer"
+    },
     "vat": {
       "monthly": "Déclaration mensuelle",
       "quarterly": "Déclaration trimestrielle",
