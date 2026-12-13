@@ -33,6 +33,8 @@ export interface ColumnDef<Row> {
   id: string;
   labelKey: LabelKey;
   widget: Widget;
+  /** Use the first two name parts for the partner's avatar. */
+  monogram?: boolean;
   /** The value shown (text / date ISO string / centimes / avatar name). */
   value: (row: Row) => string | number | null;
   /** Badge: the reference pill's fill (tone) + label; s = the Mosaid status shape (layer off until Block 4). */
@@ -107,7 +109,11 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   key: string;
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
+  /** Wide screen filter panel. Move the partner first and the amount last in the table only. */
+  bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;
+  /** Identity in the document switcher, from the already loaded result page. */
+  recordPreview?: (row: RowOf<T>) => { id: string; name: string; number: string | null; status: string };
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;
   sortFields: readonly string[];

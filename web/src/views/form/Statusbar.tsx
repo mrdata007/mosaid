@@ -45,6 +45,7 @@ export function Statusbar<R>({
     ol.addEventListener('scroll', update, { passive: true });
     return () => ol.removeEventListener('scroll', update);
   }, [current, steps.length]);
+  const currentIndex = steps.findIndex(s => s.id === current);
   return (
     <div className="o-statusbar">
       <div className="o-statusbar__buttons">
@@ -64,8 +65,8 @@ export function Statusbar<R>({
         ))}
       </div>
       <ol ref={stepsRef} className="o-statusbar__steps" aria-label={steps.map((s) => s.text ?? label(s.labelKey)).join(' / ')}>
-        {steps.map((s) => (
-          <li key={s.id} className="o-statusbar__step" aria-current={s.id === current ? 'step' : undefined}>
+        {steps.map((s, index) => (
+          <li key={s.id} className="o-statusbar__step" data-complete={index < currentIndex || undefined} aria-current={s.id === current ? 'step' : undefined}>
             {onStep && s.id !== current ? (
               <button type="button" className="o-statusbar__step-btn" disabled={busy} onClick={() => onStep(s.id)}>
                 {s.text ?? label(s.labelKey)}

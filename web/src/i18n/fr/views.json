@@ -1,4 +1,24 @@
 {
+  "bureau": {
+    "find": "Nom ou numéro",
+    "noMatch": "Aucun résultat sur cette page",
+    "switch": "Changer de document",
+    "items": "Détail des lignes",
+    "item": "Désignation",
+    "price": "Qté × prix unitaire",
+    "amount": "Montant HT",
+    "draft": "Brouillon",
+    "edit": "Modifier la ligne",
+    "done": "Terminé",
+    "add": "Ajouter une ligne",
+    "discount": "Remise",
+    "details": "Détails et historique",
+    "summary": "Récapitulatif",
+    "count": "Résultats",
+    "htCentimes": "Total HT",
+    "ttcCentimes": "Total TTC",
+    "openCentimes": "Reste à payer"
+  },
   "exportFile": {
     "format": "Format",
     "columns": "Colonnes",
