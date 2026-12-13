@@ -71,6 +71,8 @@ export function LinksView() {
 
   const statusQ = useOp(inboxPublicStatus, {});
   const linksQ = useOp(inboxLinksList, {});
+  const available = statusQ.data?.available === true && !statusQ.isError;
+  const enabled = available && statusQ.data?.on === true;
 
   const [label, setLabel] = useState('');
   const [expiresDays, setExpiresDays] = useState('30');
@@ -79,7 +81,7 @@ export function LinksView() {
   const [qrLink, setQrLink] = useState<LinkRow | null>(null);
 
   async function toggleSwitch() {
-    if (!statusQ.data || busy) return;
+    if (!statusQ.data || busy || (!available && !statusQ.data.on)) return;
     setBusy(true);
     try {
       await client.callOp(companySetInboxPublic, { on: !statusQ.data.on });
@@ -94,10 +96,10 @@ export function LinksView() {
   async function onCreate(e: FormEvent) {
     e.preventDefault();
     const clean = label.trim();
-    if (!clean || busy) return;
+    if (!clean || busy || !enabled) return;
     setBusy(true);
     try {
-      await client.callOp(inboxLinksCreate, {
+      const link = await client.callOp(inboxLinksCreate, {
         label: clean,
         partnerType: null,
         partnerId: null,
@@ -108,7 +110,8 @@ export function LinksView() {
       setLabel('');
       setExpiresDays(String(limitOf(expiresDays, 365)));
       setMaxFilesPerDay(String(limitOf(maxFilesPerDay, 500)));
-      toast.success(t('links.created'));
+      if (link.token && link.active) toast.success(t('links.created'));
+      else toast.warning(t('links.waiting'));
       await queryClient.invalidateQueries();
     } catch (e2) {
       toast.warning(t(`errors.${inboxCode(e2)}`));
@@ -128,11 +131,12 @@ export function LinksView() {
   }
 
   async function rotate(id: string) {
-    if (busy) return;
+    if (busy || !enabled) return;
     setBusy(true);
     try {
-      await client.callOp(inboxLinksRotate, { id });
-      toast.success(t('links.rotated'));
+      const link = await client.callOp(inboxLinksRotate, { id });
+      if (link.token && link.active) toast.success(t('links.rotated'));
+      else toast.warning(t('links.waiting'));
       await queryClient.invalidateQueries();
     } catch (e) {
       toast.warning(t(`errors.${inboxCode(e)}`));
@@ -159,16 +163,18 @@ export function LinksView() {
     <section className="o-inbox-links" aria-label={t('links.title')}>
       <p className="o-inbox__muted">{t('links.help')}</p>
 
-      {statusQ.data && !statusQ.data.available && (
+      {statusQ.isError ? (
+        <ErrorState error={statusQ.error} onRetry={() => void statusQ.refetch()} />
+      ) : statusQ.data && !enabled && (
         <p className="o-form-banner o-inbox-item__banner" role="status" data-tone="warning">
-          {t('links.serverOff')}
+          {available ? t('links.companyOff') : t('links.serverOff')}
         </p>
       )}
 
       {statusQ.data?.isOwner && (
         <div className="o-inbox-links__switch">
           <span>{t('links.switchLabel')}</span>
-          <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void toggleSwitch()}>
+          <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!available && !statusQ.data.on)} onClick={() => void toggleSwitch()}>
             {statusQ.data.on ? t('links.switchOn') : t('links.switchOff')}
           </button>
         </div>
@@ -216,7 +222,7 @@ export function LinksView() {
             onBlur={() => setMaxFilesPerDay(String(limitOf(maxFilesPerDay, 500)))}
           />
         </div>
-        <button type="submit" className="o-btn o-btn--primary" disabled={busy || !label.trim()}>
+        <button type="submit" className="o-btn o-btn--primary" disabled={!enabled || busy || !label.trim()}>
           {t('links.create')}
         </button>
       </form>
@@ -246,7 +252,8 @@ export function LinksView() {
                 <tr key={l.id} className="o-list__row" data-link={l.id}>
                   <td className="o-list__cell">{l.label}</td>
                   <td className="o-list__cell">
-                    {l.revokedAt ? t('links.revoked') : l.active ? t('links.active') : t('links.expired')}
+                    {l.revokedAt ? t('links.revoked') : !l.active ? t('links.expired')
+                      : enabled && l.token ? t('links.active') : available && !enabled ? t('links.paused') : t('links.waiting')}
                   </td>
                   <td className="o-list__cell" data-num="">
                     <bdi dir="ltr">{l.useCount}</bdi>
@@ -256,7 +263,7 @@ export function LinksView() {
                   </td>
                   <td className="o-list__cell">
                     <div className="o-inbox-links__actions">
-                      {l.active && l.token && (
+                      {enabled && l.active && l.token && (
                         <>
                           <button type="button" className="o-btn o-btn--secondary" onClick={() => void copyLink(l.token!)}>
                             {t('links.copy')}
@@ -268,7 +275,7 @@ export function LinksView() {
                       )}
                       {!l.revokedAt && (
                         <>
-                          <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void rotate(l.id)}>
+                          <button type="button" className="o-btn o-btn--secondary" disabled={!enabled || busy} onClick={() => void rotate(l.id)}>
                             {t('links.rotate')}
                           </button>
                           <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void revoke(l.id)}>
@@ -285,7 +292,7 @@ export function LinksView() {
         </div>
       )}
 
-      {qrLink && <QrDialog link={qrLink} onClose={() => setQrLink(null)} />}
+      {enabled && qrLink && <QrDialog link={qrLink} onClose={() => setQrLink(null)} />}
     </section>
   );
 }
