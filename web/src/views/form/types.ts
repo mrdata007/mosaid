@@ -171,7 +171,7 @@ export interface FormAction<R> {
    * A stub with `opens` is drawn in the replica build only and opens its preview there (the e-mail button: no
    * e-mail is sent before Ali's OK and a mail service).
    */
-  opens?: 'preview' | 'email';
+  opens?: 'preview' | 'email' | 'duplicate';
   /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
   reloadOnDecided?: boolean;
   /** Other codes meaning "the record changed meanwhile" (e.g. invalid_transition): reload and show it, no error box. */
@@ -364,6 +364,8 @@ export interface FormDef<R, D, L = unknown> {
   /** Display the stored total only while this unnumbered draft matches the server. */
   savedDraft?: (rec: R) => { status: LabelKey; total: LabelKey; centimes: number } | null;
   toDraft: (rec: R | null) => D;
+  /** Opt in to a copy. Start from new defaults and select reusable fields from the freshly loaded record. */
+  duplicate?: (source: R, base: D) => D;
   /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
   useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
