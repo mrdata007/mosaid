@@ -252,8 +252,8 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   inline-size: auto;
   block-size: auto;
   align-items: center;
-  background: var(--mo-danger-bg);
-  color: var(--mo-danger-ink);
+  background: var(--design-danger-bg);
+  color: var(--o-color-text-danger);
   padding: var(--mo-s-2) var(--mo-s-3);
   border-radius: var(--mo-r-md);
 }
