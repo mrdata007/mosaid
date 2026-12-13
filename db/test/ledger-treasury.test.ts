@@ -568,6 +568,25 @@ describe('security read fixes', () => {
 });
 
 describe('guards', () => {
+  it('a cash opening in a locked month saves neither movement nor entry', async () => {
+    const box = await newBox(L);
+    await lockPeriodForTest(t, L.co.companyId, 2025, 4);
+    const before = await countEntries(L.co.companyId);
+    await expect(openCash(L, box, 'opening', 1000, '2025-04-18')).rejects.toThrow('period_locked');
+    expect(await rows('SELECT id FROM cash_movements WHERE register_id = $1', [box])).toEqual([]);
+    expect(await countEntries(L.co.companyId)).toBe(before);
+  });
+
+  it('a withheld VAT certificate dated in a locked month cannot reduce receivables', async () => {
+    const inv = await postInv(L, [serviceLine(10000, 'TEST retenue')], '2025-05-01');
+    await lockPeriodForTest(t, L.co.companyId, 2025, 6);
+    const before = await countEntries(L.co.companyId);
+    await expect(val(L.as('office'), 'SELECT app.record_vat_withholding_once($1, $2, 100, $3::date, $4)::text AS v',
+      [randomUUID(), inv, '2025-06-09', 'TEST-JUIN'])).rejects.toThrow('period_locked');
+    expect(await rows('SELECT id FROM ledger_vat_withholdings WHERE invoice_id = $1', [inv])).toEqual([]);
+    expect(await countEntries(L.co.companyId)).toBe(before);
+  });
+
   it('a payment dated in a locked month -> period_locked, nothing written; a status change dated in a locked month -> period_locked', async () => {
     const pay = await custPay(L, 'cheque', 9000, '2025-02-10', { instr: instrument() });
     await lockPeriodForTest(t, L.co.companyId, 2025, 2);

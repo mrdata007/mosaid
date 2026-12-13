@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openPg } from '../src/db.js';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let db: TestDb;
@@ -398,6 +398,20 @@ const expenseFacts = async (expense: string) =>
   (await admin<{ facts: { eligible: number; recovered: number; lost: number; reintegration_ht: number } }>(
     'SELECT cash_fiscal_evidence AS facts FROM expenses WHERE id=$1', [expense],
   ))[0]!.facts;
+
+it('a late cash expense and its fiscal adjustment move to the same open day', async () => {
+  const { c, box } = await company();
+  const expense = await expenseDraft(c, box, 600000, 100000, '2026-09-12');
+  await lockPeriodForTest(db, c.co.companyId, 2026, 9);
+  await confirmExpense(c, expense);
+  expect(await admin(`SELECT source_type, entry_date::text AS posted, doc_date::text AS original
+    FROM ledger_entries WHERE company_id=$1 AND source_id=$2 ORDER BY source_type`, [c.co.companyId, expense]))
+    .toEqual([
+      { source_type: 'expense', posted: '2026-10-01', original: '2026-09-12' },
+      { source_type: 'fiscal_expense', posted: '2026-10-01', original: '2026-09-12' },
+    ]);
+  expect(await expenseFacts(expense)).toMatchObject({ recovered: 83333, lost: 16667 });
+});
 
 it('shares the cash cap with expenses in both orders, keeps exact evidence on replay and voids the posted loss', async () => {
   const { c, box } = await company();
@@ -945,6 +959,16 @@ const allocationProof = (allocation: string) =>
   admin<{ proof: string }>('SELECT fiscal_evidence::text AS proof FROM payment_allocations WHERE id=$1', [allocation]);
 const release = (c: InvoicingCo, allocation: string) =>
   owner(c, "SELECT app.release_allocation_once($1,'out',$2)", [randomUUID(), allocation]);
+
+it('a locked cash advance cannot add a fiscal adjustment through supplier allocation', async () => {
+  const { c, box } = await company();
+  const doc = await bill(c);
+  const payment = await advance(c, box, 600000, date);
+  await lockPeriodForTest(db, c.co.companyId, 2026, 9);
+  await expect(allocateNoted(c, 'out', payment, doc, 600000)).rejects.toThrow('period_locked');
+  expect(await admin('SELECT id FROM payment_allocations WHERE payment_id=$1', [payment])).toEqual([]);
+  expect(await admin("SELECT id FROM ledger_entries WHERE company_id=$1 AND source_type='fiscal_allocation'", [c.co.companyId])).toEqual([]);
+});
 
 it.each([false, true])('protects frozen VAT when an exempt advance is released (ledger live %s)', async live => {
   const day = september(3);

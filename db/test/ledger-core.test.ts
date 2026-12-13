@@ -292,6 +292,151 @@ describe('locked months and closed years', () => {
   });
 });
 
+// See docs/launch/ledger-period-lock-paths.md. Check the installed bodies after all
+// replacements and renames, including replay functions called only during activation.
+describe('period lock routes in the migrated database', () => {
+  it('every ledger entry goes through one of two writers and the enabled BEFORE INSERT row guard', async () => {
+    const guard = await t.asAdmin(q => q(
+      `SELECT t.tgenabled::text AS enabled, t.tgtype::int AS flags
+         FROM pg_trigger t
+        WHERE t.tgrelid = 'public.ledger_entries'::regclass
+          AND t.tgfoid = 'app.tg_ledger_entries_period_guard()'::regprocedure
+          AND t.tgname = 'ledger_entries_period_guard' AND t.tgqual IS NULL`));
+    // pg_trigger flags 1 (row) + 2 (before) + 4 (insert).
+    expect(guard).toEqual([{ enabled: 'O', flags: 7 }]);
+
+    const installed = await t.asAdmin(q => q<{ name: string; body: string }>(
+      `SELECT p.proname::text AS name, p.prosrc AS body FROM pg_proc p
+         JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname IN ('app','public') AND p.prokind IN ('f','p')
+          AND p.prosrc ~* 'ledger_entries|_ledger_post|_ledger_reverse_entry'`));
+    const writers: string[] = [];
+    const calls: Record<string, [number, number]> = {};
+    for (const { name, body } of installed) {
+      const sql = body.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ').replaceAll('"', '');
+      if (/\binsert\s+into\s+(?:public\s*\.\s*)?ledger_entries\b/i.test(sql)) writers.push(name);
+      const posts = sql.match(/\b_ledger_post\s*\(/gi)?.length ?? 0;
+      const reversals = sql.match(/\b_ledger_reverse_entry\s*\(/gi)?.length ?? 0;
+      if (posts || reversals) {
+        const [p, r] = calls[name] ?? [0, 0];
+        calls[name] = [p + posts, r + reversals];
+      }
+    }
+    expect(writers.sort()).toEqual(['_ledger_post', '_ledger_reverse_entry']);
+    // Each pair counts calls to _ledger_post and _ledger_reverse_entry in that order.
+    expect(calls).toEqual({
+      set_item_ledger_nature_once: [1, 0],
+      _ledger_from_holdback_release: [1, 0],
+      _ledger_from_expense_native: [1, 0],
+      _ledger_from_cash_movement: [1, 0],
+      _ledger_from_vat_withholding: [1, 0],
+      _ledger_from_stock_movement: [1, 0],
+      _ledger_carry_post: [1, 0],
+      _ledger_post_stock_month: [1, 0],
+      _ledger_post_advances_month: [2, 0],
+      unlock_period_once: [0, 1],
+      reverse_ledger_entry_once: [1, 0],
+      _ledger_from_invoice: [1, 0],
+      _ledger_from_supplier_invoice: [1, 0],
+      _ledger_close_cash_counts: [1, 0],
+      close_fiscal_year_once: [5, 0],
+      reopen_fiscal_year_once: [0, 1],
+      _cgi_post_allocation: [1, 0],
+      _ledger_from_expense: [1, 0],
+      declare_vat_return_once: [2, 0],
+      _ledger_from_occasional_payment: [2, 1],
+      post_ledger_entry_once: [1, 0],
+      tg_payment_status_history_ledger_post: [0, 1],
+      _issued_non_supplier_clear_entry: [1, 0],
+      _ledger_from_pay_run: [3, 2],
+      _ledger_from_issued_instrument: [1, 1],
+      instrument_give: [1, 0],
+      instrument_outcome: [1, 2],
+      issued_unlink_bank_line_once: [0, 1],
+      _ledger_payroll_carry_reverse: [1, 0],
+      _ledger_from_payment_status: [1, 0],
+    });
+  });
+});
+
+// The catalogue above checks the callers. Here we send the business source/event
+// combinations through each real writer. Operational tests also call the public
+// functions directly (see the path table).
+describe('business entries cannot land in a locked month', () => {
+  let co: SeededCompany;
+  let lines: Line[];
+  const day = '2025-03-18';
+  const reversals = [
+    ['occasional_payment', 'reverse'],
+    ['payment', 'status:2'],
+    ['pay_run', 'reverse'],
+    ['pay_run', 'cheque_rejected'],
+    ['pay_run', 'cheque_cancelled'],
+    ['pay_run', 'cheque_unlink:1'],
+    ['issued_instrument', 'cheque_unlink:1'],
+    ['issued_instrument', 'cheque_rejected'],
+    ['issued_instrument', 'cheque_cancelled'],
+  ] as const;
+  const originals = new Map<string, string>();
+  beforeAll(async () => {
+    co = await seedCompany(t, 'TEST reports de clôture');
+    await ledgerOn(t, co.companyId);
+    lines = [
+      { account_id: await account(co.companyId, '9901'), debit: 125 },
+      { account_id: await account(co.companyId, '9902'), credit: 125 },
+    ];
+    for (const [type, event] of reversals) {
+      const original = await post(co, lines, { type, date: day });
+      expect(original).toBeTruthy();
+      originals.set(type + '/' + event, original!);
+    }
+    await lockPeriodForTest(t, co.companyId, 2025, 3);
+    await lockPeriodForTest(t, co.companyId, 2025, 4);
+  });
+
+  it.each([
+    ['invoice', 'post', 'auto'], ['invoice', 'post', 'opening'], ['invoice_holdback', 'release', 'auto'],
+    ['supplier_invoice', 'confirm', 'opening'], ['cash_movement', 'move', 'auto'],
+    ['vat_withholding', 'record', 'auto'], ['vat_withholding', 'cancel', 'auto'],
+    ['ledger_carry_in', 'carry_in:cash', 'opening'], ['ledger_manual', 'post', 'manual'],
+    ['ledger_manual', 'post', 'opening'], ['ledger_reversal', 'reverse', 'manual'],
+    ['fiscal_allocation', 'record', 'auto'], ['fiscal_allocation', 'release', 'auto'],
+    ['vat_return', 'declare', 'vat'], ['vat_cash_loss_receipt', 'offset', 'vat'],
+    ['occasional_payment', 'post', 'auto'], ['occasional_payment', 'reverse', 'auto'],
+    ['payment', 'status:1', 'auto'], ['payment', 'status:2', 'auto'],
+    ['pay_run', 'post', 'auto'], ['pay_run', 'reverse', 'auto'],
+    ['pay_run', 'pay', 'auto'], ['pay_run', 'advance', 'auto'],
+    ['pay_run', 'cheque_rejected', 'auto'], ['pay_run', 'cheque_cancelled', 'auto'], ['pay_run', 'cheque_clear:manual', 'auto'],
+    ['issued_instrument', 'give', 'auto'], ['issued_instrument', 'cheque_clear:manual', 'auto'],
+  ])('%s / %s (%s) refuses and leaves no consumed event', async (type, event, origin) => {
+    const id = randomUUID();
+    await expect(post(co, lines, { id, type, event, origin, date: day })).rejects.toThrow('period_locked');
+    expect(await count('SELECT count(*) AS n FROM ledger_source_events WHERE company_id = $1 AND source_id = $2', [co.companyId, id])).toBe(0);
+  });
+
+  it.each([
+    ['ledger_item_nature', 'set:1'], ['supplier_invoice', 'confirm'], ['stock_movement', 'move'],
+    ['expense', 'confirm'], ['expense', 'cancel'], ['fiscal_expense', 'confirm'], ['fiscal_expense', 'cancel'],
+    ['ledger_carry_in', 'carry_in:payroll_reverse'],
+  ])('%s / %s skips both locks, preserves the document date and replays once', async (type, event) => {
+    const opts = { id: randomUUID(), type, event, date: day, late: 'slide' };
+    const id = await post(co, lines, opts);
+    expect(await post(co, lines, opts)).toBe(id);
+    const saved = await t.asAdmin(q => q(
+      `SELECT entry_date::text AS posted, doc_date::text AS original, total_centimes::text AS total
+         FROM ledger_entries WHERE company_id = $1 AND source_id = $2`, [co.companyId, opts.id]));
+    expect(saved).toEqual([{ posted: '2025-05-01', original: day, total: '125' }]);
+  });
+
+  it.each(reversals)('%s / %s cannot reverse a locked original', async (type, event) => {
+    const original = originals.get(type + '/' + event);
+    await expect(t.asAdmin(q => q(
+      `SELECT app._ledger_reverse_entry($1, $2, $3, $4, $5, 'TEST', false)`,
+      [co.companyId, original, type, randomUUID(), event]))).rejects.toThrow('period_locked');
+    expect(await count('SELECT count(*) AS n FROM ledger_entries WHERE company_id = $1 AND reverses_id = $2', [co.companyId, original])).toBe(0);
+  });
+});
+
 describe('security read fixes (M1, L1)', () => {
   it('M1: a far date (past or future) creates no year: invalid_date, and no fiscal_years row appears', async () => {
     const before = await count(`SELECT count(*) AS n FROM fiscal_years WHERE company_id = $1`, [A.companyId]);
