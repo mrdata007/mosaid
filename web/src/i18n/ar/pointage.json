@@ -54,6 +54,8 @@
     "day": "اليوم",
     "today": "اليوم ({{day}})",
     "yesterday": "أمس ({{day}})",
+    "progressCount": "{{marked}} / {{total}}",
+    "progress": "العمّال المسجّلون",
     "grid": "العمّال",
     "new": "جديد",
     "noCnss": "بدون CNSS",

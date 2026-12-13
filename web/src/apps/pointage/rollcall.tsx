@@ -142,7 +142,13 @@ function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | u
             disabled={!editable}
             onClick={() => onMark(mark?.state === s ? undefined : { ...mark, state: s, overtimeMinutes: s === 'absent' ? 0 : ot })}
           >
-            <span className="o-pt-state__dot" aria-hidden="true" />
+            {s === 'demi' ? (
+              <span className="o-pt-state__dot" aria-hidden="true" />
+            ) : (
+              <svg className="o-pt-symbol" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={s === 'present' ? 'm2 8 4 4 8-8' : 'm3 3 10 10M3 13 13 3'} />
+              </svg>
+            )}
             {t(`state.${s}`)}
           </button>
         ))}
@@ -153,7 +159,7 @@ function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | u
           <button type="button" className="o-pt-step" aria-label={t('roll.otLess', { name: face.displayName })} disabled={!editable || ot <= 0} onClick={() => onMark({ ...mark, overtimeMinutes: Math.max(0, ot - OT_STEP) })}>
             {t('roll.minus')}
           </button>
-          <output className="o-pt-face__ot-value" aria-live="polite">
+          <output dir="ltr" className="o-pt-face__ot-value" aria-live="polite">
             {formatMinutes(ot)}
           </output>
           <button type="button" className="o-pt-step" aria-label={t('roll.otMore', { name: face.displayName })} disabled={!editable || ot >= OT_MAX} onClick={() => onMark({ ...mark, overtimeMinutes: Math.min(OT_MAX, ot + OT_STEP) })}>
@@ -291,6 +297,13 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           <h2 className="o-pt-roll__site">{siteName}</h2>
           <SheetBadge status={sheet?.status ?? null} />
         </div>
+        {shown.length > 0 && (
+          <label className="o-pt-progress">
+            <span>{t('roll.progress')}</span>
+            <bdi dir="ltr">{t('roll.progressCount', { marked, total: shown.length })}</bdi>
+            <progress max={shown.length} value={marked} />
+          </label>
+        )}
         {editable && (
           <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={busy !== null || conflict} onClick={() => setAdding(true)}>
             <PlusIcon className="o-pt-plus" />
@@ -390,7 +403,7 @@ export function RollCallPage() {
   else body = <Sheet key={`${siteId}|${day}`} siteId={siteId} siteName={sites.find((s) => s.id === siteId)?.name ?? ''} day={day} />;
 
   return (
-    <div className="o-list-view o-pt">
+    <div className="o-list-view o-pt" data-bureau="attendance">
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
         middle={
