@@ -125,6 +125,8 @@ test.describe('UI pass PR 1: shell, assistant panel, FAB, dark mode, search face
     // UI-05 & UI-08: at 1280x631, sticky-action bar (.o-pt-bar) hides the FAB and lower sidebar apps scroll clear of the bottom fade
     await page.goto('/a/pointage/appel');
     await expect(page.locator('.design-rail .design-destinations a[aria-current="page"]')).toBeVisible();
+    // The assistant mounts after the rail. It must exist even when the action bar hides it.
+    await expect(page.locator('.mo-asst-root')).toBeAttached();
     const sidebarCheck = await page.evaluate(() => {
       const wrap = document.querySelector('.design-destinations-wrap')!.getBoundingClientRect();
       const active = document.querySelector('.design-rail .design-destinations a[aria-current="page"]')!.getBoundingClientRect();
