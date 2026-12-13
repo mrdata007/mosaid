@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
 import type { GroupSum } from '../list/types';
@@ -49,15 +49,21 @@ export function ListSummary({ count, totals, allowed, only }: {
 
 export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean };
 
-export function RecordTotals({ rows, card }: { rows: AmountRow[]; card: boolean }) {
+export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: boolean; editor?: boolean }) {
   const { t } = useTranslation('views');
+  const [expanded, setExpanded] = useState(false);
+  const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
   const list = <dl className="o-totals">
     {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
       <dt>{x.name}</dt><dd><Money centimes={x.centimes} /></dd>
     </div>)}
   </dl>;
   if (!card) return list;
-  return <aside className="o-bureau-totals" aria-label={t('bureau.summary')}>
+  return <aside className="o-bureau-totals" aria-label={t('bureau.summary')} data-compact={compact || undefined} data-expanded={expanded || undefined}>
+    {compact && <button type="button" aria-expanded={expanded} aria-label={t('bureau.summary')}
+      className="o-bureau-expand" onClick={() => setExpanded(!expanded)}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 15 6-6 6 6" /></svg>
+    </button>}
     <BureauMark />
     <h2>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
@@ -74,6 +80,6 @@ export function DocumentFrame({ children, rows }: { children: ReactNode; rows: A
   // Do not reparent the editor when a price becomes parseable during a keystroke.
   return <div className={rows.length ? 'o-bureau-document' : undefined}>
     {children}
-    {rows.length > 0 && <RecordTotals rows={rows} card />}
+    {rows.length > 0 && <RecordTotals rows={rows} card editor />}
   </div>;
 }

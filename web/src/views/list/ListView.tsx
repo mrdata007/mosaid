@@ -391,7 +391,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {bureau && !groupBy && page.totals && <ListSummary count={page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true}
-          columns={columns}
+          columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
           onToggleOptional={toggleOptional}
