@@ -123,6 +123,7 @@ export function DrivePage() {
   const ws = parseWorkspace(params.get('ws'));
   const attached = parseAttached(params.get('att'));
   const selected = params.get('doc');
+  const [missingSelection, setMissingSelection] = useState(false);
   const narrow = useMediaQuery('(width < 48em)');
   const files = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -151,6 +152,7 @@ export function DrivePage() {
 
   /** One URL for the whole screen: the view state (search, page, view) + workspace, ATTACHÉ À, selection. */
   function go(patch: { state?: ViewState; ws?: Workspace; att?: Attached[]; doc?: string | null }, replace = false) {
+    setMissingSelection(false);
     const next = new URLSearchParams(serializeViewState(patch.state ?? a.state));
     const w = workspaceParam(patch.ws ?? ws);
     if (w) next.set('ws', w);
@@ -290,6 +292,11 @@ export function DrivePage() {
               )}
             </header>
           )}
+          {library && !selected && missingSelection && (
+            <aside aria-label={label(k('inspector.title'))}>
+              <p role="status" className="o-docs__upload-help">{label(k('inspector.none'))}</p>
+            </aside>
+          )}
           {library && ws.kind !== 'trash' && (
             <nav className="o-docs__shortcuts" aria-label={label(k('library.filter'))}>
               {['mine', 'expiring', 'expired'].map(id => (
@@ -361,8 +368,8 @@ export function DrivePage() {
           categories={cats}
           onGone={() => go({ doc: null }, true)}
           onMissing={() => {
-            if (library) toast.warning(label(k('inspector.none')));
             go({ doc: null }, true);
+            setMissingSelection(true);
           }}
         /> : !library && <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
       </div>

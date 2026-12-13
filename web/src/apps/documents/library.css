@@ -258,7 +258,7 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
       overflow: auto;
       align-items: center;
       scrollbar-width: thin;
-      padding: var(--mo-s-2);
+      padding: var(--mo-s-3);
     }
     .o-docs__panel > :is(.o-docs__tree, .o-docs__checks) {
       display: flex;
