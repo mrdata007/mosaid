@@ -7,6 +7,9 @@
 | Depuis le premier devis, ouvrir le troisième de la même page sur ordinateur | 2 | 1 |
 | Du premier au troisième devis sur téléphone | 2 | 2 |
 | Ouvrir le premier devis depuis la liste | 1 | 1 |
+| Ouvrir l’aperçu depuis un devis enregistré, sur ordinateur ou téléphone | 1 | 2 |
+
+Dans le lecteur, le menu « Actions » regroupe les commandes secondaires, dont « Aperçu ». « Retour » revient au devis, puis « Devis » à la liste avec ses filtres.
 
 ## Devis envoyé
 
