@@ -470,3 +470,24 @@ html[data-customer] [data-bureau="form"] .o-bureau-document .o-sheet__group > .o
     padding-block-end: 0;
   }
 }
+
+html[data-customer] [data-bureau="list"] .o-facet {
+  block-size: auto;
+  min-block-size: var(--bureau-hit);
+  max-inline-size: 100%;
+  border-radius: var(--mo-r-md);
+  background: var(--bureau-tint);
+  color: var(--bureau-link);
+}
+html[data-customer] [data-bureau="list"] .o-facet__kind { align-self: stretch; block-size: auto; flex: none; }
+html[data-customer] [data-bureau="list"] .o-facet__values { white-space: normal; overflow-wrap: anywhere; }
+html[data-customer] [data-bureau="list"] .o-facet__remove {
+  flex: none;
+  min-inline-size: var(--bureau-hit);
+  min-block-size: var(--bureau-hit);
+  color: inherit;
+}
+html[data-customer] [data-bureau="list"] .o-facet__remove:focus-visible {
+  outline: var(--mo-s-1) solid currentColor;
+  outline-offset: calc(-1 * var(--mo-s-2));
+}
