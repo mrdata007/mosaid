@@ -613,7 +613,10 @@
     "fixPaidUntilTitle": "Corriger la date payé jusqu'au",
     "fixPaidUntilHelp": "Pour une correction (mauvais paiement, mois offert). La grâce repart à 10 jours après cette date. Il n'y a pas d'avoir : la facture déjà émise reste telle quelle.",
     "fixPaidUntilLabel": "Payé jusqu'au (dernier jour payé)",
-    "checkFirst": "Vérifiez d’abord la liste des paiements : l’action a peut-être déjà été enregistrée."
+    "checkFirst": "Vérifiez d’abord la liste des paiements : l’action a peut-être déjà été enregistrée.",
+    "period_monthly": "Mensuelle (ancienne formule, n’est plus proposée)",
+    "setup": "Frais de mise en service",
+    "setupValue": "{{fee}} HT, une seule fois, compris dans le montant à payer"
   },
   "auditAction": {
     "company": {

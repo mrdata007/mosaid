@@ -11,7 +11,8 @@
   },
   "period": {
     "quarterly": "Trimestriel",
-    "yearly": "Annuel (12 mois pour le prix de 10)"
+    "yearly": "Annuel (12 mois pour le prix de 10)",
+    "monthly": "Mensuel (ancienne formule)"
   },
   "periodShort": {
     "quarterly": "Trimestriel",
@@ -146,7 +147,8 @@
     "suspended": "Cette entreprise est suspendue : réactivez-la avant d'enregistrer un virement.",
     "checkFirst": "Vérifiez d'abord la liste des paiements",
     "discountDropped": "Le prix convenu avec cette entreprise est inférieur à la grille : en changeant d'offre ou de période, cette remise est abandonnée.",
-    "dateRange": "La date du virement doit être comprise entre le {{min}} et aujourd'hui."
+    "dateRange": "La date du virement doit être comprise entre le {{min}} et aujourd'hui.",
+    "setupIncluded": "Dont {{fee}} HT de mise en service (première facture trimestrielle)."
   },
   "renewals": {
     "title": "Renouvellements",

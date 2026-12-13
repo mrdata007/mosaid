@@ -88,7 +88,8 @@ function TransferInstructions() {
       <summary>{t('transfer.method')}</summary>
       {sub && (
         <>
-          <p>{t('transfer.amountLine', { ttc: ltr(formatMoney(sub.amountTtcCentimes)), ht: ltr(formatMoney(sub.amountHtCentimes)) })}</p>
+          <p>{t('transfer.amountLine', { ttc: ltr(formatMoney(sub.amountTtcCentimes)), ht: ltr(formatMoney(sub.amountHtCentimes + (sub.setupHtCentimes ?? 0))) })}</p>
+          {(sub.setupHtCentimes ?? 0) > 0 && <p>{t('transfer.setupLine', { ht: ltr(formatMoney(sub.setupHtCentimes)) })}</p>}
           <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
         </>
       )}
@@ -290,7 +291,8 @@ function InvoicesList() {
 /**
  * /abonnement: one card per plan of the price grid (plan.status offers: the grid's own names and prices). The TTC price is the
  * big figure (the amount to pay: RISMA invoices at 20 % VAT), HT and VAT under it; per quarter, and per year (12 months for the
- * price of 10). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
+ * price of 10), the one-time setup fee (1518: first quarterly invoice only, waived with a yearly one; shown while the company has
+ * never paid), and the terms (quarterly or yearly in advance, bank transfer only). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
  * the RISMA invoices to download. Mosaid layer: no reference, no gate.
  */
 export function SubscriptionPage() {
@@ -326,6 +328,13 @@ export function SubscriptionPage() {
                 <p className="o-offer__year">
                   {t('offers.yearLine', { ttc: ltr(formatMoney(o.yearlyTtcCentimes)), ht: ltr(formatMoney(o.yearlyHtCentimes)) })}
                 </p>
+                {(o.setupHtCentimes ?? 0) > 0 && (
+                  <p className="o-offer__setup">
+                    {offers.setupDue
+                      ? t('offers.setupLine', { ht: ltr(formatMoney(o.setupHtCentimes)), ttc: ltr(formatMoney(o.setupTtcCentimes)) })
+                      : t('offers.setupDone')}
+                  </p>
+                )}
                 <ul className="o-offer__included">
                   <li>{t('offers.logins', { count: o.maxLogins })}</li>
                   <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
@@ -341,6 +350,13 @@ export function SubscriptionPage() {
         </div>
       ) : (
         <p className="o-offers__empty">{t('offers.unavailable')}</p>
+      )}
+      {offers && offers.tiers.length > 0 && (
+        <ul className="o-offers__terms">
+          <li>{t('offers.terms.periods')}</li>
+          <li>{t('offers.terms.transfer')}</li>
+          {offers.setupDue && <li>{t('offers.terms.setup')}</li>}
+        </ul>
       )}
       <InvoicesList />
     </main>

@@ -61,6 +61,7 @@ function paying(over: { access?: DemoPlan['access']; days: number; isOwner?: boo
             period: 'quarterly',
             paymentRef: 'MOS-ab12-2612',
             amountHtCentimes: 89700,
+            setupHtCentimes: 0, // a renewal: no setup fee
             amountTtcCentimes: 107640,
           },
         }

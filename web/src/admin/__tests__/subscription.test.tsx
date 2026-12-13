@@ -87,6 +87,30 @@ describe('company page: subscription section', () => {
     }
   });
 
+  it('1518: a first quarter shows the total with the setup fee and the fee on its own row; an old monthly row stays readable', async () => {
+    const first = sub({
+      planState: 'trial',
+      phase: 'pending',
+      paidUntil: null,
+      graceUntil: null,
+      payments: [],
+      setupDue: true,
+      subscription: { ...plan, status: 'pending', setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 },
+    });
+    renderAdmin({ 'GET /session': [sessionAs('lecture')], [GET]: [ok(companyPage({ planState: 'trial', status: 'active' }))], [SUB]: [ok(first)] }, PAGE);
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText(/1 887,00 DH HT, soit 2 264,40 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
+    expect(within(section).getByText('Frais de mise en service')).toBeInTheDocument();
+    expect(within(section).getByText(/^990,00 DH HT, une seule fois/)).toBeInTheDocument();
+  });
+
+  it('1518: a subscription stored as monthly before the rule is shown, labelled as no longer offered', async () => {
+    renderAdmin({ 'GET /session': [sessionAs('lecture')], [GET]: [ok(companyPage({ planState: 'active', status: 'active' }))], [SUB]: [ok(sub({ subscription: { ...plan, period: 'monthly' } }))] }, PAGE);
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText(/Atelier, Mensuelle \(ancienne formule/)).toBeInTheDocument();
+    expect(within(section).queryByText('Frais de mise en service')).toBeNull();
+  });
+
   it('admin: while RC / ICE / IF of RISMA are not set the warning shows and « Paiement reçu » is disabled', async () => {
     renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ invoiceIdentityComplete: false }))] }, PAGE);
     expect(await screen.findByText(/Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés/)).toBeInTheDocument();

@@ -10,7 +10,7 @@ import { adminI18n } from '../i18n';
 import { AdminSessionProvider, useAdminSession } from '../session';
 import { CommandPalette, OverviewPage, RenewalsPage, TenantsPage } from '../tenants';
 import { todayIso } from '../tenants/ActivationForm';
-import { addDays, dhToCentimes, periodEnd, periodStart, ttcOf } from '../tenants/model';
+import { addDays, dhToCentimes, gridTtc, periodEnd, periodStart, setupHt, ttcOf, type TenantOverview } from '../tenants/model';
 import { formatDay } from '../format';
 import { TableSkeleton } from '../tenants/parts';
 import { fakeServer, newId, ok, sessionAs, type Handler } from './kit';
@@ -471,5 +471,26 @@ describe('activation rules (same as the database)', () => {
     expect(dhToCentimes('896.4')).toBe(89640);
     expect(dhToCentimes('abc')).toBeNull();
     expect(dhToCentimes('٣٠')).toBeNull();
+  });
+
+  it('1518: the default amount of a trial company\'s first quarter adds the setup fee (VAT on the total); yearly, or after a payment, never', () => {
+    const grid = [
+      { planTier: 'atelier', label: 'Atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000, setupHtCentimes: 99000 },
+      { planTier: 'pro', label: 'Pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000, setupHtCentimes: 199000 },
+      { planTier: 'marches', label: 'Marchés', quarterlyHtCentimes: 449700, yearlyHtCentimes: 1499000, setupHtCentimes: 399000 },
+    ];
+    const trial = overview({ planState: 'trial', subscription: null, priceGrid: grid, setupDue: true }) as unknown as TenantOverview;
+    expect(setupHt(trial, 'atelier', 'quarterly')).toBe(99000);
+    expect(gridTtc(trial, 'atelier', 'quarterly')).toBe(226440); // (897,00 + 990,00) HT + 377,40
+    expect(gridTtc(trial, 'pro', 'quarterly')).toBe(526440);
+    expect(gridTtc(trial, 'marches', 'quarterly')).toBe(1018440);
+    expect([setupHt(trial, 'pro', 'yearly'), gridTtc(trial, 'pro', 'yearly')]).toEqual([0, 958800]);
+    const paid = overview({ priceGrid: grid, setupDue: false, subscription: null }) as unknown as TenantOverview;
+    expect([setupHt(paid, 'atelier', 'quarterly'), gridTtc(paid, 'atelier', 'quarterly')]).toEqual([0, 107640]);
+    // the chosen subscription's own amount (the server's snapshot) wins, fee included
+    const chosen = overview({ setupDue: true, priceGrid: grid, subscription: { planTier: 'atelier', period: 'quarterly', status: 'pending', paymentRef: 'MOS-1111-2701', amountHtCentimes: 89700, setupHtCentimes: 99000, amountTtcCentimes: 226440 } }) as unknown as TenantOverview;
+    expect([setupHt(chosen, 'atelier', 'quarterly'), gridTtc(chosen, 'atelier', 'quarterly')]).toEqual([99000, 226440]);
+    // an answer of an older server (no fields): no fee
+    expect([setupHt(overview() as unknown as TenantOverview, 'atelier', 'quarterly'), gridTtc(overview() as unknown as TenantOverview, 'atelier', 'quarterly')]).toEqual([0, 107640]);
   });
 });

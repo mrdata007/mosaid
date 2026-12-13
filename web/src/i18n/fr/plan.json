@@ -21,7 +21,8 @@
     "proof": "Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.",
     "send": "Envoyer la preuve de paiement",
     "amountLine": "Montant à virer : {{ttc}} TTC ({{ht}} HT)",
-    "referenceLine": "Référence à écrire sur le virement : {{ref}}"
+    "referenceLine": "Référence à écrire sur le virement : {{ref}}",
+    "setupLine": "Dont mise en service (une seule fois) : {{ht}} HT"
   },
   "readOnly": {
     "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
@@ -67,7 +68,14 @@
     "logins_other": "Jusqu'à {{count}} utilisateurs",
     "aiDocs_one": "{{count}} document lu par Mosaid IA par mois",
     "aiDocs_other": "{{count}} documents lus par Mosaid IA par mois",
-    "unavailable": "Les prix ne sont pas disponibles pour le moment. Écrivez-nous et nous vous répondons."
+    "unavailable": "Les prix ne sont pas disponibles pour le moment. Écrivez-nous et nous vous répondons.",
+    "setupLine": "Mise en service : {{ht}} HT ({{ttc}} TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.",
+    "setupDone": "Mise en service déjà réglée ou offerte : rien de plus à payer.",
+    "terms": {
+      "periods": "Paiement d’avance, par trimestre ou par an (12 mois pour le prix de 10). Pas de paiement au mois.",
+      "transfer": "Paiement par virement bancaire uniquement : pas de chèque, pas de carte.",
+      "setup": "La mise en service comprend l’ouverture de votre entreprise, l’import de vos données (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation."
+    }
   },
   "invoices": {
     "title": "Vos factures Mosaid",

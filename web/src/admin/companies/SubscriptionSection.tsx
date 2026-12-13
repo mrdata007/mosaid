@@ -95,7 +95,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     if (eventId.current?.kind !== k) eventId.current = { kind: k, id: crypto.randomUUID() };
     setFailure(null);
     setTier(d?.subscription?.planTier ?? currentTier);
-    setPeriod(d?.subscription?.period ?? 'quarterly');
+    setPeriod(d?.subscription?.period === 'yearly' ? 'yearly' : 'quarterly'); // an old monthly row is never offered again
     setAmount(d?.subscription ? dhField(d.subscription.amountTtcCentimes) : '');
     setReceivedOn(todayIso());
     setReference('');
@@ -213,8 +213,11 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                     {t('subscription.planValue', { plan: d.subscription.planLabel, period: t(`subscription.period_${d.subscription.period}`) })}
                   </Row>
                   <Row label={t('subscription.amount')}>
-                    {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes), ttc: formatDh(d.subscription.amountTtcCentimes) })}
+                    {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes + (d.subscription.setupHtCentimes ?? 0)), ttc: formatDh(d.subscription.amountTtcCentimes) })}
                   </Row>
+                  {(d.subscription.setupHtCentimes ?? 0) > 0 && (
+                    <Row label={t('subscription.setup')}>{t('subscription.setupValue', { fee: formatDh(d.subscription.setupHtCentimes) })}</Row>
+                  )}
                   {d.subscription.discountReason && (
                     <Row label={t('subscription.discount')}>
                       {t('subscription.discountValue', { reason: d.subscription.discountReason, list: formatDh(d.subscription.listHtCentimes) })}

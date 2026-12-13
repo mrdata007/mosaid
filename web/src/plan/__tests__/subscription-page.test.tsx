@@ -78,6 +78,70 @@ describe('plan names and prices', () => {
   });
 });
 
+describe('1518: the terms of the site (quarterly or yearly, transfer only, setup fee on the first quarterly invoice)', () => {
+  it('a trial company: each card states its setup fee (HT and TTC), waived with the yearly plan; the terms are under the cards', async () => {
+    renderAt(withOffers(demoPlan({ daysLeft: 20 })));
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const cards = [...document.querySelectorAll('.o-offer')];
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual([
+      'Mise en service : 990,00 DH HT (1 188,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+      'Mise en service : 1 990,00 DH HT (2 388,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+      'Mise en service : 3 990,00 DH HT (4 788,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+    ]);
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('par trimestre ou par an');
+    expect(terms).toContain('Pas de paiement au mois.');
+    expect(terms).toContain('virement bancaire uniquement : pas de chèque, pas de carte');
+    expect(terms).toContain('import de vos données');
+    expect(document.body.textContent).not.toMatch(/1 500|mise en route gratuite|par chèque/i);
+  });
+
+  it('a company that already paid: no fee to pay, the setup terms line is gone, transfer only stays', async () => {
+    const plan = withOffers(demoPlan({ state: 'active' }));
+    renderAt({ ...plan, offers: { ...plan.offers!, setupDue: false } });
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const cards = [...document.querySelectorAll('.o-offer')];
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual(Array(3).fill('Mise en service déjà réglée ou offerte : rien de plus à payer.'));
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('virement bancaire uniquement');
+    expect(terms).not.toContain('import de vos données');
+  });
+
+  it('the transfer box of a first quarter: the total with the fee, and the fee on its own line', async () => {
+    renderAt(
+      withOffers(demoPlan({ daysLeft: 20 }), {
+        subscription: {
+          phase: 'pending',
+          paidUntil: null,
+          graceUntil: null,
+          daysToPaidUntil: null,
+          planTier: 'atelier',
+          period: 'quarterly',
+          paymentRef: 'MOS-ab12-2612',
+          amountHtCentimes: 89700,
+          setupHtCentimes: 99000,
+          amountTtcCentimes: 226440,
+        },
+      }),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const box = plain(document.querySelector('.o-plan-transfer'));
+    expect(box).toContain('Montant à virer : 2 264,40 DH TTC (1 887,00 DH HT)');
+    expect(box).toContain('Dont mise en service (une seule fois) : 990,00 DH HT');
+  });
+
+  it('in Arabic: the setup fee and the terms, Western digits only', async () => {
+    await setLanguage('ar');
+    renderAt(withOffers(demoPlan({ daysLeft: 20 })));
+    await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
+    expect(plain(document.querySelector('.o-offer__setup'))).toContain('مصاريف الانطلاق: 990,00 DH');
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('التحويل البنكي فقط');
+    expect(terms).toContain('لا يوجد دفع شهري');
+    expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
+  });
+});
+
 describe('the RISMA invoices', () => {
   it('the owner sees his invoices and downloads one as a PDF', async () => {
     const save = vi.fn();
