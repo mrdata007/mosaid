@@ -2,6 +2,10 @@
   "app": "Achats",
   "draftNumber": "Brouillon",
   "calendarLabel": "{{supplier}} · {{number}}",
+  "emptyRequest": {
+    "title": "Aucune demande de prix pour le moment",
+    "help": "Une demande réunit un fournisseur, les produits et les quantités souhaitées. Elle apparaîtra ici une fois enregistrée."
+  },
   "menu": {
     "commandes": "Commandes",
     "demandes": "Demandes de prix",

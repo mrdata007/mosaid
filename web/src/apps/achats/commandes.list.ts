@@ -138,7 +138,9 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
     createStub: false,
     createNeeds: ['purchases.manage'],
     // "Nouveau" on Bons de commande starts a request for quotation, as in the reference
-    ...(rfq ? { banner: PoKpis } : { newPath: '/a/achats/demandes/new' }),
+    ...(rfq
+      ? { banner: PoKpis, emptyActions: true, emptyHelp: { titleKey: k('emptyRequest.title'), bodyKeys: [k('emptyRequest.help')] } }
+      : { newPath: '/a/achats/demandes/new' }),
   });
 }
 
