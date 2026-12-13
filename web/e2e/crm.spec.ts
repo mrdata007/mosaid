@@ -31,6 +31,50 @@ const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path ===
 const action = (page: Page, name: string) => page.locator('.o-statusbar__buttons').getByRole('button', { name, exact: true });
 
 test.describe('CR-01 pipeline', () => {
+  test('a keyboard lift can be cancelled without moving the opportunity', async ({ page }) => {
+    const seen = await crm(page);
+    await page.goto('/a/crm/pipeline');
+    const item = page.locator('.o-dragboard__item').filter({ hasText: 'Cuisine sur mesure' });
+    await item.focus();
+    await page.keyboard.press('Space');
+    await expect(page.locator('.o-dragboard__overlay')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.o-dragboard__overlay')).toHaveCount(0);
+    expect(ops(seen, 'opportunities.set_stage')).toHaveLength(0);
+  });
+
+  test('swiping a card scrolls the phone board and holding it starts a drag', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Touch gesture on a phone');
+    const seen = await crm(page);
+    await page.goto('/a/crm/pipeline');
+    const card = page.getByRole('article', { name: 'Cuisine sur mesure' });
+    const board = page.locator('.o-dragboard');
+    const overlay = page.locator('.o-dragboard__overlay');
+    await expect(card).toBeVisible();
+    // Drive an actual touch sequence. A mouse drag is immediate even with a phone viewport.
+    const session = await page.context().newCDPSession(page);
+    const point = async () => {
+      await card.scrollIntoViewIfNeeded();
+      const box = (await card.boundingBox())!;
+      return { x: box.x + box.width * 0.8, y: box.y + box.height / 2 };
+    };
+    const start = await point();
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+    for (const dx of [30, 80, 140, 210]) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x - dx }] });
+    }
+    await expect(overlay).toHaveCount(0);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => board.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [await point()] });
+    await expect(overlay).toBeVisible();
+    await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(overlay).toHaveCount(0);
+    expect(ops(seen, 'opportunities.set_stage')).toHaveLength(0);
+  });
+
   test('the tile opens the board; a card dragged to the next stage is placed by the server', async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await crm(page);

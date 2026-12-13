@@ -4,14 +4,14 @@
 // drop put back with its sentence, quick create), the list and its filters, a rep who sees only his own cards, the
 // form (Perdu needs a reason, Restaurer, Gagné, Nouveau devis with and without a customer, the server's
 // customer_required said in plain words, the ordered-quote hint) and the configuration pages.
-import { mePermissions, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
+import { crmStagesList, mePermissions, opportunitiesAggregate, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
@@ -192,6 +192,76 @@ describe('pure helpers', () => {
 });
 
 describe('CR-01 pipeline board', () => {
+  it('shows the full name and next action, then filters both rows and stage figures without losing Mes opportunités', async () => {
+    const { user, calls } = renderAt('/a/crm/pipeline');
+    const card = await screen.findByRole('article', { name: 'Cuisine sur mesure' });
+    expect(within(card).getByRole('link')).toHaveAttribute('title', 'Cuisine sur mesure');
+    expect(within(card).getByText('Rappeler pour les plans')).toBeVisible();
+    expect(within(card).getByText('17/11/2026')).toHaveAttribute('datetime', '2026-11-17');
+    const overdue = () => screen.getByRole('button', { name: /^Activités en retard$/ });
+    await user.click(overdue());
+    expect(await screen.findByRole('article', { name: 'Cuisine sur mesure' })).toBeVisible();
+    expect(overdue()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('article', { name: 'Portes intérieures' })).toBeNull();
+    for (const op of [opportunitiesList, opportunitiesAggregate]) {
+      expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: ['mine', 'overdue'] });
+    }
+    await user.click(overdue());
+    expect(await screen.findByRole('article', { name: 'Portes intérieures' })).toBeVisible();
+    expect(overdue()).toHaveAttribute('aria-pressed', 'false');
+    expect(calls(opportunitiesAggregate.name).at(-1)?.input).toMatchObject({ filters: ['mine'] });
+  });
+
+  it('a failed aggregate does not turn populated columns into zero counts and retries independently', async () => {
+    const { user, calls } = renderAt('/a/crm/pipeline', { first: [failure(opportunitiesAggregate, 400, 'invalid_input')] });
+    const first = await region('Nouveau');
+    expect(await within(first).findByRole('link', { name: 'Cuisine sur mesure' })).toBeVisible();
+    expect(within(first).queryByText('0')).toBeNull();
+    const reads = calls(opportunitiesList.name).length;
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Réessayer' }));
+    expect(await within(first).findByText('1')).toBeVisible();
+    expect(calls(opportunitiesList.name)).toHaveLength(reads);
+  });
+
+  it('no matches for a shortcut is not a first-run prompt', async () => {
+    const { user } = renderAt('/a/crm/pipeline', { server: { empty: true } });
+    await user.click(await screen.findByRole('button', { name: /^Mes activités$/ }));
+    expect(await screen.findByText('Aucune opportunité à afficher')).toBeVisible();
+    expect(screen.queryByText('Créez votre première opportunité')).toBeNull();
+  });
+
+  it('the first stage can be started directly on an unconfigured board', async () => {
+    const { user } = renderAt('/a/crm/pipeline', { first: [fixture(crmStagesList, [])] });
+    await user.click(await screen.findByRole('button', { name: '+ Étape' }));
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Nouvelle étape' })).toBeInTheDocument();
+  });
+
+  it('a reader sees guidance without a stage setup control', async () => {
+    renderAt('/a/crm/pipeline', { codes: CRM_ROLE_CODES.reader, first: [fixture(crmStagesList, [])] });
+    expect(await screen.findByText(/Demandez à un responsable/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '+ Étape' })).toBeNull();
+  });
+
+  it('readers can open the title while the board prevents editing', async () => {
+    const { user } = renderAt('/a/crm/pipeline', { codes: CRM_ROLE_CODES.reader });
+    const title = await screen.findByRole('link', { name: 'Cuisine sur mesure' });
+    expect(title.closest('[aria-disabled="true"]')).toBeNull();
+    expect(title).toHaveAttribute('href', '/a/crm/pipeline/' + oppId(1));
+    expect(screen.queryByRole('button', { name: /Créer une opportunité/ })).toBeNull();
+    await user.click(title);
+    expect(await screen.findByRole('heading', { name: 'Cuisine sur mesure' })).toBeInTheDocument();
+  });
+
+  it('an empty read-only board suggests adjusting filters without offering a write action', async () => {
+    renderAt('/a/crm/pipeline', { codes: CRM_ROLE_CODES.reader, server: { empty: true } });
+    expect(await screen.findByText('Aucune opportunité à afficher')).toBeInTheDocument();
+    expect(screen.getByText(/Retirez un filtre/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Créer une opportunité/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+  });
+
   it('columns are the stages; heads carry the server count and revenue; my cards by default; won ribbon; lost hidden', async () => {
     const { calls } = renderAt('/a/crm/pipeline');
     const nouveau = await region('Nouveau');
@@ -299,6 +369,14 @@ describe('CR-01 pipeline board', () => {
 
 describe('CR-02 list and filters, CR-04 Mes activités', () => {
   const names = () => screen.getAllByRole('row').map((r) => r.textContent ?? '');
+  it('labels opportunity sums as estimates even when the server uses the HT slot', async () => {
+    renderAt('/a/crm/pipeline?view=list&f=mine,overdue');
+    const summary = within(await screen.findByRole('region', { name: 'Récapitulatif' }));
+    expect(summary.getByText('Total estimé')).toBeVisible();
+    expect(summary.getByText('45 000,00 DH')).toBeVisible();
+    expect(summary.queryByText('Total HT')).toBeNull();
+  });
+
   it('no filter: open and won cards of the company; Perdu / Non assigné narrow it', async () => {
     const { calls } = renderAt('/a/crm/pipeline?view=list&f=');
     expect(await screen.findByText('Dressing chambre')).toBeInTheDocument();
