@@ -4,15 +4,42 @@
 /* ventes.md V-46: the credit alert above the sheet */
 .o-credit-alert {
   max-inline-size: var(--o-sheet-max);
-  margin: 0 auto 8px;
-  padding: 8px 16px;
-  border: 1px solid color-mix(in srgb, var(--mo-warn-ink, #623f04) 35%, var(--o-color-border, #fbd89d));
-  border-radius: 6px;
-  background: var(--mo-warn-bg, #fdecce);
-  color: var(--mo-warn-ink, #623f04);
-  font-size: 14px;
-  line-height: 21px;
+  margin: 0 auto var(--mo-s-3);
+  border-radius: var(--mo-r-md);
+  padding-inline: var(--mo-s-4);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+  font-size: var(--mo-text-sm);
+  font-variant-numeric: tabular-nums;
 }
+
+.o-credit-alert summary {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  flex-wrap: wrap;
+  min-block-size: var(--bureau-hit, var(--design-hit));
+  font-weight: var(--mo-weight-bold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.o-credit-alert summary::-webkit-details-marker { display: none; }
+.o-credit-alert summary svg { inline-size: var(--mo-s-5); }
+.o-credit-alert summary::after {
+  content: '';
+  margin-inline-start: auto;
+  margin-inline-end: var(--mo-s-2);
+  inline-size: var(--mo-s-3);
+  block-size: var(--mo-s-3);
+  direction: ltr;
+  border-inline-end: var(--mo-s-1) solid;
+  border-block-end: var(--mo-s-1) solid;
+  transform: rotate(45deg);
+}
+.o-credit-alert details[open] summary::after { transform: rotate(225deg); }
+.o-credit-alert details[open] { padding-block-end: var(--mo-s-4); }
+.o-credit-alert summary:focus-visible { outline: var(--mo-s-1) solid currentColor; }
 
 /* M-V-31: exposure bar, colour chip, figures */
 .o-credit-card {

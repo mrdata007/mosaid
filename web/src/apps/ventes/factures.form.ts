@@ -15,6 +15,7 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
+import { CustomerAddress } from './customer-address';
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
@@ -396,6 +397,17 @@ export function invoiceSmartButtons(r: Invoice): SmartButton[] {
 
 export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   key: 'ventes.factures.form',
+  document: {
+    labelKey: k('subtitle'),
+    dates: (_r, d) => [
+      { labelKey: k('invoiceDate'), value: d.invoiceDate },
+      { labelKey: k('dueDate'), value: d.dueDate },
+    ],
+    canReviewLines: (r) => r.kind === 'invoice',
+    party: (r) => r.customerName,
+    details: CustomerAddress,
+    editNeeds: MANAGE,
+  },
   refresh: 'document',
   usesCompany: true,
   // never typed from scratch in this form: an order / delivery notes (V5) or the list's "Nouveau" dialog (N2,

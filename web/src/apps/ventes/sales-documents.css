@@ -244,3 +244,37 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
   .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
 }
+
+/* The clock's translated accessible name also explains what is overdue on screen. */
+[data-bureau][data-list^="ventes."] .o-activity-clock[data-state="overdue"] {
+  display: inline-flex;
+  gap: var(--mo-s-2);
+  inline-size: auto;
+  block-size: auto;
+  align-items: center;
+  background: var(--mo-danger-bg);
+  color: var(--mo-danger-ink);
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: var(--mo-r-md);
+}
+[data-bureau][data-list^="ventes."] .o-activity-clock[data-state="overdue"]::after {
+  content: attr(aria-label);
+  white-space: normal;
+  font-size: var(--mo-text-xs);
+  line-height: 1.2;
+}
+[data-bureau][data-list^="ventes."] .o-cell__avatar { display: inline-flex; align-items: center; gap: var(--mo-s-3); }
+[data-bureau][data-list^="ventes."] .o-cell__avatar .o-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  inline-size: var(--mo-s-8);
+  block-size: var(--mo-s-8);
+  border-radius: var(--mo-r-md);
+  background: var(--bureau-tint);
+  color: var(--bureau-link);
+}
+[data-bureau][data-list^="ventes."] .o-list__row:nth-child(even) .o-cell__avatar .o-avatar {
+  background: var(--bureau-mint);
+  color: var(--bureau-positive);
+}

@@ -4,6 +4,8 @@
 // customers.credit_colour and the sentence only, never an amount. Only on an open quote (draft / sent): once
 // confirmed the order shows no orange alert (Odoo). 0186: a customer on manual credit hold gets the red strip
 // (CreditHold.tsx) instead, on the quote and on the open order.
+import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../../i18n/format';
 import { customersCreditCheck, customersCreditColour } from '@erp/contract';
 import { useOp } from '../../../api/query';
 import { usePermissions } from '../../../shell/context';
@@ -20,13 +22,20 @@ interface Doc {
   ttcCentimes: number;
 }
 
-function AlertBox({ lines }: { lines: string[] }) {
+function AlertBox({ lines, limit }: { lines: string[]; limit?: number | null }) {
+  const { t } = useTranslation('ventes');
   if (lines.length === 0) return null;
   return (
     <div className="o-credit-alert" role="alert">
-      {lines.map((l) => (
-        <div key={l}>{l}</div>
-      ))}
+      <details>
+        <summary>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v6m0 4h.01" />
+          </svg>
+          {limit != null ? <>{t('bureau.limit')} <bdi dir="ltr">{formatMoney(limit)}</bdi></> : t('bureau.credit')}
+        </summary>
+        {lines.map((line) => <div key={line}>{line}</div>)}
+      </details>
     </div>
   );
 }
@@ -34,7 +43,7 @@ function AlertBox({ lines }: { lines: string[] }) {
 function WithFigures({ doc, kind }: { doc: Doc; kind: 'quote' | 'order' }) {
   const q = useOp(customersCreditCheck, { customerId: doc.customerId, extraCentimes: Math.max(doc.ttcCentimes, 0), excludeOrderId: kind === 'order' ? doc.id : null });
   // loading / refused: nothing (the alert is a hint; the document stays usable)
-  return q.data ? <AlertBox lines={alertLines(doc.customerName, q.data)} /> : null;
+  return q.data ? <AlertBox limit={q.data.overLimit ? q.data.creditLimitCentimes : null} lines={alertLines(doc.customerName, q.data)} /> : null;
 }
 
 function ColourOnly({ doc }: { doc: Doc }) {

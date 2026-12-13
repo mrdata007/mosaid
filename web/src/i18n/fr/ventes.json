@@ -1,4 +1,8 @@
 {
+  "bureau": {
+    "limit": "Plafond de crédit atteint",
+    "credit": "Alerte de crédit"
+  },
   "app": "Ventes",
   "menu": {
     "commandes": "Commandes",
