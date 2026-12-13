@@ -165,6 +165,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
   const bureau = bureauView(a.app.id, def.key);
+  const wide = useMediaQuery('(width >= 75em)');
+  const panel = bureau && wide && def.bureauList && def.banner;
   const activeFilterIds = useMemo(() => new Set(activeFilters(def.search, a.state)), [def.search, a.state]);
   const columns = useMemo(
     () => allowed.filter((c) => !c.optional || shownOptional.has(c.id) || (c.showWhenFilter?.some((f) => activeFilterIds.has(f)) ?? false)),
@@ -174,6 +176,12 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   const rows = page?.rows ?? [];
   const groupBy = query.groupBy;
+  const listColumns = useMemo(() => {
+    const layout = def.bureauList;
+    if (!bureau || !layout || !wide || groupBy) return columns;
+    const rank = (id: string) => id === layout.partner ? -1 : id === layout.amount ? 1 : 0;
+    return [...columns].sort((a, b) => rank(a.id) - rank(b.id));
+  }, [bureau, columns, def.bureauList, groupBy, wide]);
   const GroupRows = useMemo(
     () =>
       groupBy
@@ -326,7 +334,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-list__scroll o-list--help">
         <ListTable
           phoneCards={def.phoneCards === true}
-          columns={columns}
+          columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
           onToggleOptional={toggleOptional}
@@ -428,8 +436,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
 
+  const search = <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
-    <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}>
+    <div className="o-list-view" data-std="" data-panel={panel ? true : undefined} data-bureau={bureau ? 'list' : undefined} data-list={def.key}>
       <ControlPanel
         start={
           <>
@@ -456,7 +465,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             {!menuWithPager && actionsMenu}
           </>
         }
-        middle={selectionBar || <SearchBar def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
+        middle={selectionBar || (!panel && search)}
         end={
           <>
             {page && !groupBy && !phone && <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} />}
@@ -465,7 +474,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           </>
         }
       />
-      {def.banner && <def.banner />}
+      {def.banner && (panel ? (
+        <aside className="o-bureau-filters" aria-label={t('search.filters')}>
+          <h2>{t('search.filters')}</h2>
+          {!selectionBar && search}
+          <def.banner />
+        </aside>
+      ) : <def.banner />)}
       <div className="o-content">
         {body}
         {phone && page && !groupBy && !q.isError && (

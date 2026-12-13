@@ -64,7 +64,7 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
         {page.length > 1 && <>
           <Icon name="down" />
           <select aria-label={t('bureau.switch')} value={index} onChange={e => go(Number(e.target.value))}>
-            {page.map((row,i) => <option key={row.id} value={i}>{row.name} · {row.number || t('bureau.draft')}</option>)}
+            {page.map((row,i) => <option key={row.id} value={i}>{row.name}{' · '}{row.number || t('bureau.draft')}</option>)}
           </select>
         </>}
       </div>

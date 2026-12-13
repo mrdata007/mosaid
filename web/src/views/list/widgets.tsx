@@ -129,7 +129,9 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       return typeof v === 'string' ? (
         <span className="o-cell__avatar">
           <span className="o-avatar" aria-hidden="true">
-            {v.trim().charAt(0).toUpperCase()}
+            {col.monogram
+              ? v.trim().split(/\s+/, 2).map(part => part.charAt(0)).join('').toUpperCase()
+              : v.trim().charAt(0).toUpperCase()}
           </span>
           {v}
         </span>
