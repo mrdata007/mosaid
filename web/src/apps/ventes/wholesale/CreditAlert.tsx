@@ -32,7 +32,7 @@ function AlertBox({ lines, limit }: { lines: string[]; limit?: number | null }) 
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9" /><path d="M12 7v6m0 4h.01" />
           </svg>
-          {limit != null ? <>{t('bureau.limit')} · <bdi dir="ltr">{formatMoney(limit)}</bdi></> : t('bureau.credit')}
+          {limit != null ? <>{t('bureau.limit') + ' · '}<bdi dir="ltr">{formatMoney(limit)}</bdi></> : t('bureau.credit')}
         </summary>
         {lines.map((line) => <div key={line}>{line}</div>)}
       </details>
