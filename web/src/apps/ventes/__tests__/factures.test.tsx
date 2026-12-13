@@ -18,6 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
+import { driveServer } from '../../documents/fixtures';
 import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { creditPlan, creditRefusalOf, defaultEdits, defaultLot } from '../factures.avoir';
 
@@ -103,6 +104,36 @@ describe('invoice sources', () => {
     await user.click(screen.getByRole('tab', { name: 'Autres informations' }));
     expect(screen.getByText('Création du document')).toBeVisible();
     expect(screen.queryByText('Prix saisis')).toBeNull();
+  });
+});
+
+describe('scan a draft invoice', () => {
+  const path = '/a/ventes/factures/';
+  const permissions = [...ALL, 'drive.view', 'drive.upload'];
+  it('uses the exact invoice as its target and offers both a camera and a file without an identity prompt', async () => {
+    const drive = driveServer({ permissions, withIdentityFolder: true });
+    const { calls, user } = renderAt(path + FORM_INVOICES.draft, { permissions, first: drive.entries });
+    await user.click(await screen.findByRole('button', { name: 'Numériser le document' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Numériser le document' }));
+    expect(await dialog.findByLabelText('Prendre une photo')).toHaveAttribute('capture', 'environment');
+    expect(dialog.getByLabelText('Joindre un fichier')).not.toHaveAttribute('capture');
+    expect(dialog.queryByRole('button', { name: 'Ajouter une pièce d’identité' })).toBeNull();
+    expect(dialog.queryByRole('option', { name: /Pièces d'identité/ })).toBeNull();
+    expect(calls('drive.record_documents')[0]!.input).toEqual({ recordType: 'invoice', recordId: FORM_INVOICES.draft });
+    await user.click(dialog.getByRole('button', { name: 'Terminé' }));
+    expect(calls('drive_documents.create')).toHaveLength(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it.each(['drive.view', 'drive.upload', 'sales.manage'])('does not offer a scan without %s', async missing => {
+    const { calls } = renderAt(path + FORM_INVOICES.draft, { permissions: permissions.filter(p => p !== missing) });
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(screen.queryByRole('button', { name: 'Numériser le document' })).toBeNull();
+    expect(calls('drive.record_documents')).toHaveLength(0);
+  });
+  it('keeps posted invoices out of this draft action', async () => {
+    renderAt(path + FORM_INVOICES.posted, { permissions });
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(screen.queryByRole('button', { name: 'Numériser le document' })).toBeNull();
   });
 });
 

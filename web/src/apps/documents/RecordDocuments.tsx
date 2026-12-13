@@ -27,7 +27,7 @@ import './record-documents.css';
 type Doc = OpOutput<typeof driveRecordDocuments>['rows'][number];
 const SEP = ' · ';
 
-export function RecordDocuments({ record }: { record: ChatterRecord }) {
+export function RecordDocuments({ record, scan }: { record: ChatterRecord; scan?: { setBusy: (busy: boolean) => void } }) {
   const { t } = useTranslation('documents');
   const granted = usePermissions();
   const plan = usePlan();
@@ -44,14 +44,16 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<DriveRefusal | null>(null);
   const inputId = useId();
+  const cameraId = useId();
   const folderId = useId();
 
-  const writable = writableFolders(folders.data ?? []);
+  const writable = writableFolders(folders.data ?? []).filter(f => !scan || !f.identityTypeRequired);
   const target = writable.find((f) => f.id === chosen) ?? writable.find((f) => f.systemKey === defaultFolderKey(record.recordType)) ?? writable[0] ?? null;
 
   async function send(file: File, docType: IdentityType | null = target?.identityTypeRequired ? identityType || null : null) {
     if (!target || busy || (target.identityTypeRequired && !docType)) return;
     setBusy(true);
+    scan?.setBusy(true);
     setRefusal(null);
     try {
       const destination = `r:${record.recordType}:${record.recordId}:${target.id}`;
@@ -66,12 +68,14 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
       setRefusal(driveRefusalOf(e));
     } finally {
       setBusy(false);
+      scan?.setBusy(false);
     }
   }
 
   return (
     <section className="o-recdocs" aria-label={t('recordDocs.title')}>
       <h3 className="o-recdocs__title">{t('recordDocs.title')}</h3>
+      {scan && <p>{t('recordDocs.scanHelp')}</p>}
       {docs.isPending && <Loading />}
       {docs.isError && <ErrorState error={docs.error} onRetry={() => void docs.refetch()} />}
       {docs.data && docs.data.rows.length === 0 && <p className="o-recdocs__empty">{t('recordDocs.none')}</p>}
@@ -111,6 +115,17 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                 </label>
               )}
               {target.identityTypeRequired && <IdentityTypePicker label={(key) => t(key)} value={identityType} onChange={setIdentityType} disabled={busy} />}
+              {scan && <>
+                <label htmlFor={cameraId} className="o-btn o-btn--primary o-recdocs__pick" aria-disabled={busy || undefined}>
+                  {t('recordDocs.photo')}
+                </label>
+                <input id={cameraId} type="file" className="o-recdocs__file" capture="environment"
+                  accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) void send(file);
+                  }} />
+              </>}
               <label className="o-btn o-btn--secondary o-recdocs__pick" htmlFor={inputId}
                 aria-disabled={busy || (target.identityTypeRequired && !identityType) || undefined}>
                 {busy ? t('upload.sending') : t('recordDocs.attach')}
@@ -126,7 +141,7 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                   if (file) void send(file);
                 }}
               />
-              {!target.identityTypeRequired && (
+              {!scan && !target.identityTypeRequired && (
                 <button type="button" className="o-btn o-btn--secondary" disabled={busy}
                   onClick={() => setIdentityUploadFolder(target.id)}>{t('identityType.upload')}</button>
               )}

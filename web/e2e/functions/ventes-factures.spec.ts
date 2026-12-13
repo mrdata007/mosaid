@@ -68,7 +68,23 @@ test('ventes: factures record', async ({ browser }) => {
     expect(o2.lines.reduce((a: number, l: any) => a + Number(l.toInvoiceQty), 0)).toBeGreaterThan(toInvoiceBefore.reduce((a: number, b: number) => a + b, 0));
   });
 
-  await m.row(S, 'Numériser le document', async () => { throw new Skip('not in live: replica stub on the draft invoice'); });
+  await m.row(S, 'Numériser le document', async () => {
+    const c = await draftInvoice('invoice_scan');
+    const id = c.invoiceIds[0];
+    const before = await inv(id);
+    await go(id);
+    await btn('Numériser le document').click();
+    const dlg = page!.getByRole('dialog', { name: 'Numériser le document' });
+    const photo = dlg.getByLabel('Prendre une photo');
+    await expect(photo).toHaveAttribute('capture', 'environment');
+    const name = 'TEST-' + id + '.png';
+    const buffer = await page!.getByRole('heading').first().screenshot();
+    await photo.setInputFiles({ name, mimeType: 'image/png', buffer });
+    await expect(dlg.getByRole('button', { name, exact: true })).toBeVisible();
+    const docs = await api.op<any>('drive.record_documents', { recordType: 'invoice', recordId: id });
+    expect(docs.rows.some((r: { name: string }) => r.name === name)).toBe(true);
+    expect((await inv(id)).lines).toEqual(before.lines);
+  });
 
   await m.row(S, 'Envoyer par e-mail', async () => {
     const c = await postedInvoice();

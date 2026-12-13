@@ -158,6 +158,8 @@
     "activity": "Activité"
   },
   "recordDocs": {
+    "photo": "Prendre une photo",
+    "scanHelp": "Prenez une photo ou choisissez un fichier. La pièce sera jointe à cette facture sans modifier ses lignes.",
     "title": "Pièces jointes",
     "none": "Aucun document n'est joint à cette fiche.",
     "attach": "Joindre un fichier",

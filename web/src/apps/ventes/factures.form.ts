@@ -48,6 +48,7 @@ import { CreditSendDialog, InvoiceSendDialog } from './send-document';
 import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
 import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
+import { InvoiceScan } from './InvoiceScan';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
 
@@ -474,7 +475,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       ];
       return [preview];
     }
-    if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
+    if (r.status === 'draft') return [postAction, preview, cancelDraftAction,
+      a('scan', { needs: ['sales.manage', 'drive.view', 'drive.upload'], dialog: InvoiceScan })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
       return [sendAction, ...(owed ? [paymentAction] : []), preview, ...ubl, creditNoteAction];
