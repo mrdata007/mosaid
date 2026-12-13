@@ -2,10 +2,12 @@
 // two-line breadcrumb and the save / discard indicator, statusbar, sheet with title, two field groups,
 // notebook with the editable lines and the server's totals. Leaving with unsaved changes asks first.
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
+import { useQuoteReview } from '../../apps/ventes/direction/mode';
+import type { Quote, QuoteDraft } from '../../apps/ventes/devis.form';
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
-import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -30,6 +32,8 @@ import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
+
+const QuoteDocument = lazy(() => import('../../apps/ventes/direction/Document'));
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
 type AnyForm = FormDef<any, any, any>;
@@ -306,9 +310,44 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     </div>
   );
 
+  const review = useQuoteReview(def.key === 'ventes.devis.form');
+  const quoteEditable = review.active && editable && grants(granted, a.action.list?.createNeeds ?? ['sales.manage']);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
     <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined}>
+      {review.active ? (
+        <Suspense fallback={<div aria-busy="true" />}>
+          <QuoteDocument
+            key={rec ? def.recordId(rec) : 'new'}
+            record={rec as Quote | null}
+            draft={current as QuoteDraft}
+            editable={quoteEditable}
+            busy={busy}
+            change={change}
+            ctx={ctx}
+            totals={def.totals?.(rec, current, ctx) ?? []}
+            error={errors.lines}
+            fields={quoteEditable && fieldGroups([rec ? [] : def.left, def.right.filter(x => x.id === 'validUntil')], false)}
+            primary={savingForm && quoteEditable ? { name: t('form.save'), run: () => void save() }
+              : primary ? { name: label(primary.labelKey), run: () => press(primary) } : null}
+            choices={[
+              ...(dirty ? [{ name: t('form.discard'), run: discard }] : []),
+              ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
+                name: x.labelAs && rec ? <x.labelAs rec={rec} /> : label(x.labelKey),
+                run: () => press(x), danger: x.destructive,
+              })),
+            ]}
+            back={() => navigate((location.state as { from?: string } | null)?.from ?? listPath)}
+            classic={review.exit}
+            notices={<>
+              {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+              {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
+              {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
+              {rec && def.notice && <def.notice rec={rec} />}
+            </>}
+          />
+        </Suspense>
+      ) : (<>
       <ControlPanel
         start={
           <>
@@ -556,6 +595,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         {rec !== null && def.chatter && grants(granted, def.chatterNeeds ?? []) && <Chatter record={def.chatter(rec)} />}
         </div>
       </div>
+      </>)}
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
       {dialogFor?.dialog && rec !== null && <dialogFor.dialog rec={rec} onClose={() => setDialogFor(null)} />}
       {refusal && (
