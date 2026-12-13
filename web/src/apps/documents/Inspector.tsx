@@ -136,7 +136,7 @@ function Row({ labelKey, children }: { labelKey: LabelKey; children: ReactNode }
   );
 }
 
-export function Inspector({ docId, folders, categories, onGone, onReady }: { onReady: () => void; docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
+export function Inspector({ docId, folders, categories, onGone, onMissing, onReady }: { onReady: () => void; onMissing: () => void; docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
   const label = useLabel();
   const granted = usePermissions();
   const plan = usePlan();
@@ -147,8 +147,8 @@ export function Inspector({ docId, folders, categories, onGone, onReady }: { onR
   }, [docId, q.isPending, onReady]);
   // the server answers null: not visible (another company, no right, purged): the selection goes
   useEffect(() => {
-    if (q.data === null) onGone();
-  }, [q.data, onGone]);
+    if (q.data === null) onMissing();
+  }, [q.data, onMissing]);
   if (q.isPending) {
     return (
       <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))} aria-busy="true">

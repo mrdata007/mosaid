@@ -354,7 +354,17 @@ export function DrivePage() {
             {label(k('backToFiles'))}
           </button>
         )}
-        {selected ? <Inspector onReady={revealInspector} docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : !library && <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
+        {selected ? <Inspector
+          onReady={revealInspector}
+          docId={selected}
+          folders={folderList}
+          categories={cats}
+          onGone={() => go({ doc: null }, true)}
+          onMissing={() => {
+            if (library) toast.warning(label(k('inspector.none')));
+            go({ doc: null }, true);
+          }}
+        /> : !library && <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
       </div>
     </div>
   );
