@@ -290,3 +290,30 @@ html[data-customer] [data-bureau="journal"] .o-formbar {
   .o-field__value, .o-formbar__actions { align-items: end; }
   .o-formbar__actions .o-btn, .o-field__input, .o-date__btn { block-size: var(--bureau-hit); }
 }
+
+/* Let dates share the statement row with the client and both exports.
+   The form bar still supplies its date minimum and the two-column phone layout. */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau="journal"] .o-statement-filters > [data-size="date"] {
+    flex-basis: 20%;
+    max-inline-size: calc(4 * var(--bureau-hit));
+  }
+
+  html[data-customer] [data-bureau="journal"] .o-statement-table {
+    inline-size: 100%;
+    min-inline-size: 0;
+    :is(.o-pf-col-date, .o-pf-col-money) { inline-size: auto; }
+    td:nth-child(2), td:nth-child(3), .o-link { white-space: normal; }
+    .o-link { overflow-wrap: anywhere; }
+    td[data-strong] { background: var(--bureau-wash); }
+  }
+}
+
+/* A missing debit or credit is a blank cell on paper. On a card the label
+   alone would take an entire row, obscuring the running balance. */
+@media (width < 48em) {
+  html[data-customer] [data-bureau="journal"] .o-statement-table {
+    tbody td:empty { display: none; }
+    td[data-strong] { font-weight: var(--mo-weight-bold); }
+  }
+}

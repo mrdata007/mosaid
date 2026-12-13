@@ -20,3 +20,4 @@ Les listes et fiches commerciales utilisent le cadre Bureau. Le changement du co
 | Relances | [Avant](relances-avant-1280-fr-light.png) · [Après](relances-apres-1280-fr-light.png) | [Avant](relances-avant-390-ar-dark.png) · [Après](relances-apres-390-ar-dark.png) |
 | Balance âgée des clients | [Avant](balance-clients-avant-1280-fr-light.png) · [Après](balance-clients-apres-1280-fr-light.png) | [Avant](balance-clients-avant-390-ar-dark.png) · [Après](balance-clients-apres-390-ar-dark.png) |
 | Comptes bancaires | [Avant](comptes-bancaires-avant-1280-fr-light.png) · [Après](comptes-bancaires-apres-1280-fr-light.png) | [Avant](comptes-bancaires-avant-390-ar-dark.png) · [Après](comptes-bancaires-apres-390-ar-dark.png) |
+| Relevé client | [Avant](releve-client-avant-1280-fr-light.png) · [Après](releve-client-apres-1280-fr-light.png) | [Avant](releve-client-avant-390-ar-dark.png) · [Après](releve-client-apres-390-ar-dark.png) |
