@@ -111,11 +111,15 @@ describe('runs: pure rules', () => {
   it('offers split and removal only to planners on untouched orders with enough quantity', () => {
     const live = (r: Run) => ORDRE_FORM.gear!(r).map((a) => [a.id, a.needs]);
     const open = { ...run('open'), canReplan: true, quantity: '1.000' };
-    expect(live(open)).toEqual([['duplicate', ['production.manage']], ['split', ['production.manage']], ['delete', ['production.manage']]]);
-    expect(live({ ...open, quantity: '0.001' }).map((a) => a[0])).toEqual(['duplicate', 'delete']);
-    for (const run of [{ ...open, canReplan: false }, { ...open, status: 'closed' as const }, { ...open, status: 'cancelled' as const }]) {
-      expect(live(run)).toEqual([['duplicate', ['production.manage']]]);
+    const print = ['printLabels', undefined];
+    const duplicate = ['duplicate', ['production.manage']];
+    const remove = ['delete', ['production.manage']];
+    expect(live(open)).toEqual([print, duplicate, ['split', ['production.manage']], remove]);
+    expect(live({ ...open, quantity: '0.001' })).toEqual([print, duplicate, remove]);
+    for (const run of [{ ...open, canReplan: false }, { ...open, status: 'closed' as const }]) {
+      expect(live(run)).toEqual([print, duplicate]);
     }
+    expect(live({ ...open, status: 'cancelled' })).toEqual([duplicate]);
     expect(ORDRE_FORM.gear!(null)).toEqual([]);
   });
 
