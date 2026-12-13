@@ -274,11 +274,6 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   background: var(--bureau-tint);
   color: var(--bureau-link);
 }
-[data-bureau][data-list^="ventes."] .o-list__row:nth-child(even) .o-cell__avatar .o-avatar {
-  background: var(--bureau-mint);
-  color: var(--bureau-positive);
-}
-
 /* The desk reuses the active search, saved filters, selection and tab controls. */
 html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
   .o-list__row [data-col="customer"] { font-weight: var(--mo-weight-bold); }
@@ -287,7 +282,6 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
   .o-list__row [data-col="total"] .mo-money { font-weight: var(--mo-weight-display); }
   .o-cell__avatar { max-inline-size: 100%; }
   .o-avatar { font-size: var(--mo-text-xs); border-radius: 50%; }
-  .o-list__row:nth-child(3n) .o-avatar { color: var(--mo-text); background: var(--mo-surface-2); box-shadow: inset 0 0 0 var(--o-hairline) var(--bureau-rule); }
 
   &[data-panel] .o-status-tabs {
     flex: 1 1 auto;
@@ -296,7 +290,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
     margin: 0;
     padding: var(--mo-s-5) 0 0;
     border-radius: 0;
-    border-block-start: var(--o-hairline) solid color-mix(in srgb,var(--design-on-ink) 20%,transparent);
+    border-block-start: var(--bureau-border);
     gap: var(--mo-s-3);
     overflow: auto;
     .o-status-tabs__chip {
@@ -304,7 +298,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
       align-items: center;
       justify-content: flex-start;
       inline-size: 100%;
-      color: var(--design-on-ink);
+      color: var(--mo-text-2);
       gap: var(--mo-s-4);
       padding-inline: var(--mo-s-4);
       font-size: var(--mo-text-md);
@@ -314,14 +308,15 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
       inline-size: var(--mo-s-3);
       aspect-ratio: 1;
       border-radius: 50%;
-      background: var(--mo-indigo-100);
+      background: var(--mo-line-strong);
     }
     [data-tab="draft"]::before { background: var(--design-draft-mark); }
     [data-tab="sent"]::before { background: var(--mo-indigo-300); }
-    [data-tab="accepted"]::before { background: var(--design-positive-bg); }
+    [data-tab="accepted"]::before { background: var(--design-positive-ink); }
     [data-tab="closed"]::before { background: var(--mo-line-strong); }
-    .o-status-tabs__chip[aria-pressed="true"]::before { background: var(--design-on-ink); }
-    .o-status-tabs__chip[aria-pressed="false"]:hover { background: color-mix(in srgb,var(--design-on-ink) 12%,transparent); }
+    .o-status-tabs__chip[aria-pressed="true"] { color: var(--bureau-link); background: var(--bureau-selection); box-shadow: none; }
+    .o-status-tabs__chip[aria-pressed="true"]::before { background: currentColor; }
+    .o-status-tabs__chip[aria-pressed="false"]:hover { background: var(--bureau-tint); }
   }
   &:not([data-panel]) .o-status-tabs {
     background: transparent;
@@ -337,11 +332,20 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
     .o-list__row:has(.o-activity-clock[data-state="overdue"]) > [data-col="activity"] { grid-area: 4 / 2 / 5 / -1; justify-self: start; }
   }
 }
-html[data-customer] [data-bureau] .o-desk-paper .o-credit-alert:not(:has([open])) {
+html[data-customer] [data-bureau] .o-desk-lines .o-credit-alert:not(:has([open])) {
   background: transparent;
   color: var(--o-color-badge-warning-text);
   padding: 0;
-  margin-block: calc(-1 * var(--mo-s-3)) var(--mo-s-3);
+  margin: 0;
+  max-inline-size: none;
+  font-size: var(--mo-text-lg);
+  @media (width < 48em) { font-size: var(--mo-text-md); }
+  summary {
+    min-block-size: var(--mo-s-11);
+    font-weight: 500;
+    bdi { font-weight: 700; }
+    @media (width < 48em), (height < 45em) { min-block-size: var(--mo-s-10); }
+  }
   border-block-end: var(--bureau-border);
   border-radius: 0;
   summary svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }

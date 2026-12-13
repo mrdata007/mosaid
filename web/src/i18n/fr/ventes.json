@@ -1,5 +1,9 @@
 {
   "bureau": {
+    "quotes": "Devis",
+    "lines": "Détail du devis",
+    "issued": "Émis le",
+    "valid": "Valable jusqu’au",
     "limit": "Plafond de crédit atteint",
     "credit": "Alerte de crédit"
   },

@@ -312,9 +312,15 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   key: 'ventes.devis.form',
   document: {
     labelKey: 'ventes:devisForm.preview.doc',
+    listLabelKey: 'ventes:bureau.quotes',
+    itemsLabelKey: 'ventes:bureau.lines',
+    totalLabels: {
+      'ventes:devisForm.totals.ht': 'views:bureau.htCentimes',
+      'ventes:devisForm.totals.vat': 'ventes:devisForm.line.vat',
+    },
     dates: (r, d) => [
-      { labelKey: 'ventes:devisForm.quoteDate', value: r.quoteDate },
-      { labelKey: 'ventes:devisForm.validUntil', value: d.validUntil },
+      { labelKey: 'ventes:bureau.issued', value: r.quoteDate },
+      { labelKey: 'ventes:bureau.valid', value: d.validUntil },
     ],
     party: (r) => r.customerName,
     details: CustomerAddress,
