@@ -10,13 +10,15 @@ import { Cell } from '../form/LinesEditor';
 import { parseMoney } from '../form/parse';
 import type { FormContext, FormDef, LinesDef } from '../form/types';
 import { Statusbar } from '../form/Statusbar';
-import { RecordTotals, type AmountRow } from './Bureau';
+import { BureauMark, RecordTotals, type AmountRow } from './Bureau';
 import './desk.css';
 
 type Option = { id: string; name: ReactNode; run: () => void; danger?: boolean };
 type Preview = { id: string; name: string; number: string | null; status: string };
 
 const icons = {
+  search: 'M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+  down: 'm6 9 6 6 6-6',
   back: 'M20 12H4m7-7-7 7 7 7',
   next: 'm9 6 6 6-6 6',
   dots: 'M5 12h.2m6.7 0h.2m6.7 0h.2',
@@ -48,18 +50,36 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
   });
   const current = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { current.current?.scrollIntoView?.({ block: 'nearest' }); }, [index]);
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  const visible = page.map((row, i) => ({ row, i })).filter(({ row }) =>
+    [row.name, row.number || t('bureau.draft')].some(value => value.toLowerCase().includes(term)));
   const brand = 'Mosaid';
   return <aside className="o-desk-rail">
     <span className="o-desk-logo" dir="ltr"><img src="/favicon.svg" alt={''} aria-hidden="true" />{brand}</span>
     <nav aria-label={title}>
       <strong>{title}</strong>
-      <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
+      <div className="o-desk-position">
+        <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
+        {page.length > 1 && <>
+          <Icon name="down" />
+          <select aria-label={t('bureau.switch')} value={index} onChange={e => go(Number(e.target.value))}>
+            {page.map((row,i) => <option key={row.id} value={i}>{row.name} · {row.number || t('bureau.draft')}</option>)}
+          </select>
+        </>}
+      </div>
       <button type="button" aria-label={t('pager.previous')} disabled={index === 0} onClick={() => go(index - 1)}><Icon name="next" /></button>
       <button type="button" aria-label={t('pager.next')} disabled={index + 1 >= ids.length} onClick={() => go(index + 1)}><Icon name="next" /></button>
     </nav>
+    {page.length > 1 && <label className="o-desk-find">
+      <Icon name="search" />
+      <input type="search" aria-label={t('bureau.find')} placeholder={t('bureau.find')} value={query}
+        onChange={e => setQuery(e.target.value)} />
+    </label>}
     <div className="o-desk-queue">
-      {page.map((row,i) => <button key={row.id} type="button" aria-current={i === index ? 'page' : undefined}
-        ref={i === index ? current : undefined} onClick={() => go(i)}>
+      {term && !visible.length && <p role="status">{t('bureau.noMatch')}</p>}
+      {visible.map(({row,i}) => <button key={row.id} type="button" aria-current={i === index ? 'page' : undefined}
+        title={row.name} ref={i === index ? current : undefined} onClick={() => go(i)}>
         <strong><bdi>{row.name}</bdi></strong>
         <span><i data-status={row.status} /><bdi>{row.number || t('bureau.draft')}</bdi></span>
       </button>)}
@@ -211,18 +231,24 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
         </div>
       </header>
       <div className="o-desk-content">
-        <div className="o-desk-id"><span><Icon name="doc" />{label(spec.labelKey)}</span><h1><bdi>{p.title}</bdi></h1></div>
-        <article className="o-desk-party">
-          <span className="o-desk-initials" aria-hidden="true">{initials}</span>
-          <div><h2><bdi>{party}</bdi></h2><spec.details record={rec} draft={draft} /></div>
-          <div className="o-desk-dates">{spec.dates(rec,draft).map(({labelKey,value}) =>
-            <span key={labelKey}>{label(labelKey)}<b dir="ltr">{value ? value.slice(0,10).split('-').reverse().join('/') : '—'}</b></span>)}</div>
-          {p.related}
-        </article>
-        <article className="o-desk-lines">
-          {p.notices}
-          {def.lines && <Items def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
-        </article>
+        <div className="o-desk-paper">
+          <div className="o-desk-id">
+            <BureauMark />
+            <span><Icon name="doc" />{label(spec.labelKey)}</span>
+            <h1><bdi>{p.title}</bdi></h1>
+          </div>
+          <article className="o-desk-party">
+            <span className="o-desk-initials" aria-hidden="true">{initials}</span>
+            <div><h2><bdi>{party}</bdi></h2><spec.details record={rec} draft={draft} /></div>
+            <div className="o-desk-dates">{spec.dates(rec,draft).map(({labelKey,value}) =>
+              <span key={labelKey}>{label(labelKey)}<b dir="ltr">{value ? value.slice(0,10).split('-').reverse().join('/') : '—'}</b></span>)}</div>
+            {p.related}
+          </article>
+          <article className="o-desk-lines">
+            {p.notices}
+            {def.lines && <Items def={def.lines} draft={draft} editable={p.editable} change={p.change} ctx={p.ctx} error={p.error} />}
+          </article>
+        </div>
         {p.totals.length > 0 && <RecordTotals rows={p.totals.map(row => row.big ? { ...row, name: t('bureau.ttcCentimes') } : row)} card />}
       </div>
     </div>

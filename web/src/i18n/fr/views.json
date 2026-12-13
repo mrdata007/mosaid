@@ -1,5 +1,8 @@
 {
   "bureau": {
+    "find": "Nom ou numéro",
+    "noMatch": "Aucun résultat sur cette page",
+    "switch": "Changer de document",
     "items": "Détail des lignes",
     "item": "Désignation",
     "price": "Qté × prix unitaire",
