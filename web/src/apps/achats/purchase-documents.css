@@ -268,13 +268,13 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
 
 /* Separate actions from the four read-only figures, keeping the native filters and selection state. */
 html[data-customer] [data-bureau][data-list="achats.rfq.list"] .o-po-kpis:not(.o-po-kpis--error) {
-  --po-tint: color-mix(in srgb, var(--mo-nav-text) 9%, transparent);
-  --po-caption: color-mix(in srgb, var(--mo-nav-text) 80%, var(--mo-ink));
+  --po-tint: color-mix(in srgb, var(--design-on-ink) 9%, transparent);
+  --po-caption: color-mix(in srgb, var(--design-on-ink) 80%, var(--mo-ink));
   margin: var(--mo-s-3) var(--bureau-pad) var(--mo-s-2);
   padding: var(--mo-s-5);
   border: 0;
   border-radius: var(--bureau-radius);
-  color: var(--mo-nav-text);
+  color: var(--design-on-ink);
   background: var(--bureau-ink);
   box-shadow: var(--bureau-shadow);
   gap: var(--mo-s-5);
@@ -293,16 +293,16 @@ html[data-customer] [data-bureau][data-list="achats.rfq.list"] .o-po-kpis:not(.o
     gap: var(--mo-s-2);
     padding: var(--mo-s-2);
   }
-  .o-po-kpis__tile:is(:hover,:focus-visible) { border-color: var(--mo-nav-text); }
-  .o-po-kpis__tile[aria-pressed="true"] { color: var(--mo-nav-text); background: var(--mo-indigo); }
-  .o-po-kpis__tile:focus-visible, .o-po-kpis__more:focus-visible { outline: var(--mo-s-1) solid var(--mo-nav-text); }
+  .o-po-kpis__tile:is(:hover,:focus-visible) { border-color: var(--design-on-ink); }
+  .o-po-kpis__tile[aria-pressed="true"] { color: var(--design-on-ink); background: var(--mo-indigo); }
+  .o-po-kpis__tile:focus-visible, .o-po-kpis__more:focus-visible { outline: var(--mo-s-1) solid var(--design-on-ink); }
   .o-po-kpis__cap { color: inherit; font-size: var(--mo-text-xs); }
   .o-po-kpis__n { font-size: var(--mo-touch-text-md); color: inherit; }
-  [data-kpi$="late"]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--mo-warn-bg); }
+  [data-kpi$="late"]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--o-color-badge-warning); }
   .o-po-kpis__right { border-color: var(--po-tint); padding-inline-start: var(--mo-s-5); }
-  .o-po-kpis__value, .o-po-kpis__value .mo-money { color: var(--mo-nav-text); font-weight: var(--mo-weight-display); font-size: var(--mo-text-lg); font-variant-numeric: tabular-nums; }
+  .o-po-kpis__value, .o-po-kpis__value .mo-money { color: var(--design-on-ink); font-weight: var(--mo-weight-display); font-size: var(--mo-text-lg); font-variant-numeric: tabular-nums; }
   .o-po-kpis__stat { gap: var(--mo-s-2); }
-  .o-po-kpis__more { color: var(--mo-nav-text); }
+  .o-po-kpis__more { color: var(--design-on-ink); }
 
   @media (width < 48em) {
     padding: var(--mo-s-4) var(--mo-s-4) 0;
