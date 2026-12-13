@@ -42,7 +42,7 @@ export default enrichMoney([
       },
       {
         id: 'prix', h2: 'ERP : prix au Maroc avec Mosaid', toc: 'Prix',
-        body: `<p>Trois formules, en dirhams hors taxes par mois : <strong>Atelier à 249 DH</strong>, <strong>Pro à 499 DH</strong> et <strong>Marchés à 899 DH</strong>. L’abonnement annuel est facturé dix mois et le paiement se fait par trimestre, d’avance, par virement ou par chèque. La mise en route est gratuite si vous la faites vous-même, ou à 1 500 DH HT si notre équipe importe vos données et forme vos utilisateurs.</p>
+        body: `<p>Trois formules, en dirhams hors taxes par mois : <strong>Atelier à 299 DH</strong>, <strong>Pro à 799 DH</strong> et <strong>Marchés à 1 499 DH</strong>. L’abonnement annuel est facturé dix mois et le paiement se fait par trimestre, d’avance, par virement ou par chèque. La mise en route est gratuite si vous la faites vous-même, ou à 1 500 DH HT si notre équipe importe vos données et forme vos utilisateurs.</p>
 <p>Le détail des modules et du nombre d’accès figure sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
       {
@@ -53,7 +53,7 @@ export default enrichMoney([
     ],
     faq: [
       ['Quel est le meilleur ERP pour PME au Maroc ?', 'Il n’y a pas de réponse unique. Le bon choix est celui qui traite vos opérations principales sans développement particulier, que votre équipe comprend et dont le prix complet reste prévisible. Testez-le sur vos propres pièces avant de décider.'],
-      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en route, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 249 à 899 DH HT par mois et la mise en route est gratuite ou à 1 500 DH HT avec accompagnement.'],
+      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en route, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 299 à 1 499 DH HT par mois et la mise en route est gratuite ou à 1 500 DH HT avec accompagnement.'],
       ['Mosaid convient-il comme ERP pour TPE et PME ?', 'La formule Atelier vise les petits commerces et ateliers avec cinq accès. La formule Pro (douze accès) ajoute la fabrication, les chantiers et le négoce ; la formule Marchés (vingt-cinq accès) y ajoute les marchés publics.'],
       ['Puis-je essayer cette solution ERP au Maroc avant de payer ?', 'Oui. L’essai complet dure 30 jours, sans carte bancaire. L’accès passe ensuite en lecture seule pendant 30 jours, puis il est verrouillé et vos données sont conservées.'],
     ],
@@ -100,7 +100,7 @@ export default enrichMoney([
     faq: [
       ['Mosaid dépose-t-il la soumission sur le portail des marchés publics ?', 'Non. La soumission électronique se fait sur le portail officiel avec vos propres accès. Mosaid prépare le dossier interne et enregistre le dépôt.'],
       ['Ce logiciel de marché public convient-il à une entreprise du BTP ?', 'Oui. La formule Marchés réunit les dossiers d’appel d’offres, les contrats et décomptes, les chantiers, le pointage et le stock. La gestion des appels d’offres BTP se fait donc au même endroit que le suivi des travaux.'],
-      ['Combien coûte la formule Marchés ?', '899 DH hors taxes par mois pour 25 accès, avec un essai gratuit de 30 jours. Le paiement se fait par trimestre, d’avance ; l’abonnement annuel est facturé dix mois.'],
+      ['Combien coûte la formule Marchés ?', '1 499 DH hors taxes par mois pour 25 accès, avec un essai gratuit de 30 jours. Le paiement se fait par trimestre, d’avance ; l’abonnement annuel est facturé dix mois.'],
     ],
   },
   {
@@ -240,7 +240,7 @@ export default enrichMoney([
     faq: [
       ['Existe-t-il une application de gestion de stock au Maroc pour le téléphone ?', 'Mosaid s’ouvre dans le navigateur du téléphone, sans application à installer. Il faut une connexion internet.'],
       ['Mosaid gère-t-il le stock et les ventes dans le même outil ?', 'Oui, c’est un logiciel de gestion de stock et de vente : la livraison d’une commande client sort la marchandise du stock, et la facture reprend les mêmes lignes.'],
-      ['Combien coûte ce logiciel de gestion de stock ?', 'Le stock et les achats sont inclus dès la formule Atelier, à 249 DH hors taxes par mois, avec un essai gratuit de 30 jours.'],
+      ['Combien coûte ce logiciel de gestion de stock ?', 'Le stock et les achats sont inclus dès la formule Atelier, à 299 DH hors taxes par mois, avec un essai gratuit de 30 jours.'],
     ],
   },
   {
@@ -274,7 +274,7 @@ export default enrichMoney([
       },
     ],
     faq: [
-      ['Quel est le prix d’un logiciel de gestion commerciale au Maroc avec Mosaid ?', 'La vente, les achats et le stock démarrent à 249 DH hors taxes par mois. Les fonctions de négoce (listes de prix, crédit, chèques et LCN, commerciaux) et le CRM sont dans la formule Pro à 499 DH.'],
+      ['Quel est le prix d’un logiciel de gestion commerciale au Maroc avec Mosaid ?', 'La vente, les achats et le stock démarrent à 299 DH hors taxes par mois. Les fonctions de négoce (listes de prix, crédit, chèques et LCN, commerciaux) et le CRM sont dans la formule Pro à 799 DH.'],
       ['Mosaid fonctionne-t-il sur téléphone ?', 'Oui. C’est un logiciel de gestion commerciale cloud au Maroc qui s’ouvre dans le navigateur du téléphone, avec une connexion internet.'],
       ['Peut-on reprendre ses clients et ses articles ?', 'Oui, depuis Excel ou CSV, avec les factures encore ouvertes et les règles de prix.'],
     ],
@@ -306,7 +306,7 @@ export default enrichMoney([
       },
       {
         id: 'formules', h2: 'Quelle formule pour une entreprise de BTP ?', toc: 'Formules',
-        body: `<p>La formule <strong>Pro</strong> (499 DH HT par mois) couvre les chantiers, le stock de chantier, le pointage, la paie et les devis et factures. La formule <strong>Marchés</strong> (899 DH HT) ajoute les appels d’offres, les contrats et les décomptes. Voir les <a href="tarifs.html">tarifs</a> et la page <a href="logiciel-marches-publics-maroc.html">marchés publics</a>.</p>
+        body: `<p>La formule <strong>Pro</strong> (799 DH HT par mois) couvre les chantiers, le stock de chantier, le pointage, la paie et les devis et factures. La formule <strong>Marchés</strong> (1 499 DH HT) ajoute les appels d’offres, les contrats et les décomptes. Voir les <a href="tarifs.html">tarifs</a> et la page <a href="logiciel-marches-publics-maroc.html">marchés publics</a>.</p>
 <p>Mosaid ne gère pas aujourd’hui les engins, le carburant ni les métrés.</p>`,
       },
     ],
@@ -321,7 +321,7 @@ export default enrichMoney([
     extraCss: ['outils.css'],
     alternates: { ar: 'ar-tasnii-warcha.html' },
     title: 'Logiciel GPAO Maroc : gestion de production atelier',
-    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 499 DH HT par mois.',
+    description: 'Logiciel de gestion de production pour atelier au Maroc : ordres de fabrication, poste d’atelier, stock et coût de revient en DH. Dès 799 DH HT par mois.',
     h1: 'Logiciel de gestion de production pour ateliers et petites usines au Maroc',
     lead: 'Lancez un ordre de fabrication, laissez l’atelier pointer ses étapes et ses matières sur un téléphone, puis lisez ce que la commande a vraiment coûté, en dirhams.',
     card: ['Fabrication et atelier', 'Ordres de fabrication, poste d’atelier, matières et coût de revient.'],
@@ -387,7 +387,7 @@ export default enrichMoney([
     faq: [
       ['Mosaid est-il un logiciel GPAO complet ?', 'Non. C’est un outil de gestion de production pour atelier et petite usine : produits et étapes, ordres de fabrication, matières consommées, stock, rebut et coût de revient. Il ne planifie pas la capacité, ne calcule pas les besoins en matière et ne gère pas de nomenclature.'],
       ['Faut-il saisir une nomenclature (BOM) pour chaque produit ?', 'Non, et il n’y en a pas dans Mosaid. Les matières d’un ordre sont les lignes consommées, proposées par l’atelier puis validées par le bureau. Le coût est celui de ce qui a vraiment été utilisé.'],
-      ['Quelle formule faut-il pour la fabrication ?', 'La fabrication et l’écran d’atelier sont dans la formule Pro (499 DH HT par mois, 12 comptes) et dans la formule Marchés (899 DH HT par mois, 25 comptes). Elles ne sont pas dans la formule Atelier à 249 DH HT par mois.'],
+      ['Quelle formule faut-il pour la fabrication ?', 'La fabrication et l’écran d’atelier sont dans la formule Pro (799 DH HT par mois, 12 comptes) et dans la formule Marchés (1 499 DH HT par mois, 25 comptes). Elles ne sont pas dans la formule Atelier à 299 DH HT par mois.'],
       ['Comment le coût de revient d’un ordre est-il calculé ?', 'À la clôture : les matières validées au coût moyen pondéré, moins les retours, plus les minutes pointées de chaque employé multipliées par son coût horaire. Il n’y a pas de frais généraux, que vous ajoutez à votre prix de vente.'],
       ['Mes ouvriers doivent-ils savoir lire ?', 'L’écran de l’atelier utilise des visages, des photos d’articles et d’étapes, de gros boutons avec une icône et un mot court. Il ne montre ni prix ni coût.'],
       ['Est-ce un logiciel menuiserie aluminium avec dessin en 3D ?', 'Non. Comme logiciel de menuiserie, Mosaid gère les devis, les matières, la fabrication et la facturation. Il ne dessine pas les ouvrages et n’optimise pas les découpes, y compris en menuiserie aluminium.'],
@@ -538,11 +538,11 @@ export default enrichMoney([
         id: 'confidentialite-paie', h2: 'Cloisonnement strict et limites actuelles', toc: 'Confidentialité et limites',
         body: `<p>La paie est isolée du reste de l’application : seuls le gérant et les rôles RH dotés des droits paie y accèdent. Les données de salaires et les copies de pièces d’identité ne sont jamais envoyées aux fonctions d’intelligence artificielle.</p>
 <p>Ce que le module ne couvre pas aujourd’hui : le compteur automatique de solde de congés, les indemnités de fin de contrat et soldes de tout compte, les indemnités journalières maladie/maternité/accident du travail, les contrats spéciaux (ANAPEC, stagiaires, CFC) et le régime agricole SMAG.</p>
-<p>La paie est incluse dans les formules <strong>Pro</strong> (499 DH HT/mois) et <strong>Marchés</strong> (899 DH HT/mois), et désactivable par le gérant dans les réglages. Elle n’est pas incluse dans Atelier. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>La paie est incluse dans les formules <strong>Pro</strong> (799 DH HT/mois) et <strong>Marchés</strong> (1 499 DH HT/mois), et désactivable par le gérant dans les réglages. Elle n’est pas incluse dans Atelier. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
     ],
     faq: [
-      ['Dans quelles formules la paie est-elle incluse ?', 'La paie est activée sur les formules Pro (499 DH HT/mois) et Marchés (899 DH HT/mois). Le gérant peut la désactiver s’il ne l’utilise pas. Elle n’est pas incluse dans la formule Atelier.'],
+      ['Dans quelles formules la paie est-elle incluse ?', 'La paie est activée sur les formules Pro (799 DH HT/mois) et Marchés (1 499 DH HT/mois). Le gérant peut la désactiver s’il ne l’utilise pas. Elle n’est pas incluse dans la formule Atelier.'],
       ['Mosaid dépose-t-il mes déclarations sur Damancom ou Simpl-IR ?', 'Non. Mosaid prépare les fichiers à partir de vos bulletins validés (fichier BDS après import du préétabli, et fichier état 9421), mais le contrôle et le dépôt sur Damancom ou Simpl-IR restent entre vos mains ou celles de votre comptable.'],
       ['Les données de salaires sont-elles visibles par toute l’équipe ou par l’IA ?', 'Non. Seuls le gérant et les rôles RH autorisés voient les écrans de paie, et aucune fonction d’IA n’a accès aux salaires ni aux copies de CIN.'],
     ],
@@ -575,13 +575,13 @@ export default enrichMoney([
       {
         id: 'limites-cheques', h2: 'Limites actuelles et formule', toc: 'Limites et formule',
         body: `<p>Mosaid ne se connecte pas directement à votre banque : le suivi bancaire repose sur l’import de votre relevé CSV ou Excel. L’escompte de LCN, l’endossement d’un effet reçu vers un fournisseur et les virements internationaux ne font pas partie de l’offre actuelle.</p>
-<p>Le portefeuille de chèques et LCN fait partie des formules <strong>Pro</strong> (499 DH HT/mois) et <strong>Marchés</strong> (899 DH HT/mois), avec 30 jours d’essai gratuit puis 30 jours en lecture seule. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>Le portefeuille de chèques et LCN fait partie des formules <strong>Pro</strong> (799 DH HT/mois) et <strong>Marchés</strong> (1 499 DH HT/mois), avec 30 jours d’essai gratuit puis 30 jours en lecture seule. Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
     ],
     faq: [
       ['Mosaid imprime-t-il le montant en lettres en français et en arabe ?', 'Oui. Lors de l’impression d’un chèque ou d’une LCN sur vos formules bancaires, Mosaid génère le PDF à taille réelle avec le montant en chiffres et en toutes lettres, en français ou en arabe, calibré pour votre imprimante.'],
       ['Un chèque imprimé puis gâché fausse-t-il mes comptes ?', 'Non. L’écriture de paiement n’est passée qu’au moment où vous confirmez la remise effective avec votre code PIN. Une feuille gâchée ou annulée avant remise est simplement archivée dans le registre du carnet sans mouvement financier.'],
-      ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (499 DH HT/mois) et Marchés (899 DH HT/mois).'],
+      ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 499 DH HT/mois).'],
     ],
   },
 ]);

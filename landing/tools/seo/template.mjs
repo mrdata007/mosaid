@@ -275,7 +275,7 @@ function structuredData(page, c, crumbs) {
     },
     {
       '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: 'Mosaid', url: `${SITE}/`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', publisher: { '@id': `${SITE}/#organization` },
-      offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 249, highPrice: 899, offerCount: 3 },
+      offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 299, highPrice: 1499, offerCount: 3 },
     },
   ];
   if (page.webApp) {

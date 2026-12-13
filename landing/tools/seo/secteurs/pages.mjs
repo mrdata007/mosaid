@@ -29,12 +29,12 @@ const SECTEURS = [
         id: 'terrain',
         h2: 'Pointage mobile et stock par chantier',
         toc: 'Terrain et stock',
-        body: `<ul><li><strong>Pointage sur téléphone :</strong> votre chef d’équipe pointe les ouvriers en quelques secondes avec son code PIN, sans appareil dédié.</li><li><strong>Demandes de matériaux :</strong> les besoins du chantier remontent directement au dépôt ou aux achats.</li><li><strong>Facturation et paie :</strong> dans la formule Pro (499 DH HT/mois), vous suivez les chantiers, les chèques/LCN et la paie CNSS/AMO/IR au même endroit.</li></ul>
+        body: `<ul><li><strong>Pointage sur téléphone :</strong> votre chef d’équipe pointe les ouvriers en quelques secondes avec son code PIN, sans appareil dédié.</li><li><strong>Demandes de matériaux :</strong> les besoins du chantier remontent directement au dépôt ou aux achats.</li><li><strong>Facturation et paie :</strong> dans la formule Pro (799 DH HT/mois), vous suivez les chantiers, les chèques/LCN et la paie CNSS/AMO/IR au même endroit.</li></ul>
 <p class="doc__note">Mosaid ne fait pas de métrés sur plan ni de suivi carburant/engins. Voir aussi notre page <a href="logiciel-btp-suivi-chantier.html">Chantiers et BTP</a>.</p>`,
       },
     ],
     faq: [
-      ['Quelle formule convient à une entreprise de second œuvre ?', 'La formule Pro (499 DH HT/mois, 12 accès) inclut les chantiers, le pointage mobile, les stocks de chantier, les devis/factures, les chèques/LCN et la paie.'],
+      ['Quelle formule convient à une entreprise de second œuvre ?', 'La formule Pro (799 DH HT/mois, 12 accès) inclut les chantiers, le pointage mobile, les stocks de chantier, les devis/factures, les chèques/LCN et la paie.'],
       ['Les chefs d’équipe peuvent-ils pointer depuis leur téléphone ?', 'Oui, dans le navigateur du téléphone avec une connexion internet, sans application à télécharger.'],
     ],
   },
@@ -62,7 +62,7 @@ const SECTEURS = [
         id: 'decomptes-rg',
         h2: 'Gestion chantier décomptes et retenue de garantie',
         toc: 'Décomptes & RG',
-        body: `<p>Dans la formule <strong>Marchés</strong> (899 DH HT/mois), vous gérez vos appels d’offres, vos cautions bancaires, vos attachements, vos situations de travaux et vos décomptes avec avance et retenue de garantie (7 % CCAG-T).</p>
+        body: `<p>Dans la formule <strong>Marchés</strong> (1 499 DH HT/mois), vous gérez vos appels d’offres, vos cautions bancaires, vos attachements, vos situations de travaux et vos décomptes avec avance et retenue de garantie (7 % CCAG-T).</p>
 <p>Testez nos outils gratuits : <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a> et <a href="modeles/modele-situation-travaux-decompte-btp-excel.html">modèle Excel de décompte provisoire BTP</a>.</p>
 <p class="doc__note">Limites actuelles : Mosaid ne couvre pas les études de métrés sur plan ni la gestion de parc d’engins et de carburant.</p>`,
       },
@@ -102,7 +102,7 @@ const SECTEURS = [
     ],
     faq: [
       ['Mosaid fait-il du dessin 3D ou du calepinage de coupe ?', 'Non. Mosaid est un ERP de gestion d’atelier (devis, stock, ordres de fabrication, prix de revient, facturation, paie), pas un logiciel de CAO/DAO 3D.'],
-      ['Quelle formule choisir pour un atelier de fabrication ?', 'La formule Atelier (249 DH HT/mois) couvre devis, factures, achats et stock ; la formule Pro (499 DH HT/mois) ajoute les ordres de fabrication, le poste d’atelier, la paie et les chèques/LCN.'],
+      ['Quelle formule choisir pour un atelier de fabrication ?', 'La formule Atelier (299 DH HT/mois) couvre devis, factures, achats et stock ; la formule Pro (799 DH HT/mois) ajoute les ordres de fabrication, le poste d’atelier, la paie et les chèques/LCN.'],
     ],
   },
   {
@@ -199,7 +199,7 @@ const SECTEURS = [
     ],
     faq: [
       ['Mosaid inclut-il un module de gestion de flotte camions ou carburant ?', 'Non, pas aujourd’hui. Mosaid couvre la gestion commerciale et financière de votre société de transport (facturation, clients, impayés, LCN, achats fournisseurs et paie CNSS des chauffeurs), sans suivi GPS ni carnet carburant par véhicule.'],
-      ['Puis-je suivre la paie de mes chauffeurs et préparer Damancom ?', 'Oui, dès la formule Pro (499 DH HT/mois) : bulletins mensuels, acomptes, retenues CNSS/AMO/IR et export du fichier BDS pour Damancom.'],
+      ['Puis-je suivre la paie de mes chauffeurs et préparer Damancom ?', 'Oui, dès la formule Pro (799 DH HT/mois) : bulletins mensuels, acomptes, retenues CNSS/AMO/IR et export du fichier BDS pour Damancom.'],
     ],
   },
 ];

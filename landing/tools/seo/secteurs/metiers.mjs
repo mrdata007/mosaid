@@ -7,7 +7,7 @@ const updated = '2026-12-08';
 
 // One price block, same figures as tarifs.html. `fit` says why Pro is the plan for this trade.
 const priceBlock = (fit) => `<p>${fit}</p>
-<ul><li><strong>Atelier, 249 DH HT par mois</strong> (2 490 DH HT par an), 5 comptes : ventes, achats, stock avec lots, inventaires. Sans Fabrication.</li><li><strong>Pro, 499 DH HT par mois</strong> (4 990 DH HT par an), 12 comptes : tout Atelier, plus <strong>Fabrication et écran d’atelier</strong>, chantiers, négoce, chèques et LCN, projets et paie.</li><li><strong>Marchés, 899 DH HT par mois</strong> (8 990 DH HT par an), 25 comptes : tout Pro, plus les appels d’offres et les décomptes.</li></ul>
+<ul><li><strong>Atelier, 299 DH HT par mois</strong> (2 990 DH HT par an), 5 comptes : ventes, achats, stock avec lots, inventaires. Sans Fabrication.</li><li><strong>Pro, 799 DH HT par mois</strong> (7 990 DH HT par an), 12 comptes : tout Atelier, plus <strong>Fabrication et écran d’atelier</strong>, chantiers, négoce, chèques et LCN, projets et paie.</li><li><strong>Marchés, 1 499 DH HT par mois</strong> (14 990 DH HT par an), 25 comptes : tout Pro, plus les appels d’offres et les décomptes.</li></ul>
 <p>Facturé par trimestre, d’avance, ou à l’année avec 2 mois offerts. Prix HT, TVA en sus, ajoutée sur la facture. <strong>30 jours d’essai gratuit, sans carte bancaire.</strong> Voir la <a href="tarifs.html">page des tarifs</a>.</p>`;
 
 const FERRONNERIE = {
@@ -92,7 +92,7 @@ const FERRONNERIE = {
     },
   ],
   faq: [
-    ['Quelle formule faut-il pour suivre la fabrication d’un atelier de ferronnerie ?', 'La formule Pro, à 499 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 249 DH HT par mois, couvre les devis, les achats, le stock et les factures, sans ordres de fabrication.'],
+    ['Quelle formule faut-il pour suivre la fabrication d’un atelier de ferronnerie ?', 'La formule Pro, à 799 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 299 DH HT par mois, couvre les devis, les achats, le stock et les factures, sans ordres de fabrication.'],
     ['Mosaid calcule-t-il le poids des profilés et des tôles ?', 'Oui, dans le modèle « Charpente métallique » du Calculateur de devis : il lit la masse au mètre ou au mètre carré dans des tables de référence, ajoute les pertes et donne le poids total d’acier. Vérifiez les poids facturés avec votre fournisseur.'],
     ['Peut-on suivre la pose sur le chantier du client ?', 'Oui, dans la formule Pro : un chantier a son stock, et le matériel y reste en stock jusqu’à ce que vous le marquiez utilisé. Les équipes pointent depuis le navigateur du téléphone.'],
     ['Peut-on reprendre nos clients et nos articles depuis Excel ?', 'Oui. Un import guidé depuis Excel, CSV ou Odoo reprend vos clients, vos articles et votre stock de départ, et vous voyez les erreurs ligne par ligne avant de valider. Il est gratuit.'],
@@ -177,7 +177,7 @@ const ENSEIGNES = {
     },
   ],
   faq: [
-    ['Quelle formule faut-il pour suivre les commandes d’un atelier d’enseignes ?', 'La formule Pro, à 499 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 249 DH HT par mois, couvre les devis, les achats, le stock et les factures, sans ordres de fabrication.'],
+    ['Quelle formule faut-il pour suivre les commandes d’un atelier d’enseignes ?', 'La formule Pro, à 799 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 299 DH HT par mois, couvre les devis, les achats, le stock et les factures, sans ordres de fabrication.'],
     ['Mosaid calcule-t-il un prix au mètre carré ?', 'Non, pas de grille automatique. Le Calculateur de devis compte les matières, les heures, les machines, la sous-traitance et les frais généraux par pièce, et vous réglez la marge et l’arrondi. Vous pouvez aussi écrire vos propres lignes dans un calcul libre.'],
     ['Mosaid se connecte-t-il à nos machines d’impression ou de découpe ?', 'Non. Mosaid ne pilote aucune machine et ne remplace ni votre logiciel de PAO ni votre logiciel de découpe. Il gère le devis, le stock, les étapes d’atelier et la facture.'],
     ['Que se passe-t-il à la clôture si le produit est fabriqué sur mesure ?', 'Si le produit n’a pas d’article en stock, la clôture fige les temps et rien n’entre en stock. S’il en a un, la quantité produite entre en stock au coût des matières validées et du temps passé.'],
@@ -262,7 +262,7 @@ const AGRO = {
   ],
   faq: [
     ['Mosaid gère-t-il les lots et les dates de péremption ?', 'Oui. Un article suivi par lot reçoit un numéro de lot et une date de péremption à la réception, et l’écran Lots montre les lots expirés et ceux qui expirent sous 30 jours. Ces fonctions sont dans toutes les formules.'],
-    ['Quelle formule faut-il pour fabriquer par ordres de fabrication ?', 'La formule Pro, à 499 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 249 DH HT par mois, couvre le stock par lot, les achats, les ventes et les factures, sans ordres de fabrication.'],
+    ['Quelle formule faut-il pour fabriquer par ordres de fabrication ?', 'La formule Pro, à 799 DH HT par mois, contient Fabrication et l’écran d’atelier. La formule Atelier, à 299 DH HT par mois, couvre le stock par lot, les achats, les ventes et les factures, sans ordres de fabrication.'],
     ['Mosaid propose-t-il le lot qui expire en premier ?', 'Oui. À la sortie d’une matière pour une fabrication, ou d’un produit pour une livraison, Mosaid propose le lot valable qui expire en premier et ne propose jamais un lot périmé. Vous pouvez choisir un autre lot.'],
     ['Mosaid remplace-t-il un outil de sécurité sanitaire ?', 'Non. Mosaid ne gère ni plan HACCP, ni contrôles qualité, ni dossiers auprès des autorités sanitaires. Il gère le stock par lot, la fabrication, la vente et la facture.'],
   ],

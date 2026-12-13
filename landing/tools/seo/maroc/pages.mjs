@@ -93,12 +93,12 @@ const CITY_PAGES = CITIES.map((c) => ({
       h2: `Facturation BTP, stock, paie et marchés publics à ${c.name}`,
       toc: 'Modules inclus',
       body: `<ul><li><strong>Facturation et TVA :</strong> devis, bons de livraison, factures numérotées avec ICE/IF/RC, suivi des impayés et résumé mensuel de TVA.</li><li><strong>Achats et stock :</strong> commandes fournisseurs, réceptions, multi-dépôts, lots et inventaires.</li><li><strong>Chantiers, atelier, paie et LCN (Pro et Marchés) :</strong> pointage sur téléphone, ordres de fabrication, bulletins de salaire CNSS/AMO/IR, portefeuille et impression de chèques/LCN, et dossiers de marchés publics.</li></ul>
-<p>Notre équipe accompagne votre démarrage à distance (WhatsApp, visio, import Excel) avec <strong>30 jours d’essai gratuit sans carte bancaire</strong>. Voir la <a href="tarifs.html">page des tarifs</a> (dès 249 DH HT/mois).</p>`,
+<p>Notre équipe accompagne votre démarrage à distance (WhatsApp, visio, import Excel) avec <strong>30 jours d’essai gratuit sans carte bancaire</strong>. Voir la <a href="tarifs.html">page des tarifs</a> (dès 299 DH HT/mois).</p>`,
     },
   ],
   faq: [
     [`Peut-on déployer Mosaid à ${c.name} sans intervention sur site ?`, `Oui. Mosaid est 100 % en ligne : notre équipe ouvre votre espace d’essai, vous aide à importer vos fichiers Excel (clients, articles, stocks) et forme vos utilisateurs à distance.`],
-    ['Quels sont les tarifs pour une PME ?', 'Trois formules en dirhams HT/mois : Atelier à 249 DH, Pro à 499 DH et Marchés à 899 DH (abonnement annuel facturé 10 mois), après 30 jours d’essai gratuit sans carte bancaire.'],
+    ['Quels sont les tarifs pour une PME ?', 'Trois formules en dirhams HT/mois : Atelier à 299 DH, Pro à 799 DH et Marchés à 1 499 DH (abonnement annuel facturé 10 mois), après 30 jours d’essai gratuit sans carte bancaire.'],
   ],
 }));
 
@@ -156,12 +156,12 @@ const CASABLANCA = {
       h2: 'Démarrer à Casablanca, à Mohammedia ou à Berrechid',
       toc: 'Démarrer',
       body: `<p>Mosaid fonctionne dans le navigateur de vos ordinateurs et de vos téléphones, avec des écrans disponibles en arabe pour l’atelier ou le dépôt. Notre équipe vous accompagne à distance : ouverture de votre espace d’essai, import guidé de vos fichiers Excel (clients, articles, stock), prise en main avec vos utilisateurs. Vous n’avez rien à installer.</p>
-<p>Trois formules en dirhams HT par mois : Atelier à 249 DH (5 comptes), Pro à 499 DH (12 comptes, avec Fabrication et chantiers) et Marchés à 899 DH (25 comptes). Facturation par trimestre, d’avance, ou à l’année avec 2 mois offerts ; TVA en sus. <strong>30 jours d’essai gratuit, sans carte bancaire.</strong> Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>Trois formules en dirhams HT par mois : Atelier à 299 DH (5 comptes), Pro à 799 DH (12 comptes, avec Fabrication et chantiers) et Marchés à 1 499 DH (25 comptes). Facturation par trimestre, d’avance, ou à l’année avec 2 mois offerts ; TVA en sus. <strong>30 jours d’essai gratuit, sans carte bancaire.</strong> Voir la <a href="tarifs.html">page des tarifs</a>.</p>`,
     },
   ],
   faq: [
     ['Faut-il être à Casablanca pour utiliser Mosaid ?', 'Non. Mosaid est entièrement en ligne et l’accompagnement se fait à distance : vous pouvez être à Casablanca, à Mohammedia, à Berrechid ou dans une autre ville.'],
-    ['Quelle formule choisir pour un atelier de fabrication à Casablanca ?', 'La formule Pro, à 499 DH HT par mois, contient Fabrication et l’écran d’atelier, les chantiers, le pointage et les chèques/LCN. La formule Atelier, à 249 DH HT par mois, couvre les devis, les achats, le stock et les factures.'],
+    ['Quelle formule choisir pour un atelier de fabrication à Casablanca ?', 'La formule Pro, à 799 DH HT par mois, contient Fabrication et l’écran d’atelier, les chantiers, le pointage et les chèques/LCN. La formule Atelier, à 299 DH HT par mois, couvre les devis, les achats, le stock et les factures.'],
     ['Peut-on suivre plusieurs dépôts autour de Casablanca ?', 'Oui. Le stock se suit par emplacement, avec des transferts entre emplacements, des inventaires par comptage et un stock minimum par article. Les lots et les dates de péremption sont suivis pour les articles qui en ont.'],
     ['Puis-je reprendre mes fichiers Excel ?', 'Oui. Un import guidé depuis Excel, CSV ou Odoo reprend vos clients, vos articles et votre stock de départ, avec les erreurs montrées ligne par ligne avant validation. Il est gratuit.'],
   ],
