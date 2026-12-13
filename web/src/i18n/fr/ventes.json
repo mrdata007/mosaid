@@ -43,6 +43,8 @@
     "relances": "Relances"
   },
   "devis": {
+    "emptyTitle": "Aucun devis pour le moment",
+    "emptyHelp": "Le premier devis apparaîtra ici dès son enregistrement. Vous pourrez ensuite suivre son envoi et son acceptation.",
     "columns": {
       "number": "Numéro",
       "createdAt": "Date de création",
