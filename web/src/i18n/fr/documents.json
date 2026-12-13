@@ -1,4 +1,13 @@
 {
+  "library": {
+    "all": "Tous les fichiers",
+    "filter": "Filtres rapides",
+    "choose": "Pour ajouter un fichier, choisissez un espace de travail.",
+    "emptyRead": "Consultez un autre espace de travail ou modifiez les filtres.",
+    "pageSize": "Taille sur cette page",
+    "close": "Fermer",
+    "papers": "Toutes"
+  },
   "app": "Documents",
   "title": "Documents",
   "backToFiles": "Retour aux fichiers",
@@ -250,7 +259,7 @@
   "empty": {
     "title": "Aucun document ici",
     "help": "Cliquez sur « Ajouter un fichier » pour importer un document (25 Mo maximum).",
-    "helpPick": "Choisissez un espace de travail à gauche pour y ajouter des fichiers.",
+    "helpPick": "Choisissez un espace de travail pour y ajouter des fichiers.",
     "trashTitle": "La corbeille est vide",
     "trashHelp": "Les documents mis à la corbeille apparaissent ici et peuvent être restaurés."
   },

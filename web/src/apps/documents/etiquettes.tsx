@@ -12,6 +12,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
+import { showStubs } from '../../views/replica';
 import { Pager } from '../../views/Pager';
 import { SearchBar } from '../../views/search/SearchBar';
 import type { SearchDef } from '../../views/search/model';
@@ -56,7 +57,7 @@ export function EtiquettesPage() {
   ];
   const error = cats.error ?? folders.error;
   return (
-    <div className="o-list-view">
+    <div className="o-list-view" data-bureau={showStubs() ? undefined : 'list'} data-std="" data-list="documents.etiquettes">
       <ControlPanel
         start={
           <>

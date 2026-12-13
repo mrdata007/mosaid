@@ -98,8 +98,14 @@ export function Refusal({ refusal }: { refusal: DriveRefusal | null }) {
 }
 
 /** No selection (catalogue DO-01): "Documents N / Taille X" of the documents on screen. */
-export function InspectorSummary({ total, bytes }: { total: number; bytes: number }) {
+export function InspectorSummary({ total, bytes, compact }: { total: number; bytes: number; compact?: boolean }) {
   const label = useLabel();
+  if (compact) return (
+    <dl className="o-docs__figures">
+      <div><dt>{label(k('inspector.documents'))}</dt><dd>{total}</dd></div>
+      <div><dt>{label(k('library.pageSize'))}</dt><dd><bdi>{formatBytes(bytes)}</bdi></dd></div>
+    </dl>
+  );
   return (
     <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))}>
       <div className="o-docs__preview-zone" />
@@ -205,6 +211,10 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
 
   return (
     <aside className="o-docs__inspector o-docs__inspector--doc" aria-label={label(k('inspector.title'))} data-doc={doc.id}>
+      {!showStubs() && <header className="o-docs__inspector-head">
+        <h2>{label(k('inspector.title'))}</h2>
+        <button type="button" className="o-btn o-btn--link" onClick={onGone}>{label(k('library.close'))}</button>
+      </header>}
       <div className="o-docs__details">
         <div className="o-docs__name">
           <FileIcon mime={doc.mime} className="o-docs__name-icon" />
@@ -293,7 +303,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
         </Row>
         <div className="o-docs__actions">
           {canPreview(doc.mime) ? (
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => openFile(doc.fileId)}>
+            <button type="button" className="o-btn o-btn--secondary o-docs__open" onClick={() => openFile(doc.fileId)}>
               {label(k('actions.preview'))}
             </button>
           ) : null}

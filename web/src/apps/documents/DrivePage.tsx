@@ -21,11 +21,12 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dropdown } from '../../views/Dropdown';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { CaretDownIcon, CheckIcon, ChevronIcon, GearIcon, LockIcon, TrashIcon } from '../../views/icons';
+import { formatDateValue } from '../../views/list/widgets';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
 import { Pager } from '../../views/Pager';
 import { showStubs } from '../../views/replica';
-import { activeFilters, type SearchDef } from '../../views/search/model';
+import { activeFilters, toggleFilter, type SearchDef } from '../../views/search/model';
 import { SearchBar } from '../../views/search/SearchBar';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { serializeViewState, type ViewState } from '../../views/url-state';
@@ -217,6 +218,10 @@ export function DrivePage() {
   const chooseWorkspace = (w: Workspace) => go({ ws: w, doc: null, state: { ...a.state, page: 1 } });
   const toggleAttached = (v: Attached) => go({ att: attached.includes(v) ? attached.filter((x) => x !== v) : [...attached, v], doc: null, state: { ...a.state, page: 1 } });
 
+  const library = !showStubs();
+  const quick = activeFilters(DOCS_SEARCH, a.state);
+  const filtered = quick.length > 0 || a.state.search.length > 0 || attached.length > 0;
+  const scopeName = currentFolder ? folderLabel(currentFolder) : label(k(ws.kind === 'trash' ? 'panel.trash' : 'library.all'));
   const uploadButton =
     block !== 'none' ? null : (
       <span className="o-docs__upload">
@@ -247,7 +252,7 @@ export function DrivePage() {
     );
 
   return (
-    <div className="o-docs" data-view={view}>
+    <div className="o-docs" data-view={view} data-bureau={library ? 'library' : undefined} data-inspecting={!!selected || undefined}>
       {identityUploadFolder && identityUploadFolder === currentFolder?.id && block === 'none' && (
         <IdentityUploadDialog multiple label={(key) => label(k(key))} onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
           pick(files, type);
@@ -277,8 +282,26 @@ export function DrivePage() {
       <div ref={viewport} className="o-docs__body">
         <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
         <section ref={files} tabIndex={-1} className="o-docs__main" aria-label={label(k('title'))}>
+          {library && (
+            <header className="o-docs__heading">
+              <h2 dir="auto">{scopeName}</h2>
+              {!docs.isPending && !docs.error && !selected && (
+                <InspectorSummary compact total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />
+              )}
+            </header>
+          )}
+          {library && ws.kind !== 'trash' && (
+            <nav className="o-docs__shortcuts" aria-label={label(k('library.filter'))}>
+              {['mine', 'expiring', 'expired'].map(id => (
+                <button key={id} type="button" data-filter={id} aria-pressed={quick.includes(id)}
+                  onClick={() => go({ state: { ...a.state, ...toggleFilter(DOCS_SEARCH, a.state, id), page: 1 }, doc: null })}>
+                  {label(k(`filters.${id}`))}
+                </button>
+              ))}
+            </nav>
+          )}
           {(block === 'folder_read' || block === 'not_here') && (
-            <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}</p>
+            <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : ws.kind === 'all' ? 'library.choose' : 'upload.notHere'))}</p>
           )}
           {uploads.length > 0 && (
             <ul className="o-docs__uploads" aria-label={label(k('upload.list'))}>
@@ -311,8 +334,15 @@ export function DrivePage() {
             <Loading rows={6} />
           ) : docs.error ? (
             <ErrorState error={docs.error} onRetry={() => void docs.refetch()} />
+          ) : library && rows.length === 0 && filtered ? (
+            <Empty title={label(k('empty.title'))} help={label('views:list.emptyFiltered')}
+              action={{ label: label('views:list.clearSearch'), onClick: () => go({
+                att: [], doc: null, state: { ...a.state, page: 1, filters: [], search: [] },
+              }) }} />
           ) : rows.length === 0 ? (
-            <Empty title={label(k(ws.kind === 'trash' ? 'empty.trashTitle' : 'empty.title'))} help={label(k(ws.kind === 'trash' ? 'empty.trashHelp' : block === 'none' ? 'empty.help' : 'empty.helpPick'))} />
+            <Empty title={label(k(ws.kind === 'trash' ? 'empty.trashTitle' : 'empty.title'))}
+              help={label(k(ws.kind === 'trash' ? 'empty.trashHelp' : block === 'none' ? 'empty.help'
+                : block === 'no_right' || block === 'read_only' ? 'library.emptyRead' : 'empty.helpPick'))} />
           ) : view === 'kanban' ? (
             <Cards rows={rows} categories={cats} selected={selected} onSelect={(id) => go({ doc: id === selected ? null : id }, true)} />
           ) : (
@@ -324,7 +354,7 @@ export function DrivePage() {
             {label(k('backToFiles'))}
           </button>
         )}
-        {selected ? <Inspector onReady={revealInspector} docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
+        {selected ? <Inspector onReady={revealInspector} docId={selected} folders={folderList} categories={cats} onGone={() => go({ doc: null }, true)} /> : !library && <InspectorSummary total={total} bytes={rows.reduce((n, r) => n + r.bytes, 0)} />}
       </div>
     </div>
   );
@@ -372,6 +402,7 @@ function WorkspacePanel(p: {
               )}
               <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
                 <CheckIcon className="o-docs__chosen" />
+                {!showStubs() && <FolderIcon className="o-docs__folder" />}
                 <span className="o-docs__ws-name">{folderLabel(f)}</span>
                 {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
                 {f.documentCount > 0 && <span className="o-docs__count">{f.documentCount}</span>}
@@ -431,7 +462,11 @@ function Cards({ rows, categories, selected, onSelect }: { rows: Row[]; categori
             <span className="o-docs__thumb" data-kind={fileKind(r.mime)}>
               <FileIcon mime={r.mime} className="o-docs__thumb-icon" />
             </span>
-            <span className="o-docs__card-name">{r.name}</span>
+            {!showStubs() && <span className="o-docs__file-meta">
+              <bdi>{label(KIND_KEYS[fileKind(r.mime)])}</bdi>
+              <bdi>{formatBytes(r.bytes)}</bdi>
+            </span>}
+            <span className="o-docs__card-name"><bdi>{r.name}</bdi></span>
             <span className="o-docs__card-tags">
               {tagLabels(categories, r.tagIds).map((t) => (
                 <span key={t.id} className="o-docs__card-tag">
@@ -440,6 +475,12 @@ function Cards({ rows, categories, selected, onSelect }: { rows: Row[]; categori
               ))}
             </span>
             <span className="o-docs__card-foot">
+              {!showStubs() && !r.expiryState && !isCancelledLink(r) && (
+                <span className="o-docs__created">
+                  <span className="o-docs__sr">{label(k('columns.created'))}</span>
+                  <time dir="ltr" dateTime={r.createdAt}>{formatDateValue(r.createdAt).split(' ')[0]}</time>
+                </span>
+              )}
               {r.locked && <LockIcon className="o-docs__card-lock" />}
               {isCancelledLink(r) && (
                 <span className="o-docs__badge o-docs__badge--cancelled" data-state="cancelled">
@@ -472,11 +513,12 @@ function DocsTable({ rows, categories, selected, state, onSort, onSelect }: { ro
     { id: 'contact', labelKey: k('columns.contact'), widget: 'text', value: () => null, stub: true, width: 72 },
     { id: 'owner', labelKey: k('columns.owner'), widget: 'avatar', value: (r) => r.ownerName, width: 94 },
     { id: 'type', labelKey: k('columns.type'), widget: 'text', value: (r) => label(KIND_KEYS[fileKind(r.mime)]), width: 52 },
-    { id: 'created', labelKey: k('columns.created'), widget: 'date', value: (r) => r.createdAt, sort: 'created', width: 150 },
+    { id: 'created', labelKey: k('columns.created'), widget: 'date', value: (r) => r.createdAt, sort: 'created', width: 150, phoneLabel: true },
   ];
   const columns = all.filter((c) => !c.stub || showStubs());
   return (
     <ListTable
+      phoneCards
       columns={columns}
       optional={[]}
       shownOptional={new Set()}
