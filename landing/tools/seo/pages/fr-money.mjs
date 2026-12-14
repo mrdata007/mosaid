@@ -7,7 +7,7 @@ const PRICE = (lead, formule) => ({
   id: 'prix', h2: 'Prix : ce que coûte Mosaid', toc: 'Prix',
   body: `<p>${lead}</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix par mois, HT</th><th scope="col">Accès</th></tr></thead><tbody><tr><th scope="row">Atelier</th><td>299 DH</td><td>5 comptes</td></tr><tr><th scope="row">Pro</th><td>799 DH</td><td>12 comptes</td></tr><tr><th scope="row">Marchés</th><td>1 499 DH</td><td>25 comptes</td></tr></tbody></table>
-<p>${formule} L’abonnement annuel est facturé dix mois pour douze. Le paiement se fait par trimestre, d’avance, par virement ou par chèque. La mise en route est gratuite si vous importez vos données vous-même, ou à 1 500 DH HT si notre équipe les importe et forme vos utilisateurs. L’essai dure 30 jours, sans carte bancaire ; ensuite l’accès passe en lecture seule pendant 30 jours. Tous les détails sont sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
+<p>${formule} L’abonnement annuel est facturé dix mois pour douze. Le paiement se fait d’avance, par virement bancaire, par trimestre ou par an. La mise en service (990, 1 990 ou 3 990 DH HT selon la formule, une seule fois) comprend l’import de vos données par notre équipe et une séance de formation ; elle est offerte avec l’abonnement annuel. L’essai dure 30 jours, sans carte bancaire ; ensuite l’accès passe en lecture seule pendant 30 jours. Tous les détails sont sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
 });
 
 const CLUSTER = {
@@ -47,7 +47,7 @@ const EXTRA = {
         id: 'demarrer', h2: 'Quitter Excel : démarrer en une journée', toc: 'Démarrer',
         body: `<p>La plupart des PME commencent avec un fichier Excel et une série de numéros tapés à la main. Le passage se fait par étapes courtes :</p>
 <ol><li>importez vos clients et vos articles depuis Excel ou CSV, avec un contrôle des lignes avant validation ;</li><li>reprenez les factures encore ouvertes, pour que la balance par ancienneté soit juste dès le premier jour ;</li><li>renseignez vos identifiants (ICE, IF, RC, patente) et le premier numéro de facture à utiliser ;</li><li>émettez la prochaine facture dans Mosaid, puis rapprochez le relevé bancaire à la fin du mois.</li></ol>
-<p>L’import guidé est gratuit. Si vous préférez, notre équipe le fait pour vous et forme vos utilisateurs (1 500 DH HT, une seule fois). Pour la méthode complète, lisez l’article <a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation</a>.</p>`,
+<p>L’import guidé est inclus dans toutes les formules. Lors de la mise en service, notre équipe le fait pour vous et forme vos utilisateurs (990 à 3 990 DH HT, une seule fois, offerte avec l’abonnement annuel). Pour la méthode complète, lisez l’article <a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation</a>.</p>`,
       }],
     },
     before: { ressources: [PRICE('La facturation, les avoirs, les règlements et le résumé de TVA sont inclus dès la formule Atelier. Les formules plus grandes ajoutent des métiers, pas de la facturation en plus.', 'Pour la facturation seule, la formule Atelier à 299 DH HT par mois suffit.')] },
@@ -87,7 +87,7 @@ const EXTRA = {
     faq: [
       ['Quelle différence entre un ERP et un logiciel de gestion commerciale ?', 'Un logiciel de gestion commerciale couvre les devis, livraisons, factures et règlements. Un ERP y ajoute les achats, le stock et, selon l’activité, la fabrication, les chantiers ou la paie, dans la même base de données.'],
       ['Combien de temps faut-il pour démarrer ?', 'Cela dépend de la qualité de vos fichiers. L’import depuis Excel ou CSV est guidé et vérifié avant validation. L’essai de 30 jours permet de tester votre flux principal avec vos vraies données avant de payer.'],
-      ['Peut-on reprendre ses données depuis Excel ou Odoo ?', 'Oui. Les clients, fournisseurs, articles, quantités et factures ouvertes s’importent depuis Excel ou CSV, y compris un export Odoo. L’import guidé est gratuit.'],
+      ['Peut-on reprendre ses données depuis Excel ou Odoo ?', 'Oui. Les clients, fournisseurs, articles, quantités et factures ouvertes s’importent depuis Excel ou CSV, y compris un export Odoo. L’import guidé est inclus dans toutes les formules.'],
       ['L’ERP remplace-t-il mon comptable ?', 'Non. Mosaid prépare les pièces et les montants dont la comptabilité a besoin, mais ne tient pas la comptabilité générale selon le CGNC : elle reste dans le logiciel de votre comptable.'],
     ],
   },
@@ -133,7 +133,7 @@ const EXTRA = {
     faq: [
       ['Peut-on gérer plusieurs dépôts ?', 'Oui. La quantité de chaque article est tenue par dépôt, et un transfert entre dépôts laisse une ligne des deux côtés.'],
       ['Comment faire un inventaire avec Mosaid ?', 'Vous comptez une zone ou un dépôt, saisissez les quantités sur une feuille de comptage et validez avec votre code PIN après avoir regardé les écarts.'],
-      ['Comment importer mon stock actuel ?', 'Articles, fournisseurs et quantités de départ s’importent depuis un fichier Excel ou CSV, y compris un export Odoo, avec un contrôle des lignes avant validation. L’import guidé est gratuit.'],
+      ['Comment importer mon stock actuel ?', 'Articles, fournisseurs et quantités de départ s’importent depuis un fichier Excel ou CSV, y compris un export Odoo, avec un contrôle des lignes avant validation. L’import guidé est inclus dans toutes les formules.'],
       ['Peut-on suivre les dates de péremption ?', 'Oui, pour les articles suivis par lot : le lot garde son numéro et sa date, et Mosaid propose de prélever d’abord les lots qui expirent en premier.'],
     ],
   },
