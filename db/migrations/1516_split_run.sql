@@ -1,16 +1,25 @@
 -- Fractionner plans work only. Each run keeps its own history, steps, consumption and output.
 ALTER TABLE public.production_runs
-  ADD COLUMN split_from_id uuid,
-  ADD COLUMN split_reason text,
-  ADD CONSTRAINT production_runs_split_fk FOREIGN KEY (company_id, split_from_id) REFERENCES public.production_runs (company_id, id),
-  ADD CONSTRAINT production_runs_split_reason CHECK (
-    (split_from_id IS NULL AND split_reason IS NULL)
-    OR (split_from_id IS NOT NULL AND split_from_id <> id AND split_reason IS NOT NULL AND char_length(btrim(split_reason)) BETWEEN 1 AND 500)
-  );
-CREATE INDEX production_runs_split_children ON public.production_runs (company_id, split_from_id) WHERE split_from_id IS NOT NULL;
+  ADD COLUMN IF NOT EXISTS split_from_id uuid,
+  ADD COLUMN IF NOT EXISTS split_reason text;
+DO $constraints$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.production_runs'::regclass AND conname = 'production_runs_split_fk') THEN
+    ALTER TABLE public.production_runs ADD CONSTRAINT production_runs_split_fk
+      FOREIGN KEY (company_id, split_from_id) REFERENCES public.production_runs (company_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.production_runs'::regclass AND conname = 'production_runs_split_reason') THEN
+    ALTER TABLE public.production_runs ADD CONSTRAINT production_runs_split_reason CHECK (
+      (split_from_id IS NULL AND split_reason IS NULL)
+      OR (split_from_id IS NOT NULL AND split_from_id <> id AND split_reason IS NOT NULL AND char_length(btrim(split_reason)) BETWEEN 1 AND 500)
+    );
+  END IF;
+END
+$constraints$;
+CREATE INDEX IF NOT EXISTS production_runs_split_children ON public.production_runs (company_id, split_from_id) WHERE split_from_id IS NOT NULL;
 
 -- An estimate line has one production order. Its planned quantity must stay intact.
-CREATE FUNCTION app.run_can_replan(p_run_id uuid) RETURNS boolean
+CREATE OR REPLACE FUNCTION app.run_can_replan(p_run_id uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp AS $$
     SELECT app.has_permission('production.manage') AND EXISTS (
@@ -23,7 +32,7 @@ CREATE FUNCTION app.run_can_replan(p_run_id uuid) RETURNS boolean
     )
   $$;
 
-CREATE FUNCTION app.split_production_run_once(p_event uuid, p_run_id uuid, p_expected numeric, p_quantity numeric, p_reason text)
+CREATE OR REPLACE FUNCTION app.split_production_run_once(p_event uuid, p_run_id uuid, p_expected numeric, p_quantity numeric, p_reason text)
   RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp AS $$
   DECLARE
@@ -57,7 +66,7 @@ CREATE FUNCTION app.split_production_run_once(p_event uuid, p_run_id uuid, p_exp
   $$;
 
 -- Supprimer is cancellation of an untouched order. Ordinary Annuler keeps the existing checks.
-CREATE FUNCTION app.cancel_production_run(p_run_id uuid, p_reason text, p_untouched_quantity numeric) RETURNS void
+CREATE OR REPLACE FUNCTION app.cancel_production_run(p_run_id uuid, p_reason text, p_untouched_quantity numeric) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp AS $$
   DECLARE

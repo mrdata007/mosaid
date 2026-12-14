@@ -125,7 +125,7 @@ describe('runs: pure rules', () => {
 
   it('copies product, quantity and store only into a new draft', () => {
     const source = { ...run('closed'), quantity: '2.125', locationId: 'store', projectId: 'old' };
-    const draft = ORDRE_FORM.duplicate!(source, runDraft(null));
+    const draft = ORDRE_FORM.duplicate!(source, runDraft(null), { company: null });
     expect(runCreateInput(draft)).toEqual({ productId: source.productId, quantity: 2.125, locationId: 'store', projectId: null });
     expect(draft.lines).toEqual([]);
   });

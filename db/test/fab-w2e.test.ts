@@ -9,6 +9,7 @@
 //               (CMUP 120000 / 12 = 10000). Levels B1 3, B2 10; item 13 for 130000.
 //   Scenario 2: used 8 (B1 -5, B2 -3) -> two lots out -> returned 1 waits (batch_required); the
 //               office names B2 -> B2 +1 / +10000 (70000 / 7 = 10000).
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedChair, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
@@ -379,6 +380,18 @@ describe('FAB-07.2: the office enters a line on the run', () => {
 });
 
 describe('split planned work and remove untouched orders', () => {
+  it('replays the split migration without duplicating its constraints or child index', async () => {
+    await t.db.exec(readFileSync(new URL('../migrations/1516_split_run.sql', import.meta.url), 'utf8'));
+    expect(await t.asAdmin(q => q(`SELECT conname, convalidated FROM pg_constraint
+      WHERE conrelid = 'public.production_runs'::regclass AND conname IN ('production_runs_split_fk', 'production_runs_split_reason')
+      ORDER BY conname`))).toEqual([
+      { conname: 'production_runs_split_fk', convalidated: true },
+      { conname: 'production_runs_split_reason', convalidated: true },
+    ]);
+    expect(await t.asAdmin(q => q(`SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'production_runs'
+      AND indexname = 'production_runs_split_children'`))).toHaveLength(1);
+  });
+
   const split = (ctx: UserCtx, run: string, qty = '0.125', reason = ' deuxième série ', event: string | null = crypto.randomUUID(), expected = '1') =>
     t.asUser(ctx, (q) => q<{ id: string }>('SELECT app.split_production_run_once($1, $2, $3, $4, $5) AS id', [event, run, expected, qty, reason]));
   const remove = (ctx: UserCtx, run: string, expected = '1') =>
@@ -396,12 +409,12 @@ describe('split planned work and remove untouched orders', () => {
     await expect(split(ctx, run)).rejects.toThrow('invalid_transition');
     await expect(remove(ctx, run)).rejects.toThrow('invalid_transition');
     const common = { product_id: s.prod.product, project_id: project, location_id: s.cat.warehouse, status: 'open' };
-    expect(await t.asUser(ctx, (q) => q('SELECT id, product_id, project_id, location_id, status, quantity::text, split_from_id, split_reason FROM production_runs WHERE project_id = $1 ORDER BY number', [project]))).toEqual([
+    expect(await t.asUser(ctx, (q) => q('SELECT id, product_id, project_id, location_id, status, quantity::text, split_from_id, split_reason FROM production_runs WHERE project_id = $1 AND company_id = $2 ORDER BY number', [project, s.co.companyId]))).toEqual([
       { ...common, id: run, quantity: '0.875', split_from_id: null, split_reason: null },
       { ...common, id: first[0]!.id, quantity: '0.125', split_from_id: run, split_reason: 'deuxième série' },
     ]);
     await remove(ctx, first[0]!.id, '0.125');
-    expect(await t.asUser(ctx, (q) => q('SELECT status, cancel_reason FROM production_runs WHERE id = $1', [first[0]!.id]))).toEqual([{ status: 'cancelled', cancel_reason: 'doublon' }]);
+    expect(await t.asUser(ctx, (q) => q('SELECT status, cancel_reason FROM production_runs WHERE id = $1 AND company_id = $2', [first[0]!.id, s.co.companyId]))).toEqual([{ status: 'cancelled', cancel_reason: 'doublon' }]);
     expect(await t.asAdmin((q) => q('SELECT id FROM stock_movements WHERE company_id = $1', [s.co.companyId]))).toEqual([]);
   });
 
