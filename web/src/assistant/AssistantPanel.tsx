@@ -42,7 +42,7 @@ import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
 import { useAiGate } from '../terms/ai-gate';
 import { UsageMeter } from './UsageMeter';
-import { formatResetDay } from './usage';
+import { formatResetDay, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
 const SP = ' ';
@@ -579,7 +579,7 @@ export default function AssistantPanel({
       const code = textErrorKey(err);
       if (code === 'ai_budget_exceeded') {
         setBudgetHitAt({ status: textStatus });
-        void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, {}) });
+        void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, TEXT_STATUS_INPUT) });
       } else {
         onAddItem({
           id: `e-${crypto.randomUUID()}`,

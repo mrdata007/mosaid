@@ -53,7 +53,7 @@ import { pickSection, sectionHref, visibleSections, type SettingsSectionId } fro
 import { VoiceSection } from './voice';
 import { LanguageButtons } from '../../i18n/LanguageSwitch';
 import { UsageMeter } from '../../assistant/UsageMeter';
-import { formatResetDay, nextMonthStart, usageLevelOf, usagePercent } from '../../assistant/usage';
+import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT, usageLevelOf, usagePercent } from '../../assistant/usage';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [
@@ -475,7 +475,7 @@ function AiDocsMeter({ used, quota }: { used: number; quota: number }) {
  */
 function MosaidIaMeter() {
   const { t } = useTranslation('parametres');
-  const q = useOp(textChatStatus, {}, { retry: false });
+  const q = useOp(textChatStatus, TEXT_STATUS_INPUT, { retry: false });
   const s = q.data;
   if (!s?.usage || !s.available || !s.on) return null;
   const percent = s.budgetBlocked ? 100 : s.usage.usedPercent;

@@ -4,6 +4,7 @@
 // offers to type the bill by hand. With the reader on, the item's own status says the rest: waiting (received),
 // reading, failed. No progress bar and no time promise: the server gives none.
 import { textChatStatus } from '@erp/contract';
+import { TEXT_STATUS_INPUT } from '../../assistant/usage';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
@@ -26,7 +27,7 @@ export function readerStateOf(available: boolean | null, status?: string): Reade
 
 /** Hook: the server's reader flag; null while unknown (loading, or the read failed). */
 export function useReaderAvailable(): boolean | null {
-  const q = useOp(textChatStatus, {});
+  const q = useOp(textChatStatus, TEXT_STATUS_INPUT);
   return q.data ? q.data.inboxReaderAvailable : null;
 }
 

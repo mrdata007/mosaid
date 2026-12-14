@@ -2,6 +2,12 @@
 // shared by the Mosaid IA panel and Paramètres (formule). Western digits in French and Arabic.
 import { AI_USAGE_NEAR_PERCENT, type AiUsageLevel } from '@erp/contract';
 
+/**
+ * The input every text_chat.status call of this web sends: ask for the usage share (1521). One value so all
+ * callers share one cache entry. (Without the flag the API answers the pre-1521 shape, for older tabs.)
+ */
+export const TEXT_STATUS_INPUT = { withUsage: true } as const;
+
 /** Level of a whole percent, the same thresholds as the database: 'near' from 80, 'exhausted' at 100. */
 export function usageLevelOf(percent: number): AiUsageLevel {
   if (percent >= 100) return 'exhausted';

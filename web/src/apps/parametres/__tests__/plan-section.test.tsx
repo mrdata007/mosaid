@@ -109,6 +109,18 @@ describe('Paramètres PlanSection', () => {
     expect(screen.queryByRole('progressbar', { name: 'Mosaid IA ce mois-ci' })).toBeNull();
   });
 
+  it('1521: asks text_chat.status for the share (withUsage: true)', async () => {
+    const inputs: unknown[] = [];
+    renderPlan({ planTier: 'pro', maxLogins: 5, activeLogins: 1, monthlyAiDocs: 100, extraAiDocs: 0, usedAiDocs: 10 }, [
+      fixture(textChatStatus, (input) => {
+        inputs.push(input);
+        return { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: true, usage: { usedPercent: 5, level: 'ok' as const, resetsOn: '2027-01-01' } };
+      }),
+    ]);
+    await screen.findByRole('progressbar', { name: 'Mosaid IA ce mois-ci' });
+    expect(inputs).toEqual([{ withUsage: true }]);
+  });
+
   it('1521 AR: Arabic lines with Western digits', async () => {
     await setLanguage('ar', document, '');
     try {

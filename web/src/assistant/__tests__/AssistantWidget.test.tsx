@@ -672,6 +672,22 @@ describe('1521: Mosaid IA usage bar in the panel', () => {
     expect(dialog.querySelector('.mo-usage')).toHaveAttribute('data-level', 'exhausted');
   });
 
+  it('asks text_chat.status for the share (withUsage: true)', async () => {
+    const inputs: unknown[] = [];
+    const ops = baseOps({
+      extra: [
+        fixture(textChatStatus, (input) => {
+          inputs.push(input);
+          return { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: true, usage: { usedPercent: 5, level: 'ok' as const, resetsOn: '2027-01-01' } };
+        }),
+      ],
+    });
+    const { dialog } = await openPanel(ops);
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '5');
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const i of inputs) expect(i).toEqual({ withUsage: true });
+  });
+
   it('no bar when the server sends no share (older server)', async () => {
     const { dialog } = await openPanel(baseOps());
     expect(within(dialog).queryByRole('progressbar')).toBeNull();
