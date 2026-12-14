@@ -59,7 +59,7 @@ const COMPARATIFS = [
   <thead><tr><th>Critère</th><th>Logiciel installé (type Sage 100)</th><th>ERP modulaire intégré (type Odoo)</th><th>ERP cloud marocain (Mosaid)</th></tr></thead>
   <tbody>
     <tr><td>Accès terrain / téléphone</td><td>Poste local ou serveur distant à administrer</td><td>Web, paramétrage selon modules</td><td>100 % navigateur (PC + téléphone), rien à installer</td></tr>
-    <tr><td>Mise en route</td><td>Licence + installation + contrat maintenance</td><td>Jours d’intégrateur + modules localisés Maroc</td><td>Mise en service de 990 à 3 990 DH HT une seule fois (import et formation), offerte en annuel</td></tr>
+    <tr><td>Mise en service</td><td>Licence + installation + contrat maintenance</td><td>Jours d’intégrateur + modules localisés Maroc</td><td>Mise en service de 990 à 3 990 DH HT une seule fois (import et formation), offerte en annuel</td></tr>
     <tr><td>Coût récurrent prévisible</td><td>Licences + maintenance annuelle + serveur</td><td>Abonnements utilisateurs + hébergement + maintenance</td><td>299 / 799 / 1 499 DH HT/mois (annuel = 10 mois)</td></tr>
     <tr><td>Comptabilité générale CGNC</td><td>Oui (standard cabinets comptables)</td><td>Oui avec localisation Maroc</td><td>Non (prépare les pièces et TVA pour votre comptable)</td></tr>
   </tbody>
@@ -151,10 +151,10 @@ const COMPARATIFS = [
     parent: 'comparatifs/index.html',
     crumb: 'Alternative à Odoo au Maroc',
     title: 'Alternative à Odoo au Maroc : comparatif Mosaid',
-    description: 'Alternative à Odoo pour une PME marocaine : modèle de prix, mise en route, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.',
+    description: 'Alternative à Odoo pour une PME marocaine : modèle de prix, mise en service, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.',
     h1: 'Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point',
     lead: 'Vous utilisez Odoo ou vous le comparez à un autre ERP ? Voici ce qui diffère pour une PME marocaine, ce que Mosaid reprend d’un export Odoo, et les cas où Odoo reste le meilleur choix.',
-    card: ['Alternative à Odoo au Maroc', 'Mosaid et Odoo comparés : prix, mise en route, terrain, langues, import. Quand garder Odoo.'],
+    card: ['Alternative à Odoo au Maroc', 'Mosaid et Odoo comparés : prix, mise en service, terrain, langues, import. Quand garder Odoo.'],
     related: ['comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html', 'connecteurs.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
@@ -172,7 +172,7 @@ const COMPARATIFS = [
   <thead><tr><th scope="col">Critère</th><th scope="col">Mosaid</th><th scope="col">Odoo (pages publiques d’Odoo)</th></tr></thead>
   <tbody>
     <tr><th scope="row">Modèle de prix</th><td>Trois formules en dirhams : Atelier 299 DH, Pro 799 DH, Marchés 1 499 DH HT par mois (5, 12 et 25 comptes). Annuel sur 10 mois, paiement par trimestre d’avance.</td><td>Un prix par utilisateur et par mois, avec un plan gratuit limité à une application et des plans qui donnent accès à toutes les applications <a href="#sources">[1]</a>. Nous ne reprenons aucun montant : Odoo l’affiche dans une devise selon le pays et le prix dépend de votre nombre d’utilisateurs.</td></tr>
-    <tr><th scope="row">Mise en route</th><td>Mise en service facturée une seule fois : 990, 1 990 ou 3 990 DH HT selon la formule, offerte avec l’abonnement annuel. Notre équipe ouvre votre société, importe vos données et forme vos utilisateurs. Essai de 30 jours sans carte bancaire.</td><td>Dépend du plan et de l’hébergement choisis. Odoo précise que l’hébergement Odoo.sh pour les développements spécifiques n’est pas compris dans le prix du plan <a href="#sources">[1]</a>. Le reste est à vérifier auprès d’Odoo.</td></tr>
+    <tr><th scope="row">Mise en service</th><td>Mise en service facturée une seule fois : 990, 1 990 ou 3 990 DH HT selon la formule, offerte avec l’abonnement annuel. Notre équipe ouvre votre société, importe vos données et forme vos utilisateurs. Essai de 30 jours sans carte bancaire.</td><td>Dépend du plan et de l’hébergement choisis. Odoo précise que l’hébergement Odoo.sh pour les développements spécifiques n’est pas compris dans le prix du plan <a href="#sources">[1]</a>. Le reste est à vérifier auprès d’Odoo.</td></tr>
     <tr><th scope="row">Spécificités marocaines</th><td>ICE, IF, RC et patente sur les factures, TVA à 20 %, 10 % et 0 %, portefeuille et impression de chèques et de LCN, dossiers de marchés publics (formule Marchés), fichiers de paie CNSS, AMO et IR (formules Pro et Marchés).</td><td>À vérifier auprès d’Odoo : nous n’avons pas trouvé de page publique, consultée ce jour, qui décrive la localisation marocaine, donc nous ne la décrivons pas.</td></tr>
     <tr><th scope="row">Écrans de terrain sur téléphone</th><td>Un poste d’atelier à gros boutons et photos, et le pointage sur téléphone, dans le navigateur, sans installation. Voir <a href="logiciel-gestion-production-atelier.html">atelier</a> et <a href="logiciel-btp-suivi-chantier.html">chantier</a>.</td><td>Odoo indique une application mobile Android et iOS <a href="#sources">[2]</a>. Ce qu’elle couvre pour l’atelier ou le chantier est à vérifier auprès d’Odoo.</td></tr>
     <tr><th scope="row">Français et arabe</th><td>Écrans en français et en arabe (de droite à gauche), au choix de chaque utilisateur. Les en-têtes des PDF commerciaux restent en français. <a href="comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html">Détail ici</a>.</td><td>À vérifier auprès d’Odoo.</td></tr>

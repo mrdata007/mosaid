@@ -87,7 +87,7 @@ const EXTRA = {
     faq: [
       ['Quelle différence entre un ERP et un logiciel de gestion commerciale ?', 'Un logiciel de gestion commerciale couvre les devis, livraisons, factures et règlements. Un ERP y ajoute les achats, le stock et, selon l’activité, la fabrication, les chantiers ou la paie, dans la même base de données.'],
       ['Combien de temps faut-il pour démarrer ?', 'Cela dépend de la qualité de vos fichiers. L’import depuis Excel ou CSV est guidé et vérifié avant validation. L’essai de 30 jours permet de tester votre flux principal avec vos vraies données avant de payer.'],
-      ['Peut-on reprendre ses données depuis Excel ou Odoo ?', 'Oui. Les clients, fournisseurs, articles, quantités et factures ouvertes s’importent depuis Excel ou CSV, y compris un export Odoo. L’import guidé est gratuit.'],
+      ['Peut-on reprendre ses données depuis Excel ou Odoo ?', 'Oui. Les clients, fournisseurs, articles, quantités et factures ouvertes s’importent depuis Excel ou CSV, y compris un export Odoo. L’import guidé est inclus dans toutes les formules.'],
       ['L’ERP remplace-t-il mon comptable ?', 'Non. Mosaid prépare les pièces et les montants dont la comptabilité a besoin, mais ne tient pas la comptabilité générale selon le CGNC : elle reste dans le logiciel de votre comptable.'],
     ],
   },
@@ -133,7 +133,7 @@ const EXTRA = {
     faq: [
       ['Peut-on gérer plusieurs dépôts ?', 'Oui. La quantité de chaque article est tenue par dépôt, et un transfert entre dépôts laisse une ligne des deux côtés.'],
       ['Comment faire un inventaire avec Mosaid ?', 'Vous comptez une zone ou un dépôt, saisissez les quantités sur une feuille de comptage et validez avec votre code PIN après avoir regardé les écarts.'],
-      ['Comment importer mon stock actuel ?', 'Articles, fournisseurs et quantités de départ s’importent depuis un fichier Excel ou CSV, y compris un export Odoo, avec un contrôle des lignes avant validation. L’import guidé est gratuit.'],
+      ['Comment importer mon stock actuel ?', 'Articles, fournisseurs et quantités de départ s’importent depuis un fichier Excel ou CSV, y compris un export Odoo, avec un contrôle des lignes avant validation. L’import guidé est inclus dans toutes les formules.'],
       ['Peut-on suivre les dates de péremption ?', 'Oui, pour les articles suivis par lot : le lot garde son numéro et sa date, et Mosaid propose de prélever d’abord les lots qui expirent en premier.'],
     ],
   },

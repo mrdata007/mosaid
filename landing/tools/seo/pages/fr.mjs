@@ -53,7 +53,7 @@ export default enrichMoney([
     ],
     faq: [
       ['Quel est le meilleur ERP pour PME au Maroc ?', 'Il n’y a pas de réponse unique. Le bon choix est celui qui traite vos opérations principales sans développement particulier, que votre équipe comprend et dont le prix complet reste prévisible. Testez-le sur vos propres pièces avant de décider.'],
-      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en route, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 299 à 1 499 DH HT par mois et la mise en service (import des données et formation) coûte de 990 à 3 990 DH HT une seule fois, offerte avec l’abonnement annuel.'],
+      ['Quel est le coût d’un ERP pour PME ?', 'Le coût comprend l’abonnement ou la licence, la mise en service, la formation et le temps de votre équipe. Chez Mosaid, l’abonnement va de 299 à 1 499 DH HT par mois et la mise en service (import des données et formation) coûte de 990 à 3 990 DH HT une seule fois, offerte avec l’abonnement annuel.'],
       ['Mosaid convient-il comme ERP pour TPE et PME ?', 'La formule Atelier vise les petits commerces et ateliers avec cinq accès. La formule Pro (douze accès) ajoute la fabrication, les chantiers et le négoce ; la formule Marchés (vingt-cinq accès) y ajoute les marchés publics.'],
       ['Puis-je essayer cette solution ERP au Maroc avant de payer ?', 'Oui. L’essai complet dure 30 jours, sans carte bancaire. L’accès passe ensuite en lecture seule pendant 30 jours, puis il est verrouillé et vos données sont conservées.'],
     ],

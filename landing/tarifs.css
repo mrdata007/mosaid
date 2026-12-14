@@ -3,10 +3,10 @@
 
 .nav__item > a[aria-current="page"] { background: var(--paper); }
 
-/* ---------- Toggle: every price has an .is-m (monthly) and an .is-y (yearly) version ---------- */
+/* ---------- Toggle: every price has an .is-q (quarterly) and an .is-y (yearly) version ---------- */
 .price-row { --d: flex; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .is-y { display: none; }
-.tarifs:has(#bill-y:checked) .is-m { display: none; }
+.tarifs:has(#bill-y:checked) .is-q { display: none; }
 .tarifs:has(#bill-y:checked) .is-y { display: var(--d, revert); }
 @supports not selector(:has(a)) { .bill { display: none; } }
 
