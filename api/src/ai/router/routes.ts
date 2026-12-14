@@ -5,7 +5,8 @@
 //
 // Where each default comes from:
 //   voice_chat     voice-chat/live.ts LIVE_MODEL (Gemini Live, VOICE_CHAT=gemini)
-//   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent, 1024 tokens, temperature 0.2)
+//   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent, Gemini 4 Hydrogen since 2026-12-14,
+//                  thinking level low, 1024 output tokens thinking included)
 //   actions_read   the text chat's read tools (same model and call as text_chat)
 //   actions_draft  no model drafts today (MCP drafts are written by the customer's own assistant): off
 //   actions_commit no model commits today: off (the escalation below is ready, unused while off)
@@ -24,8 +25,8 @@ const OFF: ModelTarget = { provider: 'off', model: null, options: {} };
 
 export const DEFAULT_ROUTES: RouteTable = {
   voice_chat: { provider: 'google_live', model: 'gemini-3.8-live', modelSource: 'fixed', options: {}, fallback: null, envSwitch: 'VOICE_CHAT' },
-  text_chat: { provider: 'google', model: 'gemini-4-neon', modelSource: 'fixed', options: { maxOutputTokens: 1024, temperature: 0.2 }, fallback: null, envSwitch: 'TEXT_CHAT' },
-  actions_read: { provider: 'google', model: 'gemini-4-neon', modelSource: 'fixed', options: { maxOutputTokens: 1024, temperature: 0.2 }, fallback: null, envSwitch: 'TEXT_CHAT' },
+  text_chat: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null, envSwitch: 'TEXT_CHAT' },
+  actions_read: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null, envSwitch: 'TEXT_CHAT' },
   actions_draft: { ...OFF, modelSource: 'fixed', fallback: null },
   actions_commit: {
     ...OFF,
@@ -131,7 +132,7 @@ export interface Price {
 }
 
 /**
- * Same figures as the database (app._ai_price 0219, voice 0225 text rates). Models not listed have no
+ * Same figures as the database (app._ai_price 0219 / 1520, voice 0225 text rates). Models not listed have no
  * known price: their cost shows as unknown until AI_PRICES (or the harness --prices file) gives one.
  */
 export const DEFAULT_PRICES: Record<string, Price> = {
@@ -139,6 +140,8 @@ export const DEFAULT_PRICES: Record<string, Price> = {
   'claude-sonnet-5-5': { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
   'claude-opus-5-5': { input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 },
   'gemini-4-neon': { input: 3, output: 15, cachedInput: 0.3 },
+  // Text chat since 2026-12-14 (app._ai_price 1520). Third-party pricing pages: unconfirmed against Google's page, 2026-12-14.
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5, cachedInput: 0.075 },
   'gemini-3.8-live': { input: 0.75, output: 4.5, cachedInput: 0.075 },
   // Amazon Ergo-1.0 on Bedrock (model card, launched 2026-12-01): Global CRIS and US CRIS, standard tier
   // (flex and batch at the same rate); cache write = 30-minute TTL.
