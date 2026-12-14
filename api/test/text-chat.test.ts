@@ -25,6 +25,7 @@ import {
 } from '../src/text-chat/client.js';
 import { PAGE_RECORD_TYPES, pagePromptLine, textSystemPrompt } from '../src/text-chat/prompt.js';
 import { extractLinks, TEXT_CHAT_MESSAGE_PATH } from '../src/text-chat/routes.js';
+import { textChatStatusEntry, usageOf } from '../src/registry/text-chat.js';
 import { codeFor, countingHasher, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
 import { poolFor, testConfig } from './helpers.js';
 import { Browser, ORIGIN } from './mcp-helpers.js';
@@ -263,6 +264,51 @@ describe('page context in the text chat prompt', () => {
   });
 });
 
+// ---- text_chat.status mapping (1521 usage share) --------------------------------------------------
+
+describe('text_chat.status map (1521)', () => {
+  const entry = textChatStatusEntry({ available: true, inboxReaderAvailable: true, model: TEXT_CHAT_MODEL });
+  const flags = { enabled: true, allowed: true, budget_blocked: false };
+  const full = { ...flags, used_percent: 42, usage_level: 'ok', resets_on: '2027-01-01' };
+  const oldShape = { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: true };
+
+  it('passes the withUsage flag to SQL as $2 (false unless exactly true)', () => {
+    expect(entry.sql).toContain('$2::boolean AS with_usage');
+    const params = entry.params as (i: { withUsage?: boolean }) => unknown[];
+    expect(params({})).toEqual([TEXT_CHAT_MODEL, false]);
+    expect(params({ withUsage: false })).toEqual([TEXT_CHAT_MODEL, false]);
+    expect(params({ withUsage: true })).toEqual([TEXT_CHAT_MODEL, true]);
+  });
+
+  it('not asked: exactly the old shape, even when the row has the usage columns', () => {
+    expect(entry.map!([{ ...full, with_usage: false }])).toEqual(oldShape);
+  });
+
+  it('asked: adds percent, level and the reset day as given by SQL', () => {
+    expect(entry.map!([{ ...full, with_usage: true }])).toEqual({ ...oldShape, usage: { usedPercent: 42, level: 'ok', resetsOn: '2027-01-01' } });
+  });
+
+  it('asked, on a database without 1521 (no usage columns): usage left out, no error', () => {
+    const out = entry.map!([{ ...flags, with_usage: true }]);
+    expect(out).toEqual(oldShape);
+    expect(out).not.toHaveProperty('usage');
+  });
+
+  it('usageOf leaves out anything missing or off-shape, clamps and truncates the percent', () => {
+    expect(usageOf({})).toBeUndefined();
+    expect(usageOf({ ...full, used_percent: null })).toBeUndefined();
+    expect(usageOf({ ...full, used_percent: 'x' })).toBeUndefined();
+    expect(usageOf({ ...full, usage_level: undefined })).toBeUndefined();
+    expect(usageOf({ ...full, usage_level: 'warn' })).toBeUndefined();
+    expect(usageOf({ ...full, resets_on: undefined })).toBeUndefined();
+    expect(usageOf({ ...full, resets_on: new Date('2027-01-01T00:00:00Z') })).toBeUndefined();
+    expect(usageOf({ ...full, resets_on: '01/01/2027' })).toBeUndefined();
+    expect(usageOf({ ...full, used_percent: 140 })).toEqual({ usedPercent: 100, level: 'ok', resetsOn: '2027-01-01' });
+    expect(usageOf({ ...full, used_percent: -5 })).toEqual({ usedPercent: 0, level: 'ok', resetsOn: '2027-01-01' });
+    expect(usageOf({ ...full, used_percent: '87', usage_level: 'near' })).toEqual({ usedPercent: 87, level: 'near', resetsOn: '2027-01-01' });
+  });
+});
+
 // ---- real database + Fastify server tests (PGlite) -----------------------------------------------
 
 describe('text chat server & database rules', () => {
@@ -376,11 +422,30 @@ describe('text chat server & database rules', () => {
     const b = new Browser(() => appOff);
     for (const [k, v] of ownerWeb.jar) b.jar.set(k, v);
 
+    // Without withUsage: exactly the pre-1521 shape (an older web bundle parses it with a strict object)
     const status = await b.post('/v1/op/text_chat.status', {});
     expect(status.status).toBe(200);
     expect(status.body).toEqual({
       data: { available: false, on: false, allowed: true, budgetBlocked: false, inboxReaderAvailable: false },
     });
+    // 1521: withUsage: true adds percent, level and reset day only
+    const withUsage = await b.post('/v1/op/text_chat.status', { withUsage: true });
+    expect(withUsage.status).toBe(200);
+    expect(withUsage.body).toEqual({
+      data: {
+        available: false,
+        on: false,
+        allowed: true,
+        budgetBlocked: false,
+        inboxReaderAvailable: false,
+        usage: { usedPercent: expect.any(Number), level: expect.stringMatching(/^(ok|near|exhausted)$/), resetsOn: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+      },
+    });
+    // withUsage: false is the old shape too; anything else is refused by the strict input
+    const noUsage = await b.post('/v1/op/text_chat.status', { withUsage: false });
+    expect((noUsage.body as { data: Record<string, unknown> }).data).not.toHaveProperty('usage');
+    const badFlag = await b.post('/v1/op/text_chat.status', { withUsage: 'yes' });
+    expect(badFlag.status).toBe(400);
 
     const msg = await b.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour', language: 'fr' });
     expect(msg.status).toBe(403);
@@ -581,8 +646,11 @@ describe('text chat server & database rules', () => {
     // 1. Monthly AI budget exhausted -> refused with ai_budget_exceeded & status shows budgetBlocked
     await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, 0)`, [C.co.companyId]));
     try {
-      const status = await ownerWeb.post('/v1/op/text_chat.status', {});
+      const status = await ownerWeb.post('/v1/op/text_chat.status', { withUsage: true });
       expect((status.body as { data: { budgetBlocked: boolean } }).data.budgetBlocked).toBe(true);
+      // 1521: the bar reads full, never an amount
+      const usage = (status.body as { data: { usage: Record<string, unknown> } }).data.usage;
+      expect(usage).toEqual({ usedPercent: 100, level: 'exhausted', resetsOn: expect.stringMatching(/^\d{4}-\d{2}-01$/) });
 
       const blocked = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
         conversationId: CONV_3,

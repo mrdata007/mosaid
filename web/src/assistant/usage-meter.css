@@ -1,0 +1,77 @@
+/* Usage bar (1521). Tokens only: tone from --mo-ok/warn/danger, sizes from the space scale. */
+.mo-usage {
+  --usage-fill: var(--design-bar, var(--mo-indigo));
+  --usage-track: var(--design-selected, var(--mo-indigo-100));
+  --usage-ink: var(--design-selected-ink, var(--mo-indigo));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+  min-inline-size: 0;
+}
+.mo-usage[data-level="near"] {
+  --usage-fill: var(--mo-warn);
+  --usage-track: var(--mo-warn-bg);
+  --usage-ink: var(--mo-warn-ink);
+}
+.mo-usage[data-level="exhausted"] {
+  --usage-fill: var(--mo-danger);
+  --usage-track: var(--mo-danger-bg);
+  --usage-ink: var(--mo-danger-ink);
+}
+.mo-usage__row {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+}
+.mo-usage__icon {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+  color: var(--usage-ink);
+}
+.mo-usage__track {
+  display: block;
+  flex: 1 1 auto;
+  min-inline-size: var(--mo-s-9);
+  block-size: var(--mo-s-3);
+  overflow: hidden;
+  border-radius: var(--mo-r-full);
+  background: var(--usage-track);
+}
+.mo-usage__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--usage-fill);
+  transition: inline-size var(--mo-slow) var(--mo-ease), background-color var(--mo-slow) var(--mo-ease);
+}
+.mo-usage__pct {
+  flex: none;
+  color: var(--usage-ink);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--mo-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.mo-usage__text {
+  color: var(--mo-muted, currentColor);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+}
+.mo-usage__text p {
+  margin: 0;
+}
+.mo-usage[data-level="exhausted"] .mo-usage__text,
+.mo-usage[data-level="near"] .mo-usage__text {
+  color: var(--usage-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mo-usage__fill {
+    transition: none;
+  }
+}
+/* Where the bar sits: Paramètres (formule) keeps it to a readable width. */
+.o-settings__usage {
+  margin-block: var(--mo-s-2);
+  max-inline-size: 28rem;
+}

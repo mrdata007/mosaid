@@ -12,6 +12,12 @@
   "budgetReached": "Budget Mosaid IA du mois atteint.",
   "budgetChoosePlan": "Choisir une formule",
   "budgetWhatsapp": "WhatsApp",
+  "usage": {
+    "label": "Mosaid IA ce mois-ci",
+    "line": "Mosaid IA ce mois-ci : {{percent}} % utilisé. Remise à zéro le {{date}}.",
+    "near": "À 100 %, Mosaid IA s'arrête jusqu'au {{date}}.",
+    "reset": "Remise à zéro le {{date}}."
+  },
   "welcome": "Posez une question, parlez à Mosaid IA ou envoyez une photo ou un PDF.",
   "greeting": "Comment puis-je vous aider ?",
   "suggestionsLabel": "Idées de questions",

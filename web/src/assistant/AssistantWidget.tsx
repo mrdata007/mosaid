@@ -7,6 +7,7 @@
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
 import { inboxGet, textChatStatus } from '@erp/contract';
+import { TEXT_STATUS_INPUT } from './usage';
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatIcon } from '../views/icons-shell';
@@ -54,7 +55,7 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   const voice = useOptionalVoiceChatContext();
 
   const hiddenByMode = session.shared || Boolean(posteMatch);
-  const textStatusQuery = useOp(textChatStatus, {}, { enabled: !hiddenByMode, retry: false });
+  const textStatusQuery = useOp(textChatStatus, TEXT_STATUS_INPUT, { enabled: !hiddenByMode, retry: false });
   const textStatus = textStatusQuery.data;
 
   const canUploadFile = granted.has('inbox.submit');

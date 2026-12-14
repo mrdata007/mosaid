@@ -41,6 +41,8 @@ import type { Phase } from '../voice-chat/session';
 import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
 import { useAiGate } from '../terms/ai-gate';
+import { UsageMeter } from './UsageMeter';
+import { formatResetDay, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
 const SP = ' ';
@@ -430,6 +432,13 @@ export default function AssistantPanel({
   const whyTextOff = !textEnabled ? (budgetBlocked ? null : t('comingSoon')) : null;
   const note = budgetBlocked ? null : (disabledHint ?? whyTextOff);
   const whatsappHref = contactHref();
+  // 1521: the month's share of Mosaid IA, shown to every member who can write. A refused turn (budget hit)
+  // reads 100 % at once, before the refreshed status arrives: the bar must match the wall people hit.
+  const usage = textStatus?.usage;
+  const showUsage = Boolean(usage && textStatus?.available && textStatus?.on && textStatus?.allowed);
+  const usagePct = budgetBlocked ? 100 : (usage?.usedPercent ?? 0);
+  const usageLevel = budgetBlocked ? 'exhausted' : (usage?.level ?? 'ok');
+  const resetDay = usage ? formatResetDay(usage.resetsOn) : '';
 
   // Move focus into the composer on open (or onto Close when writing is off).
   useEffect(() => {
@@ -570,7 +579,7 @@ export default function AssistantPanel({
       const code = textErrorKey(err);
       if (code === 'ai_budget_exceeded') {
         setBudgetHitAt({ status: textStatus });
-        void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, {}) });
+        void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, TEXT_STATUS_INPUT) });
       } else {
         onAddItem({
           id: `e-${crypto.randomUUID()}`,
@@ -761,6 +770,18 @@ export default function AssistantPanel({
       </div>
 
       <form className="mo-asst-dock" onSubmit={handleSubmit}>
+        {showUsage && (
+          <UsageMeter className="mo-asst-usage" percent={usagePct} level={usageLevel} label={t('usage.label')}>
+            {usageLevel === 'exhausted' ? (
+              <p>{t('usage.reset', { date: resetDay })}</p>
+            ) : (
+              <>
+                <p>{t('usage.line', { percent: usagePct, date: resetDay })}</p>
+                {usageLevel === 'near' && <p>{t('usage.near', { date: resetDay })}</p>}
+              </>
+            )}
+          </UsageMeter>
+        )}
         {budgetBlocked ? (
           <div className="mo-asst-budget" role="status">
             <p className="mo-asst-budget__text">{t('budgetReached')}</p>

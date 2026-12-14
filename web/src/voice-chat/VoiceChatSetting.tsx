@@ -2,6 +2,7 @@
 // admin, and only when the server has each feature on. Turning on shows the notice and asks the PIN
 // (step-up op); turning off needs nothing.
 import { companyDisableTextChat, companyEnableTextChat, textChatStatus, TEXT_CHAT_NOTICE_VERSION } from '@erp/contract';
+import { TEXT_STATUS_INPUT } from '../assistant/usage';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ const minutes = (seconds: number) => Math.floor(seconds / 60);
 
 function TextChatSetting() {
   const { t } = useTranslation('accueil');
-  const q = useOp(textChatStatus, {}, { retry: false });
+  const q = useOp(textChatStatus, TEXT_STATUS_INPUT, { retry: false });
   const qc = useQueryClient();
   const enable = useOpMutation(companyEnableTextChat);
   const disable = useOpMutation(companyDisableTextChat);

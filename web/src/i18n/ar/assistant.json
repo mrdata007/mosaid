@@ -12,6 +12,12 @@
   "budgetReached": "بلغت ميزانية Mosaid IA لهذا الشهر حدها.",
   "budgetChoosePlan": "اختيار صيغة",
   "budgetWhatsapp": "واتساب",
+  "usage": {
+    "label": "Mosaid IA هذا الشهر",
+    "line": "Mosaid IA هذا الشهر: \u2066{{percent}} %\u2069 مستعمل. يعود العداد إلى الصفر يوم \u2066{{date}}\u2069.",
+    "near": "عند \u2066100 %\u2069 يتوقف Mosaid IA حتى \u2066{{date}}\u2069.",
+    "reset": "يعود العداد إلى الصفر يوم \u2066{{date}}\u2069."
+  },
   "welcome": "اطرح سؤالاً، تحدّث مع Mosaid IA أو أرسل صورة أو ملف PDF.",
   "greeting": "كيف يمكنني مساعدتك؟",
   "suggestionsLabel": "أفكار لأسئلة",

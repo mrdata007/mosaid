@@ -13,7 +13,7 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import '../../views/bureau/bureau.css';
 import './parametres.css';
-import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
+import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
@@ -52,6 +52,8 @@ import { RecoveryBox } from './recovery';
 import { pickSection, sectionHref, visibleSections, type SettingsSectionId } from './sections';
 import { VoiceSection } from './voice';
 import { LanguageButtons } from '../../i18n/LanguageSwitch';
+import { UsageMeter } from '../../assistant/UsageMeter';
+import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT, usageLevelOf, usagePercent } from '../../assistant/usage';
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [
@@ -433,6 +435,8 @@ export function PlanSection() {
           {t('general.planAiDocs', { used: usedAiDocs, quota: totalQuota })}
           {extraAiDocs > 0 ? ` (${t('general.planAiDocsExtra', { extra: extraAiDocs })})` : ''}
         </div>
+        {totalQuota > 0 && <AiDocsMeter used={usedAiDocs} quota={totalQuota} />}
+        <MosaidIaMeter />
         <a
           className="o-settings__link mo-admin__go"
           href={`mailto:contact@mosaid.ma?subject=${encodeURIComponent('Changement de formule Mosaid')}`}
@@ -442,6 +446,52 @@ export function PlanSection() {
         </a>
       </Box>
     </Section>
+  );
+}
+
+/** 1521: AI documents read this month as a bar (the count line above stays). Resets on the 1st, Casablanca. */
+function AiDocsMeter({ used, quota }: { used: number; quota: number }) {
+  const { t } = useTranslation('parametres');
+  const percent = usagePercent(used, quota);
+  const level = usageLevelOf(percent);
+  const date = formatResetDay(nextMonthStart());
+  return (
+    <UsageMeter className="o-settings__usage" percent={percent} level={level} label={t('general.planAiDocsLabel')}>
+      {level === 'exhausted' ? (
+        <p>{t('general.planAiDocsFull', { date })}</p>
+      ) : (
+        <>
+          <p>{t('general.planAiDocsLine', { percent, date })}</p>
+          {level === 'near' && <p>{t('general.planAiDocsNear', { date })}</p>}
+        </>
+      )}
+    </UsageMeter>
+  );
+}
+
+/**
+ * 1521: Mosaid IA this month as a bar, from text_chat.status (a percent only). Drawn only when the server sends
+ * the share and Mosaid IA is on; while loading or on error nothing is drawn (the plan box stays readable).
+ */
+function MosaidIaMeter() {
+  const { t } = useTranslation('parametres');
+  const q = useOp(textChatStatus, TEXT_STATUS_INPUT, { retry: false });
+  const s = q.data;
+  if (!s?.usage || !s.available || !s.on) return null;
+  const percent = s.budgetBlocked ? 100 : s.usage.usedPercent;
+  const level = s.budgetBlocked ? 'exhausted' : s.usage.level;
+  const date = formatResetDay(s.usage.resetsOn);
+  return (
+    <UsageMeter className="o-settings__usage" percent={percent} level={level} label={t('general.planIaLabel')}>
+      {level === 'exhausted' ? (
+        <p>{t('general.planIaFull', { date })}</p>
+      ) : (
+        <>
+          <p>{t('general.planIaLine', { percent, date })}</p>
+          {level === 'near' && <p>{t('general.planIaNear', { date })}</p>}
+        </>
+      )}
+    </UsageMeter>
   );
 }
 

@@ -2,7 +2,10 @@
 // users.manage; ON needs a fresh PIN, OFF does not), and the internal begin / finish ops used only
 // by api/src/text-chat/.
 import {
+  AI_USAGE_LEVELS,
   TEXT_CHAT_MODEL,
+  type AiUsage,
+  type AiUsageLevel,
   companyDisableTextChat,
   companyEnableTextChat,
   textChatBegin,
@@ -22,23 +25,46 @@ export interface TextChatStatusOptions {
 }
 
 /**
+ * 1521: the usage share from a text_chat_status row, or undefined when anything is missing or off-shape (a
+ * database without 1521 has no such columns): the field is then left out rather than built from undefined.
+ * resets_on comes as text 'YYYY-MM-DD' made in SQL (Casablanca), never formatted here.
+ */
+export function usageOf(r: Record<string, unknown>): AiUsage | undefined {
+  const pct = r.used_percent;
+  const level = r.usage_level;
+  const resets = r.resets_on;
+  if (pct === null || pct === undefined || !Number.isFinite(Number(pct))) return undefined;
+  if (typeof level !== 'string' || !(AI_USAGE_LEVELS as readonly string[]).includes(level)) return undefined;
+  if (typeof resets !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(resets)) return undefined;
+  return {
+    usedPercent: Math.min(100, Math.max(0, Math.trunc(Number(pct)))),
+    level: level as AiUsageLevel,
+    resetsOn: resets,
+  };
+}
+
+/**
  * text_chat.status. The server swaps in the entry made with its own flags and model (the plain
  * REGISTRY holds available: false, inboxReaderAvailable: false).
  */
 export function textChatStatusEntry(o: TextChatStatusOptions): RegistryEntry {
   return registerOp(textChatStatus, {
-    sql: `SELECT * FROM app.text_chat_status($1)`,
-    params: () => [o.model],
+    // $2 = the caller's withUsage flag, echoed back so map() knows whether to add `usage` (1521)
+    sql: `SELECT s.*, $2::boolean AS with_usage FROM app.text_chat_status($1) s`,
+    params: (i) => [o.model, i.withUsage === true],
     guard: 'member',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');
+      const usage = bool(r.with_usage) ? usageOf(r) : undefined;
       return {
         available: o.available,
         on: bool(r.enabled),
         allowed: bool(r.allowed),
         budgetBlocked: bool(r.budget_blocked),
         inboxReaderAvailable: o.inboxReaderAvailable,
+        // 1521: a whole percent, a level and the reset day only (never money or tokens), only when asked
+        ...(usage ? { usage } : {}),
       };
     },
   });
