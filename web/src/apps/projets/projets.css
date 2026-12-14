@@ -611,3 +611,438 @@
     --design-hit: var(--mo-s-10);
   }
 }
+
+/* ---- Bureau redesign for Projets (cards, lists, task board, forms, Bilan, Analyse, Tags) ---- */
+html[data-customer] .o-pj-projects[data-bureau="list"] {
+  .o-kanban:not(.o-kanban--grouped) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(5 * var(--mo-s-11) + var(--mo-s-5))), 1fr));
+  }
+
+  .o-pj-project-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    gap: 0;
+    background: var(--bureau-card);
+    border: 0;
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    cursor: auto;
+    color: var(--mo-text);
+    overflow: hidden;
+    &:has(.o-pj-project-card__open:is(:hover, :focus-visible)) {
+      box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link);
+    }
+  }
+
+  .o-pj-project-card__open {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--mo-s-4);
+    inline-size: 100%;
+    padding: var(--mo-s-5);
+    text-align: start;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--bureau-radius);
+    cursor: pointer;
+    &::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+    &:focus-visible { outline: none; }
+    &:focus-visible::after { box-shadow: var(--mo-focus); }
+  }
+
+  .o-pj-project-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--mo-s-4);
+    inline-size: 100%;
+  }
+
+  .o-pj-project-card__avatar {
+    display: grid;
+    place-items: center;
+    inline-size: var(--mo-s-10);
+    block-size: var(--mo-s-10);
+    flex: none;
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    font: var(--mo-weight-display) var(--mo-touch-text-md)/1 var(--mo-font-display);
+  }
+
+  .o-pj-project-card__identity {
+    display: grid;
+    gap: var(--mo-s-1);
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .o-pj-project-card__identity .o-kanban__title {
+    margin: 0;
+    padding: 0;
+    color: var(--mo-text);
+    font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .o-pj-project-card__code {
+    color: var(--mo-muted);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-pj-project-card__head .o-kanban__badge {
+    flex: none;
+    align-self: flex-start;
+    padding: var(--mo-s-1) var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-pj-project-card__kpi {
+    display: grid;
+    gap: var(--mo-s-2);
+    inline-size: 100%;
+    padding: var(--mo-s-4);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-wash);
+  }
+
+  .o-pj-project-card__kpi-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mo-s-3);
+  }
+
+  .o-pj-project-card__kpi-label {
+    color: var(--mo-muted);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-pj-project-card__hours {
+    color: var(--mo-text);
+    font: var(--mo-weight-wordmark) var(--mo-text-lg)/1.2 var(--mo-font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-pj-project-card__kpi .o-pbar {
+    block-size: var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    background: var(--bureau-selection);
+  }
+
+  .o-pj-project-card__kpi .o-pbar__fill {
+    border-radius: var(--mo-r-full);
+    background: var(--mo-indigo);
+  }
+
+  .o-pj-project-card__health {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    color: var(--mo-text-2);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-pj-project-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-2) var(--mo-s-4);
+    inline-size: 100%;
+    color: var(--mo-text-2);
+    font-size: var(--mo-text-sm);
+  }
+
+  .o-pj-project-card__fact {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-inline-size: 0;
+    svg {
+      flex: none;
+      inline-size: var(--mo-s-5);
+      block-size: var(--mo-s-5);
+      color: var(--mo-muted);
+    }
+  }
+
+  .o-pj-project-card__foot {
+    position: relative;
+    z-index: 1;
+    margin-block-start: auto;
+    border-block-start: var(--bureau-border);
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-2) var(--mo-s-3);
+    font-size: var(--mo-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-pj-project-card__foot a {
+    position: relative;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    flex: 1;
+    min-block-size: var(--bureau-hit);
+    gap: var(--mo-s-2);
+    border-radius: var(--mo-r-md);
+    color: var(--mo-text-2);
+    font-weight: var(--mo-weight-bold);
+    text-decoration: none;
+    &:hover { background: var(--bureau-tint); color: var(--bureau-link); }
+    &:focus-visible { box-shadow: var(--mo-focus); }
+    bdi { color: var(--bureau-link); font-size: var(--mo-text-lg); }
+  }
+
+  .o-pj-project-card__foot a + a::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(-1 * var(--mo-s-1));
+    block-size: var(--mo-s-6);
+    border-inline-start: var(--bureau-border);
+  }
+}
+
+/* Projets & Tasks list tables under Bureau */
+html[data-customer] .o-list-view[data-bureau="list"]:is([data-list="projet.projets"], [data-list="projet.taches"], [data-list="projet.mesTaches"]) {
+  .o-list__row [data-col="name"],
+  .o-list__row [data-col="title"] {
+    font: var(--mo-weight-bold) var(--mo-text-md)/var(--mo-leading) var(--mo-font-display);
+  }
+  .o-list__row [data-col="spent"],
+  .o-list__row [data-col="allocated"],
+  .o-list__row [data-col="planned"] {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--mo-weight-bold);
+  }
+}
+
+/* Bureau task board (PR-T05) */
+html[data-customer] .o-pj-board-view[data-bureau="list"] {
+  background: var(--bureau-page);
+
+  > .o-cp {
+    background: var(--bureau-page);
+    border: 0;
+    padding-block: var(--bureau-gap) var(--mo-s-3);
+  }
+
+  .o-pj-board-content {
+    background: var(--bureau-page);
+    padding-inline: var(--bureau-pad);
+  }
+
+  .o-dragboard {
+    gap: var(--bureau-gap);
+    padding-block: var(--mo-s-3) var(--mo-s-8);
+  }
+
+  .o-pj-col__head {
+    padding: var(--mo-s-3) var(--mo-s-4);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    margin-block-end: var(--mo-s-3);
+  }
+
+  .o-pj-col__title {
+    font-family: var(--mo-font-display);
+    font-weight: var(--mo-weight-display);
+    color: var(--mo-text);
+  }
+
+  .o-pj-col__count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: var(--mo-s-7);
+    block-size: var(--mo-s-7);
+    padding-inline: var(--mo-s-2);
+    border-radius: var(--mo-r-full);
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-display);
+  }
+
+  .o-pj-col__btn {
+    border-radius: var(--mo-r-md);
+    color: var(--mo-muted);
+    &:hover { background: var(--bureau-tint); color: var(--bureau-link); }
+  }
+
+  .o-pj-col__btn:last-child {
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    &:hover { background: var(--bureau-selection); }
+  }
+
+  .o-pj-card {
+    padding: var(--mo-s-4);
+    gap: var(--mo-s-3);
+    border: 0;
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    &:hover { box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link); }
+  }
+
+  .o-pj-card__title {
+    color: var(--mo-text);
+    font-family: var(--mo-font-display);
+    font-weight: var(--mo-weight-display);
+    &:is(:hover, :focus-visible) { color: var(--bureau-link); }
+  }
+
+  .o-pj-chip {
+    padding: var(--mo-s-1) var(--mo-s-3);
+    border: 0;
+    border-radius: var(--mo-r-full);
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-pj-quick {
+    padding: var(--mo-s-4);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+  }
+
+  .o-pj-newstage {
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-bold);
+    &:hover { background: var(--bureau-tint); }
+  }
+}
+
+/* Bureau Project & Task forms, Bilan, Journal and Subtasks */
+html[data-customer] [data-bureau="form"]:is([data-form="projet.project.form"], [data-form="projet.task.form"]) {
+  .o-sheet { border-block-start: 0; }
+  .o-pj-tab { gap: var(--mo-s-5); padding-block: var(--mo-s-4); }
+
+  .o-pj-sheet,
+  .o-pj-lines {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .o-pj-sheet th,
+  .o-pj-sheet td,
+  .o-pj-lines th,
+  .o-pj-lines td {
+    padding: var(--mo-s-3) var(--mo-s-4);
+    border-block-end: var(--bureau-border);
+    color: var(--mo-text);
+  }
+
+  .o-pj-sheet thead th,
+  .o-pj-lines thead th {
+    font-size: var(--bureau-small);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-muted);
+  }
+
+  .o-pj-sheet tr[data-row="total"] th,
+  .o-pj-sheet tr[data-row="total"] td {
+    background: var(--bureau-wash);
+    font-weight: var(--mo-weight-display);
+    border-block-end: 0;
+  }
+
+  .o-pj-facts {
+    inline-size: 100%;
+    padding: var(--mo-s-5);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-wash);
+    gap: var(--mo-s-3) var(--mo-s-6);
+  }
+
+  .o-pj-facts dt { color: var(--mo-muted); font-weight: var(--mo-weight-bold); font-size: var(--mo-text-sm); }
+  .o-pj-facts dd { font-weight: var(--mo-weight-bold); font-variant-numeric: tabular-nums; color: var(--mo-text); }
+  .o-pj-sub { font-family: var(--mo-font-display); font-size: var(--bureau-section); color: var(--mo-text); }
+
+  .o-pj-journal__item {
+    padding: var(--mo-s-3) 0;
+    border-block-end: var(--bureau-border);
+  }
+
+  .o-pj-subtasks li {
+    padding: var(--mo-s-3) var(--mo-s-4);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-wash);
+    a { color: var(--bureau-link); font-weight: var(--mo-weight-bold); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  }
+}
+
+/* Bureau Analyse & Tags pages */
+html[data-customer] .o-pj-page[data-bureau="list"] {
+  background: var(--bureau-page);
+
+  .o-pj-analyse {
+    padding: var(--mo-s-3) var(--bureau-pad) var(--mo-s-8);
+    gap: var(--bureau-gap);
+  }
+
+  .o-pj-analyse > section {
+    padding: var(--bureau-pad);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+  }
+
+  .o-pj-sub {
+    margin: 0 0 var(--mo-s-4);
+    font-family: var(--mo-font-display);
+    font-size: var(--bureau-section);
+    color: var(--mo-text);
+  }
+
+  .o-pj-bars { gap: var(--mo-s-3); }
+  .o-pj-bars__track { block-size: var(--mo-s-4); border-radius: var(--mo-r-full); background: var(--bureau-tint); overflow: hidden; }
+  .o-pj-bars__bar { border-radius: var(--mo-r-full); background: var(--mo-indigo); }
+  .o-pj-bars__count { font-weight: var(--mo-weight-display); font-variant-numeric: tabular-nums; color: var(--mo-text); }
+
+  .o-pj-tags {
+    margin: var(--mo-s-3) var(--bureau-pad);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    overflow: hidden;
+  }
+}
+
+@media (width < 48em) {
+  html[data-customer] .o-pj-projects[data-bureau="list"] {
+    .o-kanban:not(.o-kanban--grouped) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--mo-s-4);
+      padding: var(--mo-s-2) var(--bureau-pad) var(--mo-s-8);
+    }
+    .o-pj-project-card__open { padding: var(--mo-s-4); gap: var(--mo-s-3); }
+    .o-pj-project-card__avatar { inline-size: var(--mo-s-9); block-size: var(--mo-s-9); font-size: var(--mo-text-lg); }
+  }
+  html[data-customer] .o-pj-board-view[data-bureau="list"] .o-pj-board-content {
+    padding-inline: var(--mo-s-3);
+  }
+}

@@ -716,3 +716,24 @@ describe('L8 / L9 links from a project', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });
+
+describe('Bureau directory, cards and filter bars on Projets', () => {
+  it('filters projects by status in one click and opens either the task board or the project sheet from the card', async () => {
+    const { user, router } = renderAt('/a/projet/projets');
+    await screen.findByText('Cuisine villa Anfa');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    await user.click(within(bar).getByRole('button', { name: 'Clôturé' }));
+    await waitFor(() => expect(screen.queryByText('Cuisine villa Anfa')).toBeNull());
+    expect(await screen.findByText('Escalier métal')).toBeInTheDocument();
+
+    const card = screen.getByRole('article', { name: 'Escalier métal' });
+    await user.click(within(card).getByRole('link', { name: 'Fiche projet' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/projet/projets/${projId(3)}`));
+  });
+
+  it('offers a direct Fiche projet shortcut from the task board control panel', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
+    const link = await screen.findByRole('link', { name: 'Fiche projet' });
+    expect(link).toHaveAttribute('href', `/a/projet/projets/${projId(1)}`);
+  });
+});

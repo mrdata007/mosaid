@@ -20,6 +20,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { TasksEmpty } from './empty';
 import { withProjectEvent } from './events';
 import { formatMinutes, parseHours, stageText, type TaskStateId } from './logic';
+import { TasksFilters } from './ProjectDirectory';
 import { useTagOptions } from './projects';
 import { TaskLinesPanel } from './timesheets';
 import { TaskTimer } from './TaskTimer';
@@ -87,6 +88,7 @@ const taskList = (key: string, defaultFilters: string[]) =>
     actionMenu: [],
     createStub: false,
     createNeeds: ['tasks.manage'],
+    banner: TasksFilters,
     empty: TasksEmpty,
   });
 
@@ -230,6 +232,7 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   titleStar: true,
   titleField: { id: 'title', labelKey: pk('fields.title'), widget: 'char', required: true, placeholderKey: pk('fields.titlePlaceholder'), get: (d) => d.title, set: (d, v) => ({ ...d, title: String(v ?? '') }) },
   title: (r) => r?.title ?? null,
+  groupLabels: [pk('directory.taskDetails'), pk('directory.taskSchedule')],
   toDraft: taskDraft,
   prefill: (state, base) => {
     if (!state || typeof state !== 'object' || !('taskCopy' in state)) return null;
