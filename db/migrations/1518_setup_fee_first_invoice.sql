@@ -11,7 +11,9 @@
 --   * 0 when that first period is yearly (waived with the annual plan).
 --   * never again: renewals and plan changes come after a payment exists, so the fee is 0.
 --   * existing subscribers who already paid are never charged (they have payments). A company made 'active' by staff without a
---     payment (a pilot, a free account) is not charged either: it is not a trial any more (never a surprise).
+--     payment (a pilot, a free account) is not charged either, never a surprise: not while it is 'active', and not after staff
+--     put it back on trial (a plan event to 'active' marks it for good). The order does not matter: a pilot activated AFTER its
+--     plan choice drops the fee already quoted (what is due is the quote, capped by the rule as it stands now).
 --   * a plan choice recorded BEFORE this migration keeps the amount it was quoted (setup 0, the column default): nobody gets a
 --     larger transfer to make than the one already announced. Re-recording the choice applies the new terms.
 -- Where it lives:
@@ -24,49 +26,110 @@
 -- (subscription list price + fee), so the discount rule of 1392 (ht <= list, reason iff ht < list) is unchanged. The invoice PDF
 -- prints the fee as its own line « Frais de mise en service ». MRR leaves the fee out.
 -- Additive only: three columns with defaults (existing rows read 0), one check, and functions restated from their latest bodies
--- (1392, 1455, 1457, 1492) with only the fee added. Old 'monthly' rows stay readable; nothing is migrated or deleted.
+-- (1392, 1455, 1457, 1492) with only the fee added. Old 'monthly' rows stay readable but can never get a new period, payment or invoice (1b); nothing is
+-- migrated or deleted. The file can be replayed by hand (guarded additions, CREATE OR REPLACE, a drift check).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Columns
 -- ---------------------------------------------------------------------------------------------
 
-ALTER TABLE public.plan_tiers ADD COLUMN setup_fee_dh integer NOT NULL DEFAULT 0 CHECK (setup_fee_dh >= 0);
-UPDATE public.plan_tiers SET setup_fee_dh = 990  WHERE code = 'atelier';
-UPDATE public.plan_tiers SET setup_fee_dh = 1990 WHERE code = 'pro';
-UPDATE public.plan_tiers SET setup_fee_dh = 3990 WHERE code = 'marches';
+-- Safe to run again by hand (review B of #646): every addition is guarded, every function is CREATE OR REPLACE, and the drift
+-- check below refuses a database where a same-named column or constraint exists with another shape.
+ALTER TABLE public.plan_tiers ADD COLUMN IF NOT EXISTS setup_fee_dh integer NOT NULL DEFAULT 0 CHECK (setup_fee_dh >= 0);
+-- only a tier still at the column default: a replay never overwrites a fee changed since
+UPDATE public.plan_tiers SET setup_fee_dh = 990  WHERE code = 'atelier' AND setup_fee_dh = 0;
+UPDATE public.plan_tiers SET setup_fee_dh = 1990 WHERE code = 'pro' AND setup_fee_dh = 0;
+UPDATE public.plan_tiers SET setup_fee_dh = 3990 WHERE code = 'marches' AND setup_fee_dh = 0;
 
-ALTER TABLE app.company_subscriptions ADD COLUMN setup_ht_centimes bigint NOT NULL DEFAULT 0 CHECK (setup_ht_centimes >= 0);
+ALTER TABLE app.company_subscriptions ADD COLUMN IF NOT EXISTS setup_ht_centimes bigint NOT NULL DEFAULT 0 CHECK (setup_ht_centimes >= 0);
 
 -- a column with a constant default is not an UPDATE: the frozen-payment trigger is not involved, existing payments read 0
-ALTER TABLE app.subscription_payments ADD COLUMN setup_ht_centimes bigint NOT NULL DEFAULT 0;
-ALTER TABLE app.subscription_payments ADD CONSTRAINT subscription_payments_setup CHECK (
-  setup_ht_centimes >= 0 AND setup_ht_centimes <= ht_centimes AND setup_ht_centimes <= list_ht_centimes);
+ALTER TABLE app.subscription_payments ADD COLUMN IF NOT EXISTS setup_ht_centimes bigint NOT NULL DEFAULT 0;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+                  WHERE conname = 'subscription_payments_setup' AND conrelid = 'app.subscription_payments'::regclass) THEN
+    ALTER TABLE app.subscription_payments ADD CONSTRAINT subscription_payments_setup CHECK (
+      setup_ht_centimes >= 0 AND setup_ht_centimes <= ht_centimes AND setup_ht_centimes <= list_ht_centimes);
+  END IF;
+END
+$$;
+
+-- drift check: the three columns have the type, default and NOT NULL this file writes, and the named check is a CHECK on the
+-- payments that bounds the fee by the invoice (a same-named object of another shape stops the migration)
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+       WHERE (table_schema, table_name, column_name, data_type) IN (('public', 'plan_tiers', 'setup_fee_dh', 'integer'),
+                                                                    ('app', 'company_subscriptions', 'setup_ht_centimes', 'bigint'),
+                                                                    ('app', 'subscription_payments', 'setup_ht_centimes', 'bigint'))
+         AND is_nullable = 'NO' AND column_default = '0') <> 3 THEN
+    RAISE EXCEPTION '1518 drift: a setup fee column exists with another type, default or nullability';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+                  WHERE conname = 'subscription_payments_setup' AND conrelid = 'app.subscription_payments'::regclass AND contype = 'c'
+                    AND pg_catalog.pg_get_constraintdef(oid) LIKE '%setup_ht_centimes <= ht_centimes%'
+                    AND pg_catalog.pg_get_constraintdef(oid) LIKE '%setup_ht_centimes <= list_ht_centimes%') THEN
+    RAISE EXCEPTION '1518 drift: subscription_payments_setup is not the check this migration writes';
+  END IF;
+END
+$$;
+
+-- ---------------------------------------------------------------------------------------------
+-- 1b. The old monthly formula is closed for any NEW period (review B of #646). Old monthly rows and their invoices stay as
+--     they are and readable; no new monthly payment (so no new invoice, no new period) and no new monthly plan choice can be
+--     written, whatever the route. Staff move such a company to quarterly or yearly at its next renewal (« Choisir la
+--     formule »): it already paid, so no setup fee.
+-- ---------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION app._subscription_no_new_monthly() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+  BEGIN
+    IF NEW.period = 'monthly' AND (TG_OP = 'INSERT' OR OLD.period IS DISTINCT FROM 'monthly') THEN
+      RAISE EXCEPTION 'monthly_closed';
+    END IF;
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app._subscription_no_new_monthly() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._subscription_no_new_monthly() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS subscription_payments_no_monthly ON app.subscription_payments;
+CREATE TRIGGER subscription_payments_no_monthly BEFORE INSERT ON app.subscription_payments
+  FOR EACH ROW EXECUTE FUNCTION app._subscription_no_new_monthly();
+DROP TRIGGER IF EXISTS company_subscriptions_no_monthly ON app.company_subscriptions;
+CREATE TRIGGER company_subscriptions_no_monthly BEFORE INSERT OR UPDATE OF period ON app.company_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION app._subscription_no_new_monthly();
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Helpers
 -- ---------------------------------------------------------------------------------------------
 
--- The fee a new plan choice (tier, period) carries for this company, in centimes HT. See the rule above.
-CREATE FUNCTION app._subscription_setup_due_centimes(p_company uuid, p_tier text, p_period text) RETURNS bigint
+-- THE rule: the fee a plan choice (tier, period) carries for this company, in centimes HT, as of now. Every amount (the
+-- snapshot, the payment-equality check, the invoice lines, the reads, the e-mails) goes through it.
+-- Review B of #646: a pilot, i.e. a company staff ever made 'active' by hand (a plan event to 'active' with no payment: the
+-- payment path only moves a company to 'active' together with a payment), is never charged, even if put back on trial since.
+CREATE OR REPLACE FUNCTION app._subscription_setup_due_centimes(p_company uuid, p_tier text, p_period text) RETURNS bigint
   LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
     SELECT CASE
              WHEN p_period IS DISTINCT FROM 'quarterly' THEN 0::bigint
              WHEN EXISTS (SELECT 1 FROM app.subscription_payments p WHERE p.company_id = p_company) THEN 0::bigint
              WHEN NOT EXISTS (SELECT 1 FROM public.companies c WHERE c.id = p_company AND c.plan_state = 'trial') THEN 0::bigint
+             WHEN EXISTS (SELECT 1 FROM public.company_plan_events e WHERE e.company_id = p_company AND e.to_state = 'active') THEN 0::bigint
              ELSE coalesce((SELECT t.setup_fee_dh::bigint * 100 FROM public.plan_tiers t WHERE t.code = p_tier), 0::bigint)
            END
   $$;
 
--- The fee still due on the company's next transfer (0 once any payment exists). NULL: no plan choice.
-CREATE FUNCTION app._subscription_due_setup(p_company uuid) RETURNS bigint
+-- The fee still due on the company's next transfer: the snapshot taken with the plan choice, but never more than the rule
+-- gives NOW (a pilot activated after its choice, a payment since: 0; a choice quoted before 1518 keeps its 0). NULL: no choice.
+CREATE OR REPLACE FUNCTION app._subscription_due_setup(p_company uuid) RETURNS bigint
   LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
-    SELECT CASE WHEN EXISTS (SELECT 1 FROM app.subscription_payments p WHERE p.company_id = s.company_id) THEN 0::bigint
-                ELSE s.setup_ht_centimes END
+    SELECT least(s.setup_ht_centimes, app._subscription_setup_due_centimes(s.company_id, s.plan_tier, s.period))
       FROM app.company_subscriptions s WHERE s.company_id = p_company
   $$;
 
 -- What the next transfer covers, HT: the plan's amount (after any discount) + the fee still due. NULL: no plan choice.
-CREATE FUNCTION app._subscription_due_ht(p_company uuid) RETURNS bigint
+CREATE OR REPLACE FUNCTION app._subscription_due_ht(p_company uuid) RETURNS bigint
   LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
     SELECT s.amount_ht_centimes + app._subscription_due_setup(p_company)
       FROM app.company_subscriptions s WHERE s.company_id = p_company
@@ -223,6 +286,10 @@ CREATE OR REPLACE FUNCTION staff.record_payment_once(p_token_hash text, p_event 
     SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'no_plan_choice';
+    END IF;
+    -- review B of #646: an old monthly choice never makes a new period; staff record a quarterly or yearly choice first
+    IF s.period NOT IN ('quarterly', 'yearly') THEN
+      RAISE EXCEPTION 'monthly_closed';
     END IF;
     SELECT * INTO t FROM public.plan_tiers x WHERE x.code = s.plan_tier;
     -- 1518: the fee only on the first payment of the company (never once a payment exists, whatever the snapshot says)
@@ -749,9 +816,9 @@ CREATE OR REPLACE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
       v_owner := app._lifecycle_owner(NEW.company_id);
       IF v_owner IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.chosen_at IS DISTINCT FROM OLD.chosen_at) THEN
         v_lang := app._lifecycle_lang(v_owner);
-        -- 1518: the transfer covers the plan and the setup fee still due (0 once a payment exists)
+        -- 1518: the transfer covers the plan and the setup fee still due, by the one rule (0 once paid, 0 for a pilot)
         v_ht := NEW.amount_ht_centimes
-                + CASE WHEN EXISTS (SELECT 1 FROM app.subscription_payments p WHERE p.company_id = NEW.company_id) THEN 0 ELSE NEW.setup_ht_centimes END;
+                + least(NEW.setup_ht_centimes, app._subscription_setup_due_centimes(NEW.company_id, NEW.plan_tier, NEW.period));
         v_vat := app._vat_centimes(v_ht, app._platform_vat_bp());
         SELECT * INTO pa FROM app.platform_payment_account x LIMIT 1;
         PERFORM app._lifecycle_enqueue(NEW.company_id, v_owner, 'plan_chosen_transfer',
