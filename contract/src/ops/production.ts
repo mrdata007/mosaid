@@ -2,7 +2,7 @@
 // propose material lines (drafts, idempotent on clientEventId); everything else is office work.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, Ok, PhotoPath, Qty, Timestamp } from './common.js';
+import { Decimal, Id, IdAnswer, Ok, PhotoPath, PositiveQty, Qty, Timestamp } from './common.js';
 import { IsoDate } from './sales.js';
 
 export const runsOpen = defineOp({
@@ -46,6 +46,19 @@ export const runsCreate = defineOp({
   output: IdAnswer,
 });
 
+/** Move part of the untouched order to a second one, with the same product, project and store. */
+export const runsSplit = defineOp({
+  name: 'runs.split',
+  input: z.strictObject({
+    clientEventId: Id,
+    runId: Id,
+    expectedQuantity: PositiveQty,
+    quantity: PositiveQty,
+    reason: z.string().trim().min(1).max(500),
+  }),
+  output: IdAnswer,
+});
+
 /** G11: the highest typed cost of a run's output (10 000 000 000,00 DH, as other money inputs). */
 export const RUN_DECLARED_COST_MAX_CENTIMES = 1_000_000_000_000;
 
@@ -85,7 +98,7 @@ export const runsClose = defineOp({
  */
 export const runsCancel = defineOp({
   name: 'runs.cancel',
-  input: z.strictObject({ runId: Id, reason: z.string().trim().min(1).max(500) }),
+  input: z.strictObject({ runId: Id, reason: z.string().trim().min(1).max(500), untouchedQuantity: PositiveQty.optional() }),
   output: Ok,
 });
 
@@ -281,6 +294,7 @@ export const shopfloorBoard = defineOp({
 export const PRODUCTION_OPS = [
   runsOpen,
   runsCreate,
+  runsSplit,
   runsClose,
   runsCancel,
   runsSetAbnormal,

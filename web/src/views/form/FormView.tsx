@@ -279,6 +279,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // FW1: before, a new Contacts / Factures fournisseurs form drew "Nouveau" filled and "Enregistrer" as a link), and
   // on a changed one in the apps with the task menu (as the Devis form). Not in the replica build (its own reference).
   const savingForm = taskMenu ? isNew || dirty : isNew && !showStubs();
+  const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
+  const saveLabel = createLabel ?? t('form.save');
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
@@ -423,8 +425,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={t('form.save')} title={t('form.save')} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
-                    <SaveIcon />{(savingForm || showActionLabels) && t('form.save')}
+                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={saveLabel} title={saveLabel} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
+                    <SaveIcon />{(savingForm || showActionLabels) && saveLabel}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
                     <RefreshIcon />{showActionLabels && <span>{t('form.discard')}</span>}
@@ -682,7 +684,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           onClose={() => blocker.reset()}
           buttons={[
             {
-              label: t('leave.save'),
+              label: createLabel ?? t('leave.save'),
               primary: true,
               onClick: () =>
                 void save().then((ok) => {

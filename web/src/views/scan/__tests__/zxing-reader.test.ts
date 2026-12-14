@@ -3,6 +3,7 @@
 import RGBLuminanceSource from '@zxing/library/esm/core/RGBLuminanceSource';
 import { describe, expect, it } from 'vitest';
 import { pictureReader } from '../zxing-decoder';
+import { encodeQr } from '../../../apps/inbox/qr';
 
 const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
 const R = L.map((c) => [...c].map((b) => (b === '1' ? '0' : '1')).join(''));
@@ -28,6 +29,31 @@ function picture(modules: string, scale = 3, rows = 40): RGBLuminanceSource {
 }
 
 describe('the JavaScript barcode reader', () => {
+  it('reads a QR code on a rectangular camera frame with in-place rotation', () => {
+    const { size, modules } = encodeQr('TEST-F24-QR');
+    const w = 640, h = 480, scale = 12;
+    const pixels = new Uint8ClampedArray(w * h).fill(255);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const row = Math.floor((y - h / 2) / scale + size / 2);
+        const col = Math.floor((x - w / 2) / scale + size / 2);
+        if (modules[row]?.[col]) pixels[y * w + x] = 0;
+      }
+    }
+    // Like HTMLCanvasElementLuminanceSource, the rotated buffer replaces
+    // the original pixels, and the object still reports the initial width.
+    const frame = new RGBLuminanceSource(pixels, w, h);
+    frame.isRotateSupported = () => true;
+    frame.rotateCounterClockwise = () => {
+      const before = pixels.slice();
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) pixels[(w - 1 - x) * h + y] = before[y * w + x]!;
+      }
+      return frame;
+    };
+    expect(pictureReader()(frame)).toBe('TEST-F24-QR');
+  });
+
   it('reads an EAN-13', () => {
     const read = pictureReader();
     expect(read(picture(ean13Modules('4006381333931')))).toBe('4006381333931');

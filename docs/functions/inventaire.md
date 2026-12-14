@@ -41,7 +41,7 @@ Operation-type cards, each only if the person may see it (never a fake 0). The c
 | Block **Inventaire** (stock.view_movements): « Valeur du stock » (needs stock_value.view), « dont au rebut : », « N produits comptés sur M » + progress bar | stock.view_movements | read only | — | — not tested: not reached in this run |
 | **Compter une zone** | stock.post | opens a new count sheet in « Une zone » mode | Ajustements de stock / nouveau | — not tested: not reached in this run |
 | Block **Derniers mouvements de stock** (last 5) + button **Historique des déplacements** | stock.view_movements | list of moves (type · date, place, quantity) | Historique des déplacements | — not tested: not reached in this run |
-| ⋮ menus, Fabrication / Point de vente cards, search | replica only | inert | — | — not in live |
+| ⋮ menus, Fabrication card, operation and depot search | Visible cards only. Fabrication requires production.manage or production.confirm. | Filter cards, open lists and create with the corresponding rights | Réceptions, Transferts internes, Livraisons, Retours, Fabrication | TEST owner FR desktop and AR phone, Magasin restricted. Point de vente deferred. |
 
 ---
 

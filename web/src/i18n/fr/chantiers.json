@@ -317,6 +317,10 @@
     "invalid": "Chaque ligne requiert un article, une unité, une quantité, un prix et un fournisseur."
   },
   "transfer": {
+    "needDepot": "Sélectionnez un dépôt de départ.",
+    "needItem": "Associez cette demande à un article du catalogue pour transférer le stock.",
+    "needQuantity": "Saisissez une quantité supérieure à 0 dans l’unité de stock de l’article.",
+    "correct": "Aller au champ à compléter",
     "title": "Transférer de l'entrepôt au chantier",
     "submit": "Transférer",
     "from": "Depuis",

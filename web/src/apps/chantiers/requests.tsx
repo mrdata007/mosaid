@@ -483,16 +483,24 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
   const depots = (locations.data ?? []).filter((l) => l.active && (l.kind === 'warehouse' || l.kind === 'vehicle'));
   const [from, setFrom] = useState('');
   const [lines, setLines] = useState<TransferLineDraft[]>(() => transferLinesOf(rec, baseUnitOf));
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [attempted, setAttempted] = useState(false);
+  const firstItem = useRef<HTMLSelectElement>(null);
+  const firstQty = useRef<HTMLInputElement>(null);
+  const depot = useRef<HTMLSelectElement>(null);
   const [eventKey] = useState(() => `site.transfer:${rec.id}:${crypto.randomUUID()}`);
   const fromValue = from || depots.find((l) => l.isDefault)?.id || '';
+  const errors = officeLineErrors(lines);
+  const first = lines.find((l) => errors[l.key]);
+  const problem = !fromValue ? 'from' : first ? errors[first.key] : null;
+  const correction = problem === 'from' ? depot : problem === 'item' ? firstItem : firstQty;
   const set = (key: string, patch: Partial<TransferLineDraft>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const asked = new Map(rec.lines.map((l) => [String(l.position), askedText(l)]));
   const submit = () => {
-    const e: Record<string, string> = officeLineErrors(lines);
-    if (!fromValue) e.from = 'from';
-    setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    setAttempted(true);
+    if (problem) {
+      correction.current?.focus();
+      return;
+    }
     const input = { requestId: rec.id, fromLocationId: fromValue, lines: lines.map((l) => ({ itemId: l.itemId!, batchId: null, qtyBase: parseQty(l.qty)! })) };
     void w.run(() => withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsToTransfer, { clientEventId, ...input })), onClose);
   };
@@ -507,7 +515,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
     >
       <Row labelKey={ck('transfer.from')}>
         {(id) => (
-          <select id={id} className="o-field__input" value={fromValue} aria-invalid={errors.from ? true : undefined} onChange={(e) => setFrom(e.target.value)}>
+          <select ref={depot} id={id} className="o-field__input" value={fromValue} aria-invalid={(attempted && !fromValue) || undefined} onChange={(e) => setFrom(e.target.value)}>
             <option value="" />
             {depots.map((l) => (
               <option key={l.id} value={l.id}>
@@ -528,7 +536,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr key={l.key} data-error={errors[l.key] || undefined}>
+              <tr key={l.key} data-error={attempted ? errors[l.key] : undefined}>
                 <td>
                   {l.label}
                   <br />
@@ -541,6 +549,8 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
                     className="o-field__input"
                     aria-label={`${label(ck('order.item'))} ${l.label}`}
                     value={l.itemId ?? ''}
+                    ref={first === l ? firstItem : undefined}
+                    aria-invalid={(attempted && errors[l.key] === 'item') || undefined}
                     onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? transferItemChange(x, e.target.value || null, baseUnitOf) : x)))}
                   >
                     <option value="" />
@@ -552,7 +562,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
                   </select>
                 </td>
                 <td>
-                  <input className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
+                  <input ref={first === l ? firstQty : undefined} aria-invalid={(attempted && errors[l.key] === 'qty') || undefined} className="o-field__input o-cw-qty" inputMode="decimal" aria-label={`${label(ck('transfer.qty'))} ${l.label}`} value={l.qty} onChange={(e) => set(l.key, { qty: e.target.value })} />
                   <span className="o-cw-baseunit" data-testid={`base-unit-${l.key}`}>{l.itemId ? unitCode(baseUnitOf(l.itemId)) : ''}</span>
                 </td>
               </tr>
@@ -561,9 +571,14 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
         </table>
       </div>
       <p className="o-cw-muted">{label(ck('transfer.unitHelp'))}</p>
-      {Object.keys(errors).length > 0 && (
+      {attempted && problem && (
         <p className="o-field__error" role="alert">
-          {label(ck('order.invalid'))}
+          {problem === 'from' ? label(ck('transfer.needDepot')) : (
+            <><bdi className="o-cw-request-label">{first?.label}</bdi>{label(ck(problem === 'item' ? 'transfer.needItem' : 'transfer.needQuantity'))}</>
+          )}
+          <button type="button" className="o-btn o-btn--secondary o-cw-correct" onClick={() => correction.current?.focus()}>
+            {label(ck('transfer.correct'))}
+          </button>
         </p>
       )}
       <Refusal error={w.error} />

@@ -459,12 +459,12 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
             <th>{label(k('sheet.item'))}</th>
             <th>{label(k('sheet.lot'))}</th>
             <th data-num>{label(k('sheet.expected'))}</th>
-            <th data-num>{label(k('sheet.counted'))}</th>
+            <th data-num className={editable ? 'o-count__counted' : undefined}>{label(k('sheet.counted'))}</th>
             <th data-num>{label(k('sheet.difference'))}</th>
             <th>{label(k('sheet.reason'))}</th>
             {costs && summary.firstCount > 0 && <th data-num>{label(costLabelKey(rec.costBasis))}</th>}
             {showValue && <th data-num>{label(k('sheet.value'))}</th>}
-            <th />
+            <th className="o-count__remove" />
           </tr>
         </thead>
         <tbody>
