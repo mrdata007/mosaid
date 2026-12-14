@@ -3,7 +3,7 @@
 // company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
 // cards) and, with ?id=, the calculation itself (editor.tsx). A calculation opened from Ventes « Nouveau devis » arrives
 // with the customer and title in the navigation state (never in the URL) and remembers it came from Ventes.
-import { calcCreate, calcHome, opportunitiesCreateCalc } from '@erp/contract';
+import { calcAiState, calcCreate, calcHome, opportunitiesCreateCalc } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -40,6 +40,9 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
   const location = useLocation();
   const from = (location.state as CalcNewState | null)?.calcNew ?? null;
   const home = useOp(calcHome, {});
+  // the same read as the front door (ai-help.tsx): the box is shown only when it says « Décrire le travail » is on
+  const aiState = useOp(calcAiState, {});
+  const aiBox = !aiState.isError && aiState.data?.suggest === true;
   const write = useCalcWrite();
   const [others, setOthers] = useState(false);
   const [picking, setPicking] = useState(from !== null);
@@ -130,7 +133,7 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
           {t('home.recent')}
         </h2>
         {home.data.recent.length === 0 ? (
-          <Empty title={t('home.emptyTitle')} help={t('home.emptyHelp')} />
+          <Empty title={t('home.emptyTitle')} help={t(aiBox ? 'home.emptyHelp' : 'home.emptyHelpManual')} />
         ) : (
           <ul className="o-calc-cards">
             {home.data.recent.map((r) => (
