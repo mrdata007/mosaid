@@ -26,3 +26,59 @@
 .o-calc-ai__basis { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; border: 0; padding: 0; margin: 0; }
 .o-calc-ai__basis legend { font-weight: 600; }
 .o-calc-ai__basis label { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 44px; }
+
+/* The front door (2026-12-14): the box « Décrivez le travail » where Mosaid IA is on, else « Nouveau devis à la main » as the big
+   primary action with one quiet line. Tokens only (spacing --mo-s-*, radius --mo-r-*, text --mo-text-* / --mo-touch-text-*,
+   touch --o-calc-touch), logical properties (FR / AR), an icon next to every word, nothing wider than 360 px, no motion. */
+.o-calc-door { gap: var(--mo-s-4); min-inline-size: 0; }
+.o-calc-door__box {
+  display: grid;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-5);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  min-inline-size: 0;
+}
+.o-calc-door__title { display: flex; align-items: center; gap: var(--mo-s-3); margin: 0; font-size: var(--mo-text-xl); line-height: var(--mo-leading-tight); }
+.o-calc-door__mark { inline-size: 1.75em; block-size: auto; flex: none; color: var(--o-color-primary); }
+.o-calc-door__run { padding: 0; border: 0; gap: var(--mo-s-3); }
+.o-calc-door__text {
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: calc(var(--o-calc-touch, var(--mo-tap-min)) * 2);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  font: inherit;
+  font-size: var(--mo-touch-text-sm);
+  border-radius: var(--mo-r-sm);
+  resize: vertical;
+}
+.o-calc-door__go, .o-calc-door__manual { display: inline-flex; align-items: center; justify-content: center; gap: var(--mo-s-3); }
+.o-calc-door__go {
+  inline-size: 100%;
+  min-block-size: calc(var(--o-calc-touch, var(--mo-tap-min)) + var(--mo-s-3));
+  font-size: var(--mo-touch-text-sm);
+  font-weight: var(--mo-weight-bold);
+}
+.o-calc-door__why, .o-calc-door__quiet { display: flex; align-items: center; gap: var(--mo-s-3); margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.o-calc-door__why { font-size: var(--mo-text-lg); }
+.o-calc-door__quiet { color: var(--o-color-muted); }
+.o-calc-door__more { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); }
+.o-calc-door__entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--o-calc-touch, var(--mo-tap-min));
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.o-calc-door__entry[aria-pressed='true'] { outline: var(--o-hairline) solid currentColor; }
+.o-calc-door__icon { inline-size: 1.25em; block-size: 1.25em; flex: none; }
+.o-calc-door .o-calc-big.o-calc-door__manual { font-weight: var(--mo-weight-bold); }
+@media (min-width: 40rem) {
+  .o-calc-door__go { inline-size: auto; justify-self: start; padding-inline: var(--mo-s-7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .o-calc-door, .o-calc-door * { transition: none; animation: none; scroll-behavior: auto; }
+}

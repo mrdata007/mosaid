@@ -1,5 +1,7 @@
 // Calculateur › Mosaid IA (phase 4a; contract ops/calc-ai.ts, api/src/ai/calc-routes.ts). Three helps on the home page:
-//   « Décrire le travail »      a short text -> a model + the answers (quantities) + a title
+//   « Décrire le travail »      a short text -> a model + the answers (quantities) + a title. Since the front door
+//                               (2026-12-14) it is the home's first box, always open; the two others are secondary entries
+//                               under it, next to « Nouveau devis à la main » (page.tsx hands that one in).
 //   « Lire un bordereau »       a tender's lines -> groups and lines (label, unit, quantity)
 //   « Lire une liste de prix »  a supplier's PDF / photo -> the PRINTED price per row (calc.templates only)
 // Mosaid IA proposes, the person decides, line by line: every proposal is a list of checkboxes. Nothing is applied until the
@@ -28,8 +30,8 @@ import {
   type CalcAiDraft,
   type OpInput,
 } from '@erp/contract';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { request } from '../../api/client';
@@ -39,6 +41,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { useAiGate } from '../../terms/ai-gate';
 import { DateInput } from '../../views/form/DateInput';
+import { InvoiceIcon, MosaidMark, PencilIcon, PictureIcon } from '../../views/icons';
 import { Loading } from '../../views/states/states';
 import { fileUrl } from '../documents/logic';
 import { money, useCalcWrite } from './ui';
@@ -90,46 +93,179 @@ function useErrorText() {
   };
 }
 
-export function CalcAiHelp() {
+/** « Nouveau devis à la main »: today's manual creation (the model choice), handed in by the home (page.tsx). */
+export interface CalcManual {
+  open: boolean;
+  onToggle: () => void;
+}
+
+/**
+ * Run answers that say Mosaid IA will not help for a while. calc_ai.state cannot know them before a click (no api change), so the
+ * first answer is remembered for this session and this month: kept in the query cache (cleared on sign-out and on a company
+ * change, never in browser storage), and forgotten after a successful run.
+ */
+export const SESSION_CODES = ['ai_budget_exceeded', 'ai_unavailable', 'ai_data_not_accepted'] as const;
+type SessionCode = (typeof SESSION_CODES)[number];
+const isSessionCode = (c: string | null): c is SessionCode => c !== null && (SESSION_CODES as readonly string[]).includes(c);
+const DOOR_KEY = ['calc_ai.door'] as const;
+type DoorMemo = { code: SessionCode; month: string } | null;
+const thisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+function useDoorMemo(): [SessionCode | null, (code: SessionCode | null) => void] {
+  const queries = useQueryClient();
+  // the query only holds what was set: a refresh of every query gives back the same value
+  const q = useQuery({ queryKey: DOOR_KEY, queryFn: () => queries.getQueryData<DoorMemo>(DOOR_KEY) ?? null, initialData: null as DoorMemo, staleTime: Infinity, gcTime: Infinity });
+  const month = thisMonth();
+  const code = q.data && q.data.month === month ? q.data.code : null;
+  return [code, (c) => queries.setQueryData<DoorMemo>(DOOR_KEY, c ? { code: c, month } : null)];
+}
+
+function subscribeOnline(cb: () => void) {
+  window.addEventListener('online', cb);
+  window.addEventListener('offline', cb);
+  return () => {
+    window.removeEventListener('online', cb);
+    window.removeEventListener('offline', cb);
+  };
+}
+/** The browser's own idea of the connection (no request): false only when it is sure there is none. */
+export function useOnline(): boolean {
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine !== false, () => true);
+}
+
+/** No network: a wave with a slash (drawn here, 16-unit grid like views/icons.tsx). */
+function OfflineIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" className={className}>
+      <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" d="M1.5 6a9.5 9.5 0 0 1 13 0M4 8.8a6 6 0 0 1 8 0M6.4 11.4a2.6 2.6 0 0 1 3.2 0M2 2l12 12" />
+    </svg>
+  );
+}
+
+/**
+ * The home's front door. Where calc_ai.state offers « Décrire le travail »: one box « Décrivez le travail » first (that help,
+ * always open), the other helps this person has under it as secondary entries, then « Nouveau devis à la main » (secondary).
+ * Where it does not (the calc_lines switch is off by default, or the role): no box, « Nouveau devis à la main » is the big primary
+ * action with one quiet line under it. A run refused for the month / the session (limit, no model, conditions not accepted), a
+ * failed run or no connection: one line under the box and the manual button becomes primary. Proposals waiting come after.
+ */
+export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children?: ReactNode }) {
   const { t } = useTranslation('calc');
-  const [help, setHelp] = useState<Help | null>(null);
+  const online = useOnline();
+  const [help, setHelp] = useState<'bordereau' | 'prices' | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [memo, setMemo] = useDoorMemo();
   const state = useOp(calcAiState, {});
   const drafts = useOp(calcAiDrafts, { status: 'proposed' });
-  // only the helps that are ON for this company and allowed for this person (switch, rights, plan, pack: calc_ai.state)
-  const helps = (['suggest', 'bordereau', 'prices'] as Help[]).filter((h) => state.data?.[h] === true);
-  // nothing to offer and nothing waiting: the block is not drawn (no dead button, no "not activated" sentence)
-  if (helps.length === 0 && (drafts.data?.length ?? 0) === 0) return null;
+  const box = state.isPending ? 'pending' : state.isError || !state.data?.suggest ? 'none' : 'box';
+  const aiFirst = box === 'box' && online && memo === null && !failed;
+  // the other helps only where ON and allowed for this person (calc_ai.state), and with a connection
+  const more = (['bordereau', 'prices'] as const).filter((h) => state.data?.[h] === true && online);
+  const waiting = drafts.data?.length ?? 0;
+
+  const manualButton = manual && (
+    <button
+      type="button"
+      className={`o-btn ${aiFirst || box === 'pending' ? 'o-btn--secondary o-calc-door__entry' : 'o-btn--primary o-calc-big'} o-calc-door__manual`}
+      aria-expanded={manual.open}
+      onClick={manual.onToggle}
+    >
+      <PencilIcon className="o-calc-door__icon" />
+      <span>{t('home.manual')}</span>
+    </button>
+  );
+  const entries = more.length > 0 && (
+    <div className="o-calc-door__more" role="group" aria-label={t('door.more')}>
+      {more.map((h) => (
+        <button key={h} type="button" className="o-btn o-btn--secondary o-calc-door__entry" aria-pressed={help === h} onClick={() => setHelp(help === h ? null : h)}>
+          {h === 'bordereau' ? <PictureIcon className="o-calc-door__icon" /> : <InvoiceIcon className="o-calc-door__icon" />}
+          <span>{t(`ai.helps.${h}`)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <section className="o-calc-ai" aria-labelledby="calc-ai-title">
-      <h2 id="calc-ai-title" className="o-calc-h2">
-        <bdi>{t('ai.title')}</bdi>
-      </h2>
-      <p className="o-calc-ai__intro">{t('ai.intro')}</p>
-      <div className="o-calc-ai__helps" role="group" aria-label={t('ai.title')}>
-        {helps.map((h) => (
-          <button key={h} type="button" className="o-btn" aria-pressed={help === h} onClick={() => setHelp(help === h ? null : h)}>
-            {t(`ai.helps.${h}`)}
-          </button>
-        ))}
-      </div>
-      {help && <Runner help={help} onDone={() => setHelp(null)} />}
-      <h3 className="o-calc-ai__sub">{t('ai.proposals')}</h3>
-      {drafts.isPending ? (
-        <Loading rows={1} />
-      ) : drafts.isError ? (
+    <section className="o-calc-ai o-calc-door" aria-labelledby="calc-ai-title" data-door={box} data-ai-first={aiFirst || undefined}>
+      {box === 'none' ? (
+        <>
+          <h2 id="calc-ai-title" className="mo-sr-only">
+            {t('door.startTitle')}
+          </h2>
+          {manualButton}
+          {!state.isError && (
+            <p className="o-calc-door__quiet">
+              <MosaidMark className="o-calc-door__icon" />
+              <span>{t('door.off')}</span>
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="o-calc-door__box">
+          <h2 id="calc-ai-title" className="o-calc-door__title">
+            <MosaidMark className="o-calc-door__mark" />
+            <span>{t('door.title')}</span>
+          </h2>
+          {box === 'pending' ? (
+            <Loading rows={3} />
+          ) : (
+            <>
+              <p className="o-calc-ai__intro" id="calc-ai-intro">
+                {t('door.help')}
+              </p>
+              <Runner
+                help="suggest"
+                door
+                primary={aiFirst}
+                disabled={!online || memo === 'ai_budget_exceeded'}
+                onDone={() => {
+                  setFailed(false);
+                  setMemo(null);
+                }}
+                onFailed={(code) => {
+                  if (isSessionCode(code)) setMemo(code);
+                  else setFailed(code !== null);
+                }}
+              />
+              {!online ? (
+                <p role="status" className="o-calc-door__why">
+                  <OfflineIcon className="o-calc-door__icon" />
+                  <span>{t('door.offline')}</span>
+                </p>
+              ) : (
+                memo !== null && (
+                  <p role="alert" className="o-calc-door__why" data-why={memo}>
+                    <MosaidMark className="o-calc-door__icon" />
+                    <span>{t(errorKey(memo))}</span>
+                  </p>
+                )
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {entries}
+      {box !== 'none' && manualButton}
+      {children}
+      {help && more.includes(help) && <Runner help={help} onDone={() => setHelp(null)} />}
+      {waiting > 0 && (
+        <>
+          <h3 className="o-calc-ai__sub">{t('ai.proposals')}</h3>
+          <ul className="o-calc-ai__list">
+            {drafts.data!.map((d) => (
+              <li key={d.id}>
+                <Proposal draft={d} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {drafts.isError && (
         <p className="o-calc-note" role="alert" data-tone="error">
           {t('errors.load')}
         </p>
-      ) : drafts.data.length === 0 ? (
-        <p className="o-calc-ai__none">{t('ai.noProposals')}</p>
-      ) : (
-        <ul className="o-calc-ai__list">
-          {drafts.data.map((d) => (
-            <li key={d.id}>
-              <Proposal draft={d} />
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );
@@ -143,7 +279,26 @@ const rowLabel = (r: { designation: string; unit: string | null }): string => (r
 const docsInput: OpInput<typeof driveDocumentsList> = { filters: [], groupBy: null, groupKey: null, search: null, sort: { field: 'updated', dir: 'desc' }, offset: 0, limit: 60, folderId: null, tagIds: [], linked: null, docType: null, anyVaultType: false };
 const tendersInput: OpInput<typeof tendersList> = { filters: ['open'], groupBy: null, groupKey: null, search: null, sort: { field: 'deadline', dir: 'asc' }, offset: 0, limit: 50 };
 
-function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
+/**
+ * One help's form and run. `door`: the « Décrivez le travail » box of the home (no own label: the box's title names the field).
+ * `onFailed`: the refusal code (or 'echec') after a run that brought nothing, null when a new run starts.
+ */
+function Runner({
+  help,
+  onDone,
+  door = false,
+  primary = true,
+  disabled = false,
+  onFailed,
+}: {
+  help: Help;
+  onDone: () => void;
+  door?: boolean;
+  primary?: boolean;
+  /** door only: the field and its button are greyed (no connection, the month's limit); the typed text stays */
+  disabled?: boolean;
+  onFailed?: (code: string | null) => void;
+}) {
   const { t } = useTranslation('calc');
   const { transport } = useSession();
   const queries = useQueryClient();
@@ -173,12 +328,13 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
         : { clientEventId, task: 'prices' as const, documentId: doc };
   const run = () =>
     guard(async () => {
-      if (busy || !ready) return;
+      if (busy || !ready || disabled) return;
       const key = JSON.stringify([help, text.trim(), tender, fromN, doc]);
       if (event.current?.key !== key) event.current = { key, id: crypto.randomUUID() };
       setBusy(true);
       setError(null);
       setFailure(null);
+      onFailed?.(null);
       try {
         // « Lire un bordereau » builds on the calculation linked to the tender: made first, with no model and for free (or found again)
         // Only the owner may make it: anyone else goes on to the run, which answers not_found while no calculation is linked.
@@ -193,23 +349,42 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
         await queries.invalidateQueries({ queryKey: [calcAiDrafts.name] });
         // a finished run (proposal or failure) is never replayed by a retry: the next click is a new run, a new call
         if (a.status !== 'en_cours') event.current = null;
-        if (a.status === 'propose') onDone();
-        else setFailure(a.status === 'en_cours' ? 'en_cours' : (a.errorCode ?? 'other'));
+        if (a.status === 'propose') {
+          if (door) setText('');
+          onDone();
+        } else {
+          setFailure(a.status === 'en_cours' ? 'en_cours' : (a.errorCode ?? 'other'));
+          if (a.status !== 'en_cours') onFailed?.('echec');
+        }
       } catch (e) {
         setError(e);
+        onFailed?.(e instanceof ApiFailure ? e.code : 'generic');
       } finally {
         setBusy(false);
       }
     });
 
   return (
-    <div className="o-calc-ai__run">
-      {help === 'suggest' && (
-        <label className="o-calc-ai__field">
-          <span>{t('ai.suggest.label')}</span>
-          <textarea value={text} maxLength={500} rows={3} placeholder={t('ai.suggest.placeholder')} disabled={busy} onChange={(e) => setText(e.target.value)} />
-        </label>
-      )}
+    <div className={door ? 'o-calc-ai__run o-calc-door__run' : 'o-calc-ai__run'}>
+      {help === 'suggest' &&
+        (door ? (
+          <textarea
+            className="o-calc-door__text"
+            aria-labelledby="calc-ai-title"
+            aria-describedby="calc-ai-intro"
+            value={text}
+            maxLength={500}
+            rows={3}
+            placeholder={t('ai.suggest.placeholder')}
+            disabled={busy || disabled}
+            onChange={(e) => setText(e.target.value)}
+          />
+        ) : (
+          <label className="o-calc-ai__field">
+            <span>{t('ai.suggest.label')}</span>
+            <textarea value={text} maxLength={500} rows={3} placeholder={t('ai.suggest.placeholder')} disabled={busy} onChange={(e) => setText(e.target.value)} />
+          </label>
+        ))}
       {help === 'bordereau' && (
         <>
           <label className="o-calc-ai__field">
@@ -249,15 +424,21 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
           {docs.data && pictures.length === 0 && <p className="o-calc-ai__none">{t('ai.prices.none')}</p>}
         </>
       )}
-      <button type="button" className="o-btn o-btn--primary" disabled={busy || !ready} onClick={run}>
-        {t(`ai.${help}.run`)}
+      <button
+        type="button"
+        className={`o-btn ${primary ? 'o-btn--primary' : 'o-btn--secondary'}${door ? ' o-calc-door__go' : ''}`}
+        disabled={busy || !ready || disabled}
+        onClick={run}
+      >
+        {door && <MosaidMark className="o-calc-door__icon" />}
+        {door ? <span>{t('door.go')}</span> : t(`ai.${help}.run`)}
       </button>
       {busy && (
         <p role="status" className="o-calc-ai__running">
           {t('ai.running')}
         </p>
       )}
-      {error !== null && (
+      {error !== null && !(door && error instanceof ApiFailure && isSessionCode(error.code)) && (
         <p role="alert" className="o-calc-note" data-tone="error">
           {help === 'bordereau' && error instanceof ApiFailure && error.code === 'not_found' ? t('ai.errors.no_calc') : errorText(error)}
         </p>
