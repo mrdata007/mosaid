@@ -288,13 +288,51 @@ describe('front door: when Mosaid IA cannot help', () => {
   });
 });
 
+describe('front door: the empty list says only what is on the page', () => {
+  const AI_FR = 'Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.';
+  const MANUAL_FR = 'Cliquez sur « Nouveau devis à la main » et choisissez un modèle.';
+  const AI_AR = 'صف العمل لـ Mosaid IA، أو اضغط على «عرض سعر جديد يدويا» واختر نموذجا.';
+  const MANUAL_AR = 'اضغط على «عرض سعر جديد يدويا» واختر نموذجا.';
+
+  it('French: the box shown -> the Mosaid IA sentence; off, role, state error or still loading -> the manual one only', () => {
+    show();
+    expect(screen.getByText(AI_FR)).toBeTruthy();
+    expect(screen.queryByText(MANUAL_FR)).toBeNull();
+    for (const set of [
+      () => reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: true }),
+      () => errors.set(calcAiState.name, new ApiFailure(403, 'forbidden_role')),
+      () => reads.delete(calcAiState.name),
+    ]) {
+      cleanup();
+      reads.set(calcAiState.name, { suggest: true, bordereau: false, prices: false });
+      errors.clear();
+      set();
+      show();
+      expect(screen.getByText(MANUAL_FR)).toBeTruthy();
+      expect(screen.queryByText(/Mosaid IA, ou cliquez/)).toBeNull();
+    }
+  });
+
+  it('Arabic: the same two sentences', async () => {
+    await setLanguage('ar');
+    show();
+    expect(screen.getByText(AI_AR)).toBeTruthy();
+    cleanup();
+    reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
+    show();
+    expect(screen.getByText(MANUAL_AR)).toBeTruthy();
+    expect(screen.queryByText(AI_AR)).toBeNull();
+    expect(MANUAL_AR).not.toMatch(/[٠-٩۰-۹]|[A-Za-z]{4,}/);
+  });
+});
+
 describe('front door: French and Arabic', () => {
   const flat = (o: unknown, p = ''): [string, string][] =>
     Object.entries(o as Record<string, unknown>).flatMap(([k, v]) => (typeof v === 'object' && v !== null ? flat(v, `${p}${k}.`) : [[`${p}${k}`, String(v)] as [string, string]]));
 
   it('every new key exists in both languages; the Arabic is Arabic, Mosaid IA stays in Latin letters, never « Said »', () => {
-    const keys = [...flat(fr.door, 'door.'), ['home.manual', fr.home.manual] as [string, string], ['ai.suggest.placeholder', fr.ai.suggest.placeholder] as [string, string]];
-    const arAll = new Map([...flat(ar.door, 'door.'), ['home.manual', ar.home.manual], ['ai.suggest.placeholder', ar.ai.suggest.placeholder]]);
+    const keys = [...flat(fr.door, 'door.'), ['home.manual', fr.home.manual] as [string, string], ['home.emptyHelpManual', fr.home.emptyHelpManual] as [string, string], ['ai.suggest.placeholder', fr.ai.suggest.placeholder] as [string, string]];
+    const arAll = new Map([...flat(ar.door, 'door.'), ['home.manual', ar.home.manual], ['home.emptyHelpManual', ar.home.emptyHelpManual], ['ai.suggest.placeholder', ar.ai.suggest.placeholder]]);
     for (const [k, v] of keys) {
       const a = arAll.get(k) ?? '';
       expect([k, a.length > 0]).toEqual([k, true]);
