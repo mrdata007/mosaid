@@ -8,6 +8,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { BaseHint } from './editor';
 import { centimesOf, dayText, unitText } from './logic';
@@ -90,7 +91,7 @@ export function RatesPage() {
       </>
     );
   return (
-    <div className="o-list-view o-calc">
+    <div className="o-list-view o-calc" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">{body}</div>
     </div>

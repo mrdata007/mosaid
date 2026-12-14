@@ -232,3 +232,16 @@ describe('phone wizard', () => {
     expect(within(cards[1] as HTMLElement).getByRole('textbox', { name: 'Coût unitaire (DH)' })).toBeTruthy();
   });
 });
+
+describe('Calculateur Bureau styles', () => {
+  it('scopes Bureau rules to data-bureau="page", preserves 48x48 phone touch targets, and fits long sale prices', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(process.cwd(), 'src/apps/calculateur/calc.css'), 'utf8');
+    expect(css).toMatch(/html\[data-customer\]\s+\.o-calc\[data-bureau="page"\]/);
+    expect(css).toMatch(/@media\s*\(width\s*<\s*48em\)[\s\S]*--o-calc-touch:\s*var\(--mo-s-10\)/);
+    expect(css).toMatch(/@media\s*\(width\s*<\s*48em\)[\s\S]*min-block-size:\s*var\(--mo-s-10\)/);
+    expect(css).toMatch(/@media\s*\(width\s*<\s*48em\)[\s\S]*min-inline-size:\s*var\(--mo-s-10\)/);
+    expect(css).toMatch(/\.o-calc-bigprice\s*\{\s*container-type:\s*inline-size;\s*\}/);
+  });
+});
