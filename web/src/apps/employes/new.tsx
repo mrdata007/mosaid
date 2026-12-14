@@ -14,6 +14,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
 import { FacePicker, Field, uploadFace } from '../parametres/ui';
 import { WORKER_KINDS, WORKER_TRADES, workerCreateInput } from './logic';
+import '../../views/bureau/bureau.css';
 import '../parametres/parametres.css';
 
 export function NewEmployeePage() {
@@ -55,7 +56,7 @@ export function NewEmployeePage() {
 
   const localError = failure instanceof Error && (failure.message === 'too_large' || failure.message === 'unsupported') ? t(`new.${failure.message}`) : undefined;
   return (
-    <div className="o-form-view">
+    <div className="o-form-view o-employee-new" data-bureau="form">
       <ControlPanel
         start={
           <>
@@ -77,7 +78,7 @@ export function NewEmployeePage() {
           <div className="o-sheet__groups">
             <div className="o-sheet__group">
               <Field label={t('fields.displayName')} htmlFor={ids.name} error={tried && nameMissing ? t('new.required') : null}>
-                <input id={ids.name} className="o-field__input" value={name} disabled={busy} placeholder={t('fields.displayNamePlaceholder')} onChange={(e) => setName(e.target.value)} />
+                <input required dir="auto" id={ids.name} className="o-field__input" value={name} disabled={busy} placeholder={t('fields.displayNamePlaceholder')} onChange={(e) => setName(e.target.value)} />
               </Field>
               <Field label={t('fields.trade')} htmlFor={ids.trade}>
                 <input id={ids.trade} className="o-field__input" list={`${ids.trade}-list`} value={trade} disabled={busy} maxLength={60} onChange={(e) => setTrade(e.target.value)} />

@@ -13,6 +13,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
+import '../../views/bureau/bureau.css';
 import { stateKey, TASK_STATES } from './logic';
 import { pk, Refusal, Row } from './ui';
 
@@ -57,7 +58,7 @@ export function AnalysePage() {
       </div>
     );
   return (
-    <div className="o-pj-page">
+    <div className="o-pj-page" data-bureau="list" data-std="">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content">{body}</div>
     </div>
@@ -154,7 +155,7 @@ export function TagsPage() {
       </table>
     );
   return (
-    <div className="o-pj-page">
+    <div className="o-pj-page" data-bureau="list" data-std="">
       <ControlPanel
         start={
           <>

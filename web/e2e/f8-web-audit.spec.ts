@@ -225,9 +225,10 @@ test.describe('F8 Web Front-End Audit', () => {
           expect(b.height).toBeGreaterThanOrEqual(44);
         }
       } else {
-        // Desktop stays compact (31 px) so desktop layouts do not shift
+        // Bureau uses a full desktop touch target on both axes, in both languages.
         for (const b of pagerBoxes) {
-          expect(b.width).toBeLessThanOrEqual(32);
+          expect(b.width).toBe(44);
+          expect(b.height).toBe(44);
         }
       }
 

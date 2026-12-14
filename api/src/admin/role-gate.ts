@@ -42,6 +42,7 @@ export const ADMIN_ROUTE_ROLES: Readonly<Record<string, AdminRouteRole>> = Objec
   'GET /admin/v1/tenants/filters': 'lecture',
   'GET /admin/v1/tenants/search': 'lecture',
   'GET /admin/v1/tenants/:id/overview': 'lecture',
+  'GET /admin/v1/tenants/:id/activation-ref': 'lecture', // 1519
   'GET /admin/v1/renewals': 'lecture',
   'GET /admin/v1/executive': 'lecture',
   'POST /admin/v1/tenants/:id/activate-virement': 'admin',

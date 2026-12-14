@@ -3,6 +3,7 @@
 //   GET  /admin/v1/tenants/filters                  lecture      the cities seen in the directory
 //   GET  /admin/v1/tenants/search?q=                lecture      command palette: top 8
 //   GET  /admin/v1/tenants/:id/overview             lecture      profile, seats, modules, billing timeline, price grid
+//   GET  /admin/v1/tenants/:id/activation-ref       lecture      1519: references and recorded discount for the activation form
 //   POST /admin/v1/tenants/:id/activate-virement    admin        plan choice + payment, one transaction
 //   GET  /admin/v1/renewals?days=14                 lecture      expiring soon or overdue, oldest first
 //   GET  /admin/v1/executive                        lecture      KPIs with the previous period
@@ -15,6 +16,7 @@ import {
   AdminActivateVirementAnswer,
   AdminActivateVirementBody,
   AdminExecutiveAnswer,
+  AdminTenantActivationRefAnswer,
   AdminRenewalsAnswer,
   AdminRenewalsQuery,
   AdminTenantFiltersAnswer,
@@ -114,6 +116,16 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
     if (!r) throw new AdminError(404, 'not_found');
     const events = (r.planEvents as Rec[] | null) ?? [];
     return AdminTenantOverviewAnswer.parse({ ...r, createdAt: iso(r.createdAt), planEvents: events.map((e) => ({ ...e, at: iso(e.at), note: e.note ?? null })) });
+  });
+
+  // 1519: a separate read (the overview keeps the shape older API versions parse, so an image rollback stays safe)
+  app.get<{ Params: { id: string } }>('/admin/v1/tenants/:id/activation-ref', { config: readLimit }, async (req) => {
+    const th = tokenHashOf(req);
+    const id = uuidParam(req.params.id);
+    const rows = await staffCall(pool, th, (c) => c.query<{ r: Rec }>('SELECT staff.activation_ref_get($1, $2) AS r', [th, id]));
+    const r = rows[0]?.r;
+    if (!r) throw new AdminError(404, 'not_found');
+    return AdminTenantActivationRefAnswer.parse(r);
   });
 
   app.get('/admin/v1/renewals', { config: readLimit }, async (req) => {

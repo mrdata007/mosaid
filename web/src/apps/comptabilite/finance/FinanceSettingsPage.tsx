@@ -103,7 +103,7 @@ export function FinanceSettingsPage() {
   };
 
   return (
-    <div className="mo-fin-page" data-finance-settings="">
+    <div className="mo-fin-page" data-bureau="journal" data-finance-settings="">
       <header className="mo-fin-header">
         <h1>{t('financeAgent.settingsTitle')}</h1>
       </header>

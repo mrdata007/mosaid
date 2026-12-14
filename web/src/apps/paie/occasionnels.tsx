@@ -452,7 +452,7 @@ function PaymentView({ id, listTo }: { id: string; listTo: string }) {
   }
 
   return (
-    <div className="o-list-view o-pa o-pa-occ">
+    <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content">
         <Link className="o-pa-back" to={listTo}>
@@ -590,7 +590,7 @@ function YearList() {
     );
 
   return (
-    <div className="o-list-view o-pa o-pa-occ">
+    <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
         end={

@@ -119,6 +119,18 @@
     "tasks_one": "{{count}} tâche ouverte",
     "tasks_other": "{{count}} tâches ouvertes"
   },
+  "directory": {
+    "all": "Tous",
+    "filters": "Filtres des projets",
+    "byStatus": "Par statut",
+    "sheet": "Fiche projet",
+    "hours": "Heures",
+    "tasksFilters": "Filtres des tâches",
+    "sectionInfo": "Informations du projet",
+    "sectionTracking": "Pilotage et suivi",
+    "taskDetails": "Détails de la tâche",
+    "taskSchedule": "Planification"
+  },
   "create": {
     "readOnly": "Vous pouvez consulter les projets. Une personne autorisée à gérer les projets peut en créer un.",
     "title": "Créer un projet",

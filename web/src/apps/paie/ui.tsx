@@ -65,9 +65,11 @@ export function useMonthName() {
 
 /** A day and time of the run's history in the screen's language. */
 export function useWhen() {
-  const { i18n } = useTranslation('paie');
-  return (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(iso));
+  const time = new Intl.DateTimeFormat('fr-MA', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'Africa/Casablanca', numberingSystem: 'latn',
+  });
+  return (iso: string) => time.format(new Date(iso));
 }
 
 /** The rubric's name in the screen's language (the company's pay_rubrics), its code while they load. */

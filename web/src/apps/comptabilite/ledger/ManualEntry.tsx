@@ -71,7 +71,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
           <DateInput id={id + '-day'} value={date} onChange={v => { setDate(v); setTyped(v); }}
             onDraftChange={v => { setTyped(v); cmd.clearError(); }} required disabled={cmd.busy} />
         </div>
-        <label className="o-field">{label('compta:books.label')}
+        <label className="o-field"><span>{label('compta:books.label')}</span>
           <input className="o-field__input" value={title} maxLength={200} required
             onChange={e => { setTitle(e.target.value); cmd.clearError(); }} />
         </label>
@@ -86,7 +86,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
         const issue = review.issues[index];
         return <fieldset className="mo-od-line" key={line.key} disabled={cmd.busy}>
           <legend>{label(k('line'))} {index + 1}</legend>
-          <label className="o-field">{label('compta:books.account')}
+          <label className="o-field"><span>{label('compta:books.account')}</span>
             <input className="o-field__input" value={line.account} list={id + '-chart'} required dir="ltr"
               placeholder={label('compta:books.search')} autoComplete="off"
               onChange={e => update(line.key, { account: e.target.value, partner: '', partnerId: '' })} />
@@ -116,7 +116,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
       </div>
       {tried && review.issue && <p role="alert">{label(k(review.issue))}</p>}
       {cmd.error != null && (refusal ? <p role="alert">{label(refusal)}</p> : <ErrorState error={cmd.error} />)}
-      <div className="o-pf-bar">
+      <div className="o-pf-bar mo-od-actions">
         <button type="button" className="o-btn o-btn--primary" disabled={cmd.busy} onClick={() => void post()}>{label(k('post'))}</button>
         {!cmd.busy && <Link className="o-link" to={reportUrl('journal-cgnc', range, { journal: 'OD' })}>{label('compta:money.cancel')}</Link>}
       </div>

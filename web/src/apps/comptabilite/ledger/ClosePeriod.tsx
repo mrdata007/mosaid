@@ -19,6 +19,7 @@ import { closeKey as k, messageKey, useLedgerCommand } from './commands';
 import { base, reportUrl } from './model';
 import { calendar, monthAction, monthInput, type MonthRights, type Period, type TimeSlot } from './periods';
 import './ledger.css';
+import './month-end.css';
 
 type Settings = OpOutput<typeof ledgerSettings>;
 type Check = { code: string; label: string; diffCentimes: string; blocking: boolean };
@@ -43,7 +44,7 @@ function Checks({ rows }: { rows: Check[] }) {
           const name = i18n.t(`close.check.${code}` as 'close.check.balanced', { ns: 'compta', defaultValue: r.label });
           const value = BigInt(r.diffCentimes);
           return (
-            <li key={r.code}>
+            <li key={r.code} data-matched={value === 0n}>
               <bdi>{name}{suffix && /^\d+$/.test(suffix) ? divider + suffix : ''}</bdi>{divider}
               {value === 0n ? label(k('matched')) : <>
                 {label(k(r.blocking ? 'blocking' : 'advisory'))}{divider}
@@ -156,8 +157,13 @@ function Month({ p, action, vatPeriod }: { p: TimeSlot; action: ReturnType<typeo
   const reconcile = openable(base + 'rapprocher');
   return (
     <>
-      <p><strong>{label(k(p.status))}</strong>{divider}{label(k('entries'))}{divider}{p.entries}</p>
-      <nav className="o-pf-bar" aria-label={label(k('review'))}>
+      <div className="mo-book-period">
+        <strong>{label(k(p.status))}</strong>
+        <span>{label(k('entries'))}</span>
+        <bdi>{p.entries}</bdi>
+      </div>
+      <h2>{label(k('review'))}</h2>
+      <nav className="o-pf-bar mo-close-nav" aria-label={label(k('review'))}>
         {reconcile && <Link className="o-link" to={reconcile}>{label('compta:menu.rapprocher')}</Link>}
         <Link className="o-link" to={base + 'declaration-tva?asOf=' + p.endDate}>{label('compta:menu.declaration-tva')}</Link>
         <Link className="o-link" to={reportUrl('journal-cgnc', range)}>{label('compta:menu.journal-cgnc')}</Link>
@@ -239,7 +245,7 @@ export function ClosePeriod() {
   const settings = useOp(ledgerSettings, {});
   const rights = { owner: plan?.isOwner === true, close: permissions.has('periods.close') && plan?.access === 'full' };
   return (
-    <div className="o-pf-view mo-books">
+    <div className="o-pf-view mo-books" data-bureau="books" data-report="close">
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
         <p className="o-pf-legal">{label(k('latePosting'))}</p>

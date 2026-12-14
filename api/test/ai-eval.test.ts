@@ -84,7 +84,7 @@ describe('run and report', () => {
   });
 
   it('monthly cost per company: average cost per call x volume; avoided STT / OCR only for multimodal models; unknown price stays unknown', async () => {
-    const results = await runEval(suite, [target('google', 'gemini-4-neon'), target('bedrock', 'global.amazon.ergo-1.0', { reasoningEffort: 'low' }), target('google', 'gemini-4-hydrogen')], { adapters: oracleAdapters(suite), prices: DEFAULT_PRICES });
+    const results = await runEval(suite, [target('google', 'gemini-4-neon'), target('bedrock', 'global.amazon.ergo-1.0', { reasoningEffort: 'low' }), target('google', 'gemini-unpriced-test'), target('google', 'gemini-4-hydrogen')], { adapters: oracleAdapters(suite), prices: DEFAULT_PRICES });
     const neon = monthlyCost(suite, results[0]!);
     // Oracle: 900 in + 60 out per call at 3 / 15 USD per million = 0.0036 USD.
     const calls = neon.covered.reduce((n, w) => n + (suite.monthlyCalls[w] ?? 0), 0);
@@ -97,6 +97,8 @@ describe('run and report', () => {
     expect(ergo.modelUsd).toBeCloseTo(0.00108 * calls, 6);
     expect(ergo).toMatchObject({ avoidedUsd: 0 });
     expect(monthlyCost(suite, results[2]!)).toMatchObject({ modelUsd: null, netUsd: null });
+    // Hydrogen (text chat since 2026-12-14): 900 x 1.5 + 60 x 7.5 per million = 0.0018 USD a call.
+    expect(monthlyCost(suite, results[3]!).modelUsd).toBeCloseTo(0.0018 * calls, 6);
   });
 });
 

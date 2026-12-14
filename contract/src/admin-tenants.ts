@@ -172,6 +172,23 @@ export const AdminTenantOverviewAnswer = z.strictObject({
   planEvents: z.array(z.strictObject({ at: z.string(), fromState: z.string(), toState: z.string(), note: z.string().nullable() })),
 });
 
+/**
+ * GET /admin/v1/tenants/:id/activation-ref (1519, staff.activation_ref_get): what « Activer un virement » needs beside the overview.
+ * paymentRef: the reference an activation keeping the plan and the period records (null: no plan choice yet); nextPaymentRef: the
+ * one an activation changing the plan or the period records (a new plan choice first). listHtCentimes / discountReason: the
+ * recorded discount. A separate read so the overview keeps the shape older API versions parse (rollback-safe).
+ */
+export const AdminTenantActivationRefAnswer = z.strictObject({
+  companyId: z.uuid(),
+  planTier: PlanTier.nullable(),
+  period: z.string().nullable(),
+  paymentRef: z.string().nullable(),
+  nextPaymentRef: z.string(),
+  amountHtCentimes: z.number().int().nullable(),
+  listHtCentimes: z.number().int().nullable(),
+  discountReason: z.string().nullable(),
+});
+
 /** One KPI: the figure now and for the previous period. */
 const Kpi = z.strictObject({ value: z.number(), previous: z.number() });
 /** GET /admin/v1/executive : MRR (centimes HT per month), paying companies, trials, expiring in 14 days, weekly activity (tenths of a percent). */

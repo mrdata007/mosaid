@@ -368,7 +368,7 @@ export function ReprisePage() {
   }
 
   return (
-    <div className="o-list-view o-pa o-pa-occ">
+    <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('reprise.intro')}</p>

@@ -550,7 +550,7 @@ export function CashForecastPage() {
 
   if (!enabled) {
     return (
-      <div className="mo-cf-page">
+      <div className="mo-cf-page" data-bureau="journal">
         <Empty title={t('cashForecast.offTitle')} help={t('cashForecast.offHelp')} />
         {company.data.isOwner && (
           <p>
@@ -578,7 +578,7 @@ export function CashForecastPage() {
   };
 
   return (
-    <div className="mo-cf-page">
+    <div className="mo-cf-page" data-bureau="journal">
       <header className="mo-cf-header">
         <div>
           <h1>{t('cashForecast.title')}</h1>

@@ -13,6 +13,11 @@ export interface TextChatToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  /**
+   * Google's thoughtSignature on this functionCall part, sent back unchanged with the call on the next round.
+   * Gemini 3 / 4 reject (400) a tool round whose first functionCall comes back without its signature.
+   */
+  signature?: string;
 }
 
 export interface TextChatToolResult {
@@ -66,7 +71,12 @@ function toGeminiContents(messages: TextChatTurnMessage[]): Record<string, unkno
     role: m.role,
     parts: m.parts.map((p) => {
       if (p.kind === 'text') return { text: p.text };
-      if (p.kind === 'functionCall') return { functionCall: { name: p.call.name, args: p.call.args } };
+      if (p.kind === 'functionCall') {
+        return {
+          functionCall: { name: p.call.name, args: p.call.args },
+          ...(p.call.signature !== undefined ? { thoughtSignature: p.call.signature } : {}),
+        };
+      }
       return { functionResponse: { name: p.result.name, response: p.result.response } };
     }),
   }));
@@ -75,7 +85,7 @@ function toGeminiContents(messages: TextChatTurnMessage[]): Record<string, unkno
 interface GenerateContentResponse {
   candidates?: {
     content?: {
-      parts?: { text?: unknown; functionCall?: { name?: unknown; args?: unknown } }[];
+      parts?: { text?: unknown; thought?: unknown; thoughtSignature?: unknown; functionCall?: { name?: unknown; args?: unknown } }[];
     };
   }[];
   usageMetadata?: {
@@ -84,6 +94,15 @@ interface GenerateContentResponse {
     thoughtsTokenCount?: unknown;
   };
 }
+
+/**
+ * generationConfig of every text chat call. Gemini 4 Hydrogen (TEXT_CHAT_MODEL since 2026-12-14) thinks at level
+ * 'high' by default and its thinking counts inside maxOutputTokens, so a default-level call could spend the 1024
+ * tokens thinking and come back cut short or empty. Level 'low' is what the 2026-12-14 test set measured (95 % pass,
+ * 128 output tokens per call on average, thinking included). 1024 stays: 4 rounds x 1024 = the 4 096 output tokens the
+ * database reserves per question (app._ai_worst_case 'text_chat'). No temperature: Gemini 4 ignores it.
+ */
+export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
 
 export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): TextChatModelClient {
   return {
@@ -94,7 +113,7 @@ export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): Te
         systemInstruction: { parts: [{ text: req.systemText }] },
         contents: toGeminiContents(req.messages),
         ...(req.tools.length > 0 ? { tools: [{ functionDeclarations: req.tools }] } : {}),
-        generationConfig: { maxOutputTokens: 1024, temperature: 0.2 },
+        generationConfig: TEXT_CHAT_GENERATION_CONFIG,
       };
       let res: Awaited<ReturnType<TextChatFetch>>;
       try {
@@ -119,12 +138,14 @@ export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): Te
       const toolCalls: TextChatToolCall[] = [];
       let callIndex = 0;
       for (const p of parts) {
-        if (typeof p.text === 'string' && p.text.trim() !== '') texts.push(p.text);
+        // Thought summaries (thought: true) are never shown to the user.
+        if (typeof p.text === 'string' && p.text.trim() !== '' && p.thought !== true) texts.push(p.text);
         if (p.functionCall && typeof p.functionCall.name === 'string') {
           const args = p.functionCall.args && typeof p.functionCall.args === 'object' && !Array.isArray(p.functionCall.args)
             ? (p.functionCall.args as Record<string, unknown>)
             : {};
-          toolCalls.push({ id: `call-${++callIndex}`, name: p.functionCall.name, args });
+          const signature = typeof p.thoughtSignature === 'string' && p.thoughtSignature !== '' ? p.thoughtSignature : undefined;
+          toolCalls.push({ id: `call-${++callIndex}`, name: p.functionCall.name, args, ...(signature !== undefined ? { signature } : {}) });
         }
       }
       const usage: TextChatModelUsage = {
