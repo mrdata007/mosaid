@@ -429,10 +429,15 @@ html[data-customer] .o-inbox[data-bureau="list"] {
     padding: var(--mo-s-2) var(--bureau-pad) var(--bureau-pad);
     gap: var(--mo-s-4);
     grid-template-columns: var(--o-inbox-panel) minmax(0, 1fr);
-    align-items: start;
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
   }
 
   .o-inbox__panel {
+    align-self: start;
+    max-block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
     padding: var(--mo-s-3);
     border: 0;
     border-radius: var(--bureau-radius);
@@ -505,8 +510,9 @@ html[data-customer] .o-inbox[data-bureau="list"] {
 
   .o-inbox__main {
     background: transparent;
-    padding: 0;
-    overflow: visible;
+    padding: var(--mo-s-1);
+    overflow: auto;
+    min-block-size: 0;
   }
 
   .o-list__scroll {
@@ -1055,12 +1061,16 @@ html[data-customer] .o-inbox-proposals[data-bureau="list"] {
       flex-direction: column;
       align-items: stretch;
       gap: var(--mo-s-3);
-      padding-block-end: var(--mo-s-11);
-      overflow-y: auto;
+      padding-block-end: 0;
+      overflow: hidden;
     }
 
     .o-inbox__main {
+      flex: 1;
+      min-block-size: 0;
       inline-size: 100%;
+      overflow: auto;
+      padding: var(--mo-s-1) var(--mo-s-1) var(--mo-s-11);
     }
 
     .o-inbox__panel {
