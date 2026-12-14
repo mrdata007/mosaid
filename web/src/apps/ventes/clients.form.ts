@@ -18,6 +18,7 @@ import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './who
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PATH } from './links';
 import { normalizeNumberText } from '../../views/form/parse';
+import { shareRecord } from '../../views/form/share-record';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -173,6 +174,35 @@ const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<Custo
 
 const EDIT = ['partners.edit'] as const;
 
+// Start with the new form's defaults, including empty legal IDs, certificate and phone.
+export function duplicatePartner<D extends CustomerDraft>(source: Pick<Customer, 'isCompany' | 'address' | 'city' | 'paymentTermsDays'>, base: D): D {
+  return {
+    ...base, isNew: true, kind: source.isCompany ? 'company' : 'individual',
+    address: source.address ?? '', city: source.city ?? '',
+    paymentTermsDays: source.paymentTermsDays == null ? '' : String(source.paymentTermsDays),
+  };
+}
+
+export function partnerGear<R extends { name: string; active: boolean }>(r: R, setActive: NonNullable<FormAction<R>['run']>): FormAction<R>[] {
+  if (!r.active) return [
+    { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: setActive },
+    shareRecord<R>(),
+  ];
+  return [
+    { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: setActive },
+    { id: 'duplicate', labelKey: 'ventes:clientForm.actions.duplicate', opens: 'duplicate', needs: EDIT },
+    shareRecord<R>(),
+    {
+      id: 'delete', labelKey: 'ventes:clientForm.actions.delete', needs: EDIT, destructive: true,
+      confirm: {
+        titleKey: 'views:actionsMenu.removePartner', bodyKey: 'views:actionsMenu.keepPartner',
+        confirmKey: 'ventes:clientForm.actions.archive', values: (x) => ({ name: x.name }),
+      },
+      run: setActive,
+    },
+  ];
+}
+
 /**
  * FW2 (MOS-UX-011): an invoice is confirmed only with the customer's address (invoice_mention_rules buyer.address,
  * every customer) and, for a company, its ICE (buyer.ice, business customers only: 0654). Said under the empty field.
@@ -197,6 +227,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   chatter: (r) => ({ recordType: 'customer', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
+  duplicate: duplicatePartner,
   validate(d, rec) {
     const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
@@ -217,16 +248,13 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   steps: [],
   extraSteps: [],
   actions: () => [],
-  // K-10 gear: Archiver (live, customers.update active) · Bloquer le client (0186) · Dupliquer · Supprimer · … (stubs)
   gear(r) {
     if (!r) return [];
-    const stub = (id: string): FormAction<Customer> => ({ id, labelKey: `ventes:clientForm.actions.${id}` as FormAction<Customer>['labelKey'], stub: true });
-    const archive: FormAction<Customer> = r.active
-      ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: false } }) }
-      : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: true } }) };
+    const actions = partnerGear(r, (c, x) => c.callOp(customersUpdate, { customerId: x.id, fields: { active: !r.active } }));
     // 0186: Bloquer le client, or Débloquer le client while on hold (reason, then the PIN); credit.manage only
     const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', labelAs: CustomerHoldLabel, needs: ['credit.manage'], dialog: CustomerHoldAction };
-    return [archive, hold, stub('duplicate'), stub('delete')];
+    actions.splice(1, 0, hold);
+    return actions;
   },
   topRadio: {
     id: 'kind',

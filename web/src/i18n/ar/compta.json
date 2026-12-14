@@ -119,6 +119,13 @@
         "withholding_not_recorded": "راجع الحجز في المنبع."
       }
     },
+    "noInvoiceEntries": "لا توجد قيود محاسبية مرتبطة مباشرة بهذه الوثيقة.",
+    "invoiceCreated": "تاريخ إنشاء الوثيقة",
+    "invoiceTerms": "شروط الدفع",
+    "invoiceBasis": "الأسعار المُدخلة",
+    "invoiceHt": "دون احتساب الضرائب",
+    "invoiceTtc": "شاملة لجميع الضرائب",
+    "invoiceDeliveries": "سندات التسليم",
     "empty": "لا توجد قيود لهذه الفترة.",
     "date": "تاريخ القيد",
     "docDate": "تاريخ الوثيقة",

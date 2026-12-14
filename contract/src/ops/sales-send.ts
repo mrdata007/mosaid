@@ -50,15 +50,15 @@ export const SalesSendOutput = z.strictObject({
 
 // The words of the e-mail that both sides need (the server sends them, the preview shows them): one source.
 const WORDS = {
-  fr: { quote: 'Devis', invoice: 'Facture' },
-  ar: { quote: 'عرض سعر', invoice: 'فاتورة' },
+  fr: { quote: 'Devis', invoice: 'Facture', credit_note: 'Avoir' },
+  ar: { quote: 'عرض سعر', invoice: 'فاتورة', credit_note: 'إشعار دائن' },
 } as const;
 
 // \s covers CR, LF and the Unicode line / paragraph separators: no line break survives into a subject or a file name
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 /** The subject: "Devis DV-2026-0001 — Société" (no number on a draft quote: the number comes with "sent"). */
-export function salesMailSubject(kind: 'quote' | 'invoice', lang: 'fr' | 'ar', number: string | null, companyName: string): string {
+export function salesMailSubject(kind: keyof typeof WORDS.fr, lang: 'fr' | 'ar', number: string | null, companyName: string): string {
   return oneLine(`${WORDS[lang][kind]}${number ? ` ${number}` : ''} — ${companyName}`).slice(0, 200);
 }
 

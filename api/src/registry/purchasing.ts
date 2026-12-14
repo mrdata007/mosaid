@@ -463,8 +463,8 @@ export const PURCHASING_ENTRIES = [
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),
   registerOp(purchaseOrdersCancel, {
-    sql: `SELECT app.cancel_purchase_order_once($1, $2)::text AS id`,
-    params: (i) => [i.clientEventId, i.purchaseOrderId],
+    sql: `SELECT app.cancel_purchase_order_once($1, $2, $3)::text AS id`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId, i.draftOnly ?? false],
     guard: { permission: 'purchases.manage' },
     map: ok,
   }),

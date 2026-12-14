@@ -121,7 +121,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     try {
       await deps.mailer.send({
         to,
-        subject: salesMailSubject(kind, language, header.displayNumber ?? null, claimed.companyName),
+        subject: salesMailSubject(kind === 'invoice' && header.kind === 'credit_note' ? 'credit_note' : kind, language, header.displayNumber ?? null, claimed.companyName),
         text: `${message}${FOOTER[language](claimed.companyName)}`,
         fromName: `${claimed.companyName} via Mosaid`,
         ...(claimed.companyEmail ? { replyTo: claimed.companyEmail } : {}),
