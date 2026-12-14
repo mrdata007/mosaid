@@ -18,6 +18,7 @@ import { EcheancesPage, PiecesPage } from './pages';
 import { PaiementsPage } from './payments';
 import { RecoPage } from './reco';
 import { TENDER_FORM, TENDERS_KANBAN, TENDERS_LIST } from './tenders';
+import '../../views/bureau/bureau.css';
 import './marches.css';
 import './notices.css';
 import './reco.css';

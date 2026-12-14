@@ -16,6 +16,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -47,7 +48,7 @@ export function AiProposalPage() {
   else if (!t.data) body = <Empty help={label(mk('ai.review.notFound'))} />;
   else body = <ProposalBody key={q.data.id} p={q.data} tender={t.data} />;
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content">{body}</div>
     </div>
