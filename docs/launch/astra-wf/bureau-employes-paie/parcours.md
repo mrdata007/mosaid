@@ -10,8 +10,48 @@ Avant | Après
 ---|---
 ![Paies du mois · AR sombre · 390 × 844 · avant](mois-avant-390x844-ar-dark.png) | ![Paies du mois · AR sombre · 390 × 844 · après](mois-apres-390x844-ar-dark.png)
 
-## Première revue
+## Parcours en société TEST
 
-Le mois, son état et le net à payer se lisent sur la même carte. Ouvrir le mois affiché reste à 1 geste sur ordinateur et téléphone. Le bouton « Ouvrir un mois » reste réservé aux personnes autorisées.
+| Depuis l’écran ouvert | Avant | Après | Résultat |
+|---|---:|---:|---|
+| Paies du mois → novembre | 1 | 1 | 148 personnes, état et net de 126 003 124,50 DH sur la même carte. |
+| Calcul → Contrôle | 1 | 1 | Le contrôle reste l’action principale sur un calcul à jour. Recalculer reste disponible. |
+| Employés → fiche | 1 | 1 | Le nom long et le métier passent à la ligne. Le nom complet reste lisible hors édition. |
 
-Société TEST simulée en local sur la version de départ `8b05d8477` et sur cette branche. Le cas de test utilise 148 personnes et un net à payer de 126 003 124,50 DH. Aucune référence de test modifiée.
+Données inventées et portraits dessinés. Les vues de départ proviennent de `8b05d8477`. Aucune capture ne remplace une référence de test.
+
+### Calcul du mois · FR clair · 1280 × 800
+
+Avant | Après
+---|---
+![Calcul du mois · FR clair · 1280 × 800 · avant](calcul-avant-1280x800-fr-light.png) | ![Calcul du mois · FR clair · 1280 × 800 · après](calcul-apres-1280x800-fr-light.png)
+
+### Calcul du mois · AR sombre · 390 × 844
+
+Avant | Après
+---|---
+![Calcul du mois · AR sombre · 390 × 844 · avant](calcul-avant-390x844-ar-dark.png) | ![Calcul du mois · AR sombre · 390 × 844 · après](calcul-apres-390x844-ar-dark.png)
+
+### Employés · FR clair · 1280 × 800
+
+Avant | Après
+---|---
+![Employés · FR clair · 1280 × 800 · avant](equipe-avant-1280x800-fr-light.png) | ![Employés · FR clair · 1280 × 800 · après](equipe-apres-1280x800-fr-light.png)
+
+### Employés · AR sombre · 390 × 844
+
+Avant | Après
+---|---
+![Employés · AR sombre · 390 × 844 · avant](equipe-avant-390x844-ar-dark.png) | ![Employés · AR sombre · 390 × 844 · après](equipe-apres-390x844-ar-dark.png)
+
+### Fiche de l’employé · FR clair · 1280 × 800
+
+Avant | Après
+---|---
+![Fiche de l’employé · FR clair · 1280 × 800 · avant](fiche-avant-1280x800-fr-light.png) | ![Fiche de l’employé · FR clair · 1280 × 800 · après](fiche-apres-1280x800-fr-light.png)
+
+### Fiche de l’employé · AR sombre · 390 × 844
+
+Avant | Après
+---|---
+![Fiche de l’employé · AR sombre · 390 × 844 · avant](fiche-avant-390x844-ar-dark.png) | ![Fiche de l’employé · AR sombre · 390 × 844 · après](fiche-apres-390x844-ar-dark.png)

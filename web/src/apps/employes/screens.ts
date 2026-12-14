@@ -26,6 +26,7 @@ import { AddPhotoDialog } from './photo';
 import { HourlyCostAction } from './wage';
 import { PayPanel } from './pay';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
+import './employees.css';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
 const kindLabel = (kind: Worker['workerKind']) => i18n.t(`kind.${kind}`, { ns: 'employes' });
@@ -99,6 +100,7 @@ export const EMPLOYES_PHOTO_LIST: typeof EMPLOYES_LIST = {
 const kanbanLines = (w: Worker) => [w.trade, kindLabel(w.workerKind), isPhotoMissing(w) ? i18n.t('photo.badge', { ns: 'employes' }) : ''].filter(Boolean);
 
 export const EMPLOYES_KANBAN = defineKanban({
+  className: 'o-employees',
   list: EMPLOYES_LIST,
   title: (w: Worker) => w.displayName,
   subtitle: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean).join(' · '),
@@ -149,6 +151,7 @@ const WAGES_EDIT = ['wages.edit'] as const;
 
 export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   key: 'employes.form',
+  wrapTitle: true,
   editNeeds: EDIT,
   // a new employee starts on its own page (face first)
   newPath: '/a/employes/nouveau',

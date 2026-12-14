@@ -308,7 +308,7 @@ export function CnssPage() {
   else body = <MonthView data={q.data} ym={ym} />;
 
   return (
-    <div className="o-list-view o-pa o-pa-occ">
+    <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('cnss.intro')}</p>

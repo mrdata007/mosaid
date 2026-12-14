@@ -414,8 +414,12 @@ function CalculStep({ run, row, editable, reviewNext, personTo }: { run: Run; re
   return (
     <div className="o-pa-step-body">
       <StaleNote run={run} />
-      {run.computedAt && <p className="o-pa-help">{t('calcul.lastRun', { when: when(run.computedAt) })}</p>}
-      {editable && <ComputeButton run={run} secondary={reviewNext} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
+      {(run.computedAt || editable) && (
+        <div className="o-pa-refresh">
+          {run.computedAt && <p className="o-pa-help">{t('calcul.lastRun', { when: when(run.computedAt) })}</p>}
+          {editable && <ComputeButton run={run} secondary={reviewNext} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
+        </div>
+      )}
       {!run.computedAt ? (
         <Empty title={t('calcul.none')} help={t(editable ? 'calcul.noneHelp' : 'calcul.noneHelpView')} />
       ) : (
@@ -639,7 +643,7 @@ function RunPage({ runId }: { runId: string }) {
 
   if (q.isPending) {
     return (
-      <div className="o-list-view o-pa">
+      <div className="o-list-view o-pa" data-bureau="payroll">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: title, to: base }]} />} />
         <div className="o-content">
           <Loading rows={6} />
@@ -649,7 +653,7 @@ function RunPage({ runId }: { runId: string }) {
   }
   if (q.isError) {
     return (
-      <div className="o-list-view o-pa">
+      <div className="o-list-view o-pa" data-bureau="payroll">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: title, to: base }]} />} />
         <div className="o-content">
           <ErrorState error={q.error} message={t(`errors.${refusalOf(q.error)}`)} onRetry={q.error instanceof ApiFailure && q.error.code === 'not_found' ? undefined : () => void q.refetch()} />
@@ -679,7 +683,7 @@ function RunPage({ runId }: { runId: string }) {
   };
 
   return (
-    <div className="o-list-view o-pa">
+    <div className="o-list-view o-pa" data-bureau="payroll">
       <ControlPanel
         start={<Breadcrumbs crumbs={crumbs} heading={!person} />}
         end={
