@@ -3,6 +3,8 @@
 // GET /verify deleted (404, creates nothing), honeypot/bot checks, validation, neutral duplicate answers with reason sent only to Ali,
 // per-IP + verified daily cap + pending cap, 1380 activation outbox retry on mailer failure + staff resend_activation_once,
 // mod-97 soft review ('self_signup' with review:true), and full end-to-end flow posting to fake n8n (127.0.0.1) with X-Mosaid-Key.
+// 1522: the status route gives the 'ai_data' text; the form's "Données et IA" box is required and recorded; Mosaid IA
+// text chat is on for the new company (voice stays off).
 import { createHash, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -15,8 +17,9 @@ import { runActivationSender } from '../src/auth/activation-sender.js';
 import { purgePendingSelfSignups } from '../src/cli/purge-demo-requests.js';
 import type { DbPool } from '../src/db.js';
 import { runLifecycleSend, type LifecycleConfig } from '../src/mail/lifecycle-send.js';
-import { SELF_SIGNUP_ROUTE, SELF_SIGNUP_STATUS_ROUTE, SELF_SIGNUP_VERIFY_ROUTE } from '../src/public/self-signup.js';
+import { SELF_SIGNUP_ROUTE, SELF_SIGNUP_STATUS_ROUTE, SELF_SIGNUP_VERIFY_ROUTE, toSignupAiData } from '../src/public/self-signup.js';
 import { buildServer } from '../src/server.js';
+import { termsIpHash } from '../src/terms/routes.js';
 import { fakeSessions, poolFor, testConfig } from './helpers.js';
 
 const SITE = 'https://mosaid.ma';
@@ -52,6 +55,23 @@ function validMod97Ice(n: number): string {
   return `${String(base13).padStart(13, '0')}${String(check).padStart(2, '0')}`;
 }
 
+/** 1522: the latest published 'ai_data' text (the test template has the seed's fixture; published here if not). */
+let aiDoc: { version: number; fr: string; ar: string };
+async function loadAiDoc(): Promise<void> {
+  const latest = async () =>
+    sql<{ version: number; lang: string; sha: string }>(
+      `SELECT version, lang, body_sha256 AS sha FROM public.terms_documents
+        WHERE kind = 'ai_data' AND version = (SELECT max(version) FROM public.terms_documents WHERE kind = 'ai_data')`,
+    );
+  let rows = await latest();
+  if (rows.length === 0) {
+    const text = JSON.stringify({ title: 'IA', summary: 'Résumé.', checkbox: "J'accepte.", popup: 'Activer ?', body: 'Texte.' });
+    await sql(`SELECT app.admin_publish_terms('ai_data', 1, 'owner', true, $1::jsonb, $1::jsonb)`, [text]);
+    rows = await latest();
+  }
+  aiDoc = { version: rows[0]!.version, fr: rows.find((r) => r.lang === 'fr')!.sha, ar: rows.find((r) => r.lang === 'ar')!.sha };
+}
+
 let seq = 0;
 function signupForm(over: Record<string, unknown> = {}) {
   seq += 1;
@@ -66,6 +86,11 @@ function signupForm(over: Record<string, unknown> = {}) {
     telephone: `06 ${String(20000000 + seq).replace(/(\d{2})(\d{2})(\d{2})(\d{2})/, '$1 $2 $3 $4')}`,
     langue: 'fr',
     cgu: 'oui',
+    // 1522: the "Données et IA" box ticked on the latest text, in the form's language.
+    ia_donnees: 'oui',
+    ia_version: String(aiDoc.version),
+    ia_langue: over.langue === 'ar' ? 'ar' : 'fr',
+    ia_sha256: over.langue === 'ar' ? aiDoc.ar : aiDoc.fr,
     site_web: '',
     js: '1',
     ...over,
@@ -91,6 +116,7 @@ beforeAll(async () => {
   n8nBase = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   t = await createTestDb();
   pool = poolFor(t, 2);
+  await loadAiDoc();
 }, 240_000);
 
 afterAll(async () => {
@@ -468,5 +494,108 @@ describe('full path, 1380 activation outbox retry + staff resend, and mod-97 rev
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('1522: "Données et IA" box on the sign-up form, Mosaid IA text chat on for the new company', () => {
+  let app: FastifyInstance;
+  const PEPPER = testConfig({}).pinPepper;
+  const post = (payload: Record<string, unknown>) =>
+    app.inject({
+      method: 'POST',
+      url: SELF_SIGNUP_ROUTE,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', origin: SITE },
+      payload: new URLSearchParams(Object.entries(payload).map(([k, v]) => [k, String(v)])).toString(),
+    });
+  const stored = (email: string) => sql<{ n: number }>(`SELECT count(*)::int AS n FROM auth.self_signups WHERE owner_email = $1`, [email]);
+
+  beforeAll(async () => {
+    app = buildServer({
+      db: pool,
+      config: testConfig({ publicSiteOrigins: [SITE], webOrigins: [APP_URL], selfSignupEnabled: true, selfSignupDailyMax: 500, selfSignupPendingMax: 5000, demoIpMaxPerHour: 100 }),
+      sessions: fakeSessions({}),
+      activationSealKey: SEAL_PUB,
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('status gives the published text in both languages, every part the stored sha256 covers', async () => {
+    const res = await app.inject({ method: 'GET', url: SELF_SIGNUP_STATUS_ROUTE, headers: { origin: SITE } });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const body = res.json() as { enabled: boolean; aiData: { version: number; draft: boolean; fr: Record<string, string>; ar: Record<string, string> } };
+    expect(body.enabled).toBe(true);
+    expect(body.aiData.version).toBe(aiDoc.version);
+    expect(typeof body.aiData.draft).toBe('boolean');
+    for (const lang of ['fr', 'ar'] as const) {
+      const x = body.aiData[lang]!;
+      expect(x.sha256).toBe(aiDoc[lang]);
+      expect(sha256([x.title, x.summary, x.checkbox, x.popup, x.body].join('\n\n'))).toBe(x.sha256);
+    }
+  });
+
+  it('toSignupAiData: null when no text is published (or a language is missing)', () => {
+    expect(toSignupAiData([])).toBeNull();
+  });
+
+  it('box not ticked -> 400 ai_data_required on ia_donnees, nothing stored', async () => {
+    const f = signupForm();
+    const { ia_donnees: _x, ...noBox } = f;
+    const res = await post(noBox);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ code: 'ai_data_required', fields: ['ia_donnees'] });
+    expect((await stored(f.email))[0]!.n).toBe(0);
+  });
+
+  it('box ticked without the text it was ticked on -> 400 invalid_input on ia_donnees', async () => {
+    const f = signupForm();
+    const { ia_sha256: _x, ...noSha } = f;
+    const res = await post(noSha);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ code: 'invalid_input', fields: ['ia_donnees'] });
+  });
+
+  it('box ticked on another text -> 400 terms_outdated on ia_donnees, nothing stored', async () => {
+    const f = signupForm({ ia_sha256: 'c'.repeat(64) });
+    const res = await post(f);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ code: 'terms_outdated', fields: ['ia_donnees'] });
+    expect((await stored(f.email))[0]!.n).toBe(0);
+  });
+
+  it('box ticked -> recorded with the keyed IP hash; after confirm: text chat on, voice off, owner acceptance, wall open', async () => {
+    const f = signupForm({ langue: 'ar' });
+    const res = await post(f);
+    expect(res.statusCode).toBe(200);
+    const ss = (await sql<{ id: string; ip: string | null; lang: string }>(
+      `SELECT id::text, ai_data_ip_hash AS ip, ai_data_lang AS lang FROM auth.self_signups WHERE owner_email = $1`,
+      [f.email],
+    ))[0]!;
+    expect(ss.lang).toBe('ar');
+    expect(ss.ip).toBe(termsIpHash(PEPPER, '127.0.0.1'));
+
+    const out = await sql<{ params: { VERIFY_URL: string } }>(
+      `SELECT params FROM app.lifecycle_event_outbox WHERE event = 'signup_verify' AND recipient = $1`,
+      [f.email],
+    );
+    const token = out[0]!.params.VERIFY_URL.split('#v=')[1]!;
+    const ver = await app.inject({ method: 'POST', url: SELF_SIGNUP_VERIFY_ROUTE, headers: { origin: SITE, accept: 'application/json' }, payload: { token } });
+    expect(ver.statusCode).toBe(200);
+
+    const co = (await sql<{ id: string; text_chat: boolean; voice_chat: boolean; owner: string; wall: boolean }>(
+      `SELECT c.id::text, c.text_chat, c.voice_chat, ss.owner_user_id::text AS owner, app._terms_ai_data_ok(c.id) AS wall
+         FROM auth.self_signups ss JOIN public.companies c ON c.id = ss.company_id WHERE ss.id = $1`,
+      [ss.id],
+    ))[0]!;
+    expect([co.text_chat, co.voice_chat, co.wall]).toEqual([true, false, true]);
+    const acc = await sql<{ user_id: string; lang: string; text_sha256: string }>(
+      `SELECT user_id::text, lang, text_sha256 FROM public.terms_acceptances WHERE company_id = $1 AND kind = 'ai_data'`,
+      [co.id],
+    );
+    expect(acc).toEqual([{ user_id: co.owner, lang: 'ar', text_sha256: aiDoc.ar }]);
   });
 });

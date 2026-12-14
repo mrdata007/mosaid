@@ -4,6 +4,8 @@
 // (expired unverified does NOT block), verified daily cap vs pending cap, single-use + 24h expiry,
 // company creation via admin_create_company_one_seat + 1380 activation_outbox, VERIFY_URL scrubbing,
 // 1457 lifecycle events firing on self-signup companies, 7-day purge, and RLS isolation.
+// 1522 (last block; its last test publishes a new 'ai_data' version): the 'ai_data' acceptance required once a text is
+// published, recorded for the owner; with it, Mosaid IA text chat and the calculator help ON (voice stays off).
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
@@ -46,6 +48,7 @@ function uniqueSignup(over: Partial<{
   company: string; ice: string; trade: string; city: string;
   owner: string; email: string; phone: string; lang: string;
   cgu: boolean; tokenHash: string; verifyUrl: string; dailyMax: number; pendingMax: number;
+  aiVersion: number | null | undefined; aiLang: string | null; aiSha: string | null; ipHash: string | null;
 }> = {}) {
   seq += 1;
   const n = String(seq).padStart(6, '0');
@@ -64,6 +67,12 @@ function uniqueSignup(over: Partial<{
     verifyUrl: `https://mosaid.ma/inscription/#v=${token}`,
     dailyMax: 500,
     pendingMax: 5000,
+    // 1522: the 'ai_data' box. aiVersion undefined = ticked on the latest published text (the test template has the
+    // seed's fixture text); null = not ticked.
+    aiVersion: undefined as number | null | undefined,
+    aiLang: null as string | null,
+    aiSha: null as string | null,
+    ipHash: null as string | null,
     ...over,
   };
 }
@@ -75,12 +84,27 @@ interface SubmitRow {
   dedupe_key: string | null;
 }
 
-function submit(s: ReturnType<typeof uniqueSignup>) {
+/** 1522: the latest published 'ai_data' text in one language (the box the sign-up form shows). */
+async function latestAiData(lang = 'fr'): Promise<{ version: number; sha: string } | null> {
+  const r = await sql<{ version: number; sha: string }>(
+    `SELECT version, body_sha256 AS sha FROM public.terms_documents
+      WHERE kind = 'ai_data' AND lang = $1 AND version = (SELECT max(version) FROM public.terms_documents WHERE kind = 'ai_data')`,
+    [lang],
+  );
+  return r[0] ?? null;
+}
+
+async function submit(s: ReturnType<typeof uniqueSignup>) {
+  if (s.aiVersion === undefined) {
+    const doc = await latestAiData(s.lang === 'ar' ? 'ar' : 'fr');
+    s = { ...s, aiVersion: doc?.version ?? null, aiLang: doc ? (s.lang === 'ar' ? 'ar' : 'fr') : null, aiSha: doc?.sha ?? null };
+  }
   return asRole<SubmitRow>(
     'app_auth',
     `SELECT outcome, reason, signup_id::text, dedupe_key
-       FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax],
+       FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+    [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax,
+     s.aiVersion, s.aiLang, s.aiSha, s.ipHash],
   ).then((r) => r[0]!);
 }
 
@@ -512,5 +536,200 @@ describe('staff list, block, purge, and RLS isolation', () => {
     await expect(asRole('app_user', `DELETE FROM auth.self_signups`)).rejects.toThrow();
     await expect(asRole('app_user', `SELECT app.purge_pending_self_signups(false, now())`)).rejects.toThrow();
     await expect(asRole('app_auth', `SELECT app.purge_pending_self_signups(false, now())`)).rejects.toThrow();
+  });
+});
+
+describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on the form', () => {
+  const aiText = (lang: string, v: number) =>
+    JSON.stringify({ title: `IA ${lang} v${v}`, summary: 'Résumé.', checkbox: "J'accepte.", popup: 'Activer ?', body: `Texte ${v}.` });
+  const company = async (id: string) =>
+    (await sql<{ text_chat: boolean; text_chat_notice: string | null; text_chat_by: string | null; voice_chat: boolean; voice_chat_notice: string | null }>(
+      `SELECT text_chat, text_chat_notice, text_chat_by::text, voice_chat, voice_chat_notice FROM public.companies WHERE id = $1`,
+      [id],
+    ))[0]!;
+  const wallOpen = async (id: string) => (await sql<{ ok: boolean }>(`SELECT app._terms_ai_data_ok($1) AS ok`, [id]))[0]!.ok;
+  const IP = sha256('ip-test');
+  // The calculator's Mosaid IA help (calc_lines, 1440): the switch row, what the calculator page reads, a real run.
+  const calcSwitch = async (id: string) =>
+    sql<{ doc_type: string; enabled: boolean; model: string; pack_version: string; sector: string; set_by: string | null }>(
+      `SELECT doc_type, enabled, model, pack_version, sector, set_by::text FROM public.ai_doc_switches WHERE company_id = $1 ORDER BY doc_type`,
+      [id],
+    );
+  const owner = (companyId: string, userId: string) => ({ companyId, userId });
+  const calcState = (companyId: string, userId: string) =>
+    t.asUser(owner(companyId, userId), (q) => q<{ v: { suggest: boolean; prices: boolean } }>(`SELECT app.calc_ai_state() AS v`)).then((r) => r[0]!.v);
+  const calcRun = (companyId: string, userId: string) =>
+    t.asUser(owner(companyId, userId), (q) =>
+      q<{ v: { runId: string; model: string } }>(`SELECT app.calc_ai_begin($1, 'suggest', 'Hangar en charpente métallique', NULL, NULL, NULL) AS v`, [randomUUID()]),
+    ).then((r) => r[0]!.v);
+
+  it('no ai_data text published: page text empty, box may not be claimed, nothing accepted, text chat / voice / calculator help OFF, wall closed', async () => {
+    // The template has the seed's fixture text and texts are immutable: hide them inside one rolled-back transaction.
+    const s = uniqueSignup({ aiVersion: null });
+    await t.db.exec('BEGIN');
+    try {
+      await t.db.exec(`SET LOCAL session_replication_role = replica`);
+      await t.db.exec(`DELETE FROM public.terms_acceptances WHERE kind = 'ai_data'`);
+      await t.db.exec(`DELETE FROM public.terms_documents WHERE kind = 'ai_data'`);
+      await t.db.exec(`SET LOCAL session_replication_role = origin`);
+      await t.db.exec('SET LOCAL ROLE app_auth');
+      expect(await t.db.query(`SELECT * FROM auth.signup_ai_data_text()`)).toEqual([]);
+      await t.db.exec('SAVEPOINT claim');
+      await expect(
+        t.db.query(`SELECT * FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, 'fr', $14, NULL)`,
+          [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax, 'a'.repeat(64)]),
+      ).rejects.toThrow('terms_outdated');
+      await t.db.exec('ROLLBACK TO SAVEPOINT claim');
+      const sub = await t.db.query<SubmitRow>(
+        `SELECT outcome FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULL, NULL, NULL, NULL)`,
+        [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax],
+      );
+      expect(sub[0]!.outcome).toBe('pending');
+      const ver = (await t.db.query<VerifyRow>(
+        `SELECT outcome, company_id::text, owner_user_id::text FROM auth.verify_self_signup($1, $2, $3, 7, 500)`,
+        [s.tokenHash, sha256(randomBytes(32).toString('base64url')), FAKE_SEALED],
+      ))[0]!;
+      await t.db.exec('RESET ROLE');
+      expect(ver.outcome).toBe('verified');
+      // no acceptance written -> text chat stays off, exactly as for any company today (lead 2026-12-14)
+      expect(await company(ver.company_id!)).toEqual({
+        text_chat: false, text_chat_notice: null, text_chat_by: null, voice_chat: false, voice_chat_notice: null,
+      });
+      expect(await sql(`SELECT 1 FROM public.terms_acceptances WHERE company_id = $1`, [ver.company_id])).toEqual([]);
+      expect(await wallOpen(ver.company_id!)).toBe(false);
+      // no acceptance written -> the calculator help stays off (no switch row at all)
+      expect(await calcSwitch(ver.company_id!)).toEqual([]);
+    } finally {
+      await t.db.exec('ROLLBACK');
+    }
+    expect(await latestAiData()).not.toBeNull();
+  });
+
+  it('the 1480 13-argument submit is gone for app_auth (renamed internal helper, not callable)', async () => {
+    const s = uniqueSignup();
+    const args = [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax];
+    await expect(
+      asRole('app_auth', `SELECT * FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, args),
+    ).rejects.toThrow(/does not exist/);
+    await expect(
+      asRole('app_auth', `SELECT * FROM auth._submit_self_signup_1480($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, args),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('companies created any other way keep text chat off (no backfill, no default change)', async () => {
+    const co = await seedCompany(t, 'Staff Made Co 1522');
+    expect((await company(co.companyId)).text_chat).toBe(false);
+    expect(await calcSwitch(co.companyId)).toEqual([]);
+    // nobody else got a calc_lines switch from 1522: every row there belongs to a self sign-up company
+    const strays = await sql<{ n: number }>(
+      `SELECT count(*)::int AS n FROM public.ai_doc_switches s
+        WHERE s.doc_type = 'calc_lines' AND NOT EXISTS (SELECT 1 FROM auth.self_signups ss WHERE ss.company_id = s.company_id)`,
+    );
+    expect(strays[0]!.n).toBe(0);
+    const cols = await sql<{ d: string | null }>(
+      `SELECT column_default AS d FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'text_chat'`,
+    );
+    expect(cols[0]!.d).toBe('false');
+  });
+
+  it('text published: the page gets all of it, the box is required, the exact latest text only, nothing stored on refusal', async () => {
+    const fr = (await latestAiData('fr'))!;
+    const ar = (await latestAiData('ar'))!;
+    const page = await asRole<{ version: number; lang: string; title: string; summary: string; checkbox_label: string; popup: string; body: string; body_sha256: string; draft: boolean }>(
+      'app_auth',
+      `SELECT * FROM auth.signup_ai_data_text()`,
+    );
+    expect(page.map((r) => [r.version, r.lang, r.body_sha256])).toEqual([[fr.version, 'fr', fr.sha], [ar.version, 'ar', ar.sha]]);
+    // The hash covers everything the page shows (1130): title, summary, checkbox, pop-up, body.
+    const p = page[0]!;
+    expect(sha256([p.title, p.summary, p.checkbox_label, p.popup, p.body].join('\n\n'))).toBe(fr.sha);
+
+    const none = uniqueSignup({ aiVersion: null });
+    await expect(submit(none)).rejects.toThrow('ai_data_required');
+    await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr' }))).rejects.toThrow('ai_data_required');
+    await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr', aiSha: 'b'.repeat(64) }))).rejects.toThrow('terms_outdated');
+    await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'ar', aiSha: fr.sha }))).rejects.toThrow('terms_outdated');
+    await expect(submit(uniqueSignup({ aiVersion: fr.version + 1, aiLang: 'fr', aiSha: fr.sha }))).rejects.toThrow('terms_outdated');
+    await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr', aiSha: fr.sha, ipHash: 'not-a-hash' }))).rejects.toThrow('invalid_input');
+    expect((await sql<{ n: number }>(`SELECT count(*)::int AS n FROM auth.self_signups WHERE owner_email = $1`, [none.email]))[0]!.n).toBe(0);
+  });
+
+  it('ticked box: stored on the sign-up, written for the owner at creation (audited as the owner), wall open, voice still off', async () => {
+    const ar = (await latestAiData('ar'))!;
+    const s = uniqueSignup({ lang: 'ar', aiVersion: ar.version, aiLang: 'ar', aiSha: ar.sha, ipHash: IP });
+    const sub = await submit(s);
+    const stored = (await sql<{ v: number; l: string; s: string; at: string | null; ip: string }>(
+      `SELECT ai_data_version AS v, ai_data_lang AS l, ai_data_sha256 AS s, ai_data_accepted_at::text AS at, ai_data_ip_hash AS ip FROM auth.self_signups WHERE id = $1`,
+      [sub.signup_id],
+    ))[0]!;
+    expect(stored).toMatchObject({ v: ar.version, l: 'ar', s: ar.sha, ip: IP });
+    expect(stored.at).toBeTruthy();
+
+    const ver = await verify(s.tokenHash);
+    const acc = await sql<{ user_id: string; version: number; lang: string; text_sha256: string; device_id: string | null; ip_hash: string; same_at: boolean }>(
+      `SELECT a.user_id::text, a.version, a.lang, a.text_sha256, a.device_id::text, a.ip_hash, a.accepted_at = ss.ai_data_accepted_at AS same_at
+         FROM public.terms_acceptances a JOIN auth.self_signups ss ON ss.company_id = a.company_id
+        WHERE a.company_id = $1 AND a.kind = 'ai_data'`,
+      [ver.company_id],
+    );
+    expect(acc).toEqual([{ user_id: ver.owner_user_id, version: ar.version, lang: 'ar', text_sha256: ar.sha, device_id: null, ip_hash: IP, same_at: true }]);
+    const audit = await sql<{ user_id: string | null }>(
+      `SELECT user_id::text FROM public.audit_log WHERE company_id = $1 AND table_name = 'terms_acceptances' AND action = 'insert'`,
+      [ver.company_id],
+    );
+    expect(audit).toEqual([{ user_id: ver.owner_user_id }]);
+    expect(await wallOpen(ver.company_id!)).toBe(true);
+    expect(await company(ver.company_id!)).toEqual({
+      text_chat: true, text_chat_notice: 'signup', text_chat_by: ver.owner_user_id, voice_chat: false, voice_chat_notice: null,
+    });
+
+    // The calculator help: calc_lines ON with Haiku, written like the CLI (same writer), by the owner; calc_prices off.
+    expect(await calcSwitch(ver.company_id!)).toEqual([
+      { doc_type: 'calc_lines', enabled: true, model: 'claude-haiku-5-5', pack_version: 'calc-ai-1', sector: 'commun', set_by: ver.owner_user_id },
+    ]);
+    const swAudit = await sql<{ user_id: string | null }>(
+      `SELECT user_id::text FROM public.audit_log WHERE company_id = $1 AND table_name = 'ai_doc_switches' AND action = 'insert'`,
+      [ver.company_id],
+    );
+    expect(swAudit).toEqual([{ user_id: ver.owner_user_id }]);
+    expect(await calcState(ver.company_id!, ver.owner_user_id!)).toMatchObject({ suggest: true, prices: false });
+
+    // A real run goes through: switch, plan quota, budget, wall -> a run on Haiku.
+    expect((await calcRun(ver.company_id!, ver.owner_user_id!)).model).toBe('claude-haiku-5-5');
+    // The monthly AI budget still applies: budget 0 -> refused.
+    await sql(`SELECT app.admin_set_ai_budget($1, 0)`, [ver.company_id]);
+    await expect(calcRun(ver.company_id!, ver.owner_user_id!)).rejects.toThrow(/ai_budget_exceeded/);
+  });
+
+  it('reviewed sign-up approved by staff gets the same switch and acceptance', async () => {
+    const s = uniqueSignup({ ice: badModIce(9100), ipHash: IP });
+    const sub = await submit(s);
+    await verify(s.tokenHash);
+    const explTok = await makeStaffSession('exploitation');
+    const r = await asRole<{ r: { companyId: string } }>(
+      'app_staff',
+      `SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, 7) AS r`,
+      [explTok, randomUUID(), sub.signup_id, 'Verified ICE certificate', sha256(randomBytes(32).toString('base64url')), FAKE_SEALED],
+    );
+    const id = r[0]!.r.companyId;
+    const c = await company(id);
+    expect([c.text_chat, c.voice_chat]).toEqual([true, false]);
+    expect(await wallOpen(id)).toBe(true);
+    expect((await calcSwitch(id)).map((x) => [x.doc_type, x.enabled, x.model])).toEqual([['calc_lines', true, 'claude-haiku-5-5']]);
+  });
+
+  it('a new text published during the 24 h window: the accepted version is recorded, the wall stays closed (last: publishes)', async () => {
+    const fr = (await latestAiData('fr'))!;
+    const s = uniqueSignup();
+    await submit(s);
+    await sql(`SELECT app.admin_publish_terms('ai_data', $1, 'owner', false, $2::jsonb, $3::jsonb)`, [fr.version + 1, aiText('fr', fr.version + 1), aiText('ar', fr.version + 1)]);
+    const ver = await verify(s.tokenHash);
+    const acc = await sql<{ version: number }>(`SELECT version FROM public.terms_acceptances WHERE company_id = $1 AND kind = 'ai_data'`, [ver.company_id]);
+    expect(acc).toEqual([{ version: fr.version }]);
+    expect(await wallOpen(ver.company_id!)).toBe(false);
+    expect((await company(ver.company_id!)).text_chat).toBe(true);
+    // The switch is on (the acceptance was written), but the 'ai_data' wall still stops every calculator run.
+    expect((await calcSwitch(ver.company_id!)).map((x) => x.enabled)).toEqual([true]);
+    await expect(calcRun(ver.company_id!, ver.owner_user_id!)).rejects.toThrow(/ai_data_not_accepted/);
   });
 });

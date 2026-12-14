@@ -1,11 +1,16 @@
 // Public self-service company sign-up (1480):
-//   GET  /v1/public/signup/status  -> 200 { enabled: true } when SELF_SIGNUP_ENABLED=true, else 404
+//   GET  /v1/public/signup/status  -> 200 { enabled: true, aiData } when SELF_SIGNUP_ENABLED=true, else 404.
+//                                     aiData (1522) = the latest published 'ai_data' text, fr + ar, every part the
+//                                     sha256 covers (the page shows all of it), or null when none is published.
 //   POST /v1/public/signup         -> validates, stores PENDING (or TO_REVIEW if mod-97 fails) sign-up (24 h, hashed
 //                                     single-use token), queues 'signup_verify' for the ops lifecycle sender
 //   POST /v1/public/signup/verify  -> consumes token once, creates company via app.admin_create_company_one_seat
 //                                     (30-day trial) + queues 1380 sealed activation outbox (retried by sender),
 //                                     or routes 'to_review' to 'self_signup' with review:true (identical public answer).
 //   (No GET /verify: mail scanners prefetch links; creation requires an explicit POST from the confirm button.)
+// 1522: the form's "Données et IA" box (ia_donnees + ia_version / ia_langue / ia_sha256 of the text shown) is required
+// when a text is published; with it the new company starts with "Écrire à Mosaid IA" on and the owner's acceptance
+// recorded (keyed IP hash, as the in-app accept). Refusals: 400 { code: ai_data_required | terms_outdated, fields }.
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08), company creation.
 import type { KeyObject } from 'node:crypto';
 import { adminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
@@ -15,6 +20,7 @@ import { newToken, sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import type { LeadAlert } from '../lead-alert.js';
+import { termsIpHash } from '../terms/routes.js';
 
 export const SELF_SIGNUP_ROUTE = '/v1/public/signup';
 export const SELF_SIGNUP_STATUS_ROUTE = '/v1/public/signup/status';
@@ -52,11 +58,21 @@ export const SelfSignupSchema = z
     telephone: MoroccanPhone,
     langue: z.enum(['fr', 'ar']),
     cgu: AcceptedCgu,
+    // 1522: the "Données et IA" box and the exact text it was ticked on (all four, or none when not ticked).
+    ia_donnees: AcceptedCgu.optional(),
+    ia_version: z.coerce.number().int().min(1).max(9999).optional(),
+    ia_langue: z.enum(['fr', 'ar']).optional(),
+    ia_sha256: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/).optional(),
     // Honeypot: a person never sees it. Any value = a bot -> neutral 200, nothing stored.
     site_web: z.string().max(500).optional(),
     js: z.literal('1').optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.ia_donnees && (v.ia_version === undefined || v.ia_langue === undefined || v.ia_sha256 === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['ia_donnees'], message: 'ai_data_text_missing' });
+    }
+  });
 
 export type SelfSignupInput = z.infer<typeof SelfSignupSchema>;
 
@@ -80,6 +96,52 @@ export interface SelfSignupRouteDeps {
   alert?: LeadAlert;
   /** RSA public key for sealing tokens into the 1380 auth.activation_outbox (derived from ACTIVATION_OUTBOX_PRIVATE_KEY). */
   activationSealKey: KeyObject | null;
+  /** The server's PIN pepper: keys the IP hash of the 'ai_data' acceptance (same hash as POST /v1/terms/accept). */
+  pepper: string;
+}
+
+interface AiDataRow {
+  version: number;
+  lang: 'fr' | 'ar';
+  title: string;
+  summary: string;
+  checkbox_label: string;
+  popup: string;
+  body: string;
+  body_sha256: string;
+  draft: boolean;
+}
+
+export interface SignupAiDataText {
+  title: string;
+  summary: string;
+  checkbox: string;
+  popup: string;
+  body: string;
+  sha256: string;
+}
+
+/** 1522: the public sign-up page's "Données et IA" text, or null when none is published. */
+export interface SignupAiData {
+  version: number;
+  draft: boolean;
+  fr: SignupAiDataText;
+  ar: SignupAiDataText;
+}
+
+export function toSignupAiData(rows: readonly AiDataRow[]): SignupAiData | null {
+  const fr = rows.find((r) => r.lang === 'fr');
+  const ar = rows.find((r) => r.lang === 'ar');
+  if (!fr || !ar) return null;
+  const text = (r: AiDataRow): SignupAiDataText => ({
+    title: r.title,
+    summary: r.summary,
+    checkbox: r.checkbox_label,
+    popup: r.popup,
+    body: r.body,
+    sha256: r.body_sha256,
+  });
+  return { version: fr.version, draft: fr.draft, fr: text(fr), ar: text(ar) };
 }
 
 function parseForm(body: string): Record<string, unknown> {
@@ -149,10 +211,16 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     });
   }
 
-  // Status check for the static landing page: 404 when off, 200 { enabled: true } when on.
+  // Status check for the static landing page: 404 when off, 200 { enabled: true, aiData } when on.
   app.get(SELF_SIGNUP_STATUS_ROUTE, { config: perIp }, async (_req, reply) => {
     if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
-    return reply.code(200).send({ enabled: true });
+    const rows = await inTransaction(deps.pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      return conn.query<AiDataRow>(
+        `SELECT version, lang, title, summary, checkbox_label, popup, body, body_sha256, draft FROM auth.signup_ai_data_text()`,
+      );
+    });
+    return reply.code(200).send({ enabled: true, aiData: toSignupAiData(rows) });
   });
 
   // Step 1: submit pending (or to_review) self-signup
@@ -186,13 +254,19 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     const verifyPath = d.langue === 'ar' ? '/inscription/ar.html' : '/inscription/';
     const verifyUrl = `${origin}${verifyPath}#v=${token}`;
 
+    // 1522: the box ticked -> the text it was ticked on + the keyed IP hash; not ticked -> NULLs (the database
+    // refuses with ai_data_required when a text is published).
+    const ai = d.ia_donnees
+      ? { version: d.ia_version ?? null, lang: d.ia_langue ?? null, sha: d.ia_sha256 ?? null, ip: termsIpHash(deps.pepper, req.ip) }
+      : { version: null, lang: null, sha: null, ip: null };
+
     let row: { outcome: string; reason: string | null; signup_id: string | null; dedupe_key: string | null } | undefined;
     try {
       const rows = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ outcome: string; reason: string | null; signup_id: string | null; dedupe_key: string | null }>(
           `SELECT outcome, reason, signup_id::text, dedupe_key
-             FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+             FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
           [
             d.entreprise,
             d.ice,
@@ -207,6 +281,10 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
             verifyUrl,
             deps.dailyMax,
             pendingMax,
+            ai.version,
+            ai.lang,
+            ai.sha,
+            ai.ip,
           ],
         );
       });
@@ -215,6 +293,9 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
       const e = err as { code?: unknown; message?: unknown };
       if (e.code === 'P0001' && e.message === 'invalid_input') {
         return reply.code(400).send({ code: 'invalid_input' });
+      }
+      if (e.code === 'P0001' && (e.message === 'ai_data_required' || e.message === 'terms_outdated')) {
+        return reply.code(400).send({ code: e.message, fields: ['ia_donnees'] });
       }
       throw err;
     }

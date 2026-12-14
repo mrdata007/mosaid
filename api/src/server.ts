@@ -602,6 +602,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pendingMax: config.selfSignupPendingMax ?? 200,
       alert: leadAlert,
       activationSealKey: signupActivationSealKey,
+      pepper: config.pinPepper,
     });
   });
 

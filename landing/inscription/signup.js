@@ -3,6 +3,9 @@
 //    simple CORS POST (application/x-www-form-urlencoded) to /v1/public/signup/verify.
 // 2) Otherwise checks GET /v1/public/signup/status: 200 { enabled: true } reveals the form;
 //    404 (SELF_SIGNUP_ENABLED=false) keeps the demo-form fallback visible.
+// 3) 1522: when the status carries aiData (the published "Données et IA" text), the box is shown in the PAGE's
+//    language and is required; "Lire le texte complet" opens every part of that text on the page (the stored
+//    sha256 covers all of it). Text is set with textContent only. No aiData -> box hidden, nothing sent.
 (() => {
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
@@ -26,6 +29,10 @@
       email: 'Adresse e-mail invalide.',
       telephone: 'Numéro marocain invalide (ex. +212 6 12 34 56 78).',
       cgu: 'Vous devez accepter les conditions d’utilisation.',
+      ia_donnees: 'Cochez la case « Données et IA » pour créer votre compte.',
+      iaOutdated: 'Le texte « Données et IA » vient d’être mis à jour. Relisez-le ci-dessus puis cochez de nouveau la case.',
+      iaMore: 'Lire le texte complet',
+      iaLess: 'Masquer le texte complet',
       fix: 'Merci de corriger les champs indiqués.',
       sending: 'Envoi en cours…',
       pending: 'Si ces coordonnées sont éligibles, vous allez recevoir un e-mail de confirmation valable 24 heures (vérifiez aussi vos courriers indésirables). Vous avez déjà un compte ? Connectez-vous sur app.mosaid.ma.',
@@ -46,6 +53,10 @@
       email: 'البريد الإلكتروني غير صحيح.',
       telephone: 'رقم مغربي غير صحيح (مثال: +212 6 12 34 56 78).',
       cgu: 'يجب الموافقة على شروط الاستخدام.',
+      ia_donnees: 'يرجى تحديد خانة « المعطيات والذكاء الاصطناعي » لإنشاء حسابك.',
+      iaOutdated: 'تم تحديث نص « المعطيات والذكاء الاصطناعي ». يرجى قراءته أعلاه ثم تحديد الخانة من جديد.',
+      iaMore: 'قراءة النص الكامل',
+      iaLess: 'إخفاء النص الكامل',
       fix: 'يرجى تصحيح الحقول المشار إليها.',
       sending: 'جارٍ الإرسال…',
       pending: 'إذا كانت المعطيات مؤهلة، ستتوصّل ببريد إلكتروني للتأكيد صالح لمدة 24 ساعة (تفقد أيضاً مجلد الرسائل غير المرغوب فيها). لديك حساب بالفعل؟ سجّل الدخول عبر app.mosaid.ma.',
@@ -161,6 +172,53 @@
     return;
   }
 
+  // 1522: the "Données et IA" text shown on this page (null = none published: box hidden, nothing sent).
+  const iaBlock = document.getElementById('ia-block');
+  const iaBox = document.getElementById('s-ia');
+  const iaMore = document.getElementById('ia-more');
+  const iaText = document.getElementById('ia-text');
+  let iaDoc = null;
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  function showAiData(aiData) {
+    const t = aiData && Number.isInteger(aiData.version) ? aiData[lang] : null;
+    const ok = t && ['title', 'summary', 'checkbox', 'popup', 'body', 'sha256'].every((k) => typeof t[k] === 'string')
+      && /^[0-9a-f]{64}$/.test(t.sha256);
+    if (!ok) {
+      iaDoc = null;
+      if (iaBlock) iaBlock.hidden = true;
+      if (iaBox) iaBox.required = false;
+      return;
+    }
+    const changed = iaDoc !== null && iaDoc.sha256 !== t.sha256;
+    iaDoc = { version: aiData.version, sha256: t.sha256 };
+    setText('ia-checkbox', t.checkbox);
+    setText('ia-summary', t.summary);
+    setText('ia-title', t.title);
+    setText('ia-popup', t.popup);
+    setText('ia-body', t.body);
+    const draft = document.getElementById('ia-draft');
+    if (draft) draft.hidden = aiData.draft !== true;
+    if (iaBox) {
+      iaBox.required = true;
+      if (changed) iaBox.checked = false;
+    }
+    if (iaBlock) iaBlock.hidden = false;
+  }
+
+  iaMore?.addEventListener('click', () => {
+    if (!iaText) return;
+    const open = iaText.hidden;
+    iaText.hidden = !open;
+    iaMore.setAttribute('aria-expanded', String(open));
+    iaMore.textContent = open ? T.iaLess : T.iaMore;
+    if (open) iaText.focus();
+  });
+
   // Check OFF switch: GET /v1/public/signup/status
   async function checkEnabled() {
     try {
@@ -171,6 +229,7 @@
       if (res.ok) {
         const data = await res.json();
         if (data && data.enabled === true) {
+          showAiData(data.aiData);
           if (offBox) offBox.hidden = true;
           if (form) form.hidden = false;
         }
@@ -187,7 +246,7 @@
   }
 
   function clearErrors() {
-    for (const f of ['entreprise', 'ice', 'metier', 'ville', 'langue', 'nom_complet', 'email', 'telephone', 'cgu']) {
+    for (const f of ['entreprise', 'ice', 'metier', 'ville', 'langue', 'nom_complet', 'email', 'telephone', 'cgu', 'ia_donnees']) {
       setErr(f, '');
     }
     if (msgEl) msgEl.textContent = '';
@@ -207,6 +266,7 @@
     const email = String(fd.get('email') || '').trim().toLowerCase();
     const telephone = cleanPhone(fd.get('telephone'));
     const cgu = form.querySelector('#s-cgu')?.checked === true;
+    const ia = iaDoc !== null && iaBox?.checked === true;
     const site_web = String(fd.get('site_web') || '');
 
     let ok = true;
@@ -218,6 +278,7 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr('email', T.email); ok = false; }
     if (!/^\+212[5-7][0-9]{8}$/.test(telephone)) { setErr('telephone', T.telephone); ok = false; }
     if (!cgu) { setErr('cgu', T.cgu); ok = false; }
+    if (iaDoc !== null && !ia) { setErr('ia_donnees', T.ia_donnees); ok = false; }
 
     if (!ok) {
       if (msgEl) msgEl.textContent = T.fix;
@@ -241,6 +302,12 @@
         site_web,
         js: '1',
       });
+      if (ia) {
+        body.set('ia_donnees', 'oui');
+        body.set('ia_version', String(iaDoc.version));
+        body.set('ia_langue', lang);
+        body.set('ia_sha256', iaDoc.sha256);
+      }
       const res = await fetch(`${apiBase}/v1/public/signup`, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
@@ -257,6 +324,14 @@
         if (offBox) offBox.hidden = false;
       } else {
         const j = await res.json().catch(() => ({}));
+        if (j.code === 'terms_outdated') {
+          // A new text was published: show it (the box is unticked when it changed) and ask again.
+          await checkEnabled();
+          if (iaBox) iaBox.checked = false;
+          setErr('ia_donnees', T.iaOutdated);
+          if (msgEl) msgEl.textContent = T.iaOutdated;
+          return;
+        }
         if (Array.isArray(j.fields)) {
           for (const f of j.fields) setErr(f, T[f] || T.required);
         }
