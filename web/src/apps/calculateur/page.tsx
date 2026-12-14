@@ -1,5 +1,6 @@
-// Calculateur › Calculs: the home (one big « Nouveau calcul », model tiles in the company's order — Calcul libre first,
-// the company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
+// Calculateur › Calculs: the home (the Mosaid IA front door « Décrivez le travail » first, ai-help.tsx; under it the other
+// helps and « Nouveau devis à la main », which opens the model tiles in the company's order — Calcul libre first, the
+// company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
 // cards) and, with ?id=, the calculation itself (editor.tsx). A calculation opened from Ventes « Nouveau devis » arrives
 // with the customer and title in the navigation state (never in the URL) and remembers it came from Ventes.
 import { calcCreate, calcHome, opportunitiesCreateCalc } from '@erp/contract';
@@ -83,49 +84,47 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
           {from.origin === 'crm' ? t('home.fromCrm', { name: from.title ?? from.customerName ?? '' }) : t('home.fromVentes', { customer: from.customerName ?? '' })}
         </p>
       )}
-      <button type="button" className="o-btn o-btn--primary o-calc-big" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>
-        {t('home.new')}
-      </button>
-      {picking && (
-        <section aria-labelledby="calc-models" className="o-calc-models">
-          <h2 id="calc-models" className="o-calc-h2">
-            {t('home.models')}
-          </h2>
-          <ul className="o-calc-tiles">
-            {(noTrade ? tiles : first).map((x) => (
-              <li key={x.id}>
-                <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                  <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
-                  <span className="o-calc-tile__name">{name(x)}</span>
-                  {x.description && <span className="o-calc-tile__help">{x.description[lang]}</span>}
+      <CalcAiHelp manual={{ open: picking, onToggle: () => setPicking((p) => !p) }}>
+        {picking && (
+          <section aria-labelledby="calc-models" className="o-calc-models">
+            <h2 id="calc-models" className="o-calc-h2">
+              {t('home.models')}
+            </h2>
+            <ul className="o-calc-tiles">
+              {(noTrade ? tiles : first).map((x) => (
+                <li key={x.id}>
+                  <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
+                    <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
+                    <span className="o-calc-tile__name">{name(x)}</span>
+                    {x.description && <span className="o-calc-tile__help">{x.description[lang]}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {!noTrade && rest.length > 0 && (
+              <>
+                <button type="button" className="o-btn o-btn--secondary o-calc-others" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
+                  <span aria-hidden="true" className={others ? undefined : 'mo-mirror'}>{others ? '▾' : '▸'}</span>{SP}
+                  {t('home.otherTrades')}
                 </button>
-              </li>
-            ))}
-          </ul>
-          {!noTrade && rest.length > 0 && (
-            <>
-              <button type="button" className="o-btn o-btn--secondary o-calc-others" aria-expanded={others} onClick={() => setOthers((o) => !o)}>
-                <span aria-hidden="true" className={others ? undefined : 'mo-mirror'}>{others ? '▾' : '▸'}</span>{SP}
-                {t('home.otherTrades')}
-              </button>
-              {others && (
-                <ul className="o-calc-tiles">
-                  {rest.map((x) => (
-                    <li key={x.id}>
-                      <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
-                        <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
-                        <span className="o-calc-tile__name">{name(x)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </section>
-      )}
+                {others && (
+                  <ul className="o-calc-tiles">
+                    {rest.map((x) => (
+                      <li key={x.id}>
+                        <button type="button" className="o-calc-tile" data-rank={x.rank} disabled={write.busy} onClick={() => void start(x.key)}>
+                          <span className="o-calc-tile__pic" data-picture={picKey(x.picture)} aria-hidden="true" />
+                          <span className="o-calc-tile__name">{name(x)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </section>
+        )}
+      </CalcAiHelp>
       <Refusal code={write.refusal} />
-      <CalcAiHelp />
       <section aria-labelledby="calc-recent">
         <h2 id="calc-recent" className="o-calc-h2">
           {t('home.recent')}

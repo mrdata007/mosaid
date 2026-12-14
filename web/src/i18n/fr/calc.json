@@ -42,9 +42,10 @@
     "otherTrades": "Autres métiers",
     "recent": "Calculs récents",
     "emptyTitle": "Aucun calcul pour l'instant",
-    "emptyHelp": "Cliquez sur « Nouveau calcul » et choisissez un modèle.",
+    "emptyHelp": "Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
     "noCustomer": "Sans client",
-    "version": "Version {{n}}"
+    "version": "Version {{n}}",
+    "manual": "Nouveau devis à la main"
   },
   "ai": {
     "title": "Mosaid IA",
@@ -56,7 +57,7 @@
     },
     "suggest": {
       "label": "Décrivez le travail en quelques mots",
-      "placeholder": "Hangar de 20 m sur 40 m en charpente métallique",
+      "placeholder": "Mur de clôture 40 m, 2 m de haut, parpaing, enduit des deux côtés",
       "run": "Proposer un modèle"
     },
     "bordereau": {
@@ -676,5 +677,14 @@
       "rate": "prix de vos tarifs",
       "market": "Base de prix Mosaid"
     }
+  },
+  "door": {
+    "title": "Décrivez le travail",
+    "help": "Mosaid IA choisit le modèle et remplit les mesures. Les prix viennent de vos tarifs.",
+    "go": "Préparer le calcul",
+    "more": "Autres aides de Mosaid IA",
+    "startTitle": "Commencer un calcul",
+    "off": "Mosaid IA n'est pas activée pour ce module.",
+    "offline": "Pas de connexion : votre texte est gardé."
   }
 }
