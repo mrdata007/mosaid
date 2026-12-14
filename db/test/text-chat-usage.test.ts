@@ -27,7 +27,7 @@ interface Row {
 
 async function status(ctx: UserCtx): Promise<Row> {
   const rows = await t.asUser(ctx, (q) =>
-    q<Row>(`SELECT enabled, allowed, budget_blocked, used_percent, usage_level, resets_on::text AS resets_on FROM app.text_chat_status($1)`, [MODEL]),
+    q<Row>(`SELECT enabled, allowed, budget_blocked, used_percent, usage_level, resets_on FROM app.text_chat_status($1)`, [MODEL]),
   );
   return rows[0]!;
 }
@@ -81,6 +81,13 @@ describe('1521 text chat usage percent', () => {
                          WHERE s.nspname = 'app' AND p.proname = 'text_chat_status'`),
     );
     expect(cols.map((c) => c.n)).toEqual(['p_model', 'enabled', 'allowed', 'budget_blocked', 'used_percent', 'usage_level', 'resets_on']);
+    // resets_on is text built in SQL (Casablanca), never a date the driver or server timezone could shift
+    const ty = await t.asAdmin((q) =>
+      q<{ t: string }>(`SELECT format_type(t, NULL) AS t FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace,
+                         unnest(p.proallargtypes) WITH ORDINALITY AS u(t, i)
+                        WHERE s.nspname = 'app' AND p.proname = 'text_chat_status' ORDER BY u.i`),
+    );
+    expect(ty.map((x) => x.t)).toEqual(['text', 'boolean', 'boolean', 'boolean', 'integer', 'text', 'text']);
 
     const fn = (
       await t.asAdmin((q) =>

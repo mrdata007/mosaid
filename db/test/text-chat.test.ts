@@ -13,6 +13,14 @@ let t: TestDb;
 let A: SeededCompany;
 let tokenHash = '';
 
+/** First day of next month in Casablanca, YYYY-MM-DD (1521 resets_on). */
+function nextMonthCasablanca(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit' }).formatToParts(now);
+  const y = Number(parts.find((p) => p.type === 'year')!.value);
+  const m = Number(parts.find((p) => p.type === 'month')!.value);
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+}
+
 const owner = (): UserCtx => ({ companyId: A.companyId, userId: A.userIds.owner, deviceId: A.deviceId });
 const role = (r: keyof SeededCompany['userIds']): UserCtx => ({ companyId: A.companyId, userId: A.userIds[r] });
 
@@ -72,8 +80,16 @@ describe('0850 text chat SQL', () => {
     await expect(t.asUser(owner(), (q) => q(`SELECT * FROM app.text_chat_begin($1, 8, 300)`, [MODEL]))).rejects.toThrow(/text_chat_off/);
 
     await t.asUser(owner(), (q) => q(`SELECT app.set_company_text_chat(true, '2026-11-28')`));
-    const st = (await t.asUser(owner(), (q) => q<{ enabled: boolean; allowed: boolean; budget_blocked: boolean }>(`SELECT * FROM app.text_chat_status($1)`, [MODEL])))[0]!;
-    expect(st).toEqual({ enabled: true, allowed: true, budget_blocked: false });
+    const st = (
+      await t.asUser(owner(), (q) =>
+        q<{ enabled: boolean; allowed: boolean; budget_blocked: boolean; used_percent: number; usage_level: string; resets_on: string }>(
+          `SELECT * FROM app.text_chat_status($1)`,
+          [MODEL],
+        ),
+      )
+    )[0]!;
+    // 1521: nothing spent yet -> 0 % ok; resets on the 1st of next month (Casablanca), as text
+    expect(st).toEqual({ enabled: true, allowed: true, budget_blocked: false, used_percent: 0, usage_level: 'ok', resets_on: nextMonthCasablanca() });
 
     const financeSt = (await t.asUser(role('finance'), (q) => q<{ enabled: boolean; allowed: boolean }>(`SELECT enabled, allowed FROM app.text_chat_status($1)`, [MODEL])))[0]!;
     expect(financeSt).toEqual({ enabled: true, allowed: false });

@@ -5,7 +5,8 @@
 --                 month + runs in flight, the figure the reserve checks) and limit = app._ai_limit. Capped at 100.
 --                 A limit of 0, or a budget that cannot take one more text turn (budget_blocked), reads 100.
 --   usage_level   'exhausted' when budget_blocked or used_percent = 100; 'near' at >= 80; 'ok' below.
---   resets_on     the first day of next month, Casablanca time (the month of app._ai_month_start).
+--   resets_on     the first day of next month, Casablanca time (the month of app._ai_month_start), as text
+--                 'YYYY-MM-DD' built here (to_char), so no server or driver timezone can shift the day.
 -- Only app.text_chat_status changes (its result columns grow, so DROP + CREATE); same body for enabled /
 -- allowed / budget_blocked, same owner, SECURITY DEFINER, search_path, grants. How the budget is counted and
 -- enforced (_ai_committed, _ai_limit, _ai_worst_case, _ai_budget_reserve, text_chat_begin / finish) is untouched.
@@ -14,7 +15,7 @@ DROP FUNCTION IF EXISTS app.text_chat_status(text);
 
 -- Any member (shop phone too: sees allowed = false). Flags and a percent only, no amounts.
 CREATE FUNCTION app.text_chat_status(p_model text)
-  RETURNS TABLE (enabled boolean, allowed boolean, budget_blocked boolean, used_percent integer, usage_level text, resets_on date)
+  RETURNS TABLE (enabled boolean, allowed boolean, budget_blocked boolean, used_percent integer, usage_level text, resets_on text)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -48,7 +49,7 @@ CREATE FUNCTION app.text_chat_status(p_model text)
              v_blocked,
              v_pct,
              CASE WHEN v_blocked OR v_pct >= 100 THEN 'exhausted' WHEN v_pct >= 80 THEN 'near' ELSE 'ok' END,
-             (date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') + interval '1 month')::date
+             to_char(date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') + interval '1 month', 'YYYY-MM-DD')
         FROM public.companies x WHERE x.id = c;
   END
   $$;
