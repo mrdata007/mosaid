@@ -19,6 +19,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { ArrowRightIcon, CalendarViewIcon, PlusIcon } from '../../views/icons';
 import { Dialog } from '../../views/dialog/Dialog';
 import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -51,6 +52,7 @@ import { PayslipsCard } from './payslip';
 import { ChangeText, PersonCard } from './person';
 import { PostedRunSettlements } from './payments';
 import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useRateName, useWarningText, useWhen, WarningList } from './ui';
+import '../../views/bureau/bureau.css';
 import './paie.css';
 
 /** A query key that never matches a real run (the previous month's read is off when there is none). */
@@ -70,12 +72,13 @@ function RunCard({ row, to }: { row: RunRow; to: string }) {
     <li>
       <Link className="o-pa-run" to={to} data-status={row.status}>
         <span className="o-pa-run__head">
-          <span className="o-pa-run__month">{monthName(row.year, row.month)}</span>
+          <span className="o-pa-run__month"><CalendarViewIcon />{monthName(row.year, row.month)}</span>
           <StatusBadge status={row.status} />
           {row.kind === 'complementaire' && <Chip tone="neutral">{t('list.complementary')}</Chip>}
           {row.status === 'brouillon' && row.stale && row.computedAt && <Chip tone="warning">{t('list.toRecompute')}</Chip>}
           {!row.computedAt && row.status === 'brouillon' && <Chip tone="neutral">{t('list.notComputed')}</Chip>}
         </span>
+        <ArrowRightIcon className="o-pa-run__arrow" />
         <span className="o-pa-run__people">{t('list.people', { count: row.included, excluded: row.people - row.included })}</span>
         {row.computedAt && (
           <span className="o-pa-run__figures">
@@ -181,16 +184,16 @@ function MonthList() {
     );
 
   return (
-    <div className="o-list-view o-pa">
+    <div className="o-list-view o-pa o-pa-months" data-bureau="list">
       <ControlPanel
-        start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
-        end={
-          canOpen && (
+        start={<>
+          <Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />
+          {canOpen && (
             <button type="button" className="o-btn o-btn--primary" disabled={q.isPending} onClick={() => setOpening(true)}>
-              {t('list.open')}
+              <PlusIcon />{t('list.open')}
             </button>
-          )
-        }
+          )}
+        </>}
       />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('list.intro')}</p>
@@ -411,8 +414,12 @@ function CalculStep({ run, row, editable, reviewNext, personTo }: { run: Run; re
   return (
     <div className="o-pa-step-body">
       <StaleNote run={run} />
-      {run.computedAt && <p className="o-pa-help">{t('calcul.lastRun', { when: when(run.computedAt) })}</p>}
-      {editable && <ComputeButton run={run} secondary={reviewNext} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
+      {(run.computedAt || editable) && (
+        <div className="o-pa-refresh">
+          {run.computedAt && <p className="o-pa-help">{t('calcul.lastRun', { when: when(run.computedAt) })}</p>}
+          {editable && <ComputeButton run={run} secondary={reviewNext} label={t(run.computedAt ? 'calcul.again' : 'calcul.run')} />}
+        </div>
+      )}
       {!run.computedAt ? (
         <Empty title={t('calcul.none')} help={t(editable ? 'calcul.noneHelp' : 'calcul.noneHelpView')} />
       ) : (
@@ -636,7 +643,7 @@ function RunPage({ runId }: { runId: string }) {
 
   if (q.isPending) {
     return (
-      <div className="o-list-view o-pa">
+      <div className="o-list-view o-pa" data-bureau="payroll">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: title, to: base }]} />} />
         <div className="o-content">
           <Loading rows={6} />
@@ -646,7 +653,7 @@ function RunPage({ runId }: { runId: string }) {
   }
   if (q.isError) {
     return (
-      <div className="o-list-view o-pa">
+      <div className="o-list-view o-pa" data-bureau="payroll">
         <ControlPanel start={<Breadcrumbs crumbs={[{ label: title, to: base }]} />} />
         <div className="o-content">
           <ErrorState error={q.error} message={t(`errors.${refusalOf(q.error)}`)} onRetry={q.error instanceof ApiFailure && q.error.code === 'not_found' ? undefined : () => void q.refetch()} />
@@ -676,7 +683,7 @@ function RunPage({ runId }: { runId: string }) {
   };
 
   return (
-    <div className="o-list-view o-pa">
+    <div className="o-list-view o-pa" data-bureau="payroll">
       <ControlPanel
         start={<Breadcrumbs crumbs={crumbs} heading={!person} />}
         end={

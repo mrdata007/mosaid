@@ -683,7 +683,7 @@ export function DeclarationPage() {
   const year = params.get('y') ? yearOf(params.get('y')) : yearOf(null) - (Number(casablancaToday().slice(5, 7)) <= 3 ? 1 : 0);
   const setYear = (y: number) => setParams({ y: String(y) });
   return (
-    <div className="o-list-view o-pa o-pa-occ o-pa-dts">
+    <div className="o-list-view o-pa o-pa-occ o-pa-dts" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('dts.intro')}</p>

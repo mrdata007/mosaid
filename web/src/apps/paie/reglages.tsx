@@ -226,7 +226,7 @@ export function PaieSettingsPage() {
       </>
     );
   return (
-    <div className="o-list-view o-pa">
+    <div className="o-list-view o-pa" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('reglages.intro')}</p>
