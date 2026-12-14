@@ -3,7 +3,12 @@
 // 401 no_session -> onSignedOut; 401 pin_required -> ask the PIN (step-up dialog) and retry once.
 // 403 account_read_only / account_blocked (the company's plan, 0060) -> onAccountRefused, never retried:
 // the shell re-reads plan.status and says it in plain words (toast / red strip / lock page).
-import type { OpDef, OpInput, OpOutput, z } from '@erp/contract';
+// No answer at all (a dropped connection, live 2026-12-14: one bills request ERR_CONNECTION_CLOSED while the others
+// worked) -> asked ONCE more after a short pause, only when asking twice cannot do anything twice (replaySafe):
+// a read (contract PLAN_READ_OPS), or a write whose input carries a clientEventId the server de-duplicates.
+// Never when the browser says it is offline, nor when the caller cancelled. The screen's "Pas de connexion"
+// card then only shows when the second try fails too, or at once when offline.
+import { isPlanReadOp, type OpDef, type OpInput, type OpOutput, type z } from '@erp/contract';
 import { ApiFailure, failureFromAnswer } from './errors';
 import type { Answer, Transport } from './transport';
 
@@ -14,6 +19,55 @@ export interface ClientHooks {
   requestStepUp?: () => Promise<boolean>;
   /** The company's plan refused the call (read-only: a write; blocked: anything outside the allow-list). */
   onAccountRefused?: (code: AccountCode) => void;
+}
+
+export interface ClientOptions {
+  /** Pause before the one quiet retry after a dropped request (ms). */
+  retryDelayMs?: number;
+  /** The browser's own view of the network (navigator.onLine): false = offline, never retried. */
+  online?: () => boolean;
+}
+
+/** Pause before the one quiet retry: long enough for a dropped keep-alive connection to be replaced. */
+export const NETWORK_RETRY_DELAY_MS = 800;
+
+/**
+ * Sending this op a second time cannot do anything twice: a read (the contract's explicit list), or a write whose
+ * parsed input holds a clientEventId (a replay of the same id is answered with the first result, as the contract
+ * states for these ops). Any other write is never sent again by itself.
+ */
+export function replaySafe(op: OpDef, body: unknown): boolean {
+  if (isPlanReadOp(op.name)) return true;
+  const id = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).clientEventId : undefined;
+  return typeof id === 'string' && id !== '';
+}
+
+/** No HTTP answer came back (not: the caller cancelled). */
+function droppedRequest(e: unknown): boolean {
+  return e instanceof ApiFailure && e.code === 'network' && e.status === 0 && e.detail !== 'cancelled';
+}
+
+function browserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
+
+function pause(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiFailure(0, 'network', undefined, 'cancelled'));
+      return;
+    }
+    const done = () => {
+      signal?.removeEventListener('abort', stop);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new ApiFailure(0, 'network', undefined, 'cancelled'));
+    };
+    signal?.addEventListener('abort', stop, { once: true });
+  });
 }
 
 /** The two plan refusals (contract errors.ts, 0060). */
@@ -66,9 +120,21 @@ export async function request<S extends z.ZodType>(
   return parsed.data;
 }
 
-export function createClient(transport: Transport, hooks: ClientHooks = {}): ApiClient {
-  const once = <T extends OpDef>(op: T, body: unknown, signal?: AbortSignal) =>
+export function createClient(transport: Transport, hooks: ClientHooks = {}, options: ClientOptions = {}): ApiClient {
+  const delay = options.retryDelayMs ?? NETWORK_RETRY_DELAY_MS;
+  const online = options.online ?? browserOnline;
+  const send = <T extends OpDef>(op: T, body: unknown, signal?: AbortSignal) =>
     request(() => transport.post(opPath(op), body, undefined, signal), op.output, true) as Promise<OpOutput<T>>;
+  async function once<T extends OpDef>(op: T, body: unknown, signal?: AbortSignal): Promise<OpOutput<T>> {
+    try {
+      return await send(op, body, signal);
+    } catch (e) {
+      if (!droppedRequest(e) || !online() || !replaySafe(op, body)) throw e;
+      await pause(delay, signal);
+      if (!online()) throw e;
+      return send(op, body, signal);
+    }
+  }
 
   function signedOutIf(e: unknown): void {
     if (e instanceof ApiFailure && e.status === 401 && e.code === 'no_session') hooks.onSignedOut?.();
