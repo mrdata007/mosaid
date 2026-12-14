@@ -24,6 +24,12 @@
 --        app.terms_accept writes it (company, owner, kind, version, lang, text sha256, device NULL: no device yet,
 --        IP hash, accepted_at = when the box was ticked), so the 1130 audit_row trigger records it with the owner
 --        as the actor. Then the AI wall of 1131 is open only if that version is still the latest.
+--      - only when that acceptance was written in this same call: the calculator's Mosaid IA help switch
+--        calc_lines (ai_doc_switches, 1440) is ON with model claude-haiku-5-5 (owner decision 2026-12-14), written
+--        by the same writer as the CLI set-ai-switch (app.set_ai_doc_switch, 0697: pack version 'calc-ai-1',
+--        pack sector 'commun'), so set_by and the audit_row actor are the owner. No staff journal row (the CLI's
+--        staff.audit_cli would say actor 'cli', which is not what happened). calc_prices stays off. Runs still
+--        go through the plan quota, the monthly AI budget and the 'ai_data' wall (app._ai_budget_reserve, 1131).
 --    Used by the automatic verify path and by staff.approve_signup_once (a reviewed self sign-up: the owner ticked
 --    the box too). Companies created by staff/admin any other way (app.admin_create_company_one_seat directly,
 --    demo conversions, seeds) are untouched: switches off, no acceptance recorded on the owner's behalf.
@@ -202,6 +208,9 @@ CREATE OR REPLACE FUNCTION auth._self_signup_create_company(
        WHERE d.kind = 'ai_data' AND d.version = s.ai_data_version AND d.lang = s.ai_data_lang
          AND d.body_sha256 = s.ai_data_sha256
       ON CONFLICT (company_id, user_id, kind, version) DO NOTHING;
+      IF FOUND THEN
+        PERFORM app.set_ai_doc_switch(x.company_id, 'calc_lines', true, 'claude-haiku-5-5', 'calc-ai-1', 'commun', false, NULL);
+      END IF;
     END IF;
 
     PERFORM set_config('app.user_id', coalesce(v_prev_user, ''), true);

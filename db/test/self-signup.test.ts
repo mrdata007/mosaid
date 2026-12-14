@@ -549,6 +549,19 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     ))[0]!;
   const wallOpen = async (id: string) => (await sql<{ ok: boolean }>(`SELECT app._terms_ai_data_ok($1) AS ok`, [id]))[0]!.ok;
   const IP = sha256('ip-test');
+  // The calculator's Mosaid IA help (calc_lines, 1440): the switch row, what the calculator page reads, a real run.
+  const calcSwitch = async (id: string) =>
+    sql<{ doc_type: string; enabled: boolean; model: string; pack_version: string; sector: string; set_by: string | null }>(
+      `SELECT doc_type, enabled, model, pack_version, sector, set_by::text FROM public.ai_doc_switches WHERE company_id = $1 ORDER BY doc_type`,
+      [id],
+    );
+  const owner = (companyId: string, userId: string) => ({ companyId, userId });
+  const calcState = (companyId: string, userId: string) =>
+    t.asUser(owner(companyId, userId), (q) => q<{ v: { suggest: boolean; prices: boolean } }>(`SELECT app.calc_ai_state() AS v`)).then((r) => r[0]!.v);
+  const calcRun = (companyId: string, userId: string) =>
+    t.asUser(owner(companyId, userId), (q) =>
+      q<{ v: { runId: string; model: string } }>(`SELECT app.calc_ai_begin($1, 'suggest', 'Hangar en charpente métallique', NULL, NULL, NULL) AS v`, [randomUUID()]),
+    ).then((r) => r[0]!.v);
 
   it('no ai_data text published: page text empty, box may not be claimed, text chat ON / voice OFF, nothing accepted, wall closed', async () => {
     // The template has the seed's fixture text and texts are immutable: hide them inside one rolled-back transaction.
@@ -583,6 +596,8 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
       });
       expect(await sql(`SELECT 1 FROM public.terms_acceptances WHERE company_id = $1`, [ver.company_id])).toEqual([]);
       expect(await wallOpen(ver.company_id!)).toBe(false);
+      // no acceptance written -> the calculator help stays off (no switch row at all)
+      expect(await calcSwitch(ver.company_id!)).toEqual([]);
     } finally {
       await t.db.exec('ROLLBACK');
     }
@@ -603,6 +618,13 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
   it('companies created any other way keep text chat off (no backfill, no default change)', async () => {
     const co = await seedCompany(t, 'Staff Made Co 1522');
     expect((await company(co.companyId)).text_chat).toBe(false);
+    expect(await calcSwitch(co.companyId)).toEqual([]);
+    // nobody else got a calc_lines switch from 1522: every row there belongs to a self sign-up company
+    const strays = await sql<{ n: number }>(
+      `SELECT count(*)::int AS n FROM public.ai_doc_switches s
+        WHERE s.doc_type = 'calc_lines' AND NOT EXISTS (SELECT 1 FROM auth.self_signups ss WHERE ss.company_id = s.company_id)`,
+    );
+    expect(strays[0]!.n).toBe(0);
     const cols = await sql<{ d: string | null }>(
       `SELECT column_default AS d FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'text_chat'`,
     );
@@ -659,6 +681,23 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     expect(await company(ver.company_id!)).toEqual({
       text_chat: true, text_chat_notice: 'signup', text_chat_by: ver.owner_user_id, voice_chat: false, voice_chat_notice: null,
     });
+
+    // The calculator help: calc_lines ON with Haiku, written like the CLI (same writer), by the owner; calc_prices off.
+    expect(await calcSwitch(ver.company_id!)).toEqual([
+      { doc_type: 'calc_lines', enabled: true, model: 'claude-haiku-5-5', pack_version: 'calc-ai-1', sector: 'commun', set_by: ver.owner_user_id },
+    ]);
+    const swAudit = await sql<{ user_id: string | null }>(
+      `SELECT user_id::text FROM public.audit_log WHERE company_id = $1 AND table_name = 'ai_doc_switches' AND action = 'insert'`,
+      [ver.company_id],
+    );
+    expect(swAudit).toEqual([{ user_id: ver.owner_user_id }]);
+    expect(await calcState(ver.company_id!, ver.owner_user_id!)).toMatchObject({ suggest: true, prices: false });
+
+    // A real run goes through: switch, plan quota, budget, wall -> a run on Haiku.
+    expect((await calcRun(ver.company_id!, ver.owner_user_id!)).model).toBe('claude-haiku-5-5');
+    // The monthly AI budget still applies: budget 0 -> refused.
+    await sql(`SELECT app.admin_set_ai_budget($1, 0)`, [ver.company_id]);
+    await expect(calcRun(ver.company_id!, ver.owner_user_id!)).rejects.toThrow(/ai_budget_exceeded/);
   });
 
   it('reviewed sign-up approved by staff gets the same switch and acceptance', async () => {
@@ -675,6 +714,7 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     const c = await company(id);
     expect([c.text_chat, c.voice_chat]).toEqual([true, false]);
     expect(await wallOpen(id)).toBe(true);
+    expect((await calcSwitch(id)).map((x) => [x.doc_type, x.enabled, x.model])).toEqual([['calc_lines', true, 'claude-haiku-5-5']]);
   });
 
   it('a new text published during the 24 h window: the accepted version is recorded, the wall stays closed (last: publishes)', async () => {
@@ -687,5 +727,8 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     expect(acc).toEqual([{ version: fr.version }]);
     expect(await wallOpen(ver.company_id!)).toBe(false);
     expect((await company(ver.company_id!)).text_chat).toBe(true);
+    // The switch is on (the acceptance was written), but the 'ai_data' wall still stops every calculator run.
+    expect((await calcSwitch(ver.company_id!)).map((x) => x.enabled)).toEqual([true]);
+    await expect(calcRun(ver.company_id!, ver.owner_user_id!)).rejects.toThrow(/ai_data_not_accepted/);
   });
 });
