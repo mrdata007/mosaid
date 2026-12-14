@@ -218,6 +218,43 @@ describe('amounts: TTC first, VAT 20 %, to the centime', () => {
     expect([Number(renew.ht_centimes), Number(renew.ttc_centimes)]).toEqual([89700, 107640]);
   });
 
+  it('review C of #646: a legacy monthly company is never asked for a monthly amount in any paid e-mail (renewal_10, renewal_3, overdue_3, grace_end)', async () => {
+    const d = await today();
+    const P = await plus(d, 40);
+    const id = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'quarterly' });
+    const oldRef = `MOS-${id.replaceAll('-', '').slice(0, 4)}-2612`;
+    // the row and its payment as a version before 1392 wrote them (the 1518 guards are newer: bypassed here only)
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900 WHERE company_id = $1`, [id]);
+      await q(
+        `INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                                                list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+         VALUES ($1, $2, $3::date, $4, 'atelier', 'Atelier', 'monthly', $3::date, $3::date + 29, 29900, 29900, 2000, 5980, 35880, $5, $3::date, '{}', '{}')`,
+        [id, randomUUID(), d, oldRef, `FAC-1997-${String(seq).padStart(4, '0')}`],
+      );
+    });
+    const next = (await sql<{ r: string }>(`SELECT app._subscription_next_ref($1) AS r`, [id]))[0]!.r;
+    for (const [kind, day] of [['renewal_10', await plus(P, -10)], ['renewal_3', await plus(P, -3)], ['overdue_3', await plus(P, 3)], ['grace_end', await plus(P, 9)]] as const) {
+      const rows = await asMailer<Due & { period: string; monthly_closed: boolean; yearly_ht_centimes: string; yearly_vat_centimes: string; yearly_ttc_centimes: string }>(
+        `SELECT company_id, kind, ht_centimes::text, vat_centimes::text, ttc_centimes::text, payment_ref, period, monthly_closed,
+                yearly_ht_centimes::text, yearly_vat_centimes::text, yearly_ttc_centimes::text
+           FROM app.billing_mail_due($1::date) WHERE company_id = $2`, [day, id]);
+      expect(rows.map((r) => r.kind), kind).toEqual([kind]);
+      const r = rows[0]!;
+      // the quarter of its tier, no setup fee (it already paid), and the year as the other choice: never 299,00 / 358,80 monthly
+      expect([r.period, r.monthly_closed, Number(r.ht_centimes), Number(r.vat_centimes), Number(r.ttc_centimes)], kind).toEqual(['quarterly', true, 89700, 17940, 107640]);
+      expect([Number(r.yearly_ht_centimes), Number(r.yearly_vat_centimes), Number(r.yearly_ttc_centimes)], kind).toEqual([299000, 59800, 358800]);
+      // the reference a quarterly / yearly choice recorded now gets
+      expect(r.payment_ref, kind).toBe(next);
+    }
+    // an ordinary quarterly company: the period it pays, not closed, no yearly alternative
+    const q = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'quarterly' });
+    const qr = (await asMailer<{ period: string; monthly_closed: boolean; yearly_ttc_centimes: string | null; ttc_centimes: string }>(
+      `SELECT period, monthly_closed, yearly_ttc_centimes::text, ttc_centimes::text FROM app.billing_mail_due($1::date) WHERE company_id = $2`, [await plus(P, -10), q]))[0]!;
+    expect(qr).toEqual({ period: 'quarterly', monthly_closed: false, yearly_ttc_centimes: null, ttc_centimes: '107640' });
+  });
+
   it('a trial e-mail states no amount; a paid one needs a plan choice (no choice, no e-mail)', async () => {
     const d = await today();
     const trial = await company({ trialEnd: await plus(d, 7) });

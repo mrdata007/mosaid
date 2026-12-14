@@ -28,6 +28,10 @@
 -- Additive only: three columns with defaults (existing rows read 0), one check, and functions restated from their latest bodies
 -- (1392, 1455, 1457, 1492) with only the fee added. Old 'monthly' rows stay readable but can never get a new period, payment or invoice (1b); nothing is
 -- migrated or deleted. The file can be replayed by hand (guarded additions, CREATE OR REPLACE, a drift check).
+-- Review C of #646: a legacy monthly company is never ASKED for a monthly amount either (owner page, billing e-mails, staff
+-- renewals and reads): everywhere it sees « le paiement mensuel a pris fin » and its next payment, quarterly or yearly, with the
+-- amounts of app._subscription_option (grid price + THE fee rule), the very figures record_plan_choice_once snapshots and
+-- record_payment_once then requires. billing_mail_due and renewals_list gain columns (dropped and created again, same rights).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Columns
@@ -128,19 +132,56 @@ CREATE OR REPLACE FUNCTION app._subscription_due_setup(p_company uuid) RETURNS b
       FROM app.company_subscriptions s WHERE s.company_id = p_company
   $$;
 
--- What the next transfer covers, HT: the plan's amount (after any discount) + the fee still due. NULL: no plan choice.
+-- What the next transfer covers, HT: the plan's amount (after any discount) + the fee still due. NULL: no plan choice, or an
+-- old monthly choice (review C: it can take no payment, so nothing is due under it; see _subscription_next_options).
 CREATE OR REPLACE FUNCTION app._subscription_due_ht(p_company uuid) RETURNS bigint
   LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
     SELECT s.amount_ht_centimes + app._subscription_due_setup(p_company)
-      FROM app.company_subscriptions s WHERE s.company_id = p_company
+      FROM app.company_subscriptions s WHERE s.company_id = p_company AND s.period IN ('quarterly', 'yearly')
+  $$;
+
+-- Review C of #646. What a plan choice (tier, period) recorded NOW, at the grid price, makes this company transfer: the grid
+-- price + the fee by THE rule, VAT 20 % on the total. record_plan_choice_once snapshots exactly these two figures and
+-- record_payment_once requires exactly this TTC, so a figure shown from here is always a figure staff can record.
+CREATE OR REPLACE FUNCTION app._subscription_option(p_company uuid, p_tier text, p_period text) RETURNS jsonb
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT jsonb_build_object('period', p_period, 'amountHtCentimes', x.price, 'setupHtCentimes', x.setup,
+                              'vatCentimes', app._vat_centimes(x.price + x.setup, app._platform_vat_bp()),
+                              'amountTtcCentimes', x.price + x.setup + app._vat_centimes(x.price + x.setup, app._platform_vat_bp()))
+      FROM (SELECT app._subscription_price_centimes(p_tier, p_period) AS price,
+                   app._subscription_setup_due_centimes(p_company, p_tier, p_period) AS setup) x
+  $$;
+
+-- The next payment of a company on an old monthly choice: [quarterly, yearly] of its tier. NULL for any other company.
+CREATE OR REPLACE FUNCTION app._subscription_next_options(p_company uuid) RETURNS jsonb
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT jsonb_build_array(app._subscription_option(s.company_id, s.plan_tier, 'quarterly'),
+                             app._subscription_option(s.company_id, s.plan_tier, 'yearly'))
+      FROM app.company_subscriptions s WHERE s.company_id = p_company AND s.period NOT IN ('quarterly', 'yearly')
+  $$;
+
+-- The reference a plan choice recorded now gets (record_plan_choice_once uses it): the month the NEXT payment covers; a company
+-- already paid ahead gets the month after its paid period.
+CREATE OR REPLACE FUNCTION app._subscription_next_ref(p_company uuid) RETURNS text
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT app._subscription_ref(c.id, pg_catalog.to_char(
+             CASE WHEN c.paid_until IS NOT NULL AND c.paid_until >= app._casablanca_day(pg_catalog.now()) THEN c.paid_until + 1
+                  ELSE app._casablanca_day(pg_catalog.now()) END, 'YYMM'))
+      FROM public.companies c WHERE c.id = p_company
   $$;
 
 ALTER FUNCTION app._subscription_setup_due_centimes(uuid, text, text) OWNER TO app_owner;
 ALTER FUNCTION app._subscription_due_setup(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._subscription_due_ht(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._subscription_option(uuid, text, text) OWNER TO app_owner;
+ALTER FUNCTION app._subscription_next_options(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._subscription_next_ref(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._subscription_setup_due_centimes(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._subscription_due_setup(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._subscription_due_ht(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._subscription_option(uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._subscription_next_options(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._subscription_next_ref(uuid) FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Plan choice (restated from 1392): the fee is snapshotted with the amount; the answer's VAT and TTC cover both
@@ -206,7 +247,7 @@ CREATE OR REPLACE FUNCTION staff.record_plan_choice_once(p_token_hash text, p_ev
                                      'setupHtCentimes', s.setup_ht_centimes);
     END IF;
     -- the reference is for the month the NEXT payment will cover: a company already paid ahead gets the month after
-    v_ref := app._subscription_ref(p_company, to_char(CASE WHEN c.paid_until IS NOT NULL AND c.paid_until >= today THEN c.paid_until + 1 ELSE today END, 'YYMM'));
+    v_ref := app._subscription_next_ref(p_company); -- review C: the same reference the owner and the e-mails of an old monthly row show
     INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, discount_reason, payment_ref, status, chosen_by,
                                            setup_ht_centimes)
     VALUES (p_company, p_tier, p_period, v_ht, v_list, v_why, v_ref, 'pending', v, v_setup)
@@ -477,7 +518,9 @@ CREATE OR REPLACE FUNCTION staff.subscription_get(p_token_hash text, p_company u
           'planTier', s.plan_tier, 'planLabel', t.label_fr, 'period', s.period, 'status', s.status,
           'listHtCentimes', s.list_ht_centimes, 'discountReason', s.discount_reason,
           'amountHtCentimes', s.amount_ht_centimes, 'setupHtCentimes', v_setup, 'vatBp', app._platform_vat_bp(), 'vatCentimes', v_vat,
-          'amountTtcCentimes', s.amount_ht_centimes + v_setup + v_vat, 'paymentRef', s.payment_ref, 'chosenAt', s.chosen_at) END,
+          'amountTtcCentimes', s.amount_ht_centimes + v_setup + v_vat, 'paymentRef', s.payment_ref, 'chosenAt', s.chosen_at,
+          -- review C: an old monthly row takes no payment; its next payment is one of these
+          'monthlyClosed', s.period NOT IN ('quarterly', 'yearly'), 'nextOptions', app._subscription_next_options(p_company)) END,
       'payments', coalesce((
         SELECT jsonb_agg(jsonb_build_object(
                  'id', p.id, 'receivedOn', p.received_on, 'reference', p.reference, 'planTier', p.plan_tier, 'planLabel', p.plan_label,
@@ -514,9 +557,14 @@ CREATE OR REPLACE FUNCTION staff.payment_invoice(p_token_hash text, p_company uu
   END
   $$;
 
-CREATE OR REPLACE FUNCTION staff.renewals_list(p_token_hash text, p_days integer)
+-- Review C: two more columns (an old monthly row: monthly_closed, its amount is the quarter of its tier and yearly_ttc_centimes
+-- the year, both by app._subscription_option). A new result shape cannot be CREATE OR REPLACEd: dropped and created again with the
+-- rights of 1492 (nothing else calls it; the API names its columns).
+DROP FUNCTION IF EXISTS staff.renewals_list(text, integer);
+CREATE FUNCTION staff.renewals_list(p_token_hash text, p_days integer)
   RETURNS TABLE (id uuid, name text, kind text, due_on date, days_left integer, grace_until date, status text, plan_tier text, city text,
-                 owner_name text, owner_email_masked text, period text, amount_ttc_centimes bigint, last_payment_on date, total bigint)
+                 owner_name text, owner_email_masked text, period text, amount_ttc_centimes bigint, last_payment_on date, total bigint,
+                 monthly_closed boolean, yearly_ttc_centimes bigint)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -544,10 +592,14 @@ CREATE OR REPLACE FUNCTION staff.renewals_list(p_token_hash text, p_days integer
              staff._tenant_status(staff._company_status(x.plan_state, x.trial_ends_on, x.grace_until)),
              x.plan_tier, nullif(btrim(d.city), ''), (SELECT o.owner_name FROM staff._tenant_owner(x.id) o),
              staff._mask_email((SELECT o.owner_email FROM staff._tenant_owner(x.id) o)),
-             s.period, CASE WHEN s.company_id IS NULL THEN NULL
-                            ELSE app._subscription_due_ht(x.id) + app._vat_centimes(app._subscription_due_ht(x.id), app._platform_vat_bp()) END,
+             s.period,
+             CASE WHEN s.company_id IS NULL THEN NULL
+                  WHEN s.period NOT IN ('quarterly', 'yearly') THEN (app._subscription_next_options(x.id)->0->>'amountTtcCentimes')::bigint
+                  ELSE app._subscription_due_ht(x.id) + app._vat_centimes(app._subscription_due_ht(x.id), app._platform_vat_bp()) END,
              (SELECT max(p.received_on) FROM app.subscription_payments p WHERE p.company_id = x.id),
-             count(*) OVER ()
+             count(*) OVER (),
+             coalesce(s.period NOT IN ('quarterly', 'yearly'), false),
+             (app._subscription_next_options(x.id)->1->>'amountTtcCentimes')::bigint
         FROM due x
         LEFT JOIN public.company_legal_details d ON d.company_id = x.id
         LEFT JOIN app.company_subscriptions s ON s.company_id = x.id
@@ -556,6 +608,9 @@ CREATE OR REPLACE FUNCTION staff.renewals_list(p_token_hash text, p_days integer
        LIMIT 200;
   END
   $$;
+ALTER FUNCTION staff.renewals_list(text, integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION staff.renewals_list(text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION staff.renewals_list(text, integer) TO app_staff;
 
 CREATE OR REPLACE FUNCTION staff.tenant_overview(p_token_hash text, p_company uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -629,7 +684,8 @@ CREATE OR REPLACE FUNCTION staff.tenant_overview(p_token_hash text, p_company uu
         'planTier', s.plan_tier, 'period', s.period, 'status', s.status, 'paymentRef', s.payment_ref,
         'amountHtCentimes', s.amount_ht_centimes,
         'setupHtCentimes', v_setup,
-        'amountTtcCentimes', s.amount_ht_centimes + v_setup + app._vat_centimes(s.amount_ht_centimes + v_setup, app._platform_vat_bp())) END,
+        'amountTtcCentimes', s.amount_ht_centimes + v_setup + app._vat_centimes(s.amount_ht_centimes + v_setup, app._platform_vat_bp()),
+        'monthlyClosed', s.period NOT IN ('quarterly', 'yearly'), 'nextOptions', app._subscription_next_options(c.id)) END,
       'setupDue', app._subscription_setup_due_centimes(c.id, 'atelier', 'quarterly') > 0,
       'priceGrid', coalesce((
         SELECT jsonb_agg(jsonb_build_object('planTier', g.code, 'label', g.label_fr,
@@ -687,9 +743,13 @@ CREATE OR REPLACE FUNCTION app.subscription_status() RETURNS jsonb
              'daysToPaidUntil', CASE WHEN c.plan_state = 'active' AND c.paid_until IS NOT NULL THEN c.paid_until - app._casablanca_day(now()) END,
              'planTier', s.plan_tier,
              'period', s.period,
-             'paymentRef', s.payment_ref,
-             'amountHtCentimes', s.amount_ht_centimes,
-             'setupHtCentimes', app._subscription_due_setup(c.id),
+             -- review C: an old monthly row asks for nothing (null amounts); the owner sees that monthly payment has ended and
+             -- his next payment, quarterly or yearly (nextOptions), with the reference a new choice gets
+             'monthlyClosed', s.period NOT IN ('quarterly', 'yearly'),
+             'nextOptions', app._subscription_next_options(c.id),
+             'paymentRef', CASE WHEN s.period IN ('quarterly', 'yearly') THEN s.payment_ref ELSE app._subscription_next_ref(c.id) END,
+             'amountHtCentimes', CASE WHEN s.period IN ('quarterly', 'yearly') THEN s.amount_ht_centimes END,
+             'setupHtCentimes', CASE WHEN s.period IN ('quarterly', 'yearly') THEN app._subscription_due_setup(c.id) END,
              'amountTtcCentimes', app._subscription_due_ht(c.id) + app._vat_centimes(app._subscription_due_ht(c.id), app._platform_vat_bp()))
       FROM public.companies c
       JOIN app.company_subscriptions s ON s.company_id = c.id
@@ -745,11 +805,18 @@ CREATE OR REPLACE FUNCTION app.subscription_invoice(p_payment uuid) RETURNS json
 -- 8. E-mails (restated from 1457): the amount of a billing e-mail and of the plan-choice e-mail is what the transfer must cover
 -- ---------------------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION app._billing_mail_candidates(p_day date, p_company uuid) RETURNS TABLE (
+-- Review C: an old monthly row is never asked for its monthly amount. Its e-mails carry the quarter of its tier as THE amount
+-- (period 'quarterly', fee by the rule), the year beside it (yearly_*), monthly_closed = true and the reference a new choice
+-- gets: both figures are what staff can record. New columns = a new result shape: both functions dropped and created again with
+-- the rights of 1455 (billing_mail_claim calls the candidates by name at run time).
+DROP FUNCTION IF EXISTS app.billing_mail_due(date);
+DROP FUNCTION IF EXISTS app._billing_mail_candidates(date, uuid);
+CREATE FUNCTION app._billing_mail_candidates(p_day date, p_company uuid) RETURNS TABLE (
     company_id uuid, kind text, anchor date, company_name text, owner_name text, owner_email text, lang text,
     plan_label text, trial_ends_on date, paid_until date, grace_until date,
     ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint, payment_ref text,
-    rib text, holder text, bank text)
+    rib text, holder text, bank text,
+    period text, monthly_closed boolean, yearly_ht_centimes bigint, yearly_vat_centimes bigint, yearly_ttc_centimes bigint)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -787,19 +854,51 @@ CREATE OR REPLACE FUNCTION app._billing_mail_candidates(p_day date, p_company uu
     )
     SELECT b.id, ev.kind, ev.anchor, b.name, o.name, o.email, o.lang,
            t.label_fr, b.tend, b.paid_until, b.grace_until,
-           dh.ht, app._vat_centimes(dh.ht, app._platform_vat_bp()),
-           dh.ht + app._vat_centimes(dh.ht, app._platform_vat_bp()),
-           s.payment_ref, pa.rib, pa.account_holder, pa.bank_name
+           dh.ht, dh.vat, dh.ttc,
+           CASE WHEN nx.opts IS NULL THEN s.payment_ref ELSE app._subscription_next_ref(s.company_id) END,
+           pa.rib, pa.account_holder, pa.bank_name,
+           CASE WHEN nx.opts IS NULL THEN s.period ELSE nx.opts->0->>'period' END,
+           nx.opts IS NOT NULL,
+           (nx.opts->1->>'amountHtCentimes')::bigint + (nx.opts->1->>'setupHtCentimes')::bigint,
+           (nx.opts->1->>'vatCentimes')::bigint,
+           (nx.opts->1->>'amountTtcCentimes')::bigint
       FROM ev
       JOIN base b ON b.id = ev.cid
       JOIN owner o ON o.cid = ev.cid
       LEFT JOIN app.company_subscriptions s ON s.company_id = ev.cid
-      LEFT JOIN LATERAL (SELECT app._subscription_due_ht(s.company_id) AS ht) dh ON true
+      LEFT JOIN LATERAL (SELECT app._subscription_next_options(s.company_id) AS opts) nx ON true
+      LEFT JOIN LATERAL (SELECT CASE WHEN nx.opts IS NULL THEN app._subscription_due_ht(s.company_id)
+                                     ELSE (nx.opts->0->>'amountHtCentimes')::bigint + (nx.opts->0->>'setupHtCentimes')::bigint END AS ht) h ON true
+      LEFT JOIN LATERAL (SELECT h.ht, app._vat_centimes(h.ht, app._platform_vat_bp()) AS vat,
+                                h.ht + app._vat_centimes(h.ht, app._platform_vat_bp()) AS ttc) dh ON true
       LEFT JOIN public.plan_tiers t ON t.code = s.plan_tier
       LEFT JOIN app.platform_payment_account pa ON true
      -- the paid e-mails state an amount and a reference: no plan choice recorded, no e-mail
      WHERE ev.kind LIKE 'trial\_%' OR s.company_id IS NOT NULL
   $$;
+ALTER FUNCTION app._billing_mail_candidates(date, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._billing_mail_candidates(date, uuid) FROM PUBLIC;
+
+-- The job's list (restated from 1455 with the new columns): the candidates with no log row, or a failed one with attempts left.
+CREATE FUNCTION app.billing_mail_due(p_day date DEFAULT NULL) RETURNS TABLE (
+    company_id uuid, kind text, anchor date, company_name text, owner_name text, owner_email text, lang text,
+    plan_label text, trial_ends_on date, paid_until date, grace_until date,
+    ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint, payment_ref text,
+    rib text, holder text, bank text,
+    period text, monthly_closed boolean, yearly_ht_centimes bigint, yearly_vat_centimes bigint, yearly_ttc_centimes bigint)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT x.*
+      FROM app._billing_mail_candidates(coalesce(p_day, app._casablanca_day(now())), NULL) x
+     WHERE NOT EXISTS (SELECT 1 FROM app.billing_mail_log l
+                        WHERE l.company_id = x.company_id AND l.kind = x.kind AND l.anchor = x.anchor
+                          AND NOT (l.state = 'failed' AND l.attempts < 3))
+     ORDER BY x.company_id, x.kind
+  $$;
+ALTER FUNCTION app.billing_mail_due(date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.billing_mail_due(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.billing_mail_due(date) TO app_mailer;
 
 CREATE OR REPLACE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER

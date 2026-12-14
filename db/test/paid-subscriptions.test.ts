@@ -771,10 +771,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('two payments at the same time k
 // ---------------------------------------------------------------------------------------------
 
 describe('1518: setup fee on the first invoice only', () => {
-  const payRow = (id: unknown) =>
+  // review B S4: the row is read by its id AND the company it must belong to (another company's payment id finds nothing)
+  const payRow = (id: unknown, company: string) =>
     sql<{ ht: string; setup: string; list: string; vat: string; ttc: string }>(
       `SELECT ht_centimes::text AS ht, setup_ht_centimes::text AS setup, list_ht_centimes::text AS list, vat_centimes::text AS vat, ttc_centimes::text AS ttc
-         FROM app.subscription_payments WHERE id = $1`, [id]).then((r) => Object.fromEntries(Object.entries(r[0]!).map(([k, v]) => [k, Number(v)])));
+         FROM app.subscription_payments WHERE id = $1 AND company_id = $2`, [id, company]).then((r) => Object.fromEntries(Object.entries(r[0]!).map(([k, v]) => [k, Number(v)])));
 
   it('the fee per tier lives in plan_tiers: 990 / 1 990 / 3 990 DH HT', async () => {
     const rows = await sql<{ code: string; fee: number }>(`SELECT code, setup_fee_dh AS fee FROM public.plan_tiers ORDER BY sort_order`);
@@ -793,7 +794,7 @@ describe('1518: setup fee on the first invoice only', () => {
     expect(await codeOf(pay(adm, co, await today(), q + Math.round(q * 0.2)))).toBe('amount_mismatch'); // the quarter alone is not enough
     const p = await pay(adm, co, await today(), ttc);
     expect(p).toMatchObject({ htCentimes: q + fee, setupHtCentimes: fee, vatCentimes: vat, ttcCentimes: ttc });
-    expect(await payRow(p.paymentId)).toEqual({ ht: q + fee, setup: fee, list: q + fee, vat, ttc });
+    expect(await payRow(p.paymentId, co)).toEqual({ ht: q + fee, setup: fee, list: q + fee, vat, ttc });
     // the snapshot is spent: the next transfer is the quarter only
     const after = await get(adm, co);
     expect(after.subscription).toMatchObject({ amountHtCentimes: q, setupHtCentimes: 0, amountTtcCentimes: q + Math.round(q * 0.2) });
@@ -806,7 +807,7 @@ describe('1518: setup fee on the first invoice only', () => {
     const c = await choose(adm, co, 'atelier', 'yearly');
     expect(c).toMatchObject({ amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 });
     const p = await pay(adm, co, await today(), 358800);
-    expect(await payRow(p.paymentId)).toEqual({ ht: 299000, setup: 0, list: 299000, vat: 59800, ttc: 358800 });
+    expect(await payRow(p.paymentId, co)).toEqual({ ht: 299000, setup: 0, list: 299000, vat: 59800, ttc: 358800 });
   });
 
   it('a change of mind before paying: quarterly (fee) then yearly (no fee) then quarterly again (fee)', async () => {
@@ -825,7 +826,7 @@ describe('1518: setup fee on the first invoice only', () => {
     expect(await codeOf(pay(adm, co, await today(), Q1_ATELIER, 'VIR RENOUV 2'))).toBe('amount_mismatch'); // the fee is never asked twice
     const p2 = await pay(adm, co, await today(), 107640, 'VIR RENOUV 2');
     expect(p2.periodStart).toBe(await addDays(String(p1.paidUntil), 1));
-    expect(await payRow(p2.paymentId)).toEqual({ ht: 89700, setup: 0, list: 89700, vat: 17940, ttc: 107640 });
+    expect(await payRow(p2.paymentId, co)).toEqual({ ht: 89700, setup: 0, list: 89700, vat: 17940, ttc: 107640 });
   });
 
   it('plan change after a payment: upgrade to Pro quarterly carries no fee; started yearly then quarterly carries none either', async () => {
@@ -922,7 +923,7 @@ describe('1518 review B: pilots and companies activated by hand never pay the se
     expect(await codeOf(pay(adm, co, await today(), withFee))).toBe('amount_mismatch');
     const p = await pay(adm, co, await today(), plain);
     expect(p).toMatchObject({ setupHtCentimes: 0, ttcCentimes: plain });
-    const row = await sql<{ setup: string; ttc: string }>(`SELECT setup_ht_centimes::text AS setup, ttc_centimes::text AS ttc FROM app.subscription_payments WHERE id = $1`, [p.paymentId]);
+    const row = await sql<{ setup: string; ttc: string }>(`SELECT setup_ht_centimes::text AS setup, ttc_centimes::text AS ttc FROM app.subscription_payments WHERE id = $1 AND company_id = $2`, [p.paymentId, co]);
     expect(row).toEqual([{ setup: '0', ttc: String(plain) }]);
   });
 
@@ -990,7 +991,12 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
   let legacyN = 0;
   /** A synthetic legacy Atelier monthly row (29 900 HT, no fee), as written before 1392; optionally with a monthly payment. */
   async function legacyMonthly(name: string, paid: boolean): Promise<string> {
-    const co = await newCompany(name);
+    return (await legacyMonthlySeeded(name, paid)).companyId;
+  }
+  /** The same, with its seeded users (the owner reads his own subscription page). */
+  async function legacyMonthlySeeded(name: string, paid: boolean): Promise<SeededCompany> {
+    const seeded = await seedCompany(t, name);
+    const co = seeded.companyId;
     await choose(adm, co, 'atelier', 'quarterly');
     // the rows as an old version wrote them: the 1518 guards are newer than them, so they are bypassed here only
     await t.asAdmin(async (q) => {
@@ -1010,7 +1016,7 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
                    29900, 29900, 2000, 5980, 35880, $3, $2::date - 10, '{}'::jsonb, '{}'::jsonb)`, [co, day, `FAC-1999-${String(legacyN).padStart(4, '0')}`]);
       });
     }
-    return co;
+    return seeded;
   }
   const counter = () => sql<{ n: string | null }>(`SELECT max(last_number)::text AS n FROM app.platform_invoice_counters`).then((r) => r[0]!.n);
   const paidUntilOf = async (co: string) => (await sql<{ d: string }>(`SELECT paid_until::text AS d FROM public.companies WHERE id = $1`, [co]))[0]!.d;
@@ -1065,6 +1071,83 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
     expect(r).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, ttcCentimes: 107640 });
     expect(await codeOf(asStaff((q) => q('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, NULL, NULL, $7::jsonb, NULL)',
       [adm, randomUUID(), co, 'atelier', 'monthly', day, JSON.stringify(SELLER)])))).toBe('invalid_input');
+  });
+
+  // ---- review C of #646: what a legacy monthly company is ASKED to pay is always something staff can record ----
+  const QUARTER = { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
+  const QUARTER_FIRST = { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 };
+  const YEAR = { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 };
+  const ownerStatus = (co: SeededCompany) =>
+    t.asUser({ userId: co.userIds.owner, companyId: co.companyId }, (q) => q<{ s: R }>('SELECT app.subscription_status() AS s')).then((r) => r[0]!.s);
+  const renewalRow = async (co: string) =>
+    (await asStaff((q) => q<R>('SELECT id, period, monthly_closed, amount_ttc_centimes::text AS ttc, yearly_ttc_centimes::text AS yttc FROM staff.renewals_list($1, 90)', [adm])))
+      .find((r) => r.id === co);
+
+  it('owner page of a legacy monthly company that already paid: no monthly amount; monthly ended, next payment quarterly or yearly, no setup fee', async () => {
+    const co = await legacyMonthlySeeded('Mensuel page patron payé SARL', true);
+    const s = await ownerStatus(co);
+    expect(s).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, setupHtCentimes: null, amountTtcCentimes: null });
+    expect(s.nextOptions).toEqual([QUARTER, YEAR]);
+    expect(JSON.stringify(s)).not.toMatch(/\b(35880|29900|5980)\b/); // the monthly HT, VAT and TTC appear nowhere
+    expect(s.paymentRef).toMatch(/^MOS-/);
+  });
+
+  it('owner page of a legacy monthly company still on trial that never paid: the normal first-invoice rule (quarter + fee; yearly without)', async () => {
+    const co = await legacyMonthlySeeded('Mensuel page patron essai SARL', false);
+    const s = await ownerStatus(co);
+    expect(s).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, amountTtcCentimes: null });
+    expect(s.nextOptions).toEqual([QUARTER_FIRST, YEAR]);
+  });
+
+  it('a quarterly or yearly company has no nextOptions and its amounts as before', async () => {
+    const co = await seedCompany(t, 'Trimestre normal page SARL');
+    await choose(adm, co.companyId, 'atelier', 'quarterly');
+    const s = await ownerStatus(co);
+    expect(s).toMatchObject({ period: 'quarterly', monthlyClosed: false, amountHtCentimes: 89700, setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER, nextOptions: null });
+  });
+
+  it('staff reads (company page, tenant drawer) show the next options, not a monthly amount due', async () => {
+    const co = await legacyMonthly('Mensuel lecture staff SARL', true);
+    const g = await get(adm, co);
+    expect(g.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [QUARTER, YEAR] });
+    const o = await asStaff((q) => q<{ r: R }>('SELECT staff.tenant_overview($1, $2) AS r', [adm, co])).then((r) => r[0]!.r);
+    expect(o.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [QUARTER, YEAR] });
+  });
+
+  it('renewals list: a legacy monthly row states the quarterly and yearly amounts, never 358,80 monthly', async () => {
+    const paid = await legacyMonthly('Mensuel échéance payé SARL', true);
+    expect(await renewalRow(paid)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '107640', yttc: '358800' });
+    const trial = await legacyMonthly('Mensuel échéance essai SARL', false);
+    await sql(`UPDATE public.companies SET trial_ends_on = app._casablanca_day(now()) + 5 WHERE id = $1`, [trial]);
+    expect(await renewalRow(trial)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '226440', yttc: '358800' });
+    // an ordinary quarterly row is unchanged
+    const q = await newCompany('Trimestre échéance SARL');
+    await choose(adm, q, 'atelier', 'quarterly');
+    await sql(`UPDATE public.companies SET trial_ends_on = app._casablanca_day(now()) + 5 WHERE id = $1`, [q]);
+    expect(await renewalRow(q)).toMatchObject({ period: 'quarterly', monthly_closed: false, ttc: String(Q1_ATELIER), yttc: null });
+  });
+
+  it('end to end: the amount the owner is shown is exactly what staff can record (quarterly, yearly, and a trial that never paid)', async () => {
+    // already paid, quarterly: plan choice then « Paiement reçu » with the owner's figure and reference
+    const a = await legacyMonthlySeeded('Mensuel bout en bout A SARL', true);
+    const sa = await ownerStatus(a);
+    const qa = (sa.nextOptions as R[])[0]!;
+    const ca = await choose(adm, a.companyId, 'atelier', String(qa.period));
+    expect(ca).toMatchObject({ amountTtcCentimes: qa.amountTtcCentimes, paymentRef: sa.paymentRef });
+    expect(await pay(adm, a.companyId, await today(), Number(qa.amountTtcCentimes))).toMatchObject({ period: 'quarterly', ttcCentimes: qa.amountTtcCentimes });
+    expect(await ownerStatus(a)).toMatchObject({ period: 'quarterly', monthlyClosed: false, amountTtcCentimes: 107640, nextOptions: null });
+    // already paid, yearly: one-click activation by transfer with the owner's yearly figure
+    const b = await legacyMonthlySeeded('Mensuel bout en bout B SARL', true);
+    const yb = ((await ownerStatus(b)).nextOptions as R[])[1]!;
+    const day = await today();
+    const r = await asStaff((q) => q<{ r: R }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, $7::bigint, NULL, $8::jsonb, NULL) AS r',
+      [adm, randomUUID(), b.companyId, 'atelier', yb.period, day, yb.amountTtcCentimes, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
+    expect(r).toMatchObject({ period: 'yearly', ttcCentimes: yb.amountTtcCentimes });
+    // still on trial, never paid: the first quarter with the fee
+    const c = await legacyMonthlySeeded('Mensuel bout en bout C SARL', false);
+    const qc = ((await ownerStatus(c)).nextOptions as R[])[0]!;
+    await choose(adm, c.companyId, 'atelier', 'quarterly');
+    expect(await pay(adm, c.companyId, await today(), Number(qc.amountTtcCentimes))).toMatchObject({ setupHtCentimes: 99000, ttcCentimes: 226440 });
   });
 });
 
