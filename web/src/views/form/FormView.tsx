@@ -633,7 +633,17 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       </div>
       </>)}
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
-      {dialogFor?.dialog && rec !== null && <dialogFor.dialog rec={rec} onClose={() => setDialogFor(null)} />}
+      {dialogFor?.dialog && rec !== null && (
+        <dialogFor.dialog
+          rec={rec}
+          onClose={() => setDialogFor(null)}
+          // the dialog's own follow-up (as an error dialog's `follow`): the same action, the same permission rule
+          onFollow={(next) => {
+            setDialogFor(null);
+            if (allowed(next)) press(next);
+          }}
+        />
+      )}
       {refusal && (
         <Dialog
           title={label(refusal.titleKey)}

@@ -185,7 +185,11 @@ export interface FormAction<R> {
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: PermissionNeeds;
   /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */
-  dialog?: ComponentType<{ rec: R; onClose: () => void }>;
+  /**
+   * `onFollow` closes the dialog and presses another action of the form the usual way (its permission is checked by
+   * the form; e.g. "Demander la vérification" when Confirmer inside the dialog answers check_required).
+   */
+  dialog?: ComponentType<{ rec: R; onClose: () => void; onFollow?: (next: FormAction<R>) => void }>;
   /**
    * A known refusal answered by its own dialog (plain French, e.g. not_live / check_required on Confirmer),
    * with an optional follow-up button (`follow`) (e.g. "Demander la vérification").
