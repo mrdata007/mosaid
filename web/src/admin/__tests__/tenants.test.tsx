@@ -367,6 +367,34 @@ describe('renewals', () => {
     await waitFor(() => expect(screen.getByTestId('url').textContent).toBe(`/abonnements?open=${A}&act=1`));
   });
 
+  it('review C of #646: a legacy monthly row shows the quarter and the year of its tier and « Mensuel terminé », never the monthly amount', async () => {
+    const monthly = { ...rows[0]!, period: 'monthly', amountTtcCentimes: 107640, monthlyClosed: true, yearlyTtcCentimes: 358800 };
+    renderTenants({ 'GET /session': [sessionAs('lecture')], 'GET /renewals': [ok({ rows: [monthly], total: 1 })] }, '/renouvellements');
+    const table = await screen.findByRole('table');
+    const r = within(table).getAllByRole('row');
+    expect(r[1]).toHaveTextContent(/Trimestriel 1\s076,40 DH ou annuel 3\s588,00 DH/);
+    expect(r[1]).toHaveTextContent('Mensuel terminé');
+    expect(r[1]!.textContent).not.toMatch(/358,80/);
+  });
+
+  it('review C of #646: the drawer of a legacy monthly company states its next payment, not the monthly amount', async () => {
+    const o = overview({
+      subscription: {
+        planTier: 'atelier', period: 'monthly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
+        nextOptions: [
+          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+          { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
+        ],
+      },
+    });
+    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, '/abonnements');
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('row', { name: 'Ouvrir la fiche de Menuiserie Atlas' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Fiche de Menuiserie Atlas' });
+    expect(await within(dlg).findByText(/Atelier, mensuel terminé\. Prochain paiement : trimestriel 1\s076,40 DH TTC ou annuel 3\s588,00 DH TTC/)).toBeInTheDocument();
+    expect(dlg.textContent).not.toMatch(/358,80/);
+  });
+
   it('empty state: one clear next action', async () => {
     const { user } = renderTenants({ 'GET /session': [sessionAs('lecture')], 'GET /renewals': [ok({ rows: [], total: 0 })] }, '/renouvellements');
     expect(await screen.findByText('Aucun renouvellement à traiter')).toBeInTheDocument();

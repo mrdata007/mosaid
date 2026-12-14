@@ -681,8 +681,8 @@ export const AdminSubscriptionPlan = z.strictObject({
   paymentRef: z.string(),
   chosenAt: z.string(),
   /** Review C of #646: an old monthly choice (it takes no payment); its next payment is one of nextOptions (quarterly, yearly). */
-  monthlyClosed: z.boolean().default(false),
-  nextOptions: z.array(SubscriptionNextOption).nullable().default(null),
+  monthlyClosed: z.boolean().optional(),
+  nextOptions: z.array(SubscriptionNextOption).nullable().optional(),
 });
 export const AdminSubscriptionPayment = z.strictObject({
   id: z.uuid(),

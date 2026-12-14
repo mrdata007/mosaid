@@ -572,6 +572,8 @@
     "period_yearly": "Annuelle (12 mois pour le prix de 10)",
     "amount": "Montant à payer",
     "amountValue": "{{ht}} HT, soit {{ttc}} TTC (TVA 20 %)",
+    "nextPayment": "Prochain paiement",
+    "nextPaymentValue": "Trimestriel {{quarter}} TTC ou annuel {{year}} TTC (le mensuel est terminé)",
     "reference": "Référence à écrire sur le virement",
     "paidUntil": "Payé jusqu'au",
     "graceUntil": "Accès complet jusqu'au",

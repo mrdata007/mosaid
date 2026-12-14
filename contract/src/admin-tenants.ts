@@ -92,8 +92,8 @@ export const AdminRenewalRow = z.strictObject({
   /** Review C: on an old monthly row (monthlyClosed) this is the quarter of its tier, and yearlyTtcCentimes the year. */
   amountTtcCentimes: z.number().int().nullable(),
   lastPaymentOn: Day.nullable(),
-  monthlyClosed: z.boolean().default(false),
-  yearlyTtcCentimes: z.number().int().nullable().default(null),
+  monthlyClosed: z.boolean().optional(),
+  yearlyTtcCentimes: z.number().int().nullable().optional(),
 });
 export const AdminRenewalsAnswer = z.strictObject({ rows: z.array(AdminRenewalRow), total: z.number().int() });
 
@@ -145,8 +145,8 @@ export const AdminTenantOverviewAnswer = z.strictObject({
       setupHtCentimes: z.number().int().default(0),
       amountTtcCentimes: z.number().int(),
       /** Review C of #646: an old monthly choice (it takes no payment); its next payment is one of nextOptions. */
-      monthlyClosed: z.boolean().default(false),
-      nextOptions: z.array(SubscriptionNextOption).nullable().default(null),
+      monthlyClosed: z.boolean().optional(),
+      nextOptions: z.array(SubscriptionNextOption).nullable().optional(),
     })
     .nullable(),
   /** 1518: a first quarterly payment of this company would carry the setup fee. */

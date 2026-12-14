@@ -126,6 +126,25 @@ describe('company page: subscription section', () => {
     expect(within(period).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['quarterly', 'yearly']);
   });
 
+  it('review C of #646: an old monthly row shows the next payment (quarter or year of its tier), never its monthly amount as « à payer »', async () => {
+    const monthly = sub({
+      subscription: {
+        ...plan, period: 'monthly', amountHtCentimes: 29900, listHtCentimes: 29900, vatCentimes: 5980, amountTtcCentimes: 35880, monthlyClosed: true,
+        nextOptions: [
+          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+          { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
+        ],
+      },
+    });
+    renderAdmin({ 'GET /session': [sessionAs('lecture')], [GET]: [ok(companyPage({ planState: 'active', status: 'active' }))], [SUB]: [ok(monthly)] }, PAGE);
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText(/Trimestriel 1\s076,40 DH TTC ou annuel 3\s588,00 DH TTC \(le mensuel est terminé\)/)).toBeInTheDocument();
+    expect(within(section).getByText('Prochain paiement')).toBeInTheDocument();
+    expect(within(section).queryByText('Montant à payer')).toBeNull();
+    // the old payment row in the history may still say 358,80 (it is history); the plan block above never does
+    expect(within(section).queryByText(/299,00 DH HT, soit 358,80 DH TTC/)).toBeNull();
+  });
+
   it('1518 review B: a refused payment because of the old monthly formula says what to do', async () => {
     const { user, calls } = renderAdmin({
       'GET /session': [sessionAs('admin')],

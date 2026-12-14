@@ -86,13 +86,32 @@ function TransferInstructions() {
   return (
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
-      {sub && (
+      {sub && sub.monthlyClosed && sub.nextOptions && sub.nextOptions.length > 0 ? (
+        // review C of #646: an old monthly choice takes no payment. Never its monthly amount: the next payment, quarterly or
+        // yearly, with the database's figures (the very amounts staff can record), and the reference a new choice gets.
+        <>
+          <p data-testid="plan-monthly-ended">{t('transfer.monthlyEnded')}</p>
+          <ul className="o-plan-transfer__options">
+            {sub.nextOptions.map((o) => (
+              <li key={o.period}>
+                {t(o.period === 'yearly' ? 'transfer.optionYearly' : 'transfer.optionQuarterly', {
+                  ttc: ltr(formatMoney(o.amountTtcCentimes)),
+                  ht: ltr(formatMoney(o.amountHtCentimes + o.setupHtCentimes)),
+                })}
+                {o.setupHtCentimes > 0 && <> {t('transfer.setupLine', { ht: ltr(formatMoney(o.setupHtCentimes)) })}</>}
+              </li>
+            ))}
+          </ul>
+          <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
+          <p>{t('transfer.optionProof')}</p>
+        </>
+      ) : sub && sub.amountTtcCentimes !== null && sub.amountHtCentimes !== null ? (
         <>
           <p>{t('transfer.amountLine', { ttc: ltr(formatMoney(sub.amountTtcCentimes)), ht: ltr(formatMoney(sub.amountHtCentimes + (sub.setupHtCentimes ?? 0))) })}</p>
-          {(sub.setupHtCentimes ?? 0) > 0 && <p>{t('transfer.setupLine', { ht: ltr(formatMoney(sub.setupHtCentimes)) })}</p>}
+          {(sub.setupHtCentimes ?? 0) > 0 && <p>{t('transfer.setupLine', { ht: ltr(formatMoney(sub.setupHtCentimes ?? 0)) })}</p>}
           <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
         </>
-      )}
+      ) : null}
       {plan.subscriptionPayment
         ? <>
             <p>{t('transfer.holder')} {plan.subscriptionPayment.holder}</p>

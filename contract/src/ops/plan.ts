@@ -49,8 +49,8 @@ export const PlanSubscription = z.strictObject({
   setupHtCentimes: z.number().int().nullable().default(0),
   amountTtcCentimes: z.number().int().nullable(),
   /** Review C: the choice is the old monthly one: monthly payment has ended, the next payment is one of nextOptions. */
-  monthlyClosed: z.boolean().default(false),
-  nextOptions: z.array(SubscriptionNextOption).nullable().default(null),
+  monthlyClosed: z.boolean().optional(),
+  nextOptions: z.array(SubscriptionNextOption).nullable().optional(),
 });
 
 /**

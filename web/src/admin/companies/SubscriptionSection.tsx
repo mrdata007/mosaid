@@ -215,10 +215,17 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                   <Row label={t('subscription.plan')}>
                     {t('subscription.planValue', { plan: d.subscription.planLabel, period: t(`subscription.period_${d.subscription.period}`) })}
                   </Row>
-                  <Row label={t('subscription.amount')}>
-                    {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes + (d.subscription.setupHtCentimes ?? 0)), ttc: formatDh(d.subscription.amountTtcCentimes) })}
-                  </Row>
-                  {(d.subscription.setupHtCentimes ?? 0) > 0 && (
+                  {monthlyClosed && d.subscription.nextOptions && d.subscription.nextOptions.length === 2 ? (
+                    // review C of #646: never the old monthly amount as « à payer »: the next payment, from the database
+                    <Row label={t('subscription.nextPayment')}>
+                      {t('subscription.nextPaymentValue', { quarter: formatDh(d.subscription.nextOptions[0]!.amountTtcCentimes), year: formatDh(d.subscription.nextOptions[1]!.amountTtcCentimes) })}
+                    </Row>
+                  ) : (
+                    <Row label={t('subscription.amount')}>
+                      {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes + (d.subscription.setupHtCentimes ?? 0)), ttc: formatDh(d.subscription.amountTtcCentimes) })}
+                    </Row>
+                  )}
+                  {!monthlyClosed && (d.subscription.setupHtCentimes ?? 0) > 0 && (
                     <Row label={t('subscription.setup')}>{t('subscription.setupValue', { fee: formatDh(d.subscription.setupHtCentimes) })}</Row>
                   )}
                   {d.subscription.discountReason && (
