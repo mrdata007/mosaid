@@ -4,8 +4,9 @@
 // 2) Otherwise checks GET /v1/public/signup/status: 200 { enabled: true } reveals the form;
 //    404 (SELF_SIGNUP_ENABLED=false) keeps the demo-form fallback visible.
 // 3) 1522: when the status carries aiData (the published "Données et IA" text), the box is shown in the PAGE's
-//    language and is required; "Lire le texte complet" opens every part of that text on the page (the stored
-//    sha256 covers all of it). Text is set with textContent only. No aiData -> box hidden, nothing sent.
+//    language, unticked; 1523: it is OPTIONAL (unticked -> the sign-up goes through, nothing about it is sent).
+//    "Lire le texte complet" opens every part of that text on the page (the stored sha256 covers all of it).
+//    Text is set with textContent only. No aiData -> box hidden, nothing sent.
 (() => {
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
@@ -29,7 +30,6 @@
       email: 'Adresse e-mail invalide.',
       telephone: 'Numéro marocain invalide (ex. +212 6 12 34 56 78).',
       cgu: 'Vous devez accepter les conditions d’utilisation.',
-      ia_donnees: 'Cochez la case « Données et IA » pour créer votre compte.',
       iaOutdated: 'Le texte « Données et IA » vient d’être mis à jour. Relisez-le ci-dessus puis cochez de nouveau la case.',
       iaMore: 'Lire le texte complet',
       iaLess: 'Masquer le texte complet',
@@ -53,7 +53,6 @@
       email: 'البريد الإلكتروني غير صحيح.',
       telephone: 'رقم مغربي غير صحيح (مثال: +212 6 12 34 56 78).',
       cgu: 'يجب الموافقة على شروط الاستخدام.',
-      ia_donnees: 'يرجى تحديد خانة « المعطيات والذكاء الاصطناعي » لإنشاء حسابك.',
       iaOutdated: 'تم تحديث نص « المعطيات والذكاء الاصطناعي ». يرجى قراءته أعلاه ثم تحديد الخانة من جديد.',
       iaMore: 'قراءة النص الكامل',
       iaLess: 'إخفاء النص الكامل',
@@ -204,7 +203,7 @@
     const draft = document.getElementById('ia-draft');
     if (draft) draft.hidden = aiData.draft !== true;
     if (iaBox) {
-      iaBox.required = true;
+      iaBox.required = false; // 1523: optional
       if (changed) iaBox.checked = false;
     }
     if (iaBlock) iaBlock.hidden = false;
@@ -278,7 +277,6 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr('email', T.email); ok = false; }
     if (!/^\+212[5-7][0-9]{8}$/.test(telephone)) { setErr('telephone', T.telephone); ok = false; }
     if (!cgu) { setErr('cgu', T.cgu); ok = false; }
-    if (iaDoc !== null && !ia) { setErr('ia_donnees', T.ia_donnees); ok = false; }
 
     if (!ok) {
       if (msgEl) msgEl.textContent = T.fix;

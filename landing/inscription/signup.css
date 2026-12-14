@@ -13,6 +13,7 @@
 .signup-status--err { background: #FDE6EA; color: #9E1029; }
 /* 1522: "Données et IA" box. The whole label is the touch target (>= 44px); the full text opens on the page. */
 .signup-ia__box { min-block-size: 44px; align-items: center; }
+.signup-ia__opt { color: #5B5E73; font-weight: 400; white-space: nowrap; }
 .signup-ia__more { min-block-size: 44px; margin-block-start: 4px; }
 .signup-ia__text { margin-block-start: 10px; padding: 14px 16px; border: 1px solid #DADBE6; border-radius: 12px; background: #fff; max-block-size: 60vh; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
 .signup-ia__title { font-size: 17px; margin-block-end: 8px; }

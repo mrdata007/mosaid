@@ -3,7 +3,9 @@
 // - zero horizontal scroll (scrollWidth <= 360)
 // - no CNDP / certification wording, Western digits only
 // - 1522: no aiData -> "Données et IA" box hidden and not sent; aiData -> box shown in the page's language, unticked,
-//   required, >= 44px touch target, full text opens on the page, POST carries the exact version / lang / sha256
+//   >= 44px touch target, full text opens on the page, POST carries the exact version / lang / sha256
+// - 1523: the box is OPTIONAL: not required, marked « (facultatif) » / « (اختياري) », an unticked submit goes through
+//   with none of the four ia_* fields
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -145,12 +147,16 @@ try {
         checked: box.checked,
         required: box.required,
         label: document.getElementById('ia-checkbox').textContent,
+        boxLabel: box.closest('label').textContent.replace(/\s+/g, ' ').trim(),
+        optVisible: (() => { const o = box.closest('label').querySelector('.signup-ia__opt'); return !!o && o.offsetParent !== null; })(),
         labelH: lbl.height,
         moreH: more.height,
         textHidden: document.getElementById('ia-text').hidden,
       };
     });
-    check(`${label} IA: box shown, unticked, required, in the page's language`, !ia.checked && ia.required && ia.label === AI_DATA[lang].checkbox, ia.label);
+    check(`${label} IA: box shown, unticked, NOT required (1523), in the page's language`, !ia.checked && !ia.required && ia.label === AI_DATA[lang].checkbox, ia.label);
+    const optWord = lang === 'ar' ? '(اختياري)' : '(facultatif)';
+    check(`${label} IA: box marked optional ${optWord} next to its label`, ia.optVisible && ia.boxLabel === `${AI_DATA[lang].checkbox} ${optWord}`, ia.boxLabel);
     check(`${label} IA: touch targets >= 44px (box label, "read" button)`, ia.labelH >= 44 && ia.moreH >= 44, `label=${ia.labelH} more=${ia.moreH}`);
     check(`${label} IA: full text closed by default`, ia.textHidden);
     await pIa.click('#ia-more');
@@ -181,8 +187,16 @@ try {
     };
     await fill();
     await pIa.click('#signup-submit');
-    const refused = await pIa.evaluate(() => document.getElementById('err-ia_donnees').textContent);
-    check(`${label} IA: submit without the box is refused on the page, nothing sent`, refused !== '' && posted === null, refused);
+    await pIa.waitForFunction(() => document.getElementById('signup-msg').textContent.length > 20);
+    const unticked = await pIa.evaluate(() => ({
+      err: document.getElementById('err-ia_donnees').textContent,
+      msg: document.getElementById('signup-msg').textContent,
+    }));
+    check(`${label} IA (1523): unticked submit goes through, no error, none of the ia_* fields sent`, posted !== null
+      && unticked.err === '' && ['ia_donnees', 'ia_version', 'ia_langue', 'ia_sha256'].every((k) => !posted.has(k))
+      && posted.get('cgu') === 'oui', unticked.msg.slice(0, 40));
+    posted = null;
+    await fill();
     await pIa.click('#s-ia');
     await pIa.click('#signup-submit');
     await pIa.waitForFunction(() => document.getElementById('signup-msg').textContent.length > 20);

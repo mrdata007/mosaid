@@ -3,8 +3,8 @@
 // GET /verify deleted (404, creates nothing), honeypot/bot checks, validation, neutral duplicate answers with reason sent only to Ali,
 // per-IP + verified daily cap + pending cap, 1380 activation outbox retry on mailer failure + staff resend_activation_once,
 // mod-97 soft review ('self_signup' with review:true), and full end-to-end flow posting to fake n8n (127.0.0.1) with X-Mosaid-Key.
-// 1522: the status route gives the 'ai_data' text; the form's "Données et IA" box is required and recorded; Mosaid IA
-// text chat is on for the new company (voice stays off).
+// 1522: the status route gives the 'ai_data' text; the form's "Données et IA" box is recorded when ticked; Mosaid IA
+// text chat is on for the new company (voice stays off). 1523: the box is optional (unticked -> created, AI off).
 import { createHash, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -542,12 +542,42 @@ describe('1522: "Données et IA" box on the sign-up form, Mosaid IA text chat on
     expect(toSignupAiData([])).toBeNull();
   });
 
-  it('box not ticked -> 400 ai_data_required on ia_donnees, nothing stored', async () => {
+  it('1523: box not ticked (none of the four fields) -> 200, stored with no acceptance; after confirm: AI off, no acceptance, wall closed', async () => {
+    const f = signupForm();
+    const { ia_donnees: _a, ia_version: _b, ia_langue: _c, ia_sha256: _d, ...noBox } = f;
+    const res = await post(noBox);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, status: 'pending' });
+    const ss = await sql<{ id: string; v: number | null; l: string | null; s: string | null; at: string | null; ip: string | null }>(
+      `SELECT id::text, ai_data_version AS v, ai_data_lang AS l, ai_data_sha256 AS s, ai_data_accepted_at::text AS at, ai_data_ip_hash AS ip
+         FROM auth.self_signups WHERE owner_email = $1`,
+      [f.email],
+    );
+    expect(ss.map(({ id: _id, ...rest }) => rest)).toEqual([{ v: null, l: null, s: null, at: null, ip: null }]);
+
+    const out = await sql<{ params: { VERIFY_URL: string } }>(
+      `SELECT params FROM app.lifecycle_event_outbox WHERE event = 'signup_verify' AND recipient = $1`,
+      [f.email],
+    );
+    const token = out[0]!.params.VERIFY_URL.split('#v=')[1]!;
+    const ver = await app.inject({ method: 'POST', url: SELF_SIGNUP_VERIFY_ROUTE, headers: { origin: SITE, accept: 'application/json' }, payload: { token } });
+    expect(ver.statusCode).toBe(200);
+    const co = (await sql<{ id: string; text_chat: boolean; voice_chat: boolean; wall: boolean }>(
+      `SELECT c.id::text, c.text_chat, c.voice_chat, app._terms_ai_data_ok(c.id) AS wall
+         FROM auth.self_signups ss JOIN public.companies c ON c.id = ss.company_id WHERE ss.id = $1`,
+      [ss[0]!.id],
+    ))[0]!;
+    expect([co.text_chat, co.voice_chat, co.wall]).toEqual([false, false, false]);
+    expect(await sql(`SELECT 1 FROM public.terms_acceptances WHERE company_id = $1 AND kind = 'ai_data'`, [co.id])).toEqual([]);
+    expect(await sql(`SELECT 1 FROM public.ai_doc_switches WHERE company_id = $1`, [co.id])).toEqual([]);
+  });
+
+  it('1523: the text fields without the box ticked -> 400 invalid_input on ia_donnees, nothing stored (all four or none)', async () => {
     const f = signupForm();
     const { ia_donnees: _x, ...noBox } = f;
     const res = await post(noBox);
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ code: 'ai_data_required', fields: ['ia_donnees'] });
+    expect(res.json()).toEqual({ code: 'invalid_input', fields: ['ia_donnees'] });
     expect((await stored(f.email))[0]!.n).toBe(0);
   });
 
