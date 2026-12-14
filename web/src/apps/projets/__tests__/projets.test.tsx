@@ -716,3 +716,59 @@ describe('L8 / L9 links from a project', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });
+
+describe('Bureau directory, cards and filter bars on Projets', () => {
+  it('filters projects by status in one click and opens either the task board or the project sheet from the card', async () => {
+    const { user, router } = renderAt('/a/projet/projets');
+    await screen.findByText('Cuisine villa Anfa');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    await user.click(within(bar).getByRole('button', { name: 'Clôturé' }));
+    await waitFor(() => expect(screen.queryByText('Cuisine villa Anfa')).toBeNull());
+    expect(await screen.findByText('Escalier métal')).toBeInTheDocument();
+
+    const card = screen.getByRole('article', { name: 'Escalier métal' });
+    await user.click(within(card).getByRole('link', { name: 'Fiche projet' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/projet/projets/${projId(3)}`));
+  });
+
+  it('switches cleanly between Annulé and Clôturé without combining statuses while preserving Mes projets', async () => {
+    const { user, router, pj, calls } = renderAt('/a/projet/projets?f=cancelled');
+    pj.projects.find((p) => p.id === projId(2))!.status = 'cancelled';
+
+    expect(await screen.findByText('Portail atelier')).toBeInTheDocument();
+    expect(screen.queryByText('Escalier métal')).toBeNull();
+    const bar = screen.getByRole('navigation', { name: 'Filtres des projets' });
+    const cancelledChip = within(bar).getByRole('button', { name: 'Annulé' });
+    const closedChip = within(bar).getByRole('button', { name: 'Clôturé' });
+    const mineToggle = screen.getByRole('button', { name: 'Mes projets' });
+    expect(cancelledChip).toHaveAttribute('aria-pressed', 'true');
+    expect(closedChip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(mineToggle);
+    await waitFor(() => expect(mineToggle).toHaveAttribute('aria-pressed', 'true'));
+
+    await user.click(closedChip);
+    await waitFor(() => expect(screen.queryByText('Portail atelier')).toBeNull());
+    expect(await screen.findByText('Escalier métal')).toBeInTheDocument();
+    expect(closedChip).toHaveAttribute('aria-pressed', 'true');
+    expect(cancelledChip).toHaveAttribute('aria-pressed', 'false');
+    expect(mineToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(['closed', 'mine']);
+    expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters.slice().sort()).toEqual(['closed', 'mine']);
+
+    await user.click(cancelledChip);
+    await waitFor(() => expect(screen.queryByText('Escalier métal')).toBeNull());
+    expect(await screen.findByText('Portail atelier')).toBeInTheDocument();
+    expect(cancelledChip).toHaveAttribute('aria-pressed', 'true');
+    expect(closedChip).toHaveAttribute('aria-pressed', 'false');
+    expect(mineToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(['cancelled', 'mine']);
+    expect((calls('projects.list').at(-1)!.input as { filters: string[] }).filters.slice().sort()).toEqual(['cancelled', 'mine']);
+  });
+
+  it('offers a direct Fiche projet shortcut from the task board control panel', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
+    const link = await screen.findByRole('link', { name: 'Fiche projet' });
+    expect(link).toHaveAttribute('href', `/a/projet/projets/${projId(1)}`);
+  });
+});

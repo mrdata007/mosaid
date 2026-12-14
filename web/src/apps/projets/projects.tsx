@@ -24,6 +24,7 @@ import { BilanPanel, JournalPanel } from './bilan';
 import { ProjectsEmpty } from './empty';
 import { withProjectEvent } from './events';
 import { boardPath, costBasisMarkerText, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
+import { ProjectCard, ProjectsFilters } from './ProjectDirectory';
 import { ProjectLinesPanel } from './timesheets';
 import { pk, Refusal, Row } from './ui';
 
@@ -108,6 +109,8 @@ export const PROJETS_LIST = defineList({
 /** PR-01: one card per project; it opens the board of its tasks. */
 export const PROJETS_KANBAN = defineKanban({
   list: PROJETS_LIST,
+  className: 'o-pj-projects',
+  directory: { filters: ProjectsFilters, card: ProjectCard },
   title: (r) => r.name,
   subtitle: (r) => [r.customerName ?? '', i18n.t('kanban.tasks', { ns: 'projet', count: r.openTaskCount })].filter(Boolean).join(' · '),
   badge: (r) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: statusKey(r.status) }),
@@ -424,6 +427,7 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   titleStar: true,
   titleField: { id: 'name', labelKey: pk('fields.name'), widget: 'char', required: true, placeholderKey: pk('create.placeholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v ?? '') }) },
   title: (r) => r?.name ?? null,
+  groupLabels: [pk('directory.sectionInfo'), pk('directory.sectionTracking')],
   toDraft: projectDraft,
   // C1b: "Créer le projet" on a won tender (navigation state, never the URL)
   prefill: (state, base) => {
