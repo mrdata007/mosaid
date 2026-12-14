@@ -102,7 +102,8 @@ export interface CalcManual {
 /**
  * Run answers that say Mosaid IA will not help for a while. calc_ai.state cannot know them before a click (no api change), so the
  * first answer is remembered for this session and this month: kept in the query cache (cleared on sign-out and on a company
- * change, never in browser storage), and forgotten after a successful run.
+ * change, never in browser storage), and forgotten after a successful run. It only demotes the box (the manual button becomes
+ * primary, one polite line): the box stays usable, the next click is the real check (the limit may have been raised since).
  */
 export const SESSION_CODES = ['ai_budget_exceeded', 'ai_unavailable', 'ai_data_not_accepted'] as const;
 type SessionCode = (typeof SESSION_CODES)[number];
@@ -191,7 +192,7 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
     <section className="o-calc-ai o-calc-door" aria-labelledby="calc-ai-title" data-door={box} data-ai-first={aiFirst || undefined}>
       {box === 'none' ? (
         <>
-          <h2 id="calc-ai-title" className="mo-sr-only">
+          <h2 id="calc-ai-title" className="o-sr-only">
             {t('door.startTitle')}
           </h2>
           {manualButton}
@@ -206,7 +207,8 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
         <div className="o-calc-door__box">
           <h2 id="calc-ai-title" className="o-calc-door__title">
             <MosaidMark className="o-calc-door__mark" />
-            <span>{t('door.title')}</span>
+            {/* the heading's words are the field's label (a real <label for>): one name, said once */}
+            {box === 'box' ? <label htmlFor="calc-door-text">{t('door.title')}</label> : <span>{t('door.title')}</span>}
           </h2>
           {box === 'pending' ? (
             <Loading rows={3} />
@@ -219,7 +221,7 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
                 help="suggest"
                 door
                 primary={aiFirst}
-                disabled={!online || memo === 'ai_budget_exceeded'}
+                disabled={!online}
                 onDone={() => {
                   setFailed(false);
                   setMemo(null);
@@ -236,7 +238,7 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
                 </p>
               ) : (
                 memo !== null && (
-                  <p role="alert" className="o-calc-door__why" data-why={memo}>
+                  <p role="status" className="o-calc-door__why" data-why={memo}>
                     <MosaidMark className="o-calc-door__icon" />
                     <span>{t(errorKey(memo))}</span>
                   </p>
@@ -295,7 +297,7 @@ function Runner({
   onDone: () => void;
   door?: boolean;
   primary?: boolean;
-  /** door only: the field and its button are greyed (no connection, the month's limit); the typed text stays */
+  /** door only: the field and its button are greyed (no connection); the typed text stays */
   disabled?: boolean;
   onFailed?: (code: string | null) => void;
 }) {
@@ -369,8 +371,8 @@ function Runner({
       {help === 'suggest' &&
         (door ? (
           <textarea
+            id="calc-door-text"
             className="o-calc-door__text"
-            aria-labelledby="calc-ai-title"
             aria-describedby="calc-ai-intro"
             value={text}
             maxLength={500}

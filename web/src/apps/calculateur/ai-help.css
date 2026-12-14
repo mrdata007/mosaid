@@ -29,8 +29,16 @@
 
 /* The front door (2026-12-14): the box « Décrivez le travail » where Mosaid IA is on, else « Nouveau devis à la main » as the big
    primary action with one quiet line. Tokens only (spacing --mo-s-*, radius --mo-r-*, text --mo-text-* / --mo-touch-text-*,
-   touch --o-calc-touch), logical properties (FR / AR), an icon next to every word, nothing wider than 360 px, no motion. */
-.o-calc-door { gap: var(--mo-s-4); min-inline-size: 0; }
+   touch --o-door-touch), logical properties (FR / AR), an icon next to every word, nothing wider than 360 px, no motion. */
+.o-calc-door {
+  /* the calculator's 44 px touch token (calc.css .o-calc), defined again here so the door never depends on its parent; never
+     under the app's own tap size (56 px in touch density) */
+  --o-calc-touch: 44px;
+  --o-door-touch: max(var(--o-calc-touch), var(--mo-tap-min));
+
+  gap: var(--mo-s-4);
+  min-inline-size: 0;
+}
 .o-calc-door__box {
   display: grid;
   gap: var(--mo-s-3);
@@ -46,7 +54,7 @@
 .o-calc-door__text {
   inline-size: 100%;
   box-sizing: border-box;
-  min-block-size: calc(var(--o-calc-touch, var(--mo-tap-min)) * 2);
+  min-block-size: calc(var(--o-door-touch) * 2);
   padding: var(--mo-s-3) var(--mo-s-4);
   font: inherit;
   font-size: var(--mo-touch-text-sm);
@@ -56,7 +64,7 @@
 .o-calc-door__go, .o-calc-door__manual { display: inline-flex; align-items: center; justify-content: center; gap: var(--mo-s-3); }
 .o-calc-door__go {
   inline-size: 100%;
-  min-block-size: calc(var(--o-calc-touch, var(--mo-tap-min)) + var(--mo-s-3));
+  min-block-size: calc(var(--o-door-touch) + var(--mo-s-3));
   font-size: var(--mo-touch-text-sm);
   font-weight: var(--mo-weight-bold);
 }
@@ -68,7 +76,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-3);
-  min-block-size: var(--o-calc-touch, var(--mo-tap-min));
+  min-block-size: var(--o-door-touch);
   max-inline-size: 100%;
   white-space: normal;
   text-align: start;

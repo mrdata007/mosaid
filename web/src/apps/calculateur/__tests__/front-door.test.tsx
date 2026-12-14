@@ -7,6 +7,8 @@ import { calcAiDrafts, calcAiState, calcHome } from '@erp/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
@@ -145,6 +147,31 @@ describe('front door: layout', () => {
   });
 });
 
+describe('front door: accessibility and sizes', () => {
+  it('the field has a real <label for> (the heading words); the off heading is screen-reader only (o-sr-only)', () => {
+    show();
+    const label = document.querySelector('label[for="calc-door-text"]');
+    expect(label?.textContent).toBe('Décrivez le travail');
+    expect(box()!.id).toBe('calc-door-text');
+    cleanup();
+    reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
+    show();
+    expect(screen.getByRole('heading', { name: 'Commencer un calcul' }).classList.contains('o-sr-only')).toBe(true);
+  });
+
+  it('every door target is at least 44 px: one touch token, never under the app tap size, used by every sized rule', () => {
+    const css = readFileSync(join(process.cwd(), 'src/apps/calculateur/ai-help.css'), 'utf8').replace(/\r\n/g, '\n');
+    const door = css.slice(css.indexOf('/* The front door'));
+    expect(door).toMatch(/--o-calc-touch: 44px;/);
+    expect(door).toMatch(/--o-door-touch: max\(var\(--o-calc-touch\), var\(--mo-tap-min\)\);/);
+    const sized = door.match(/min-block-size:[^;]+;/g) ?? [];
+    expect(sized.length).toBeGreaterThan(0);
+    for (const rule of sized) expect([rule, rule.includes('var(--o-door-touch)')]).toEqual([rule, true]);
+    // the manual button when primary is .o-calc-big (calc.css: 56 px)
+    expect(readFileSync(join(process.cwd(), 'src/apps/calculateur/calc.css'), 'utf8')).toMatch(/\.o-calc-big \{ min-block-size: 56px;/);
+  });
+});
+
 describe('front door: when Mosaid IA cannot help', () => {
   it('calc_ai.state unreadable: no box, no error banner, the manual path is primary', () => {
     errors.set(calcAiState.name, new ApiFailure(500, 'internal'));
@@ -164,42 +191,52 @@ describe('front door: when Mosaid IA cannot help', () => {
     expect(screen.getByRole('heading', { name: 'Choisissez un modèle' })).toBeTruthy();
   });
 
-  it('the month limit (ai_budget_exceeded): one line, the box greyed with the text kept, manual primary; remembered for the session', async () => {
+  it('the month limit (ai_budget_exceeded): one polite line, manual primary, remembered for the session; the box stays usable (the next click is the real check)', async () => {
     show();
     await runAnswering(409, { code: 'ai_budget_exceeded' });
-    expect((await screen.findByRole('alert')).textContent).toBe('La limite IA du mois est atteinte.');
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(box()!.disabled).toBe(true);
+    expect((await screen.findByRole('status')).textContent).toBe('La limite IA du mois est atteinte.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(box()!.disabled).toBe(false);
     expect(box()!.value).toBe('Mur de clôture 40 m');
-    expect(go().disabled).toBe(true);
+    expect(go().disabled).toBe(false);
+    expect(primary(go())).toBe(false);
     expect(primary(manual())).toBe(true);
-    // next visit in the same session (same cache): starts in that state, without a click
+    // next visit in the same session (same cache): starts in that state, without a click, box still usable
     cleanup();
     show();
-    expect(screen.getByRole('alert').textContent).toBe('La limite IA du mois est atteinte.');
-    expect(box()!.disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe('La limite IA du mois est atteinte.');
+    expect(box()!.disabled).toBe(false);
     expect(primary(manual())).toBe(true);
-    // a new session (the cache is cleared on sign-out / company change): the box is back
+    // the limit was raised since: the next click succeeds and clears the memory
+    post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'propose', draftId: '44444444-4444-4444-8444-444444444444', errorCode: null, replay: false } });
+    await userEvent.type(box()!, 'Mur');
+    await userEvent.click(go());
+    await waitFor(() => expect(screen.queryByText('La limite IA du mois est atteinte.')).toBeNull());
+    expect(primary(manual())).toBe(false);
+    expect(primary(go())).toBe(true);
+    // a new session (the cache is cleared on sign-out / company change) starts clean too
+    await runAnswering(409, { code: 'ai_budget_exceeded' });
+    await screen.findByText('La limite IA du mois est atteinte.');
     cleanup();
     client.clear();
     show();
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(box()!.disabled).toBe(false);
+    expect(screen.queryByText('La limite IA du mois est atteinte.')).toBeNull();
+    expect(primary(manual())).toBe(false);
   });
 
   it('no model on the server (ai_unavailable): one line, manual primary for the session; a later successful run clears it', async () => {
     show();
     await runAnswering(503, { code: 'ai_unavailable' });
-    expect((await screen.findByRole('alert')).textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
+    expect((await screen.findByRole('status')).textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
     expect(primary(manual())).toBe(true);
     expect(box()!.disabled).toBe(false);
     cleanup();
     show();
-    expect(screen.getByRole('alert').textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
+    expect(screen.getByRole('status').textContent).toBe("Mosaid IA n'est pas disponible pour le moment.");
     post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'propose', draftId: '44444444-4444-4444-8444-444444444444', errorCode: null, replay: false } });
     await userEvent.type(box()!, 'Mur');
     await userEvent.click(go());
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Mosaid IA n'est pas disponible pour le moment.")).toBeNull());
     expect(primary(manual())).toBe(false);
     expect(box()!.value).toBe('');
   });
@@ -214,7 +251,8 @@ describe('front door: when Mosaid IA cannot help', () => {
     gate.hold = false;
     post.mockResolvedValue({ status: 403, body: { code: 'ai_data_not_accepted' } });
     await userEvent.click(go());
-    expect((await screen.findByRole('alert')).textContent).toBe("Le gérant doit d'abord accepter les conditions de Mosaid IA.");
+    expect((await screen.findByRole('status')).textContent).toBe("Le gérant doit d'abord accepter les conditions de Mosaid IA.");
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(primary(manual())).toBe(true);
     expect(box()!.disabled).toBe(false);
   });
