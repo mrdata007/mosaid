@@ -97,6 +97,15 @@ describe('saves and figures', () => {
     expect(keyUnitValue(e, 3888923)).toEqual({ unit: 'kg', centimes: 4048 });
   });
 
+  it.each([
+    ['1.12', 110026, 98238],
+    ['4.4', 110011, 25003],
+    ['4', 100002, 25001],
+  ] as const)('rounds a half centime exactly for %s kg', (quantity, price, expected) => {
+    const e = { keyUnit: { unit: 'kg', from: 'poids_total' }, published: { poids_total: quantity }, variables: [] } as unknown as CalcEstimate;
+    expect(keyUnitValue(e, price)).toEqual({ unit: 'kg', centimes: expected });
+  });
+
   it('the live preview of a change uses the same evaluator as the server', () => {
     const e = {
       revision: 1, frozen: false, variables: [], groups: [], sections: [{ id: 's', groupId: null, position: 1 }],
@@ -143,6 +152,8 @@ describe('screen polish helpers', () => {
     expect(unitText('kg', 'fr', '120')).toBe('kg');
     expect(unitText('pers.', 'fr', '6')).toBe('pers.');
     expect(unitText('pièce', 'ar', '120')).toBe('قطعة');
+    expect(unitText('pièces', 'ar')).toBe('قطعة');
+    expect(unitText('Pieces', 'ar')).toBe('قطعة');
     expect(unitText('pièce', 'fr')).toBe('pièce');
   });
 });

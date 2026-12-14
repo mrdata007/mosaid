@@ -2,14 +2,14 @@
 // order), the per-order results, the dialog on an order / a selection / delivery notes, the draft invoice
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
-import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -18,6 +18,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
+import { driveServer } from '../../documents/fixtures';
 import { demoOrder, demoOrderLineId, demoPolicyOrder, FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { creditPlan, creditRefusalOf, defaultEdits, defaultLot } from '../factures.avoir';
 
@@ -25,6 +26,7 @@ import { creditPlan, creditRefusalOf, defaultEdits, defaultLot } from '../factur
 const creditInput = (rec: Parameters<typeof defaultEdits>[0], clientEventId: string) => ({ clientEventId, invoiceId: rec.id, ...(creditPlan(rec, defaultEdits(rec)) as { lines: { invoiceLineId: string; qty: number }[] }), date: null });
 import { demoInvoice, FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../factures.logic';
+import { copiedInvoiceLines } from '../factures.new';
 import { salesServer } from '../fixtures';
 import { ApiFailure } from '../../../api/errors';
 
@@ -48,14 +50,15 @@ function renderAt(path: string, opts: { permissions?: string[]; invoicing?: Invo
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const queryClient = createQueryClient();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), inv: s.inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, queryClient, user: userEvent.setup(), inv: s.inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(7000 + i).padStart(12, '0')}`);
@@ -66,6 +69,74 @@ async function confirmSheet(user: ReturnType<typeof userEvent.setup>, kind: 'inv
   if (number) expect(await within(sheet).findByText(number)).toBeInTheDocument();
   await user.click(within(sheet).getByRole('button', { name: kind === 'invoice' ? 'Confirmer la facture' : "Confirmer l'avoir" }));
 }
+
+describe('invoice sources', () => {
+  const posted = demoInvoice('posted', demoOrder('invoiced'));
+  const path = '/a/comptabilite/factures/' + posted.id;
+  const [delivery, entry] = ids(2);
+  const linked = {
+    ...posted, paymentTermsText: 'Fin du mois',
+    deliveryNotes: [{ id: delivery!, displayNumber: 'BL-2026-0005' }],
+    ledgerEntries: [{ id: entry!, journal: 'VT', number: null, seq: 82, date: '2026-11-16' }],
+  };
+  it('opens the exact journal day and delivery, shows the payment terms and returns to lines', async () => {
+    const { user } = renderAt(path, { permissions: [...ALL, 'stock.view_movements', 'ledger.view'], first: [fixture(invoicesGet, linked)] });
+    await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
+    expect(await screen.findByRole('link', { name: /VT #82/ })).toHaveAttribute('href',
+      '/a/comptabilite/journal-cgnc?from=2026-11-16&to=2026-11-16&entry=' + entry);
+    await user.click(screen.getByRole('tab', { name: 'Autres informations' }));
+    expect(await screen.findByRole('link', { name: 'BL-2026-0005' })).toHaveAttribute('href', '/a/inventaire/livraisons/' + delivery);
+    expect(screen.getByText('Fin du mois')).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Lignes de facture' }));
+    expect(screen.queryByText('Fin du mois')).toBeNull();
+  });
+  it('does not offer finance and stock links to a salesperson without those rights', async () => {
+    const { user } = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await user.click(await screen.findByRole('tab', { name: 'Autres informations' }));
+    expect(screen.queryByRole('tab', { name: 'Écritures comptables' })).toBeNull();
+    expect(await screen.findByText('BL-2026-0005')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'BL-2026-0005' })).toBeNull();
+  });
+  it('never invents a posting for an opening balance', async () => {
+    const { user } = renderAt(path, { permissions: [...ALL, 'ledger.view'],
+      first: [fixture(invoicesGet, { ...posted, kind: 'opening', ledgerEntries: [], lines: [] })] });
+    await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
+    expect(await screen.findByText(/Aucune écriture/)).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Autres informations' }));
+    expect(screen.getByText('Création du document')).toBeVisible();
+    expect(screen.queryByText('Prix saisis')).toBeNull();
+  });
+});
+
+describe('scan a draft invoice', () => {
+  const path = '/a/ventes/factures/';
+  const permissions = [...ALL, 'drive.view', 'drive.upload'];
+  it('uses the exact invoice as its target and offers both a camera and a file without an identity prompt', async () => {
+    const drive = driveServer({ permissions, withIdentityFolder: true });
+    const { calls, user } = renderAt(path + FORM_INVOICES.draft, { permissions, first: drive.entries });
+    await user.click(await screen.findByRole('button', { name: 'Numériser le document' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Numériser le document' }));
+    expect(await dialog.findByLabelText('Prendre une photo')).toHaveAttribute('capture', 'environment');
+    expect(dialog.getByLabelText('Joindre un fichier')).not.toHaveAttribute('capture');
+    expect(dialog.queryByRole('button', { name: 'Ajouter une pièce d’identité' })).toBeNull();
+    expect(dialog.queryByRole('option', { name: /Pièces d'identité/ })).toBeNull();
+    expect(calls('drive.record_documents')[0]!.input).toEqual({ recordType: 'invoice', recordId: FORM_INVOICES.draft });
+    await user.click(dialog.getByRole('button', { name: 'Terminé' }));
+    expect(calls('drive_documents.create')).toHaveLength(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it.each(['drive.view', 'drive.upload', 'sales.manage'])('does not offer a scan without %s', async missing => {
+    const { calls } = renderAt(path + FORM_INVOICES.draft, { permissions: permissions.filter(p => p !== missing) });
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(screen.queryByRole('button', { name: 'Numériser le document' })).toBeNull();
+    expect(calls('drive.record_documents')).toHaveLength(0);
+  });
+  it('keeps posted invoices out of this draft action', async () => {
+    renderAt(path + FORM_INVOICES.posted, { permissions });
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(screen.queryByRole('button', { name: 'Numériser le document' })).toBeNull();
+  });
+});
 
 describe('V5 logic: event ids and results', () => {
   it('InvoiceRun makes one event id per order when it is built, and keeps it', () => {
@@ -452,6 +523,30 @@ describe('V5 screens', () => {
     expect(calls('invoices.post')).toHaveLength(0);
   });
 
+  it.each([
+    ['paid', 0, 0, 'La facture est soldée'],
+    ['in_payment', 0, 0, 'Un paiement en cours'],
+    ['paid', 0, 10000, 'Crédit en faveur du client'],
+    ['partial', 8500, 0, 'Reste à encaisser'],
+  ] as const)('checks the invoice for a credit with state %s due %i and credit %i', async (paymentState, openCentimes, creditCentimes, text) => {
+    const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState, openCentimes, creditCentimes };
+    const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',
+      corrects: { invoiceId: original.id, displayNumber: original.displayNumber, invoiceDate: original.invoiceDate },
+      openCentimes: null, paymentState: null, creditCentimes: null };
+    const { user, calls } = renderAt(`/a/comptabilite/avoirs/${note.id}`, {
+      permissions: [...ALL, 'payments.record'],
+      first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
+    });
+    expect(await screen.findByRole('button', { name: 'Envoyer & Imprimer' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
+    const dlg = within(screen.getByRole('dialog'));
+    expect(await dlg.findByText(new RegExp(text))).toBeVisible();
+    expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
+    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
+    expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
+    expect(calls('payments.record')).toHaveLength(0);
+  });
+
   it('N3: a credit note by line: a lower quantity, a skipped line, goods back to stock; nothing sent when it is not valid', async () => {
     const inv = demoInvoice('posted', demoOrder('invoiced'));
     const [l1, l2] = inv.lines;
@@ -541,6 +636,85 @@ describe('V5 screens', () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
+  });
+
+  it('copies only editable line values and never reinterprets an HT price as TTC or vice versa', () => {
+    const invoice = demoInvoice('posted', demoOrder('invoiced'));
+    for (const basis of [false, true]) {
+      const source = { ...invoice, pricesIncludeVat: basis };
+      const lines = copiedInvoiceLines(source, basis);
+      expect(lines).toHaveLength(source.lines.length);
+      expect(lines[0]!.price).not.toBe('');
+      expect(lines[0]!.description).toBe(source.lines[0]!.description);
+      expect(lines[0]).not.toHaveProperty('salesOrderLineId');
+      expect(lines[0]).not.toHaveProperty('deliveryNoteLineId');
+      expect(lines[0]).not.toHaveProperty('lineId');
+      expect(copiedInvoiceLines(source, !basis).every((l) => l.price === '')).toBe(true);
+    }
+  });
+
+  it('a refreshed company while Dupliquer is open invalidates both prices before even a double click', async () => {
+    const invoice = { ...demoInvoice('posted', demoOrder('invoiced')), pricesIncludeVat: false };
+    const { user, calls, queryClient } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`,
+      { first: [fixture(invoicesGet, invoice)] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    const copy = within(await screen.findByRole('dialog'));
+    const fields = () => copy.getAllByLabelText(/^Prix unitaire, ligne/);
+    expect(fields()).toHaveLength(2);
+    for (const field of fields()) expect(field).not.toHaveValue('');
+    await act(async () => {
+      queryClient.setQueriesData({ queryKey: ['me.company'] }, (current: unknown) =>
+        current && typeof current === 'object' ? { ...current, pricesIncludeVat: true } : current);
+    });
+    expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
+    await waitFor(() => { for (const field of fields()) expect(field).toHaveValue(''); });
+    await user.dblClick(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('a basis change while the copy is open clears the prices before another write', async () => {
+    const invoice = { ...demoInvoice('posted', demoOrder('invoiced')), pricesIncludeVat: false };
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, {
+      first: [fixture(invoicesGet, invoice), failure(invoicesCreate, 409, 'price_basis_changed')],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    const copy = within(await screen.findByRole('dialog'));
+    const prices = () => copy.getAllByLabelText(/^Prix unitaire, ligne/);
+    expect(prices()[0]).not.toHaveValue('');
+    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
+    expect(calls('invoices.create')[0]!.input).toMatchObject({ expectedPricesIncludeVat: false });
+    for (const input of prices()) expect(input).toHaveValue('');
+    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(calls('invoices.create')).toHaveLength(1);
+  });
+
+  it('the gear offers a draft copy and a private link on posted invoices, never removal', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Partager' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Nouvelle facture indépendante');
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('a reader can share a draft link without being able to remove or duplicate it', async () => {
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: ['sales.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Supprimer/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Partager' })).toBeVisible();
+  });
+
+  it('removal cancels a draft once, only after confirmation', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+    expect(calls('invoices.cancel_draft')).toHaveLength(0);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler le brouillon' }));
+    await waitFor(() => expect(calls('invoices.cancel_draft').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
   });
 
   it('draft: Annuler asks, then invoices.cancel_draft; the order is to invoice again', async () => {

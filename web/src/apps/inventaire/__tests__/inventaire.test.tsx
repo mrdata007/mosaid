@@ -118,6 +118,58 @@ describe('overview cards', () => {
     expect(overviewCards({ receiptsDraft: 0, receiptsCheck: 0, deliveriesDraft: 0, internal: false })[0]!.links).toEqual([]);
   });
 
+  it('filters visible cards locally by operation or depot and recovers from a miss', async () => {
+    const { user, calls } = renderAt('/a/inventaire/apercu');
+    await screen.findByRole('article', { name: 'Réceptions' });
+    const search = screen.getByRole('searchbox', { name: 'Rechercher une opération ou un dépôt' });
+    await user.type(search, 'reception');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('article', { name: 'Réceptions' })).toBeInTheDocument();
+    await user.type(search, 'zzz');
+    expect(screen.getByText(/Aucune opération trouvée/)).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'depot');
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    await user.clear(search);
+    expect(screen.getAllByRole('article')).toHaveLength(4);
+    expect(calls('receipts.list')).toHaveLength(1);
+  });
+
+  it.each(['production.manage', 'production.confirm'])('links to production orders for %s without requesting them', async right => {
+    const { user, calls } = renderAt('/a/inventaire/apercu', { permissions: [...STOREKEEPER, right] });
+    const card = within(await screen.findByRole('article', { name: 'Fabrication' }));
+    expect(card.getByRole('link', { name: 'Ordres en cours' })).toHaveAttribute('href', '/a/fabrication/ordres?f=open');
+    await user.click(card.getByRole('button', { name: 'Actions · Fabrication' }));
+    expect(card.getByRole('menuitem', { name: 'Tout afficher' })).toHaveAttribute('href', '/a/fabrication/ordres?f=');
+    expect(card.getByRole('menuitem', { name: 'Ordres clôturés' })).toHaveAttribute('href', '/a/fabrication/ordres?f=closed');
+    const create = card.queryByRole('menuitem', { name: 'Nouvel ordre de fabrication' });
+    if (right === 'production.manage') expect(create).toHaveAttribute('href', '/a/fabrication/ordres/new');
+    else expect(create).toBeNull();
+    expect(calls('runs.list')).toHaveLength(0);
+  });
+
+  it.each([true, false])('limits card destinations by rights (can create = %s)', async canCreate => {
+    const permissions = ['stock.view_movements', 'purchases.view', 'production.draft', ...(canCreate ? ['stock.post', 'purchases.draft'] : [])];
+    const { user, calls } = renderAt('/a/inventaire/apercu', { permissions });
+    const receipts = within(await screen.findByRole('article', { name: 'Réceptions' }));
+    expect(screen.queryByRole('article', { name: 'Fabrication' })).toBeNull();
+    expect(screen.queryByRole('article', { name: 'Retours' })).toBeNull();
+    await user.click(receipts.getByRole('button'));
+    expect(receipts.getByRole('menuitem', { name: 'Brouillons' })).toHaveAttribute('href', '/a/inventaire/receptions?f=draft');
+    expect(receipts.getByRole('menuitem', { name: 'Opérations validées' })).toHaveAttribute('href', '/a/inventaire/receptions?f=posted');
+    const create = receipts.queryByRole('menuitem', { name: 'Nouvelle réception' });
+    if (canCreate) expect(create).toHaveAttribute('href', '/a/inventaire/receptions/new');
+    else expect(create).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(receipts.getByRole('button')).toHaveFocus();
+    const internal = within(screen.getByRole('article', { name: 'Transferts internes' }));
+    await user.click(internal.getByRole('button'));
+    const transfer = internal.queryByRole('menuitem', { name: 'Nouveau transfert' });
+    if (canCreate) expect(transfer).toHaveAttribute('href', '/a/inventaire/interne/new');
+    else expect(transfer).toBeNull();
+    expect(calls('deliveries.list')).toHaveLength(0);
+  });
+
   it('renders the server totals and the latest five posted movements', async () => {
     const { calls, inv } = renderAt('/a/inventaire/apercu');
     const receipts = await screen.findByRole('article', { name: 'Réceptions' });
@@ -258,6 +310,28 @@ describe('receipts', () => {
     expect(inv.qtyAt(invItemId(1), locId(1))).toBe(before + 120);
   });
 
+  it('prints the posted receipt and its original lot labels without any amounts', async () => {
+    const { user, inv } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    Object.assign(inv.receipts.get(INV_RECEIPTS.posted)!.lines[0]!, {
+      batchNumber: 'TEST-LOT', expiryDate: '2027-04-05', lineTotalCentimes: 123456, vatCentimes: 23456,
+    });
+    for (const name of ['Imprimer', 'Imprimer les étiquettes']) {
+      await user.click(await screen.findByRole('button', { name: 'Actions' }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+      const dialog = await screen.findByRole('dialog');
+      await waitFor(() => expect(dialog).toHaveTextContent('BRF-2026-0041'));
+      expect(dialog).toHaveTextContent('500');
+      expect(dialog).toHaveTextContent('TEST-LOT');
+      expect(dialog).toHaveTextContent('05/04/2027');
+      expect(dialog).not.toHaveTextContent(/DH|234,56|TVA/);
+      if (name === 'Imprimer') {
+        expect(dialog).toHaveTextContent('BL-7781');
+        expect(dialog).toHaveTextContent('12/11/2026');
+      }
+      await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
+    }
+  });
+
   it('a receipt from an order links to it; the destination is the depot of the receipt', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
     expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
@@ -316,6 +390,16 @@ describe('deliveries', () => {
     renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { permissions: [...STOREKEEPER, 'sales.manage'] });
     await screen.findByRole('button', { name: 'Valider' });
     expect(screen.queryByRole('button', { name: 'Créer une facture' })).toBeNull();
+  });
+
+  it('labels refer to the posted delivery and retain its document quantity', async () => {
+    const { user } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Imprimer les étiquettes' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('BL-2026-0211'));
+    expect(dialog).toHaveTextContent('50');
+    expect(dialog).not.toHaveTextContent('DH');
   });
 
   it('list shows the printed BL number; a posted note offers Imprimer', async () => {
@@ -452,6 +536,31 @@ describe('stock on hand, ledger, products', () => {
     expect(screen.queryByRole('row', { name: /Chantier/ })).toBeNull();
   });
 
+  it.each([
+    ['receptions', 'receipt', INV_RECEIPTS.posted],
+    ['livraisons', 'delivery', INV_DELIVERIES.posted],
+  ])('opens only the movements for the selected %s document and keeps the filter on sorting', async (path, kind, id) => {
+    const { user, router, calls } = renderAt(`/a/inventaire/${path}/${id}`);
+    await user.click(await screen.findByRole('link', { name: 'Opérations détaillées' }));
+    const all = await screen.findByRole('link', { name: 'Tous les mouvements' });
+    const header = await screen.findByRole('columnheader', { name: /Quantité/ });
+    await user.click(within(header).getByRole('button', { name: /Quantité/ }));
+    await waitFor(() => expect(calls(stockMoves.name).length).toBeGreaterThan(1));
+    for (const c of calls(stockMoves.name)) expect(c.input).toMatchObject({ picking: { kind, id } });
+    expect(router.state.location.search).toContain(kind + '=' + id);
+    await user.click(all);
+    await waitFor(() => expect(calls(stockMoves.name).at(-1)!.input).not.toHaveProperty('picking'));
+  });
+
+  it.each([
+    ['receptions', INV_RECEIPTS.draft],
+    ['livraisons', INV_DELIVERIES.draft],
+  ])('has no ledger link on a draft in %s', async (path, id) => {
+    renderAt(`/a/inventaire/${path}/${id}`);
+    await screen.findByRole('button', { name: 'Valider' });
+    expect(screen.queryByRole('link', { name: 'Opérations détaillées' })).toBeNull();
+  });
+
   it('Historique: outgoing quantities in red', async () => {
     renderAt('/a/inventaire/historique?f=outgoing');
     const row = await screen.findByRole('row', { name: /Ciment CPJ 45/ });
@@ -464,6 +573,7 @@ describe('stock on hand, ledger, products', () => {
     expect(movePath({ ...row, type: 'to_damaged' })).toBe('/a/inventaire/rebut/t1');
     expect(movePath({ ...row, type: 'transfer_out', reason: 'Sac percé' })).toBe('/a/inventaire/rebut/t1');
     expect(movePath({ ...row, type: 'receipt', transferId: null, receiptId: 'r1' })).toBe('/a/inventaire/receptions/r1');
+    expect(movePath({ ...row, type: 'delivery', transferId: null, deliveryNoteId: 'd1' })).toBe('/a/inventaire/livraisons/d1');
     expect(movePath({ ...row, type: 'adjustment', transferId: null })).toBeNull();
   });
 

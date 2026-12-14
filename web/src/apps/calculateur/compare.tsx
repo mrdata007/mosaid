@@ -82,7 +82,7 @@ export function NewVersionForm({ e }: { e: CalcEstimate }) {
     return (
       <button
         type="button"
-        className="o-btn"
+        className="o-btn o-btn--secondary o-calc-version-action"
         onClick={() => {
           event.current = crypto.randomUUID();
           setOpen(true);

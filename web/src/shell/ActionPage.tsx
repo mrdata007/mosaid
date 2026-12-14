@@ -89,9 +89,14 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
     (next: ViewState, opts: { replace?: boolean } = {}) => {
       // Paging or switching views keeps the implicit default out of the URL. A user selection has its own array.
       const explicit = next.filters === ownerFilters ? { ...next, filters: null } : next;
-      return setParams(serializeViewState(explicit), { replace: opts.replace ?? false });
+      const query = new URLSearchParams(serializeViewState(explicit));
+      for (const key of action.list?.retainParams ?? []) {
+        const value = params.get(key);
+        if (value !== null) query.set(key, value);
+      }
+      return setParams(query, { replace: opts.replace ?? false });
     },
-    [setParams, ownerFilters],
+    [setParams, ownerFilters, action.list, params],
   );
   const openRecord = useCallback(
     (id: string, ids?: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}`, ids } }),

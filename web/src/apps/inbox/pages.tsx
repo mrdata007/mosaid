@@ -20,6 +20,7 @@ import { LinksView } from './LinksView';
 import { binAllowed, countOf, inboxCode, linksAllowed, listInput, localText, PAGE_SIZE, PANEL, parsePanel, partnerText, purgeDay, senderOnly, type BinRow, type InboxCode, type PanelFilter, type Row } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
 import { UploadDialog } from './upload';
+import { canImportBill } from './app';
 import './inbox.css';
 
 const rowKey = (open: () => void) => (e: KeyboardEvent) => {
@@ -242,6 +243,7 @@ export function InboxPage() {
   const open = params.get('item');
   const bin = binAllowed(granted) && params.get('f') === 'bin';
   const links = linksAllowed(granted) && params.get('f') === 'links';
+  const billUpload = params.get('upload') === 'bill' && !bin && !links && canImportBill(granted);
   const q = useOp(inboxList, { external: null, ...listInput(f, mine, page) }, { keepPrevious: true, enabled: !bin && !links });
   const title = mine ? t('mine') : label(a.action.titleKey);
   const base = `/a/${a.app.id}/${a.actionId}`;
@@ -319,11 +321,18 @@ export function InboxPage() {
           {body}
         </main>
       </div>
-      {uploading && (
+      {(uploading || billUpload) && granted.has('inbox.submit') && (
         <UploadDialog
-          onClose={() => setUploading(false)}
-          onSent={() => {
+          onClose={() => {
             setUploading(false);
+            if (billUpload) set({ upload: null }, true);
+          }}
+          onSent={(itemId) => {
+            setUploading(false);
+            if (billUpload) {
+              set({ f: null, p: null, upload: null, item: itemId }, true);
+              return;
+            }
             // back to "Tous", first page: the new row is on top
             set({ f: null, p: null });
           }}

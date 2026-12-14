@@ -22,7 +22,7 @@ import {
 } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiFailure, failureFromAnswer } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
@@ -33,7 +33,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
-import { parseMoney } from '../../views/form/parse';
+import { dateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, cinOf, fileNameOf, occRefusalOf, previewOf, rateDayOf, ratePercent, yearOf, type OccRefusal } from './occasional-logic';
@@ -316,8 +316,16 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
 
 // ---- one payment ---------------------------------------------------------------------------------------------------
 
+// Both actions retain history. A discarded draft was never confirmed or numbered.
+const discardedDraft = (p: Row) => p.status === 'annule' && p.number === null && p.confirmedAt === null;
+function netLabel(p: Row) {
+  if (p.status === 'annule') return discardedDraft(p) ? 'occ.netDiscarded' : 'occ.netCancelled';
+  return p.status === 'valide' ? 'occ.netPaid' : 'occ.net';
+}
+
 function PaymentView({ id, listTo }: { id: string; listTo: string }) {
-  const { t, i18n } = useTranslation('paie');
+  const { t } = useTranslation('paie');
+  const navigate = useNavigate();
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
@@ -329,7 +337,6 @@ function PaymentView({ id, listTo }: { id: string; listTo: string }) {
   const [dialog, setDialog] = useState<'confirm' | 'discard' | 'reverse' | null>(null);
   const [reason, setReason] = useState('');
   const crumbs = [{ label: label(a.action.titleKey), to: listTo }, { label: q.data?.number ?? t('occ.detail') }];
-  const day = (iso: string) => new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 
   let body: ReactNode;
   if (q.isPending) body = <Loading rows={4} />;
@@ -343,7 +350,10 @@ function PaymentView({ id, listTo }: { id: string; listTo: string }) {
         void write.run(() => client.callOp(payrollOccasionalConfirm, { ...b, clientEventId: eventFor(b) }), t('occ.confirmed'), close);
       } else if (op === 'discard') {
         const b = { paymentId: p.id };
-        void write.run(() => client.callOp(payrollOccasionalDiscard, { ...b, clientEventId: eventFor(b) }), t('occ.discarded'), close);
+        void write.run(() => client.callOp(payrollOccasionalDiscard, { ...b, clientEventId: eventFor(b) }), t('occ.discarded'), () => {
+          close();
+          navigate(listTo, { replace: true });
+        });
       } else {
         const b = { paymentId: p.id, reason: reason.trim() };
         void write.run(() => client.callOp(payrollOccasionalReverse, { ...b, clientEventId: eventFor(b) }), t('occ.reversed'), close);
@@ -354,14 +364,14 @@ function PaymentView({ id, listTo }: { id: string; listTo: string }) {
         <div className="o-pa-occ-head">
           <StatusBadge status={p.status} />
           {p.number && <span className="o-pa-occ-number" dir="ltr">{p.number}</span>}
-          <span className="o-pa-occ-date">{day(p.paidOn)}</span>
+          <span className="o-pa-occ-date" dir="ltr">{dateText(p.paidOn)}</span>
         </div>
         {p.status === 'brouillon' && <p className="o-pa-help">{t('occ.draftNote')}</p>}
-        <BigMoney centimes={p.netCentimes} label={t(p.status === 'valide' ? 'occ.netPaid' : 'occ.net')} />
+        <BigMoney centimes={p.netCentimes} label={t(netLabel(p))} />
         <section className="o-pa-card" aria-label={t('occ.amounts')}>
           <AmountRow label={t('occ.gross')} centimes={p.grossCentimes} />
           <AmountRow label={t('occ.withholding', { rate: ratePercent(p.rateBp) })} centimes={p.withholdingCentimes} />
-          <AmountRow label={t('occ.net')} centimes={p.netCentimes} strong />
+          <AmountRow label={t(netLabel(p))} centimes={p.netCentimes} strong />
         </section>
         <section className="o-pa-card" aria-label={t('occ.payee')}>
           <dl className="o-pa-occ-facts">
@@ -457,8 +467,8 @@ function PaymentView({ id, listTo }: { id: string; listTo: string }) {
 // ---- the year ------------------------------------------------------------------------------------------------------
 
 function PaymentCard({ row, to }: { row: Row; to: string }) {
-  const { t, i18n } = useTranslation('paie');
-  const day = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${row.paidOn}T00:00:00Z`));
+  const { t } = useTranslation('paie');
+  const day = dateText(row.paidOn);
   return (
     <li>
       <Link className="o-pa-run o-pa-occ-card" to={to} data-status={row.status}>
@@ -466,7 +476,7 @@ function PaymentCard({ row, to }: { row: Row; to: string }) {
           <span className="o-pa-run__month" dir="auto">{row.payeeName}</span>
           <StatusBadge status={row.status} />
         </span>
-        <span className="o-pa-run__people">
+        <span className="o-pa-run__people" dir="ltr">
           {row.number ? t('occ.cardLine', { date: day, number: row.number }) : day}
         </span>
         <span className="o-pa-run__figures">
@@ -483,7 +493,7 @@ function PaymentCard({ row, to }: { row: Row; to: string }) {
             </span>
           </span>
           <span className="o-pa-run__fig">
-            <span className="o-pa-run__fig-label">{t('occ.net')}</span>
+            <span className="o-pa-run__fig-label">{t(netLabel(row))}</span>
             <span className="o-pa-run__fig-main">
               <Money centimes={row.netCentimes} wrapCurrency />
             </span>
@@ -541,6 +551,7 @@ function YearList() {
   const [params, setParams] = useSearchParams();
   const year = yearOf(params.get('y'));
   const q = useOp(payrollOccasionalList, { year });
+  const visible = (q.data ?? []).filter((p) => !discardedDraft(p));
   const rate = useOp(payrollOccasionalRate, { on: rateDayOf(year) }, { retry: false });
   const [creating, setCreating] = useState(false);
   const canPrepare = granted.has('payroll.prepare');
@@ -568,11 +579,11 @@ function YearList() {
   let body: ReactNode;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} message={t(`occ.errors.${occRefusalOf(q.error)}`)} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={t('occ.empty')} help={t(canPrepare ? 'occ.emptyHelp' : 'occ.emptyHelpView')} />;
+  else if (visible.length === 0) body = <Empty title={t('occ.empty')} help={t(canPrepare ? 'occ.emptyHelp' : 'occ.emptyHelpView')} />;
   else
     body = (
       <ul className="o-pa-runs" aria-label={t('occ.listLabel')}>
-        {q.data.map((r) => (
+        {visible.map((r) => (
           <PaymentCard key={r.id} row={r} to={to({ p: r.id })} />
         ))}
       </ul>

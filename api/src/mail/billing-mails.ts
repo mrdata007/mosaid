@@ -51,6 +51,23 @@ export interface DueRow {
   rib: string | null;
   holder: string | null;
   bank: string | null;
+  /** Review C of #646: the period the amount is for (an old monthly row: 'quarterly', the amount staff can record). */
+  period?: string | null;
+  /** The company is still on an old monthly choice: monthly payment has ended; the amount is the quarter, the yearly_* the year. */
+  monthly_closed?: boolean | null;
+  yearly_ht_centimes?: string | number | null;
+  yearly_vat_centimes?: string | number | null;
+  yearly_ttc_centimes?: string | number | null;
+}
+
+/**
+ * Review C of #646: the sentence of a company still on an old monthly choice. Monthly payment has ended; the next payment is
+ * quarterly or yearly, both amounts TTC from the database (the figures staff can record). Western digits in both languages.
+ */
+export function monthlyEndedText(lang: string, quarterTtc: number, yearTtc: number): string {
+  return lang === 'ar'
+    ? `انتهى الدفع الشهري. دفعتكم القادمة فصلية (${madText(quarterTtc)} شاملة للضريبة) أو سنوية (${madText(yearTtc)} شاملة للضريبة)، عن طريق تحويل بنكي.`
+    : `Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel (${madText(quarterTtc)} TTC) ou annuel (${madText(yearTtc)} TTC), par virement bancaire.`;
 }
 
 export interface BillingSummary {
@@ -143,6 +160,17 @@ export function billingParams(row: DueRow, day: string): Record<string, string |
         BENEFICIAIRE: row.holder ?? 'RISMA Technologies SASU',
         ...(row.rib ? { RIB: ribText(row.rib) } : {}),
         ...(row.rib && row.bank ? { BANQUE: row.bank } : {}),
+        // review C: an old monthly row is never asked for its monthly amount: MONTANT_* above is the quarter of its tier, the
+        // year beside it, and the sentence that says monthly payment has ended (the templates show FORMULE when they have it)
+        ...(row.monthly_closed === true
+          ? {
+              PERIODE: row.lang === 'ar' ? 'فصلية (3 أشهر)' : 'Trimestrielle (3 mois)',
+              MONTANT_ANNUEL_TTC: madText(num(row.yearly_ttc_centimes ?? null)),
+              MONTANT_ANNUEL_HT: madText(num(row.yearly_ht_centimes ?? null)),
+              MONTANT_ANNUEL_TVA: madText(num(row.yearly_vat_centimes ?? null)),
+              FORMULE: monthlyEndedText(row.lang, num(row.ttc_centimes), num(row.yearly_ttc_centimes ?? null)),
+            }
+          : {}),
       };
       if (row.kind === 'renewal_10' || row.kind === 'renewal_3') {
         return { ...base, ...money, DAYS_LEFT: Math.max(0, daysBetween(day, row.paid_until ?? row.anchor)) };
@@ -163,7 +191,8 @@ export async function runBillingMails(deps: BillingDeps, opts: { dryRun: boolean
   s.stuck = Number((await call<{ n: string }>(db, 'SELECT app.billing_mail_stuck() AS n'))[0]?.n ?? 0);
   const rows = await call<DueRow>(db, `SELECT company_id, kind, anchor::text AS anchor, company_name, owner_name, owner_email, lang, plan_label,
             trial_ends_on::text AS trial_ends_on, paid_until::text AS paid_until, grace_until::text AS grace_until,
-            ht_centimes, vat_centimes, ttc_centimes, payment_ref, rib, holder, bank
+            ht_centimes, vat_centimes, ttc_centimes, payment_ref, rib, holder, bank,
+            period, monthly_closed, yearly_ht_centimes, yearly_vat_centimes, yearly_ttc_centimes
        FROM app.billing_mail_due($1::date)`, [day]);
   for (const row of rows) {
     s.due += 1;

@@ -1,7 +1,8 @@
 // C-01 Tableau de bord: one card per section the server sent (null = no card, never a 0), the figures as the
 // server gave them, each count a link to the list with the same filter; nothing to show -> the empty state.
-import { accountingDashboard, mePermissions } from '@erp/contract';
+import { accountingDashboard, accountingInvoiceGaps, mePermissions } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
@@ -32,6 +33,28 @@ function renderAt(path: string, entries: FixtureEntry[], permissions: string[]) 
 const plain = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
 
 describe('dashboardCards', () => {
+  it('offers each shortcut only with the permissions needed by the destination', () => {
+    const sales = ['sales.manage', 'sales.view', 'partners.view'];
+    const bills = ['purchases.view', 'purchases.draft', 'inbox.process', 'inbox.view', 'inbox.submit'];
+    const bank = ['bank.view', 'bank.import'];
+    const card = (id: string, rights: string[]) => dashboardCards(demoDashboard(), new Set(rights)).find(c => c.id === id)!;
+    for (const remove of sales) expect(card('sales', sales.filter(s => s !== remove)).primary).toBeNull();
+    for (const remove of bills) expect(card('bills', bills.filter(s => s !== remove)).primary).toBeNull();
+    for (const remove of bank) expect(card('bank', bank.filter(s => s !== remove)).links.some(l => l.to?.includes('?entry='))).toBe(false);
+  });
+
+  it('offers the OD links only with read and write permission', () => {
+    const card = (...rights: string[]) => dashboardCards(demoDashboard(), new Set(rights)).find(c => c.id === 'misc' && !c.stub);
+    expect(card('ledger.view')).toBeUndefined();
+    expect(card('ledger.post_manual')).toBeUndefined();
+    expect(card('ledger.view', 'ledger.post_manual')).toMatchObject({
+      to: '/a/comptabilite/journal-cgnc?journal=OD',
+      primary: { to: '/a/comptabilite/journal-cgnc?new=OD' },
+    });
+    const readOnly = dashboardCards(demoDashboard(), new Set(['ledger.view', 'ledger.post_manual']), false);
+    expect(readOnly.find(c => c.id === 'misc')).toMatchObject({ to: '/a/comptabilite/journal-cgnc?journal=OD', primary: null });
+  });
+
   it('draws only the sections the server sent, in the reference order', () => {
     const all = dashboardCards(demoDashboard(), new Set(['purchases.draft']));
     expect(all.filter((c) => !c.stub).map((c) => c.id)).toEqual(['sales', 'bills', 'bank', 'cash']);
@@ -60,6 +83,48 @@ describe('dashboardCards', () => {
 });
 
 describe('Tableau de bord screen', () => {
+  it('reviews numbering only on request, with both source documents and a bounded next page', async () => {
+    const user = userEvent.setup();
+    const id = (n: number) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const gap = (n: number) => ({
+      kind: 'invoice' as const, year: 2026, first: n + 1, last: n + 2,
+      beforeId: id(n), beforeRef: `FA-${n}`, afterId: id(n + 3), afterRef: `FA-${n + 3}`,
+    });
+    const result = fixture(accountingInvoiceGaps, ({ offset }) => offset
+      ? [{ ...gap(1), kind: 'credit_note' as const, last: 2, afterId: id(3), beforeRef: 'AV-1', afterRef: 'AV-3' }]
+      : Array.from({ length: 31 }, (_, i) => gap(i * 4 + 1)));
+    const { calls } = renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(), result],
+      ['sales.view', 'payments.view', 'numbering.view']);
+    const open = await screen.findByRole('button', { name: 'Trous dans la numérotation' });
+    expect(calls('accounting.invoice_gaps')).toHaveLength(0);
+    await user.click(open);
+    const modal = within(await screen.findByRole('dialog'));
+    expect(await modal.findByText('2–3')).toBeVisible();
+    expect(modal.getByText('FA-1').closest('a')).toHaveAttribute('href', `/a/comptabilite/factures/${id(1)}`);
+    expect(modal.getByText('FA-4').closest('a')).toHaveAttribute('href', `/a/comptabilite/factures/${id(4)}`);
+    expect(modal.queryByText('FA-121')).toBeNull();
+    await user.click(modal.getByRole('button', { name: 'Suivant' }));
+    expect(await modal.findByText('2')).toBeVisible();
+    expect(modal.getByText('AV-3').closest('a')).toHaveAttribute('href', `/a/comptabilite/avoirs/${id(3)}`);
+    expect(modal.getByRole('button', { name: 'Suivant' })).toBeDisabled();
+    await user.click(modal.getByRole('button', { name: 'Précédent' }));
+    expect(await modal.findByText('2–3')).toBeVisible();
+  });
+
+  it('opens the translated draft invoice and links to the upload and bank entry screens', async () => {
+    const user = userEvent.setup();
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], [
+      'sales.view', 'payments.view', 'sales.manage', 'partners.view', 'purchases.view', 'purchases.draft',
+      'inbox.process', 'inbox.view', 'inbox.submit', 'bank.view', 'bank.import', 'cash.view',
+    ]);
+    expect(await screen.findByRole('link', { name: 'Importer' })).toHaveAttribute('href', '/a/inbox/boite?upload=bill');
+    expect(screen.getByRole('link', { name: 'Nouvelle transaction' })).toHaveAttribute('href', '/a/comptabilite/rapprocher?entry=manual');
+    expect(screen.getByRole('link', { name: 'Importer un fichier' })).toHaveAttribute('href', '/a/comptabilite/rapprocher?entry=file');
+    await user.click(screen.getByRole('button', { name: 'Nouvelle facture' }));
+    const draft = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    expect(within(draft).getByRole('searchbox', { name: 'Client' })).toBeVisible();
+  });
+
   it('shows the cards with the server figures, and Créer manuellement only with purchases.draft', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
     const sales = await screen.findByRole('article', { name: 'Factures clients' });
@@ -67,7 +132,7 @@ describe('Tableau de bord screen', () => {
     const bills = screen.getByRole('article', { name: 'Factures fournisseurs' });
     expect(within(bills).getByRole('link', { name: 'Créer manuellement' })).toHaveAttribute('href', '/a/comptabilite/factures-fournisseurs/new');
     expect(screen.getByRole('article', { name: 'Espèces' })).toHaveTextContent(/12 500,75/);
-    // stubs (no op) are not drawn in the pilot build
+    // No numbering.view or sales.manage in this session.
     expect(screen.queryByText('Trous dans la numérotation')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
   });

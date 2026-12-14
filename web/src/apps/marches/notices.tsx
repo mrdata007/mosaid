@@ -21,6 +21,7 @@ import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { showStubs } from '../../views/replica';
 import type { FormDef } from '../../views/form/types';
 import { parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
@@ -370,7 +371,7 @@ export function NoticeBoard() {
       </div>
     );
   return (
-    <div className="o-view o-kanban-view">
+    <div className="o-view o-kanban-view" data-bureau={showStubs() ? undefined : 'pipeline'}>
       <ViewControlPanel
         search={NOTICE_SEARCH}
         prefsKey={NOTICES_LIST.key}

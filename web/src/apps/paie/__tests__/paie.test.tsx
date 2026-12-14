@@ -417,7 +417,10 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('step 3: unsigned rates and blocking points stop the check, said plainly; the changes since last month', async () => {
     const { calls } = renderAt(at('controle'));
     expect(await screen.findByText('Taux non validés par le comptable', {}, T)).toBeInTheDocument();
-    expect(screen.getByText('payroll.cnss, payroll.ir')).toBeInTheDocument();
+    expect(screen.getByText('Cotisations CNSS')).toBeVisible();
+    expect(screen.getByText('Impôt sur le revenu')).toBeVisible();
+    expect(screen.queryByText(/payroll\./)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ouvrir le calcul de ce mois' })).toHaveAttribute('href', at('calcul'));
     expect(screen.getByRole('button', { name: 'Marquer comme vérifiée' })).toBeDisabled();
     expect(screen.getByText('Impossible tant qu\'il reste un point bloquant (voir plus haut).')).toBeInTheDocument();
     const changes = await screen.findByRole('region', { name: 'Changements depuis le mois dernier' });
@@ -425,6 +428,24 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(within(changes).getAllByText('Nouveau ce mois')).toHaveLength(1);
     expect(within(changes).getByText('Salaire ou taux changé')).toBeInTheDocument();
     expect(within(changes).getByText(/6\s?000,00/)).toBeInTheDocument();
+    expect(calls('payroll.run_check')).toHaveLength(0);
+  });
+
+  it('combines all blocked rules, names the resolver and offers a draft with no employee data or technical keys', async () => {
+    const blocked = () => run({ warnings: [
+      { code: 'rate_unverified', blocking: true, detail: ['payroll.seniority', 'payroll.overtime'] },
+      { code: 'rate_unverified', blocking: true, detail: ['payroll.cimr_deduction', 'payroll.cnss_hourly_days', 'payroll.future', 'payroll.overtime'] },
+    ] });
+    const { calls } = renderAt(at('controle'), { permissions: VIEW, get: blocked });
+    const panel = within(await screen.findByRole('status', { name: 'Taux non validés par le comptable' }, T));
+    expect(panel.getByText(/comptable de l’équipe Mosaid/)).toBeVisible();
+    const labels = ['Prime d’ancienneté', 'Majoration des heures supplémentaires', 'Déduction des cotisations CIMR', 'Conversion des heures en jours déclarés à la CNSS', 'Autre règle de paie à valider'];
+    expect(panel.getAllByRole('listitem').map((li) => li.textContent)).toEqual(labels);
+    const link = new URL(panel.getByRole('link', { name: /Préparer une demande/ }).getAttribute('href')!);
+    expect(link.protocol).toBe('mailto:');
+    expect(link.searchParams.get('body')).toBe('Bonjour, pouvez-vous vérifier ces règles de paie pour novembre 2026 ?\n' + labels.join('\n'));
+    expect(screen.queryByText(/payroll\./)).toBeNull();
+    expect(panel.queryByRole('link', { name: /Ouvrir le calcul/ })).toBeNull();
     expect(calls('payroll.run_check')).toHaveLength(0);
   });
 
@@ -600,6 +621,24 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+
+  it('prints recorded wage payment dates in day/month/year order with Western digits', async () => {
+    const paid = {
+      ...PAYMENTS_EMPTY,
+      totals: { ...PAYMENTS_EMPTY.totals, wages: { dueCentimes: 608430, paidCentimes: 100000, remainingCentimes: 508430 } },
+      payments: [{
+        id: '00000000-0000-4000-8000-000000000019', kind: 'wages' as const, method: 'virement' as const, paidOn: '2026-11-29', amountCentimes: 100000,
+        bankAccountId: BANK_ID, bankAccountLabel: 'TEST Paie', cashRegisterId: null, cashRegisterName: null,
+        reference: null, note: null, ledgerEntryId: null, createdAt: '2026-11-30T09:00:00.000Z',
+      }],
+    };
+    renderAt(at('controle'), {
+      get: () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }),
+      first: [fixture(payrollRunPaymentsList, paid)],
+    });
+    expect(await screen.findByText(/29\/11\/2026 · Virement/, {}, T)).toBeVisible();
+    expect(screen.queryByText(/2026-11-29 ·/)).toBeNull();
   });
 
   it('posted run (C8): shows Fichier de virement (SIMT / CSV) and Enregistrer le paiement and records a payment', async () => {
@@ -1020,7 +1059,9 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
     await user.click(within(rows[0]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
     const dialog = await screen.findByRole('dialog', {}, T);
     expect(within(dialog).getByText('Date de paiement')).toBeInTheDocument();
-    const box = within(dialog).getByLabelText('Payé le');
+    const box = within(dialog).getByLabelText('Paiement prévu le');
+    expect(within(dialog).getByText(/Imprimer ne règle aucun salaire/)).toBeVisible();
+    expect(within(dialog).queryByLabelText('Payé le')).toBeNull();
     await user.clear(box);
     await user.type(box, '30/11/2026{Enter}');
     await user.click(within(dialog).getByRole('button', { name: 'Imprimer le bulletin' }));

@@ -73,6 +73,18 @@ describe('which language a quote prints in', () => {
 });
 
 describe('the quote page', () => {
+  it('uses the stored price basis in both languages', async () => {
+    for (const lang of ['fr', 'ar'] as const) {
+      for (const pricesIncludeVat of [false, true]) {
+        const doc = salesPdfDoc('quote', { ...header, pricesIncludeVat }, legal, NOW, lang).doc;
+        const basis = pricesIncludeVat ? 'TTC' : 'HT';
+        expect(doc.unitPriceBasis).toBe(basis);
+        const layer = pdfTextLayer(await renderPdf(doc));
+        expect(hasWords(layer, `${PDF_WORDS[lang].unitPrice} ${basis}`)).toBe(true);
+      }
+    }
+  });
+
   it('French page unchanged: French words, same bytes with or without lang fr', async () => {
     const a = await renderPdf(make());
     const b = await renderPdf({ ...make(), lang: 'fr' });
@@ -246,6 +258,10 @@ describe('Arabic column headings fit their column on one line (no overprint of t
       [PDF_WORDS.ar.designation, 215],
       [PDF_WORDS.ar.qty, 40],
       [PDF_WORDS.ar.unitPrice, 75],
+      [`${PDF_WORDS.ar.unitPrice} TTC`, 75],
+      [`${PDF_WORDS.ar.unitPrice} HT`, 75],
+      [`${PDF_WORDS.fr.unitPrice} TTC`, 75],
+      [`${PDF_WORDS.fr.unitPrice} HT`, 75],
       [PDF_WORDS.ar.discount, 50],
       [PDF_WORDS.ar.vat, 45],
       [PDF_WORDS.ar.amountHt, W - 530],

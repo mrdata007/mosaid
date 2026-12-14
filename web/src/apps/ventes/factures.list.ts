@@ -3,7 +3,10 @@
 // totals from the server, the payment pill (null without payments.view: nothing drawn, never "Non payées"),
 // the status pill. The full C-10 screen (optional columns, kanban, Comptabilité menus) is the W3 step.
 // N2: "Nouveau" (sales.manage) opens the "Nouvelle facture" dialog (factures.new.tsx): a free-form draft.
-import { invoicesList } from '@erp/contract';
+import { customersGet, invoicesList } from '@erp/contract';
+import { useTranslation } from 'react-i18next';
+import { useOp } from '../../api/query';
+import { usePermissions } from '../../shell/context';
 import { i18n } from '../../i18n';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
@@ -30,6 +33,16 @@ export const PAYMENT_STATE: Record<string, Badge> = {
   paid: { tone: 'success', s: 'ok', labelKey: f('paymentState.paid') },
   credited: { tone: 'neutral', s: 'ok', labelKey: f('paymentState.credited') },
 };
+
+function useInvoiceCustomerLabel(value: string) {
+  const { t } = useTranslation('views');
+  const granted = usePermissions();
+  const input = customersGet.input.safeParse({ customerId: value });
+  const enabled = input.success && granted.has('partners.view');
+  const customer = useOp(customersGet, { customerId: value }, { enabled });
+  const field = i18n.t('factures.search.customer', { ns: 'ventes' });
+  return enabled && customer.data?.name ? t('search.facetField', { field, text: customer.data.name }) : field;
+}
 
 export const FACTURES_LIST = defineList({
   op: invoicesList,
@@ -67,7 +80,7 @@ export const FACTURES_LIST = defineList({
     searchFields: [
       { id: 'customer', labelKey: f('search.customer') },
       { id: 'number', labelKey: f('search.number') },
-      { id: 'customerId', labelKey: f('search.customerId') },
+      { id: 'customerId', labelKey: f('search.customerId'), useFacetLabel: useInvoiceCustomerLabel },
     ],
     defaultFilters: [],
     // invoices only (credit notes are the Comptabilité step)

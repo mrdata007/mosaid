@@ -98,8 +98,14 @@ export function Refusal({ refusal }: { refusal: DriveRefusal | null }) {
 }
 
 /** No selection (catalogue DO-01): "Documents N / Taille X" of the documents on screen. */
-export function InspectorSummary({ total, bytes }: { total: number; bytes: number }) {
+export function InspectorSummary({ total, bytes, compact }: { total: number; bytes: number; compact?: boolean }) {
   const label = useLabel();
+  if (compact) return (
+    <dl className="o-docs__figures">
+      <div><dt>{label(k('inspector.documents'))}</dt><dd>{total}</dd></div>
+      <div><dt>{label(k('library.pageSize'))}</dt><dd><bdi>{formatBytes(bytes)}</bdi></dd></div>
+    </dl>
+  );
   return (
     <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))}>
       <div className="o-docs__preview-zone" />
@@ -130,7 +136,7 @@ function Row({ labelKey, children }: { labelKey: LabelKey; children: ReactNode }
   );
 }
 
-export function Inspector({ docId, folders, categories, onGone, onReady }: { onReady: () => void; docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
+export function Inspector({ docId, folders, categories, onGone, onMissing, onReady }: { onReady: () => void; onMissing: () => void; docId: string; folders: readonly Folder[]; categories: readonly TagCategory[]; onGone: () => void }) {
   const label = useLabel();
   const granted = usePermissions();
   const plan = usePlan();
@@ -139,10 +145,16 @@ export function Inspector({ docId, folders, categories, onGone, onReady }: { onR
   useEffect(() => {
     if (!q.isPending) onReady();
   }, [docId, q.isPending, onReady]);
-  // the server answers null: not visible (another company, no right, purged): the selection goes
+  // A direct link may point at a document we can no longer show. When a
+  // previously displayed file disappears after a write, keep its own confirmation.
+  const displayed = useRef<string | null>(null);
   useEffect(() => {
-    if (q.data === null) onGone();
-  }, [q.data, onGone]);
+    if (q.data) displayed.current = docId;
+    if (q.data === null) {
+      if (displayed.current === docId) onGone();
+      else onMissing();
+    }
+  }, [docId, q.data, onGone, onMissing]);
   if (q.isPending) {
     return (
       <aside className="o-docs__inspector" aria-label={label(k('inspector.title'))} aria-busy="true">
@@ -205,6 +217,10 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
 
   return (
     <aside className="o-docs__inspector o-docs__inspector--doc" aria-label={label(k('inspector.title'))} data-doc={doc.id}>
+      {!showStubs() && <header className="o-docs__inspector-head">
+        <h2>{label(k('inspector.title'))}</h2>
+        <button type="button" className="o-btn o-btn--link" onClick={onGone}>{label(k('library.close'))}</button>
+      </header>}
       <div className="o-docs__details">
         <div className="o-docs__name">
           <FileIcon mime={doc.mime} className="o-docs__name-icon" />
@@ -293,7 +309,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
         </Row>
         <div className="o-docs__actions">
           {canPreview(doc.mime) ? (
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => openFile(doc.fileId)}>
+            <button type="button" className="o-btn o-btn--secondary o-docs__open" onClick={() => openFile(doc.fileId)}>
               {label(k('actions.preview'))}
             </button>
           ) : null}

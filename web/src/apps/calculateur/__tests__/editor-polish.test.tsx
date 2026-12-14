@@ -88,6 +88,29 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('desktop (owner)', () => {
+  it('explains unit rounding while keeping the full total for 5 pieces', () => {
+    show(estimate({ frozen: true, priceCentimes: 289667, keyUnit: { unit: 'piece', from: 'quantite' }, published: { quantite: '5' } }));
+    expect(document.querySelector('.o-calc-bigprice__value')!.textContent).toMatch(/2\s?896,67\sDH/);
+    expect(document.querySelector('.o-calc-bigprice__key')!.textContent).toMatch(/579,33\sDH/);
+    expect(screen.getByText(/calculé à partir du total HT, puis arrondi au centime/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nouvelle version' })).toHaveClass('o-btn--secondary');
+  });
+
+  it('keeps the rounding note off a calculation without a key unit', () => {
+    show(estimate());
+    expect(screen.queryByText(/arrondi au centime/)).toBeNull();
+  });
+
+  it('shows only the request for pricing while the seller has a weight and no price', () => {
+    show(estimate({
+      canPrice: false, costCentimes: null, rateBp: null, quoteHtCentimes: null,
+      priceCentimes: null, targetHtCentimes: null, keyUnit: { unit: 'kg', from: 'poids' }, published: { poids: '1.12' },
+    }));
+    expect(document.querySelector('.o-calc-bigprice__value')).toHaveTextContent('À chiffrer');
+    expect(document.querySelector('.o-calc-bigprice__key')).toBeNull();
+    expect(screen.queryByText(/arrondi au centime/)).toBeNull();
+  });
+
   it('one menu per line holds « Article du stock », « Prix depuis mes achats », « Enlever »; no loose text buttons', async () => {
     show(estimate());
     expect(screen.queryByRole('button', { name: 'Enlever' })).toBeNull();

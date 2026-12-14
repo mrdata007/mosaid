@@ -88,7 +88,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },
     // BTP-007: an opening (imported balance) has one amount, VAT not split: no HT cell, out of the HT sum, in the Total sum
     { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), priority: 4, optional: 'show', groupSum: 'htCentimes', width: 106, info: draftRow },
-    { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
+    { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 116, info: draftRow },
     // D1: "Montant dû" shown by default on Factures clients (and forced on whenever unpaid / overdue filter is on)
     // so the footer due sum matches Accueil "On vous doit"; null without payments.view -> hidden.

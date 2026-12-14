@@ -14,8 +14,18 @@ export function isValidRib(rib: string): boolean {
   return 97 - rest === Number(rib.slice(22));
 }
 
+export const normalizeRib = (s: string): string => normalizeDigits(s).replace(/[\s.-]/g, '');
+
+/** Account setup and payroll export use the same normalization and check digits. */
+export function readRib(text: string) {
+  const digits = normalizeRib(text);
+  if (!/^[0-9]{24}$/.test(digits)) return { error: 'rib_length', digits: null } as const;
+  if (!isValidRib(digits)) return { error: 'rib_invalid', digits: null } as const;
+  return { error: null, digits } as const;
+}
+
 /** Typed with Arabic-Indic digits or spaces: read as the 24 Western digits. */
 export const Rib = z
   .string()
-  .transform((s) => normalizeDigits(s).replace(/[\s.-]/g, ''))
+  .transform(normalizeRib)
   .pipe(z.string().regex(/^[0-9]{24}$/).refine(isValidRib, 'rib_key'));

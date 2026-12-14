@@ -89,7 +89,8 @@ export function registerAdminBillingRoutes(app: FastifyInstance, deps: AdminBill
       phase: r.phase,
       buyerHasIce: r.buyerHasIce === true,
       testCompany: r.testCompany === true,
-      priceGrid: grid.map((g) => ({ planTier: g.planTier, quarterlyHtCentimes: num(g.quarterlyHtCentimes), yearlyHtCentimes: num(g.yearlyHtCentimes) })),
+      priceGrid: grid.map((g) => ({ planTier: g.planTier, quarterlyHtCentimes: num(g.quarterlyHtCentimes), yearlyHtCentimes: num(g.yearlyHtCentimes), setupHtCentimes: num(g.setupHtCentimes) })),
+      setupDue: r.setupDue === true,
       subscription: plan && {
         planTier: plan.planTier,
         planLabel: plan.planLabel,
@@ -98,11 +99,23 @@ export function registerAdminBillingRoutes(app: FastifyInstance, deps: AdminBill
         listHtCentimes: num(plan.listHtCentimes),
         discountReason: plan.discountReason ?? null,
         amountHtCentimes: num(plan.amountHtCentimes),
+        setupHtCentimes: num(plan.setupHtCentimes),
         vatBp: num(plan.vatBp),
         vatCentimes: num(plan.vatCentimes),
         amountTtcCentimes: num(plan.amountTtcCentimes),
         paymentRef: plan.paymentRef,
         chosenAt: new Date(String(plan.chosenAt)).toISOString(),
+        // review C of #646: an old monthly choice takes no payment; its next payment is one of these (quarterly, yearly)
+        monthlyClosed: plan.monthlyClosed === true,
+        nextOptions: Array.isArray(plan.nextOptions)
+          ? (plan.nextOptions as Record<string, unknown>[]).map((o) => ({
+              period: o.period,
+              amountHtCentimes: num(o.amountHtCentimes),
+              setupHtCentimes: num(o.setupHtCentimes),
+              vatCentimes: num(o.vatCentimes),
+              amountTtcCentimes: num(o.amountTtcCentimes),
+            }))
+          : null,
       },
       payments: payments.map((p) => ({
         id: p.id,
@@ -115,6 +128,7 @@ export function registerAdminBillingRoutes(app: FastifyInstance, deps: AdminBill
         periodEnd: p.periodEnd,
         listHtCentimes: num(p.listHtCentimes),
         discountReason: p.discountReason ?? null,
+        setupHtCentimes: num(p.setupHtCentimes),
         htCentimes: num(p.htCentimes),
         vatCentimes: num(p.vatCentimes),
         ttcCentimes: num(p.ttcCentimes),
@@ -176,6 +190,7 @@ export function registerAdminBillingRoutes(app: FastifyInstance, deps: AdminBill
       periodEnd: String(r.periodEnd),
       listHtCentimes: num(r.listHtCentimes),
       discountReason: typeof r.discountReason === 'string' ? r.discountReason : null,
+      setupHtCentimes: num(r.setupHtCentimes),
       htCentimes: num(r.htCentimes),
       vatBp: num(r.vatBp),
       vatCentimes: num(r.vatCentimes),

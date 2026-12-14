@@ -419,12 +419,16 @@ export function TeamPanel({ rec }: { rec: Chantier }) {
 
 // ---- Demandes ----------------------------------------------------------------------------------------
 
-export function RequestLink({ rec }: { rec: Chantier }) {
+export function RequestLink({ rec, siteName }: { rec: Pick<Chantier, 'archived' | 'projectId'>; siteName?: string }) {
   const label = useLabel();
   const granted = usePermissions();
   if (rec.archived || !grants(granted, ['site_requests.draft'])) return null;
   return (
-    <Link className="o-btn o-btn--secondary o-cw-add" to={`/a/chantiers/demande?p=${rec.projectId}`}>
+    <Link
+      className="o-btn o-btn--secondary o-cw-add"
+      to={`/a/chantiers/demande?p=${rec.projectId}`}
+      aria-label={siteName ? `${label(ck('request.new'))} · ${siteName}` : undefined}
+    >
       <PlusIcon />
       {label(ck('request.new'))}
     </Link>

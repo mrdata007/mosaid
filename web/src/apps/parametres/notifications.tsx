@@ -17,8 +17,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp, useOpMutation } from '../../api/query';
+import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import '../comptabilite/relances.css';
+import './outbox-time.css';
 import { normalizeNumberText } from '../../views/form/parse';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
@@ -54,6 +56,11 @@ function Check({ label, checked, disabled, onChange }: { label: string; checked:
   );
 }
 
+function OutboxTime({ local }: { local: string }) {
+  // The server has already converted this timestamp to Casablanca time.
+  return <time dateTime={local} dir="ltr">{formatDateValue(local.slice(0, 10))} {local.slice(11, 16)}</time>;
+}
+
 function OutboxList() {
   const { t } = useTranslation('parametres');
   const q = useOp(mailOutboxList, { limit: 100 });
@@ -73,7 +80,7 @@ function OutboxList() {
       <tbody>
         {q.data.map((r) => (
           <tr key={r.id}>
-            <td>{(r.sentLocal ?? r.createdLocal).replace('T', ' ')}</td>
+            <td><OutboxTime local={r.sentLocal ?? r.createdLocal} /></td>
             <td>{t(`mail.kinds.${r.kind}`)}</td>
             <td>{r.recipientName ?? '—'}</td>
             <td>{t(`mail.status.${r.status}`)}</td>

@@ -44,7 +44,7 @@ class ShopOneDReader extends OneDReader {
 /** The longest side of the picture read (a phone camera gives 1280-1920: smaller reads faster, barcodes stay sharp). */
 const MAX_SIDE = 800;
 
-/** One picture (its grey levels) -> the code's text, or null: the 1D readers first, then QR. Exported for the tests. */
+/** One picture (its grey levels) -> the code's text, or null. Exported for the tests. */
 export function pictureReader(): (picture: LuminanceSource) => string | null {
   const hints = new Map<DecodeHintType, unknown>();
   hints.set(DecodeHintType.POSSIBLE_FORMATS, [
@@ -71,7 +71,9 @@ export function pictureReader(): (picture: LuminanceSource) => string | null {
   };
   return (picture) => {
     const bitmap = new BinaryBitmap(new HybridBinarizer(picture));
-    return read(oneD, bitmap) ?? read(qr, bitmap);
+    // TRY_HARDER lets OneDReader rotate the canvas source in place. After a
+    // miss its buffer may have a different stride, so read QR before that.
+    return read(qr, bitmap) ?? read(oneD, bitmap);
   };
 }
 

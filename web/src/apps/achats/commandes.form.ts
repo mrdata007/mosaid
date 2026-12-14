@@ -24,6 +24,7 @@ import {
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { shareRecord } from '../../views/form/share-record';
 import { moneyInput, parseMoney, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { MoneyEvent, refusalOf } from '../comptabilite/money';
@@ -329,6 +330,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     // Confirmed orders need the full receiving and billing columns, including excess receipts.
     canReviewLines: (r) => r.status === 'draft',
   },
+  usesCompany: true,
   refresh: 'document',
   editNeeds: MANAGE,
   useRecord(id) {
@@ -341,6 +343,18 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   titleStar: true,
   title: (r) => (r ? poNumber(r) : null),
   toDraft: (r) => poDraft(r),
+  duplicate(r, base, ctx) {
+    const source = poDraft(r);
+    const sameBasis = r.pricesIncludeVat === ctx.company?.pricesIncludeVat;
+    return {
+      ...base, supplier: source.supplier,
+      lines: source.lines.map((l) => ({
+        ...l, key: newKey(), received: null, over: null, billed: null, savedHt: null,
+        // Old total-only entries need a new unit price and rate, never an inferred price.
+        price: sameBasis && !l.typed ? l.price : '', typed: null,
+      })),
+    };
+  },
   prefill: (state, base) => {
     const p = parsePoPrefill(state);
     return p ? poFromPrefill(base, p) : null;
@@ -370,7 +384,14 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       act('gear.printRfq', { pdf: 'rfq' }),
       // a sent order's reference often comes with the supplier's confirmation (a draft takes it in the field)
       ...(r.status === 'sent' ? [act('gear.supplierRef', { needs: MANAGE, dialog: SupplierRefDialog })] : []),
-      ...['duplicate', 'delete', 'share'].map((id) => act(`gear.${id}`, { stub: true })),
+      act('gear.duplicate', { needs: MANAGE, opens: 'duplicate' }),
+      shareRecord<PurchaseOrder>(),
+      ...(r.status === 'draft' ? [act('gear.delete', {
+        needs: MANAGE, destructive: true, doneKey: k('cancelled'),
+        confirm: { titleKey: 'views:actionsMenu.removeDraft', bodyKey: 'views:actionsMenu.keepDraft', confirmKey: k('cancelConfirm.confirm'), backKey: k('cancelConfirm.back') },
+        errorKeys: { invalid_transition: k('errors.notDraft'), invalid_event: k('errors.invalid_event') },
+        run: (c, x) => withEvent(`remove:${x.id}`, (clientEventId) => c.callOp(purchaseOrdersCancel, { clientEventId, purchaseOrderId: x.id, draftOnly: true })),
+      })] : []),
     ];
   },
   left: [

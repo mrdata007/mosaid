@@ -39,9 +39,11 @@ import { CashForecastPage } from './cash-forecast/CashForecastPage';
 import { ClosePeriod } from './ledger/ClosePeriod';
 
 const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
+const VatReturn = lazy(() => import('./ledger/VatReturn').then((m) => ({ default: m.VatReturn })));
 
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },
+  'declaration-tva': { page: VatReturn },
   rapprocher: { page: BankStatements },
   'comptes-bancaires': { page: BankAccounts },
   carnets: { page: Carnets },

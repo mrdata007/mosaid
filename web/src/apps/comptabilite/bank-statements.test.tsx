@@ -34,6 +34,17 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
   expect(transport.calls.some(c => c.name === 'bank_statements.confirm')).toBe(false);
 });
 
+it.each(['file', 'manual'])('opens the statement form from the %s shortcut without making an entry', async entry => {
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(), fixture(statementAccounts, []), fixture(bankStatementsList, []),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=' + entry] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router}/></ShellConfigProvider></SessionGate>);
+  expect(await screen.findByRole('button', { name: 'Saisir un relevé' })).toHaveAttribute('aria-expanded', 'true');
+  expect(document.querySelector(entry === 'file' ? '.o-bank-entry input[type=file]' : 'textarea[name=rows]')).toHaveFocus();
+  expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
+});
+
 it('previews a file and saves its edited facts and fingerprint only on confirmation', async () => {
   const accountId = '11111111-1111-4111-8111-111111111111';
   const transport = fixtureTransport([fixture(mePermissions,['bank.import','bank.view']), ...companyServer(),
@@ -85,12 +96,12 @@ it.each(['bounce','deposit'] as const)('shows the %s effects and waits for a sec
   const user=userEvent.setup();
   await user.click(await screen.findByRole('button',{name:/Banque fictive/}));
   await user.click(await screen.findByRole('button',{name:/Ligne fictive/}));
-  await user.click(await screen.findByRole('button',{name:'Confirmer le rapprochement'}));
+  await user.click(await screen.findByRole('button',{name:'Confirmer le rapprochement · 10,00\u00a0DH'}));
   const dialog=within(await screen.findByRole('dialog'));
   expect(await dialog.findByText(/CHQ-FICTIF/)).toBeInTheDocument();
   expect(await dialog.findByText(deposit?/Aucune facture/:/FACT-FICTIVE/)).toBeInTheDocument();
   expect(transport.calls.filter(c=>c.name==='bank_statements.confirm')).toHaveLength(0);
-  await user.click(dialog.getByRole('button',{name:'Confirmer le rapprochement'}));
+  await user.click(dialog.getByRole('button',{name:'Confirmer le rapprochement · 10,00\u00a0DH'}));
   expect(transport.calls.filter(c=>c.name==='bank_statements.confirm')).toHaveLength(1);
 });
 
@@ -168,8 +179,12 @@ it('G2 form bar on "Rapprocher tout ou partie d’un paiement": uses the app inp
   await user.click(check);
   const alloc = screen.getByLabelText('Montant à rapprocher (DH)');
   expect(alloc).toHaveClass('o-field__input');
+  expect(within(form).getByRole('button', { name: 'Rapprocher le montant saisi' })).toBeDisabled();
+  await user.type(alloc, '75,25');
+  expect(within(form).getByRole('button', { name: 'Rapprocher le montant saisi · 75,25\u00a0DH' })).toBeEnabled();
+  await user.clear(alloc);
   await user.type(alloc, '100,00');
-  const btn = within(form).getByRole('button', { name: 'Confirmer le rapprochement' });
+  const btn = within(form).getByRole('button', { name: 'Rapprocher le montant saisi · 100,00\u00a0DH' });
   expect(btn).toHaveClass('o-btn--primary');
   await user.click(btn);
   expect(transport.calls.find((c) => c.name === 'bank_statements.confirm')?.input).toMatchObject({
@@ -209,7 +224,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   await user.click(screen.getByRole('button', { name: 'Lier un chèque ou effet émis' }));
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
-  await user.click(screen.getByRole('button', { name: 'Lier et débiter' }));
+  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,
   });
@@ -237,6 +252,7 @@ it('W4-7a regression: hides bankUndo on issued_instrument link matches and gates
   await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0007777/ }));
   expect(await screen.findByText(/Chèque \/ effet émis 0007777/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirmer le rapprochement' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Confirmer le rapprochement/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Annuler le lien' })).toBeNull();
 });
 
@@ -260,6 +276,6 @@ it('W4-7a S3: shows clear FR message when bank link is refused with invalid_date
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
   await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0008888/ }));
-  await user.click(await screen.findByRole('button', { name: 'Confirmer le rapprochement' }));
+  await user.click(await screen.findByRole('button', { name: 'Confirmer le rapprochement · 500,00\u00a0DH' }));
   expect(await screen.findByText(/antérieure à la date de remise ou à un rapprochement annulé précédent/)).toBeInTheDocument();
 });

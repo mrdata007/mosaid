@@ -108,6 +108,23 @@ afterAll(async () => {
   await t.db.close();
 });
 
+it('a copy opened HT refuses a change to TTC on both create routes, including false in the input', async () => {
+  const company = await seedInvoicing(t, 'TEST copied prices');
+  const sales = tok(company, 'ventes');
+  const basis = (ttc: boolean) => t.asUser(company.as('owner'), q => q('SELECT app.set_company_prices_include_vat($1)', [ttc]));
+  await basis(false);
+  const lines = [{ description: 'Pose', qty: 2, unitPriceCentimes: 10000, vatRateBp: 2000 }];
+  const preview = { customerId: company.p.customer, lines, expectedPricesIncludeVat: false };
+  await basis(true);
+  for (const op of ['quotes.create', 'invoices.create']) {
+    const body = { ...preview, clientEventId: randomUUID() };
+    expect(await call(op, sales, body)).toEqual(err(409, 'price_basis_changed'));
+    const reviewed = { ...body, expectedPricesIncludeVat: true };
+    const saved = await data<{ id: string }>(op, sales, reviewed);
+    expect(await data(op, sales, reviewed)).toEqual(saved);
+  }
+});
+
 describe('§4 orders.cancel / orders.close', () => {
   it('open -> cancelled; second call -> invalid_transition; BC number kept; orders.list says nothing_to_invoice; quote stays accepted', async () => {
     const k = tok(L, 'ventes');
@@ -261,6 +278,8 @@ describe('§4 what a CLOSED order still allows (pinned, not changed)', () => {
     expect((await call('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, salesOrderId: o, lines: [{ description: 'Frais', qty: 1, unitPriceCentimes: 500, vatRateBp: 2000 }] })).status).toBe(200);
     const g = await data<Order>('orders.get', k, { orderId: o });
     expect(g).toMatchObject({ status: 'closed' });
+    const stored = await t.asAdmin((q) => q<{ basis: boolean }>('SELECT prices_include_vat AS basis FROM sales_orders WHERE id = $1 AND company_id = $2', [o, L.co.companyId]));
+    expect(g).toMatchObject({ pricesIncludeVat: stored[0]!.basis });
     expect(g.lines[0]).toMatchObject({ orderedQty: '5.000', deliveredQty: '3.000', invoicedQty: '3.000', toInvoiceQty: '0.000' });
   });
 });

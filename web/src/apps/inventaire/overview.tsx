@@ -3,31 +3,35 @@
 // servers' list totals (receipts.list / deliveries.list with the draft filter, limit 1): "N À traiter" = drafts
 // waiting to be validated, each a link to the list with that filter. A card the person may not see is not drawn
 // (never a 0). Odoo's per-warehouse cards: our operation types are not per depot (gaps I-00); the subtitle is
-// the company's default depot. The ⋮ menu, Manufacturing / PdV cards and the search are stubs.
+// the company's default depot. Manufacturing links to the workshop across all locations.
 // GW5: the Retours card (after Livraisons, as the reference's): the bons de retour, "N À traiter" = drafts.
 // 0741: the Inventaire header (stock.view_movements): the stock value (stock_value.view) and "N produits comptés sur
 // M" (stock.first_count_progress), with "Compter une zone" for stock.post: an imported company counts area by area.
 import { locationLabel } from './location-label';
 import { deliveriesList, deliveryReturnsList, locationsList, receiptsList, stockFirstCountProgress, stockMoves } from '@erp/contract';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
+import { fold } from '../../shell/global-search-pages';
 import { ControlPanel } from '../../views/ControlPanel';
-import { TruckIcon, InOutIcon, SwapIcon, LayersIcon } from '../../views/icons';
+import { Dropdown } from '../../views/Dropdown';
+import { TruckIcon, InOutIcon, SwapIcon, LayersIcon, GearIcon } from '../../views/icons';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { grants } from '../permissions';
+import { PRODUCTION_OFFICE } from '../fabrication/app';
+import { grants, RECEIPT_DRAFT_NEEDS } from '../permissions';
 import type { LabelKey } from '../registry';
 
 const k = (s: string) => `inventaire:overview.${s}` as LabelKey;
 const BASE = '/a/inventaire';
 
 export interface OpCard {
-  id: 'receipts' | 'internal' | 'deliveries' | 'returns';
+  id: 'receipts' | 'internal' | 'deliveries' | 'returns' | 'manufacturing';
   titleKey: LabelKey;
   to: string;
   /** "N À traiter" (internal transfers are done at once: always 0, as the reference's card with nothing waiting). */
@@ -45,6 +49,7 @@ export interface OverviewCounts {
   internal: boolean;
   /** GW5: draft bons de retour (sales.view); null or absent = no card. */
   returnsDraft?: number | null;
+  manufacturing?: boolean;
 }
 
 /** The cards, in the reference's order; pure (the figures are the server's totals). */
@@ -64,6 +69,9 @@ export function overviewCards(c: OverviewCounts): OpCard[] {
   if (c.internal) cards.push({ id: 'internal', titleKey: k('internal'), to: `${BASE}/interne`, todo: { count: 0, to: `${BASE}/interne` }, links: [] });
   if (c.deliveriesDraft !== null) cards.push({ id: 'deliveries', titleKey: k('deliveries'), to: `${BASE}/livraisons`, todo: { count: c.deliveriesDraft, to: `${BASE}/livraisons?f=draft` }, links: [] });
   if (c.returnsDraft !== undefined && c.returnsDraft !== null) cards.push({ id: 'returns', titleKey: k('returns'), to: `${BASE}/retours`, todo: { count: c.returnsDraft, to: `${BASE}/retours?f=draft` }, links: [] });
+  if (c.manufacturing) cards.push({
+    id: 'manufacturing', titleKey: k('manufacturing'), to: '/a/fabrication/ordres?f=', todo: null, links: [],
+  });
   return cards;
 }
 
@@ -73,7 +81,34 @@ const COUNT = { groupBy: null, search: null, offset: 0, limit: 1 } as const;
 /** The card ⋮ toggle (vertical ellipsis), a glyph not a word. */
 const MENU_GLYPH = '⋮';
 
-const operationIcons = { receipts: LayersIcon, internal: SwapIcon, deliveries: TruckIcon, returns: InOutIcon };
+const operationIcons = { receipts: LayersIcon, internal: SwapIcon, deliveries: TruckIcon, returns: InOutIcon, manufacturing: GearIcon };
+
+function CardActions({ card }: { card: OpCard }) {
+  const label = useLabel();
+  const rights = usePermissions();
+  const links = [{ to: card.to, text: label(k('all')) }];
+  if (card.id === 'manufacturing') {
+    links.push({ to: '/a/fabrication/ordres?f=closed', text: label(k('closedRuns')) });
+    if (rights.has('production.manage')) links.push({ to: '/a/fabrication/ordres/new', text: label(k('newRun')) });
+  } else if (card.id === 'internal') {
+    links.push({ to: BASE + '/historique', text: label('inventaire:menu.historique') });
+    if (rights.has('stock.post')) links.push({ to: card.to + '/new', text: label(k('newTransfer')) });
+  } else {
+    links.push({ to: card.to + '?f=draft', text: label(k('drafts')) }, { to: card.to + '?f=posted', text: label(k('posted')) });
+    if (card.id === 'receipts' && grants(rights, RECEIPT_DRAFT_NEEDS)) {
+      links.push({ to: card.to + '/new', text: label(k('newReceipt')) });
+    }
+  }
+  return (
+    <Dropdown align="end" buttonClassName="o-btn o-btn--secondary o-opcard__actions" menuClassName="o-menu"
+      label={i18n.t('overview.actions', { ns: 'inventaire', operation: label(card.titleKey) })}
+      button={<span aria-hidden="true">{MENU_GLYPH}</span>}>
+      {close => links.map(({ to, text }) => (
+        <Link key={to} role="menuitem" className="o-menu__item" to={to} onClick={() => close()}>{text}</Link>
+      ))}
+    </Dropdown>
+  );
+}
 
 function Card({ card, depot, primary }: { card: OpCard; depot: string; primary: boolean }) {
   const Icon = operationIcons[card.id];
@@ -86,16 +121,21 @@ function Card({ card, depot, primary }: { card: OpCard; depot: string; primary: 
           <Link id={`opcard-${card.id}`} className="o-opcard__title" to={card.to}>
             {!showStubs() && <Icon />}{label(card.titleKey)}
           </Link>
-          <div className="o-opcard__sub">{depot}</div>
+          <div className="o-opcard__sub">{card.id === 'manufacturing' ? label(k('allStores')) : depot}</div>
         </div>
-        {showStubs() && (
+        {showStubs() ? (
           <span className="o-opcard__menu" aria-disabled="true">
             {MENU_GLYPH}
           </span>
-        )}
+        ) : <CardActions card={card} />}
       </div>
       <div className="o-opcard__body">
         <div className="o-opcard__left">
+          {card.id === 'manufacturing' && (
+            <Link className={`o-btn ${primary ? 'o-btn--primary' : 'o-btn--secondary'} o-opcard__btn`} to="/a/fabrication/ordres?f=open">
+              {label(k('openRuns'))}
+            </Link>
+          )}
           {card.todo && (
             <Link className={`o-btn ${primary || showStubs() ? 'o-btn--primary' : 'o-btn--secondary'} o-opcard__btn`} to={queued ? card.todo.to : card.to}>
               {queued ? i18n.t('overview.todo', { ns: 'inventaire', count: card.todo.count }) : label(k(`open.${card.id}`))}
@@ -188,6 +228,7 @@ export function InventaireOverview() {
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
+  const [search, setSearch] = useState('');
   const seeReceipts = grants(granted, ['purchases.view']);
   const seeDeliveries = grants(granted, ['sales.view']);
   // GA-15: one receipts.list call covers both the draft count and the needs_check count when <= 80 drafts exist;
@@ -215,13 +256,19 @@ export function InventaireOverview() {
       deliveriesDraft: seeDeliveries ? (deliveries.data?.total ?? 0) : null,
       internal: grants(granted, ['stock.view_movements']),
       returnsDraft: seeDeliveries ? (returns.data?.total ?? 0) : null,
+      manufacturing: !showStubs() && PRODUCTION_OFFICE.some(code => granted.has(code)),
     });
     if (cards.length === 0) return <Empty help={label(k('empty'))} />;
-    const primary = cards.find((c) => c.todo && c.todo.count > 0) ?? cards[0];
     const depot = locations.data?.find((l) => l.isDefault && l.active)?.name ?? '';
+    const term = fold(search.trim());
+    const visible = term ? cards.filter(card =>
+      [label(card.titleKey), card.id === 'manufacturing' ? label(k('allStores')) : depot, ...card.links.map(l => l.text)]
+        .some(text => fold(text).includes(term))) : cards;
+    if (!visible.length) return <Empty help={label(k('noMatches'))} />;
+    const primary = visible.find((c) => c.todo && c.todo.count > 0) ?? visible[0];
     return (
       <div className="o-opcards">
-        {cards.map((c) => (
+        {visible.map((c) => (
           <Card key={c.id} card={c} depot={depot} primary={c === primary} />
         ))}
       </div>
@@ -229,7 +276,10 @@ export function InventaireOverview() {
   };
   return (
     <div className="o-opcards-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} middle={!showStubs() && (
+        <input className="o-input o-opcards-search" type="search" aria-label={label(k('search'))}
+          placeholder={label(k('search'))} value={search} onChange={e => setSearch(e.target.value)} />
+      )} />
       <div className="o-content o-opcards-content">
         {body()}
         {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}

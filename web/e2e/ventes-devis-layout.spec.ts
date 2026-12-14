@@ -16,6 +16,33 @@ const apart = (a: { x: number; width: number; y: number; height: number }, b: { 
   a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
 
 for (const lang of ['fr', 'ar'] as const) {
+  test(`Devis: usable filter, search, action and theme targets (${lang})`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await mockApi(page);
+    await page.goto(`/a/ventes/devis?lang=${lang}`);
+    const chips = page.locator('.o-status-tabs__chip');
+    await expect(chips.first()).toBeVisible();
+    for (const chip of await chips.all()) {
+      const rect = await chip.boundingBox();
+      expect(rect?.height).toBeGreaterThanOrEqual(48);
+      expect(rect?.width).toBeGreaterThanOrEqual(48);
+    }
+    for (const selector of ['.o-cp__gear', '.o-searchview__input']) {
+      const rect = await box(page, selector);
+      expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+    }
+    if (info.project.name === 'desktop') {
+      const buttons = page.locator('.design-appearance button');
+      await expect(buttons).toHaveCount(2);
+      for (const button of await buttons.all()) {
+        const rect = await button.boundingBox();
+        expect(rect?.height).toBeGreaterThanOrEqual(44);
+        expect(rect?.width).toBeGreaterThanOrEqual(44);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
   test(`Devis list, one row selected (${lang}): count badge, clear button and pager do not overlap`, async ({ page }) => {
     await mockApi(page);
     await page.goto(`/a/ventes/devis${lang === 'ar' ? '?lang=ar' : ''}`);

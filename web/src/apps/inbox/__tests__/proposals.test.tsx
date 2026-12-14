@@ -17,7 +17,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps } from '../../registry';
 import { INBOX } from '../app';
-import { decideCode, proposalCode } from '../proposals';
+import { decideCode, proposalCode, proposalQuantity } from '../proposals';
 
 type Draft = z.infer<typeof AiDraftRow>;
 const BASE = '/a/inbox/propositions-ia';
@@ -87,6 +87,20 @@ describe('Propositions de Mosaid IA: rules', () => {
 });
 
 describe('Propositions de Mosaid IA: page', () => {
+  it('formats the quantity with Western digits and keeps precision on both sides of the decimal separator', () => {
+    expect(proposalQuantity('3', false)).toBe('3,00');
+    expect(proposalQuantity('23662312.125', false)).toBe('23\u202f662\u202f312,125');
+    expect(proposalQuantity('23662312.125', true)).toBe('\u206623\u202f662\u202f312,125\u2069');
+    expect(proposalQuantity('1200.00015', false)).toBe('1\u202f200,00015');
+  });
+
+  it('shows the proposed quantity, unit and lot together before a transfer is approved', async () => {
+    const transfer = TRANSFER.transfer!;
+    const lines = [{ ...transfer.lines[0]!, qtyBase: '2.125', batchNumber: 'LOT-TEST' }];
+    renderAt(['stock.view_movements'], [fixture(aiDraftsList, [{ ...TRANSFER, transfer: { ...transfer, lines } }])]);
+    expect(await screen.findByText('Planche : 2,125 pièce (lot LOT-TEST)')).toBeTruthy();
+  });
+
   it('empty: says so', async () => {
     renderAt(['stock.view_movements'], [fixture(aiDraftsList, [])]);
     expect(await screen.findByText(frInbox.proposals.empty.title)).toBeTruthy();

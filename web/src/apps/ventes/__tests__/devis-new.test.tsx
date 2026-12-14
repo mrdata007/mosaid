@@ -2,13 +2,13 @@
 // products does not appear", and the design review of the quote screens. The new quote: one empty starter line,
 // "Ajouter un produit" a visible button, the product list drawn on top of the page (a popover placed on the field,
 // so the lines table's sideways scroll box cannot clip it), an untouched empty line never blocks a save.
-import { mePermissions } from '@erp/contract';
+import { itemsSave, mePermissions, unitsList, unitsSave } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -24,9 +24,9 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderNew(extra: string[] = []) {
+function renderNew(extra: string[] = [], first: FixtureEntry[] = []) {
   const server = salesServer([]);
-  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage', ...extra]), quotesFixture(), ...server.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view', 'sales.manage', ...extra]), ...first, quotesFixture(), ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/ventes/devis/new'] });
@@ -63,6 +63,42 @@ describe('new quote: starter line and the add button (design review)', () => {
     expect(lineRows()).toHaveLength(1);
     expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('1');
+  });
+
+  it('can create the first unit and product inside the quote without losing its customer or manual price', async () => {
+    const unitId = '00000000-0000-4000-8000-000000000111';
+    const itemId = '00000000-0000-4000-8000-000000000222';
+    const units: { id: string; code: string; icon: null }[] = [];
+    const { user, calls } = renderNew(['catalog.edit'], [
+      fixture(unitsList, () => units),
+      fixture(unitsSave, () => { units.push({ id: unitId, code: 'kg', icon: null }); return { id: unitId }; }),
+      fixture(itemsSave, { id: itemId }),
+    ]);
+    await pickCustomer(user);
+    const price = screen.getByRole('textbox', { name: 'Prix unitaire 1' });
+    await user.type(price, '46');
+    const product = screen.getByRole('combobox', { name: 'Produit 1' });
+    await user.type(product, 'Enduit');
+    await user.click(await screen.findByRole('option', { name: 'Créer un produit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('textbox', { name: 'Nom' })).toHaveValue('Enduit');
+    await user.type(await dialog.findByRole('textbox', { name: /Unité/ }), 'kg');
+    await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls(unitsSave.name)).toHaveLength(1);
+    expect(calls(itemsSave.name)[0]?.input).toMatchObject({ name: 'Enduit', baseUnitId: unitId });
+    expect(product).toHaveValue('Enduit');
+    expect(screen.getByRole('combobox', { name: 'Client' })).toHaveValue('Tapis Ourika');
+    expect((price as HTMLInputElement).value).toMatch(/^46(,00)?$/);
+  });
+
+  it('says who adds the unit and product when sales has no catalogue rights', async () => {
+    const { user, calls } = renderNew();
+    await user.type(await screen.findByRole('combobox', { name: 'Produit 1' }), 'Produit absent TEST');
+    expect(await screen.findByText(/demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité/)).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Créer un produit' })).toBeNull();
+    expect(calls(unitsSave.name)).toHaveLength(0);
+    expect(calls(itemsSave.name)).toHaveLength(0);
   });
 
   it('"Ajouter un produit" is a visible button (not a small link) and adds a line', async () => {

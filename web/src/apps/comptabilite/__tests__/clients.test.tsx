@@ -438,6 +438,15 @@ it('groups the stored bases and taxes of a mixed-rate customer invoice', () => {
 });
 
 describe('Opening invoices (BUG-003, BUG-019)', () => {
+  it('shows the imported amount and remaining debt without reconstructing a taxable base or a rate', () => {
+    const invoice = demoInvoice('draft', demoOrder('invoiced'));
+    const rows = invoiceTotals({ ...invoice, kind: 'opening', status: 'posted', ttcCentimes: 12550, openCentimes: 2550, payments: [] });
+    expect(rows).toEqual([
+      { labelKey: 'ventes:factureForm.openingSubtitle', centimes: 12550, big: true },
+      { labelKey: 'ventes:factureForm.totals.due', centimes: 2550, due: true },
+    ]);
+  });
+
   const openingId = '00000000-0000-4000-8012-000000000091';
 
   function addOpening(compta: ReturnType<typeof comptaServer>, customerId: string, customerName: string, openingRef: string | null = 'F-2025-0042') {
@@ -484,6 +493,19 @@ describe('Opening invoices (BUG-003, BUG-019)', () => {
     const row = (await screen.findByText('F-2025-0042')).closest('tr')!;
     expect(within(row).getByText("Solde d'ouverture")).toBeInTheDocument();
     expect(within(row).getByText('Non payée')).toBeInTheDocument();
+  });
+
+  it('opens the customer source reference with a balance and no taxable lines', async () => {
+    const { user, compta } = renderAt('/a/comptabilite/factures');
+    const existing = compta.invoices.get(ledgerInvoiceId(2))!;
+    addOpening(compta, existing.customerId, existing.customerName, 'TEST/2026/00041');
+    await user.click(await screen.findByText('TEST/2026/00041'));
+    expect(await screen.findByRole('heading', { name: 'TEST/2026/00041' })).toBeVisible();
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent("Solde d'ouverture");
+    expect(panel).toHaveTextContent('5 000,00');
+    expect(panel).not.toHaveTextContent(/hors taxes|\bHT\b|TVA|TTC/i);
+    expect(within(panel).queryByRole('table')).toBeNull();
   });
 
   it('allows selecting an imported opening invoice in Affecter and recording a payment on it', async () => {

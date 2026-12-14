@@ -497,6 +497,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'stock.post': async () => ({ itemId: cat.wood, locationId: cat.warehouse, type: 'receipt', qtyBase: 1, totalValueCentimes: 100 }),
   'runs.open': async () => ({}),
   'runs.create': async () => ({ clientEventId: randomUUID(), productId: prod.product, quantity: 1 }),
+  'runs.split': async () => ({ clientEventId: randomUUID(), runId: await asOwner('SELECT app.create_production_run($1, 2)::text AS id', [prod.product]), expectedQuantity: 2, quantity: 1, reason: 'probe' }),
   'runs.close': async () => ({ runId: await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]) }),
   'runs.set_abnormal': async () => ({ runId: run, abnormal: false }),
   // W2-E (0680): a fresh run per call (a cancelled run stays cancelled)
@@ -605,6 +606,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { checkId: r[0]!.id };
   },
   'accounting.dashboard': async () => ({}),
+  'accounting.invoice_gaps': async () => ({ offset: 0 }),
   'deliveries.list': async () => ({ filters: ['to_invoice'] }),
   'deliveries.get': async () => ({ deliveryNoteId: await draftDn() }),
   'deliveries.create': async () => ({ clientEventId: randomUUID(), customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }], locationId: cat.warehouse }),
@@ -704,9 +706,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
   'ledger.cpc': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.vat_return': async () => ({ year: 2026, period: 1 }),
+  'ledger.vat_history': async () => ({}),
+  'ledger.vat_review': async () => ({ year: 2026, period: 1, kind: 'monthly' }),
   'ledger.vat_deductions': async () => ({ year: 2026, period: 1 }),
   'ledger.vat_deductions_csv': async () => ({ year: 2026, period: 1 }),
-  'ledger.vat_declare': async () => ({ clientEventId: randomUUID(), year: 2026, period: 1 }),
+  'ledger.vat_declare': async () => ({ clientEventId: randomUUID(), year: 2026, period: 1, kind: 'monthly', revision: 'a'.repeat(64) }),
   'ledger.opening_vat_set': async () => ({ clientEventId: randomUUID(), kind: 'invoice', documentId: randomUUID(), vatCentimes: 0, rateBp: 2000 }),
   'ledger.periods': async () => ({}),
   'ledger.checks': async () => ({}),
@@ -1390,7 +1394,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // sage-task-1
   'bank_accounts.list': async () => ({}),
   'bank_accounts.add': async () => ({
-    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: 'TEST 0000 0000',
+    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: '011780000012345678901296',
   }),
   'bank_accounts.edit': async () => ({
     clientEventId: randomUUID(), accountId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive',

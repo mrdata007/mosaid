@@ -12,6 +12,7 @@ import {
   payrollEmployeeProfile,
   payrollPayFactsSet,
   PAYSLIP_PDF_LAYOUT,
+  WageSettlement,
   payrollPaymentSources,
   payrollPayslipPrint,
   payrollPayslipsList,
@@ -151,7 +152,7 @@ function payslipOf(p: Json) {
   };
 }
 
-/** app.payroll_payslip_print (0976): the payslip as stored at posting + its mentions frozen at the first print. */
+/** The original mentions and a separate statement of recorded wage payment dates. */
 function payslipDocumentOf(p: Json) {
   const m = (p.mentions ?? {}) as Json;
   return {
@@ -159,6 +160,7 @@ function payslipDocumentOf(p: Json) {
     status: str(p.status) as never, cancelledAt: isoOrNull(p.cancelled_at), runNumber: str(p.run_number), postedAt: iso(p.posted_at),
     payBasis: str(p.pay_basis) as never, payMethod: strOrNull(p.pay_method) as never, dependents: int(p.dependents),
     daysDeclared: int(p.days_declared), totals: numbers(p.totals),
+    settlement: WageSettlement.parse(p.settlement),
     lines: list(p.lines).map((l) => ({
       position: int(l.position), rubric: str(l.rubric), kind: str(l.kind) as never, labelFr: str(l.label_fr), labelAr: str(l.label_ar),
       ledgerKey: strOrNull(l.ledger_key), quantity: numOrNull(l.quantity), unit: strOrNull(l.unit),
@@ -358,7 +360,7 @@ export const PAYROLL_ENTRIES = [
   registerOp(payrollPayslipPrint, {
     guard: view,
     // The layout a first print freezes is the server's current one; a reprint keeps the stored one.
-    sql: 'SELECT app.payroll_payslip_print($1, $2, $3) AS doc',
+    sql: 'SELECT app.payroll_payslip_statement($1, $2, $3) AS doc',
     params: (i) => [i.payslipId, i.paidOn, PAYSLIP_PDF_LAYOUT],
     map: (rs) => payslipDocumentOf((rs[0]?.doc ?? {}) as Json),
   }),

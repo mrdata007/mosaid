@@ -230,7 +230,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
             <tbody>
               {rows.map((x) => (
                 <tr key={x.id} className="o-list__row">
-                  <td className="o-list__cell">
+                  <td className="o-list__cell" data-label={t('col.worker')}>
                     <span className="o-pt-who">
                       <FacePhoto path={x.facePhotoPath} name={x.displayName} size="sm" />
                       {x.displayName}
@@ -256,13 +256,13 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
                       )}
                     </span>
                   </td>
-                  <td className="o-list__cell">
+                  <td className="o-list__cell" data-label={t('col.state')}>
                     <span className="o-pt-daystate" data-s={x.state}>
                       <span className="o-pt-state__dot" aria-hidden="true" />
                       {t(`state.${x.state}`)}
                     </span>
                   </td>
-                  <td className="o-list__cell">{x.overtimeMinutes > 0 ? formatMinutes(x.overtimeMinutes) : ''}</td>
+                  <td className="o-list__cell" data-label={t('col.overtime')}>{x.overtimeMinutes > 0 ? <bdi dir="ltr">{formatMinutes(x.overtimeMinutes)}</bdi> : ''}</td>
                   {canCorrect && (
                     <td className="o-list__cell">
                       {correctable(x) && (
@@ -304,7 +304,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
   }
 
   return (
-    <div className="o-form-view o-pt">
+    <div className="o-form-view o-pt" data-bureau="attendance">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content">{body}</div>
       {correcting && <DayCorrectDialog day={correcting} onClose={() => setCorrecting(null)} />}
@@ -371,10 +371,10 @@ export function SheetsPage() {
           <tbody>
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row o-pt-click" tabIndex={0} data-sheet={r.id} onClick={() => openRow(r)} onKeyDown={rowKey(() => openRow(r))}>
-                <td className="o-list__cell">
+                <td className="o-list__cell" data-label={t('col.day')}>
                   <bdi>{dayLabel(r.workDate, i18n.language)}</bdi>
                 </td>
-                <td className="o-list__cell">
+                <td className="o-list__cell" data-label={t('col.site')}>
                   {r.projectName}
                   {r.pendingProposals > 0 && (
                     <span className="o-pt-chip" data-tone="info">
@@ -382,10 +382,10 @@ export function SheetsPage() {
                     </span>
                   )}
                 </td>
-                <td className="o-list__cell o-pt-num">{r.present}</td>
-                <td className="o-list__cell o-pt-num">{r.halfDay}</td>
-                <td className="o-list__cell">{r.signedByName}</td>
-                <td className="o-list__cell">
+                <td className="o-list__cell o-pt-num" data-label={t('col.present')}>{r.present}</td>
+                <td className="o-list__cell o-pt-num" data-label={t('col.half')}>{r.halfDay}</td>
+                <td className="o-list__cell" data-label={t('col.signedBy')}>{r.signedByName}</td>
+                <td className="o-list__cell" data-label={t('col.status')}>
                   <SheetBadge status={r.status} />
                 </td>
               </tr>
@@ -396,17 +396,17 @@ export function SheetsPage() {
     );
 
   return (
-    <div className="o-list-view o-pt">
+    <div className="o-list-view o-pt" data-bureau="attendance">
       <ControlPanel
         start={<Breadcrumbs crumbs={crumbs} />}
         middle={
-          <select className="o-field__input o-pt-filter" aria-label={t('office.filter')} value={filter} onChange={(e) => setFilter(e.target.value as SheetFilter)}>
+          <div className="o-pt-tabs" role="group" aria-label={t('office.filter')}>
             {SHEET_FILTERS.map((f) => (
-              <option key={f} value={f}>
+              <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
                 {t(`office.filters.${f}`)}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
         }
         end={
           q.data && (
@@ -621,7 +621,7 @@ export function ProposalsPage() {
     );
 
   return (
-    <div className="o-list-view o-pt">
+    <div className="o-list-view o-pt" data-bureau="attendance">
       <ControlPanel
         start={<Breadcrumbs crumbs={crumbs} />}
         middle={
@@ -746,14 +746,14 @@ export function MonthPage() {
           <tbody>
             {q.data.map((r) => (
               <tr key={r.employeeId} className="o-list__row" data-worker={r.employeeId}>
-                <td className="o-list__cell">
+                <td className="o-list__cell" data-label={t('col.worker')}>
                   <span className="o-pt-month__who">
                     <span className="o-pt-face__name">{r.displayName}</span>
                     <span className="o-pt-muted">{[r.trade, t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
                   </span>
                 </td>
                 {employees && (
-                  <td className="o-list__cell">
+                  <td className="o-list__cell" data-label={t('col.cin')}>
                     {r.idNumber ?? ''}
                     {r.identityStatus === 'waiting' && (
                       <span className="o-pt-chip" data-tone="info">
@@ -768,7 +768,7 @@ export function MonthPage() {
                   </td>
                 )}
                 {employees && (
-                  <td className="o-list__cell">
+                  <td className="o-list__cell" data-label={t('col.cnss')}>
                     {r.cnssNumber ?? (
                       <span className="o-pt-chip" data-tone="danger">
                         {t('month.noCnss')}
@@ -776,18 +776,18 @@ export function MonthPage() {
                     )}
                   </td>
                 )}
-                <td className="o-list__cell o-pt-num">{r.fullDays}</td>
-                <td className="o-list__cell o-pt-num">{r.halfDays}</td>
-                <td className="o-list__cell o-pt-num o-pt-strong">{formatDays(dayTotal(r.fullDays, r.halfDays))}</td>
-                <td className="o-list__cell o-pt-num">{r.overtimeMinutes > 0 ? formatMinutes(r.overtimeMinutes) : ''}</td>
-                <td className="o-list__cell">
+                <td className="o-list__cell o-pt-num" data-label={t('col.days')}>{r.fullDays}</td>
+                <td className="o-list__cell o-pt-num" data-label={t('col.half')}>{r.halfDays}</td>
+                <td className="o-list__cell o-pt-num o-pt-strong" data-label={t('col.total')}>{formatDays(dayTotal(r.fullDays, r.halfDays))}</td>
+                <td className="o-list__cell o-pt-num" data-label={t('col.overtime')}>{r.overtimeMinutes > 0 ? <bdi dir="ltr">{formatMinutes(r.overtimeMinutes)}</bdi> : ''}</td>
+                <td className="o-list__cell" data-label={t('col.sites')}>
                   <ul className="o-pt-sites">
                     {r.sites.map((s) => (
                       <li key={s.projectId}>{s.halfDays > 0 ? t('month.siteDaysHalf', { name: s.name, days: s.fullDays, half: s.halfDays }) : t('month.siteDays', { name: s.name, days: s.fullDays })}</li>
                     ))}
                   </ul>
                 </td>
-                {wages && <td className="o-list__cell o-pt-num">{r.grossCentimes !== null ? <Money centimes={r.grossCentimes} /> : ''}</td>}
+                {wages && <td className="o-list__cell o-pt-num" data-label={t('col.gross')}>{r.grossCentimes !== null ? <Money centimes={r.grossCentimes} /> : ''}</td>}
               </tr>
             ))}
           </tbody>
@@ -797,7 +797,7 @@ export function MonthPage() {
 
   const missing = noCnss.data?.length ?? 0;
   return (
-    <div className="o-list-view o-pt">
+    <div className="o-list-view o-pt" data-bureau="attendance">
       <ControlPanel
         start={<Breadcrumbs crumbs={crumbs} />}
         middle={
@@ -824,7 +824,7 @@ export function MonthPage() {
           </div>
         }
         end={
-          <button type="button" className="o-btn o-btn--secondary" disabled={exporting} onClick={() => void doExport()}>
+          <button type="button" className="o-btn o-btn--primary" disabled={exporting} onClick={() => void doExport()}>
             {t('month.export')}
           </button>
         }

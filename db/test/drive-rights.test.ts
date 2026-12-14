@@ -376,6 +376,31 @@ describe('0064 versions, restore, log', () => {
   });
 });
 
+describe('task attachments', () => {
+  it('requires a current-company task, task access and folder access on top of Drive rights', async () => {
+    const owner = as('owner');
+    const project = await one<string>(owner, "SELECT app.create_project('TEST', 'test/task.jpg')::text AS v");
+    const task = await one<string>(owner,
+      "SELECT app.task_create_once(gen_random_uuid(), $1, 'TEST', NULL, '{}'::jsonb)::text AS v", [project]);
+    const folder = await newFolder('TEST project task');
+    const linked = await newDoc(owner, folder, 'Notice', ['project_task', task]);
+    const other = await newDoc(owner, folder, 'Plan');
+    await t.asUser(owner, q => q("SELECT app.drive_link_document($1, 'project_task', $2)", [other, task]));
+    for (const id of [linked, other]) {
+      expect(await sees(owner, id)).toBe(true);
+      expect(await sees(as('production'), id)).toBe(true);
+      expect(await sees(as('ventes'), id)).toBe(false);
+      expect(await sees(as('owner', B), id)).toBe(false);
+    }
+    await expect(newDoc(as('ventes'), folder, 'Refus', ['project_task', task])).rejects.toThrow('forbidden_role');
+    await expect(newDoc(owner, folder, 'Inconnu', ['project_task', project])).rejects.toThrow('invalid_event');
+    await expect(newDoc(as('owner', B), await systemFolder('projets', B), 'A', ['project_task', task])).rejects.toThrow('invalid_event');
+    await setAccess(folder, [{ role: 'ventes', level: 'write' }]);
+    expect(await sees(as('production'), linked)).toBe(false);
+    expect(await sees(as('ventes'), linked)).toBe(false);
+  });
+});
+
 describe('0064 quota and bin', () => {
   it('quota by bytes: over -> quota_exceeded, nothing stored; a retry of the same file is not counted twice', async () => {
     const bytes = async () =>

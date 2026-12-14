@@ -157,14 +157,22 @@ describe('Achats writes', () => {
   });
 
   it('purchase_orders.cancel: sent -> cancelled; then invalid_transition; draft cancel keeps no number', async () => {
+    expect(await op('purchase_orders.cancel', tok(L, 'achats'), { clientEventId: randomUUID(), purchaseOrderId: po, draftOnly: true })).toMatchObject({
+      status: 409, body: { code: 'invalid_transition' },
+    });
     expect((await op('purchase_orders.cancel', tok(L, 'achats'), { clientEventId: randomUUID(), purchaseOrderId: po })).status).toBe(200);
     expect(await op('purchase_orders.cancel', tok(L, 'achats'), { clientEventId: randomUUID(), purchaseOrderId: po })).toMatchObject({
       status: 409,
       body: { code: 'invalid_transition' },
     });
     const d = (await op('purchase_orders.create', tok(L, 'owner'), { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: LINES() })).body.data!.id as string;
+    const other = (await op('purchase_orders.create', tok(L, 'achats'), { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: LINES() })).body.data!.id as string;
+    const remove = { clientEventId: randomUUID(), purchaseOrderId: other, draftOnly: true };
+    expect((await op('purchase_orders.cancel', tok(L, 'achats'), remove)).status).toBe(200);
+    expect((await op('purchase_orders.cancel', tok(L, 'achats'), remove)).status).toBe(200);
+    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1 AND company_id = $2', [other, L.co.companyId])).toEqual([{ s: 'cancelled', n: null }]);
     expect((await op('purchase_orders.cancel', tok(L, 'owner'), { clientEventId: randomUUID(), purchaseOrderId: d })).status).toBe(200);
-    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1', [d])).toEqual([{ s: 'cancelled', n: null }]);
+    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1 AND company_id = $2', [d, L.co.companyId])).toEqual([{ s: 'cancelled', n: null }]);
     expect(await op('purchase_orders.send', tok(L, 'owner'), { clientEventId: randomUUID(), purchaseOrderId: d })).toMatchObject({
       status: 409,
       body: { code: 'already_decided' },

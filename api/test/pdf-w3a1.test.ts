@@ -12,7 +12,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { runOp } from '../src/executor.js';
 import { renderPdf } from '../src/pdf/render.js';
-import { invoiceLayoutV1, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
+import { invoiceLayoutV1, invoiceLayoutV3, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
@@ -116,6 +116,7 @@ describe('W3-A1 invoice PDF', () => {
     expect(inv.vatCentimes).toBe(13834);
 
     const text = await textOf(ventes, 'invoice', id);
+    expect(text).toContain('Prix unitaire HT');
     const rows = text.split('\n');
     for (const h of ['Taux TVA', 'Base HT', 'Montant TVA']) expect(rows, h).toContain(h);
     // one row per rate: rate, base, VAT (in that order)
@@ -139,6 +140,7 @@ describe('W3-A1 invoice PDF', () => {
     ]);
     const cnRows = (await textOf(ventes, 'invoice', cn.id)).split('\n');
     expect(cnRows).toContain('Taux TVA');
+    expect(cnRows).toContain('Prix unitaire HT');
     const i = cnRows.lastIndexOf('20 %');
     expect(cnRows.slice(i, i + 3)).toEqual(['20 %', '333,33 DH', '66,67 DH']);
   });
@@ -200,6 +202,43 @@ describe('W3-A1 invoice PDF', () => {
     expect(r.statusCode).toBe(200);
     expect((r.json() as { fileId: string }).fileId).toBe(v1);
     expect((await download(ventes, v1)).rawPayload.equals(v1Bytes)).toBe(true);
+  });
+
+  it('retains a genuine v3 print at the old id and keeps its bytes intact', async () => {
+    const ventes = tok(L, 'ventes');
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 4500)] });
+    await postWithCheck(L, id);
+    const exec = { pool, sessions, now: () => new Date() };
+    const h = (await runOp(exec, REGISTRY.get('invoices.get')!, ventes, { invoiceId: id })) as Header;
+    const legal = (await runOp(exec, INTERNAL_REGISTRY.get('documents.legal')!, ventes, { customerId: h.customerId, invoiceId: id })) as LegalAnswer;
+    const bytes = await renderPdf(invoiceLayoutV3(salesPdfDoc('invoice', h, legal, new Date()).doc));
+    expect(pdfText(bytes).split('\n')).toContain('Prix unitaire');
+    const key = createHmac('sha256', testConfig().pinPepper).update('mosaid-pdf-file-id').digest();
+    const v3 = postedInvoiceFileId(id, key, 'v3');
+    expect(v3).not.toBe(postedInvoiceFileId(id, key));
+    const up = await app.inject({ method: 'POST', url: `/v1/files?id=${v3}&kind=document`, headers: { ...bearer(ventes), 'content-type': 'application/pdf' }, payload: bytes });
+    expect(up.statusCode).toBe(200);
+    const r = await pdf(ventes, 'invoice', id);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().fileId).toBe(v3);
+    expect((await download(ventes, v3)).rawPayload.equals(bytes)).toBe(true);
+  });
+
+  it('labels the stored TTC unit price independently of current company defaults, beside the actual HT amount', async () => {
+    const ventes = tok(L, 'ventes');
+    await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(true)'));
+    try {
+      const { id } = await op<{ id: string }>('invoices.create', ventes, {
+        clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 123456789)],
+      });
+      await postWithCheck(L, id);
+      await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+      const text = await textOf(ventes, 'invoice', id);
+      for (const value of ['Prix unitaire TTC', 'Montant HT', '1 234 567,89', '1 028 806,57', '205 761,32']) expect(text).toContain(value);
+      expect(text).not.toContain('Prix unitaire HT');
+    } finally {
+      await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+    }
   });
 
   it('layout v2 + M1: another file at the v1 id (not the v1 rendering of this invoice) is never served; the v2 file is made, no 409', async () => {

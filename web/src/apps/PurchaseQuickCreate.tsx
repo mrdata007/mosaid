@@ -7,6 +7,7 @@ import { useApiClient, useOp } from '../api/query';
 import { Dialog } from '../views/dialog/Dialog';
 import type { Many2OneSource, Option } from '../views/form/types';
 import { ErrorState } from '../views/states/states';
+import './purchase-quick-create.css';
 
 type Kind = 'supplier' | 'item' | 'unit';
 
@@ -63,7 +64,7 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
   const dialog = name !== null && createPortal(
     <Dialog title={t(`creation.${kind}`)} onClose={() => { if (!busy) setName(null); }}
       buttons={[{ label: t('form.save'), primary: true, disabled: busy || !ready, onClick: () => void save() }]}>
-      <label>{t(kind === 'unit' ? 'creation.unitCode' : 'creation.name')}
+      <label data-quick-create={kind}>{t(kind === 'unit' ? 'creation.unitCode' : 'creation.name')}
         <input className="o-field__input" value={name} maxLength={kind === 'unit' ? 40 : 120} onChange={(e) => setName(e.target.value)} />
       </label>
       {kind === 'item' && (firstUnit ? (

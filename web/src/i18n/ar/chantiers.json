@@ -39,6 +39,14 @@
     "requests_one": "طلب واحد ({{count}})",
     "requests_other": "{{count}} طلبات"
   },
+  "directory": {
+    "all": "الكل",
+    "filters": "مرشّحات الأوراش",
+    "byCity": "حسب المدينة",
+    "requestsFilters": "مرشّحات الطلبات",
+    "members_one": "عضو واحد ({{count}})",
+    "members_other": "{{count}} أعضاء"
+  },
   "projectStatus": {
     "draft": "مسودة",
     "accepted": "مقبول",
@@ -95,7 +103,9 @@
     "open": "فتح الورش"
   },
   "form": {
-    "titleLabel": "الورش"
+    "titleLabel": "الورش",
+    "sectionInfo": "معلومات الورش",
+    "sectionPlanning": "المتابعة والجدول الزمني"
   },
   "fields": {
     "progress": "التقدّم",
@@ -237,6 +247,8 @@
   "request": {
     "new": "طلب مواد",
     "titleLabel": "طلب ورش",
+    "sectionDetails": "تفاصيل الطلب",
+    "sectionDecision": "المتابعة",
     "project": "الورش",
     "askedBy": "طُلب من طرف",
     "neededOn": "مطلوب ليوم",
@@ -305,6 +317,10 @@
     "invalid": "يتطلب كل سطر صنفاً ووحدة وكمية وثمناً ومورّداً."
   },
   "transfer": {
+    "needDepot": "اختر المستودع الذي ستُنقل منه المواد.",
+    "needItem": "اربط هذا الطلب بصنف من الدليل لتحويل المخزون.",
+    "needQuantity": "أدخل كمية أكبر من 0 بوحدة مخزون الصنف.",
+    "correct": "الانتقال إلى الحقل المطلوب",
     "title": "التحويل من المستودع إلى الورش",
     "submit": "تحويل",
     "from": "من",

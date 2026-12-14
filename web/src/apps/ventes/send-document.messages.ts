@@ -11,12 +11,12 @@ interface Facts {
   number: string | null;
 }
 
-const WORD: Record<SendLang, Record<SendKind, string>> = {
-  fr: { quote: 'notre devis', invoice: 'notre facture' },
-  ar: { quote: 'عرض الأثمان', invoice: 'فاتورتنا' },
+const WORD: Record<SendLang, Record<SendKind | 'credit_note', string>> = {
+  fr: { quote: 'notre devis', invoice: 'notre facture', credit_note: 'notre avoir' },
+  ar: { quote: 'عرض الأثمان', invoice: 'فاتورتنا', credit_note: 'الإشعار الدائن' },
 };
 
-export function defaultSendMessage(kind: SendKind, lang: SendLang, f: Facts): string {
+export function defaultSendMessage(kind: SendKind | 'credit_note', lang: SendLang, f: Facts): string {
   const what = f.number ? `${WORD[lang][kind]} ${f.number}` : WORD[lang][kind];
   if (lang === 'ar') {
     return [`السلام عليكم ${f.customer}،`, '', `تجدون في المرفق ${what}.`, 'نحن رهن إشارتكم لأي سؤال.', '', 'مع أطيب التحيات،', f.company].join('\n');

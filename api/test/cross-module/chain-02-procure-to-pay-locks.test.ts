@@ -206,7 +206,7 @@ describe('chain 02: procure to pay + cheque locks', () => {
       name: 'Résine époxy lot (fictif)', baseUnitId: L.cat.piece, tracksBatches: true, salePriceCentimes: 25000, saleVatRateBp: 2000,
     })).id;
     bankId = (await data<{ id: string }>('bank_accounts.add', 'owner', {
-      clientEventId: randomUUID(), label: 'Compte courant essai', bankName: 'Banque Essai Atlas', rib: '007000000000000000006789',
+      clientEventId: randomUUID(), label: 'Compte courant essai', bankName: 'Banque Essai Atlas', rib: '007000000000000000796789',
     })).id;
     bookId = (await data<{ id: string }>('instrument_books.create', 'owner', {
       clientEventId: randomUUID(), kind: 'cheque', bankAccountId: bankId, firstNumber: '0000100', lastNumber: '0000119',

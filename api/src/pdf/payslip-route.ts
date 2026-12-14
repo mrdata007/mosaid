@@ -11,7 +11,7 @@ import { ApiError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { REGISTRY } from '../registry/index.js';
-import { PayslipIncomplete, payslipFileName, renderPayslip } from './payslip.js';
+import { PayslipIncomplete, payslipFileName, renderPayslipStatement } from './payslip.js';
 
 export interface PayslipPdfDeps {
   pool: DbPool;
@@ -39,7 +39,7 @@ export function registerPayslipPdfRoute(app: FastifyInstance, deps: PayslipPdfDe
     );
     let bytes: Buffer;
     try {
-      bytes = await renderPayslip(doc);
+      bytes = await renderPayslipStatement(doc);
     } catch (e) {
       // The database already refuses an incomplete payslip; this is the renderer's own guard.
       if (e instanceof PayslipIncomplete) throw new ApiError(409, 'payslip_incomplete');

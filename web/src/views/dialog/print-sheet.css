@@ -1,0 +1,44 @@
+.o-print-page {
+  display: none;
+}
+
+.o-print-preview,
+.o-print-sheet {
+  overflow-wrap: anywhere;
+}
+
+:is(.o-print-preview, .o-print-sheet) dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--mo-s-3);
+}
+
+:is(.o-print-preview, .o-print-sheet) dd {
+  margin: 0;
+  font-weight: var(--mo-weight-bold);
+}
+
+.o-dialog:has(.o-print-preview) .o-btn {
+  min-block-size: var(--mo-s-10);
+}
+
+@media print {
+  body:has(> .o-print-page) > :not(.o-print-page) {
+    display: none;
+  }
+
+  body:has(> .o-print-page) {
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  body > .o-print-page {
+    display: flow-root;
+  }
+
+  body > .o-print-page,
+  body > .o-print-page * {
+    visibility: visible;
+  }
+}

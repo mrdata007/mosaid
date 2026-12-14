@@ -95,7 +95,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     if (eventId.current?.kind !== k) eventId.current = { kind: k, id: crypto.randomUUID() };
     setFailure(null);
     setTier(d?.subscription?.planTier ?? currentTier);
-    setPeriod(d?.subscription?.period ?? 'quarterly');
+    setPeriod(d?.subscription?.period === 'yearly' ? 'yearly' : 'quarterly'); // an old monthly row is never offered again
     setAmount(d?.subscription ? dhField(d.subscription.amountTtcCentimes) : '');
     setReceivedOn(todayIso());
     setReference('');
@@ -172,7 +172,10 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const agreedCentimes = agreed.trim() === '' ? null : dhToCentimes(agreed);
   const discount = agreedCentimes !== null && gridPrice !== null && agreedCentimes < gridPrice;
   const choiceOk = agreed.trim() === '' || (agreedCentimes !== null && agreedCentimes > 0 && (gridPrice === null || agreedCentimes <= gridPrice) && (!discount || discountWhy.trim().length >= 3));
-  const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany;
+  // 1518 review B: an old monthly choice never takes a new payment (the database refuses it: monthly_closed); staff record a
+  // quarterly or yearly choice first, at the next renewal. Its old invoices stay listed and printable below.
+  const monthlyClosed = d?.subscription?.period === 'monthly';
+  const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany && !monthlyClosed;
   const fixOk = /^\d{4}-\d{2}-\d{2}$/.test(fixDate);
 
   return (
@@ -212,9 +215,19 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                   <Row label={t('subscription.plan')}>
                     {t('subscription.planValue', { plan: d.subscription.planLabel, period: t(`subscription.period_${d.subscription.period}`) })}
                   </Row>
-                  <Row label={t('subscription.amount')}>
-                    {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes), ttc: formatDh(d.subscription.amountTtcCentimes) })}
-                  </Row>
+                  {monthlyClosed && d.subscription.nextOptions && d.subscription.nextOptions.length === 2 ? (
+                    // review C of #646: never the old monthly amount as « à payer »: the next payment, from the database
+                    <Row label={t('subscription.nextPayment')}>
+                      {t('subscription.nextPaymentValue', { quarter: formatDh(d.subscription.nextOptions[0]!.amountTtcCentimes), year: formatDh(d.subscription.nextOptions[1]!.amountTtcCentimes) })}
+                    </Row>
+                  ) : (
+                    <Row label={t('subscription.amount')}>
+                      {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes + (d.subscription.setupHtCentimes ?? 0)), ttc: formatDh(d.subscription.amountTtcCentimes) })}
+                    </Row>
+                  )}
+                  {!monthlyClosed && (d.subscription.setupHtCentimes ?? 0) > 0 && (
+                    <Row label={t('subscription.setup')}>{t('subscription.setupValue', { fee: formatDh(d.subscription.setupHtCentimes) })}</Row>
+                  )}
                   {d.subscription.discountReason && (
                     <Row label={t('subscription.discount')}>
                       {t('subscription.discountValue', { reason: d.subscription.discountReason, list: formatDh(d.subscription.listHtCentimes) })}
@@ -223,6 +236,11 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                   <Row label={t('subscription.reference')}>
                     <bdi dir="ltr">{d.subscription.paymentRef}</bdi>
                   </Row>
+                  {monthlyClosed && (
+                    <p className="mo-adm-alert" role="note">
+                      {t('subscription.monthlyClosed')}
+                    </p>
+                  )}
                 </>
               ) : (
                 <Row label={t('subscription.plan')}>{t('subscription.noPlan')}</Row>
@@ -235,7 +253,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
               <button type="button" className="o-btn o-btn--secondary" disabled={mustCheck} onClick={() => start('choice')}>
                 {t('subscription.choose')}
               </button>
-              {d.subscription && (
+              {d.subscription && !monthlyClosed && (
                 <button type="button" className="o-btn o-btn--primary" disabled={!mayPay || mustCheck} onClick={() => start('pay')}>
                   {t('subscription.pay')}
                 </button>

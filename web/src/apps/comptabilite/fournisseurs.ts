@@ -24,6 +24,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { createElement, lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
@@ -36,10 +37,11 @@ import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/typ
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
-import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
+import { changedFields, createInput, duplicatePartner, partnerGear, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
+import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
@@ -71,10 +73,10 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'supplier', labelKey: b('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
     { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 120, danger: late, info: draftRow },
-    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: (r) => r.supplierRef, optional: 'show', width: 84, info: draftRow },
+    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: (r) => r.supplierRef ?? r.openingRef ?? null, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
     { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
-    { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
+    { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 111, info: draftRow },
     { id: 'total', labelKey: b('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 111, info: draftRow },
     { id: 'open', labelKey: b('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 111, needs: ['supplier_payments.view'] },
     { id: 'payment', singleLineBadge: true, labelKey: b('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['supplier_payments.view'] },
@@ -155,6 +157,7 @@ export interface BillLine {
 }
 
 export interface BillDraft {
+  inboxItemId?: string;
   /** Made when a new bill opens: with the content it keys the bills.propose event id (money: one bill per content). */
   seed: string;
   supplier: Option | null;
@@ -370,7 +373,8 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     const lines = billLinesInput(d.lines);
     const event = proposeEvent(d.seed);
     try {
-      const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
+      const source = d.inboxItemId ? { inboxItemId: d.inboxItemId } : {};
+      const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines, ...source })).id;
       if (proposeEvents.get(d.seed) === event) proposeEvents.delete(d.seed);
       return id;
     } catch (e) {
@@ -557,8 +561,13 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     recordId: (r) => r.id,
     chatter: (r) => ({ recordType: 'supplier_invoice', recordId: r.id }),
-    titleLabelKey: (r) => ((r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
+    titleLabelKey: (r) => (r?.kind === 'opening' ? b('opening') : (r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
     title: (r) => (r ? billNumber(r) : null),
+    useDefaults(r) {
+      const [params] = useSearchParams();
+      const inboxItemId = params.get('inboxItem');
+      return !r && kind === 'invoice' && inboxItemId ? { inboxItemId } : null;
+    },
     toDraft: (r) => billDraft(r),
     validate(d) {
       const e: Record<string, 'required' | 'invalidAmount' | 'invalidNumber'> = {};
@@ -570,9 +579,9 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       return e;
     },
     save: (client, d, rec) => saveBill(client, d, rec, kind),
-    saveErrorKeys: { invalid_event: b('errors.maybeSaved') },
+    saveErrorKeys: { invalid_event: b('errors.maybeSaved'), already_decided: b('sourceChanged'), hr_gate_blocked: b('sourceChanged'), not_ready: b('sourceChanged') },
     saveErrorText: (e) => (e instanceof BillLinesLockedError ? i18n.t('bills.errors.linesLocked', { ns: 'compta' }) : null),
-    savedKey: (_d, rec) => (rec ? null : b('createdSansPiece')),
+    savedKey: (d, rec) => rec ? null : b(d.inboxItemId ? 'sourceAttached' : 'createdSansPiece'),
     canEdit: (r) => r === null || r.status === 'proposed' || r.status === 'needs_check',
     status: (r) => (r === null || r.status === 'proposed' || r.status === 'needs_check' ? 'draft' : r.status),
     steps: [
@@ -586,10 +595,16 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     banner: billBanner,
     // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
     // FW2 (MOS-UX-007 / 016): a number already posted for this supplier, with the bill and the way out
-    notice: withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice),
+    notice: withVatNotice<Bill>(BillSources, withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice)),
     // L6: the supplier payments that pay this bill
-    smartButtons: (r) =>
-      paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
+    smartButtons: (r) => {
+      const buttons: SmartButton[] = paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') });
+      if (r.inboxItemId) buttons.push({
+        id: 'inbox', labelKey: b('sourceDocument'), count: null, icon: 'document', fit: true,
+        to: `/a/inbox/boite?item=${encodeURIComponent(r.inboxItemId)}`, needs: ['inbox.view'],
+      });
+      return buttons;
+    },
     actions: billActions,
     gear: (r) => [
       ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
@@ -602,8 +617,9 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       {
         id: 'file',
         labelKey: b('fields.file'),
+        hidden: (r) => r?.kind === 'opening' && !r.photoPath,
         widget: 'char',
-        get: (_d, r) => (r ? i18n.t(r.photoPath ? 'bills.fileAttached' : 'bills.sansPiece', { ns: 'compta' }) : i18n.t('bills.sansPiece', { ns: 'compta' })),
+        get: (d, r) => i18n.t(r?.photoPath ? 'bills.fileAttached' : d.inboxItemId ? 'bills.sourcePending' : 'bills.sansPiece', { ns: 'compta' }),
         readOnly: () => true,
       },
     ],
@@ -611,8 +627,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
       // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
-      { ...field('total', b('fields.total'), 'money'), get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
-      { ...field('vat', b('fields.vat'), 'money'), get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
+      { ...field('total', b('fields.total'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
+      { ...field('vat', b('fields.vat'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',
@@ -624,7 +640,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       },
     ],
     tabs: [
-      { id: 'lines', labelKey: b('tabLines') },
+      { id: 'lines', labelKey: b('tabLines'), totalsOnlyLabel: (r) => r?.kind === 'opening' ? b('opening') : null },
       { id: 'entries', labelKey: 'ventes:factureForm.tabEntries', stub: true },
       { id: 'other', labelKey: 'ventes:factureForm.tabOther', stub: true },
     ],
@@ -706,9 +722,13 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       const ttc = lineSum ? lineSum.ttcCentimes : typedTotal !== null ? typedTotal : (r?.totalCentimes ?? null);
       const vat = lineSum && lineSum.hasVat ? lineSum.vatCentimes : typedVat !== null ? typedVat : (r?.vatCentimes ?? null);
       const ht = lineSum ? lineSum.htCentimes : ttc !== null && vat !== null ? ttc - vat : null;
-      if (ht !== null) rows.push({ labelKey: b('totals.ht'), centimes: ht });
-      if (vat !== null) rows.push({ labelKey: b('totals.vat'), centimes: vat });
-      if (ttc !== null) rows.push({ labelKey: b('totals.total'), centimes: ttc, big: true });
+      if (r?.kind === 'opening') {
+        if (r.totalCentimes !== null) rows.push({ labelKey: b('opening'), centimes: r.totalCentimes, big: true });
+      } else {
+        if (ht !== null) rows.push({ labelKey: b('totals.ht'), centimes: ht });
+        if (vat !== null) rows.push({ labelKey: b('totals.vat'), centimes: vat });
+        if (ttc !== null) rows.push({ labelKey: b('totals.total'), centimes: ttc, big: true });
+      }
       if (r) {
         for (const p of r.payments.filter((x) => !x.released)) rows.push({ labelKey: b('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('bills.totals.paidOn', { ns: 'compta', date: formatDateValue(p.paidOn) }) });
         if (r.status === 'confirmed' && r.openCentimes !== null) rows.push({ labelKey: b('totals.due'), centimes: r.openCentimes, due: true });
@@ -804,8 +824,6 @@ function supplierDraft(rec: Supplier | null): SupplierDraft {
   };
 }
 
-const EDIT = ['partners.edit'] as const;
-
 /** The customer form's fields and Checker rules, on the supplier ops (suppliers.get / create / update). */
 export async function saveSupplier(client: ApiClient, d: SupplierDraft, rec: Supplier | null): Promise<string> {
   if (!rec) {
@@ -879,16 +897,13 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
     smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,
+    duplicate: duplicatePartner,
     save: saveSupplier,
     saveErrorKeys: { ...shared.saveErrorKeys, arf_change_reason_required: 'compta:supplierCertificate.reasonRequired' },
     savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'ventes:clientForm.savedToChecker' : null),
     gear(r) {
       if (!r) return [];
-      return [
-        r.active
-          ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: false } }) }
-          : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: true } }) },
-      ];
+      return partnerGear(r, (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: !r.active } }));
     },
   };
 }

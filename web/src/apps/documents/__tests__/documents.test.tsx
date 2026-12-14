@@ -3,7 +3,7 @@
 // (RH for the ventes role, a folder with a rule), cards never fetch a file, upload -> tag -> move -> new version ->
 // restore a version -> bin -> restore, the 25 MB refusal before any byte, the same ids on "Réessayer", a
 // read-only company keeps download only, the meter equals drive.usage; Pièces de la société; the workspace form.
-import { driveDocumentsCreate, driveDocumentsDeletePermanently, driveDocumentsGet, driveDocumentsLock, mePermissions, type OpInput } from '@erp/contract';
+import { customersList, driveDocumentsCreate, driveDocumentsDeletePermanently, driveDocumentsGet, driveDocumentsLock, LIST_MAX, mePermissions, portalSharedDocumentsList, portalShareDocument, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -75,6 +75,60 @@ describe('Documents app by right', () => {
     expect(manager).toContain('etiquettes');
     expect(manager).not.toContain('partages');
     expect(JSON.stringify(visibleMenu(DOCUMENTS, new Set(OWNER), true))).toContain('partages');
+  });
+});
+
+describe('portal sharing on the document', () => {
+  const id = '00000000-0000-4000-8a33-000000000001';
+  const row = {
+    id, name: 'TEST Azilal', photoPath: 'test/item.jpg', legalName: null, ice: null, taxId: null, tradeRegister: null,
+    tradeRegisterCity: null, professionalTax: null, address: null, city: 'Azilal', phone: null, isCompany: true,
+    paymentTermsDays: null, active: true, activityState: 'none' as const, salesCount: 0, invoiceCount: 0,
+  };
+  const path = `/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`;
+  const first = () => [...companyServer({ customerPortal: true }), fixture(portalSharedDocumentsList, [])];
+  const permissions = [...OWNER, 'portal.manage', 'partners.view'];
+
+  it('uses valid customer pages, clears stale selection, searches and submits the selected ID', async () => {
+    const { user, calls } = renderAt(path, { permissions, drive: {}, first: [
+      ...first(), fixture(customersList, (i) => ({
+        rows: i.offset || i.search ? [row] : [{ ...row, id: DOCS.attestation, name: 'TEST Marrakech' }],
+        total: i.search ? 1 : LIST_MAX + 1, totals: null, groups: [],
+      })), fixture(portalShareDocument, { id }),
+    ] });
+    const select = await screen.findByRole('combobox', { name: 'Choisir un client' });
+    const action = screen.getByRole('button', { name: 'Partager avec le client' });
+    await user.selectOptions(select, await screen.findByRole('option', { name: /TEST Marrakech/ }));
+    expect(action).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Clients suivants' }));
+    expect(await screen.findByRole('option', { name: /TEST Azilal/ })).toBeInTheDocument();
+    expect(action).toBeDisabled();
+    expect(calls(customersList.name).at(-1)?.input).toMatchObject({ offset: LIST_MAX, limit: LIST_MAX });
+    await user.click(screen.getByRole('button', { name: 'Clients précédents' }));
+    await user.type(screen.getByRole('searchbox', { name: /Rechercher un client/ }), 'Azilal');
+    await user.selectOptions(select, await screen.findByRole('option', { name: /TEST Azilal/ }));
+    expect(calls(customersList.name).at(-1)?.input).toMatchObject({ offset: 0, search: { field: 'all', text: 'Azilal' } });
+    await user.click(action);
+    await waitFor(() => expect(calls(portalShareDocument.name)[0]?.input).toEqual({ customerId: id, driveDocumentId: DOCS.attestation }));
+  });
+
+  it('keeps revocation available without requesting an inaccessible directory', async () => {
+    const { calls } = renderAt(path, { permissions: [...OWNER, 'portal.manage'], drive: {}, first: [
+      fixture(portalSharedDocumentsList, [{ id, customerId: id, customerName: row.name, driveDocumentId: DOCS.attestation,
+        documentName: 'TEST', sharedAt: '2026-12-11T09:00:00Z' }]), ...first(),
+    ] });
+    expect(await screen.findByRole('button', { name: 'Retirer' })).toBeEnabled();
+    expect(screen.getByText(/Demandez l’accès aux contacts/)).toBeInTheDocument();
+    expect(calls(customersList.name)).toEqual([]);
+  });
+
+  it('shows a failed shares read rather than a false empty list', async () => {
+    renderAt(path, { permissions, drive: {}, first: [
+      failure(portalSharedDocumentsList, 403, 'forbidden_role'), ...first(), fixture(customersList, { rows: [], total: 0, totals: null, groups: [] }),
+    ] });
+    expect(await screen.findByText(/Impossible de charger les clients/)).toBeInTheDocument();
+    expect(screen.queryByText(/Non partagé sur/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Partager avec le client' })).toBeNull();
   });
 });
 
@@ -188,6 +242,19 @@ describe('pure helpers', () => {
 });
 
 describe('DO-01 Documents by right', () => {
+  it('opens an expiring file in its workspace and restores the library on close', async () => {
+    const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    const scope = await screen.findByRole('navigation', { name: 'Filtres rapides' });
+    const soon = within(scope).getByRole('button', { name: 'Expire bientôt' });
+    await user.click(soon);
+    expect(soon).toHaveAttribute('aria-pressed', 'true');
+    expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');
+    await user.click(await screen.findByRole('button', { name: /Attestation fiscale 2026/ }));
+    await user.click(await screen.findByRole('button', { name: 'Fermer' }));
+    expect(screen.queryByRole('complementary', { name: 'Infos et étiquettes' })).toBeNull();
+    expect(soon).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('the owner sees every folder with counters, RH included; cards draw the type icon, no file is fetched', async () => {
     const { all } = renderAt('/a/documents/documents');
     await waitFor(() => expect(within(panel()).getByRole('button', { name: /^RH/ })).toBeInTheDocument());
@@ -221,7 +288,7 @@ describe('DO-01 Documents by right', () => {
   it('Charger: hidden (with the sentence kept) where the person cannot add files; shown in a folder the person may write in', async () => {
     // G3: it used to sit disabled next to "Vous ne pouvez pas ajouter de fichiers dans cet espace de travail"
     const { user } = renderAt('/a/documents/documents');
-    expect(await screen.findByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeInTheDocument();
+    expect(await screen.findByText('Pour ajouter un fichier, choisissez un espace de travail.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
     const all = within(panel()).getByRole('button', { name: 'Tous' });
     expect(all).toHaveAttribute('aria-current', 'true');
@@ -229,6 +296,7 @@ describe('DO-01 Documents by right', () => {
     expect(within(panel()).getByRole('button', { name: /^Société/ })).toHaveAttribute('aria-current', 'true');
     expect(all).not.toHaveAttribute('aria-current');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).toBeEnabled());
+    expect(screen.queryByText('Pour ajouter un fichier, choisissez un espace de travail.')).toBeNull();
     expect(screen.queryByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeNull();
   });
 

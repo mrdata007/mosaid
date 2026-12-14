@@ -197,6 +197,7 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
     expect(posted2).toEqual({ number: 414 });
     const got2 = await op<{ number: number; displayNumber: string }>('invoices.get', owner, { invoiceId: d2 });
     expect(got2).toMatchObject({ number: 414, displayNumber: 'FA-2025-0414' });
+    expect(await op('accounting.invoice_gaps', owner)).toEqual([]);
 
     // Now sales_invoice series is permanently locked across ALL years -> 409 already_decided (both 2025 AND 2026)
     const lockedSameYear = await raw('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 900 });

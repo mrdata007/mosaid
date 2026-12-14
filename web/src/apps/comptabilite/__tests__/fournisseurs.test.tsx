@@ -523,6 +523,23 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
   });
 
+  it('one link per source, including two partial receipts of the same order', async () => {
+    const po = '00000000-0000-4000-8099-000000000042';
+    const lines = [1, 1, 2].map((n, i) => ({
+      ...withItems.lines[0]!, id: `00000000-0000-4000-8099-00000000001${i}`, position: i + 1,
+      purchaseOrderId: po, purchaseOrderNumber: 'BCF-2026-0042',
+      receiptId: `00000000-0000-4000-8099-00000000000${n}`, receiptNumber: `BRF-2026-000${n}`,
+    }));
+    const first = [1, 2, 3].map(() => fixture(billsGet, { ...withItems, lines } as never));
+    renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first });
+    const nav = within(await screen.findByRole('navigation', { name: 'Documents à l’origine de la facture' }));
+    expect(nav.getAllByRole('link')).toHaveLength(3);
+    expect(nav.getByRole('link', { name: /BCF-2026-0042/ })).toHaveAttribute('href', `/a/achats/bons/${po}`);
+    for (const n of [1, 2]) {
+      expect(nav.getByRole('link', { name: new RegExp(`BRF-2026-000${n}`) })).toHaveAttribute('href', `/a/achats/receptions/00000000-0000-4000-8099-00000000000${n}`);
+    }
+  });
+
   it('C5: when every item line was already received on a PO, skips the store picker and shows "Stock déjà reçu sur BCF-…"', async () => {
     const alreadyReceived = {
       ...withItems,
@@ -646,6 +663,19 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     renderAt(`/a/comptabilite/factures-fournisseurs/${openingNoRef.id}`, { extraBills: [openingNoRef] });
     expect(await screen.findByRole('heading', { name: "Solde d'ouverture" })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Brouillon' })).toBeNull();
+  });
+
+  it('shows both references and a balance instead of printed figures and an invented tax breakdown', async () => {
+    const item = { ...openingWithRef, openingRef: 'TEST-F-01', totalCentimes: 7325, vatCentimes: 0, openCentimes: 4325 };
+    renderAt(`/a/comptabilite/factures-fournisseurs/${item.id}`, { first: [fixture(billsGet, item)] });
+    expect(await screen.findByRole('heading', { name: 'TEST-F-01' })).toBeInTheDocument();
+    expect(screen.getByText('TM-2026-0094')).toBeInTheDocument();
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent("Solde d'ouverture");
+    expect(panel).toHaveTextContent('73,25');
+    expect(panel).toHaveTextContent('43,25');
+    expect(panel).not.toHaveTextContent(/hors taxes|\bHT\b|TVA|TTC/i);
+    expect(screen.queryByText(/Total TTC \(imprimé\)|TVA \(imprimée\)/)).toBeNull();
   });
 });
 

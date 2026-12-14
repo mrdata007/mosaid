@@ -27,6 +27,9 @@
     "title": "Ordres de mise au rebut"
   },
   "runs": {
+    "printTitle": "Ordre de fabrication",
+    "print": "Imprimer",
+    "planned": "Quantité prévue",
     "titleLabel": "Référence de l'OF",
     "created": "Ordre de fabrication créé",
     "toCheck": "À vérifier",
@@ -67,6 +70,7 @@
       "cancel": "Annuler",
       "close": "Clôturer",
       "confirm": "Confirmer",
+      "saveAndConfirm": "Enregistrer et confirmer",
       "printLabels": "Imprimer les étiquettes",
       "markAbnormal": "Signaler une anomalie",
       "clearAbnormal": "Lever l'anomalie",
@@ -152,6 +156,16 @@
     },
     "dialog": {
       "back": "Retour"
+    },
+    "split": {
+      "source": "Ouvrir l’ordre d’origine",
+      "child": "Ordre issu du fractionnement {{ref}} · {{qty}} · {{status}}",
+      "intro": "L’ordre {{ref}} prévoit {{qty}}. Le nouvel ordre gardera le même produit, le même projet et le même dépôt.",
+      "qty": "Quantité du nouvel ordre",
+      "remaining": "Quantité restante sur l’ordre d’origine : {{qty}}.",
+      "range": "Laissez une quantité positive sur chaque ordre. Saisissez au maximum 3 décimales.",
+      "changed": "Cet ordre a changé. Fermez cette fenêtre et vérifiez les quantités et les opérations avant de continuer.",
+      "remove": "L’ordre {{ref}} sera annulé. Il restera dans l’historique avec votre motif. Le stock restera inchangé."
     },
     "cancel": {
       "title": "Annuler l'ordre de fabrication",

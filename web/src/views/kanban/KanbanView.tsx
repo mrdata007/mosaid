@@ -113,7 +113,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       </article>
     );
   }
-  return (
+  const card = (
     <article
       className="o-kanban__card"
       role="button"
@@ -153,6 +153,14 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
         )}
       </div>
     </article>
+  );
+  const Action = def.cardAction;
+  if (!Action) return card;
+  return (
+    <div className="o-kanban__entry">
+      {card}
+      <Action rec={row} />
+    </div>
   );
 }
 

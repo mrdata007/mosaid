@@ -1,4 +1,13 @@
 {
+  "library": {
+    "all": "Tous les fichiers",
+    "filter": "Filtres rapides",
+    "choose": "Pour ajouter un fichier, choisissez un espace de travail.",
+    "emptyRead": "Consultez un autre espace de travail ou modifiez les filtres.",
+    "pageSize": "Taille sur cette page",
+    "close": "Fermer",
+    "papers": "Toutes"
+  },
   "app": "Documents",
   "title": "Documents",
   "backToFiles": "Retour aux fichiers",
@@ -149,6 +158,8 @@
     "activity": "Activité"
   },
   "recordDocs": {
+    "photo": "Prendre une photo",
+    "scanHelp": "Prenez une photo ou choisissez un fichier. La pièce sera jointe à cette facture sans modifier ses lignes.",
     "title": "Pièces jointes",
     "none": "Aucun document n'est joint à cette fiche.",
     "attach": "Joindre un fichier",
@@ -250,7 +261,7 @@
   "empty": {
     "title": "Aucun document ici",
     "help": "Cliquez sur « Ajouter un fichier » pour importer un document (25 Mo maximum).",
-    "helpPick": "Choisissez un espace de travail à gauche pour y ajouter des fichiers.",
+    "helpPick": "Choisissez un espace de travail pour y ajouter des fichiers.",
     "trashTitle": "La corbeille est vide",
     "trashHelp": "Les documents mis à la corbeille apparaissent ici et peuvent être restaurés."
   },
@@ -384,6 +395,13 @@
     "recruitmentDesc": "Centraliser les fichiers joints aux candidatures et aux postes"
   },
   "portalShare": {
+    "search": "Rechercher un client par nom, ville ou ICE",
+    "previous": "Clients précédents",
+    "next": "Clients suivants",
+    "needContacts": "Demandez l’accès aux contacts pour choisir un client.",
+    "empty": "Aucun client à ajouter sur cette page.",
+    "loading": "Chargement…",
+    "readError": "Impossible de charger les clients ou les partages. Rouvrez le document pour réessayer.",
     "title": "Partager avec le client",
     "help": "Rendez ce document visible dans l'espace client d'un client précis.",
     "chooseCustomer": "Choisir un client",

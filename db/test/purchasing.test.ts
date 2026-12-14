@@ -159,6 +159,25 @@ describe('purchase orders', () => {
     await expect(t.asUser(c.as('admin'), (q) => q('SELECT app.cancel_purchase_order($1)', [po]))).rejects.toThrow('invalid_transition');
   });
 
+  it('soft removal is limited to a draft, replayable, company scoped and separate from a normal cancellation', async () => {
+    const c = await fresh();
+    const admin = c.as('admin');
+    const draft = await createPo(admin, c.p.supplier, WOOD10(c));
+    const sent = await createPo(admin, c.p.supplier, WOOD10(c));
+    await sendPo(admin, sent);
+    const remove = (who: UserCtx, id: string, event = crypto.randomUUID()) =>
+      val<string>(who, 'SELECT app.cancel_purchase_order_once($1, $2, true) AS v', [event, id]);
+    await expect(remove(c.as('office'), draft)).rejects.toThrow('forbidden_role');
+    await expect(remove((await fresh()).as('owner'), draft)).rejects.toThrow('not_found');
+    const event = crypto.randomUUID();
+    expect(await remove(admin, draft, event)).toBe(draft);
+    expect(await remove(admin, draft, event)).toBe(draft);
+    await expect(remove(admin, draft)).rejects.toThrow('invalid_transition');
+    await expect(val(admin, 'SELECT app.cancel_purchase_order_once($1, $2, false) AS v', [event, draft])).rejects.toThrow('invalid_event');
+    await expect(remove(admin, sent)).rejects.toThrow('invalid_transition');
+    expect(await val(admin, 'SELECT app.cancel_purchase_order_once($1, $2, false) AS v', [crypto.randomUUID(), sent])).toBe(sent);
+  });
+
   it('bad lines: unknown key / price key missing VAT / VAT above total -> invalid_event / invalid_amount; empty PO cannot be sent', async () => {
     const c = await fresh();
     const admin = c.as('admin');

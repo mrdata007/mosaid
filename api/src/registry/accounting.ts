@@ -4,6 +4,7 @@
 // $7 offset, $8 limit, $9 group key on, $10 group key value.
 import {
   accountingDashboard,
+  accountingInvoiceGaps,
   billsGet,
   billsList,
   cashRegisters,
@@ -102,6 +103,36 @@ export const ACCOUNTING_ENTRIES = [
     map: (rows) => ({ sales: col(rows, 'sales'), bills: col(rows, 'bills'), cash: col(rows, 'cash') }) as never,
   }),
 
+  // Separate yearly sequences. Never expand a skipped range into individual numbers
+  // or infer gaps from the starting number, drafts, openings or a reserved counter.
+  registerOp(accountingInvoiceGaps, {
+    sql: `WITH g AS MATERIALIZED (
+            SELECT app.require_permission('sales.view') AS sales,
+                   app.require_permission('payments.view') AS payments,
+                   app.require_permission('numbering.view') AS numbering
+          ), series AS (
+            SELECT i.id, i.display_number, i.kind, i.year, i.number,
+                   lag(i.id) OVER w AS prev_id, lag(i.display_number) OVER w AS prev_ref,
+                   lag(i.number) OVER w AS prev
+              FROM public.invoices i
+             WHERE i.company_id = app.current_company_id() AND i.status = 'posted'
+               AND i.kind IN ('invoice', 'credit_note') AND i.number IS NOT NULL
+            WINDOW w AS (PARTITION BY i.kind, i.year ORDER BY i.number)
+          ), gaps AS (
+            SELECT * FROM series WHERE number - prev > 1
+             ORDER BY year DESC, kind, number LIMIT 31 OFFSET $1::int
+          )
+          SELECT g.sales IS NULL AND g.payments IS NULL AND g.numbering IS NULL AS checked,
+                 coalesce((SELECT json_agg(json_build_object(
+                   'kind', kind, 'year', year, 'beforeId', prev_id, 'beforeRef', prev_ref,
+                   'afterId', id, 'afterRef', display_number, 'first', prev + 1, 'last', number - 1
+                 ) ORDER BY year DESC, kind, number) FROM gaps), '[]'::json) AS ranges
+            FROM g`,
+    params: (i) => [i.offset],
+    guard: { allOf: ['sales.view', 'payments.view', 'numbering.view'] },
+    map: (rows) => col(rows, 'ranges') as never,
+  }),
+
   registerOp(paymentsList, {
     sql: `WITH g AS (SELECT app.require_permission('payments.view') AS ok),
           base AS (
@@ -116,7 +147,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(c.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.customer_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -167,7 +199,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.supplier_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -274,7 +307,7 @@ export const ACCOUNTING_ENTRIES = [
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
           cand AS (
             SELECT b.id, b.kind::text AS kind, b.status::text AS status, b.number, b.year, b.supplier_id, s.name AS supplier_name,
-                   b.supplier_ref, b.invoice_date, b.due_date, b.total_centimes, b.vat_centimes, b.proposed_at,
+                   b.supplier_ref, b.opening_ref, b.invoice_date, b.due_date, b.total_centimes, b.vat_centimes, b.proposed_at,
                    (b.kind <> 'opening' AND b.photo_path IS NULL) AS without_file
               FROM public.supplier_invoices b
               LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
@@ -289,7 +322,8 @@ export const ACCOUNTING_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'supplier' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
                     -- FW2: the reference as duplicate_document compares it (0026 index: lower(btrim(supplier_ref)))
-                    OR ($3::text = 'reference' AND lower(btrim(b.supplier_ref)) = lower(btrim($4::text))))
+                    OR ($3::text = 'reference' AND (lower(btrim(b.supplier_ref)) = lower(btrim($4::text))
+                        OR (b.kind = 'opening' AND lower(btrim(b.opening_ref)) = lower(btrim($4::text))))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN b.supplier_id::text
                     ELSE b.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -341,7 +375,8 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
                            'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
-                           'totalCentimes', r.total_centimes, 'vatCentimes', r.vat_centimes, 'withoutFile', r.without_file,
+                           'openingRef', r.opening_ref, 'totalCentimes', r.total_centimes,
+                           'vatCentimes', r.vat_centimes, 'withoutFile', r.without_file,
                            'openCentimes', r.open_c, 'paymentState', r.pay_state, 'overdueDays', r.overdue) ORDER BY r.rn)
                     FROM page r) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
@@ -367,8 +402,13 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT json_build_object(
                            'id', b.id, 'kind', b.kind, 'status', b.status, 'number', b.number, 'year', b.year, 'supplierId', b.supplier_id,
                            'supplierName', s.name, 'supplierRef', b.supplier_ref, 'invoiceDate', b.invoice_date, 'dueDate', b.due_date,
-                           'totalCentimes', b.total_centimes, 'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
+                           'openingRef', b.opening_ref, 'totalCentimes', b.total_centimes,
+                           'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
+                           'inboxItemId', (SELECT i.id FROM public.inbox_items i
+                              WHERE i.company_id = b.company_id AND i.linked_type = 'supplier_invoice'
+                                AND i.linked_id = b.id AND i.binned_at IS NULL AND i.hr_gate = 'clear'
+                                AND app.has_permission('inbox.view') ORDER BY i.id LIMIT 1),
                            'madeWithoutFile', b.made_without_file, 'fromPurchaseOrder', b.from_purchase_order, 'correctsId', b.corrects_id,
                            'fiscalOperation', b.cgi_operation, 'creditNoteReason', app.supplier_credit_note_reason(b.id),
                            'fileCheck', (SELECT json_build_object(
@@ -393,7 +433,12 @@ export const ACCOUNTING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
                                       'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id, 'projectId', l.project_id,
-                                      'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                      'purchaseOrderId', po.id, 'receiptId', rc.id,
+                                      'purchaseOrderNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                                                  THEN app._doc_display_number('purchase_order', po.year, po.number) END,
+                                      'receiptNumber', CASE WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
+                                                            THEN app._doc_display_number('receipt', rc.year, rc.number) END,
+                                      'receiptSourceNumber', CASE WHEN rc.id IS NOT NULL AND po.year IS NOT NULL AND po.number IS NOT NULL
                                                                   THEN app._doc_display_number('purchase_order', po.year, po.number)
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
                                                                   THEN app._doc_display_number('receipt', rc.year, rc.number) END,
@@ -404,7 +449,8 @@ export const ACCOUNTING_ENTRIES = [
                                LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
                                LEFT JOIN public.receipt_lines rl ON rl.company_id = l.company_id AND rl.id = l.receipt_line_id
                                LEFT JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
-                               LEFT JOIN public.purchase_orders po ON po.company_id = rc.company_id AND po.id = rc.purchase_order_id
+                               LEFT JOIN public.purchase_order_lines pl ON pl.company_id = l.company_id AND pl.id = l.po_service_line_id
+                               LEFT JOIN public.purchase_orders po ON po.company_id = l.company_id AND po.id = coalesce(rc.purchase_order_id, pl.purchase_order_id)
                               WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
