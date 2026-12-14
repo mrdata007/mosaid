@@ -2,7 +2,9 @@
 // users.manage; ON needs a fresh PIN, OFF does not), and the internal begin / finish ops used only
 // by api/src/text-chat/.
 import {
+  AI_USAGE_LEVELS,
   TEXT_CHAT_MODEL,
+  type AiUsageLevel,
   companyDisableTextChat,
   companyEnableTextChat,
   textChatBegin,
@@ -19,6 +21,19 @@ export interface TextChatStatusOptions {
   /** The server's document reader is on (INBOX_READER is not 'off'). */
   inboxReaderAvailable: boolean;
   model: string;
+}
+
+function usageLevel(v: unknown): AiUsageLevel {
+  return (AI_USAGE_LEVELS as readonly string[]).includes(String(v)) ? (String(v) as AiUsageLevel) : 'exhausted';
+}
+
+/** A Postgres date column as YYYY-MM-DD (pg may hand a Date at local midnight or a string). */
+function dateOnly(v: unknown): string {
+  if (v instanceof Date) {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+  }
+  return String(v).slice(0, 10);
 }
 
 /**
@@ -39,6 +54,12 @@ export function textChatStatusEntry(o: TextChatStatusOptions): RegistryEntry {
         allowed: bool(r.allowed),
         budgetBlocked: bool(r.budget_blocked),
         inboxReaderAvailable: o.inboxReaderAvailable,
+        // 1521: a whole percent, a level and the reset day only (never money or tokens)
+        usage: {
+          usedPercent: Math.min(100, Math.max(0, int(r.used_percent))),
+          level: usageLevel(r.usage_level),
+          resetsOn: dateOnly(r.resets_on),
+        },
       };
     },
   });

@@ -1,6 +1,6 @@
 // Mosaid IA text chat message body: the optional `page` context (route ids + title only).
 import { describe, expect, it } from 'vitest';
-import { isTextChatPage, TEXT_CHAT_PAGES, TextChatMessageBody, TextChatPage } from '../src/index.js';
+import { AI_USAGE_LEVELS, AI_USAGE_NEAR_PERCENT, isTextChatPage, TEXT_CHAT_PAGES, TextChatMessageBody, TextChatPage, textChatStatus } from '../src/index.js';
 
 const CONV = '00000000-0000-4000-8000-000000000101';
 const REC = '00000000-0000-4000-8000-000000000555';
@@ -56,5 +56,41 @@ describe('TextChatMessageBody.page', () => {
     expect(isTextChatPage('comptabilite', 'factures')).toBe(true);
     expect(isTextChatPage('ventes', 'toString')).toBe(false);
     expect(isTextChatPage('constructor', 'x')).toBe(false);
+  });
+});
+
+describe('textChatStatus.output usage (1521)', () => {
+  const base = { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: false };
+
+  it('is optional: a server without the usage bar still parses', () => {
+    expect(textChatStatus.output.safeParse(base).success).toBe(true);
+  });
+
+  it('accepts a whole percent 0-100, the three levels and a YYYY-MM-DD reset day', () => {
+    for (const [usedPercent, level] of [
+      [0, 'ok'],
+      [79, 'ok'],
+      [80, 'near'],
+      [99, 'near'],
+      [100, 'exhausted'],
+    ] as const) {
+      expect(textChatStatus.output.safeParse({ ...base, usage: { usedPercent, level, resetsOn: '2027-01-01' } }).success).toBe(true);
+    }
+    expect(AI_USAGE_LEVELS).toEqual(['ok', 'near', 'exhausted']);
+    expect(AI_USAGE_NEAR_PERCENT).toBe(80);
+  });
+
+  it('refuses money, tokens, fractions, out-of-range percents, unknown levels and bad dates', () => {
+    const bad: unknown[] = [
+      { usedPercent: 101, level: 'exhausted', resetsOn: '2027-01-01' },
+      { usedPercent: -1, level: 'ok', resetsOn: '2027-01-01' },
+      { usedPercent: 62.5, level: 'ok', resetsOn: '2027-01-01' },
+      { usedPercent: 62, level: 'warn', resetsOn: '2027-01-01' },
+      { usedPercent: 62, level: 'ok', resetsOn: '01/01/2027' },
+      { usedPercent: 62, level: 'ok', resetsOn: '2027-01-01', limitMicroUsd: 5_000_000 },
+      { usedPercent: 62, level: 'ok', resetsOn: '2027-01-01', spentMicroUsd: 1 },
+      { usedPercent: 62, level: 'ok', resetsOn: '2027-01-01', tokens: 10 },
+    ];
+    for (const usage of bad) expect(textChatStatus.output.safeParse({ ...base, usage }).success).toBe(false);
   });
 });

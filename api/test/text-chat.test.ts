@@ -379,7 +379,15 @@ describe('text chat server & database rules', () => {
     const status = await b.post('/v1/op/text_chat.status', {});
     expect(status.status).toBe(200);
     expect(status.body).toEqual({
-      data: { available: false, on: false, allowed: true, budgetBlocked: false, inboxReaderAvailable: false },
+      data: {
+        available: false,
+        on: false,
+        allowed: true,
+        budgetBlocked: false,
+        inboxReaderAvailable: false,
+        // 1521: percent, level and reset day only
+        usage: { usedPercent: expect.any(Number), level: expect.stringMatching(/^(ok|near|exhausted)$/), resetsOn: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+      },
     });
 
     const msg = await b.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour', language: 'fr' });
@@ -583,6 +591,9 @@ describe('text chat server & database rules', () => {
     try {
       const status = await ownerWeb.post('/v1/op/text_chat.status', {});
       expect((status.body as { data: { budgetBlocked: boolean } }).data.budgetBlocked).toBe(true);
+      // 1521: the bar reads full, never an amount
+      const usage = (status.body as { data: { usage: Record<string, unknown> } }).data.usage;
+      expect(usage).toEqual({ usedPercent: 100, level: 'exhausted', resetsOn: expect.stringMatching(/^\d{4}-\d{2}-01$/) });
 
       const blocked = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
         conversationId: CONV_3,
