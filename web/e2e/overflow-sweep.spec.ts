@@ -12,6 +12,8 @@ import path from 'node:path';
 import { meCompany } from '@erp/contract';
 import { PERMISSION_CODES } from '../src/apps/permissions';
 import { expect, test, type Page } from './settled';
+import { SESSION_PROOF_HEADER } from '../src/onboarding/eligibility';
+import { GUIDE_TEST_PROOF, guideServer } from '../src/onboarding/fixtures';
 import { defaultOps, mockApi, type MockOptions } from './mock-api';
 
 const ALL = [...PERMISSION_CODES];
@@ -22,7 +24,10 @@ type Kind = 'doc-overflow' | 'offscreen' | 'dialog' | 'clipped';
 interface Finding { screen: string; lang: string; kind: Kind; element: string; detail: string }
 
 async function open(page: Page, url: string, lang: 'fr' | 'ar') {
-  const base = defaultOps({ permissions: ALL } as MockOptions);
+  // The first-day guide answers like a new company's (six open steps, owner), and the session carries the proof the
+  // guide checks. Before 2026-12-14 the sweep had no onboarding.status answer: /premiers-pas showed only its short
+  // error card, fit the window, and the cut-off guide of a real new company (live, 1280 x 631) passed unseen.
+  const base = defaultOps({ permissions: ALL, first: guideServer() } as MockOptions);
   const ops = base.map((e) =>
     e.op.name === meCompany.name
       ? { op: e.op, answer: (i: unknown) => { const r = e.answer(i) as { body: { data?: { name?: string } } }; if (r.body?.data) r.body.data.name = LONG_COMPANY; return r as ReturnType<typeof e.answer>; } }
@@ -31,7 +36,7 @@ async function open(page: Page, url: string, lang: 'fr' | 'ar') {
   await mockApi(page, {
     ops,
     routes: {
-      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: LONG_USER } },
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: LONG_USER }, headers: new Headers({ [SESSION_PROOF_HEADER]: GUIDE_TEST_PROOF }) },
       'POST /v1/web/logout': { status: 200, body: { ok: true } },
     },
   });
@@ -144,6 +149,10 @@ async function sweepScreen(page: Page, url: string, lang: 'fr' | 'ar'): Promise<
   };
   await page.goto(`${url}${url.includes('?') ? '&' : '?'}lang=${lang}`);
   await settleScreen(page);
+  // the guide is measured with its six steps on screen, never its error or loading card
+  if (url === '/premiers-pas' && (await page.locator('.mo-onboarding__step').count()) !== 6) {
+    add(url, [{ kind: 'doc-overflow', element: 'section.mo-onboarding', detail: 'the six steps did not render: the guide was not measured' }]);
+  }
   add(url, await page.evaluate(MEASURE));
   if (process.env.SWEEP_SHOTS) await page.screenshot({ path: `test-results/sweep/${lang}-${url.replace(/[^a-z0-9]+/gi, "_")}.png` });
   // /installer: every tab; each phone picture is drawn whole (its box keeps the 240 x 290 ratio, nothing clips it)

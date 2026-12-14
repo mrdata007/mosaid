@@ -53,6 +53,18 @@ describe('first-day guide', () => {
     expect(screen.getByRole('link', { name: /Premiers pas/ })).toHaveAttribute('href', '/premiers-pas');
   });
 
+  // Live 2026-12-14: in the shell, main.o-action-manager clips (it never scrolls), so the guide must sit in its own
+  // .o-content scroller like every other screen, or the steps under the first one are unreachable at 1280 x 631.
+  // The layout itself (scroll to the last step and its button) is measured in e2e/premiers-pas-scroll.spec.ts.
+  it.each([false, true])('puts the guide inside the scrolling .o-content (blocked access: %s), last step included', async (blocked) => {
+    renderGuide('/premiers-pas', { blocked });
+    const last = await screen.findByRole('heading', { name: 'Votre téléphone' });
+    const scroller = last.closest('.o-content');
+    expect(scroller).toBeTruthy();
+    expect(scroller!.querySelector('h1#onboarding-title')).toBeTruthy();
+    if (!blocked) expect(scroller!.parentElement?.closest('.o-action-manager')).toBeTruthy();
+  });
+
   it('dismisses the owner’s completed card on Accueil without opening the guide', async () => {
     const { calls } = renderGuide('/a/accueil/accueil', { entries: guideServer({ steps: guideSteps('done') }) });
     await waitFor(() => expect(calls.filter(({ name }) => name === onboardingHide.name)).toHaveLength(1));
