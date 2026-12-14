@@ -441,8 +441,9 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     const source = { ...QUOTE, projectId: QUOTE.id, lines: [{ ...QUOTE.lines[0]!, qty: '2.125', quoteLineId: QUOTE.id,
       priceRuleId: QUOTE.id, listPriceCentimes: 4000, discountBp: 500, unitPriceCentimes: 3800 }] };
     expect(draftFromSale(source, true, 'event')).toBeNull();
+    expect(draftFromSale({ ...source, pricesIncludeVat: true }, true, 'event')?.expectedPricesIncludeVat).toBe(true);
     expect(draftFromSale(source, false, 'event')).toEqual({
-      customerId: QUOTE.customerId, clientEventId: 'event', projectId: null, validUntil: null,
+      customerId: QUOTE.customerId, clientEventId: 'event', projectId: null, validUntil: null, expectedPricesIncludeVat: false,
       lines: [{ itemId: source.lines[0]!.itemId, unitId: source.lines[0]!.unitId, description: 'Table en noyer',
         qty: 2.125, vatRateBp: 2000, listPriceCentimes: 4000, discountBp: 500, unitPriceCentimes: 3800, priceSource: 'manual' }],
     });
