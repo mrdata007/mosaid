@@ -17,7 +17,9 @@
 --    acceptance cannot be skipped by calling it directly.
 -- 4. auth._self_signup_create_company (restated from 1480, its only definition): on top of 1480, for the new
 --    company only:
---      - "Écrire à Mosaid IA" (companies.text_chat) is ON, notice 'signup', at / by = now / the owner.
+--      - "Écrire à Mosaid IA" (companies.text_chat) is ON, notice 'signup', at / by = now / the owner, ONLY when
+--        the owner's 'ai_data' acceptance is written in this same call (lead 2026-12-14; no published text = no
+--        acceptance = off, as for any company today).
 --        "Parler à Mosaid IA" (voice_chat) stays OFF as today: it sends audio and has its own per-person
 --        consent (lead 2026-12-14). voice_names is unchanged (its 0110 column default);
 --      - the owner's 'ai_data' acceptance ticked at sign-up is written to public.terms_acceptances exactly like
@@ -195,11 +197,6 @@ CREATE OR REPLACE FUNCTION auth._self_signup_create_company(
     -- 1522: the owner's own steps, audited with the owner as the actor (this transaction only, restored below).
     PERFORM set_config('app.user_id', x.owner_user_id::text, true);
 
-    -- 1522: Mosaid IA text chat on from the first minute (voice stays off) (the owner may turn each off in Paramètres).
-    UPDATE public.companies c
-       SET text_chat = true, text_chat_notice = 'signup', text_chat_at = now(), text_chat_by = x.owner_user_id
-     WHERE c.id = x.company_id;
-
     -- 1522: the 'ai_data' acceptance ticked on the sign-up form, written like app.terms_accept (1130).
     IF s.ai_data_version IS NOT NULL THEN
       INSERT INTO public.terms_acceptances (company_id, user_id, kind, version, lang, text_sha256, device_id, ip_hash, accepted_at)
@@ -209,6 +206,11 @@ CREATE OR REPLACE FUNCTION auth._self_signup_create_company(
          AND d.body_sha256 = s.ai_data_sha256
       ON CONFLICT (company_id, user_id, kind, version) DO NOTHING;
       IF FOUND THEN
+        -- Mosaid IA on from the first minute, only with the acceptance just written (voice stays off; the owner may
+        -- turn text chat off in Paramètres).
+        UPDATE public.companies c
+           SET text_chat = true, text_chat_notice = 'signup', text_chat_at = now(), text_chat_by = x.owner_user_id
+         WHERE c.id = x.company_id;
         PERFORM app.set_ai_doc_switch(x.company_id, 'calc_lines', true, 'claude-haiku-5-5', 'calc-ai-1', 'commun', false, NULL);
       END IF;
     END IF;

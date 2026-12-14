@@ -4,8 +4,8 @@
 // (expired unverified does NOT block), verified daily cap vs pending cap, single-use + 24h expiry,
 // company creation via admin_create_company_one_seat + 1380 activation_outbox, VERIFY_URL scrubbing,
 // 1457 lifecycle events firing on self-signup companies, 7-day purge, and RLS isolation.
-// 1522 (last block; its last test publishes a new 'ai_data' version): Mosaid IA text chat ON at sign-up (voice stays
-// off), the 'ai_data' acceptance required once a text is published, recorded for the owner.
+// 1522 (last block; its last test publishes a new 'ai_data' version): the 'ai_data' acceptance required once a text is
+// published, recorded for the owner; with it, Mosaid IA text chat and the calculator help ON (voice stays off).
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
@@ -563,7 +563,7 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
       q<{ v: { runId: string; model: string } }>(`SELECT app.calc_ai_begin($1, 'suggest', 'Hangar en charpente métallique', NULL, NULL, NULL) AS v`, [randomUUID()]),
     ).then((r) => r[0]!.v);
 
-  it('no ai_data text published: page text empty, box may not be claimed, text chat ON / voice OFF, nothing accepted, wall closed', async () => {
+  it('no ai_data text published: page text empty, box may not be claimed, nothing accepted, text chat / voice / calculator help OFF, wall closed', async () => {
     // The template has the seed's fixture text and texts are immutable: hide them inside one rolled-back transaction.
     const s = uniqueSignup({ aiVersion: null });
     await t.db.exec('BEGIN');
@@ -591,8 +591,9 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
       ))[0]!;
       await t.db.exec('RESET ROLE');
       expect(ver.outcome).toBe('verified');
+      // no acceptance written -> text chat stays off, exactly as for any company today (lead 2026-12-14)
       expect(await company(ver.company_id!)).toEqual({
-        text_chat: true, text_chat_notice: 'signup', text_chat_by: ver.owner_user_id, voice_chat: false, voice_chat_notice: null,
+        text_chat: false, text_chat_notice: null, text_chat_by: null, voice_chat: false, voice_chat_notice: null,
       });
       expect(await sql(`SELECT 1 FROM public.terms_acceptances WHERE company_id = $1`, [ver.company_id])).toEqual([]);
       expect(await wallOpen(ver.company_id!)).toBe(false);
