@@ -6,7 +6,8 @@
 --    keyed IP hash (computed by the API, never the IP itself). All four of version / lang / sha256 / at are set
 --    together or not at all.
 -- 2. auth.signup_ai_data_text() (app_auth): the latest published 'ai_data' version, fr + ar (title, summary,
---    checkbox label, body, sha256), for the public sign-up page. Empty when no 'ai_data' text is published.
+--    checkbox label, pop-up, body, sha256, draft flag), for the public sign-up page, which shows ALL of it (the
+--    sha256 covers all of it, 1130). Empty when no 'ai_data' text is published.
 -- 3. auth.submit_self_signup, 17 arguments (app_auth): the 1480 13-argument function + the acceptance. When an
 --    'ai_data' text is published the acceptance is REQUIRED: no box ticked (NULLs) -> ai_data_required; not the
 --    latest version or not its exact text -> terms_outdated. Nothing is stored on a refusal. When none is
@@ -51,12 +52,14 @@ ALTER TABLE auth.self_signups ADD CONSTRAINT self_signups_ai_data_check CHECK (
 -- 2. The text shown on the public sign-up page
 -- ---------------------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION auth.signup_ai_data_text()
-  RETURNS TABLE (version integer, lang text, title text, summary text, checkbox_label text, body text, body_sha256 text)
+DROP FUNCTION IF EXISTS auth.signup_ai_data_text();
+CREATE FUNCTION auth.signup_ai_data_text()
+  RETURNS TABLE (version integer, lang text, title text, summary text, checkbox_label text, popup text, body text,
+                 body_sha256 text, draft boolean)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = auth, app, public, pg_temp
   AS $$
-    SELECT d.version, d.lang, d.title, d.summary, d.checkbox_label, d.body, d.body_sha256
+    SELECT d.version, d.lang, d.title, d.summary, d.checkbox_label, d.popup, d.body, d.body_sha256, d.draft
       FROM public.terms_documents d
      WHERE d.kind = 'ai_data' AND d.version = app._terms_latest('ai_data')
      ORDER BY d.lang DESC
