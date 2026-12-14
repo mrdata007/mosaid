@@ -291,7 +291,6 @@ html[data-customer] .o-opcards-view[data-bureau] {
   .o-opcard__btn { block-size: auto; white-space: normal; border-radius: var(--mo-r-md); }
   .o-stock-recent { margin-block-start: var(--bureau-gap); }
   .o-stock-recent li { padding-block: var(--mo-s-4); }
-  .o-stock-recent time { margin-inline-start: var(--mo-s-3); }
 
   @container (width < 41em) {
     .o-opcards { grid-template-columns: minmax(0, 1fr); }
@@ -547,7 +546,7 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
 
 /* W3-D (GA-07): per-store stock breakdown table (product sheet tab + Stock list expanded row) */
 .o-store-stock {
-  overflow-inline: auto;
+  overflow-x: auto;
   max-inline-size: 100%;
 }
 

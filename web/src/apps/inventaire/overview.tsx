@@ -213,7 +213,7 @@ function RecentMovements() {
               <div>
                 <strong><bdi>{move.itemName}</bdi></strong>
                 <small>
-                  {i18n.t(`moveType.${move.type}`, { ns: 'inventaire' })}
+                  {i18n.t(`moveType.${move.type}`, { ns: 'inventaire' }) + ' '}
                   <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time>
                 </small>
               </div>
