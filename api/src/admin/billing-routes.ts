@@ -105,6 +105,17 @@ export function registerAdminBillingRoutes(app: FastifyInstance, deps: AdminBill
         amountTtcCentimes: num(plan.amountTtcCentimes),
         paymentRef: plan.paymentRef,
         chosenAt: new Date(String(plan.chosenAt)).toISOString(),
+        // review C of #646: an old monthly choice takes no payment; its next payment is one of these (quarterly, yearly)
+        monthlyClosed: plan.monthlyClosed === true,
+        nextOptions: Array.isArray(plan.nextOptions)
+          ? (plan.nextOptions as Record<string, unknown>[]).map((o) => ({
+              period: o.period,
+              amountHtCentimes: num(o.amountHtCentimes),
+              setupHtCentimes: num(o.setupHtCentimes),
+              vatCentimes: num(o.vatCentimes),
+              amountTtcCentimes: num(o.amountTtcCentimes),
+            }))
+          : null,
       },
       payments: payments.map((p) => ({
         id: p.id,

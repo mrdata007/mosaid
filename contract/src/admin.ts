@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { normalizeDigits } from './imports/values.js';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
 import { CompanyIndustry } from './ops/company-industry.js';
-import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
+import { PlanAccess, PlanState, PlanTier, SubscriptionNextOption } from './ops/plan.js';
 import { Rib } from './rib.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
@@ -680,6 +680,9 @@ export const AdminSubscriptionPlan = z.strictObject({
   /** The reference the client writes on his next transfer. */
   paymentRef: z.string(),
   chosenAt: z.string(),
+  /** Review C of #646: an old monthly choice (it takes no payment); its next payment is one of nextOptions (quarterly, yearly). */
+  monthlyClosed: z.boolean().default(false),
+  nextOptions: z.array(SubscriptionNextOption).nullable().default(null),
 });
 export const AdminSubscriptionPayment = z.strictObject({
   id: z.uuid(),

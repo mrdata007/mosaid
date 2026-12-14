@@ -20,6 +20,20 @@ export const SubscriptionPhaseValue = z.enum(['none', 'pending', 'paid', 'grace'
  * unless staff extended it). daysToPaidUntil is negative once paidUntil has passed. paymentRef is what the client
  * writes on the transfer; the amounts are in centimes (HT from the price grid, TTC with 20 % VAT).
  */
+/**
+ * Review C of #646: the next payment of a company still on an old monthly choice (monthly payment has ended): one per period,
+ * quarterly then yearly, of its tier, by the very rule the payment check uses. amountHtCentimes is the subscription, setupHtCentimes
+ * the setup fee it carries (a company that never paid, quarterly only), VAT 20 % on the total, amountTtcCentimes the transfer.
+ */
+export const SubscriptionNextOption = z.strictObject({
+  period: PlanPeriod,
+  amountHtCentimes: z.number().int(),
+  setupHtCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  amountTtcCentimes: z.number().int(),
+});
+export type SubscriptionNextOptionValue = z.infer<typeof SubscriptionNextOption>;
+
 export const PlanSubscription = z.strictObject({
   phase: SubscriptionPhaseValue,
   paidUntil: z.iso.date().nullable(),
@@ -29,10 +43,14 @@ export const PlanSubscription = z.strictObject({
   /** A period stored before the quarterly / yearly rule (monthly) stays readable. */
   period: z.enum(['monthly', 'quarterly', 'yearly']),
   paymentRef: z.string(),
-  amountHtCentimes: z.number().int(),
+  /** Null on an old monthly choice (review C): nothing can be paid under it; see nextOptions. */
+  amountHtCentimes: z.number().int().nullable(),
   /** 1518: the setup fee still due on the next transfer (first quarterly period only); amountTtcCentimes includes it. */
-  setupHtCentimes: z.number().int().default(0),
-  amountTtcCentimes: z.number().int(),
+  setupHtCentimes: z.number().int().nullable().default(0),
+  amountTtcCentimes: z.number().int().nullable(),
+  /** Review C: the choice is the old monthly one: monthly payment has ended, the next payment is one of nextOptions. */
+  monthlyClosed: z.boolean().default(false),
+  nextOptions: z.array(SubscriptionNextOption).nullable().default(null),
 });
 
 /**

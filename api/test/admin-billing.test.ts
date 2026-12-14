@@ -188,6 +188,42 @@ describe('admin routes: roles, flow, errors', () => {
     expect(paid.status).toBe(200);
     expect(paid.body.data).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, ttcCentimes: 107640 });
   });
+
+  it('review C of #646, end to end: the owner of a legacy monthly company is shown amounts staff can record without a 409', async () => {
+    for (const [name, paidBefore, pick, expected] of [
+      ['Mensuel bout HTTP payé', true, 0, { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 }],
+      ['Mensuel bout HTTP annuel', true, 1, { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 }],
+      ['Mensuel bout HTTP essai', false, 0, { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 }],
+    ] as const) {
+      const co = await seedCompany(t, name);
+      const day = await today();
+      const base = `/admin/v1/companies/${co.companyId}`;
+      await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+      await t.asAdmin(async (q) => {
+        await q(`SET LOCAL session_replication_role = replica`);
+        await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900, setup_ht_centimes = 0 WHERE company_id = $1`, [co.companyId]);
+        if (paidBefore) {
+          await q(`UPDATE companies SET plan_state = 'active', paid_until = $2::date + 20, grace_until = $2::date + 30 WHERE id = $1`, [co.companyId, day]);
+          await q(`INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                     list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+                   VALUES ($1, gen_random_uuid(), $2::date - 10, 'VIR MENSUEL', 'atelier', 'Atelier', 'monthly', $2::date - 10, $2::date + 20,
+                     29900, 29900, 2000, 5980, 35880, $3, $2::date - 10, '{}'::jsonb, '{}'::jsonb)`, [co.companyId, day, `FAC-1995-${String(name.length * 10 + pick).padStart(4, '0')}`]);
+        }
+      });
+      // what the owner's /abonnement reads (plan.status): no monthly amount, the next payment quarterly or yearly
+      const status = await op('plan.status', tok(co, 'owner'));
+      const sub = status.body.data!.subscription as Record<string, unknown>;
+      expect(sub).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, amountTtcCentimes: null });
+      const option = (sub.nextOptions as Record<string, unknown>[])[pick]!;
+      expect(option).toEqual(expected);
+      // staff record exactly that: the plan choice, then « Paiement reçu » with the owner's figure
+      const chosen = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: option.period });
+      expect(chosen.body.data).toMatchObject({ amountTtcCentimes: option.amountTtcCentimes, paymentRef: sub.paymentRef });
+      const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: option.amountTtcCentimes, reference: `VIR ${name.length}${pick}` });
+      expect([name, paid.status]).toEqual([name, 200]);
+      expect(paid.body.data).toMatchObject({ period: option.period, ttcCentimes: option.amountTtcCentimes, setupHtCentimes: option.setupHtCentimes });
+    }
+  });
 });
 
 describe('the RISMA invoice PDF', () => {
