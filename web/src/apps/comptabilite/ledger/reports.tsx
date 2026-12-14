@@ -12,14 +12,16 @@ import '../../../views/list/list.css';
 import '../portfolio.css';
 import { i18n } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
+import { usePlan } from '../../../plan/context';
 import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
-import { useLabel } from '../../../shell/context';
+import { useLabel, usePermissions } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
 import { DateInput } from '../../../views/form/DateInput';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import { useOpenable } from '../../links';
 import type { LabelKey } from '../../registry';
 import { todayIso } from '../money';
+import { ManualEntry } from './ManualEntry';
 import { day, reportUrl, reports, sourcePath, totals, trialTotals, type Range, type Report } from './model';
 import './ledger.css';
 
@@ -34,7 +36,7 @@ const number = (r: { journal: string; number: number | null; seq: number }) =>
   <bdi dir="ltr">{r.journal} {r.number ?? '#' + r.seq}</bdi>;
 
 type Row = { id: string; cells: ReactNode[]; emphasis?: boolean };
-function Table({ title, labels, rows, numeric }: { title: string; labels: string[]; rows: Row[]; numeric: number }) {
+export function Table({ title, labels, rows, numeric }: { title: string; labels: string[]; rows: Row[]; numeric: number }) {
   const label = useLabel();
   if (!rows.length) return <Empty help={label(key('empty'))} />;
   return (
@@ -229,15 +231,29 @@ function Statement({ range, balanceSheet }: { range: Range; balanceSheet: boolea
   );
 }
 
-function Body({ report, range, entry }: { report: string; range: Range; entry: string | null }) {
+function useManualPosting() {
+  const plan = usePlan();
+  const rights = usePermissions();
+  return plan?.access === 'full' && rights.has('ledger.post_manual');
+}
+
+function Body({ report, range, entry, manual }: { report: string; range: Range; entry: string | null; manual: boolean }) {
   const q = useOp(ledgerSettings, {});
   const label = useLabel();
+  const canWrite = useManualPosting();
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (manual && (!q.data.live || q.data.paused)) return <>
+    <p role="status">{label(key(q.data.paused ? 'paused' : 'inactive'))}</p>
+    <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
+  </>;
   if (!q.data.live && !q.data.paused) return <Empty help={label(key('inactive'))} />;
+  if (manual) return <ManualEntry start={q.data.booksStart} range={range} />;
   return (
     <>
       {q.data.paused && <p className="o-pf-legal" role="status">{label(key('paused'))}</p>}
+      {report === 'journal-cgnc' && !entry && canWrite && q.data.live && !q.data.paused &&
+        <Link className="o-btn o-btn--primary" to={reportUrl('journal-cgnc', range, { new: 'OD' })}>{label('compta:dashboard.newEntry')}</Link>}
       {report === 'journal-cgnc' && (entry ? <Detail id={entry} range={range} /> : <Journal range={range} />)}
       {report === 'grand-livre-cgnc' && <Book range={range} />}
       {report === 'balance-cgnc' && <TrialBalance range={range} />}
@@ -259,6 +275,8 @@ export function LedgerReports() {
   const valid = !!to && (asOf || (!!from && from <= to));
   const range = { from: asOf && (!from || from > to) ? to.slice(0, 7) + '-01' : from, to };
   const entry = report === 'journal-cgnc' && uuid.test(params.get('entry') ?? '') ? params.get('entry') : null;
+  const canWrite = useManualPosting();
+  const manual = !entry && report === 'journal-cgnc' && canWrite && params.get('new') === 'OD';
   function change(k: string, v: string | null) {
     const next = new URLSearchParams(params);
     next.set('from', range.from);
@@ -274,8 +292,9 @@ export function LedgerReports() {
           {reports.map((id) => <Link key={id} className="o-link" aria-current={id === report && !entry ? 'page' : undefined}
             to={reportUrl(id, range)}>{label(menu(id))}</Link>)}
           <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
+          <Link className="o-link" to={'/a/comptabilite/declaration-tva?asOf=' + range.to}>{label('compta:menu.declaration-tva')}</Link>
         </nav>
-        {!entry && <div className="o-pf-bar">
+        {!entry && !manual && <div className="o-pf-bar">
           {!asOf && <div className="o-field">
             <label htmlFor="books-start">{label(key('from'))}</label>
             <DateInput id="books-start" value={from || null} onChange={(v) => change('from', v)} required />
@@ -285,7 +304,7 @@ export function LedgerReports() {
             <DateInput id="books-end" value={to || null} onChange={(v) => change('to', v)} required />
           </div>
         </div>}
-        {valid ? <Body key={report + from + to} report={report} range={range} entry={entry} />
+        {valid ? <Body key={report + from + to} report={report} range={range} entry={entry} manual={manual} />
           : <p role="alert">{label(key('invalid'))}</p>}
       </div>
     </div>

@@ -190,6 +190,7 @@ export const DB_CODES = [
   'year_closed',
   // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
   'ledger_mismatch',
+  'vat_review_changed',
   'ledger_not_live',
   // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',

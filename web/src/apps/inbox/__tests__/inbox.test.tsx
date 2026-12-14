@@ -192,6 +192,23 @@ describe('list', () => {
 });
 
 describe('upload', () => {
+  it('opens the uploaded supplier document from the dashboard and consumes the shortcut', async () => {
+    const { user, router, calls } = renderAt(BASE + '?upload=bill');
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.upload(dialog.getByLabelText('Choisir les fichiers'), png('facture.png'));
+    await user.click(dialog.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(router.state.location.search).toMatch(/^\?item=[a-f0-9-]+$/));
+    expect(calls('inbox.upload')).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('does not offer the supplier shortcut to a sender without processing rights', async () => {
+    renderAt(BASE + '?upload=bill', { permissions: SENDER });
+    await rowsOf();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Envoyer des documents' })).toBeVisible();
+  });
+
   it('sends each page then inbox.upload, in order; one clientEventId kept across Réessayer', async () => {
     const { user, transport } = renderAt(BASE, { first: [failure(inboxUpload, 503, 'internal')] });
     await rowsOf();

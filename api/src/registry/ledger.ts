@@ -40,6 +40,8 @@ import {
   ledgerVatDeductions,
   ledgerVatDeductionsCsv,
   ledgerVatReturn,
+  ledgerVatHistory,
+  ledgerVatReview,
   ledgerOpeningVatSet,
   ledgerVatWithholdingCancel,
   ledgerVatWithholdingRecord,
@@ -222,6 +224,22 @@ export const LEDGER_ENTRIES = [
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
+  registerOp(ledgerVatHistory, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('ledger.view') AS ok)
+          SELECT coalesce(jsonb_agg(jsonb_build_object('year', r.year, 'period', r.period_no, 'kind', r.period_kind,
+                                                       'start', r.period_start, 'end', r.period_end) ORDER BY r.period_start), '[]'::jsonb) AS rows
+            FROM public.vat_returns r
+           WHERE r.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)`,
+    params: () => [],
+    guard: { permission: 'ledger.view' },
+    map: rowsOf,
+  }),
+  registerOp(ledgerVatReview, {
+    sql: `SELECT app.ledger_vat_review($1::integer, $2::integer, $3::text) AS review`,
+    params: (i) => [i.year, i.period, i.kind],
+    guard: { permission: 'ledger.view' },
+    map: (rows) => camelKeys(rows[0]!.review) as never,
+  }),
   registerOp(ledgerVatDeductions, {
     sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.order_no), '[]'::jsonb) AS rows FROM app.ledger_vat_deductions($1::integer, $2::integer, $3::text) x`,
     params: (i) => [i.year, i.period, i.kind],
@@ -236,9 +254,7 @@ export const LEDGER_ENTRIES = [
   }),
   registerOp(ledgerPeriods, {
     sql: `SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object(
-                   'vat_declared', EXISTS (SELECT 1 FROM public.vat_returns v
-                      WHERE v.company_id = app.current_company_id()
-                        AND v.period_start <= x.end_date AND v.period_end >= x.start_date),
+                   'vat_declared', app._ledger_period_declared(x.period_id),
                    'history', coalesce((SELECT jsonb_agg(jsonb_build_object(
                       'id', e.id, 'action', e.action, 'at', e.at, 'actor', u.display_name,
                       'reason', e.reason, 'numbered_count', e.numbered_count) ORDER BY e.at DESC, e.id)
@@ -382,8 +398,8 @@ export const LEDGER_ENTRIES = [
 
   // ---- periods (periods.close; the owner too for unlock / reopen / activation) ---------------------
   registerOp(ledgerVatDeclare, {
-    sql: `SELECT app.declare_vat_return_once($1, $2::integer, $3::integer)::text AS id`,
-    params: (i) => [i.clientEventId, i.year, i.period],
+    sql: `SELECT app.declare_reviewed_vat_return_once($1, $2::integer, $3::integer, $4::text, $5::text)::text AS id`,
+    params: (i) => [i.clientEventId, i.year, i.period, i.kind, i.revision],
     guard: { permission: 'periods.close' },
     map: idOf,
   }),

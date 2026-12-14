@@ -68,6 +68,7 @@ const CONFLICT: readonly DbCode[] = [
   'year_closed',
   // 0238: a blocking check differs at a lock / close; the ledger is not switched on (409)
   'ledger_mismatch',
+  'vat_review_changed',
   'ledger_not_live',
   'account_in_use',
   // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)

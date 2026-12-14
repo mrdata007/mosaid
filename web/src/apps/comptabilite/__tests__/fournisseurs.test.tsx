@@ -647,6 +647,19 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     expect(await screen.findByRole('heading', { name: "Solde d'ouverture" })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Brouillon' })).toBeNull();
   });
+
+  it('shows both references and a balance instead of printed figures and an invented tax breakdown', async () => {
+    const item = { ...openingWithRef, openingRef: 'TEST-F-01', totalCentimes: 7325, vatCentimes: 0, openCentimes: 4325 };
+    renderAt(`/a/comptabilite/factures-fournisseurs/${item.id}`, { first: [fixture(billsGet, item)] });
+    expect(await screen.findByRole('heading', { name: 'TEST-F-01' })).toBeInTheDocument();
+    expect(screen.getByText('TM-2026-0094')).toBeInTheDocument();
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent("Solde d'ouverture");
+    expect(panel).toHaveTextContent('73,25');
+    expect(panel).toHaveTextContent('43,25');
+    expect(panel).not.toHaveTextContent(/hors taxes|\bHT\b|TVA|TTC/i);
+    expect(screen.queryByText(/Total TTC \(imprimé\)|TVA \(imprimée\)/)).toBeNull();
+  });
 });
 
 it('filters the original by supplier before the 30-row limit and recovers from an empty search', async () => {

@@ -159,6 +159,7 @@ function Month({ p, action, vatPeriod }: { p: TimeSlot; action: ReturnType<typeo
       <p><strong>{label(k(p.status))}</strong>{divider}{label(k('entries'))}{divider}{p.entries}</p>
       <nav className="o-pf-bar" aria-label={label(k('review'))}>
         {reconcile && <Link className="o-link" to={reconcile}>{label('compta:menu.rapprocher')}</Link>}
+        <Link className="o-link" to={base + 'declaration-tva?asOf=' + p.endDate}>{label('compta:menu.declaration-tva')}</Link>
         <Link className="o-link" to={reportUrl('journal-cgnc', range)}>{label('compta:menu.journal-cgnc')}</Link>
         <Link className="o-link" to={reportUrl('balance-cgnc', range)}>{label('compta:menu.balance-cgnc')}</Link>
         <Link className="o-link" to={reportUrl('cpc-cgnc', range)}>{label('compta:menu.cpc-cgnc')}</Link>
@@ -231,6 +232,7 @@ function MonthPicker({ settings, rights, periods }: { settings: Settings; rights
 }
 
 export function ClosePeriod() {
+  const label = useLabel();
   const action = useAction();
   const plan = usePlan();
   const permissions = usePermissions();
@@ -240,6 +242,7 @@ export function ClosePeriod() {
     <div className="o-pf-view mo-books">
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
+        <p className="o-pf-legal">{label(k('latePosting'))}</p>
         {settings.isPending ? <Loading /> : settings.isError ? <ErrorState error={settings.error} onRetry={() => void settings.refetch()} /> :
           settings.data.live ? <Periods settings={settings.data} rights={rights} /> :
             <Activation paused={settings.data.paused} allowed={rights.owner && rights.close} />}
