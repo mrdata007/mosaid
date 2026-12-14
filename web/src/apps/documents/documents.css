@@ -606,6 +606,16 @@
   border-block-end: 1px solid var(--o-docs-ink-line);
 }
 
+.o-docs__sharing :is(input, select, .o-btn) {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.o-docs__sharing :is(input, select) {
+  inline-size: 100%;
+}
+
 .o-docs__section-title {
   margin: 0 0 8px;
   font-size: 14px;

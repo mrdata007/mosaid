@@ -217,7 +217,7 @@ export function ProjectBoard() {
   let body;
   if (!projectId) body = <Empty help={label(pk('board.noProject'))} />;
   else if (project.isPending || stages.isPending) body = <Loading rows={4} />;
-  else if (project.isError || stages.isError) body = <ErrorState error={project.error ?? stages.error} onRetry={() => (void project.refetch(), void stages.refetch())} />;
+  else if (project.isError || stages.isError) body = <ErrorState hideForbiddenRetry error={project.error ?? stages.error} onRetry={() => (void project.refetch(), void stages.refetch())} />;
   else if (project.data === null) body = <Empty help={label(pk('board.noProject'))} />;
   else {
     const p = project.data;
@@ -274,7 +274,7 @@ export function ProjectBoard() {
             {label(pk('board.readOnly'))}
           </p>
         )}
-        {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
+        {failed && <ErrorState hideForbiddenRetry error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
         {cols.length === 0 ? (
           <Empty help={label(pk('board.noStage'))} />

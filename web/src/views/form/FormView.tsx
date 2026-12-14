@@ -126,6 +126,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
   const [emailing, setEmailing] = useState(false);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
+  const [docsOpen, setDocsOpen] = useState(false);
   const editNeeds = typeof def.editNeeds === 'function' ? def.editNeeds(rec) : (def.editNeeds ?? []);
   const editable = def.canEdit(rec) && grants(granted, editNeeds) && !busy;
   const listPath = `/a/${a.app.id}/${a.actionId}`;
@@ -306,7 +307,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const parent = a.crumbs[0];
   const seen = (x: { stub?: boolean | undefined }) => !x.stub || showStubs();
   // a link to a screen the person may not open is drawn without it
-  const smart = rec && def.smartButtons ? def.smartButtons(rec).filter(seen).map((b) => linkAllowed(b, granted)) : [];
+  const canDiscuss = !!def.chatter && grants(granted, def.chatterNeeds ?? []);
+  const smart = rec && def.smartButtons ? def.smartButtons(rec)
+    .filter(b => seen(b) && (!b.attachments || (canDiscuss && granted.has('drive.view'))))
+    .map((b) => linkAllowed(b, granted)) : [];
+  const openDocuments = () => {
+    setDocsOpen(true);
+    root.current?.querySelector('.o-chatter')?.scrollIntoView?.({ block: 'nearest' });
+  };
   const more = rec && def.smartMore ? def.smartMore(rec).filter(seen).map((b) => linkAllowed(b, granted)) : [];
   // a field the person may not see (e.g. Coût without costs.view) is not drawn; stubs only in the replica build
   const shownField = (f: FieldDef<unknown, unknown>) => seen(f) && grants(granted, f.needs ?? []) && !(f.hidden?.(rec) ?? false);
@@ -440,7 +448,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           rec && (smart.length > 0 || more.length > 0) ? (
             <div className="o-smart-buttons">
               {smart.map((b) => (
-                <SmartButtonView key={b.id} b={b} />
+                <SmartButtonView key={b.id} b={b} onDocuments={openDocuments} />
               ))}
               {more.length > 0 && (
                 <Dropdown
@@ -620,7 +628,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           )}
         </div>
         </DocumentFrame>
-        {rec !== null && def.chatter && grants(granted, def.chatterNeeds ?? []) && <Chatter record={def.chatter(rec)} />}
+        {rec !== null && def.chatter && canDiscuss && <Chatter record={def.chatter(rec)} documents={{ open: docsOpen, setOpen: setDocsOpen }} />}
         </div>
       </div>
       </>)}
@@ -739,7 +747,7 @@ const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => Re
 };
 
 /** A smart button (catalogue V-03 / V-11): icon, label, then the count or a second label; stubs and inert ones do nothing. */
-function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }) {
+function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; menu?: boolean; onDocuments?: () => void }) {
   const label = useLabel();
   const Icon = SMART_ICONS[b.icon];
   const location = useLocation();
@@ -755,7 +763,8 @@ function SmartButtonView({ b, menu = false }: { b: SmartButton; menu?: boolean }
       </Link>
     );
   return (
-    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}>
+    <button type="button" className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} aria-disabled={b.inert || b.stub || undefined}
+      onClick={b.attachments && !b.inert && !b.stub ? onDocuments : undefined}>
       <Icon className="o-smart__icon" />
       <span className="o-smart__text">
         <span className="o-smart__label">{label(b.labelKey)}</span>

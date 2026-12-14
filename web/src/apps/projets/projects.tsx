@@ -420,6 +420,7 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   useRecord: useProject,
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'project', recordId: r.id }),
+  chatterNeeds: ['projects.manage'],
   titleStar: true,
   titleField: { id: 'name', labelKey: pk('fields.name'), widget: 'char', required: true, placeholderKey: pk('create.placeholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v ?? '') }) },
   title: (r) => r?.name ?? null,

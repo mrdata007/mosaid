@@ -55,7 +55,9 @@ const PAGE = 30;
 // the documents panel (Drive ops, upload code) loads only when the paperclip is opened
 const RecordDocuments = lazy(() => import('../../apps/documents/RecordDocuments').then((m) => ({ default: m.RecordDocuments })));
 
-export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?: Date }) {
+export function Chatter({ record, now: fixedNow, documents }: {
+  record: ChatterRecord; now?: Date; documents?: { open: boolean; setOpen: (open: boolean) => void };
+}) {
   const { t } = useTranslation('views');
   const [now] = useState(() => fixedNow ?? new Date());
   const summary = useOp(chatterSummary, record);
@@ -63,7 +65,9 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
   const [planning, setPlanning] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState<string | null>(null);
-  const [docsOpen, setDocsOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const docsOpen = documents?.open ?? localOpen;
+  const setDocsOpen = documents?.setOpen ?? setLocalOpen;
   const queryClient = useQueryClient();
   const session = useSession();
   const canSeeDocs = usePermissions().has('drive.view');
@@ -138,7 +142,7 @@ export function Chatter({ record, now: fixedNow }: { record: ChatterRecord; now?
           {summary.data && canPost && <FollowButton record={record} following={summary.data.iFollow} onChanged={refresh} />}
         </div>
       </div>
-      {summary.isError && <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />}
+      {summary.isError && <ErrorState hideForbiddenRetry error={summary.error} onRetry={() => void summary.refetch()} />}
       {searchOpen && <SearchBox onSearch={setQ} />}
       {docsOpen && canSeeDocs && (
         <Suspense fallback={<Loading />}>
@@ -326,7 +330,7 @@ function FollowersMenu({ record, canPost, onChanged, onAdd }: { record: ChatterR
         </button>
       )}
       {list.isPending && <Loading rows={1} />}
-      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+      {list.isError && <ErrorState hideForbiddenRetry error={list.error} onRetry={() => void list.refetch()} />}
       {list.data?.map((p) => (
         <div key={p.userId} className="o-chatter__follower">
           <span className="o-chatter__avatar o-chatter__avatar--sm" aria-hidden="true">
@@ -384,7 +388,7 @@ function AddFollowerDialog({ record, onClose, onAdded }: { record: ChatterRecord
       {members.isPending ? (
         <Loading rows={1} />
       ) : members.isError ? (
-        <ErrorState error={members.error} onRetry={() => void members.refetch()} />
+        <ErrorState hideForbiddenRetry error={members.error} onRetry={() => void members.refetch()} />
       ) : (
         <div className="o-activity-form__group">
           <label className="o-activity-form__label" htmlFor={id}>
@@ -411,7 +415,7 @@ function PlannedActivities({ record, canPost, onChanged }: { record: ChatterReco
   const list = useOp(activitiesForRecord, record);
   const [failure, setFailure] = useState<unknown>(null);
   const [moving, setMoving] = useState<{ id: string; dueDate: string } | null>(null);
-  if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
+  if (list.isError) return <ErrorState hideForbiddenRetry error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data || list.data.length === 0) return null;
   const act = (p: Promise<unknown>) =>
     void p.then(
@@ -515,7 +519,7 @@ function ThreadLoader({ record, q, now, canPost, onChanged }: { record: ChatterR
   const extra = older?.key === key ? older : null;
 
   if (first.isPending) return <Loading rows={2} />;
-  if (first.isError) return <ErrorState error={first.error} onRetry={() => void first.refetch()} />;
+  if (first.isError) return <ErrorState hideForbiddenRetry error={first.error} onRetry={() => void first.refetch()} />;
   const items = [...first.data.items, ...(extra?.items ?? [])];
   const hasMore = extra ? extra.hasMore : first.data.hasMore;
   if (items.length === 0) return <Empty title={t(q ? 'chatter.noMatch' : 'chatter.noMessages')} />;

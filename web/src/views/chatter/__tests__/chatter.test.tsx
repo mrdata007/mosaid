@@ -82,6 +82,13 @@ describe('chatter: reading', () => {
     expect(screen.getAllByRole('button', { name: 'Réessayer' }).length).toBeGreaterThan(0);
   });
 
+  it('does not offer to retry a permission refusal if rights changed since the form opened', async () => {
+    const s = chatterServer();
+    renderChatter([failure(chatterSummary, 403, 'forbidden_role'), ...s.entries.filter((e) => e.op !== chatterSummary)]);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
   it('a record of another company (403 / 404 on the summary) shows the error, nothing else breaks', async () => {
     const s = chatterServer();
     renderChatter([failure(chatterSummary, 404, 'not_found'), ...s.entries.filter((e) => e.op !== chatterSummary)]);

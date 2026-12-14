@@ -395,6 +395,13 @@
     "recruitmentDesc": "Centraliser les fichiers joints aux candidatures et aux postes"
   },
   "portalShare": {
+    "search": "Rechercher un client par nom, ville ou ICE",
+    "previous": "Clients précédents",
+    "next": "Clients suivants",
+    "needContacts": "Demandez l’accès aux contacts pour choisir un client.",
+    "empty": "Aucun client à ajouter sur cette page.",
+    "loading": "Chargement…",
+    "readError": "Impossible de charger les clients ou les partages. Rouvrez le document pour réessayer.",
     "title": "Partager avec le client",
     "help": "Rendez ce document visible dans l'espace client d'un client précis.",
     "chooseCustomer": "Choisir un client",

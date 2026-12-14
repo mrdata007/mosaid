@@ -263,6 +263,8 @@ export interface Step {
 export interface SmartButton {
   searchCaption?: import('../search/model').SearchCaption;
   id: string;
+  /** Opens the attachments panel of the current record using the same rights as the paperclip. */
+  attachments?: boolean;
   labelKey: LabelKey;
   /** null = no count in the database (a stub draws the label alone, never an invented number). */
   count: number | null;
