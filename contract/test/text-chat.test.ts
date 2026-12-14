@@ -94,3 +94,24 @@ describe('textChatStatus.output usage (1521)', () => {
     for (const usage of bad) expect(textChatStatus.output.safeParse({ ...base, usage }).success).toBe(false);
   });
 });
+
+describe('textChatStatus.input withUsage (1521)', () => {
+  it('accepts no flag (older web bundles) and a boolean flag', () => {
+    expect(textChatStatus.input.safeParse({}).success).toBe(true);
+    expect(textChatStatus.input.safeParse({ withUsage: true }).success).toBe(true);
+    expect(textChatStatus.input.safeParse({ withUsage: false }).success).toBe(true);
+  });
+
+  it('refuses a non-boolean flag and unknown keys (strict input)', () => {
+    expect(textChatStatus.input.safeParse({ withUsage: 'yes' }).success).toBe(false);
+    expect(textChatStatus.input.safeParse({ withUsage: 1 }).success).toBe(false);
+    expect(textChatStatus.input.safeParse({ other: true }).success).toBe(false);
+  });
+
+  it('the pre-1521 output shape (no usage) still parses, and so does the new one', () => {
+    const base = { available: true, on: true, allowed: true, budgetBlocked: false, inboxReaderAvailable: false };
+    expect(textChatStatus.output.parse(base)).toEqual(base);
+    const usage = { usedPercent: 10, level: 'ok' as const, resetsOn: '2027-01-01' };
+    expect(textChatStatus.output.parse({ ...base, usage })).toEqual({ ...base, usage });
+  });
+});

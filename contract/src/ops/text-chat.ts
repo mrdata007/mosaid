@@ -41,7 +41,11 @@ export type AiUsage = z.infer<typeof AiUsage>;
  */
 export const textChatStatus = defineOp({
   name: 'text_chat.status',
-  input: z.strictObject({}),
+  /**
+   * `withUsage: true` asks for `usage` (1521). Without it the output is exactly the pre-1521 shape, so a tab
+   * still running an older web bundle (strict output) keeps parsing it. The current web always sends it.
+   */
+  input: z.strictObject({ withUsage: z.boolean().optional() }),
   output: z.strictObject({
     available: z.boolean(),
     /** The company's switch (companies.text_chat). */
@@ -52,7 +56,7 @@ export const textChatStatus = defineOp({
     budgetBlocked: z.boolean(),
     /** Whether the server's document reader worker is enabled (INBOX_READER != 'off'). */
     inboxReaderAvailable: z.boolean(),
-    /** The month's share used (1521). The API always sends it; optional so an older server still parses. */
+    /** The month's share used (1521). Sent only when asked (`withUsage: true`) and the database has 1521. */
     usage: AiUsage.optional(),
   }),
   shop: true,
