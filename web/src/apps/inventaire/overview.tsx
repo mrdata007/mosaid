@@ -17,6 +17,7 @@ import { formatMoney } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { fold } from '../../shell/global-search-pages';
+import '../../views/bureau/bureau.css';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dropdown } from '../../views/Dropdown';
 import { TruckIcon, InOutIcon, SwapIcon, LayersIcon, GearIcon } from '../../views/icons';
@@ -178,10 +179,12 @@ export function FirstCountHeader({ canCount }: { canCount: boolean }) {
           )}
         </div>
       )}
-      <p className="o-stock-first__counted">
-        {i18n.t('overview.firstCount.counted', { ns: 'inventaire', count: p.countedItems, total: p.totalItems })}
-      </p>
-      <progress max={Math.max(1, p.totalItems)} value={p.countedItems} aria-hidden="true" />
+      <div className="o-stock-first__progress">
+        <p className="o-stock-first__counted">
+          {i18n.t('overview.firstCount.counted', { ns: 'inventaire', count: p.countedItems, total: p.totalItems })}
+        </p>
+        <progress max={Math.max(1, p.totalItems)} value={p.countedItems} aria-hidden="true" />
+      </div>
       {canCount && (
         <Link className="o-btn o-btn--primary" to={`${BASE}/ajustements/new`} state={{ scope: 'area' }}>{label(k('firstCount.start'))}</Link>
       )}
@@ -210,7 +213,7 @@ function RecentMovements() {
               <div>
                 <strong><bdi>{move.itemName}</bdi></strong>
                 <small>
-                  {i18n.t(`moveType.${move.type}`, { ns: 'inventaire' }) + ' · '}
+                  {i18n.t(`moveType.${move.type}`, { ns: 'inventaire' }) + ' '}
                   <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time>
                 </small>
               </div>
@@ -275,15 +278,15 @@ export function InventaireOverview() {
     );
   };
   return (
-    <div className="o-opcards-view">
+    <div className="o-opcards-view" data-bureau={showStubs() ? undefined : 'inventory'}>
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} middle={!showStubs() && (
         <input className="o-input o-opcards-search" type="search" aria-label={label(k('search'))}
           placeholder={label(k('search'))} value={search} onChange={e => setSearch(e.target.value)} />
       )} />
       <div className="o-content o-opcards-content">
+        {!showStubs() && grants(granted, ['stock.view_movements']) && <FirstCountHeader canCount={grants(granted, ['stock.post'])} />}
         {body()}
         {!showStubs() && !seeReceipts && <p className="o-settings__desc o-stock-access">{i18n.t('overview.receiptsAccess', { ns: 'inventaire' })}</p>}
-        {!showStubs() && grants(granted, ['stock.view_movements']) && <FirstCountHeader canCount={grants(granted, ['stock.post'])} />}
         {!showStubs() && grants(granted, ['stock.view_movements']) && <RecentMovements />}
       </div>
     </div>
