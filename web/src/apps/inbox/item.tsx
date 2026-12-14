@@ -21,7 +21,9 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { CloseIcon, TrashIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { formatQty } from '../../views/list/widgets';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import '../../views/bureau/bureau.css';
 import { BinEvent } from './events';
 import { canAcceptExternal, canBin, canConfirmNotHr, canReleaseFromRh, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
@@ -440,11 +442,12 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   const item = q.data;
+  const bureau = !showStubs();
   const title = item ? (item.reference ?? item.partnerName ?? item.readPartnerName ?? t('item.untitled', { date: localText(item.receivedAtLocal) })) : t('title');
   const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} heading={!item} />} />;
   if (q.isPending || q.isError || !item)
     return (
-      <div className="o-form-view o-inbox">
+      <div className="o-form-view o-inbox" data-bureau={bureau ? 'form' : undefined} data-form={bureau ? '' : undefined}>
         {head}
         <div className="o-content">{q.isPending ? <Loading rows={6} /> : <ErrorState error={q.error} onRetry={() => void q.refetch()} message={q.error ? t(`errors.${inboxCode(q.error)}`) : undefined} />}</div>
       </div>
@@ -458,7 +461,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
     || (item.hrGate === 'hr' && reason === 'hr_routed');
 
   return (
-    <div className="o-form-view o-inbox">
+    <div className="o-form-view o-inbox" data-bureau={bureau ? 'form' : undefined} data-form={bureau ? '' : undefined}>
       {head}
       <div className="o-content o-form-bg">
         <div className="o-statusbar">

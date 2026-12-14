@@ -12,8 +12,11 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { formatQty } from '../../views/list/widgets';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import '../../views/bureau/bureau.css';
 import { localText } from './logic';
+import './inbox.css';
 
 type Draft = z.infer<typeof AiDraftRow>;
 
@@ -153,8 +156,9 @@ export function ProposalsPage() {
     }
   }
 
+  const bureau = !showStubs();
   return (
-    <div className="o-list-view">
+    <div className="o-list-view o-inbox-proposals" data-bureau={bureau ? 'list' : undefined} data-std={bureau ? '' : undefined}>
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-proposals">
         <p className="o-inbox__muted">{t('proposals.help')}</p>
