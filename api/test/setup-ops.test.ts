@@ -1393,7 +1393,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // sage-task-1
   'bank_accounts.list': async () => ({}),
   'bank_accounts.add': async () => ({
-    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: 'TEST 0000 0000',
+    clientEventId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive', rib: '011780000012345678901296',
   }),
   'bank_accounts.edit': async () => ({
     clientEventId: randomUUID(), accountId: randomUUID(), label: 'Compte fictif', bankName: 'Banque fictive',

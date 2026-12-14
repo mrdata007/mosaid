@@ -1,11 +1,28 @@
 // Moroccan RIB control key (ISO 7064 MOD 97-10 national check; see src/rib.ts).
 import { describe, expect, it } from 'vitest';
-import { AdminPaymentAccountBody, isValidRib, Rib } from '../src/index.js';
+import { AdminPaymentAccountBody, bankAccountsAdd, bankAccountsEdit, isValidRib, readRib, Rib, ribDigits } from '../src/index.js';
 
 // Published Moroccan example MA64 0115 1900 0001 2050 0053 4921 (iban.com/structure): the RIB is its last 24 digits.
 const VALID = '011519000001205000534921';
 
 describe('isValidRib', () => {
+  it('uses the same bank and payroll rule and identifies bad length separately from a bad key', () => {
+    const id = '00000000-0000-4000-8000-000000000005';
+    const base = { clientEventId: id, label: 'TEST', bankName: 'TEST' };
+    for (const [rib, error] of [
+      [VALID, null], ['0115 1900-0001.2050 0053 4921', null], ['٠١١٥١٩٠٠٠٠٠١٢٠٥٠٠٠٥٣٤٩٢١', null],
+      [VALID.slice(1), 'rib_length'], [VALID + '0', 'rib_length'], ['1234', 'rib_length'],
+      [VALID + 'A', 'rib_length'], ['011519000001205000534922', 'rib_invalid'],
+    ] as const) {
+      expect(readRib(rib).error).toBe(error);
+      expect(ribDigits(rib)).toBe(error ? null : VALID);
+      expect(bankAccountsAdd.input.safeParse({ ...base, rib }).success).toBe(!error);
+      expect(bankAccountsEdit.input.safeParse({ ...base, accountId: id, rib }).success).toBe(!error);
+    }
+    expect(bankAccountsEdit.input.safeParse({ ...base, accountId: id }).success).toBe(true);
+    expect(bankAccountsAdd.input.safeParse(base).success).toBe(false);
+  });
+
   it('accepts the known valid RIB', () => {
     expect(isValidRib(VALID)).toBe(true);
   });

@@ -117,10 +117,11 @@ describe('POST /v1/payroll/payslips/:id/pdf', () => {
     const p = pdfPieces(bytes);
     for (const s of ['Couture Fictive SARL', "5 rue de l'Essai, Fès", "N° d'affiliation CNSS : 1122334", 'Salariée fictive bulletin',
       'N° CNSS : TBULL001', 'Emploi / catégorie : Couturière', "Date d'embauche : 01/01/2019", 'Jours payés : 26 j',
-      'Payé le : 28/02/2026 — par virement', '5 000,00 DH']) {
+      'Paiement prévu le : 28/02/2026 — par virement', 'Aucun règlement des salaires enregistré', '5 000,00 DH']) {
       expect(p, s).toContain(s);
     }
     expect(p.some((x) => x.startsWith('N° BP-2026-0001 — Période : février 2026'))).toBe(true);
+    expect(p.join(' ')).not.toContain('Payé le');
     expect(await files()).toBe(before);
   });
 

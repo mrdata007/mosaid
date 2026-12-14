@@ -21,6 +21,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { listEmpty } from '../../views/states/FilterEmpty';
 import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
+import { DuplicateEmployee, EmployeeSheet } from './employee-actions';
 import { AddPhotoDialog } from './photo';
 import { HourlyCostAction } from './wage';
 import { PayPanel } from './pay';
@@ -189,7 +190,11 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
       : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: EDIT,
           errorKeys: { employee_already_active: k('actions.alreadyActive') },
           run: (c, x) => c.callOp(workersSave, { id: x.id, active: true }) };
-    return [{ id: 'print', labelKey: k('actions.print'), stub: true }, archive, { id: 'duplicate', labelKey: k('actions.duplicate'), stub: true }];
+    return [
+      { id: 'print', labelKey: k('actions.print'), needs: ['employees.view'], dialog: EmployeeSheet },
+      archive,
+      { id: 'duplicate', labelKey: k('actions.duplicate'), needs: EDIT, dialog: DuplicateEmployee },
+    ];
   },
   left: [
     { ...char('trade'), widget: 'selection', useOptions: tradeOptions, set: (d, v) => ({ ...d, trade: typeof v === 'string' ? v : '' }) },

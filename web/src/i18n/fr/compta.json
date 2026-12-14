@@ -1841,7 +1841,7 @@
     "label": "Libellé",
     "bankName": "Banque",
     "rib": "RIB",
-    "ribHint": "Saisissez le RIB (au moins 4 chiffres).",
+    "ribHint": "Saisissez les 24 chiffres du RIB, y compris les 2 chiffres de la clé.",
     "ribKeepHint": "Laissez vide pour conserver le RIB actuel.",
     "status": "Statut",
     "active": "Actif",
@@ -1858,7 +1858,8 @@
     "confirmDeactivate": "Désactiver ce compte bancaire ?",
     "invalidLabel": "Saisissez un libellé pour le compte.",
     "invalidBank": "Saisissez le nom de la banque.",
-    "invalidRib": "Saisissez un RIB valide (au moins 4 chiffres).",
+    "invalidRib": "Le RIB doit contenir exactement 24 chiffres.",
+    "invalidRibKey": "La clé du RIB est incorrecte. Vérifiez les 2 derniers chiffres et le numéro sur votre relevé bancaire.",
     "addTitle": "Ajouter un compte bancaire",
     "editTitle": "Modifier le compte bancaire"
   },

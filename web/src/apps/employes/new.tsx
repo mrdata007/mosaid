@@ -5,7 +5,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { workersSave } from '@erp/contract';
 import { useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -27,8 +27,9 @@ export function NewEmployeePage() {
   const [fileId, setFileId] = useState(() => crypto.randomUUID());
   const uploaded = useRef<string | null>(null);
   const [name, setName] = useState('');
-  const [trade, setTrade] = useState('');
-  const [kind, setKind] = useState<string>('journalier');
+  const job = useLocation().state?.job;
+  const [trade, setTrade] = useState<string>(() => typeof job?.trade === 'string' ? job.trade.slice(0, 60) : '');
+  const [kind, setKind] = useState<string>(() => WORKER_KINDS.find((k) => k === job?.kind) ?? 'journalier');
   const [face, setFace] = useState<File | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -165,6 +165,8 @@ const CONFLICT: readonly DbCode[] = [
   'payments_exist',
   'rib_missing',
   'rib_invalid',
+  'rib_length',
+  'rib_unreadable',
   'transfer_already_paid',
   'transfer_exists',
   // 1171 (P1-12)
@@ -234,6 +236,8 @@ const DETAIL_CODES: readonly string[] = [
   // Payroll C8 (1003, 1037): names the person/account with missing/invalid RIB, or last batch date|total on transfer_exists
   'rib_missing',
   'rib_invalid',
+  'rib_length',
+  'rib_unreadable',
   'transfer_exists',
   // 1483: the number of the ordre de virement a payment is already in
   'already_in_letter',

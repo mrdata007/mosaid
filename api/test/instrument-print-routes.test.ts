@@ -12,7 +12,7 @@ import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
 let db: TestDb, company: SeededCompany, pool: ReturnType<typeof poolFor>, app: ReturnType<typeof buildServer>;
 let cheque: string, lcn: string, bankId: string;
-const rib = '007000000000000000006789';
+const rib = '007000000000000000796789';
 const sessionHash = (name: string) => createHash('sha256').update('test-print-' + name).digest('hex');
 const settings = { ...DEFAULT_PRINT_PROFILE, sheet: 'exact' as const };
 const route = (path: string, payload: object = {}, who = 'buyer', lang = 'fr') => app.inject({
@@ -399,7 +399,7 @@ it('does not bind a changed same-bank RIB on lookup or carry its calibration thr
   const state = () => db.asAdmin(q => q<{ accounts: Record<string,string>; revision: number }>('SELECT accounts,revision FROM printer_profiles WHERE id=$1', [id]));
   const before = await state();
   const edit = await op('bank_accounts.edit', { clientEventId: randomUUID(), accountId: bankId,
-    label: 'Essai', bankName: 'Banque test', rib: '007000000000000000007890' }, 'owner');
+    label: 'Essai', bankName: 'Banque test', rib: '007000000000000000867890' }, 'owner');
   expect(edit.statusCode, edit.body).toBe(200);
   const changed = await state();
   expect(changed[0]?.accounts).toEqual(before[0]?.accounts);

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { ribDigits, type PayTransferFileRequest, type z } from '@erp/contract';
+import { readRib, type PayTransferFileRequest, type z } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 
@@ -147,12 +147,11 @@ export async function validateAndUnsealTransferData(
       masterKey, raw.company_id, 'bank', bank.id, bank.rib_key_id, bank.wrapped_key, bank.rib_enc_b64,
     );
   } catch {
-    throw new ApiError(409, 'rib_invalid', bank.label);
+    throw new ApiError(409, 'rib_unreadable', bank.label);
   }
-  const emitterRib = ribDigits(emitterPlain);
-  if (!emitterRib) {
-    throw new ApiError(409, 'rib_invalid', bank.label);
-  }
+  const emitter = readRib(emitterPlain);
+  if (emitter.error) throw new ApiError(409, emitter.error, bank.label);
+  const emitterRib = emitter.digits;
 
   if (raw.beneficiaries.length === 0) {
     throw new ApiError(409, 'run_empty');
@@ -171,12 +170,11 @@ export async function validateAndUnsealTransferData(
         masterKey, raw.company_id, 'employee', b.employee_id, b.rib_key_id, b.wrapped_key, b.rib_enc_b64,
       );
     } catch {
-      throw new ApiError(409, 'rib_invalid', b.display_name);
+      throw new ApiError(409, 'rib_unreadable', b.display_name);
     }
-    const valid = ribDigits(plain);
-    if (!valid) {
-      throw new ApiError(409, 'rib_invalid', b.display_name);
-    }
+    const account = readRib(plain);
+    if (account.error) throw new ApiError(409, account.error, b.display_name);
+    const valid = account.digits;
     beneficiaries.push({
       employeeId: b.employee_id,
       displayName: b.display_name,

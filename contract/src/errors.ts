@@ -388,6 +388,8 @@ export const DB_CODES = [
   'payments_exist',
   'rib_missing',
   'rib_invalid',
+  'rib_length',
+  'rib_unreadable',
   'transfer_already_paid',
   'transfer_exists',
   // 1171 (P1-12): a cash / cheque wage payment for people in the run's exported, not voided transfer file (409).

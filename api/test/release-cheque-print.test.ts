@@ -22,7 +22,7 @@ let app: ReturnType<typeof buildServer>;
 let bankAccountId = '';
 let chequeBookId = '';
 
-const rib = '007000000000000000006789';
+const rib = '007000000000000000796789';
 const settings = { ...DEFAULT_PRINT_PROFILE, sheet: 'exact' as const };
 
 async function op(name: string, who: string, payload: object = {}, lang = 'fr') {

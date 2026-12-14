@@ -24,6 +24,7 @@ import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { formatDateValue } from '../../views/list/widgets';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { invalidatePayroll, useEventFor, useWrite } from './fill';
@@ -600,7 +601,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
           ) : (
             <ul className="o-pa-change-list">
               {summary.payments.map((p) => {
-                const methodInfo = `${p.paidOn} · ${t(`payments.methods.${p.method}`)}`;
+                const methodInfo = `${formatDateValue(p.paidOn)} · ${t(`payments.methods.${p.method}`)}`;
                 const sourceInfo = [p.bankAccountLabel ?? p.cashRegisterName, p.reference].filter(Boolean).join(' · ');
                 return (
                   <li key={p.id} className="o-pa-row">
