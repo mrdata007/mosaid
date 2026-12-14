@@ -7,6 +7,8 @@ import { CheckIcon, LockIcon } from '../views/icons';
 import { base, stroke } from '../views/icons-shell';
 import './usage-meter.css';
 
+const PCT = ' %';
+
 function WarnIcon({ className }: { className?: string }) {
   return (
     <svg {...base} className={className}>
@@ -49,7 +51,7 @@ export function UsageMeter({ percent, level, label, children, className }: Usage
           <span className="mo-usage__fill" style={{ inlineSize: `${pct}%` }} />
         </span>
         <bdi className="mo-usage__pct" dir="ltr" aria-hidden="true">
-          {pct} %
+          {pct}{PCT}
         </bdi>
       </div>
       {children && <div className="mo-usage__text">{children}</div>}

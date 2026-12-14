@@ -33,6 +33,7 @@ function baseOps(over: {
   permissions?: string[];
   voice?: Partial<{ available: boolean; on: boolean; isOwner: boolean }>;
   text?: Partial<{ available: boolean; on: boolean; allowed: boolean; budgetBlocked: boolean; inboxReaderAvailable: boolean }>;
+  usage?: { usedPercent: number; level: 'ok' | 'near' | 'exhausted'; resetsOn: string };
   extra?: FixtureEntry[];
 } = {}): FixtureEntry[] {
   return [
@@ -73,6 +74,7 @@ function baseOps(over: {
       allowed: over.text?.allowed ?? true,
       budgetBlocked: over.text?.budgetBlocked ?? false,
       inboxReaderAvailable: over.text?.inboxReaderAvailable ?? true,
+      ...(over.usage ? { usage: over.usage } : {}),
     }),
   ];
 }
@@ -622,6 +624,76 @@ describe('UX-03: Mosaid IA budget-reached state & naming (FR & AR)', () => {
     await waitFor(() => expect(within(dialog).getAllByText('Budget Mosaid IA du mois atteint.')).toHaveLength(1));
     expect(within(dialog).getByRole('link', { name: 'Choisir une formule' })).toHaveAttribute('href', '/abonnement');
     expect(within(dialog).getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212600000000');
+  });
+});
+
+describe('1521: Mosaid IA usage bar in the panel', () => {
+  async function openPanel(ops: FixtureEntry[], routes?: RouteFixtures, name = 'Ouvrir Mosaid IA') {
+    const user = userEvent.setup();
+    renderInShell({ ops, routes });
+    await user.click(await screen.findByRole('button', { name }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    return { user, dialog };
+  }
+
+  it('shows the share used and the reset day (ok level)', async () => {
+    const { dialog } = await openPanel(baseOps({ usage: { usedPercent: 42, level: 'ok', resetsOn: '2027-01-01' } }));
+    const bar = within(dialog).getByRole('progressbar', { name: 'Mosaid IA ce mois-ci' });
+    expect(bar).toHaveAttribute('aria-valuenow', '42');
+    expect(within(dialog).getByText('Mosaid IA ce mois-ci : 42 % utilisé. Remise à zéro le 01/01/2027.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/s'arrête jusqu'au/)).toBeNull();
+    expect(dialog.querySelector('.mo-usage')).toHaveAttribute('data-level', 'ok');
+  });
+
+  it('near: warns that Mosaid IA stops at 100 %', async () => {
+    const { dialog } = await openPanel(baseOps({ usage: { usedPercent: 86, level: 'near', resetsOn: '2027-01-01' } }));
+    expect(dialog.querySelector('.mo-usage')).toHaveAttribute('data-level', 'near');
+    expect(within(dialog).getByText("À 100 %, Mosaid IA s'arrête jusqu'au 01/01/2027.")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Message à Mosaid IA')).not.toBeDisabled();
+  });
+
+  it('budget blocked: the bar reads 100 % with the reset day, next to the single budget card', async () => {
+    const { dialog } = await openPanel(
+      baseOps({ text: { budgetBlocked: true }, usage: { usedPercent: 100, level: 'exhausted', resetsOn: '2027-01-01' } }),
+    );
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(dialog.querySelector('.mo-usage')).toHaveAttribute('data-level', 'exhausted');
+    expect(within(dialog).getByText('Remise à zéro le 01/01/2027.')).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Budget Mosaid IA du mois atteint.')).toHaveLength(1);
+  });
+
+  it('a refused turn flips the bar to 100 % at once, even if the last status said 97 %', async () => {
+    const { user, dialog } = await openPanel(baseOps({ usage: { usedPercent: 97, level: 'near', resetsOn: '2027-01-01' } }), {
+      'POST /v1/text-chat/message': { status: 403, body: { code: 'ai_budget_exceeded' } },
+    });
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '97');
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Test{Enter}');
+    await waitFor(() => expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100'));
+    expect(dialog.querySelector('.mo-usage')).toHaveAttribute('data-level', 'exhausted');
+  });
+
+  it('no bar when the server sends no share (older server)', async () => {
+    const { dialog } = await openPanel(baseOps());
+    expect(within(dialog).queryByRole('progressbar')).toBeNull();
+  });
+
+  it('no bar when Mosaid IA is off for the company', async () => {
+    const { dialog } = await openPanel(baseOps({ text: { on: false }, usage: { usedPercent: 10, level: 'ok', resetsOn: '2027-01-01' } }));
+    expect(within(dialog).queryByRole('progressbar')).toBeNull();
+  });
+
+  it('AR: Arabic line, Western digits, figures isolated', async () => {
+    await setLanguage('ar', document, '');
+    const { dialog } = await openPanel(
+      baseOps({ usage: { usedPercent: 42, level: 'ok', resetsOn: '2027-01-01' } }),
+      undefined,
+      'فتح Mosaid IA',
+    );
+    expect(within(dialog).getByRole('progressbar', { name: 'Mosaid IA هذا الشهر' })).toHaveAttribute('aria-valuenow', '42');
+    const line = within(dialog).getByText(/مستعمل/);
+    expect(line.textContent).toContain('\u206642 %\u2069');
+    expect(line.textContent).toContain('\u206601/01/2027\u2069');
+    expect(line.textContent).not.toMatch(/[\u0660-\u0669]/);
   });
 });
 
