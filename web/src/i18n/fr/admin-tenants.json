@@ -11,7 +11,8 @@
   },
   "period": {
     "quarterly": "Trimestriel",
-    "yearly": "Annuel (12 mois pour le prix de 10)"
+    "yearly": "Annuel (12 mois pour le prix de 10)",
+    "monthly": "Mensuel (ancienne formule)"
   },
   "periodShort": {
     "quarterly": "Trimestriel",
@@ -108,6 +109,7 @@
     "graceUntil": "Accès complet jusqu'au",
     "subscription": "Abonnement choisi",
     "subscriptionValue": "{{plan}}, {{period}}, {{amount}} TTC",
+    "subscriptionMonthlyClosed": "{{plan}}, mensuel terminé. Prochain paiement : trimestriel {{quarter}} TTC ou annuel {{year}} TTC",
     "noSubscription": "Aucun abonnement choisi",
     "reference": "Référence à indiquer sur le virement",
     "timeline": "Historique",
@@ -146,7 +148,8 @@
     "suspended": "Cette entreprise est suspendue : réactivez-la avant d'enregistrer un virement.",
     "checkFirst": "Vérifiez d'abord la liste des paiements",
     "discountDropped": "Le prix convenu avec cette entreprise est inférieur à la grille : en changeant d'offre ou de période, cette remise est abandonnée.",
-    "dateRange": "La date du virement doit être comprise entre le {{min}} et aujourd'hui."
+    "dateRange": "La date du virement doit être comprise entre le {{min}} et aujourd'hui.",
+    "setupIncluded": "Dont {{fee}} HT de mise en service (première facture trimestrielle)."
   },
   "renewals": {
     "title": "Renouvellements",
@@ -161,6 +164,8 @@
     "colOwner": "Gérant",
     "kind_paid": "Abonnement",
     "kind_trial": "Essai",
+    "monthlyClosed": "Mensuel terminé",
+    "amountMonthlyClosed": "Trimestriel {{quarter}} ou annuel {{year}}",
     "in": "dans {{count}} jours",
     "in_one": "dans {{count}} jour",
     "today": "aujourd'hui",

@@ -370,6 +370,21 @@ describe('goods on an invoice', () => {
   });
 });
 
+describe('credit note mail', () => {
+  it('only a posted note of this company can be prepared for sending', async () => {
+    const c = await fresh();
+    const inv = await postedChairInvoice(c);
+    const cn = await createCredit(c, inv, [{ invoice_line_id: (await lineIds(inv))[0], qty: 1 }]);
+    const prepare = (company: InvoicingCo) =>
+      val<string>(company.as('office'), "SELECT app.sales_send_prepare('invoice', $1)->>'status' AS v", [cn]);
+    await expect(prepare(c)).rejects.toThrow('invalid_transition');
+    await postCredit(c, cn);
+    expect(await prepare(c)).toBe('posted');
+    await expect(prepare(await fresh())).rejects.toThrow('not_found');
+    await expect(val(c.as('office'), "SELECT customer_id AS v FROM app._sales_send_doc('invoice', $1)", [cn])).rejects.toThrow(/permission denied/);
+  });
+});
+
 describe('credit notes', () => {
   let c: InvoicingCo;
   let inv: string;

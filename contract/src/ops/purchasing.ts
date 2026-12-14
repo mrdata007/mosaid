@@ -446,7 +446,7 @@ export const purchaseOrdersSend = defineOp({
 /** purchases.manage. draft / sent -> cancelled (posted receipts stay). Otherwise invalid_transition. */
 export const purchaseOrdersCancel = defineOp({
   name: 'purchase_orders.cancel',
-  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id }),
+  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id, draftOnly: z.boolean().optional() }),
   output: Ok,
 });
 /**

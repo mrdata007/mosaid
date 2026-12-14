@@ -82,7 +82,19 @@ export function RenewalsPage() {
                     </span>
                   </td>
                   <td>{labels.plan(r.planTier)}</td>
-                  <td data-num>{r.amountTtcCentimes === null ? '' : formatDh(r.amountTtcCentimes)}</td>
+                  <td data-num>
+                    {r.monthlyClosed && r.amountTtcCentimes !== null && typeof r.yearlyTtcCentimes === 'number' ? (
+                      // review C of #646: an old monthly row: the quarter and the year of its tier, never the monthly amount
+                      <>
+                        {t('renewals.amountMonthlyClosed', { quarter: formatDh(r.amountTtcCentimes), year: formatDh(r.yearlyTtcCentimes) })}
+                        <span className="mo-tn-sub">{t('renewals.monthlyClosed')}</span>
+                      </>
+                    ) : r.amountTtcCentimes === null ? (
+                      ''
+                    ) : (
+                      formatDh(r.amountTtcCentimes)
+                    )}
+                  </td>
                   <td className="mo-tn-num">{r.lastPaymentOn ? formatDay(r.lastPaymentOn) : t('common.never')}</td>
                   <td>
                     {s.isAdmin && r.status !== 'suspended' && (

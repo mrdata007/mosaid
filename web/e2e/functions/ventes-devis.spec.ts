@@ -180,11 +180,29 @@ test('ventes: devis record', async ({ browser }) => {
   });
 
   await m.row(S, 'Dupliquer / Supprimer / Partager (gear)', async () => {
-    const c = take('draft');
+    const c = await takeBy('draft', async (x) => (await quote(x.quoteId)).status === 'draft');
     await go(c.quoteId);
-    const items = await gearItems(page!);
-    for (const x of ['Dupliquer', 'Supprimer', 'Partager']) expect(items).not.toContain(x);
-    throw new Skip('not in live: replica stubs (absent from the live gear)');
+    const before = await quote(c.quoteId);
+    await btn('Actions').click();
+    const copyAction = page!.getByRole('menuitem', { name: 'Dupliquer', exact: true });
+    await expect(copyAction).toBeVisible();
+    expect((await copyAction.boundingBox())!.height).toBeGreaterThanOrEqual((page!.viewportSize()?.width ?? 1280) < 768 ? 48 : 44);
+    await page!.keyboard.press('Escape');
+    await openMenu(page!, 'Partager');
+    await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
+    await page!.keyboard.press('Escape');
+    await openMenu(page!, 'Dupliquer');
+    await page!.getByRole('dialog').getByRole('button', { name: 'Nouveau devis' }).click();
+    await expect(page!).not.toHaveURL(new RegExp(c.quoteId));
+    await expect(page!).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
+    const id = page!.url().split('/').pop()!;
+    expect(await quote(id)).toMatchObject({ status: 'draft', customerId: before.customerId, ttcCentimes: before.ttcCentimes });
+    await openMenu(page!, 'Supprimer');
+    await page!.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
+    await expect.poll(async () => (await quote(id)).status).toBe('cancelled');
+    await go(id);
+    expect(await gearItems(page!)).not.toContain('Supprimer');
+    expect((await quote(c.quoteId)).status).toBe('draft');
   });
 
   void seed; void w;

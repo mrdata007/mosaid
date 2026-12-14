@@ -281,6 +281,20 @@
   font-weight: 500;
 }
 
+.o-fab-split-links,
+.o-fab-split-links a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+  overflow-wrap: anywhere;
+}
+
+.o-fab-split-links a,
+.o-fab-replan .o-field__input {
+  min-block-size: var(--mo-s-10);
+}
+
 /* dialogs */
 .o-fab-dialog__text {
   margin-block: 0 12px;
@@ -336,4 +350,9 @@
 .o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
   block-size: auto;
   flex-wrap: wrap;
+}
+
+[data-customer] [data-form="fabrication.run.form"] .o-form-dirty:has(> .o-btn--primary) > button {
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
 }

@@ -113,4 +113,25 @@ describe('upload link form', () => {
     await waitFor(() => expect(transport.calls.some((c) => c.name === 'inbox_links.create')).toBe(true));
     expect(transport.calls.find((c) => c.name === 'inbox_links.create')?.input).toMatchObject({ expiresDays: 365, maxFilesPerDay: 9 });
   });
+
+  it('renders Mosaid status badges with valid tones and shapes across all link states', async () => {
+    const active = { ...ROW, id: '11111111-1111-4111-8111-111111111111', label: 'Actif row', active: true, token: 'TOK' };
+    const waiting = { ...ROW, id: '22222222-2222-4222-8222-222222222222', label: 'Attente row', active: true, token: null };
+    const expired = { ...ROW, id: '33333333-3333-4333-8333-333333333333', label: 'Expire row', active: false, token: null };
+    const revoked = { ...ROW, id: '44444444-4444-4444-8444-444444444444', label: 'Revoque row', active: false, revokedAt: '2026-12-06T10:00:00Z', revokedAtLocal: '2026-12-06T10:00', token: null };
+    setup(true, true, [active, waiting, expired, revoked]);
+    await screen.findByText('Actif row');
+    const expected: [string, string, string][] = [
+      [active.id, 'success', 'ok'],
+      [waiting.id, 'warning', 'warn'],
+      [expired.id, 'primary', 'draft'],
+      [revoked.id, 'danger', 'danger'],
+    ];
+    for (const [id, tone, shape] of expected) {
+      const badge = document.querySelector(`tr[data-link="${id}"] .o-badge`)!;
+      expect(badge).toHaveAttribute('data-tone', tone);
+      expect(badge).toHaveAttribute('data-s', shape);
+      expect(badge.querySelector('svg')).not.toBeNull();
+    }
+  });
 });

@@ -38,6 +38,7 @@ export const inventory: Record<string, Column[]> = {
     choice('type', 'Type', 'النوع', 'move'),
     column('product', 'Produit', 'المنتج', 'text', value.product),
     column('location', 'Emplacement', 'الموقع', 'text', 'locationName'),
+    column('batch', 'Lot', 'الدفعة', 'code', 'batchNumber'),
     column('qty', 'Quantité', 'الكمية', 'qty', 'qtyBase'),
     column('unit', 'Unité', 'الوحدة', 'code', 'unitCode'),
     column('value', 'Valeur', 'القيمة', 'money', 'valueCentimes', ['stock_value.view']),

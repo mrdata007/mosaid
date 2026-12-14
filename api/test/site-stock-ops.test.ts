@@ -180,6 +180,11 @@ describe('locationId on stock.on_hand / stock.moves', () => {
     expect(mine.map((r) => r.sourceType).sort()).toEqual(['receipt_line', 'site_direct']);
     const wh = (await data<Page<Row>>('stock.moves', k, { locationId: C.cat.warehouse })).rows.filter((r) => r.receiptId === depot);
     expect(wh.map((r) => r.sourceType)).toEqual(['receipt_line']);
+    const receiptQuery = { picking: { kind: 'receipt', id: depot } };
+    expect(await data('stock.moves', tok(C, 'achats'), receiptQuery)).toMatchObject({
+      total: 1, rows: [{ receiptId: depot, valueCentimes: null }],
+    });
+    expect(await data('stock.moves', k, receiptQuery)).toMatchObject({ rows: [{ valueCentimes: expect.any(Number) }] });
     const all = (await data<Page<Row>>('stock.moves', k, {})).rows;
     expect(all.filter((r) => r.receiptId === null).every((r) => !['site_direct'].includes(r.sourceType))).toBe(true);
     expect(all.filter((r) => r.type === 'transfer_in' || r.type === 'transfer_out').every((r) => r.receiptId === null)).toBe(true);
@@ -189,6 +194,14 @@ describe('locationId on stock.on_hand / stock.moves', () => {
     expect(chiefRows.every((r) => r.receiptId === null)).toBe(true);
     const other = (await data<Page<Row>>('stock.moves', tok(Z, 'owner'), {})).rows;
     expect(other.some((r) => r.receiptId === direct || r.receiptId === depot)).toBe(false);
+    const picking = { kind: 'receipt', id: direct };
+    const page = await data<Page<Row>>('stock.moves', k, { picking, limit: 1 });
+    expect(page.total).toBe(2);
+    expect(page.rows.map(r => r.receiptId)).toEqual([direct]);
+    expect((await data<Page<Row>>('stock.moves', k, { picking, filters: ['incoming'] })).rows.map(r => r.sourceType)).toEqual(['receipt_line']);
+    for (const caller of [tok(Z, 'owner'), tok(C, 'chef_chantier')]) {
+      expect(await data('stock.moves', caller, { picking })).toMatchObject({ total: 0, rows: [] });
+    }
   });
 
   it('forbidden: other company -> 404, an unseen site store -> 404 (chief of another site), no stock.view_movements -> 403', async () => {

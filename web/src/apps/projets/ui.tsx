@@ -72,8 +72,8 @@ export function Row({ labelKey, children }: { labelKey: LabelKey; children: (id:
 }
 
 /** The company's employees (faces), for assignees and timesheet lines. */
-export function useEmployees() {
-  return useOp(employeesFaces, {});
+export function useEmployees(enabled = true) {
+  return useOp(employeesFaces, {}, { enabled });
 }
 
 export const employeeSource: Many2OneSource = {
@@ -86,7 +86,7 @@ export const employeeSource: Many2OneSource = {
   },
 };
 
-export function useEmployeeOptions(): Option[] {
-  const q = useEmployees();
+export function useEmployeeOptions(enabled = true): Option[] {
+  const q = useEmployees(enabled);
   return (q.data ?? []).map((e) => ({ value: e.id, label: e.displayName }));
 }

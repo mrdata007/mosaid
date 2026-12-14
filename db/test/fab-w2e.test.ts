@@ -9,6 +9,7 @@
 //               (CMUP 120000 / 12 = 10000). Levels B1 3, B2 10; item 13 for 130000.
 //   Scenario 2: used 8 (B1 -5, B2 -3) -> two lots out -> returned 1 waits (batch_required); the
 //               office names B2 -> B2 +1 / +10000 (70000 / 7 = 10000).
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedChair, seedCompany, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
@@ -375,6 +376,83 @@ describe('FAB-07.2: the office enters a line on the run', () => {
     await expect(add(s, s.as('worker'), crypto.randomUUID(), run, s.cat.wood, '1')).rejects.toThrow('forbidden_role');
     await t.asUser(s.as('office'), (q) => q('SELECT app.cancel_production_run($1, $2)', [run, 'erreur']));
     await expect(add(s, s.as('office'), crypto.randomUUID(), run, s.cat.wood, '1')).rejects.toThrow('run_closed');
+  });
+});
+
+describe('split planned work and remove untouched orders', () => {
+  it('replays the split migration without duplicating its constraints or child index', async () => {
+    await t.db.exec(readFileSync(new URL('../migrations/1516_split_run.sql', import.meta.url), 'utf8'));
+    expect(await t.asAdmin(q => q(`SELECT conname, convalidated FROM pg_constraint
+      WHERE conrelid = 'public.production_runs'::regclass AND conname IN ('production_runs_split_fk', 'production_runs_split_reason')
+      ORDER BY conname`))).toEqual([
+      { conname: 'production_runs_split_fk', convalidated: true },
+      { conname: 'production_runs_split_reason', convalidated: true },
+    ]);
+    expect(await t.asAdmin(q => q(`SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'production_runs'
+      AND indexname = 'production_runs_split_children'`))).toHaveLength(1);
+  });
+
+  const split = (ctx: UserCtx, run: string, qty = '0.125', reason = ' deuxième série ', event: string | null = crypto.randomUUID(), expected = '1') =>
+    t.asUser(ctx, (q) => q<{ id: string }>('SELECT app.split_production_run_once($1, $2, $3, $4, $5) AS id', [event, run, expected, qty, reason]));
+  const remove = (ctx: UserCtx, run: string, expected = '1') =>
+    t.asUser(ctx, (q) => q("SELECT app.cancel_production_run($1, 'doublon', $2)", [run, expected]));
+
+  it('keeps product, project, store, history and total, with exactly one child on replay and no stock movement', async () => {
+    const s = await fresh();
+    const ctx = s.as('office');
+    const project = (await t.asUser(ctx, (q) => q<{ id: string }>("SELECT app.create_project('Série', 'test/s.jpg') AS id")))[0]!.id;
+    const run = (await t.asUser(ctx, (q) => q<{ id: string }>('SELECT app.create_production_run_once(NULL, $1, 1, $2, $3) AS id', [s.prod.product, project, s.cat.warehouse])))[0]!.id;
+    const event = crypto.randomUUID();
+    const first = await split(ctx, run, '0.125', ' deuxième série ', event);
+    expect(await split(ctx, run, '0.125', 'deuxième série', event)).toEqual(first);
+    await expect(split(ctx, run, '0.2', 'deuxième série', event)).rejects.toThrow('invalid_event');
+    await expect(split(ctx, run)).rejects.toThrow('invalid_transition');
+    await expect(remove(ctx, run)).rejects.toThrow('invalid_transition');
+    const common = { product_id: s.prod.product, project_id: project, location_id: s.cat.warehouse, status: 'open' };
+    expect(await t.asUser(ctx, (q) => q('SELECT id, product_id, project_id, location_id, status, quantity::text, split_from_id, split_reason FROM production_runs WHERE project_id = $1 AND company_id = $2 ORDER BY number', [project, s.co.companyId]))).toEqual([
+      { ...common, id: run, quantity: '0.875', split_from_id: null, split_reason: null },
+      { ...common, id: first[0]!.id, quantity: '0.125', split_from_id: run, split_reason: 'deuxième série' },
+    ]);
+    await remove(ctx, first[0]!.id, '0.125');
+    expect(await t.asUser(ctx, (q) => q('SELECT status, cancel_reason FROM production_runs WHERE id = $1 AND company_id = $2', [first[0]!.id, s.co.companyId]))).toEqual([{ status: 'cancelled', cancel_reason: 'doublon' }]);
+    expect(await t.asAdmin((q) => q('SELECT id FROM stock_movements WHERE company_id = $1', [s.co.companyId]))).toEqual([]);
+  });
+
+  it('rejects ambiguous quantities, missing reason or event, foreign orders and shop staff', async () => {
+    const s = await fresh();
+    const ctx = s.as('office');
+    const run = await newRun(s);
+    for (const qty of ['0', '-1', '0.0001', '0.4999', '1', '2']) await expect(split(ctx, run, qty)).rejects.toThrow('invalid_event');
+    for (const why of [' ', 'x'.repeat(501)]) await expect(split(ctx, run, '0.1', why)).rejects.toThrow('invalid_event');
+    await expect(split(ctx, run, '0.1', 'test', null)).rejects.toThrow('invalid_event');
+    for (const action of [split, remove]) {
+      await expect(action(s.as('worker'), run)).rejects.toThrow('forbidden_role');
+      await expect(action((await fresh()).as('office'), run)).rejects.toThrow('not_found');
+    }
+    await remove(ctx, run);
+    await expect(split(ctx, run)).rejects.toThrow('invalid_transition');
+  });
+
+  it('never splits or removes closed, flagged, tapped or consumed orders, including pending material', async () => {
+    const s = await fresh();
+    const ctx = s.as('office');
+    const run = await newRun(s);
+    const flagged = await newRun(s);
+    const started = await newRun(s);
+    const closed = await newRun(s);
+    await t.asUser(ctx, (q) => q('SELECT app.close_production_run($1)', [closed]));
+    await t.asUser(ctx, (q) => q("SELECT app.set_run_abnormal($1, true, 'anomalie')", [flagged]));
+    await t.asUser(s.as('worker'), (q) => q("SELECT app.record_step_event($1, $2, $3, $4, 'start', now())", [crypto.randomUUID(), started, s.prod.s1, s.prod.e1]));
+    await receiveWood(s, s.cat.warehouse, '2', 200);
+    const usage = await propose(s, run, s.cat.wood, '1');
+    for (const id of [flagged, closed, started, run]) {
+      await expect(split(ctx, id)).rejects.toThrow('invalid_transition');
+      await expect(remove(ctx, id)).rejects.toThrow('invalid_transition');
+    }
+    await confirmLot(ctx, usage);
+    await expect(split(ctx, run)).rejects.toThrow('invalid_transition');
+    await expect(remove(ctx, run)).rejects.toThrow('invalid_transition');
+    expect(await level(s.cat.wood, s.cat.warehouse, null)).toBe('1.000');
   });
 });
 

@@ -36,7 +36,7 @@ import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/typ
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
-import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
+import { changedFields, createInput, duplicatePartner, partnerGear, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
@@ -821,8 +821,6 @@ function supplierDraft(rec: Supplier | null): SupplierDraft {
   };
 }
 
-const EDIT = ['partners.edit'] as const;
-
 /** The customer form's fields and Checker rules, on the supplier ops (suppliers.get / create / update). */
 export async function saveSupplier(client: ApiClient, d: SupplierDraft, rec: Supplier | null): Promise<string> {
   if (!rec) {
@@ -896,16 +894,13 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
     smartButtons: supplierSmartButtons,
     chatter: (r) => ({ recordType: 'supplier', recordId: r.id }),
     toDraft: supplierDraft,
+    duplicate: duplicatePartner,
     save: saveSupplier,
     saveErrorKeys: { ...shared.saveErrorKeys, arf_change_reason_required: 'compta:supplierCertificate.reasonRequired' },
     savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'ventes:clientForm.savedToChecker' : null),
     gear(r) {
       if (!r) return [];
-      return [
-        r.active
-          ? { id: 'archive', labelKey: 'ventes:clientForm.actions.archive', needs: EDIT, run: (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: false } }) }
-          : { id: 'unarchive', labelKey: 'ventes:clientForm.actions.unarchive', needs: EDIT, run: (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: true } }) },
-      ];
+      return partnerGear(r, (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: !r.active } }));
     },
   };
 }

@@ -412,6 +412,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'runs.close',
   'runs.create',
   'runs.set_abnormal',
+  'runs.split',
   'service_orders.delete',
   'service_orders.save',
   'site_requests.decide',

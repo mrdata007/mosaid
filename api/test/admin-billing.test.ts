@@ -168,6 +168,62 @@ describe('admin routes: roles, flow, errors', () => {
     const badBody = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'gold', period: 'quarterly' });
     expect(badBody.status).toBe(400);
   });
+
+  it('1518 review B: an old monthly choice takes no new payment (409 monthly_closed, nothing written); a quarterly choice reopens it, no setup fee', async () => {
+    const co = await seedCompany(t, 'Mensuel HTTP');
+    const day = await today();
+    const base = `/admin/v1/companies/${co.companyId}`;
+    await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    // the row as a version before 1392 wrote it, on a company that already paid by hand (the 1518 guard is newer than it)
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900, setup_ht_centimes = 0 WHERE company_id = $1`, [co.companyId]);
+      await q(`UPDATE companies SET plan_state = 'active', paid_until = $2::date + 20, grace_until = $2::date + 30 WHERE id = $1`, [co.companyId, day]);
+    });
+    const refused = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 35880, reference: 'VIR MENSUEL' });
+    expect([refused.status, refused.body.code]).toEqual([409, 'monthly_closed']);
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co.companyId])).toHaveLength(0);
+    await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 107640, reference: 'VIR TRIM' });
+    expect(paid.status).toBe(200);
+    expect(paid.body.data).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, ttcCentimes: 107640 });
+  });
+
+  it('review C of #646, end to end: the owner of a legacy monthly company is shown amounts staff can record without a 409', async () => {
+    for (const [name, paidBefore, pick, expected] of [
+      ['Mensuel bout HTTP payé', true, 0, { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 }],
+      ['Mensuel bout HTTP annuel', true, 1, { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 }],
+      ['Mensuel bout HTTP essai', false, 0, { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 }],
+    ] as const) {
+      const co = await seedCompany(t, name);
+      const day = await today();
+      const base = `/admin/v1/companies/${co.companyId}`;
+      await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+      await t.asAdmin(async (q) => {
+        await q(`SET LOCAL session_replication_role = replica`);
+        await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900, setup_ht_centimes = 0 WHERE company_id = $1`, [co.companyId]);
+        if (paidBefore) {
+          await q(`UPDATE companies SET plan_state = 'active', paid_until = $2::date + 20, grace_until = $2::date + 30 WHERE id = $1`, [co.companyId, day]);
+          await q(`INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                     list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+                   VALUES ($1, gen_random_uuid(), $2::date - 10, 'VIR MENSUEL', 'atelier', 'Atelier', 'monthly', $2::date - 10, $2::date + 20,
+                     29900, 29900, 2000, 5980, 35880, $3, $2::date - 10, '{}'::jsonb, '{}'::jsonb)`, [co.companyId, day, `FAC-1995-${String(name.length * 10 + pick).padStart(4, '0')}`]);
+        }
+      });
+      // what the owner's /abonnement reads (plan.status): no monthly amount, the next payment quarterly or yearly
+      const status = await op('plan.status', tok(co, 'owner'));
+      const sub = status.body.data!.subscription as Record<string, unknown>;
+      expect(sub).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, amountTtcCentimes: null });
+      const option = (sub.nextOptions as Record<string, unknown>[])[pick]!;
+      expect(option).toEqual(expected);
+      // staff record exactly that: the plan choice, then « Paiement reçu » with the owner's figure
+      const chosen = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: option.period });
+      expect(chosen.body.data).toMatchObject({ amountTtcCentimes: option.amountTtcCentimes, paymentRef: sub.paymentRef });
+      const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: option.amountTtcCentimes, reference: `VIR ${name.length}${pick}` });
+      expect([name, paid.status]).toEqual([name, 200]);
+      expect(paid.body.data).toMatchObject({ period: option.period, ttcCentimes: option.amountTtcCentimes, setupHtCentimes: option.setupHtCentimes });
+    }
+  });
 });
 
 describe('the RISMA invoice PDF', () => {
@@ -176,7 +232,8 @@ describe('the RISMA invoice PDF', () => {
     await sql(`INSERT INTO company_legal_details (company_id, legal_name, legal_form, ice, address, city) VALUES ($1, $2, 'SARL', '001122334000055', '5 rue Atlas', 'Rabat')`, [co.companyId, `${name} SARL`]);
     const base = `/admin/v1/companies/${co.companyId}`;
     await post(a, cookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
-    const paid = await post(a, cookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 107640, reference: null });
+    // 1518: the first quarter of a trial company carries the setup fee: (897,00 + 990,00) HT + 20 % = 2 264,40 TTC
+    const paid = await post(a, cookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 226440, reference: null });
     return { co, base, paid: paid.body.data as { paymentId: string; invoiceNumber: string } };
   }
 
@@ -207,9 +264,12 @@ describe('the RISMA invoice PDF', () => {
       'Facture Un SARL',
       '001122334000055',
       'Abonnement Mosaid Atelier, trimestriel',
-      '897,00 DH', // HT
-      '179,40 DH', // TVA 20 %
-      '1 076,40 DH', // TTC
+      '897,00', // the subscription line HT
+      'Frais de mise en service', // 1518: its own line
+      '990,00',
+      '1 887,00 DH', // HT
+      '377,40 DH', // TVA 20 %
+      '2 264,40 DH', // TTC
       'Total TTC',
     ]) {
       expect(text.includes(needle), needle).toBe(true);
@@ -244,7 +304,7 @@ describe('the RISMA invoice PDF', () => {
     const g = await adminCall(C.app, 'GET', `${base}/subscription`, { cookie: admCookieC });
     expect(g.body.invoiceIdentityComplete).toBe(false);
     // the same payment through a program that has the identity goes through
-    const ok = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 107640, reference: null });
+    const ok = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 226440, reference: null });
     expect(ok.status).toBe(200);
   });
 
@@ -252,14 +312,15 @@ describe('the RISMA invoice PDF', () => {
     const co = await seedCompany(t, 'Facture Six');
     const base = `/admin/v1/companies/${co.companyId}`;
     const c = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'pro', period: 'quarterly', amountHtCentimes: 120000, discountReason: 'Remise de lancement' });
-    expect(c.body.data).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 239700, amountTtcCentimes: 144000 });
+    // 1518: the discount is on the subscription only; the setup fee 1 990,00 HT is added in full: (1 200,00 + 1 990,00) HT + 20 % = 3 828,00
+    expect(c.body.data).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 239700, setupHtCentimes: 199000, amountTtcCentimes: 382800 });
     const noReason = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'pro', period: 'quarterly', amountHtCentimes: 120000 });
     expect([noReason.status, noReason.body.code]).toEqual([400, 'invalid_input']);
-    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 144000, reference: null });
+    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 382800, reference: null });
     expect(paid.status).toBe(200);
     const res = await dl(A, admCookie, base, (paid.body.data as { paymentId: string }).paymentId);
     const text = pdfTextLayer(res.rawPayload);
-    for (const needle of ['Abonnement Mosaid Pro, trimestriel', '2 397,00', 'Remise : Remise de lancement', '-1 197,00', '1 200,00 DH', '240,00 DH', '1 440,00 DH']) {
+    for (const needle of ['Abonnement Mosaid Pro, trimestriel', '2 397,00', 'Remise : Remise de lancement', '-1 197,00', 'Frais de mise en service', '1 990,00', '3 190,00 DH', '638,00 DH', '3 828,00 DH']) {
       expect(text.includes(needle), needle).toBe(true);
     }
     const g = await adminCall(A.app, 'GET', `${base}/subscription`, { cookie: admCookie });
@@ -299,8 +360,8 @@ describe('the customer API: a paying company follows the same read-only / blocke
     await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
     // before any payment: still on the trial, the owner already sees what to pay
     const pending = await op('plan.status', tok(co, 'owner'));
-    expect(pending.body.data).toMatchObject({ state: 'trial', access: 'full', subscription: { phase: 'pending', planTier: 'atelier', period: 'quarterly', amountHtCentimes: 89700, amountTtcCentimes: 107640, paidUntil: null } });
-    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 107640, reference: null });
+    expect(pending.body.data).toMatchObject({ state: 'trial', access: 'full', subscription: { phase: 'pending', planTier: 'atelier', period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, amountTtcCentimes: 226440, paidUntil: null } });
+    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 226440, reference: null });
     expect(paid.status).toBe(200);
     const k = tok(co, 'owner');
     const s = await op('plan.status', k);

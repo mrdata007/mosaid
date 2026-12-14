@@ -114,6 +114,7 @@ describe('release-projects-timesheets: Services project & timesheet lifecycle', 
       assigneeIds: [pointeurEmpId],
       deadline: '2026-06-15',
     });
+    expect(await data('tasks.get', prodA, { taskId })).toMatchObject({ projectId, projectStatus: 'accepted' });
 
     // 2. Consultant with timesheets.log logs own draft line, updates it, deletes a scratch draft, and cannot log for another employee
     const ownLine = (

@@ -1,13 +1,13 @@
 // V4a + verdict V4 Brief B + plan 4b Brief W: Ventes › Commandes › Commandes — the list (orders.list), the
 // read-only order form (orders.get) with Aperçu / Annuler / Verrouiller / Déverrouiller, the calendar
 // (orders.calendar), the aggregate, and Configuration › Paramètres (V-20) with its one live tick.
-import { mePermissions, ordersCancel, ordersLock } from '@erp/contract';
+import { mePermissions, ordersCancel, ordersGet, ordersLock, quotesCreate } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -20,7 +20,8 @@ import fr from '../../../i18n/fr/ventes.json';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { COMMANDES_CALENDAR } from '../commandes.analysis';
-import { demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
+import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
+import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -104,9 +105,56 @@ describe('Order form (V-03 order states)', () => {
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
-    // pilot build: the gear holds Imprimer only (the order PDF carries ANNULÉ)
+    // The cancelled record can be printed, copied and linked. It cannot be revived or deleted.
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Imprimer']);
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Imprimer', 'Dupliquer', 'Partager']);
+  });
+
+  it('copies line units, net amounts and discounts without order links, and refuses a change of price basis', () => {
+    const o = demoOrder('invoiced');
+    const order = { ...o, pricesIncludeVat: false, lines: [{ ...o.lines[0]!, qty: '1.125', orderedQty: '1125.000',
+      listPriceCentimes: 3000, discountBp: 1000, unitPriceCentimes: 2700 }] };
+    const copy = draftFromSale(order, false, 'retry');
+    expect(copy).toMatchObject({ customerId: o.customerId, clientEventId: 'retry', projectId: null, validUntil: null,
+      lines: [{ qty: 1.125, priceSource: 'manual', listPriceCentimes: 3000, discountBp: 1000, unitPriceCentimes: 2700 }] });
+    expect(copy!.lines[0]).not.toHaveProperty('orderLineId');
+    expect(copy!.lines[0]).not.toHaveProperty('priceRuleId');
+    expect(draftFromSale(order, true, 'other')).toBeNull();
+    expect(draftFromSale({ ...order, pricesIncludeVat: undefined }, true, 'old')).toBeNull();
+  });
+
+  it('requires fresh pricing when the company changes to TTC between preview and save', async () => {
+    const o = { ...demoOrder('cancelled'), pricesIncludeVat: false };
+    const { user, calls } = renderAt(`/a/ventes/commandes/${o.id}`, {
+      ops: [fixture(ordersGet, o), failure(quotesCreate, 409, 'price_basis_changed')],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Mettre en devis' }));
+    expect(await screen.findByText(/Vérifiez le mode HT ou TTC de la commande/)).toBeVisible();
+    expect(calls('quotes.create')).toHaveLength(1);
+    expect(calls('quotes.create')[0]!.input).toMatchObject({ expectedPricesIncludeVat: false });
+    expect(screen.queryByRole('button', { name: 'Mettre en devis' })).toBeNull();
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: /devis/i })).toBeVisible();
+  });
+
+  it('a cancelled order only proposes a new draft, never a second order or a deletion', async () => {
+    const o = { ...demoOrder('cancelled'), pricesIncludeVat: false };
+    const { user, calls } = renderAt(`/a/ventes/commandes/${o.id}`, { ops: [fixture(ordersGet, o)] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(await screen.findByRole('button', { name: 'Mettre en devis' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(calls('quotes.create')).toHaveLength(0);
+    expect(calls('orders.cancel')).toHaveLength(0);
+  });
+
+  it('read-only users can share a link but cannot make a copy', async () => {
+    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { permissions: ['sales.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Partager' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Supprimer/ })).toBeNull();
   });
 
   it('an unknown order shows the empty state with the way back', async () => {

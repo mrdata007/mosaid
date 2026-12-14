@@ -206,7 +206,8 @@ export const stockReorder = defineOp({
  * Search: item, location, batch (contains), reason (contains). valueCentimes from
  * stock_movement_values (null when the caller may not see it). locationId (0104): rows of that
  * location only (exact id; checked as in stock.on_hand: not_found for another company's or an unseen
- * site's store).
+ * site's store). A picking limits the same ledger to one visible receipt (including
+ * direct site consumption) or one delivery, including reversals.
  */
 export const stockMoves = defineOp({
   name: 'stock.moves',
@@ -218,7 +219,10 @@ export const stockMoves = defineOp({
     defaultSort: { field: 'date', dir: 'desc' },
   })
     .extend(GroupKey)
-    .extend({ locationId: Id.nullable().optional() }),
+    .extend({
+      locationId: Id.nullable().optional(),
+      picking: z.strictObject({ kind: z.enum(['receipt', 'delivery']), id: Id }).optional(),
+    }),
   output: listPage(
     z.strictObject({
       id: Id,
@@ -244,6 +248,7 @@ export const stockMoves = defineOp({
       valueCentimes: z.number().int().nullable(),
       // The receipt this row traces back to (receipt / receipt_line / site_direct rows), else null.
       receiptId: Id.nullable(),
+      deliveryNoteId: Id.optional(),
     }),
   ),
 });
@@ -419,6 +424,10 @@ export const runsGet = defineOp({
   input: z.strictObject({ runId: Id }),
   output: RunRow.extend({
     abnormalReason: z.string().nullable(),
+    canReplan: z.boolean().optional(),
+    splitFromId: Id.nullable().optional(),
+    splitReason: z.string().nullable().optional(),
+    splitChildren: z.array(RunRow.pick({ id: true, number: true, year: true, quantity: true, status: true })).optional(),
     /** W2-E (0680): the run's store (null = the default warehouse) and its name. */
     locationId: Id.nullable(),
     locationName: z.string().nullable(),

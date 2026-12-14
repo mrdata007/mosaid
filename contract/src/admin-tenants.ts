@@ -4,7 +4,7 @@
 // Not yet re-exported by index.ts (see the PR): import it by path until the line `export * from './admin-tenants.js';` is added.
 import { z } from 'zod';
 import { PAYMENT_REFERENCE_RE, SubscriptionPeriod } from './admin.js';
-import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
+import { PlanAccess, PlanState, PlanTier, SubscriptionNextOption } from './ops/plan.js';
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const noNul = (s: string): boolean => !s.includes('\u0000');
@@ -89,8 +89,11 @@ export const AdminRenewalRow = z.strictObject({
   ownerName: z.string().nullable(),
   ownerEmailMasked: z.string().nullable(),
   period: z.string().nullable(),
+  /** Review C: on an old monthly row (monthlyClosed) this is the quarter of its tier, and yearlyTtcCentimes the year. */
   amountTtcCentimes: z.number().int().nullable(),
   lastPaymentOn: Day.nullable(),
+  monthlyClosed: z.boolean().optional(),
+  yearlyTtcCentimes: z.number().int().nullable().optional(),
 });
 export const AdminRenewalsAnswer = z.strictObject({ rows: z.array(AdminRenewalRow), total: z.number().int() });
 
@@ -138,10 +141,19 @@ export const AdminTenantOverviewAnswer = z.strictObject({
       status: z.enum(['pending', 'active']),
       paymentRef: z.string(),
       amountHtCentimes: z.number().int(),
+      /** 1518: the setup fee still due on the next transfer; amountTtcCentimes includes it. */
+      setupHtCentimes: z.number().int().default(0),
       amountTtcCentimes: z.number().int(),
+      /** Review C of #646: an old monthly choice (it takes no payment); its next payment is one of nextOptions. */
+      monthlyClosed: z.boolean().optional(),
+      nextOptions: z.array(SubscriptionNextOption).nullable().optional(),
     })
     .nullable(),
-  priceGrid: z.array(z.strictObject({ planTier: PlanTier, label: z.string(), quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int() })),
+  /** 1518: a first quarterly payment of this company would carry the setup fee. */
+  setupDue: z.boolean().default(false),
+  priceGrid: z.array(
+    z.strictObject({ planTier: PlanTier, label: z.string(), quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int(), setupHtCentimes: z.number().int().default(0) }),
+  ),
   vatBp: z.number().int(),
   graceDays: z.number().int(),
   payments: z.array(
@@ -198,6 +210,8 @@ export const AdminActivateVirementAnswer = z.strictObject({
     paidUntil: Day,
     graceUntil: Day,
     ttcCentimes: z.number().int(),
+    /** 1518: the setup fee inside the amount (0 unless it is the company's first quarterly payment). */
+    setupHtCentimes: z.number().int().default(0),
     reference: z.string(),
   }),
 });

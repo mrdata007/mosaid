@@ -216,35 +216,37 @@ function ReadFields({ item }: { item: Item }) {
       {f.lines.length === 0 ? (
         <p className="o-inbox__muted">{t('item.noLines')}</p>
       ) : (
-        <table className="o-list o-inbox-item__lines">
-          <caption className="o-inbox-item__caption">{t('item.fields.lines')}</caption>
-          <thead>
-            <tr>
-              <th className="o-list__head">{t('item.lines.description')}</th>
-              <th className="o-list__head" data-num="">
-                {t('item.lines.qty')}
-              </th>
-              <th className="o-list__head" data-num="">
-                {t('item.lines.total')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {f.lines.map((l, i) => (
-              <tr key={i} className="o-list__row">
-                <td className="o-list__cell" dir="auto">
-                  {l.description ?? none}
-                </td>
-                <td className="o-list__cell" data-num="">
-                  {l.qty === undefined ? '' : formatQty(l.qty)}
-                </td>
-                <td className="o-list__cell" data-num="">
-                  {l.totalCentimes === undefined ? '' : <Money centimes={l.totalCentimes} />}
-                </td>
+        <div className="o-inbox-item__lines-wrap">
+          <table className="o-list o-inbox-item__lines">
+            <caption className="o-inbox-item__caption">{t('item.fields.lines')}</caption>
+            <thead>
+              <tr>
+                <th className="o-list__head">{t('item.lines.description')}</th>
+                <th className="o-list__head" data-num="">
+                  {t('item.lines.qty')}
+                </th>
+                <th className="o-list__head" data-num="">
+                  {t('item.lines.total')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {f.lines.map((l, i) => (
+                <tr key={i} className="o-list__row">
+                  <td className="o-list__cell" dir="auto">
+                    {l.description ?? none}
+                  </td>
+                  <td className="o-list__cell" data-num="">
+                    {l.qty === undefined ? '' : formatQty(l.qty)}
+                  </td>
+                  <td className="o-list__cell" data-num="">
+                    {l.totalCentimes === undefined ? '' : <Money centimes={l.totalCentimes} />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

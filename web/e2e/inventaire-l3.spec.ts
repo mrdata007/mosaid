@@ -27,6 +27,35 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+for (const lang of ['fr', 'ar']) {
+  test(`count controls fit before and after Tab (${lang})`, async ({ page }) => {
+    await l3(page);
+    await page.goto(`/a/inventaire/ajustements/${countId(1)}?lang=${lang}`);
+    const group = page.locator('.o-count__qty').first();
+    await expect(group).toBeVisible();
+    const check = async () => {
+      const rects = await group.evaluate((el) => {
+        const cell = el.closest('td, li')!.getBoundingClientRect();
+        return [...el.querySelectorAll('input, button')].map((control) => {
+          const box = control.getBoundingClientRect();
+          return { width: box.width, height: box.height, y: box.top, inset: Math.min(box.left - cell.left, cell.right - box.right) };
+        });
+      });
+      expect(rects).toHaveLength(3);
+      for (const rect of rects) {
+        expect(rect.inset).toBeGreaterThanOrEqual(0);
+        expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(48);
+        expect(Math.abs(rect.y - rects[0]!.y)).toBeLessThan(2);
+      }
+    };
+    await check();
+    await group.locator('input').fill('4');
+    await page.keyboard.press('Tab');
+    await expect(group.locator('button').last()).toBeFocused();
+    await check();
+  });
+}
+
 test.describe('L3 count sheet on a phone (375)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 

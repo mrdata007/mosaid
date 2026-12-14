@@ -117,6 +117,10 @@
   transform: scaleX(-1);
 }
 
+[dir='rtl'] .o-inbox__prev {
+  transform: none;
+}
+
 .o-inbox__muted {
   color: var(--o-color-muted);
 }
@@ -461,7 +465,7 @@ html[data-customer] .o-inbox[data-bureau="list"] {
     color: var(--mo-text-2);
     font-size: var(--mo-text-md);
     font-weight: 500;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color var(--mo-fast) ease, color var(--mo-fast) ease;
 
     &:hover {
       background: var(--bureau-page);
@@ -855,14 +859,22 @@ html[data-customer] .o-inbox[data-bureau="form"] {
     font-weight: 600;
   }
 
-  .o-inbox-item__lines {
-    inline-size: 100%;
+  .o-inbox-item__lines-wrap {
     margin-block-start: var(--mo-s-5);
-    border-collapse: separate;
-    border-spacing: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
     border: var(--bureau-border);
     border-radius: var(--mo-r-md);
-    overflow: hidden;
+    background: var(--bureau-card);
+  }
+
+  .o-inbox-item__lines {
+    inline-size: 100%;
+    margin-block-start: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 0;
+    border-radius: 0;
 
     thead th {
       background: var(--bureau-page);
@@ -871,6 +883,7 @@ html[data-customer] .o-inbox[data-bureau="form"] {
       font-weight: 600;
       color: var(--mo-muted);
       border-block-end: var(--bureau-border);
+      white-space: nowrap;
     }
 
     tbody td {
@@ -879,13 +892,20 @@ html[data-customer] .o-inbox[data-bureau="form"] {
       background: var(--bureau-card);
     }
 
+    tbody td:first-child {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     tbody tr:last-child td {
       border-block-end: 0;
     }
   }
 
   .o-inbox-item__caption {
-    padding-block-end: var(--mo-s-3);
+    padding: var(--mo-s-3) var(--mo-s-4);
+    background: var(--bureau-card);
+    border-block-end: var(--bureau-border);
     font-family: var(--mo-font-display);
     font-size: var(--mo-text-md);
     font-weight: var(--design-heading-weight);
@@ -1164,44 +1184,49 @@ html[data-customer] .o-inbox-proposals[data-bureau="list"] {
         flex: none;
       }
 
-      .o-list__cell[data-col="partner"],
-      .o-list__cell[data-col="label"] {
-        grid-column: 1;
-        grid-row: 1;
-        justify-content: flex-start;
-        text-align: start;
-        font-size: var(--mo-text-md);
-        font-weight: var(--mo-weight-bold);
-        overflow-wrap: anywhere;
+      &:not([data-bin]) {
+        .o-list__cell[data-col="partner"],
+        .o-list__cell[data-col="label"] {
+          grid-column: 1;
+          grid-row: 1;
+          justify-content: flex-start;
+          text-align: start;
+          font-size: var(--mo-text-md);
+          font-weight: var(--mo-weight-bold);
+          overflow-wrap: anywhere;
+        }
+
+        .o-list__cell[data-col="status"] {
+          grid-column: 2;
+          grid-row: 1;
+          justify-content: flex-end;
+        }
+
+        .o-list__cell[data-col="class"] {
+          grid-column: 1;
+          grid-row: 2;
+          justify-content: flex-start;
+          text-align: start;
+          color: var(--mo-text-2);
+          font-size: var(--mo-text-sm);
+        }
+
+        .o-list__cell[data-col="total"] {
+          grid-column: 2;
+          grid-row: 2;
+          justify-content: flex-end;
+          font-weight: var(--mo-weight-bold);
+        }
+
+        .o-list__cell[data-col="partner"]::before,
+        .o-list__cell[data-col="label"]::before,
+        .o-list__cell[data-col="status"]::before,
+        .o-list__cell[data-col="class"]::before,
+        .o-list__cell[data-col="total"]::before {
+          content: none;
+        }
       }
 
-      .o-list__cell[data-col="status"] {
-        grid-column: 2;
-        grid-row: 1;
-        justify-content: flex-end;
-      }
-
-      .o-list__cell[data-col="class"] {
-        grid-column: 1;
-        grid-row: 2;
-        justify-content: flex-start;
-        text-align: start;
-        color: var(--mo-text-2);
-        font-size: var(--mo-text-sm);
-      }
-
-      .o-list__cell[data-col="total"] {
-        grid-column: 2;
-        grid-row: 2;
-        justify-content: flex-end;
-        font-weight: var(--mo-weight-bold);
-      }
-
-      .o-list__cell[data-col="partner"]::before,
-      .o-list__cell[data-col="label"]::before,
-      .o-list__cell[data-col="status"]::before,
-      .o-list__cell[data-col="class"]::before,
-      .o-list__cell[data-col="total"]::before,
       .o-list__cell[data-col="actions"]::before {
         content: none;
       }

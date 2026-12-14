@@ -290,6 +290,22 @@ export const INVOICING_ENTRIES = [
                            'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
                                           FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
                            'paymentTermsText', i.payment_terms_text,
+                           'deliveryNotes', coalesce((
+                             SELECT json_agg(json_build_object('id', d.id, 'displayNumber',
+                                      app._doc_display_number('delivery_note', d.year, d.number)) ORDER BY d.year, d.number, d.id)
+                               FROM public.delivery_notes d
+                              WHERE d.company_id = i.company_id AND d.number IS NOT NULL AND d.id IN (
+                                SELECT dl.delivery_note_id FROM public.invoice_lines l
+                                  JOIN public.delivery_note_lines dl ON dl.company_id = l.company_id AND dl.id = l.delivery_note_line_id
+                                 WHERE l.company_id = i.company_id AND l.invoice_id = i.id
+                              )), '[]'::json),
+                           'ledgerEntries', CASE WHEN app.has_permission('ledger.view') THEN coalesce((
+                             SELECT json_agg(json_build_object('id', e.id, 'date', e.entry_date, 'journal', j.code,
+                                      'number', e.number, 'seq', e.seq) ORDER BY e.entry_date, e.seq)
+                               FROM public.ledger_entries e JOIN public.ledger_journals j
+                                 ON j.company_id = e.company_id AND j.id = e.journal_id
+                              WHERE e.company_id = i.company_id AND e.source_type = 'invoice' AND e.source_id = i.id
+                           ), '[]'::json) END,
                            -- W3-A1: VAT per rate, summed from the stored lines (display only)
                            'vatBreakdown', coalesce((
                              SELECT json_agg(json_build_object('vatRateBp', r.vat_rate_bp, 'htCentimes', r.ht, 'vatCentimes', r.vat) ORDER BY r.vat_rate_bp)

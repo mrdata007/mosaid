@@ -475,3 +475,43 @@ describe('the bin (Corbeille)', () => {
   });
 });
 
+describe('Bureau workspace opt-in (list, bin, item review)', () => {
+  it('opts the inbox list into Bureau with phone-card labels and RTL-isolated dates/references', async () => {
+    renderAt(BASE);
+    await rowsOf();
+    const root = document.querySelector('.o-inbox');
+    expect(root).toHaveAttribute('data-bureau', 'list');
+    expect(root).toHaveAttribute('data-std', '');
+    const table = screen.getByRole('table');
+    expect(table).toHaveAttribute('data-inbox-cards', '');
+    const row = rowOf(IB.invoice)!;
+    expect(row.querySelector('td[data-col="receivedAt"]')).toHaveAttribute('data-phone-label', 'Reçu le');
+    expect(row.querySelector('td[data-col="partner"]')).toHaveAttribute('data-phone-label', 'Tiers');
+    expect(row.querySelector('td[data-col="reference"] bdi[dir="ltr"]')).toHaveTextContent('FA-2026-0412');
+  });
+
+  it('keeps Corbeille phone-card cells in source order (receivedAt, sender, labeled class) with data-bin', async () => {
+    const { s } = renderAt(`${BASE}?f=bin`);
+    s.items.get(IB.failed)!.bin = { atLocal: '2026-11-10T09:00', byName: 'Samir Démo' };
+    await waitFor(() => expect(rowOf(IB.failed)).not.toBeNull());
+    const row = rowOf(IB.failed)!;
+    const table = row.closest('table')!;
+    expect(table).toHaveAttribute('data-bin', '');
+    expect(table).toHaveAttribute('data-inbox-cards', '');
+    const cols = [...row.querySelectorAll('td')].map((td) => td.getAttribute('data-col'));
+    expect(cols).toEqual(['receivedAt', 'sender', 'class', 'binnedAt', 'binnedBy', 'purgeOn', 'actions']);
+    expect(row.querySelector('td[data-col="class"]')).toHaveAttribute('data-phone-label', 'Type');
+  });
+
+  it('opts item review into Bureau form with a scrollable lines wrapper and pager chevrons', async () => {
+    renderAt(`${BASE}?item=${IB.invoice}`);
+    await screen.findByRole('heading', { name: 'FA-2026-0412' });
+    const root = document.querySelector('.o-inbox');
+    expect(root).toHaveAttribute('data-bureau', 'form');
+    expect(root).toHaveAttribute('data-form', '');
+    expect(document.querySelector('.o-inbox-item__lines-wrap > table.o-inbox-item__lines')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Page précédente' }).querySelector('.o-inbox__prev')).not.toBeNull();
+  });
+});
+
+

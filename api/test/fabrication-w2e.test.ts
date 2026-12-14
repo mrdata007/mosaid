@@ -131,6 +131,25 @@ describe('W2-E fabrication ops', () => {
     }
   });
 
+  it('runs.split links both orders, refuses shop and stale removal, and never replays twice', async () => {
+    const runId = await newRun(C.cat.vehicle);
+    const body = { clientEventId: randomUUID(), runId, expectedQuantity: 1, quantity: 0.125, reason: ' seconde série ' };
+    expect((await call('runs.split', shop(), body)).status).toBe(403);
+    expect((await call('runs.split', tok('owner'), { ...body, reason: ' ' })).body.code).toBe('invalid_input');
+    const { id } = await data<{ id: string }>('runs.split', tok('owner'), body);
+    expect(await data('runs.split', tok('owner'), body)).toEqual({ id });
+    expect(await data('runs.get', tok('owner'), { runId })).toMatchObject({
+      quantity: '0.875', canReplan: true, splitChildren: [{ id, quantity: '0.125', status: 'open' }],
+    });
+    expect(await data('runs.get', tok('owner'), { runId: id })).toMatchObject({
+      quantity: '0.125', locationId: C.cat.vehicle, splitFromId: runId, splitReason: 'seconde série',
+    });
+    const remove = { runId, reason: 'annulé', untouchedQuantity: 1 };
+    expect((await call('runs.cancel', tok('owner'), remove)).status).toBe(409);
+    await data('runs.cancel', tok('owner'), { ...remove, untouchedQuantity: 0.875 });
+    expect(await data('runs.get', tok('owner'), { runId })).toMatchObject({ status: 'cancelled', canReplan: false });
+  });
+
   it('usages.confirm: batchId absent keeps the lot on the line, null = automatic; usages.to_confirm gives the stored lot', async () => {
     const run = await newRun(C.cat.vehicle);
     const u = (

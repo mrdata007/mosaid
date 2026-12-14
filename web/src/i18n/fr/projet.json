@@ -182,6 +182,20 @@
     "site": "Chantier",
     "runs": "Fabrication"
   },
+  "timer": {
+    "title": "Temps de travail",
+    "stop": "Arrêter et vérifier",
+    "save": "Enregistrer en brouillon",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "leave": "Quitter le chronomètre ?",
+    "stay": "Revenir au chronomètre",
+    "close": "Quitter",
+    "discard": "Le temps et la description seront perdus.",
+    "unknown": "Vérifiez la feuille de temps avant de saisir une autre ligne. Réessayer garde la même référence.",
+    "running": "Laissez cette fenêtre ouverte pendant le travail. Aucun temps ne sera enregistré sans votre accord.",
+    "review": "Vérifiez les minutes entières et la date de début. Vous pouvez corriger la durée avant l’enregistrement."
+  },
   "actions": {
     "accept": "Accepter",
     "close": "Clôturer",
@@ -191,13 +205,21 @@
     "shareEdit": "Partager en édition",
     "timesheets": "Feuilles de temps",
     "archive": "Archiver",
+    "restore": "Désarchiver",
     "duplicate": "Dupliquer",
     "delete": "Supprimer",
     "start": "Lancer",
     "validate": "Valider",
     "deleteLine": "Supprimer"
   },
+  "taskCopy": {
+    "prepare": "Préparer la copie",
+    "help": "Vérifiez le titre, le projet, la description, le temps prévu, la priorité et les étiquettes avant d’enregistrer la copie. Les personnes, la date limite, les heures passées, les documents et les sous-tâches restent sur la tâche d’origine.",
+    "archive": "Archiver « {{title}} » ? La tâche quittera le tableau. Vous pourrez la retrouver avec le filtre Archivé. Ses heures et ses documents seront conservés.",
+    "restore": "Remettre « {{title}} » dans son étape du tableau ?"
+  },
   "banner": {
+    "taskArchived": "Tâche archivée. Les heures et les documents sont conservés.",
     "cancelled": "Projet annulé : {{reason}}",
     "closed": "Projet clôturé : lecture seule. Rouvrez-le pour le modifier.",
     "taskCancelled": "Tâche annulée : elle ne compte plus dans les tâches ouvertes."

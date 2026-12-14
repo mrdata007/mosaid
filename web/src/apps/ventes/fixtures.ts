@@ -255,9 +255,10 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       return { status: 200, body: { data: { orderId } } };
     } },
     { op: quotesCancel, answer: (input) => {
-      const q = quotes.get((input as { quoteId: string }).quoteId);
+      const { quoteId, draftOnly } = input as { quoteId: string; draftOnly?: boolean };
+      const q = quotes.get(quoteId);
       if (!q) return notFound;
-      if (q.status !== 'draft' && q.status !== 'sent') return decided;
+      if (q.status !== 'draft' && (draftOnly || q.status !== 'sent')) return decided;
       cancelled.add(q.id);
       quotes.set(q.id, { ...q, status: 'cancelled', cancelledAt: '2026-11-18T09:30:00Z' });
       return { status: 200, body: { data: { ok: true } } };

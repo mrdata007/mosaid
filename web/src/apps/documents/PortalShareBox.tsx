@@ -2,6 +2,7 @@
 // Allows portal.manage holders to share a non-RH Drive document with a specific customer's portal,
 // or revoke existing shares. The database refuses RH/identity documents (forbidden_role).
 import {
+  LIST_MAX,
   customersList,
   meCompany,
   portalShareDocument,
@@ -13,16 +14,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useOp, useOpMutation } from '../../api/query';
+import { usePermissions } from '../../shell/context';
 import { useToast } from '../../views/states/states';
 
 const CUSTOMERS_QUERY = {
   filters: ['active'] as ('active' | 'archived' | 'companies' | 'individuals')[],
   groupBy: null,
   groupKey: null,
-  search: null,
   sort: { field: 'name' as const, dir: 'asc' as const },
-  offset: 0,
-  limit: 100,
+  limit: LIST_MAX,
 };
 
 export function PortalShareBox({ docId }: { docId: string }) {
@@ -31,22 +31,36 @@ export function PortalShareBox({ docId }: { docId: string }) {
   const qc = useQueryClient();
 
   const company = useOp(meCompany, {});
-  const shares = useOp(portalSharedDocumentsList, { driveDocumentId: docId });
-  const customers = useOp(customersList, CUSTOMERS_QUERY, { enabled: company.data?.customerPortal === true });
+  const enabled = company.data?.customerPortal === true;
+  const canList = usePermissions().has('partners.view');
+  const [text, setText] = useState('');
+  const [offset, setOffset] = useState(0);
+  const shares = useOp(portalSharedDocumentsList, { driveDocumentId: docId }, { enabled });
+  const customers = useOp(customersList, {
+    ...CUSTOMERS_QUERY, offset, search: text.trim() ? { field: 'all', text: text.trim() } : null,
+  }, { enabled: enabled && canList });
   const shareMut = useOpMutation(portalShareDocument);
   const unshareMut = useOpMutation(portalUnshareDocument);
 
   const [customerId, setCustomerId] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  if (company.isPending || !company.data?.customerPortal) return null;
+  if (!enabled) return null;
 
   const currentShares = shares.data ?? [];
   const sharedIds = new Set(currentShares.map((s) => s.customerId));
   const options = (customers.data?.rows ?? []).filter((c) => !sharedIds.has(c.id));
+  const selected = options.find((c) => c.id === customerId);
+  const more = offset + LIST_MAX < (customers.data?.total ?? 0);
+
+  function page(next: number) {
+    setOffset(next);
+    setCustomerId('');
+    setErrorMsg(null);
+  }
 
   function onShare() {
-    if (!customerId) return;
+    if (!selected || shareMut.isPending) return;
     setErrorMsg(null);
     shareMut.mutate(
       { customerId, driveDocumentId: docId },
@@ -81,11 +95,15 @@ export function PortalShareBox({ docId }: { docId: string }) {
   }
 
   return (
-    <section className="o-docs__section" aria-label={t('portalShare.title')}>
+    <section className="o-docs__section o-docs__sharing" aria-label={t('portalShare.title')}>
       <h3 className="o-docs__section-title">{t('portalShare.title')}</h3>
       <p className="o-docs__muted">{t('portalShare.help')}</p>
 
-      {currentShares.length === 0 ? (
+      {shares.isError ? (
+        <p role="alert">{t('portalShare.readError')}</p>
+      ) : shares.isPending ? (
+        <p role="status">{t('portalShare.loading')}</p>
+      ) : currentShares.length === 0 ? (
         <p className="o-docs__muted">{t('portalShare.none')}</p>
       ) : (
         <div>
@@ -106,26 +124,45 @@ export function PortalShareBox({ docId }: { docId: string }) {
         </div>
       )}
 
-      {options.length > 0 && (
+      {!canList && <p className="o-docs__muted">{t('portalShare.needContacts')}</p>}
+      {canList && shares.isSuccess && (
         <div className="o-docs__actions">
+          <input type="search" className="o-docs__input" maxLength={100}
+            aria-label={t('portalShare.search')} placeholder={t('portalShare.search')} value={text}
+            disabled={shareMut.isPending} onChange={(e) => { setText(e.target.value); page(0); }} />
+          {customers.isError ? (
+            <p role="alert">{t('portalShare.readError')}</p>
+          ) : customers.isPending ? (
+            <p role="status">{t('portalShare.loading')}</p>
+          ) : options.length === 0 && <p role="status">{t('portalShare.empty')}</p>}
+          {(offset > 0 || more) && (
+            <>
+              <button type="button" className="o-btn o-btn--link" disabled={!offset || shareMut.isPending} onClick={() => page(offset - LIST_MAX)}>
+                {t('portalShare.previous')}
+              </button>
+              <button type="button" className="o-btn o-btn--link" disabled={!more || shareMut.isPending} onClick={() => page(offset + LIST_MAX)}>
+                {t('portalShare.next')}
+              </button>
+            </>
+          )}
           <select
             aria-label={t('portalShare.chooseCustomer')}
             className="o-docs__select"
-            value={customerId}
-            disabled={shareMut.isPending}
+            value={selected?.id ?? ''}
+            disabled={shareMut.isPending || options.length === 0}
             onChange={(e) => setCustomerId(e.target.value)}
           >
             <option value="">{t('portalShare.chooseCustomer')}</option>
             {options.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {[c.name, c.city, c.ice].filter(Boolean).join(' · ')}
               </option>
             ))}
           </select>
           <button
             type="button"
             className="o-btn o-btn--secondary"
-            disabled={!customerId || shareMut.isPending}
+            disabled={!selected || shareMut.isPending}
             onClick={onShare}
           >
             {t('portalShare.shareBtn')}

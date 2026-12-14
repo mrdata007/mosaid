@@ -6,6 +6,7 @@ import {
   runsCreate,
   runsOpen,
   runsSetAbnormal,
+  runsSplit,
   shopfloorBoard,
   stepsDecide,
   stepsDone,
@@ -51,6 +52,12 @@ export const PRODUCTION_ENTRIES = [
     guard: { permission: 'production.manage' },
     map: idOf,
   }),
+  registerOp(runsSplit, {
+    sql: `SELECT app.split_production_run_once($1::uuid, $2::uuid, $3::numeric, $4::numeric, $5::text)::text AS id`,
+    params: (i) => [i.clientEventId, i.runId, i.expectedQuantity, i.quantity, i.reason],
+    guard: { permission: 'production.manage' },
+    map: idOf,
+  }),
   registerOp(runsClose, {
     // W2-E 0682: a lot number (+ expiry) makes the finished item's lot; the run's store by default.
     // G11 0931: + the typed total cost (only where the recorded costs say 0; none recorded -> run_no_cost).
@@ -68,8 +75,8 @@ export const PRODUCTION_ENTRIES = [
     map: ok,
   }),
   registerOp(runsCancel, {
-    sql: `SELECT app.cancel_production_run($1::uuid, $2::text)`,
-    params: (i) => [i.runId, i.reason],
+    sql: `SELECT app.cancel_production_run($1::uuid, $2::text, $3::numeric)`,
+    params: (i) => [i.runId, i.reason, i.untouchedQuantity ?? null],
     guard: { permission: 'production.manage' },
     map: ok,
   }),

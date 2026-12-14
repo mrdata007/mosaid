@@ -47,6 +47,7 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'seller_identity_incomplete',
   'test_company',
   'no_payment_yet',
+  'monthly_closed',
   // 1494 (staff PIN step-up)
   'pin_required',
   'pin_not_set',
@@ -204,6 +205,7 @@ export function adminErrorKey(e: unknown):
   | 'error.seller_identity_incomplete'
   | 'error.test_company'
   | 'error.no_payment_yet'
+  | 'error.monthly_closed'
   | 'error.pin_required'
   | 'error.pin_not_set'
   | 'error.pin_locked'
@@ -243,6 +245,7 @@ export function adminErrorKey(e: unknown):
     case 'seller_identity_incomplete':
     case 'test_company':
     case 'no_payment_yet':
+    case 'monthly_closed':
     // 1494 (staff PIN step-up)
     case 'pin_required':
     case 'pin_not_set':

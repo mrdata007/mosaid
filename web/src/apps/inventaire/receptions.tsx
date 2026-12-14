@@ -8,6 +8,7 @@
 // stock moves). Event ids by the rule of events.ts (renewed only after a refusal that wrote nothing; never on
 // invalid_event). Columns without data in receipts.list (De, Vers, Document d'origine) are replica stubs (gaps).
 import { locationLabel } from './location-label';
+import { StockPrint } from './stock-print';
 import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft, receiptsGet, receiptsList, receiptsPost, receiptsUpdate, unitsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -485,20 +486,21 @@ const returnToSupplierAction: FormAction<Receipt> = {
   needs: ['purchases.post'],
   dialog: (props) => <ReceiptReturnDialog {...props} />,
 };
-const printAction = ra('print', { stub: true });
-const labelsAction = ra('printLabels', { stub: true });
+const printAction = ra('print', { dialog: (props) => <StockPrint {...props} reference={receiptNumber(props.rec)} labels={false} /> });
+const labelsAction = ra('printLabels', { dialog: (props) => <StockPrint {...props} reference={receiptNumber(props.rec)} labels /> });
 
 /** Buttons by state (I-11): Brouillon = Valider · Annuler; Fait = Annuler (Odoo: Retourner, mirrored here); Annulé = none. */
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [receiptPostAction(r, validateReceiptAction), printAction, labelsAction, cancelAction];
-  if (r.status === 'posted') return [returnToSupplierAction, labelsAction, printAction, cancelAction];
-  return [labelsAction];
+  if (r.status === 'draft') return [receiptPostAction(r, validateReceiptAction), cancelAction];
+  if (r.status === 'posted') return [returnToSupplierAction, cancelAction];
+  return [];
 }
 
 export function receiptSmartButtons(r: Receipt): SmartButton[] {
   return [
-    { id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document', stub: true },
+    ...(r.number !== null ? [{ id: 'detailed', labelKey: p('smart.detailed'), count: null, icon: 'document' as const,
+      to: `/a/inventaire/historique?receipt=${r.id}` }] : []),
     ...(r.purchaseOrderId ? [{ id: 'po', labelKey: k('smart.po'), count: null, icon: 'sales' as const, fit: true, to: `/a/achats/bons/${r.purchaseOrderId}` }] : []),
   ];
 }
@@ -572,7 +574,10 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   smartButtons: receiptSmartButtons,
   notice: ValuationNotice,
   actions: (r) => receiptActions(r),
-  gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('unreserve', { stub: true }), ra('scrap', { stub: true })] : []),
+  gear: (r) => (r ? [
+    ...(r.status === 'posted' ? [printAction, labelsAction] : []),
+    ra('duplicate', { stub: true }), ra('unreserve', { stub: true }), ra('scrap', { stub: true }),
+  ] : []),
   left: [
     {
       id: 'supplier',

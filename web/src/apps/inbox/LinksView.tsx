@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { Shape } from '../../mosaid/Shape';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { inboxCode, localText } from './logic';
@@ -249,7 +250,8 @@ export function LinksView() {
             </thead>
             <tbody>
               {linksQ.data.map((l) => {
-                const statusTone = l.revokedAt ? 'danger' : !l.active ? 'muted' : enabled && l.token ? 'success' : 'warning';
+                const statusTone = l.revokedAt ? 'danger' : !l.active ? 'primary' : enabled && l.token ? 'success' : 'warning';
+                const statusShape = l.revokedAt ? 'danger' : !l.active ? 'draft' : enabled && l.token ? 'ok' : 'warn';
                 const statusText = l.revokedAt ? t('links.revoked') : !l.active ? t('links.expired')
                   : enabled && l.token ? t('links.active') : available && !enabled ? t('links.paused') : t('links.waiting');
                 return (
@@ -258,7 +260,10 @@ export function LinksView() {
                       {l.label}
                     </td>
                     <td className="o-list__cell" data-col="status" data-phone-label={t('links.colStatus')}>
-                      <span className="o-badge" data-tone={statusTone}>{statusText}</span>
+                      <span className="o-badge" data-tone={statusTone} data-s={statusShape}>
+                        <Shape s={statusShape} />
+                        {statusText}
+                      </span>
                     </td>
                     <td className="o-list__cell" data-col="uses" data-num="" data-phone-label={t('links.colUses')}>
                       <bdi dir="ltr">{l.useCount}</bdi>
