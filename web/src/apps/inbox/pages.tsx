@@ -13,7 +13,9 @@ import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ChevronIcon } from '../../views/icons-shell';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import '../../views/bureau/bureau.css';
 import { BinEvent } from './events';
 import { ItemForm } from './item';
 import { LinksView } from './LinksView';
@@ -35,7 +37,7 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
   const none = t('none');
   return (
     <div className="o-list__scroll">
-      <table className="o-list o-inbox__list">
+      <table className="o-list o-inbox__list" data-inbox-cards="">
         <thead>
           <tr>
             <th className="o-list__head">{t('col.receivedAt')}</th>
@@ -52,22 +54,26 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="o-list__row" tabIndex={0} data-item={r.id} data-unread={r.class === null || undefined} onClick={() => onOpen(r.id)} onKeyDown={rowKey(() => onOpen(r.id))}>
-              <td className="o-list__cell">
-                <span dir="ltr">{localText(r.receivedAtLocal)}</span>
+              <td className="o-list__cell" data-col="receivedAt" data-phone-label={t('col.receivedAt')}>
+                <bdi dir="ltr">{localText(r.receivedAtLocal)}</bdi>
               </td>
-              <td className="o-list__cell">
+              <td className="o-list__cell" data-col="sender" data-phone-label={t('col.sender')}>
                 {r.senderName ?? none}
                 {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
               </td>
-              <td className="o-list__cell">
+              <td className="o-list__cell" data-col="class" data-phone-label={t('col.class')}>
                 <ClassLabel cls={r.class} />
               </td>
-              <td className="o-list__cell">{partnerText(r) ?? none}</td>
-              <td className="o-list__cell">{r.reference ?? none}</td>
-              <td className="o-list__cell" data-num="">
+              <td className="o-list__cell" data-col="partner" data-phone-label={t('col.partner')}>
+                {partnerText(r) ?? none}
+              </td>
+              <td className="o-list__cell" data-col="reference" data-phone-label={t('col.reference')}>
+                {r.reference ? <bdi dir="ltr">{r.reference}</bdi> : none}
+              </td>
+              <td className="o-list__cell" data-col="total" data-num="" data-phone-label={t('col.total')}>
                 {r.totalCentimes === null ? none : <Money centimes={r.totalCentimes} />}
               </td>
-              <td className="o-list__cell">
+              <td className="o-list__cell" data-col="status" data-phone-label={t('col.status')}>
                 <StatusBadge status={r.status} />
               </td>
             </tr>
@@ -121,7 +127,7 @@ function BinTable() {
   else
     body = (
       <div className="o-list__scroll">
-        <table className="o-list o-inbox__list" data-bin="">
+        <table className="o-list o-inbox__list" data-bin="" data-inbox-cards="">
           <thead>
             <tr>
               <th className="o-list__head">{t('col.receivedAt')}</th>
@@ -136,24 +142,26 @@ function BinTable() {
           <tbody>
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row" data-item={r.id}>
-                <td className="o-list__cell">
-                  <span dir="ltr">{localText(r.receivedAtLocal)}</span>
+                <td className="o-list__cell" data-col="receivedAt" data-phone-label={t('col.receivedAt')}>
+                  <bdi dir="ltr">{localText(r.receivedAtLocal)}</bdi>
                 </td>
-                <td className="o-list__cell">
-                {r.senderName ?? none}
-                {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
-              </td>
-                <td className="o-list__cell">
+                <td className="o-list__cell" data-col="sender" data-phone-label={t('col.sender')}>
+                  {r.senderName ?? none}
+                  {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
+                </td>
+                <td className="o-list__cell" data-col="class" data-phone-label={t('col.class')}>
                   <ClassLabel cls={r.class} />
                 </td>
-                <td className="o-list__cell">
-                  <span dir="ltr">{localText(r.binnedAtLocal)}</span>
+                <td className="o-list__cell" data-col="binnedAt" data-phone-label={t('bin.binnedAt')}>
+                  <bdi dir="ltr">{localText(r.binnedAtLocal)}</bdi>
                 </td>
-                <td className="o-list__cell">{r.binnedByName ?? none}</td>
-                <td className="o-list__cell">
-                  <span dir="ltr">{purgeDay(r.purgeOnLocal)}</span>
+                <td className="o-list__cell" data-col="binnedBy" data-phone-label={t('bin.binnedBy')}>
+                  {r.binnedByName ?? none}
                 </td>
-                <td className="o-list__cell">
+                <td className="o-list__cell" data-col="purgeOn" data-phone-label={t('bin.purgeOn')}>
+                  <bdi dir="ltr">{purgeDay(r.purgeOnLocal)}</bdi>
+                </td>
+                <td className="o-list__cell" data-col="actions">
                   <button type="button" className="o-btn o-btn--secondary" disabled={busyId !== null} aria-label={t('bin.restoreRow', { date: localText(r.receivedAtLocal) })} onClick={() => void restore(r)}>
                     {t('bin.restore')}
                   </button>
@@ -280,8 +288,9 @@ export function InboxPage() {
       ? [{ label: title, to: base }, { label: t('links.title') }]
       : [{ label: title }];
 
+  const bureau = !showStubs();
   return (
-    <div className="o-list-view o-inbox">
+    <div className="o-list-view o-inbox" data-bureau={bureau ? 'list' : undefined} data-std={bureau ? '' : undefined}>
       <ControlPanel
         start={
           <>

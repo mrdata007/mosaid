@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { Shape } from '../../mosaid/Shape';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { inboxCode, localText } from './logic';
@@ -235,7 +236,7 @@ export function LinksView() {
         <Empty title={t('links.empty')} />
       ) : (
         <div className="o-list__scroll">
-          <table className="o-list o-inbox__list">
+          <table className="o-list o-inbox__list o-inbox-links__table" data-inbox-cards="">
             <thead>
               <tr>
                 <th className="o-list__head">{t('links.colLabel')}</th>
@@ -248,45 +249,55 @@ export function LinksView() {
               </tr>
             </thead>
             <tbody>
-              {linksQ.data.map((l) => (
-                <tr key={l.id} className="o-list__row" data-link={l.id}>
-                  <td className="o-list__cell">{l.label}</td>
-                  <td className="o-list__cell">
-                    {l.revokedAt ? t('links.revoked') : !l.active ? t('links.expired')
-                      : enabled && l.token ? t('links.active') : available && !enabled ? t('links.paused') : t('links.waiting')}
-                  </td>
-                  <td className="o-list__cell" data-num="">
-                    <bdi dir="ltr">{l.useCount}</bdi>
-                  </td>
-                  <td className="o-list__cell">
-                    <bdi dir="ltr">{localText(l.expiresAtLocal)}</bdi>
-                  </td>
-                  <td className="o-list__cell">
-                    <div className="o-inbox-links__actions">
-                      {enabled && l.active && l.token && (
-                        <>
-                          <button type="button" className="o-btn o-btn--secondary" onClick={() => void copyLink(l.token!)}>
-                            {t('links.copy')}
-                          </button>
-                          <button type="button" className="o-btn o-btn--secondary" onClick={() => setQrLink(l)}>
-                            {t('links.qr')}
-                          </button>
-                        </>
-                      )}
-                      {!l.revokedAt && (
-                        <>
-                          <button type="button" className="o-btn o-btn--secondary" disabled={!enabled || busy} onClick={() => void rotate(l.id)}>
-                            {t('links.rotate')}
-                          </button>
-                          <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void revoke(l.id)}>
-                            {t('links.revoke')}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {linksQ.data.map((l) => {
+                const statusTone = l.revokedAt ? 'danger' : !l.active ? 'primary' : enabled && l.token ? 'success' : 'warning';
+                const statusShape = l.revokedAt ? 'danger' : !l.active ? 'draft' : enabled && l.token ? 'ok' : 'warn';
+                const statusText = l.revokedAt ? t('links.revoked') : !l.active ? t('links.expired')
+                  : enabled && l.token ? t('links.active') : available && !enabled ? t('links.paused') : t('links.waiting');
+                return (
+                  <tr key={l.id} className="o-list__row" data-link={l.id}>
+                    <td className="o-list__cell" data-col="label" data-phone-label={t('links.colLabel')}>
+                      {l.label}
+                    </td>
+                    <td className="o-list__cell" data-col="status" data-phone-label={t('links.colStatus')}>
+                      <span className="o-badge" data-tone={statusTone} data-s={statusShape}>
+                        <Shape s={statusShape} />
+                        {statusText}
+                      </span>
+                    </td>
+                    <td className="o-list__cell" data-col="uses" data-num="" data-phone-label={t('links.colUses')}>
+                      <bdi dir="ltr">{l.useCount}</bdi>
+                    </td>
+                    <td className="o-list__cell" data-col="expires" data-phone-label={t('links.colExpires')}>
+                      <bdi dir="ltr">{localText(l.expiresAtLocal)}</bdi>
+                    </td>
+                    <td className="o-list__cell" data-col="actions" data-phone-label={t('links.colActions')}>
+                      <div className="o-inbox-links__actions">
+                        {enabled && l.active && l.token && (
+                          <>
+                            <button type="button" className="o-btn o-btn--secondary" onClick={() => void copyLink(l.token!)}>
+                              {t('links.copy')}
+                            </button>
+                            <button type="button" className="o-btn o-btn--secondary" onClick={() => setQrLink(l)}>
+                              {t('links.qr')}
+                            </button>
+                          </>
+                        )}
+                        {!l.revokedAt && (
+                          <>
+                            <button type="button" className="o-btn o-btn--secondary" disabled={!enabled || busy} onClick={() => void rotate(l.id)}>
+                              {t('links.rotate')}
+                            </button>
+                            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void revoke(l.id)}>
+                              {t('links.revoke')}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

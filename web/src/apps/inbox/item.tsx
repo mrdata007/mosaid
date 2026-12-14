@@ -21,7 +21,9 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { CloseIcon, TrashIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { formatQty } from '../../views/list/widgets';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import '../../views/bureau/bureau.css';
 import { BinEvent } from './events';
 import { canAcceptExternal, canBin, canConfirmNotHr, canReleaseFromRh, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
@@ -214,35 +216,37 @@ function ReadFields({ item }: { item: Item }) {
       {f.lines.length === 0 ? (
         <p className="o-inbox__muted">{t('item.noLines')}</p>
       ) : (
-        <table className="o-list o-inbox-item__lines">
-          <caption className="o-inbox-item__caption">{t('item.fields.lines')}</caption>
-          <thead>
-            <tr>
-              <th className="o-list__head">{t('item.lines.description')}</th>
-              <th className="o-list__head" data-num="">
-                {t('item.lines.qty')}
-              </th>
-              <th className="o-list__head" data-num="">
-                {t('item.lines.total')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {f.lines.map((l, i) => (
-              <tr key={i} className="o-list__row">
-                <td className="o-list__cell" dir="auto">
-                  {l.description ?? none}
-                </td>
-                <td className="o-list__cell" data-num="">
-                  {l.qty === undefined ? '' : formatQty(l.qty)}
-                </td>
-                <td className="o-list__cell" data-num="">
-                  {l.totalCentimes === undefined ? '' : <Money centimes={l.totalCentimes} />}
-                </td>
+        <div className="o-inbox-item__lines-wrap">
+          <table className="o-list o-inbox-item__lines">
+            <caption className="o-inbox-item__caption">{t('item.fields.lines')}</caption>
+            <thead>
+              <tr>
+                <th className="o-list__head">{t('item.lines.description')}</th>
+                <th className="o-list__head" data-num="">
+                  {t('item.lines.qty')}
+                </th>
+                <th className="o-list__head" data-num="">
+                  {t('item.lines.total')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {f.lines.map((l, i) => (
+                <tr key={i} className="o-list__row">
+                  <td className="o-list__cell" dir="auto">
+                    {l.description ?? none}
+                  </td>
+                  <td className="o-list__cell" data-num="">
+                    {l.qty === undefined ? '' : formatQty(l.qty)}
+                  </td>
+                  <td className="o-list__cell" data-num="">
+                    {l.totalCentimes === undefined ? '' : <Money centimes={l.totalCentimes} />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
@@ -440,11 +444,12 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
   const [dialog, setDialog] = useState<Dialogs>(null);
 
   const item = q.data;
+  const bureau = !showStubs();
   const title = item ? (item.reference ?? item.partnerName ?? item.readPartnerName ?? t('item.untitled', { date: localText(item.receivedAtLocal) })) : t('title');
   const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} heading={!item} />} />;
   if (q.isPending || q.isError || !item)
     return (
-      <div className="o-form-view o-inbox">
+      <div className="o-form-view o-inbox" data-bureau={bureau ? 'form' : undefined} data-form={bureau ? '' : undefined}>
         {head}
         <div className="o-content">{q.isPending ? <Loading rows={6} /> : <ErrorState error={q.error} onRetry={() => void q.refetch()} message={q.error ? t(`errors.${inboxCode(q.error)}`) : undefined} />}</div>
       </div>
@@ -458,7 +463,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
     || (item.hrGate === 'hr' && reason === 'hr_routed');
 
   return (
-    <div className="o-form-view o-inbox">
+    <div className="o-form-view o-inbox" data-bureau={bureau ? 'form' : undefined} data-form={bureau ? '' : undefined}>
       {head}
       <div className="o-content o-form-bg">
         <div className="o-statusbar">
