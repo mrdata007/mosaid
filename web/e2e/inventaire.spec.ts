@@ -3,11 +3,12 @@
 // and a scrap (the save IS the stock move), stock on hand with and without the site store, the ledger, the
 // product smart buttons, a location. Gate 3 baselines of the main screens (desktop).
 import { expect, test, type Page } from './settled';
-import { mePermissions, receiptsPost, stockTransfer } from '@erp/contract';
+import { locationsList, mePermissions, receiptsPost, stockFirstCountProgress, stockTransfer } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
-import { INV_DELIVERIES, INV_RECEIPTS, invReceiptId, inventaireServer, type InventaireOptions } from '../src/apps/inventaire/fixtures';
+import { INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invReceiptId, inventaireServer, type InventaireOptions } from '../src/apps/inventaire/fixtures';
+import { l3Server } from '../src/apps/inventaire/l3.fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'stock_value.view', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view', 'catalog.edit'];
@@ -226,4 +227,41 @@ test.describe('I-51 / I-52 configuration', () => {
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/locations.save').map((r) => r.body)).toEqual([{ id: expect.any(String), name: 'Dépôt Ain Sebaâ 2' }]);
   });
+});
+
+for (const lang of ['fr', 'ar'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test('Start a count with long depot and value visible · ' + lang + ' · ' + theme, async ({ page }) => {
+      const depot = 'Dépôt principal de matériaux et fournitures – Casablanca Aïn Sebaâ';
+      await page.emulateMedia({ colorScheme: theme });
+      await inventaire(page, { first: [
+        fixture(locationsList, INV_LOCATIONS.map(l => l.isDefault ? { ...l, name: depot } : l)),
+        fixture(stockFirstCountProgress, { countedItems: 138, totalItems: 216, valueCentimes: 12_600_312_450, damagedValueCentimes: 123_241_260 }),
+        ...l3Server().entries,
+      ] });
+      await page.goto('/a/inventaire/apercu?lang=' + lang);
+      const start = page.locator('.o-stock-first a');
+      await expect(page.locator('.o-opcard__sub').first()).toHaveText(depot);
+      await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(start).toBeInViewport({ ratio: 1 });
+      expect(await start.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      await expect(page.locator('.o-stock-first__value')).toContainText(/126\s*003\s*124,50/);
+      expect(await page.locator('.o-stock-first, .o-stock-first__values, .o-opcard, .o-opcard__sub').evaluateAll(nodes =>
+        nodes.every(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1))).toBe(true);
+      await start.click();
+      await expect(page).toHaveURL(/\/a\/inventaire\/ajustements\/new/);
+      await expect(page.locator('[data-field="scope"] select')).toHaveValue('area');
+    });
+  }
+}
+
+test('Stock overview respects read-only movement access', async ({ page }) => {
+  await inventaire(page, { permissions: ['stock.view_movements'], server: { valueView: false } });
+  await page.goto('/a/inventaire/apercu');
+  await expect(page.locator('.o-stock-first__counted')).toBeVisible();
+  await expect(page.locator('.o-stock-first__values, .o-stock-first a')).toHaveCount(0);
+  await page.locator('.o-stock-recent header a').click();
+  await expect(page).toHaveURL(/\/a\/inventaire\/historique$/);
 });
