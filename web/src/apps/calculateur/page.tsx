@@ -10,6 +10,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CalcAiHelp } from './ai-help';
 import { CalcEditor } from './editor';
@@ -140,8 +141,8 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
                   {/* a recent card always has a picture: its model's, else the « Calcul libre » pencil */}
                   <span className="o-calc-tile__pic" data-picture={picKey(r.picture) ?? 'libre'} aria-hidden="true" />
                   <span className="o-calc-card__body">
-                    <span className="o-calc-card__title">{r.title}</span>
-                    <span className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</span>
+                    <bdi className="o-calc-card__title">{r.title}</bdi>
+                    <bdi className="o-calc-card__customer">{r.customerName ?? t('home.noCustomer')}</bdi>
                     {r.version > 1 && <span className="o-calc-card__version">{t('home.version', { n: r.version })}</span>}
                   </span>
                   <span className="o-calc-card__side">
@@ -169,7 +170,7 @@ export function CalcPage() {
   const [openSignal, setOpenSignal] = useState(0);
   const crumbs = <Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />;
   return (
-    <div className="o-list-view o-calc">
+    <div className="o-list-view o-calc" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel
         start={
           id ? (

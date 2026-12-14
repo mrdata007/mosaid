@@ -11,6 +11,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { canImport } from '../../views/import/access';
 import { importHref, loadImportRoute } from '../../views/import/route';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -121,7 +122,7 @@ export function PriceListsPage() {
       </section>
     );
   return (
-    <div className="o-list-view o-calc">
+    <div className="o-list-view o-calc" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">{body}</div>
     </div>
