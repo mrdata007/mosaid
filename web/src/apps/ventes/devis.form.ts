@@ -310,6 +310,10 @@ function withNextStep(Own: ComponentType<{ rec: Quote }>): ComponentType<{ rec: 
   };
 }
 
+/** A line typed with a quantity of zero or less, or a negative price: its amount cannot be counted in the totals. */
+export const lineToFix = (l: Pick<LineDraft, 'qty' | 'price' | 'saved'>): boolean =>
+  l.saved === null && ((l.qty.trim() !== '' && (parseQty(l.qty) ?? 0) <= 0) || (l.price.trim() !== '' && (parseMoney(l.price) ?? -1) < 0));
+
 export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   newIntro: QuoteGuideHint,
   key: 'ventes.devis.form',
@@ -603,6 +607,15 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         { labelKey: 'ventes:devisForm.totals.ht', centimes: r.htCentimes },
         { labelKey: 'ventes:devisForm.totals.vat', centimes: r.vatCentimes },
         { labelKey: 'ventes:devisForm.totals.ttc', centimes: r.ttcCentimes, big: true },
+      ];
+    }
+    // Live test 2026-12-14: a negative quantity made the totals vanish (and a sum without that line would be wrong).
+    // Now the totals area stays and says « à corriger » until the line is fixed; the message sits under the field.
+    if (d && d.lines.some(lineToFix)) {
+      return [
+        { labelKey: 'ventes:devisForm.totals.ht', centimes: 0, pending: true },
+        { labelKey: 'ventes:devisForm.totals.vat', centimes: 0, pending: true },
+        { labelKey: 'ventes:devisForm.totals.ttc', centimes: 0, big: true, pending: true },
       ];
     }
     const includeVat = d?.pricesIncludeVat ?? r?.pricesIncludeVat ?? ctx?.company?.pricesIncludeVat ?? false;

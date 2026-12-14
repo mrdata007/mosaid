@@ -952,3 +952,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     }
   }
 }
+
+/* a line to fix: the totals keep their place and say « à corriger », muted (live test 2026-12-14) */
+.o-totals__row[data-pending] dd {
+  color: var(--o-color-muted);
+  font-style: italic;
+}
