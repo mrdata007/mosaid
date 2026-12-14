@@ -414,3 +414,19 @@ describe('Produits fabriqués', () => {
     expect(sent.steps[2]).toMatchObject({ name: 'Emballage', photoPath: expect.stringMatching(/^file:[0-9a-f-]{36}$/) });
   });
 });
+
+describe('Consommations Bureau queue summary and filters', () => {
+  it('shows the Bureau page shell, queue counts, and filters anomalies in one click', async () => {
+    const { user } = renderAt('/a/fabrication/consommations');
+    const row = await screen.findByRole('row', { name: /IT-0104 Plinthe chêne/ });
+    expect(row.closest('[data-bureau]')).toHaveAttribute('data-bureau', 'page');
+    const summary = screen.getByRole('region', { name: 'File de contrôle' });
+    expect(summary).toHaveTextContent('2');
+    expect(summary).toHaveTextContent('1');
+    const checkBtn = screen.getByRole('button', { name: 'À vérifier' });
+    await user.click(checkBtn);
+    expect(checkBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('row', { name: /IT-0104 Plinthe chêne/ })).toBeNull();
+    expect(screen.getByRole('row', { name: /IT-0101 Carreau 60x60 gris/ })).toBeInTheDocument();
+  });
+});
