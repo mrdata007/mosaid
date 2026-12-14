@@ -75,7 +75,7 @@ function StatementTable({ s }: { s: Statement }) {
         <Empty help={label(k('noLines'))} />
       ) : (
         <div className="o-pf-scroll">
-          <table className="o-list o-pf-table">
+          <table className="o-list o-pf-table o-statement-table">
             <thead>
               <tr>
                 <th className="o-pf-col-date">{col('date')}</th>
@@ -167,10 +167,10 @@ export function ReleveClient() {
   else body = <StatementTable s={q.data} />;
 
   return (
-    <div className="o-pf-view">
+    <div className="o-pf-view" data-bureau="journal">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
-        <div className="o-formbar">
+        <div className="o-formbar o-statement-filters">
           <div className="o-field" data-size="wide">
             <label className="o-field__label" htmlFor={`${ids}-c`}>
               {label(k('customer'))}

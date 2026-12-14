@@ -22,6 +22,7 @@ import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useSession } from '../../auth/session';
+import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
@@ -91,6 +92,7 @@ function errorKey(err: unknown): string {
 }
 
 export function RelancesPage() {
+  const journal = useAction().app.id === 'comptabilite' ? 'journal' : undefined;
   const { t } = useTranslation('compta');
   const client = useApiClient();
   const { transport } = useSession();
@@ -121,7 +123,7 @@ export function RelancesPage() {
   }
   if (!settings.data?.enabled) {
     return (
-      <div className="mo-rel-page" data-relances-page="">
+      <div className="mo-rel-page" data-bureau={journal} data-relances-page="">
         <Empty title={t('relances.offTitle')} help={t('relances.offHelp')} />
         {settings.data?.isOwner && (
           <p>
@@ -323,7 +325,7 @@ export function RelancesPage() {
   };
 
   return (
-    <div className="mo-rel-page" data-relances-page="">
+    <div className="mo-rel-page" data-bureau={journal} data-relances-page="">
       <header className="mo-rel-header">
         <div>
           <h1>{t('relances.title')}</h1>

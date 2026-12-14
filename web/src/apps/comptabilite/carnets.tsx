@@ -311,7 +311,7 @@ export function Carnets() {
   const set = (patch: Partial<BookFilters>) => setFilters((f) => ({ ...f, ...patch }));
 
   return (
-    <div className="o-pf-view">
+    <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
         start={
           <>

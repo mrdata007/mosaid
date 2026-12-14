@@ -151,7 +151,7 @@ export function ChequesEmis() {
   }
 
   return (
-    <div className="o-pf-view">
+    <div className="o-pf-view" data-bureau="journal">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
         <p className="o-pf-note" role="note">

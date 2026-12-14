@@ -433,7 +433,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               {p.totalsOnly && <span>{t(p.totalsOnly === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
             </td>
             {rest.map((c) => (
-              <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined}>
+              <td key={c.id} className="o-list__cell" data-col={c.id} data-sum-label={cards && c.groupSum ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined}>
                 {sum(p.totals!, c.groupSum)}
               </td>
             ))}
