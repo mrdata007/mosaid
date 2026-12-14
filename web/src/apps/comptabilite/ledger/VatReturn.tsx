@@ -1,5 +1,5 @@
 import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatHistory, ledgerVatReview, type OpOutput } from '@erp/contract';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiFailure } from '../../../api/errors';
 import { useOp, useOpMutation } from '../../../api/query';
@@ -78,7 +78,8 @@ function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filing
   const cmd = useLedgerCommand();
   const [, setParams] = useSearchParams();
   const [approved, setApproved] = useState<string | null>(null);
-  useEffect(() => { setApproved(null); }, [review.data?.revision]);
+  // Forget consent before displaying a different revision, even if it later changes back.
+  if (approved !== null && approved !== review.data?.revision) setApproved(null);
   if (review.isError) return <ErrorState error={review.error} onRetry={() => void review.refetch()} />;
   if (review.isPending) return <Loading />;
   const { figures, deductions, revision, filed } = review.data;
