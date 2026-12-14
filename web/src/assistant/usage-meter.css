@@ -70,3 +70,8 @@
     transition: none;
   }
 }
+/* Where the bar sits: Paramètres (formule) keeps it to a readable width. */
+.o-settings__usage {
+  margin-block: var(--mo-s-2);
+  max-inline-size: 28rem;
+}
