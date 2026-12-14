@@ -70,6 +70,31 @@ export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | '
 }
 
 /**
+ * 1519: the reference an activation with an empty field records. The same plan and period: the stored reference. Another plan or
+ * period (always the case for a legacy monthly row): the activation records a new plan choice first, which gets the next reference.
+ * Null without a subscription (the server makes the reference then).
+ */
+export function activationRef(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): string | null {
+  const sub = o.subscription;
+  if (!sub) return null;
+  if (sub.planTier === tier && sub.period === period) return sub.paymentRef;
+  return sub.nextPaymentRef ?? sub.paymentRef; // absent on an answer of an older server
+}
+
+/**
+ * 1519: changing plan or period drops a discount only when one was really recorded: the price below its own list price. An answer of
+ * an older server (no list price) compares with the grid of the SAME period; a legacy monthly price is never compared with a quarter.
+ */
+export function discountDroppedBy(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): boolean {
+  const sub = o.subscription;
+  if (!sub || (sub.planTier === tier && sub.period === period)) return false;
+  if (sub.listHtCentimes !== undefined) return sub.amountHtCentimes < sub.listHtCentimes;
+  if (sub.period !== 'quarterly' && sub.period !== 'yearly') return false;
+  const grid = gridHt(o, sub.planTier, sub.period);
+  return grid !== null && sub.amountHtCentimes < grid;
+}
+
+/**
  * The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null.
  * 1518: includes the setup fee when this payment carries it (VAT on the total, as the server computes it).
  */

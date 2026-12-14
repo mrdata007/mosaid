@@ -292,6 +292,54 @@ describe('tenants directory', () => {
     expect(within(form).getByText(/cette remise est abandonnée/)).toBeInTheDocument();
   });
 
+  // follow-up of #646 (1519): a legacy monthly Atelier trial chosen last month (MOS-4242-2611) is activated this month (MOS-4242-2612)
+  const legacy = (over: Record<string, unknown> = {}) =>
+    overview({
+      planState: 'trial', status: 'trial', planTier: 'atelier', planLabel: 'Atelier', paidUntil: null, graceUntil: null, trialEndsOn: addDays(todayIso(), 5), payments: [], setupDue: true,
+      subscription: {
+        planTier: 'atelier', period: 'monthly', status: 'pending', paymentRef: 'MOS-4242-2612', nextPaymentRef: 'MOS-4242-2612', listHtCentimes: 29900, discountReason: null,
+        amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
+        nextOptions: [
+          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 },
+          { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
+        ],
+        ...over,
+      },
+    });
+
+  it('follow-up #646: a full-price legacy monthly plan gives no discount warning; the hint is the reference the activation records', async () => {
+    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy())] }, `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    expect(await within(form).findByText('Laissez vide pour utiliser MOS-4242-2612')).toBeInTheDocument();
+    expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+    expect(form.textContent).not.toContain('MOS-4242-2611');
+  });
+
+  it('follow-up #646: an older server answer (no list price) never compares a monthly price with a quarter', async () => {
+    const o = legacy({ listHtCentimes: undefined, discountReason: undefined, nextPaymentRef: undefined });
+    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    await within(form).findByText('Laissez vide pour utiliser MOS-4242-2612');
+    expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+  });
+
+  it('follow-up #646: a real recorded discount on a legacy monthly row still warns', async () => {
+    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy({ amountHtCentimes: 25000, discountReason: 'Remise de lancement' }))] }, `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    expect(await within(form).findByText(/cette remise est abandonnée/)).toBeInTheDocument();
+  });
+
+  it('follow-up #646: a quarterly row shows its stored reference; changing the period shows the next one (a new plan choice is recorded first)', async () => {
+    const o = overview({ subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', nextPaymentRef: 'MOS-1111-2702', listHtCentimes: 239700, discountReason: null, amountHtCentimes: 239700, amountTtcCentimes: 287640 } });
+    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
+    const form = await screen.findByRole('form', { name: 'Activer un virement' });
+    expect(await within(form).findByText('Laissez vide pour utiliser MOS-1111-2701')).toBeInTheDocument();
+    await user.selectOptions(within(form).getByLabelText('Période'), 'yearly');
+    expect(within(form).getByText('Laissez vide pour utiliser MOS-1111-2702')).toBeInTheDocument();
+    // full price: no warning when changing the period
+    expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+  });
+
   it('lecture sees no activation button anywhere', async () => {
     renderTenants(base('lecture'), `/abonnements?open=${A}`);
     const dlg = await screen.findByRole('dialog', { name: 'Fiche de Menuiserie Atlas' });

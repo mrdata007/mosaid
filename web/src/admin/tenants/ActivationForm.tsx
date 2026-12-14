@@ -8,7 +8,7 @@ import { adminErrorKey, AdminFailure } from '../api';
 import { formatDay, formatDh } from '../format';
 import { useAdminSession } from '../session';
 import { useTranslation } from 'react-i18next';
-import { addDays, centimesField, gridHt, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
+import { activationRef, addDays, centimesField, discountDroppedBy, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
 import { useLabels, useTn } from './parts';
 
 type Period = 'quarterly' | 'yearly';
@@ -64,10 +64,10 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
   const minDate = addDays(today, -MAX_BACK_DAYS);
   const amountOk = amountCentimes !== null && amountCentimes > 0;
   const dateInRange = dateOk && receivedOn >= minDate;
-  // the plan changes while the chosen price was below the grid: the agreed discount is dropped
-  const sub = overview.subscription;
-  const subGrid = sub ? gridHt(overview, sub.planTier, sub.period === 'yearly' ? 'yearly' : 'quarterly') : null;
-  const discountDropped = sub !== null && subGrid !== null && sub.amountHtCentimes < subGrid && (sub.planTier !== tier || sub.period !== period);
+  // the plan changes while a real discount was recorded: the agreed discount is dropped
+  const discountDropped = discountDroppedBy(overview, tier, period);
+  // the reference an empty field records (the stored one, or the next one when the activation records a new plan choice first)
+  const refShown = activationRef(overview, tier, period);
   const valid = dateInRange && refOk && amountOk && !mustCheck && !overview.testCompany && overview.status !== 'suspended';
 
   async function submit(e: FormEvent) {
@@ -150,9 +150,9 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
       <div className="mo-tn-field" data-wide>
         <label htmlFor={f('ref')}>{t('activate.reference')}</label>
         <input id={f('ref')} autoComplete="off" maxLength={40} placeholder={t('activate.referencePlaceholder')} value={reference} onChange={(e) => setReference(e.target.value)} aria-invalid={!refOk || undefined} aria-describedby={f('ref-hint')} />
-        {overview.subscription && (
+        {refShown !== null && (
           <span id={f('ref-hint')} className="mo-tn-hint">
-            {t('activate.referenceHint', { ref: overview.subscription.paymentRef })}
+            {t('activate.referenceHint', { ref: refShown })}
           </span>
         )}
       </div>

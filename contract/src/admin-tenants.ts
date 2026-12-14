@@ -140,6 +140,11 @@ export const AdminTenantOverviewAnswer = z.strictObject({
       period: z.string(),
       status: z.enum(['pending', 'active']),
       paymentRef: z.string(),
+      /** 1519: the reference a plan choice recorded now gets (an activation that changes the plan or the period records one first). */
+      nextPaymentRef: z.string().optional(),
+      /** 1519: the recorded discount (amountHtCentimes < listHtCentimes, with its reason); absent on an answer of an older server. */
+      listHtCentimes: z.number().int().optional(),
+      discountReason: z.string().nullable().optional(),
       amountHtCentimes: z.number().int(),
       /** 1518: the setup fee still due on the next transfer; amountTtcCentimes includes it. */
       setupHtCentimes: z.number().int().default(0),
