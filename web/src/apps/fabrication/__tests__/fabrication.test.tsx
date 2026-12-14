@@ -474,4 +474,14 @@ describe('Consommations Bureau queue summary and filters', () => {
     expect(screen.queryByRole('row', { name: /IT-0104 Plinthe chêne/ })).toBeNull();
     expect(screen.getByRole('row', { name: /IT-0101 Carreau 60x60 gris/ })).toBeInTheDocument();
   });
+
+  it('keeps phone run-link touch targets at 48x48 (--mo-s-10) in fabrication.css', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const css = readFileSync(join(process.cwd(), 'src/apps/fabrication/fabrication.css'), 'utf8');
+    expect(css).toMatch(/\.o-fab-table--dense\s+td\[data-col="run"\]\s+a\s*\{[^}]*min-block-size:\s*var\(--mo-s-10\)/);
+    expect(css).toMatch(/\.o-fab-table--dense\s+td\[data-col="run"\]\s+a\s*\{[^}]*min-inline-size:\s*var\(--mo-s-10\)/);
+    expect(css).not.toMatch(/\.o-fab-table--dense\s+td\[data-col="run"\]\s+a\s*\{[^}]*min-block-size:\s*var\(--mo-s-8\)/);
+    expect(css).toMatch(/\[data-form="fabrication\.run\.form"\]\s+\.o-form-dirty:has\(>\s*\.o-btn--primary\)\s*>\s*button/);
+  });
 });

@@ -740,6 +740,11 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
       font-size: var(--mo-text-xl);
     }
 
+    .o-fab-filter {
+      min-block-size: var(--mo-s-10);
+      min-inline-size: var(--mo-s-10);
+    }
+
     .o-fab-card-table {
       background: transparent;
       border: 0;
@@ -792,17 +797,20 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
       grid-column: 1;
       grid-row: 1;
       justify-content: flex-start;
+      align-items: center;
       text-align: start;
     }
 
     .o-fab-table--dense td[data-col="run"] a {
-      min-block-size: var(--mo-s-8);
+      min-block-size: var(--mo-s-10);
+      min-inline-size: var(--mo-s-10);
     }
 
     .o-fab-table--dense td[data-col="date"] {
       grid-column: 2;
       grid-row: 1;
       justify-content: flex-end;
+      align-items: center;
       font-size: var(--mo-text-xs);
     }
 
