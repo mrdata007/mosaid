@@ -36,14 +36,14 @@
   font: 600 20px/1.3 var(--head);
 }
 
-/* Gentle highlights: amber, never red, with words in the hint under the field. */
+/* Gentle highlights: orange (the app's "watch" colour), never red, with words in the hint under the field. */
 .inv-missing input,
 .inv-missing textarea,
 .inv-missing select,
 .inv-warn input,
 .inv-warn textarea {
-  border-color: #C77700;
-  background: #FFF9F0;
+  border-color: #D9480F; /* = --mo-warn: 4.30:1 on white */
+  background: #FFF6F1;
 }
 
 .inv-missing .inv-hint,
