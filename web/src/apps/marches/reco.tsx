@@ -38,6 +38,7 @@ import { formatMoney } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
@@ -795,7 +796,7 @@ export function RecoPage() {
   );
 
   return (
-    <div className="o-list-view o-mp-page o-mp-reco" data-layout={wide ? 'split' : 'single'}>
+    <div className="o-list-view o-mp-page o-mp-reco" data-layout={wide ? 'split' : 'single'} data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
         end={list.data && list.data.total > PAGE_SIZE ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={(p) => setParams((x) => (x.set('p', String(p)), x), { replace: true })} /> : null}

@@ -10,6 +10,7 @@ import { useOp } from '../../api/query';
 import { Shape } from '../../mosaid/Shape';
 import { usePermissions } from '../../shell/context';
 import { BILL_PATH } from '../ventes/links';
+import type { Item } from './logic';
 
 export type ReaderState = 'off' | 'on' | 'waiting' | 'reading' | 'failed' | 'unknown';
 
@@ -47,19 +48,24 @@ export function sentKey(available: boolean | null): 'upload.sent' | 'reader.sent
 }
 
 /** The banner of one item still unread (received, reading, failed / not read): the reader's state and the next step. */
-export function ItemReaderStatus({ status, cls }: { status: string; cls: string | null }) {
+export function ItemReaderStatus({ item }: { item: Item }) {
+  const { status, class: cls } = item;
   const { t } = useTranslation('inbox');
   const granted = usePermissions();
   const available = useReaderAvailable();
   if (!['received', 'reading', 'failed', 'not_read'].includes(status)) return null;
   const state = readerStateOf(available, status);
-  const byHand = (state === 'off' || state === 'failed') && (cls === null || cls === 'supplier_invoice' || cls === 'other' || cls === 'unreadable') && granted.has('purchases.draft');
+  const byHand = (state === 'off' || state === 'failed') && status !== 'reading'
+    && (cls === null || cls === 'supplier_invoice' || cls === 'other' || cls === 'unreadable')
+    && item.full && item.hrGate === 'clear' && (!item.external || item.acceptedAtLocal !== null)
+    && !item.linkedId && !item.duplicateOf && item.files.length > 0
+    && granted.has('inbox.process') && granted.has('purchases.view') && granted.has('purchases.draft');
   return (
     <div className="o-form-banner o-inbox-item__banner o-inbox-reader" role={state === 'failed' ? 'alert' : 'status'} data-tone={state === 'waiting' || state === 'reading' ? 'info' : 'warning'} data-reader={state}>
       <Shape s={state === 'waiting' || state === 'reading' ? 'info' : 'warn'} />
       <span>{t(`reader.item.${state}`)}</span>
       {byHand && (
-        <Link className="o-btn o-btn--secondary" to={`${BILL_PATH}/new`}>
+        <Link className="o-btn o-btn--secondary" to={`${BILL_PATH}/new?inboxItem=${encodeURIComponent(item.id)}`}>
           {t('reader.byHand')}
         </Link>
       )}

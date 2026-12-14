@@ -9,14 +9,16 @@
 // API client on pin_required), its two known refusals answered by their own plain-French dialogs —
 // not_live (the company has not switched invoicing on) and check_required (first invoice of a customer:
 // "Demander la vérification" = invoices.request_check) —; Aperçu = the server's PDF (draft mark, no
-// number); Annuler = invoices.cancel_draft (sales.manage, asks first). Posted: Envoyer & Imprimer and
-// Enregistrer un paiement are stubs (no e-mail; payments are the Comptabilité step); Avoir (sales.manage)
+// number); Annuler = invoices.cancel_draft (sales.manage, asks first). The issued credit can be sent or
+// printed. A collection after a credit applies to the corrected invoice only. Avoir (sales.manage)
 // opens the C-11 Avoir dialog: one draft credit note of the whole invoice (credit_notes.create with the
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
 import { CustomerAddress } from './customer-address';
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
+import { shareRecord } from '../../views/form/share-record';
+import { DuplicateInvoice } from './factures.new';
 import { createElement } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
@@ -42,8 +44,11 @@ import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReview
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
 import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
-import { InvoiceSendDialog } from './send-document';
+import { CreditSendDialog, InvoiceSendDialog } from './send-document';
+import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
+import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
+import { InvoiceScan } from './InvoiceScan';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
 
@@ -415,6 +420,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // never typed from scratch in this form: an order / delivery notes (V5) or the list's "Nouveau" dialog (N2,
   // factures.new.tsx: one event id per dialog) make the draft, which then opens here
   createStub: true,
+  duplicateDialog: DuplicateInvoice,
   useRecord(id) {
     const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -462,10 +468,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.kind === 'credit_note') {
       // C-13: as the invoice, no Avoir
       if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
-      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, ...ubl];
+      if (r.status === 'posted') return [
+        a('sendPrint', { primary: true, needs: MANAGE, dialog: CreditSendDialog }),
+        ...(r.corrects ? [a('payment', { needs: ['payments.view', 'payments.record'], dialog: CreditPaymentDialog })] : []),
+        preview, ...ubl,
+      ];
       return [preview];
     }
-    if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
+    if (r.status === 'draft') return [postAction, preview, cancelDraftAction,
+      a('scan', { needs: ['sales.manage', 'drive.view', 'drive.upload'], dialog: InvoiceScan })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
       return [sendAction, ...(owed ? [paymentAction] : []), preview, ...ubl, creditNoteAction];
@@ -476,12 +487,17 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
     if (r.kind === 'opening') return release;
-    const stub = (id: string): FormAction<Invoice> => ({ id, labelKey: k(`gear.${id}`), stub: true });
+    const copy: FormAction<Invoice>[] = r.kind === 'invoice'
+      ? [{ id: 'duplicate', labelKey: k('gear.duplicate'), opens: 'duplicate', needs: MANAGE }] : [];
+    const remove: FormAction<Invoice>[] = r.status === 'draft' ? [{
+      ...cancelDraftAction, id: 'delete', labelKey: k('gear.delete'),
+      confirm: { titleKey: 'views:actionsMenu.removeDraft', bodyKey: 'views:actionsMenu.keepDraft', confirmKey: k('cancelConfirm.confirm'), backKey: k('back') },
+    }] : [];
     const exemption = editableInvoice(r) && r.lines.some((line) => line.vatRateBp === 0) ? [exemptionAction] : [];
     if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, stub('duplicate'), stub('delete'), stub('share')];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
   },
   smartButtons: invoiceSmartButtons,
   left: [
@@ -536,8 +552,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   ],
   tabs: [
     { id: 'lines', labelKey: k('tabLines'), totalsOnlyLabel: (r) => r?.kind === 'opening' ? k('openingSubtitle') : null },
-    { id: 'entries', labelKey: k('tabEntries'), stub: true },
-    { id: 'other', labelKey: k('tabOther'), stub: true },
+    { id: 'entries', labelKey: k('tabEntries'), panel: InvoiceEntries, needs: ['ledger.view'], when: r => r?.status === 'posted' && r.ledgerEntries != null },
+    { id: 'other', labelKey: k('tabOther'), panel: InvoiceInformation, when: r => r !== null },
   ],
   lines: {
     get: (d) => d.lines,

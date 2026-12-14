@@ -198,7 +198,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
       {history.error && <ErrorState error={history.error} />}
       {choices.length ? <label className="o-field">{label(labelKey('savedPaper'))}
         <select className="o-field__input" value={paper?.id} onChange={e => { reset(); setSelected(e.target.value); }}>
-          {choices.map(p => <option key={p.id} value={p.id}>{[p.leafNumber,p.payeeName,p.issueDate].filter(Boolean).join(' · ')}</option>)}
+          {choices.map(p => <option key={p.id} value={p.id}>{[p.leafNumber,p.payeeName,formatDateValue(p.issueDate)].filter(Boolean).join(' · ')}</option>)}
         </select></label> : !papers.isPending && <p>{label(labelKey('noPapers'))}</p>}
       {paper && history.data && book.data && <>
         <p><Money centimes={paper.amountCentimes}/></p>

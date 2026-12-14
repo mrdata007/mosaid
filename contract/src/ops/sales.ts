@@ -163,6 +163,7 @@ export const quotesGet = defineOp({
 export const quotesCreate = defineOp({
   name: 'quotes.create',
   input: z.strictObject({
+    expectedPricesIncludeVat: z.boolean().optional(),
     customerId: Id,
     lines: Lines,
     projectId: Id.nullable().default(null),
@@ -254,6 +255,8 @@ export const ordersGet = defineOp({
     locked: z.boolean(),
     ...Salesperson,
     quoteDisplayNumber: z.string().nullable(),
+    /** Price basis stored on the accepted order. Older replies do not support copying prices. */
+    pricesIncludeVat: z.boolean().optional(),
     projectId: Id.nullable(),
     createdAt: Timestamp,
     lines: z.array(
@@ -295,6 +298,7 @@ export const ordersGet = defineOp({
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
   input: z.strictObject({
+    expectedPricesIncludeVat: z.boolean().optional(),
     /** 0074: replay-safe (a double click makes one draft). Same id + same content -> the same draft; other content -> invalid_event. */
     clientEventId: Id,
     customerId: Id,
@@ -412,8 +416,12 @@ export const quotesConfirm = defineOp({
   output: z.strictObject({ orderId: Id }),
 });
 
-/** sales.manage. Annuler: draft or sent -> cancelled (0049). Otherwise already_decided. */
-export const quotesCancel = defineOp({ name: 'quotes.cancel', input: z.strictObject({ quoteId: Id }), output: Ok });
+/** sales.manage. Annuler allows sent quotes. Supprimer requires a draft under the row lock. */
+export const quotesCancel = defineOp({
+  name: 'quotes.cancel',
+  input: z.strictObject({ quoteId: Id, draftOnly: z.boolean().optional() }),
+  output: Ok,
+});
 
 /**
  * sales.manage. Annuler: open -> cancelled (app.cancel_sales_order). The BC number is kept; the quote

@@ -1221,3 +1221,603 @@ html[data-customer] .tender-workboard .o-dragboard {
   block-size: auto;
   flex-wrap: wrap;
 }
+
+/* Bureau design system for Marchés publics (direction C, shared tokens from #612). */
+.o-mp-board {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+html[data-customer] [data-bureau] {
+  .tender-overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-3);
+    margin: 0;
+    padding: var(--mo-s-4) var(--bureau-pad) 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--mo-text);
+  }
+
+  .tender-overview__heading {
+    position: absolute;
+    inline-size: var(--o-hairline);
+    block-size: var(--o-hairline);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .tender-overview__filters,
+  .tender-overview__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-2);
+  }
+
+  .tender-overview__chip {
+    border-radius: var(--mo-r-full);
+    padding-inline: var(--mo-s-4);
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    color: var(--mo-text-2);
+    box-shadow: none;
+    white-space: nowrap;
+  }
+
+  .tender-overview__chip:hover {
+    background: var(--bureau-tint);
+    color: var(--mo-text);
+  }
+
+  .tender-overview__chip[aria-pressed="true"] {
+    background: var(--bureau-selection);
+    border-color: var(--bureau-link);
+    color: var(--bureau-link);
+  }
+
+  .tender-overview .tender-overview__links a,
+  .tender-overview .tender-overview__links a:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-block-size: var(--bureau-hit);
+    padding-inline: var(--mo-s-4);
+    border: var(--bureau-border);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-card);
+    color: var(--mo-text);
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .tender-overview .tender-overview__links a:hover,
+  .tender-overview .tender-overview__links a:first-child:hover {
+    background: var(--bureau-tint);
+    border-color: var(--bureau-link);
+    color: var(--bureau-link);
+    text-decoration: none;
+  }
+
+  .tender-overview .tender-overview__links a:focus-visible {
+    outline: var(--mo-s-1) solid var(--bureau-link);
+    outline-offset: var(--mo-s-1);
+  }
+
+  /* Semantic deadline chips always carry a subtle shape dot alongside colour. */
+  .o-mp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-1) var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    line-height: 1.3;
+  }
+
+  .o-mp-chip[data-tone="green"]::before,
+  .o-mp-chip[data-tone="orange"]::before,
+  .o-mp-chip[data-tone="red"]::before {
+    content: "";
+    inline-size: var(--mo-s-2);
+    block-size: var(--mo-s-2);
+    border-radius: 50%;
+    background: currentcolor;
+    flex: none;
+  }
+
+  /* Cautions: "Argent bloqué en banque" as a Bureau summary card. */
+  .o-mp-blocked {
+    margin: var(--mo-s-4) var(--bureau-pad) 0;
+    padding: var(--mo-s-4) var(--mo-s-5);
+    border: var(--bureau-border);
+    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    gap: var(--mo-s-3) var(--mo-s-7);
+    align-items: center;
+  }
+
+  .o-mp-blocked__label {
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-muted);
+  }
+
+  .o-mp-blocked__amount {
+    font-family: var(--mo-font-display);
+    font-size: var(--bureau-title);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    color: var(--mo-text);
+  }
+
+  .o-mp-blocked__side {
+    padding-inline-start: var(--mo-s-5);
+    border-inline-start: var(--bureau-border);
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+html[data-customer] .o-mp-board[data-bureau="pipeline"] {
+  --o-field-h: var(--bureau-hit);
+
+  .o-mp-board-content {
+    background: var(--bureau-page);
+  }
+
+  .o-dragboard {
+    padding: var(--mo-s-4) var(--bureau-pad) var(--bureau-pad);
+    gap: var(--bureau-gap);
+    align-items: start;
+  }
+
+  .o-dragboard__column {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: var(--mo-s-3);
+  }
+
+  .o-dragboard__column[data-over] .o-mp-col__head {
+    border-color: var(--bureau-link);
+    box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link);
+  }
+
+  .o-mp-col__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-4);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    color: var(--mo-text);
+  }
+
+  .o-mp-col__head::before {
+    content: "";
+    inline-size: var(--mo-s-3);
+    block-size: var(--mo-s-3);
+    border-radius: 50%;
+    background: var(--mo-line-strong);
+    flex: none;
+  }
+
+  .o-mp-col__head[data-stage="etude"]::before,
+  .o-mp-col__head[data-stage="en_cours"]::before {
+    background: var(--bureau-link);
+  }
+
+  .o-mp-col__head[data-stage="preparation"]::before,
+  .o-mp-col__head[data-stage="ajourne"]::before {
+    background: var(--o-mp-orange);
+  }
+
+  .o-mp-col__head[data-stage="depose"]::before,
+  .o-mp-col__head[data-stage="notifie"]::before {
+    background: var(--mo-indigo-300);
+  }
+
+  .o-mp-col__head[data-stage="gagne"]::before,
+  .o-mp-col__head[data-stage="recu_provisoire"]::before,
+  .o-mp-col__head[data-stage="recu_definitif"]::before {
+    background: var(--o-mp-green);
+  }
+
+  .o-mp-col__head[data-stage="perdu"]::before {
+    background: var(--o-mp-red);
+  }
+
+  .o-mp-col__title {
+    font-family: var(--mo-font-display);
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-display);
+    color: var(--mo-text);
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-col__count {
+    min-inline-size: var(--mo-s-7);
+    padding: var(--mo-s-1) var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    background: var(--bureau-selection);
+    color: var(--bureau-link);
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .o-mp-col__count[data-zero] {
+    opacity: 1;
+    background: var(--bureau-page);
+    color: var(--mo-muted);
+  }
+
+  .o-mp-col__sum {
+    flex-basis: 100%;
+    padding-inline-start: 0;
+    padding-block-start: var(--mo-s-2);
+    border-block-start: var(--bureau-border);
+    text-align: end;
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-text);
+  }
+
+  .o-mp-card {
+    padding: var(--mo-s-4);
+    gap: var(--mo-s-3);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    color: var(--mo-text);
+  }
+
+  .o-mp-card:is(:hover, :focus-within) {
+    border-color: var(--bureau-link);
+    box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link);
+  }
+
+  .o-mp-card__top {
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--mo-s-2);
+  }
+
+  .o-mp-card__title {
+    min-block-size: var(--bureau-hit);
+    max-inline-size: 100%;
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    color: var(--bureau-link);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-card__buyer {
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    font-size: var(--mo-text-sm);
+    color: var(--mo-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-card__object {
+    display: block;
+    font-size: var(--mo-text-md);
+    font-weight: var(--mo-weight-display);
+    line-height: 1.35;
+    color: var(--mo-text);
+    -webkit-line-clamp: unset;
+    overflow-wrap: anywhere;
+  }
+
+  /* Clean Bureau figure band: no grey inset box or heavy left stripe. */
+  .o-mp-card__amount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mo-s-1) var(--mo-s-3);
+    padding: var(--mo-s-3) 0;
+    border: 0;
+    border-inline-start: 0;
+    border-block: var(--bureau-border);
+    border-radius: 0;
+    background: transparent;
+    font-family: var(--mo-font-ui);
+    font-size: var(--mo-text-xl);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: var(--mo-text);
+  }
+
+  .o-mp-card__amount small {
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-muted);
+    text-align: start;
+  }
+
+  .o-mp-card__facts {
+    gap: var(--mo-s-2);
+    font-size: var(--mo-text-xs);
+  }
+
+  .o-mp-card__facts div {
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mo-s-2) var(--mo-s-3);
+  }
+
+  .o-mp-card__facts dt {
+    color: var(--mo-muted);
+  }
+
+  .o-mp-card__facts dd {
+    margin-inline-start: auto;
+    font-size: var(--mo-text-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    color: var(--mo-text);
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-card__bottom {
+    flex-wrap: wrap;
+    gap: var(--mo-s-2);
+    padding-block-start: var(--mo-s-3);
+    border-block-start: var(--bureau-border);
+  }
+
+  .o-mp-card__link {
+    min-block-size: var(--bureau-hit);
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    color: var(--bureau-link);
+    text-decoration: none;
+  }
+
+  .o-mp-card__link:hover {
+    text-decoration: underline;
+  }
+
+  :is(.o-mp-card__title, .o-mp-card__link):focus-visible {
+    box-shadow: var(--mo-focus);
+  }
+
+  @media (width >= 48em) {
+    .o-dragboard__column:not([data-folded]) {
+      flex: 1 0 calc(var(--mo-s-11) * 4 + var(--mo-s-5));
+      min-inline-size: calc(var(--mo-s-11) * 4 + var(--mo-s-5));
+      max-inline-size: calc(var(--mo-s-11) * 5 + var(--mo-s-7));
+    }
+  }
+
+  @media (width < 64em) {
+    > .o-cp {
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      .o-cp__end { grid-area: 1 / 2; }
+      .o-cp__middle { grid-area: 2 / 1 / auto / -1; }
+      .o-searchview { flex: 1; }
+      .o-searchview__box { flex: 1; min-inline-size: 0; }
+    }
+  }
+
+  @media (width < 48em) {
+    --bureau-hit: var(--mo-s-10);
+
+    > .o-cp {
+      padding: var(--mo-s-3);
+      gap: var(--mo-s-2);
+    }
+
+    .o-breadcrumbs__title {
+      font-size: var(--mo-text-title-mobile);
+      white-space: normal;
+      line-height: 1.2;
+    }
+
+    .o-searchview:has(.o-facet) .o-searchview__icon { display: none; }
+    .o-searchview__input { flex-basis: 6em; }
+
+    .tender-overview {
+      justify-content: flex-start;
+      padding: var(--mo-s-3) var(--mo-s-3) 0;
+      gap: var(--mo-s-2);
+    }
+
+    .tender-overview__chip,
+    .tender-overview .tender-overview__links a,
+    .tender-overview .tender-overview__links a:first-child {
+      padding-inline: var(--mo-s-3);
+      font-size: var(--mo-text-xs);
+    }
+
+    .o-dragboard {
+      padding: var(--mo-s-3);
+      gap: var(--mo-s-3);
+      scroll-snap-type: inline proximity;
+      scroll-padding-inline: var(--mo-s-3);
+    }
+
+    .o-dragboard__column:not([data-folded]) {
+      inline-size: calc(100% - var(--mo-s-8));
+      scroll-snap-align: start;
+    }
+
+    .o-mp-col__head {
+      padding: var(--mo-s-3) var(--mo-s-4);
+    }
+
+    .o-mp-card {
+      padding: var(--mo-s-4);
+    }
+  }
+}
+
+/* Harmonize Marchés list views with Bureau when TenderOverview is present. */
+html[data-customer] .o-list-view[data-bureau]:has(.tender-overview) .o-list__scroll {
+  margin: var(--mo-s-4) var(--bureau-pad) var(--bureau-pad);
+  border: var(--bureau-border);
+  border-radius: var(--bureau-radius);
+  box-shadow: var(--bureau-shadow);
+  background: var(--bureau-card);
+}
+
+@media (width < 48em) {
+  html[data-customer] .o-list-view[data-bureau]:has(.tender-overview) .o-list__scroll {
+    margin: var(--mo-s-3);
+  }
+  html[data-customer] [data-bureau] .o-mp-blocked {
+    margin: var(--mo-s-3) var(--mo-s-3) 0;
+    padding: var(--mo-s-4);
+  }
+  html[data-customer] [data-bureau] .o-mp-blocked__side {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    padding-block-start: var(--mo-s-2);
+    border-block-start: var(--bureau-border);
+  }
+}
+
+/* Bureau harmony for Marchés forms (Tender, Contract, Guarantee, Decompte, Attachement, Notice). */
+html[data-customer] .o-form-view[data-bureau][data-form^="marches."] {
+  .o-mp-summary {
+    padding: var(--mo-s-4);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-wash);
+    gap: var(--mo-s-4) var(--mo-s-7);
+  }
+
+  .o-mp-summary__deadline strong,
+  .o-mp-summary__bid strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-mp-ready {
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-4);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+  }
+
+  .o-mp-table {
+    background: var(--bureau-card);
+    border-radius: var(--mo-r-md);
+  }
+
+  .o-mp-table thead th {
+    color: var(--mo-muted);
+    font-size: var(--mo-text-xs);
+    border-block-end: var(--bureau-border);
+  }
+
+  .o-mp-table td {
+    border-block-end: var(--bureau-border);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-mp-ai__advice {
+    padding: var(--mo-s-4);
+    border: var(--bureau-border);
+    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+  }
+
+  .o-mp-ai__advice[data-rec="go"] { border-inline-start-color: var(--o-mp-green); }
+  .o-mp-ai__advice[data-rec="no_go"] { border-inline-start-color: var(--o-mp-red); }
+}
+
+/* Bureau harmony for custom Marchés pages (Échéances, Pièces, Paiements, Recommandés, Analyse, Dossier, Configuration). */
+html[data-customer] .o-mp-page[data-bureau="page"] {
+  > .o-content {
+    padding: var(--mo-s-5) var(--bureau-pad) var(--bureau-pad);
+    background: var(--bureau-page);
+  }
+
+  > .o-content > .o-list__scroll {
+    margin-inline: 0;
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    background: var(--bureau-card);
+  }
+
+  .o-mp-day__list,
+  .o-mp-dossier__card,
+  .o-mp-ai__docs {
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    background: var(--bureau-card);
+  }
+
+  .o-mp-dossier__card {
+    padding: var(--mo-s-4) var(--mo-s-5);
+  }
+
+  .o-mp-dossier__card-value {
+    font-family: var(--mo-font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .o-mp-reco__toolbar {
+    background: var(--bureau-card);
+    border-block-end: var(--bureau-border);
+    padding-inline: var(--bureau-pad);
+  }
+
+  :is(.o-mp-reco__tab-btn, .o-mp-reco__chip-btn) {
+    min-block-size: var(--bureau-hit);
+    border-radius: var(--mo-r-full);
+    border-color: var(--bureau-rule);
+    background: var(--bureau-card);
+    color: var(--mo-text-2);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  :is(.o-mp-reco__tab-btn[aria-pressed="true"], .o-mp-reco__tab-btn[aria-selected="true"], .o-mp-reco__chip-btn[aria-pressed="true"]) {
+    background: var(--bureau-selection);
+    border-color: var(--bureau-link);
+    color: var(--bureau-link);
+  }
+
+  @media (width < 48em) {
+    > .o-content {
+      padding: var(--mo-s-3);
+    }
+    .o-mp-reco__toolbar {
+      padding-inline: var(--mo-s-3);
+    }
+  }
+}

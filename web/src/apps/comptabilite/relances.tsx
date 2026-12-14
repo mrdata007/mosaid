@@ -36,9 +36,19 @@ type Prepared = OpOutput<typeof collectionPrepare>;
 const SP = ' ';
 const OPENING_FALLBACK = 'Solde antérieur';
 
-function isOpeningFallback(inv: { kind: 'invoice' | 'opening'; number: string }): boolean {
-  const trimmed = inv.number.trim();
-  return trimmed === OPENING_FALLBACK || (inv.kind === 'opening' && trimmed === '');
+function InvoiceReference({ invoice, canOpen }: { invoice: QueueRow['invoices'][number]; canOpen: boolean }) {
+  const { t } = useTranslation('compta');
+  const opening = invoice.kind === 'opening';
+  const hasNumber = invoice.number.trim() !== '' && (!opening || invoice.number.trim() !== OPENING_FALLBACK);
+  const label = (
+    <>
+      {opening && <span>{t('relances.openingBalance')}</span>}
+      {hasNumber && <bdi dir="auto">{invoice.number}</bdi>}
+    </>
+  );
+  return canOpen ? (
+    <Link className="mo-rel-invoice__source" relative="path" to={`../factures/${invoice.invoiceId}`}>{label}</Link>
+  ) : label;
 }
 
 function ClockAlertIcon({ urgent }: { urgent: boolean }) {
@@ -149,6 +159,9 @@ export function RelancesPage() {
   const onMark = async (row: QueueRow) => {
     const invoiceIds = row.invoices.filter((i) => !i.paused).map((i) => i.invoiceId);
     if (invoiceIds.length === 0) return;
+    // A call or WhatsApp may already have offered Next. Wait for the manual
+    // reminder to be recorded so a late reply cannot bring the button back.
+    setDoneId(null);
     setBusyId(row.customerId);
     setFeedback(null);
     try {
@@ -420,11 +433,7 @@ export function RelancesPage() {
                   {row.invoices.map((inv) => (
                     <li key={inv.invoiceId} className="mo-rel-invoice">
                       <span className="mo-rel-invoice__left">
-                        {isOpeningFallback(inv) ? (
-                          <span>{t('relances.openingBalance')}</span>
-                        ) : (
-                          <bdi dir="ltr">{inv.number}</bdi>
-                        )}
+                        <InvoiceReference invoice={inv} canOpen={granted.has('sales.view')} />
                         <span>
                           {t('relances.dueOn')}
                           {SP}

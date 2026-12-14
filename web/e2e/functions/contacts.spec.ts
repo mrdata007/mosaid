@@ -37,7 +37,7 @@ test('contacts: customer + supplier', async ({ browser }) => {
     // continue the new company form from the previous row
     await page!.getByLabel('Ville', { exact: true }).fill('Settat');
     await page!.getByLabel('Téléphone').fill('06 12 34 56 78');
-    await page!.getByLabel('ICE').first().fill('000999888777666');
+    await page!.getByRole('textbox', { name: 'ICE', exact: true }).fill('000999888777666');
     await btn('Enregistrer').click();
     await ready(page!);
     await expect(page!.getByText(/envoyées? au Vérificateur|envoyé au Vérificateur|Vérificateur/).first()).toBeVisible();
@@ -133,11 +133,24 @@ test('contacts: customer + supplier', async ({ browser }) => {
   });
 
   await m.row(C, 'Dupliquer / Supprimer (gear)', async () => {
-    await goC(seed.usable[0]);
+    await goC(newId);
+    await openMenu(page!, 'Dupliquer');
+    await expect(page!.getByLabel('Ville', { exact: true })).toHaveValue('Settat');
+    await expect(page!.getByRole('textbox', { name: 'ICE', exact: true })).toHaveValue('');
+    await page!.getByLabel('Nom', { exact: true }).first().fill('Deuxième société TEST');
+    await btn('Enregistrer').click();
+    await expect(page!).toHaveURL(/\/contacts\/contacts\/[0-9a-f-]{36}$/);
+    const copyId = page!.url().split('/').pop()!;
+    expect(copyId).not.toBe(newId);
+    await openMenu(page!, 'Supprimer');
+    await page!.getByRole('dialog').getByRole('button', { name: 'Archiver' }).click();
+    await expect.poll(async () => (await cust(copyId)).active).toBe(false);
+    expect((await cust(newId)).active).toBe(true);
+    await goC(copyId);
     const items = await gearItems(page!);
     expect(items).not.toContain('Dupliquer');
     expect(items).not.toContain('Supprimer');
-    throw new Skip('not in live: replica stubs (absent from the live gear)');
+    expect(items).toContain('Désarchiver');
   });
 
   // ---- suppliers ----
@@ -150,7 +163,7 @@ test('contacts: customer + supplier', async ({ browser }) => {
     const sup = await api.op<any>('suppliers.get', { supplierId });
     expect(sup.city).toBe('Fès');
     // a legal change opens a Vérificateur check
-    await page!.getByLabel('ICE').first().fill('000111222333444');
+    await page!.getByRole('textbox', { name: 'ICE', exact: true }).fill('000111222333444');
     await btn('Enregistrer').click();
     await ready(page!);
     expect((await api.op<any>('suppliers.get', { supplierId })).checkStatus).toBe('waiting');

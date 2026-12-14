@@ -14,10 +14,9 @@ type Books = OpOutput<typeof instrumentBooksList>;
 const key = (name: string) => ('compta:issuedCheque.' + name) as LabelKey;
 const base = '/v1/instrument-print/';
 
-export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 'ar' }) {
+export function ChequeCalibration({ book, lang }: { book: Books[number]; lang: 'fr' | 'ar' }) {
   const label = useLabel(), client = useApiClient(), { transport } = useSession();
-  const [selected, setSelected] = useState('');
-  const bookId = books.some(b => b.id === selected) ? selected : books[0]?.id ?? '';
+  const bookId = book.id;
   const [printer, setPrinter] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [dx, setDx] = useState('0'), [dy, setDy] = useState('0');
@@ -54,9 +53,7 @@ export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 
   const changed = !!status && (offsets[0] !== status.settings.dx || offsets[1] !== status.settings.dy || sheet !== status.settings.sheet);
   return <><details className="o-money__row"><summary>{label(key('calibration'))}</summary>
     <fieldset disabled={busy} className="o-money">
-      <label className="o-field">{label(key('formBook'))}<select value={bookId} className="o-field__input" onChange={e => { setSelected(e.target.value); reset(); }}>
-        {books.map(b => <option value={b.id} key={b.id}>{[label(key(b.kind)), b.series, b.firstNumber].filter(Boolean).join(' · ')}</option>)}
-      </select></label>
+      <p>{label(key('formBook'))} <bdi>{[label(key(book.kind)), book.series, book.firstNumber].filter(Boolean).join(' · ')}</bdi></p>
       <label className="o-field">{label(key('printer'))}<input className="o-field__input" value={printer} maxLength={80}
         onChange={e => { setPrinter(e.target.value); reset(); }} /></label>
       <button type="button" disabled={!bookId || !printer.trim()} onClick={() => void run(lookup)}>{label(key('loadProfile'))}</button>
@@ -79,7 +76,7 @@ export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 
       {error != null && <ErrorState error={error} />}
     </fieldset>
   </details>
-    {bookId && <LiveChequePrint key={bookId} bookId={bookId} kind={books.find(b => b.id === bookId)!.kind}
+    {bookId && <LiveChequePrint key={bookId} bookId={bookId} kind={book.kind}
       profile={changed ? null : status}/>}
   </>;
 }

@@ -161,8 +161,8 @@ export const SALES_ENTRIES = [
 
   registerOp(quotesCreate, {
     // 0223: one function; with a clientEventId a repeat returns the same quote, without (NULL) a plain create as before.
-    sql: `SELECT app.create_quote_once($5::uuid, $1, $2::jsonb, $3, $4::date)::text AS id`,
-    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil, i.clientEventId ?? null],
+    sql: `SELECT app.create_quote_checked_once($5::uuid, $1, $2::jsonb, $3, $4::date, $6::boolean)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil, i.clientEventId ?? null, i.expectedPricesIncludeVat ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
@@ -192,8 +192,8 @@ export const SALES_ENTRIES = [
     map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
   }),
   registerOp(quotesCancel, {
-    sql: `SELECT app.cancel_quote($1) AS done`,
-    params: (i) => [i.quoteId],
+    sql: `SELECT app.cancel_quote($1, $2::boolean) AS done`,
+    params: (i) => [i.quoteId, i.draftOnly ?? false],
     guard: { permission: 'sales.manage' },
     map: ok,
   }),
@@ -387,6 +387,7 @@ export const SALES_ENTRIES = [
                            'displayNumber', app._doc_display_number('sales_order', o.year, o.number),
                            'status', o.status, 'orderDate', o.order_date, 'customerId', o.customer_id, 'customerName', o.customer_name,
                            'quoteId', o.quote_id, 'locked', o.locked,
+                           'pricesIncludeVat', o.prices_include_vat,
                            'quoteDisplayNumber', (SELECT app._doc_display_number('quote', q.year, q.number) FROM public.quotes q
                                                    WHERE q.company_id = o.company_id AND q.id = o.quote_id),
                            'projectId', o.project_id, 'createdAt', o.created_at,
@@ -477,8 +478,8 @@ export const SALES_ENTRIES = [
 
   registerOp(invoicesCreate, {
     // 0074: replay-safe (same event + same content -> the same draft).
-    sql: `SELECT app.create_invoice_once($1, $2, $3::jsonb, $4::date, $5::date, $6)::text AS id`,
-    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
+    sql: `SELECT app.create_invoice_checked_once($1, $2, $3::jsonb, $4::date, $5::date, $6, $7::boolean)::text AS id`,
+    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId, i.expectedPricesIncludeVat ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),

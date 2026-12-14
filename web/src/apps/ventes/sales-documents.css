@@ -165,6 +165,11 @@
     --sales-target: var(--mo-s-10);
     --mo-tap-min: var(--sales-target);
 
+    .o-form-crumbs__row .o-menu__item {
+      min-block-size: var(--sales-target);
+      min-inline-size: var(--sales-target);
+    }
+
     .o-form-crumbs__parent {
       display: block;
       white-space: normal;

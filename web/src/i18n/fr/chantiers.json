@@ -39,6 +39,14 @@
     "requests_one": "{{count}} demande",
     "requests_other": "{{count}} demandes"
   },
+  "directory": {
+    "all": "Tous",
+    "filters": "Filtres des chantiers",
+    "byCity": "Par ville",
+    "requestsFilters": "Filtres des demandes",
+    "members_one": "{{count}} membre",
+    "members_other": "{{count}} membres"
+  },
   "projectStatus": {
     "draft": "Brouillon",
     "accepted": "Accepté",
@@ -95,7 +103,9 @@
     "open": "Ouvrir le chantier"
   },
   "form": {
-    "titleLabel": "Chantier"
+    "titleLabel": "Chantier",
+    "sectionInfo": "Informations du chantier",
+    "sectionPlanning": "Suivi et planning"
   },
   "fields": {
     "progress": "Avancement",
@@ -237,6 +247,8 @@
   "request": {
     "new": "Demander du matériel",
     "titleLabel": "Demande de matériel",
+    "sectionDetails": "Détails de la demande",
+    "sectionDecision": "Suivi",
     "project": "Chantier",
     "askedBy": "Demandé par",
     "neededOn": "Pour le",

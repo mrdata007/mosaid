@@ -119,6 +119,13 @@
         "withholding_not_recorded": "Vérifiez la retenue à la source."
       }
     },
+    "noInvoiceEntries": "Aucune écriture n’est liée directement à ce document.",
+    "invoiceCreated": "Création du document",
+    "invoiceTerms": "Conditions de paiement",
+    "invoiceBasis": "Prix saisis",
+    "invoiceHt": "Hors taxes",
+    "invoiceTtc": "Toutes taxes comprises",
+    "invoiceDeliveries": "Bons de livraison",
     "empty": "Aucune écriture pour cette période.",
     "date": "Date comptable",
     "docDate": "Date de la pièce",
@@ -641,10 +648,19 @@
     "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
+    "sources": {
+      "label": "Documents à l’origine de la facture",
+      "order": "Bon de commande",
+      "receipt": "Réception"
+    },
     "draft": "Brouillon",
     "opening": "Solde d'ouverture",
     "sansPiece": "Sans pièce",
     "fileAttached": "Pièce jointe",
+    "sourceDocument": "Document reçu",
+    "sourcePending": "Le document reçu sera joint à l’enregistrement.",
+    "sourceAttached": "Facture enregistrée avec le document reçu.",
+    "sourceChanged": "Le document reçu n’est plus disponible pour cette saisie. Vérifiez son état dans la boîte de réception.",
     "subtitle": "Facture fournisseur",
     "creditSubtitle": "Avoir fournisseur",
     "createdSansPiece": "Facture enregistrée sans pièce : demandez la vérification avant de la confirmer, ou joignez la pièce.",
@@ -1287,6 +1303,7 @@
     "reservedBill": "Chèque préparé sur cette facture",
     "calibration": "Régler une imprimante",
     "formBook": "Carnet à calibrer",
+    "followOnly": "Carnet épuisé, suivi uniquement",
     "cheque": "Chèque",
     "lcn": "LCN",
     "printer": "Nom de l’imprimante",
