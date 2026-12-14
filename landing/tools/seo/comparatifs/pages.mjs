@@ -34,7 +34,7 @@ const COMPARATIFS = [
     ],
     faq: [
       ['Faut-il tout ressaisir à la main pour quitter Excel ?', 'Non. Mosaid importe directement vos fichiers Excel ou CSV (clients, fournisseurs, articles, stocks initiaux, factures ouvertes et règles de prix) avec contrôle des lignes avant validation.'],
-      ['Puis-je être accompagné pour la mise en route ?', 'Oui. La mise en route est gratuite si vous importez vous-même vos fichiers, ou facturée 1 500 DH HT si notre équipe importe vos données et forme vos utilisateurs.'],
+      ['Puis-je être accompagné pour la mise en service ?', 'Oui. La mise en service est prévue pour chaque client : notre équipe ouvre votre société, importe vos données et forme vos utilisateurs lors d’une séance. Elle est facturée une seule fois (990, 1 990 ou 3 990 DH HT selon la formule) et offerte avec l’abonnement annuel.'],
     ],
   },
   {
@@ -59,7 +59,7 @@ const COMPARATIFS = [
   <thead><tr><th>Critère</th><th>Logiciel installé (type Sage 100)</th><th>ERP modulaire intégré (type Odoo)</th><th>ERP cloud marocain (Mosaid)</th></tr></thead>
   <tbody>
     <tr><td>Accès terrain / téléphone</td><td>Poste local ou serveur distant à administrer</td><td>Web, paramétrage selon modules</td><td>100 % navigateur (PC + téléphone), rien à installer</td></tr>
-    <tr><td>Mise en route</td><td>Licence + installation + contrat maintenance</td><td>Jours d’intégrateur + modules localisés Maroc</td><td>Gratuite en autonomie ou 1 500 DH HT accompagné</td></tr>
+    <tr><td>Mise en service</td><td>Licence + installation + contrat maintenance</td><td>Jours d’intégrateur + modules localisés Maroc</td><td>Mise en service de 990 à 3 990 DH HT une seule fois (import et formation), offerte en annuel</td></tr>
     <tr><td>Coût récurrent prévisible</td><td>Licences + maintenance annuelle + serveur</td><td>Abonnements utilisateurs + hébergement + maintenance</td><td>299 / 799 / 1 499 DH HT/mois (annuel = 10 mois)</td></tr>
     <tr><td>Comptabilité générale CGNC</td><td>Oui (standard cabinets comptables)</td><td>Oui avec localisation Maroc</td><td>Non (prépare les pièces et TVA pour votre comptable)</td></tr>
   </tbody>
@@ -69,13 +69,13 @@ const COMPARATIFS = [
         id: 'choisir',
         h2: 'Comment trancher selon votre situation',
         toc: 'Comment choisir',
-        body: `<ul><li><strong>Comptabilité générale en interne avec équipe comptable dédiée :</strong> un outil historique comme Sage 100 ou un Odoo déployé par un intégrateur expérimenté reste une option solide si vous avez le budget d’intégration.</li><li><strong>PME BTP, atelier, négoce ou soumissionnaire qui travaille avec une fiduciaire externe :</strong> un ERP cloud marocain comme Mosaid offre un budget connu à l’avance en dirhams (virement ou chèque), sans projet d’intégration de plusieurs mois.</li></ul>
+        body: `<ul><li><strong>Comptabilité générale en interne avec équipe comptable dédiée :</strong> un outil historique comme Sage 100 ou un Odoo déployé par un intégrateur expérimenté reste une option solide si vous avez le budget d’intégration.</li><li><strong>PME BTP, atelier, négoce ou soumissionnaire qui travaille avec une fiduciaire externe :</strong> un ERP cloud marocain comme Mosaid offre un budget connu à l’avance en dirhams (payé par virement bancaire), sans projet d’intégration de plusieurs mois.</li></ul>
 <p>Consultez la <a href="tarifs.html">page des tarifs Mosaid</a> pour comparer les formules Atelier, Pro et Marchés. Pour un face-à-face détaillé avec Odoo, lisez <a href="comparatifs/alternative-odoo-maroc.html">Alternative à Odoo au Maroc</a>.</p>`,
       },
     ],
     faq: [
       ['Peut-on migrer d’un export Odoo vers Mosaid ?', 'Oui. Mosaid reconnaît les exports Excel/CSV issus d’Odoo pour reprendre vos contacts, articles et stocks initiaux.'],
-      ['Les tarifs Mosaid sont-ils facturés en dirhams au Maroc ?', 'Oui : 299 DH, 799 DH ou 1 499 DH HT par mois, facturés par trimestre d’avance par virement ou chèque (10 mois facturés pour un abonnement annuel).'],
+      ['Les tarifs Mosaid sont-ils facturés en dirhams au Maroc ?', 'Oui : 299 DH, 799 DH ou 1 499 DH HT par mois, payés d’avance par virement bancaire, par trimestre ou par an (10 mois facturés pour un abonnement annuel).'],
     ],
   },
   {
@@ -151,10 +151,10 @@ const COMPARATIFS = [
     parent: 'comparatifs/index.html',
     crumb: 'Alternative à Odoo au Maroc',
     title: 'Alternative à Odoo au Maroc : comparatif Mosaid',
-    description: 'Alternative à Odoo pour une PME marocaine : modèle de prix, mise en route, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.',
+    description: 'Alternative à Odoo pour une PME marocaine : modèle de prix, mise en service, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.',
     h1: 'Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point',
     lead: 'Vous utilisez Odoo ou vous le comparez à un autre ERP ? Voici ce qui diffère pour une PME marocaine, ce que Mosaid reprend d’un export Odoo, et les cas où Odoo reste le meilleur choix.',
-    card: ['Alternative à Odoo au Maroc', 'Mosaid et Odoo comparés : prix, mise en route, terrain, langues, import. Quand garder Odoo.'],
+    card: ['Alternative à Odoo au Maroc', 'Mosaid et Odoo comparés : prix, mise en service, terrain, langues, import. Quand garder Odoo.'],
     related: ['comparatifs/sage-100-vs-odoo-vs-erp-cloud-maroc.html', 'connecteurs.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
@@ -172,11 +172,11 @@ const COMPARATIFS = [
   <thead><tr><th scope="col">Critère</th><th scope="col">Mosaid</th><th scope="col">Odoo (pages publiques d’Odoo)</th></tr></thead>
   <tbody>
     <tr><th scope="row">Modèle de prix</th><td>Trois formules en dirhams : Atelier 299 DH, Pro 799 DH, Marchés 1 499 DH HT par mois (5, 12 et 25 comptes). Annuel sur 10 mois, paiement par trimestre d’avance.</td><td>Un prix par utilisateur et par mois, avec un plan gratuit limité à une application et des plans qui donnent accès à toutes les applications <a href="#sources">[1]</a>. Nous ne reprenons aucun montant : Odoo l’affiche dans une devise selon le pays et le prix dépend de votre nombre d’utilisateurs.</td></tr>
-    <tr><th scope="row">Mise en route</th><td>Gratuite si vous importez vos fichiers vous-même, ou 1 500 DH HT, une seule fois, si notre équipe importe vos données et forme vos utilisateurs. Essai de 30 jours sans carte bancaire.</td><td>Dépend du plan et de l’hébergement choisis. Odoo précise que l’hébergement Odoo.sh pour les développements spécifiques n’est pas compris dans le prix du plan <a href="#sources">[1]</a>. Le reste est à vérifier auprès d’Odoo.</td></tr>
+    <tr><th scope="row">Mise en service</th><td>Mise en service facturée une seule fois : 990, 1 990 ou 3 990 DH HT selon la formule, offerte avec l’abonnement annuel. Notre équipe ouvre votre société, importe vos données et forme vos utilisateurs. Essai de 30 jours sans carte bancaire.</td><td>Dépend du plan et de l’hébergement choisis. Odoo précise que l’hébergement Odoo.sh pour les développements spécifiques n’est pas compris dans le prix du plan <a href="#sources">[1]</a>. Le reste est à vérifier auprès d’Odoo.</td></tr>
     <tr><th scope="row">Spécificités marocaines</th><td>ICE, IF, RC et patente sur les factures, TVA à 20 %, 10 % et 0 %, portefeuille et impression de chèques et de LCN, dossiers de marchés publics (formule Marchés), fichiers de paie CNSS, AMO et IR (formules Pro et Marchés).</td><td>À vérifier auprès d’Odoo : nous n’avons pas trouvé de page publique, consultée ce jour, qui décrive la localisation marocaine, donc nous ne la décrivons pas.</td></tr>
     <tr><th scope="row">Écrans de terrain sur téléphone</th><td>Un poste d’atelier à gros boutons et photos, et le pointage sur téléphone, dans le navigateur, sans installation. Voir <a href="logiciel-gestion-production-atelier.html">atelier</a> et <a href="logiciel-btp-suivi-chantier.html">chantier</a>.</td><td>Odoo indique une application mobile Android et iOS <a href="#sources">[2]</a>. Ce qu’elle couvre pour l’atelier ou le chantier est à vérifier auprès d’Odoo.</td></tr>
     <tr><th scope="row">Français et arabe</th><td>Écrans en français et en arabe (de droite à gauche), au choix de chaque utilisateur. Les en-têtes des PDF commerciaux restent en français. <a href="comparatifs/logiciel-gestion-bilingue-arabe-francais-maroc.html">Détail ici</a>.</td><td>À vérifier auprès d’Odoo.</td></tr>
-    <tr><th scope="row">Recours à un intégrateur</th><td>Aucun paramétrage de modules à faire : vous importez vos fichiers seul, ou notre équipe le fait pour 1 500 DH HT.</td><td>Dépend de l’ampleur du projet. Odoo décrit des plans avec développements spécifiques, une API externe et Odoo Studio dans son plan Custom <a href="#sources">[1]</a>.</td></tr>
+    <tr><th scope="row">Recours à un intégrateur</th><td>Aucun paramétrage de modules à faire : notre équipe importe vos fichiers lors de la mise en service (990 à 3 990 DH HT une seule fois, offerte avec l’abonnement annuel).</td><td>Dépend de l’ampleur du projet. Odoo décrit des plans avec développements spécifiques, une API externe et Odoo Studio dans son plan Custom <a href="#sources">[1]</a>.</td></tr>
     <tr><th scope="row">Reprise des données</th><td>Import guidé depuis Excel, CSV ou un export Odoo, contrôlé ligne par ligne avant validation (voir plus bas).</td><td>Sans objet pour la sortie : l’export se fait depuis Odoo, vers le fichier de votre choix.</td></tr>
     <tr><th scope="row">Comptabilité générale</th><td>Non. Mosaid prépare les pièces et le résumé de TVA pour votre comptable. Il n’est pas relié à la facturation électronique de la DGI.</td><td>À vérifier auprès d’Odoo pour le Maroc.</td></tr>
   </tbody>
@@ -208,7 +208,7 @@ const COMPARATIFS = [
         toc: 'Migration',
         body: `<p>La reprise se fait par fichier, pas par connexion. Vous exportez vos données depuis Odoo en Excel ou CSV, puis vous les importez dans Mosaid avec l’import guidé. Chaque fichier est contrôlé ligne par ligne avant validation, dans la limite de 20 000 lignes, et une liste des rejets indique les erreurs à corriger dans votre fichier.</p>
 <ul><li><strong>Ce qui s’importe :</strong> clients, fournisseurs, articles (les types d’article d’Odoo, comme stockable, service ou consommable, sont reconnus), quantités de stock de départ, factures clients encore ouvertes, règles de prix, salariés.</li><li><strong>Ce qui ne s’importe pas :</strong> tout ce qui n’est pas dans cette liste, par exemple l’historique des factures soldées, les écritures comptables, les ordres de fabrication passés ou les développements spécifiques. Mosaid n’a pas de nomenclature à recevoir.</li><li><strong>Pas de synchronisation :</strong> les deux logiciels ne restent pas reliés. Avant la bascule, comparez le nombre de fiches et le total des créances avec votre export.</li></ul>
-<p>L’import fait par vous est gratuit. Si notre équipe le fait et forme vos utilisateurs : 1 500 DH HT, une seule fois. Détails sur la page <a href="connecteurs.html">Imports et connecteurs</a>, et méthode pas à pas dans <a href="comparatifs/quitter-excel-migration-erp-pme-maroc.html">le plan en 30 jours</a>. Gardez votre Odoo en consultation pendant le premier mois.</p>`,
+<p>L’import par notre équipe et une séance de formation sont compris dans la mise en service : 990, 1 990 ou 3 990 DH HT selon la formule, une seule fois, offerte avec l’abonnement annuel. Détails sur la page <a href="connecteurs.html">Imports et connecteurs</a>, et méthode pas à pas dans <a href="comparatifs/quitter-excel-migration-erp-pme-maroc.html">le plan en 30 jours</a>. Gardez votre Odoo en consultation pendant le premier mois.</p>`,
       },
       {
         id: 'sources',
@@ -223,7 +223,7 @@ const COMPARATIFS = [
       ['Puis-je reprendre mes données d’Odoo dans Mosaid ?', 'Oui, par fichier. Vous exportez vos clients, fournisseurs, articles, stocks de départ et factures clients ouvertes depuis Odoo, puis vous les importez avec contrôle avant validation. Il n’y a pas de synchronisation, et l’historique soldé et les écritures comptables ne sont pas repris.'],
       ['Combien coûte Mosaid par rapport à Odoo ?', 'Mosaid coûte 299, 799 ou 1 499 DH HT par mois selon la formule, avec 5, 12 ou 25 comptes. Odoo facture par utilisateur et par mois, dans une devise qui dépend du pays : consultez sa page des prix. Nous ne comparons pas de chiffres, qui dépendent de votre nombre d’utilisateurs.'],
       ['Mosaid tient-il ma comptabilité générale ?', 'Non. Mosaid prépare les factures, les règlements et le résumé de TVA du mois pour votre comptable. Il ne tient pas la comptabilité générale et n’est pas relié à la facturation électronique de la DGI.'],
-      ['Faut-il un intégrateur pour installer Mosaid ?', 'Non. Il n’y a pas de modules à assembler : vous importez vos fichiers vous-même gratuitement, ou notre équipe le fait et forme vos utilisateurs pour 1 500 DH HT, une seule fois.'],
+      ['Faut-il un intégrateur pour installer Mosaid ?', 'Non. Il n’y a pas de modules à assembler : notre équipe importe vos fichiers et forme vos utilisateurs lors de la mise en service (990 à 3 990 DH HT, une seule fois, offerte avec l’abonnement annuel).'],
     ],
   },
 ];

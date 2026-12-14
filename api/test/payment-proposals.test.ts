@@ -205,7 +205,7 @@ describe('payments.confirm_proposal / reject_proposal', () => {
 
   it('confirm books the CHOSEN bank account (transfer) and the CHOSEN register (cash), not the defaults', async () => {
     const owner = tok(L, 'owner');
-    const rib = '0123 4567 8901 2345 6789 0123';
+    const rib = '0123 4567 8901 2345 6733 0123';
     // Two accounts: the first becomes the default; the proposal is confirmed on the OTHER one.
     const bank1 = (await data<{ id: string }>('bank_accounts.add', owner, { clientEventId: randomUUID(), label: 'Compte 1', bankName: 'Banque fictive', rib })).id;
     const bank2 = (await data<{ id: string }>('bank_accounts.add', owner, { clientEventId: randomUUID(), label: 'Compte 2', bankName: 'Banque fictive', rib })).id;

@@ -154,6 +154,9 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     expect(cards).toHaveLength(2);
     expect(within(cards[0]!).getByText('Youssef Démo')).toBeInTheDocument();
     expect(within(cards[0]!).getByText('Confirmé')).toBeInTheDocument();
+    expect(within(cards[0]!).getByText('Net payé')).toBeInTheDocument();
+    expect(within(cards[0]!).getByText(/15\/10\/2026/)).toBeInTheDocument();
+    expect(within(cards[1]!).getByText('Net à payer')).toBeInTheDocument();
     expect(within(cards[0]!).getByText(/1\s?750,00/)).toBeInTheDocument();
     expect(within(cards[1]!).getByText('Brouillon')).toBeInTheDocument();
     expect(await screen.findByText('Retenue IR 2026 : 30 % du brut (CGI, art. 73-II-G-1°).', {}, T)).toBeInTheDocument();
@@ -163,6 +166,37 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     expect(screen.getByRole('button', { name: 'Télécharger en CSV' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nouveau paiement' })).toBeInTheDocument();
     expect(opNames().every((n) => n.startsWith('payroll.occasional_'))).toBe(true);
+  });
+
+  it('keeps numbered reversals in history and removes only discarded unconfirmed drafts from the list', async () => {
+    const cancelledAt = '2026-11-20T16:00:00.000Z';
+    const dropped = row({ status: 'annule', cancelledAt, confirmedAt: null, number: null, id: P2, payeeName: 'Copie' });
+    renderAt('/a/paie/occasionnels?y=2026', { rows: [dropped, row({ status: 'annule', cancelledAt })] });
+    const list = within(await screen.findByRole('list', { name: 'Paiements de l’année' }, T));
+    expect(list.getAllByRole('link')).toHaveLength(1);
+    expect(list.queryByText('Copie')).toBeNull();
+    expect(list.getByText(/OCC-2026-0001/)).toBeInTheDocument();
+    expect(list.getByText('Net annulé')).toBeInTheDocument();
+    expect(list.queryByText('Net à payer')).toBeNull();
+    cleanup();
+    renderAt('/a/paie/occasionnels?y=2026', { rows: [dropped] });
+    expect(await screen.findByText('Aucun paiement occasionnel cette année.', {}, T)).toBeInTheDocument();
+  });
+
+  it('old links show historical amounts, without collection or payroll actions after cancellation', async () => {
+    for (const draft of [true, false]) {
+      const get = payment({ status: 'annule', cancelledAt: '2026-11-20T16:00:00.000Z',
+        ...(draft ? { number: null, confirmedAt: null } : { cancelReason: 'Erreur TEST' }) });
+      renderAt(`/a/paie/occasionnels?y=2026&p=${P1}`, { get, isOwner: true });
+      expect(await screen.findByText('15/10/2026', {}, T)).toBeInTheDocument();
+      expect(screen.getAllByText(draft ? 'Net du brouillon supprimé' : 'Net annulé')).toHaveLength(2);
+      expect(screen.queryByText('Net à payer')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Confirmer le paiement' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Annuler ce paiement' })).toBeNull();
+      if (draft) expect(screen.queryByRole('button', { name: 'Reçu (PDF)' })).toBeNull();
+      else expect(screen.getByText('Erreur TEST')).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it('a year with no legal row says so; view only: no "Nouveau paiement"', async () => {
@@ -201,7 +235,7 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
   });
 
   it('a draft: confirm (payroll.pay) and discard; no reverse', async () => {
-    const { user, calls } = renderAt(`/a/paie/occasionnels?y=2026&p=${P1}`, { get: payment({ status: 'brouillon', number: null, confirmedAt: null }) });
+    const { user, calls, router } = renderAt(`/a/paie/occasionnels?y=2026&p=${P1}`, { get: payment({ status: 'brouillon', number: null, confirmedAt: null }) });
     expect(await screen.findByText('Brouillon : pas encore dans la comptabilité, pas de numéro.', {}, T)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Annuler ce paiement' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer le paiement' }));
@@ -212,6 +246,7 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer le brouillon' }));
     await user.click(within(await screen.findByRole('dialog', {}, T)).getByRole('button', { name: 'Supprimer le brouillon' }));
     await waitFor(() => expect(calls('payroll.occasional_discard')).toHaveLength(1), T);
+    await waitFor(() => expect(router.state.location.search).toBe('?y=2026'), T);
   });
 
   it('a refusal is said in words (rate not signed by the accountant)', async () => {

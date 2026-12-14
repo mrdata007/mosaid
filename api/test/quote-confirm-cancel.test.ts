@@ -144,6 +144,19 @@ describe('quotes.cancel', () => {
   });
 });
 
+describe('quotes.cancel with draftOnly', () => {
+  it('archives the draft only and refuses a stale removal after send', async () => {
+    const id = await draft();
+    const remove = (quoteId: string) => op('quotes.cancel', tok(L, 'ventes'), { quoteId, draftOnly: true });
+    expect((await remove(id)).status).toBe(200);
+    expect(await quote(id)).toMatchObject({ status: 'cancelled', number: null });
+    const issued = await sent();
+    const before = await quote(issued);
+    expect(await remove(issued)).toEqual({ status: 409, body: { code: 'already_decided' } });
+    expect(await quote(issued)).toEqual(before);
+  });
+});
+
 describe('review fixes (Fable 2026-11-18)', () => {
   type Got = { orderId: string | null; cancelledAt: string | null; status: string };
   it('quotes.get gives the order id of an accepted quote (the web app opens it after a 409 replay), null otherwise', async () => {

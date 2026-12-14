@@ -746,3 +746,18 @@ describe('M-MP-90 Configuration', () => {
     expect((calls('tender_templates.save')[0]!.input as { fields: { label: string } }).fields.label).toBe('Acte d’engagement');
   });
 });
+
+describe('Marchés Bureau board shortcuts', () => {
+  it('renders the Bureau pipeline shell and toggles the quick filter chips in URL state', async () => {
+    const { user, router, calls } = renderAt('/a/marches/appels-offres');
+    const board = (await screen.findByRole('article', { name: 'AO 21/2026' })).closest('[data-bureau]');
+    expect(board).toHaveAttribute('data-bureau', 'pipeline');
+    const dueChip = screen.getByRole('button', { name: 'Date limite dans 7 jours' });
+    expect(dueChip).toHaveAttribute('aria-pressed', 'false');
+    await user.click(dueChip);
+    await waitFor(() => expect(dueChip).toHaveAttribute('aria-pressed', 'true'));
+    expect(router.state.location.search).toContain('f=due_week');
+    await waitFor(() => expect(calls('tenders.list').some((c) => ((c.input as { filters?: string[] }).filters ?? []).includes('due_week'))).toBe(true));
+    noRawKeys();
+  });
+});

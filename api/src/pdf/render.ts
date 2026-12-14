@@ -40,6 +40,8 @@ export interface PdfLine {
 }
 export interface PdfDoc {
   title: string;
+  /** Basis captured on the document. Old print layouts omit the suffix. */
+  unitPriceBasis?: 'HT' | 'TTC' | null;
   number: string | null;
   dates: [string, string][];
   draft: boolean;
@@ -201,11 +203,12 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
     // Lines
     let y = d.legacyLayout ? 230 : Math.max(230, doc.y + 12);
     const prices = d.totals !== null;
+    const unitPrice = d.unitPriceBasis ? `${w.unitPrice} ${d.unitPriceBasis}` : w.unitPrice;
     const hasDiscount = prices && d.lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
     const head = prices
       ? hasDiscount
-        ? [w.designation, w.qty, w.unitPrice, w.discount, w.vat, w.amountHt]
-        : [w.designation, w.qty, w.unitPrice, w.vat, w.amountHt]
+        ? [w.designation, w.qty, unitPrice, w.discount, w.vat, w.amountHt]
+        : [w.designation, w.qty, unitPrice, w.vat, w.amountHt]
       : [w.designation, w.qty];
     const ws = prices ? (hasDiscount ? [215, 40, 75, 50, 45, W - 530] : [255, 45, 85, 45, W - 530]) : [400, W - 490];
     const xs = (prices ? (hasDiscount ? [40, 260, 305, 385, 440, 490] : [40, 300, 350, 440, 490]) : [40, 450]).map((x, i) => X(x, ws[i]!));

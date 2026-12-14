@@ -181,10 +181,10 @@ describe('voucher and yearly list routes', () => {
 describe('W4-5 per-bank routing on payroll.occasional_create', () => {
   it('books confirmed occasional payments to the selected bank account (5141x / BQn) when multiple banks exist', async () => {
     const bank1 = ((await runOp(exec, entry('bank_accounts.add'), 'otherOwner', {
-      clientEventId: randomUUID(), label: 'Attijari 1', bankName: 'Attijariwafa', rib: '007780000123456789011111',
+      clientEventId: randomUUID(), label: 'Attijari 1', bankName: 'Attijariwafa', rib: '007780000123456789361111',
     })) as { id: string }).id;
     const bank2 = ((await runOp(exec, entry('bank_accounts.add'), 'otherOwner', {
-      clientEventId: randomUUID(), label: 'BMCE 2', bankName: 'BMCE Bank', rib: '011780000123456789012222',
+      clientEventId: randomUUID(), label: 'BMCE 2', bankName: 'BMCE Bank', rib: '011780000123456789302222',
     })) as { id: string }).id;
 
     // Activate ledger for other company.

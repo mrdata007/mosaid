@@ -26,7 +26,7 @@ import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/pa
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
-import { toListQuery } from '../../views/search/model';
+import { toListQuery, toggleFilter } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { ActivityClock } from '../../views/list/ActivityClock';
 import { ViewControlPanel } from '../../views/ViewControlPanel';
@@ -112,8 +112,11 @@ export function cautionCell(r: Pick<TenderRow, 'cautionCentimes' | 'cautionFromL
   return r.cautionFromLots ? `${amount} ${mt('notices.lots.sum')}` : amount;
 }
 
+const BOARD_SHORTCUTS = TENDER_SEARCH.filters.filter(({ id }) => id === 'mine' || id === 'due_week');
+
 function TenderOverview() {
   const label = useLabel();
+  const a = useAction();
   const location = useLocation();
   const origin = { from: location.pathname + location.search };
   if (showStubs()) return null;
@@ -123,6 +126,22 @@ function TenderOverview() {
         <BuildingIcon />
         {/* the view's H1 is its title in the breadcrumb (FW4); this line is the board's subheading */}
         <h2>{label(mk('board.heading'))}</h2>
+      </div>
+      <div className="tender-overview__filters" role="group" aria-label={label(mk('board.heading'))}>
+        {BOARD_SHORTCUTS.map((f) => {
+          const active = (a.state.filters ?? TENDER_SEARCH.defaultFilters).includes(f.id);
+          return (
+            <button
+              key={f.id}
+              type="button"
+              className="o-btn o-btn--secondary tender-overview__chip"
+              aria-pressed={active}
+              onClick={() => a.setState({ ...a.state, ...toggleFilter(TENDER_SEARCH, a.state, f.id), page: 1 })}
+            >
+              {label(f.labelKey)}
+            </button>
+          );
+        })}
       </div>
       <div className="tender-overview__links">
         <Link to="/a/marches/echeances" state={origin}><CalendarViewIcon />{label(mk('menu.echeances'))}</Link>
@@ -169,8 +188,8 @@ function TenderCard({ t }: { t: TenderRow }) {
         </Link>
         <DeadlineChip daysLeft={t.daysLeft} chip={t.deadlineChip} local={t.submissionDeadlineLocal} />
       </div>
-      <span className="o-mp-card__buyer">{!showStubs() && <BuildingIcon />}{t.buyerName}</span>
-      <span className="o-mp-card__object">{t.object}</span>
+      <span className="o-mp-card__buyer">{!showStubs() && <BuildingIcon />}<bdi>{t.buyerName}</bdi></span>
+      <span className="o-mp-card__object"><bdi>{t.object}</bdi></span>
       {t.estimateCentimes !== null && (
         <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
           {!showStubs() && <small>{label(mk('columns.estimate'))}</small>}
@@ -296,7 +315,7 @@ export function TenderBoard() {
     };
   });
   return (
-    <>
+    <div className="o-mp-board" data-bureau={showStubs() ? undefined : 'pipeline'}>
       <ViewControlPanel search={TENDER_SEARCH} prefsKey={TENDERS_LIST.key} showNew={canWrite} newPath={`${BASE}?new=1`} />
       <NewTenderHost />
       <div className={showStubs() ? 'o-content o-mp-board-content' : 'o-content o-mp-board-content tender-workboard'}>
@@ -304,9 +323,9 @@ export function TenderBoard() {
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
         {pending ? <Loading rows={4} /> : empty && !failed ? <Empty title={label(mk('board.emptyTitle'))} help={label(mk(a.state.search.length || a.state.filters?.length ? 'board.emptyFiltered' : canWrite ? 'board.emptyHelp' : 'board.emptyReadOnly'))} /> : null}
-        {!pending && <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TenderCard t={t} />} columnLabel={(id) => label(stageKey(id as Stage))} canDrag={canWrite} onMove={move} />}
+        {!pending && <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TenderCard t={t} />} columnLabel={(id) => label(stageKey(id as Stage))} canDrag={canWrite} touchHold={!showStubs()} onMove={move} />}
       </div>
-    </>
+    </div>
   );
 }
 

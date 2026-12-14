@@ -14,7 +14,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-block-size: 2.75rem;
+  min-block-size: var(--mo-s-10);
+  min-inline-size: var(--mo-s-10);
+  justify-content: center;
   padding-inline: 1rem;
   border: var(--o-hairline) solid var(--design-edge, var(--o-color-border));
   border-radius: 62rem;

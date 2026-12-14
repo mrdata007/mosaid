@@ -12,6 +12,7 @@ import '../../../views/list/list.css';
 import '../portfolio.css';
 import { i18n } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
+import { usePlan } from '../../../plan/context';
 import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
@@ -242,10 +243,16 @@ function Statement({ range, balanceSheet }: { range: Range; balanceSheet: boolea
   );
 }
 
+function useManualPosting() {
+  const plan = usePlan();
+  const rights = usePermissions();
+  return plan?.access === 'full' && rights.has('ledger.post_manual');
+}
+
 function Body({ report, range, entry, manual }: { report: string; range: Range; entry: string | null; manual: boolean }) {
   const q = useOp(ledgerSettings, {});
   const label = useLabel();
-  const canWrite = usePermissions().has('ledger.post_manual');
+  const canWrite = useManualPosting();
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (manual && (!q.data.live || q.data.paused)) return <>
@@ -280,7 +287,7 @@ export function LedgerReports() {
   const valid = !!to && (asOf || (!!from && from <= to));
   const range = { from: asOf && (!from || from > to) ? to.slice(0, 7) + '-01' : from, to };
   const entry = report === 'journal-cgnc' && uuid.test(params.get('entry') ?? '') ? params.get('entry') : null;
-  const canWrite = usePermissions().has('ledger.post_manual');
+  const canWrite = useManualPosting();
   const manual = !entry && report === 'journal-cgnc' && canWrite && params.get('new') === 'OD';
   function change(k: string, v: string | null) {
     const next = new URLSearchParams(params);

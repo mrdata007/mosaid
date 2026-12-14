@@ -1,6 +1,6 @@
 // Vite: static build. Asset paths are absolute ('/'): deep links like /a/ventes/devis/S1 must load
 // /assets/... (relative paths broke them). Capacitor serves the app from its own origin root, so '/' works there too.
-// Dev: /v1 goes to the local API, so the browser talks to one origin (plan W-D3).
+// Dev and preview use the same API paths as the application host.
 import { fileURLToPath } from 'node:url';
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -69,7 +69,19 @@ function preloadArchivo(): Plugin {
 }
 
 // MOSAID_API_TARGET (playwright.reco-api.config.ts) or MOSAID_API_PROXY: another local API address (a worktree's own real-API e2e)
-const API_PROXY = { '/v1': { target: process.env.MOSAID_API_TARGET ?? process.env.MOSAID_API_PROXY ?? 'http://127.0.0.1:8080', changeOrigin: false } };
+const apiTarget = process.env.MOSAID_API_TARGET ?? process.env.MOSAID_API_PROXY ?? 'http://127.0.0.1:8080';
+// These five endpoints sit outside /v1. Match the exact paths in deploy/caddy/Caddyfile, including uploads with query parameters.
+const procurementPaths = [
+  '/tenders/ingest-pv-file',
+  '/api/v1/pmmp/ingest-pv',
+  '/api/v1/pmmp/priors',
+  '/api/v1/tenders/auto-cost-cps',
+  '/api/v1/tenders/optimize-bid',
+];
+const API_PROXY = {
+  '/v1': { target: apiTarget, changeOrigin: false },
+  ...Object.fromEntries(procurementPaths.map((path) => [`^${path}(?:[?]|$)`, { target: apiTarget, changeOrigin: false }])),
+};
 
 // --mode replica: stubs shown (VITE_REPLICA=1) for the replica gates; never the pilot build.
 export default defineConfig(({ mode }) => ({

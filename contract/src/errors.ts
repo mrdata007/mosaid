@@ -190,6 +190,7 @@ export const DB_CODES = [
   'year_closed',
   // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
   'ledger_mismatch',
+  'vat_review_changed',
   'ledger_not_live',
   // 0231: a ledger account with lines or sub-accounts whose code is changed (409)
   'account_in_use',
@@ -231,6 +232,7 @@ export const DB_CODES = [
   // 0653: Taxes "Nouveau" on a rate already in the company's list (nothing renamed)
   'vat_rate_exists',
   'invalid_transition',
+  'price_basis_changed',
   'last_owner',
   'mentions_unverified',
   'missing_mentions',
@@ -387,6 +389,8 @@ export const DB_CODES = [
   'payments_exist',
   'rib_missing',
   'rib_invalid',
+  'rib_length',
+  'rib_unreadable',
   'transfer_already_paid',
   'transfer_exists',
   // 1171 (P1-12): a cash / cheque wage payment for people in the run's exported, not voided transfer file (409).

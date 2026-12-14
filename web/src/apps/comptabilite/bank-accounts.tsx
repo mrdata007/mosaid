@@ -9,6 +9,7 @@ import {
   bankAccountsEdit,
   bankAccountsList,
   bankAccountsSetDefault,
+  readRib,
   type OpOutput,
 } from '@erp/contract';
 import { useId, useState } from 'react';
@@ -28,8 +29,6 @@ type BankAccount = OpOutput<typeof bankAccountsList>[number];
 const bk = (s: string) => `compta:bankAccounts.${s}` as LabelKey;
 const mk = (s: string) => `compta:money.${s}` as LabelKey;
 
-const hasFourDigits = (s: string) => (s.match(/[0-9]/g)?.length ?? 0) >= 4;
-
 export function BankAccountDialog({
   account,
   onClose,
@@ -47,7 +46,8 @@ export function BankAccountDialog({
   const [name, setName] = useState(account?.label ?? '');
   const [bankName, setBankName] = useState(account?.bankName ?? '');
   const [rib, setRib] = useState('');
-  const [invalid, setInvalid] = useState<'invalidLabel' | 'invalidBank' | 'invalidRib' | null>(null);
+  const [invalid, setInvalid] = useState<'invalidLabel' | 'invalidBank' | 'invalidRib' | 'invalidRibKey' | null>(null);
+  const ribError = invalid === 'invalidRib' || invalid === 'invalidRibKey';
 
   function submit() {
     const cleanLabel = name.trim();
@@ -55,8 +55,10 @@ export function BankAccountDialog({
     const cleanRib = normalizeDigits(rib.trim());
     if (!cleanLabel) return setInvalid('invalidLabel');
     if (!cleanBank) return setInvalid('invalidBank');
-    if (!editing && !hasFourDigits(cleanRib)) return setInvalid('invalidRib');
-    if (editing && cleanRib && !hasFourDigits(cleanRib)) return setInvalid('invalidRib');
+    if (!editing || cleanRib) {
+      const { error } = readRib(cleanRib);
+      if (error) return setInvalid(error === 'rib_length' ? 'invalidRib' : 'invalidRibKey');
+    }
     setInvalid(null);
     let savedId = account?.id ?? '';
     void w.run(
@@ -131,16 +133,22 @@ export function BankAccountDialog({
           <input
             id={`${ids}-rib`}
             className="o-field__input"
-            aria-invalid={invalid === 'invalidRib' || undefined}
+            dir="ltr"
+            inputMode="numeric"
+            aria-invalid={ribError || undefined}
+            aria-describedby={ribError ? `${ids}-error` : undefined}
             value={rib}
-            onChange={(e) => setRib(e.target.value)}
+            onChange={(e) => {
+              setRib(normalizeDigits(e.target.value));
+              if (ribError) setInvalid(null);
+            }}
             maxLength={128}
             placeholder={account ? `•••• ${account.ribLast4}` : undefined}
           />
         </div>
         <p className="o-dialog__text">{label(bk(editing ? 'ribKeepHint' : 'ribHint'))}</p>
         {invalid && (
-          <p className="o-money__refusal" role="alert">
+          <p id={`${ids}-error`} className="o-money__refusal" role="alert">
             {label(bk(invalid))}
           </p>
         )}

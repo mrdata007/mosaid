@@ -545,7 +545,7 @@ export const REFUSAL_CODES = [
   'later_regularisation_posted',
   // C7 (0976): a payslip mention missing at the first print
   'payslip_incomplete',
-  'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
+  'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid', 'rib_length', 'rib_unreadable',
   'simt_emitter_code_missing', 'simt_name_empty', 'transfer_already_paid', 'transfer_exists', 'run_empty',
   // 1171 (P1-12): cash / cheque wages for people in the exported, not voided transfer file
   'wages_in_transfer_file',

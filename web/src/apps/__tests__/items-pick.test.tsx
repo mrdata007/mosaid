@@ -56,6 +56,21 @@ describe('search rules of the mock servers (as the database, 0721)', () => {
 });
 
 describe('useItemPick / itemPickSource', () => {
+  it('retries a search that had no matches on reopening but reuses a populated answer', async () => {
+    const { wrapper, calls } = setup();
+    const { result, rerender } = renderHook(({ text, open }) => useItemPick(text, open), { wrapper, initialProps: { text: 'absent', open: true } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hits).toEqual([]);
+    rerender({ text: 'absent', open: false });
+    rerender({ text: 'absent', open: true });
+    await waitFor(() => expect(calls(itemsPick.name)).toHaveLength(2));
+    rerender({ text: 'vis', open: true });
+    await waitFor(() => expect(result.current.hits.length).toBeGreaterThan(0));
+    rerender({ text: 'vis', open: false });
+    rerender({ text: 'vis', open: true });
+    expect(calls(itemsPick.name)).toHaveLength(3);
+  });
+
   it('closed: no call; opened with nothing typed: the first 20 items at once; one letter narrows; then one items.pick per pause, 20 hits at most, active only, accents ignored', async () => {
     const { wrapper, calls } = setup();
     const { result, rerender } = renderHook(({ text, open }) => useItemPick(text, open), { wrapper, initialProps: { text: 'vis', open: false } });

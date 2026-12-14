@@ -9,7 +9,7 @@ import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@t
 import { useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import type { ApiFailure } from '../api/errors';
-import { opKey, useApiClient } from '../api/query';
+import { LOOKUP_STALE_MS, opKey, useApiClient } from '../api/query';
 import type { Many2OneSource, Option } from '../views/form/types';
 
 export type PickHit = OpOutput<typeof itemsPick>[number];
@@ -64,6 +64,8 @@ export function useItemPick(text: string, enabled: boolean): { hits: PickHit[]; 
     },
     // asked once the typing pauses (a text left from before is never asked when the list opens)
     enabled: enabled && typed === wanted,
+    // Another user may have just added the requested product. Recheck empty searches on reopening.
+    staleTime: (query) => query.state.data?.length === 0 ? 0 : (LOOKUP_STALE_MS[itemsPick.name] ?? 0),
     placeholderData: keepPreviousData,
   });
   if (!enabled) return { hits: [], loading: false };

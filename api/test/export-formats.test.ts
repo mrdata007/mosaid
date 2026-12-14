@@ -1,6 +1,7 @@
 import { inflateRawSync } from 'node:zlib';
 import { readSheet } from 'read-excel-file/node';
 import { expect, it } from 'vitest';
+import { inventory } from '../src/export/lists/inventory.js';
 import { column, type ExportRow } from '../src/export/columns.js';
 import { csv } from '../src/export/csv.js';
 import { workbook } from '../src/export/xlsx.js';
@@ -12,6 +13,18 @@ const fields = [
   column('qty', 'Quantité', 'الكمية', 'qty'),
   column('date', 'Date', 'التاريخ', 'date'),
 ];
+it('retains two lots of the same product in stock movement CSV and Excel, including a lot-only selection', async () => {
+  const columns = inventory['stock.moves']!.filter(c => c.id === 'product' || c.id === 'batch');
+  const rows = ['0001', '0002'].map(batchNumber => ({ itemCode: 'T1', itemName: 'TEST', batchNumber }));
+  expect(columns.map(c => c.id)).toEqual(['product', 'batch']);
+  expect(columns[1]).toMatchObject({ type: 'code', fr: 'Lot', ar: 'الدفعة' });
+  const chunks = [];
+  for await (const chunk of csv({ columns, rows }, 'fr')) chunks.push(chunk);
+  expect(chunks).toEqual(['\ufeffProduit;Lot\r\n', 'T1 TEST;0001\r\n', 'T1 TEST;0002\r\n']);
+  const file = await workbook([{ name: 'TEST', columns: columns.filter(c => c.id === 'batch'), rows }], 'ar');
+  expect(await readSheet(file)).toEqual([['الدفعة'], ['0001'], ['0002']]);
+});
+
 const rows = [
   { ice: '001234567000089', name: '=1+1', amount: 1, qty: '1.235', date: '2026-11-25' },
   { name: '@cmd', amount: 2366543554 },

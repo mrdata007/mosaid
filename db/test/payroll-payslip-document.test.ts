@@ -6,6 +6,7 @@
 //     changed or truncated by any role (the migration login included); a payslip never points to a file; the nightly
 //     Drive purge run eleven years later leaves every payslip row in place.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
@@ -89,6 +90,13 @@ describe('payslip_mentions: the table', () => {
 });
 
 describe('app.payroll_payslip_print', () => {
+  it('can reapply the payslip settlement migration to an already migrated database', async () => {
+    const sql = readFileSync(new URL('../migrations/1509_payslip_settlement.sql', import.meta.url), 'utf8');
+    await t.db.exec(sql);
+    expect(await admin(`SELECT to_regprocedure('app.payroll_payslip_statement(uuid,date,text)') IS NOT NULL AS present`))
+      .toEqual([{ present: true }]);
+  });
+
   it('refuses a payslip with a mandatory mention missing, naming each missing field, and freezes nothing', async () => {
     // The company's legal card has no address and no CNSS affiliation yet; no payment date is given.
     expect(await refusal(print(as('rh'), slipSalma, null)))
@@ -130,6 +138,9 @@ describe('app.payroll_payslip_print', () => {
     // A later layout never changes a payslip already printed: the frozen version is answered.
     const later = await one<{ d: Json }>(as('rh'), "SELECT app.payroll_payslip_print($1, NULL, 'v2') AS d", [slipSalma]);
     expect(later.d.mentions.layout_version).toBe('v1');
+    const statement = await one<{ d: Json }>(as('rh'), "SELECT app.payroll_payslip_statement($1, NULL, 'v2') AS d", [slipSalma]);
+    expect(statement.d.mentions).toEqual(d.mentions);
+    expect(statement.d.settlement).toEqual({ state: 'unpaid', dates: [] });
     expect((await refusal(one(as('rh'), "SELECT app.payroll_payslip_print($1, NULL, 'latest') AS d", [slipSalma])))?.message).toBe('invalid_input');
     expect(await admin('SELECT count(*)::int AS n FROM payslip_mentions')).toEqual([{ n: 1 }]);
   });
@@ -175,6 +186,15 @@ describe('retention: at least 10 years, no purge', () => {
   });
 });
 
+it('a reversed run reprints as cancelled without replacing its original mentions', async () => {
+  const before = await print(as('rh'), slipSalma, '2026-03-31');
+  await q(as('owner'), 'SELECT app.payroll_run_reverse_once($1, $2, $3)', [randomUUID(), run, 'Erreur de saisie fictive']);
+  const { d } = await one<{ d: Json }>(as('rh'), "SELECT app.payroll_payslip_statement($1, NULL, 'v2') AS d", [slipSalma]);
+  expect(d.mentions).toEqual(before.mentions);
+  expect(d.status).toBe('annule');
+  expect(d.settlement).toEqual({ state: 'cancelled', dates: [] });
+});
+
 describe('P1-17 (1173): the employee CNSS number is mandatory only on a payslip that carries CNSS', () => {
   // Its own invented company: a gérant outside the CNSS and a gérant subject to it, neither with a CNSS number.
   let b: SeededCompany;
@@ -212,6 +232,12 @@ describe('P1-17 (1173): the employee CNSS number is mandatory only on a payslip 
     slipOut = slips.find((s) => s.employee_id === out)!.id;
     slipIn = slips.find((s) => s.employee_id === inn)!.id;
   }, 300_000);
+
+  it('a second payroll reader cannot reprint another company’s wage history', async () => {
+    const statement = "SELECT app.payroll_payslip_statement($1, NULL, 'v2') AS d";
+    await expect(q(bs('rh'), statement, [slipSalma])).rejects.toThrow('not_found');
+    await expect(q(as('owner'), statement, [slipOut])).rejects.toThrow('not_found');
+  });
 
   it('a gérant outside the CNSS (frozen marker, no CNSS line): printed, employee_cnss frozen NULL, the employer CNSS kept', async () => {
     const d = await print(bs('owner'), slipOut, '2026-03-31');

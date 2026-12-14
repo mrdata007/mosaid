@@ -51,6 +51,8 @@ describe('dashboardCards', () => {
       to: '/a/comptabilite/journal-cgnc?journal=OD',
       primary: { to: '/a/comptabilite/journal-cgnc?new=OD' },
     });
+    const readOnly = dashboardCards(demoDashboard(), new Set(['ledger.view', 'ledger.post_manual']), false);
+    expect(readOnly.find(c => c.id === 'misc')).toMatchObject({ to: '/a/comptabilite/journal-cgnc?journal=OD', primary: null });
   });
 
   it('draws only the sections the server sent, in the reference order', () => {

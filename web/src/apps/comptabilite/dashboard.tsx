@@ -14,6 +14,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { grants } from '../permissions';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { usePlan } from '../../plan/context';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -71,7 +72,7 @@ const count = (key: string, n: number) => i18n.t(`dashboard.${key}` as 'dashboar
  * The cards of the sections the server sent (null section = no card), in the reference's order. Pure: the
  * figures are the server's; links carry the list filter that shows the same documents.
  */
-export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card[] {
+export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullPlan = true): Card[] {
   const cards: Card[] = [];
   if (d.sales) {
     cards.push({
@@ -114,7 +115,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
   if (grants(granted, ['ledger.view', 'ledger.post_manual'])) {
     cards.push({
       id: 'misc', titleKey: k('misc'), to: `${BASE}/journal-cgnc?journal=OD`,
-      primary: { labelKey: k('newEntry'), to: `${BASE}/journal-cgnc?new=OD` },
+      primary: fullPlan ? { labelKey: k('newEntry'), to: `${BASE}/journal-cgnc?new=OD` } : null,
       links: [], stats: [], chart: null,
     });
   }
@@ -560,6 +561,7 @@ export function ComptaDashboard() {
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
+  const plan = usePlan();
   const q = useOp(accountingDashboard, {});
   const [dialog, setDialog] = useState<DashboardDialogAction | null>(null);
   const body = () => {
@@ -569,7 +571,7 @@ export function ComptaDashboard() {
       </div>
     );
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-    const cards = dashboardCards(q.data, granted).filter((c) => !c.stub || showStubs());
+    const cards = dashboardCards(q.data, granted, plan?.access === 'full').filter((c) => !c.stub || showStubs());
     if (!cards.some((c) => !c.stub)) return <Empty help={label(k('empty'))} />;
     return (
       <div className="o-jdash">

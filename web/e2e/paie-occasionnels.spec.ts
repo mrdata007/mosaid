@@ -144,11 +144,17 @@ for (const width of [894, 375]) {
       await fitsWidth(page);
       await page.screenshot({ path: test.info().outputPath(`occ-list-ar-${width}.png`), fullPage: true });
       await page.goto(`/a/paie/occasionnels?y=2026&p=${P1}&lang=ar`);
-      await expect(page.getByText('الصافي المستحق').first()).toBeVisible();
+      await expect(page.getByText('الصافي المؤدى', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('الصافي المستحق', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'الوصل (PDF)' })).toBeVisible();
       await settle(page);
       await fitsWidth(page);
       await page.screenshot({ path: test.info().outputPath(`occ-detail-ar-${width}.png`), fullPage: true });
+      await page.goto(`/a/paie/occasionnels?y=2026&p=${NEW}&lang=ar`);
+      await expect(page.getByText('الصافي المستحق', { exact: true }).first()).toBeVisible();
+      await expect(page.getByText('الصافي المؤدى', { exact: true })).toHaveCount(0);
+      await settle(page);
+      await fitsWidth(page);
     });
   });
 }

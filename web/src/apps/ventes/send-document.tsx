@@ -14,6 +14,7 @@ import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
+import { openPdf } from '../../views/preview/pdf';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { defaultSendMessage, type SendKind, type SendLang } from './send-document.messages';
 import './send-document.css';
@@ -50,7 +51,7 @@ function errorKeyOf(e: unknown): ErrorKey {
   }
 }
 
-export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: string; onClose: () => void }) {
+export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind: SendKind; id: string; onClose: () => void; credit?: boolean }) {
   const { t } = useTranslation('ventes');
   const client = useApiClient();
   const { transport } = useSession();
@@ -71,7 +72,14 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(true);
   const sending = useRef(false);
-  const title = t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
+  const title = credit ? t('factureForm.actions.sendPrint') : t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
+  const [printError, setPrintError] = useState<unknown>(null);
+  const print = credit ? [{
+    label: t('factureForm.gear.print'), disabled: busy, onClick: () => {
+      setPrintError(null);
+      void openPdf(transport, 'invoice', id).catch(setPrintError);
+    },
+  }] : [];
 
   if (prep.isPending) {
     return (
@@ -92,8 +100,9 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   // refused before any form: no company e-mail = no Reply-To, nothing can leave, and the sentence says what to do
   if (p.companyEmail === null) {
     return (
-      <Dialog title={title} onClose={onClose} buttons={[{ label: t('send.close'), primary: true, onClick: onClose }]} centered>
+      <Dialog title={title} onClose={onClose} buttons={[...print, { label: t('send.close'), primary: true, onClick: onClose }]} centered>
         <div className="o-send">
+          {printError != null && <ErrorState error={printError} />}
           <p className="o-send__alert" role="alert">
             {t('send.errors.noCompanyEmail')}
           </p>
@@ -105,8 +114,9 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
   const language = lang ?? p.language;
   const address = (to ?? p.customerEmail ?? '').trim();
   const noCardEmail = p.customerEmail === null;
-  const text = message ?? defaultSendMessage(kind, language, { customer: p.customerName, company: p.companyName, number: p.displayNumber });
-  const subject = salesMailSubject(kind, language, p.displayNumber, p.companyName);
+  const wording = credit ? 'credit_note' : kind;
+  const text = message ?? defaultSendMessage(wording, language, { customer: p.customerName, company: p.companyName, number: p.displayNumber });
+  const subject = salesMailSubject(wording, language, p.displayNumber, p.companyName);
   const addressOk = ADDRESS.test(address);
   const textOk = text.trim() !== '';
   const draftQuote = kind === 'quote' && p.status === 'draft';
@@ -146,11 +156,13 @@ export function SendDocumentDialog({ kind, id, onClose }: { kind: SendKind; id: 
       onClose={onClose}
       buttons={[
         { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress', onClick: () => void send() },
+        ...print,
         { label: t('send.cancel'), onClick: onClose },
       ]}
       centered
     >
       <div className="o-send">
+        {printError != null && <ErrorState error={printError} />}
         <p className="o-send__note">{t('send.intro')}</p>
         {draftQuote && <p className="o-send__note">{t('send.draftNote')}</p>}
         {noCardEmail && <p className="o-send__note">{t('send.noCardEmail')}</p>}
@@ -274,4 +286,8 @@ export function QuoteSendDialog({ rec, onClose }: { rec: { id: string }; onClose
 /** The confirmed invoice's "Envoyer par e-mail". */
 export function InvoiceSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
   return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} />;
+}
+
+export function CreditSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
+  return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} credit />;
 }

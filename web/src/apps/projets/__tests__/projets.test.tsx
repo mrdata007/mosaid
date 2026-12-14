@@ -5,6 +5,7 @@
 // validation, "À valider" (flags, tick several -> timesheets.validate), the task's timesheet tab (log h:mm, no
 // future day, lock on validated lines) and the journal's next page.
 import { chantiersGet, mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, tasksSetStage, tasksSetState, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
+import { driveRecordDocuments } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -32,7 +33,9 @@ import { ProjectEvent, withProjectEvent } from '../events';
 import { costId, lineId, projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../fixtures';
 import { activeFilterNames } from '../empty';
 import { formatMinutes, lifecycleButtons, lineErrors, nextBefore, parseHours, remainingErrors, stageText, toValidatePath } from '../logic';
-import { TASK_SEARCH } from '../tasks';
+import { TASK_FORM, TASK_SEARCH, type Task } from '../tasks';
+import { elapsedSeconds } from '../TaskTimer';
+import { todayCasablanca } from '../logic';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -170,6 +173,13 @@ describe('the board of one project', () => {
     expect(keys).toEqual(expect.arrayContaining([stageId(1), stageId(2), stageId(3)]));
   });
 
+  it('a project task permission refusal avoids repeated requests without hiding other retry controls', async () => {
+    renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { first: [failure(tasksList, 403, 'forbidden_role')] });
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
+  });
+
   it('a failed task read keeps the retry and never announces an empty stage', async () => {
     renderAt(`/a/projet/taches-projet?p=${projId(1)}`, { first: [failure(tasksList, 422, 'invalid_input')] });
     expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
@@ -247,6 +257,32 @@ describe('project form by role', () => {
     expect(ventes.calls(projectsSheet.name)).toHaveLength(0);
   });
 
+  it.each(['production', 'ventes'] as const)('does not request a restricted project thread for %s', async (role) => {
+    const view = renderAt(`/a/projet/projets/${projId(1)}`, { role });
+    expect(await screen.findByRole('heading', { name: 'Cuisine villa Anfa' })).toBeVisible();
+    expect(document.querySelector('.o-chatter')).toBeNull();
+    for (const name of ['chatter.thread', 'chatter.summary', 'activities.for_record']) expect(view.calls(name)).toHaveLength(0);
+  });
+
+  it.each(['production', 'ventes'] as const)('checks task rights separately from project rights for %s', async (role) => {
+    const view = renderAt(`/a/projet/taches/${taskId(2)}`, { role });
+    expect(await screen.findByRole('heading', { name: 'Découpe des panneaux' })).toBeVisible();
+    if (role === 'production') await waitFor(() => expect(view.calls('chatter.summary')).toHaveLength(1));
+    expect(view.calls('employees.faces')).toHaveLength(role === 'production' ? 1 : 0);
+    expect(await screen.findByText('Rachid Ouazzani')).toBeVisible();
+    for (const name of ['chatter.thread', 'chatter.summary', 'activities.for_record']) {
+      expect(view.calls(name)).toHaveLength(role === 'production' ? 1 : 0);
+    }
+  });
+
+  it('keeps discussion and activities on a managed project', async () => {
+    const view = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'owner' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await waitFor(() => expect(view.calls('chatter.thread')).toHaveLength(1));
+    expect(view.calls('chatter.summary')).toHaveLength(1);
+    expect(view.calls('activities.for_record')).toHaveLength(1);
+  });
+
   it('close refused while hours wait (decision 13): the sentence and the way to À valider; after validation it closes', async () => {
     const { user, pj, calls } = renderAt(`/a/projet/projets/${projId(1)}`);
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
@@ -276,6 +312,122 @@ describe('project form by role', () => {
     expect(within(list).getByText('Facture validée').closest('li')?.textContent?.replace(/\s/g, '')).toContain(formatMoney(169632).replace(/\s/g, ''));
     const first = calls(projectsJournal.name)[0]!.input as OpInput<typeof projectsJournal>;
     expect(first.before).toBeNull();
+  });
+});
+
+describe('task actions', () => {
+  const path = `/a/projet/taches/${taskId(2)}`;
+  it('copies the plan into an editable unsaved task, leaving dates, people and history behind', async () => {
+    const { user, calls, router } = renderAt(path);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Dupliquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Préparer la copie' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/projet/taches/new'));
+    const title = await screen.findByRole('textbox', { name: /Titre de la tâche/ });
+    expect(title).toHaveValue('Découpe des panneaux');
+    expect(calls('tasks.create')).toHaveLength(0);
+    await user.type(title, ' B');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('tasks.create')).toHaveLength(1));
+    expect(calls('tasks.create')[0]!.input).toMatchObject({
+      title: 'Découpe des panneaux B', projectId: projId(1), stageId: null,
+      plannedMinutes: 600, priority: 1, assigneeIds: [], deadline: null,
+    });
+    expect(calls('tasks.update')).toHaveLength(0);
+    expect(calls('timesheets.log')).toHaveLength(0);
+  });
+
+  it('confirms archive and restores the same record without erasing time', async () => {
+    const { user, calls } = renderAt(path);
+    const choose = async (name: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Actions' }));
+      await user.click(await screen.findByRole('menuitem', { name }));
+      const dialog = within(await screen.findByRole('dialog'));
+      expect(dialog.getByText(/Découpe des panneaux/)).toBeVisible();
+      return dialog;
+    };
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Annuler' }));
+    expect(calls('tasks.archive')).toHaveLength(0);
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Archiver' }));
+    await screen.findByText(/Tâche archivée/);
+    expect(screen.queryByRole('button', { name: 'Lancer' })).toBeNull();
+    await user.click((await choose('Désarchiver')).getByRole('button', { name: 'Désarchiver' }));
+    await screen.findByRole('button', { name: 'Lancer' });
+    expect(calls('tasks.archive').map(c => c.input)).toEqual([
+      { taskId: taskId(2), archived: true }, { taskId: taskId(2), archived: false },
+    ]);
+    expect(calls('timesheets.delete_draft')).toHaveLength(0);
+  });
+
+  it('withholds task management on closed projects and for readers, and ignores malformed copies', () => {
+    for (const r of [{ canEdit: false }, { canEdit: true, projectStatus: 'closed' }, { canEdit: true, projectStatus: 'cancelled' }]) {
+      expect(TASK_FORM.gear!(r as Task)).toEqual([]);
+    }
+    expect(TASK_FORM.prefill!({ taskCopy: { title: 'bad' } }, TASK_FORM.toDraft(null))).toBeNull();
+  });
+
+  it('counts completed seconds from the start and never infers a negative duration', () => {
+    expect([0, 1, 2, 60000, 60001].map(end => elapsedSeconds(1, end))).toEqual([0, 0, 0, 59, 60]);
+  });
+
+  it('does not start a timer for finished or archived work', () => {
+    const actions = (r: Partial<Task>) => TASK_FORM.actions(r as Task, { company: null }).map(a => a.id);
+    expect(actions({ state: 'in_progress' })).toContain('start');
+    for (const r of [{ state: 'done' }, { state: 'cancelled' }, { archived: true },
+      { projectStatus: 'closed' }, { projectStatus: 'cancelled' }] as const) {
+      expect(actions(r)).not.toContain('start');
+    }
+  });
+
+  it('allows logging own time without task management, checks minutes and writes only after review', async () => {
+    const today = todayCasablanca();
+    const { user, calls } = renderAt(path, { codes: ['timesheets.log', 'drive.view'], server: { today } });
+    await user.click(await screen.findByRole('button', { name: 'Lancer' }));
+    expect(screen.queryByRole('button', { name: 'Documents' })).toBeNull();
+    const d = within(await screen.findByRole('dialog'));
+    await user.type(d.getByLabelText('Description'), ' Coupe ');
+    await user.click(d.getByRole('button', { name: 'Arrêter et vérifier' }));
+    const save = d.getByRole('button', { name: 'Enregistrer en brouillon' });
+    expect(save).toBeDisabled();
+    const hours = d.getByLabelText('Heures passées');
+    await user.clear(hours);
+    await user.type(hours, '24:01');
+    expect(save).toBeDisabled();
+    await user.clear(hours);
+    await user.type(hours, '1:15');
+    expect(calls(timesheetsLog.name)).toHaveLength(0);
+    await user.click(save);
+    await waitFor(() => expect(calls(timesheetsLog.name)).toHaveLength(1));
+    expect(calls(timesheetsLog.name)[0]!.input).toMatchObject({
+      taskId: taskId(2), projectId: projId(1), employeeId: null, workDate: today, minutes: 75, note: 'Coupe',
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('can return to the timer, then discard it without logging', async () => {
+    const { user, calls } = renderAt(path, { role: 'production' });
+    await user.click(await screen.findByRole('button', { name: 'Lancer' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Revenir au chronomètre' }));
+    expect(screen.getByRole('timer')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Quitter' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls(timesheetsLog.name)).toHaveLength(0);
+  });
+
+  it('opens the linked files panel for the current task with Drive access', async () => {
+    const { user, calls } = renderAt(path, { role: 'production', first: [fixture(driveRecordDocuments, { rows: [], count: 0 })] });
+    await user.click(await screen.findByRole('button', { name: 'Documents' }));
+    expect(await screen.findByRole('heading', { name: 'Pièces jointes' })).toBeVisible();
+    expect(calls(driveRecordDocuments.name).map(x => x.input)).toEqual([{ recordType: 'project_task', recordId: taskId(2) }]);
+  });
+
+  it.each([['drive.view'], ['tasks.manage']])('does not open documents with only %s', async code => {
+    const { calls } = renderAt(path, { codes: [code] });
+    await screen.findByRole('heading', { name: 'Découpe des panneaux' });
+    for (const name of ['Lancer', 'Documents']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(calls(driveRecordDocuments.name)).toHaveLength(0);
   });
 });
 

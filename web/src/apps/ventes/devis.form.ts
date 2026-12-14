@@ -21,9 +21,12 @@ import { QuoteGuideHint } from './QuoteGuideHint';
 import { QuoteInvoiceDialog } from './factures.dialog';
 import { markDone, QuoteNextStep } from './next-step';
 import { QuoteSendDialog } from './send-document';
+import { CopyToQuoteDialog } from './order-copy';
+import { shareRecord } from '../../views/form/share-record';
 import { QuoteCalcLink } from './calc-link';
 import { usePermissions } from '../../shell/context';
 import { itemPickSource, useItemName } from '../items-pick';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
 import type { ApiClient } from '../../api/client';
@@ -157,14 +160,14 @@ const quoteCustomers: Many2OneSource = withCustomerCreate(customers);
 
 /** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
 const catalogue = itemPickSource();
-const items: Many2OneSource = {
+const items: Many2OneSource = purchasePicker('item', {
   useOptions(text, onCreated, open) {
     const result = catalogue.useOptions(text, onCreated, open);
     const allowed = usePermissions().has('catalog.edit');
     const hint = allowed ? 'devisForm.productSetup' : 'devisForm.productAsk';
     return { ...result, hint: i18n.t(hint, { ns: 'ventes' }) };
   },
-};
+});
 
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
@@ -449,21 +452,28 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const now = await c.callOp(quotesGet, { quoteId: q.id });
     return now?.orderId ? i18n.t('devisForm.decidedToOrder', { ns: 'ventes', order: now.orderDisplayNumber ?? '' }) : null;
   },
-  // Gear menu (ventes.md V-03-gear): live entries are "Marquer le devis comme Envoyé" (quotes.send, drafts) and
-  // "Marquer comme refusé" (quotes.refuse, sent quotes; W10c ruling: a lost quote is not a cancelled one).
+  // Keep the source and any existing number. Only an unissued draft can be removed.
   gear(r) {
     if (!r) return [];
-    const stub = (id: string): FormAction<Quote> => ({ id, labelKey: `ventes:devisForm.gear.${id}` as FormAction<Quote>['labelKey'], stub: true });
+    const remove: FormAction<Quote> = {
+      id: 'delete', labelKey: 'ventes:devisForm.gear.delete', needs: MANAGE,
+      destructive: true, requiresClean: true, reloadOnDecided: true,
+      confirm: {
+        titleKey: 'views:actionsMenu.removeQuote', bodyKey: 'views:actionsMenu.removeQuoteBody',
+        confirmKey: 'ventes:devisForm.gear.delete', values: (q) => ({ customer: q.customerName }),
+      },
+      run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id, draftOnly: true }),
+    };
     return [
       // V9: Imprimer = the server's PDF (the reference's sub-menu has one report for a quote: Devis / Commande)
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
-      stub('duplicate'),
-      stub('delete'),
+      { id: 'duplicate', labelKey: 'ventes:devisForm.gear.duplicate', needs: MANAGE, requiresClean: true, dialog: CopyToQuoteDialog },
+      ...(r.status === 'draft' ? [remove] : []),
       ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),
-      stub('share'),
+      { ...shareRecord<Quote>(), needs: MANAGE },
     ];
   },
   left: [
@@ -524,8 +534,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         wrap: true,
         get: (l) => l.item,
         set: (l, v) => {
-          const item = (v as Option | null) ?? null;
-          return item?.value === l.item?.value ? l : newItem(l, item);
+          const item = (v as (Option & { baseUnitId?: string }) | null) ?? null;
+          return item?.value === l.item?.value ? l : newItem(l, item, item?.baseUnitId);
         },
         source: items,
         useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',

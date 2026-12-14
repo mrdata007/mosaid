@@ -147,7 +147,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(c.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.customer_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -198,7 +199,8 @@ export const ACCOUNTING_ENTRIES = [
                AND (NOT ($1::text[] && ARRAY['cash', 'cheque', 'transfer', 'lcn']) OR p.method::text = ANY ($1::text[]))
                AND ($3::text IS NULL
                     OR ($3::text = 'partner' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'number' AND p.number::text = $4::text))
+                    OR ($3::text = 'number' AND (p.number::text = $4::text OR
+                        p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') = replace($4::text, '-', '/'))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'partner' THEN p.supplier_id::text
                     WHEN 'status' THEN p.status::text ELSE p.method::text END) IS NOT DISTINCT FROM $10::text))
           ),
@@ -403,6 +405,10 @@ export const ACCOUNTING_ENTRIES = [
                            'openingRef', b.opening_ref, 'totalCentimes', b.total_centimes,
                            'vatCentimes', b.vat_centimes, 'checkReason', b.check_reason,
                            'photoPath', b.photo_path, 'withoutFile', (b.kind <> 'opening' AND b.photo_path IS NULL),
+                           'inboxItemId', (SELECT i.id FROM public.inbox_items i
+                              WHERE i.company_id = b.company_id AND i.linked_type = 'supplier_invoice'
+                                AND i.linked_id = b.id AND i.binned_at IS NULL AND i.hr_gate = 'clear'
+                                AND app.has_permission('inbox.view') ORDER BY i.id LIMIT 1),
                            'madeWithoutFile', b.made_without_file, 'fromPurchaseOrder', b.from_purchase_order, 'correctsId', b.corrects_id,
                            'fiscalOperation', b.cgi_operation, 'creditNoteReason', app.supplier_credit_note_reason(b.id),
                            'fileCheck', (SELECT json_build_object(
@@ -427,7 +433,12 @@ export const ACCOUNTING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
                                       'itemId', l.item_id, 'receiptLineId', l.receipt_line_id, 'poServiceLineId', l.po_service_line_id, 'projectId', l.project_id,
-                                      'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                      'purchaseOrderId', po.id, 'receiptId', rc.id,
+                                      'purchaseOrderNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                                                  THEN app._doc_display_number('purchase_order', po.year, po.number) END,
+                                      'receiptNumber', CASE WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
+                                                            THEN app._doc_display_number('receipt', rc.year, rc.number) END,
+                                      'receiptSourceNumber', CASE WHEN rc.id IS NOT NULL AND po.year IS NOT NULL AND po.number IS NOT NULL
                                                                   THEN app._doc_display_number('purchase_order', po.year, po.number)
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
                                                                   THEN app._doc_display_number('receipt', rc.year, rc.number) END,
@@ -438,7 +449,8 @@ export const ACCOUNTING_ENTRIES = [
                                LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
                                LEFT JOIN public.receipt_lines rl ON rl.company_id = l.company_id AND rl.id = l.receipt_line_id
                                LEFT JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
-                               LEFT JOIN public.purchase_orders po ON po.company_id = rc.company_id AND po.id = rc.purchase_order_id
+                               LEFT JOIN public.purchase_order_lines pl ON pl.company_id = l.company_id AND pl.id = l.po_service_line_id
+                               LEFT JOIN public.purchase_orders po ON po.company_id = l.company_id AND po.id = coalesce(rc.purchase_order_id, pl.purchase_order_id)
                               WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id

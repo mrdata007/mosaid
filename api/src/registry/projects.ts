@@ -481,7 +481,7 @@ export const PROJECTS_ENTRIES = [
 
   registerOp(tasksGet, {
     sql: `WITH r AS (
-            SELECT t.*, p.name AS project_name, s.name AS stage_name, pt.title AS parent_title
+            SELECT t.*, p.name AS project_name, p.status AS project_status, s.name AS stage_name, pt.title AS parent_title
               FROM public.project_tasks t
               JOIN public.projects p ON p.company_id = t.company_id AND p.id = t.project_id
               JOIN public.project_task_stages s ON s.company_id = t.company_id AND s.id = t.stage_id
@@ -491,6 +491,7 @@ export const PROJECTS_ENTRIES = [
           cards AS MATERIALIZED (SELECT * FROM app.employee_cards())
           SELECT (SELECT json_build_object(
                     'id', r.id, 'projectId', r.project_id, 'projectName', r.project_name, 'title', r.title,
+                    'projectStatus', r.project_status,
                     'stageId', r.stage_id, 'stageName', r.stage_name, 'state', r.state, 'priority', r.priority,
                     'deadline', r.deadline, 'plannedMinutes', r.planned_minutes,
                     'spentMinutes', coalesce((SELECT s.minutes FROM app.task_spent_minutes(ARRAY[r.id]) s), 0),

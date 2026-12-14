@@ -15,7 +15,10 @@ import { DrivePage } from './DrivePage';
 import { EspacesPage, ESPACE_FORM } from './espaces';
 import { EtiquettesPage } from './etiquettes';
 import { docTypeName } from './Inspector';
+import { PaperFilters } from './PaperFilters';
+import '../../views/bureau/bureau.css';
 import './documents.css';
+import './library.css';
 import { normalizeNumberText } from '../../views/form/parse';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
@@ -29,6 +32,7 @@ const EXPIRY = {
 
 /** M-DO-31 "Pièces de la société": the papers with their dates; red / orange / green from the server's expiryState. */
 export const PIECES_LIST = defineList({
+  banner: PaperFilters,
   op: driveDocumentsList,
   key: 'documents.pieces',
   rowId: (r: Doc) => r.id,

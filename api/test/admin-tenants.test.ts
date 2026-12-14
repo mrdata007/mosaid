@@ -206,6 +206,33 @@ describe('tenants: command palette search, overview, renewals', () => {
       ['Renouv Bientot', 7],
     ]);
   });
+
+  it('review C of #646: a legacy monthly row in the renewals list and the drawer states the quarter and the year of its tier, never the monthly amount', async () => {
+    const co = await company('Renouv Mensuel');
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE companies SET plan_state = 'active', paid_until = app._casablanca_day(now()) + 5, grace_until = app._casablanca_day(now()) + 15 WHERE id = $1`, [co.companyId]);
+      await q(`INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
+               VALUES ($1::uuid, 'atelier', 'monthly', 29900, 29900, $2, 'active')`, [co.companyId, `MOS-${co.companyId.replaceAll('-', '').slice(0, 4)}-2612`]);
+      await q(`INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                 list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+               VALUES ($1, gen_random_uuid(), app._casablanca_day(now()) - 25, 'VIR MENSUEL', 'atelier', 'Atelier', 'monthly', app._casablanca_day(now()) - 25,
+                 app._casablanca_day(now()) + 5, 29900, 29900, 2000, 5980, 35880, 'FAC-1994-0001', app._casablanca_day(now()) - 25, '{}'::jsonb, '{}'::jsonb)`, [co.companyId]);
+    });
+    const r = await get(lectCookie, '/admin/v1/renewals?days=14');
+    const row = (r.body.rows as Record<string, unknown>[]).find((x) => x.companyId === co.companyId);
+    expect(row).toMatchObject({ period: 'monthly', monthlyClosed: true, amountTtcCentimes: 107640, yearlyTtcCentimes: 358800 });
+    const o = await get(lectCookie, `/admin/v1/tenants/${co.companyId}/overview`);
+    expect(o.status).toBe(200);
+    expect((o.body as { subscription: Record<string, unknown> }).subscription).toMatchObject({
+      period: 'monthly',
+      monthlyClosed: true,
+      nextOptions: [
+        { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+        { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
+      ],
+    });
+  });
 });
 
 describe('tenants: executive KPIs', () => {

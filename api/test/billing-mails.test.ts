@@ -157,6 +157,49 @@ describe('the job', () => {
     expect((await logRows(last.companyId)).map((r) => r.kind)).toEqual(['grace_end']);
   });
 
+  it('review C of #646: every paid e-mail of a legacy monthly company asks for the quarter or the year of its tier, never the monthly amount', async () => {
+    const d = await today();
+    // one company per paid event: renewal_10, renewal_3, overdue_3 (Arabic owner), grace_end
+    const cases = [['renewal_10', 10, 'renewal-reminder', undefined], ['renewal_3', 3, 'renewal-reminder', undefined],
+      ['overdue_3', -3, 'payment-overdue', 'ar'], ['grace_end', -9, 'payment-overdue', undefined]] as const;
+    const made: { kind: string; template: string; email: string; lang: string }[] = [];
+    for (const [kind, offset, template, lang] of cases) {
+      const co = await company({ state: 'active', paidUntil: addDays(d, offset), tier: 'atelier', ...(lang ? { lang } : {}) });
+      // the row and its last payment as a version before 1392 wrote them (the 1518 guards are newer: bypassed here only)
+      await t.asAdmin(async (q) => {
+        await q(`SET LOCAL session_replication_role = replica`);
+        await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900 WHERE company_id = $1`, [co.companyId]);
+        await q(
+          `INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                                                  list_ht_centimes, ht_centimes, vat_bp, vat_centimes, ttc_centimes, invoice_number, invoice_date, buyer, seller)
+           VALUES ($1, $2, $3::date - 29, 'VIR MENSUEL', 'atelier', 'Atelier', 'monthly', $3::date - 29, $3::date, 29900, 29900, 2000, 5980, 35880, $4, $3::date - 29, '{}', '{}')`,
+          [co.companyId, randomUUID(), addDays(d, offset), `FAC-1996-${String(seq).padStart(4, '0')}`],
+        );
+      });
+      made.push({ kind, template, email: ownerOf(co), lang: lang ?? 'fr' });
+    }
+    const m = recordingTemplateMailer();
+    await runBillingMails({ db: t.db, mailer: m }, { dryRun: false });
+    for (const c of made) {
+      const mail = m.sent.find((x) => x.to === c.email)!;
+      expect([c.kind, mail.template, mail.lang]).toEqual([c.kind, c.template, c.lang]);
+      expect(mail.params, c.kind).toMatchObject({
+        MONTANT_TTC: madText(107640), // Atelier quarter, no setup fee (it already paid)
+        MONTANT_HT: madText(89700),
+        MONTANT_TVA: madText(17940),
+        MONTANT_ANNUEL_TTC: madText(358800),
+        MONTANT_ANNUEL_HT: madText(299000),
+        MONTANT_ANNUEL_TVA: madText(59800),
+      });
+      const all = JSON.stringify(mail.params).replace(/\s/g, ' ');
+      expect(all, c.kind).not.toMatch(/358,80|299,00|59,80/); // the monthly TTC, HT and VAT appear nowhere
+      expect(String(mail.params.FORMULE), c.kind).toContain(c.lang === 'ar' ? 'انتهى الدفع الشهري' : 'Le paiement mensuel a pris fin');
+      expect(String(mail.params.FORMULE).replace(/\s/g, ' '), c.kind).toContain('3 588,00 MAD');
+      expect(String(mail.params.FORMULE), c.kind).not.toMatch(/[\u0660-\u0669]/); // Western digits only
+      expect(mail.params.PAYMENT_REF, c.kind).not.toBe('VIR MENSUEL');
+    }
+  });
+
   it('test companies get nothing; a company whose own mail switch is off still gets the service e-mail', async () => {
     const d = await today();
     const E = addDays(d, 7);
@@ -262,6 +305,23 @@ describe('pure pieces', () => {
     expect(r).not.toHaveProperty('BANQUE');
     expect(billingParams(row('overdue_3'), '2027-04-03')).toMatchObject({ GRACE_END: '10/04/2027' });
     expect(billingParams(row('grace_end', { rib: '011519000001205000534921', bank: 'Banque Test' }), '2027-04-09')).toMatchObject({ RIB: '011 519 0000012050005349 21', BANQUE: 'Banque Test' });
+  });
+
+  it('review C of #646: a legacy monthly row adds the year and the « monthly has ended » sentence, French and Arabic; an ordinary row does not', () => {
+    const closed = { monthly_closed: true, period: 'quarterly', ht_centimes: '89700', vat_centimes: '17940', ttc_centimes: '107640',
+      yearly_ht_centimes: '299000', yearly_vat_centimes: '59800', yearly_ttc_centimes: '358800' };
+    for (const kind of ['renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const) {
+      const fr = billingParams(row(kind, closed), '2027-03-29');
+      expect(fr, kind).toMatchObject({ MONTANT_TTC: madText(107640), MONTANT_ANNUEL_TTC: madText(358800), PERIODE: 'Trimestrielle (3 mois)' });
+      expect(String(fr.FORMULE).replace(/\s/g, ' '), kind).toBe(
+        'Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel (1 076,40 MAD TTC) ou annuel (3 588,00 MAD TTC), par virement bancaire.');
+      const ar = billingParams(row(kind, { ...closed, lang: 'ar' }), '2027-03-29');
+      expect(String(ar.FORMULE).replace(/\s/g, ' '), kind).toBe(
+        'انتهى الدفع الشهري. دفعتكم القادمة فصلية (1 076,40 MAD شاملة للضريبة) أو سنوية (3 588,00 MAD شاملة للضريبة)، عن طريق تحويل بنكي.');
+      expect(ar.PERIODE, kind).toBe('فصلية (3 أشهر)');
+      const plain = billingParams(row(kind), '2027-03-29');
+      for (const k of ['FORMULE', 'PERIODE', 'MONTANT_ANNUEL_TTC']) expect(plain, `${kind} ${k}`).not.toHaveProperty(k);
+    }
   });
 
   it('the command line: --dry-run, --day only with --dry-run, nothing else', () => {

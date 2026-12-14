@@ -1,0 +1,20 @@
+.o-stock-sheet {
+  display: grid;
+  gap: var(--mo-s-3);
+}
+
+.o-stock-sheet__line {
+  break-inside: avoid;
+  padding: var(--mo-s-4);
+  border: 1px solid var(--mo-line-strong);
+}
+
+.o-stock-sheet[data-labels] .o-stock-sheet__line {
+  border-style: dashed;
+}
+
+@media print {
+  .o-stock-sheet[data-labels] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

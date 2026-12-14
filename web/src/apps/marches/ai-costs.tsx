@@ -9,6 +9,7 @@ import { formatNumber0 } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { usdText } from './ai-logic';
 import { localText } from './logic';
@@ -120,7 +121,7 @@ export function AiCostsPage() {
     );
   }
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">{body}</div>
     </div>

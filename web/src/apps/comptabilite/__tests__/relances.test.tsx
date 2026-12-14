@@ -314,7 +314,11 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
 
     // Marquer comme relancé logs one manual reminder, then « Fait — suivant »
     expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
+    wa.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(wa);
+    expect(within(card1).getByRole('button', { name: 'Fait — suivant' })).toBeEnabled();
     fireEvent.click(within(card1).getByRole('button', { name: 'Marquer comme relancé' }));
+    expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
     await waitFor(() => expect(calls('collection.log_share')).toHaveLength(1));
     expect(calls('collection.log_share')[0]!.input).toMatchObject({ customerId: CUST_1, invoiceIds: [INV_1] });
     const next = await within(card1).findByRole('button', { name: 'Fait — suivant' });
@@ -337,6 +341,18 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy(), { timeout: 15_000 });
     const bdis = document.querySelectorAll('bdi[dir="ltr"]');
     expect(bdis.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([true, false])('names the opening item and links it only for invoice readers (sales.view: %s)', async (canRead) => {
+    const number = 'TEST/2026/00041';
+    const row = QUEUE_ROWS[0]!;
+    renderRoute('/a/comptabilite/relances', [
+      fixture(collectionSettingsGet, SETTINGS_ON),
+      fixture(collectionQueue, [{ ...row, invoices: [{ ...row.invoices[0]!, kind: 'opening', number }] }]),
+    ], {}, canRead ? PERMS : PERMS.filter((p) => p !== 'sales.view'));
+    const ref = await screen.findByText(number);
+    if (canRead) expect(ref.closest('a')).toHaveAttribute('href', `/a/comptabilite/factures/${INV_1}`);
+    else expect(ref.closest('a')).toBeNull();
   });
 
   it('UX-07(b): translates Solde antérieur to رصيد سابق and renders Arabic delay badge cleanly without dir="ltr" reversal', async () => {

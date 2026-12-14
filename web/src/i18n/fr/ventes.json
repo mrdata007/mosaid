@@ -124,8 +124,8 @@
   },
   "devisForm": {
     "savedDraft": "Brouillon enregistré",
-    "productSetup": "Aucun produit trouvé. Essayez un autre nom ou ajoutez le produit et son unité dans Ventes › Produits.",
-    "productAsk": "Aucun produit trouvé. Essayez un autre nom ou demandez au responsable du catalogue de l’ajouter avec son unité.",
+    "productSetup": "Aucun produit trouvé. Créez-le ici ou ajoutez le produit et son unité dans Ventes › Produits.",
+    "productAsk": "Aucun produit trouvé. Pour continuer, demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité, puis relancez la recherche ici.",
     "savedTotal": "Total TTC",
     "draftTitle": "Devis",
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
@@ -790,6 +790,7 @@
       "invalid_amount": "Un prix n'est pas valable. Rien n'a été créé.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
+      "price_basis_changed": "Le mode HT ou TTC a changé. Aucune facture créée. Vérifiez le mode actuel et saisissez à nouveau les prix.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
       "invalid_event": "Le serveur a refusé cette demande et une facture a peut-être déjà été créée : fermez, vérifiez la liste des factures, puis recommencez si besoin.",
       "other": "Réponse inattendue du serveur : réessayez (aucune facture ne sera faite en double), ou fermez et vérifiez la liste des factures.",

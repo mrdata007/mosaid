@@ -232,6 +232,8 @@ html[data-customer]:lang(ar) {
   cursor: pointer;
 }
 .design-brand button {
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
   padding: 8px;
   border-radius: 8px;
 }
@@ -463,15 +465,19 @@ html[data-customer]:lang(ar) {
   min-inline-size: 44px;
 }
 .design-appearance {
-  gap: 2px;
-  padding: 4px;
+  gap: var(--mo-s-1);
+  padding: 0;
 }
 .design-appearance button {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  inline-size: 33px;
-  block-size: 33px;
+  inline-size: var(--design-hit);
+  block-size: var(--design-hit);
+}
+.design-header .o-navbar__icon,
+.design-appearance button {
+  min-inline-size: var(--design-hit);
 }
 .design-appearance button[aria-pressed='true'] {
   background: var(--design-selected);
@@ -488,7 +494,7 @@ html[data-customer]:lang(ar) {
   border-block-end: 1px solid var(--design-rule);
 }
 .design-path .o-navbar__item {
-  block-size: 28px;
+  block-size: var(--design-hit);
   padding-inline: 7px;
 }
 /* FW4 (MOS-UI-007): a long app menu (Marchés: Analyse was past the edge at 1280) wraps onto a second line inside the
@@ -501,6 +507,8 @@ html[data-customer]:lang(ar) {
 .design-home,
 .design-back {
   display: inline-flex;
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
   align-items: center;
   gap: 5px;
   color: var(--design-muted);
@@ -1054,6 +1062,15 @@ html[data-customer]:lang(ar) {
   }
   [data-customer] .o-searchview__box {
     min-inline-size: 0;
+    min-block-size: calc(var(--design-hit) + 2 * var(--o-hairline));
+    padding-block: 0;
+  }
+  [data-customer] .o-searchview__input {
+    min-block-size: var(--design-hit);
+  }
+  [data-customer] .o-cp__gear {
+    min-block-size: var(--design-hit);
+    min-inline-size: var(--design-hit);
   }
   [data-customer] .o-searchview__facets {
     overflow-x: auto;

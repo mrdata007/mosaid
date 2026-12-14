@@ -11,6 +11,7 @@ import { readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { dayKey } from '../../views/chatter/time';
 import { dateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -80,7 +81,7 @@ export function EcheancesPage() {
       </div>
     );
   return (
-    <div className="o-list-view o-mp-page o-mp-echeances">
+    <div className="o-list-view o-mp-page o-mp-echeances" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: title }]} />}
         end={
@@ -158,7 +159,7 @@ export function PiecesPage() {
       </div>
     );
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: title }]} />}
         end={

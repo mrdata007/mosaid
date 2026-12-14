@@ -165,6 +165,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * `?po=<id>` -> receipts.list purchaseOrderId). Called on every render of the list.
    */
   useInput?: () => Record<string, unknown>;
+  /** Document filters read by useInput that must survive paging, sorting and search. */
+  retainParams?: readonly string[];
   /** Odoo pads a short list with blank rows up to this many (configuration lists: 4); such a list has no empty-state box. */
   minRows?: number;
   /**

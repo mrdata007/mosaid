@@ -99,6 +99,7 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   const drafted = await call<{lines:{description:string;poServiceLineId:string}[]}>('bills.get',{billId:bill});
   const source = drafted.lines[0]!;
   expect(source.poServiceLineId).toBeTruthy();
+  expect(source).toMatchObject({ purchaseOrderId:po, receiptId:null, receiptNumber:null, receiptSourceNumber:null });
   const actualLine = {description:source.description,qty:1.5,lineTotalCentimes:240,vatCentimes:40,vatRateBp:2000};
   const totals = {totalCentimes:240,vatCentimes:40};
   await call('bills.update',{billId:bill,header:totals,lines:[actualLine]});
@@ -339,6 +340,11 @@ it('keeps a manufactured line manufactured after a typed override and an « Et s
   const runs=await call<{ids:string[]}>('runs.create_from_calc',{id:v2});
   expect(runs.ids).toHaveLength(1);
   expect(await sql('SELECT product_id,project_id,quantity::float8 AS qty FROM production_runs WHERE id=$1',[runs.ids[0]])).toEqual([{product_id:fx.product,project_id:projectId,qty:3}]);
+  const runId = runs.ids[0]!;
+  expect(await call('runs.get', { runId })).toMatchObject({ canReplan: false });
+  expect((await client.op('runs.split', owner, { clientEventId: randomUUID(), runId, expectedQuantity: 3, quantity: 1, reason: 'test' })).body.code).toBe('invalid_transition');
+  expect((await client.op('runs.cancel', owner, { runId, untouchedQuantity: 3, reason: 'test' })).body.code).toBe('invalid_transition');
+  expect(await call('runs.get', { runId })).toMatchObject({ quantity: '3.000', status: 'open' });
   expect((await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id:v2})).lines).toEqual([]);
   // Changing what the line is (here its kind) drops the product: the line is no longer made.
   const v3=await client.get(owner,(await call<{id:string}>('calc.revise',{clientEventId:randomUUID(),id:v2})).id);

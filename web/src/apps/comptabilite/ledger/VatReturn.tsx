@@ -1,6 +1,7 @@
-import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatReturn, type OpOutput } from '@erp/contract';
+import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatHistory, ledgerVatReview, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { ApiFailure } from '../../../api/errors';
 import { useOp, useOpMutation } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
@@ -72,51 +73,63 @@ function Deductions({ rows }: { rows: OpOutput<typeof ledgerVatDeductions> }) {
 function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filingState> }) {
   const label = useLabel();
   const args = { year: f.year, period: f.period, kind: f.kind };
-  const figures = useOp(ledgerVatReturn, args);
-  const deductions = useOp(ledgerVatDeductions, args);
+  const review = useOp(ledgerVatReview, args);
   const csv = useOpMutation(ledgerVatDeductionsCsv);
   const cmd = useLedgerCommand();
   const [, setParams] = useSearchParams();
-  const [confirmed, setConfirmed] = useState(false);
-  if (figures.isError) return <ErrorState error={figures.error} onRetry={() => void figures.refetch()} />;
-  if (deductions.isError) return <ErrorState error={deductions.error} onRetry={() => void deductions.refetch()} />;
-  if (figures.isPending || deductions.isPending) return <Loading />;
-  const complete = vatTotals.every((line) => figures.data.some((r) => r.side === 'total' && r.line === line));
-  const warned = figures.data.some((r) => r.flag) || deductions.data.some((r) => r.status === 'excluded' || r.flag);
+  const [approved, setApproved] = useState<string | null>(null);
+  // Forget consent before displaying a different revision, even if it later changes back.
+  if (approved !== null && approved !== review.data?.revision) setApproved(null);
+  if (review.isError) return <ErrorState error={review.error} onRetry={() => void review.refetch()} />;
+  if (review.isPending) return <Loading />;
+  const { figures, deductions, revision, filed } = review.data;
+  const confirmed = approved === revision;
+  const complete = vatTotals.every((line) => figures.some((r) => r.side === 'total' && r.line === line));
+  const warned = figures.some((r) => r.flag) || deductions.some((r) => r.status === 'excluded' || r.flag);
   const range = { from: f.start, to: f.end };
   const error = messageKey(cmd.error);
   return (
     <>
-      <p className="o-pf-legal">{label(k(state === 'frozen' ? 'frozen' : 'preview'))}</p>
+      <p className="o-pf-legal">{label(k(filed ? 'frozen' : 'preview'))}</p>
       {warned && <p role="alert">{label(k('warning'))}</p>}
-      <FiguresTable rows={figures.data} />
+      <FiguresTable rows={figures} />
       <h2>{label(k('deductions'))}</h2>
-      <Deductions rows={deductions.data} />
+      <Deductions rows={deductions} />
       <button className="o-btn o-btn--secondary" disabled={csv.isPending}
         onClick={() => csv.mutate(args, { onSuccess: ({ csv: text }) => saveDeductions(f, text) })}>
         {label(k('export'))}
       </button>
       {csv.isError && <ErrorState error={csv.error} />}
-      {state === 'ready' ? (
+      {!filed && state === 'ready' ? (
         <>
           <p>{label(k('scope'))}</p>
           {!complete && <p role="alert">{label(k('incomplete'))}</p>}
           <label className="mo-books-confirm">
-            <input type="checkbox" checked={confirmed} disabled={cmd.busy} onChange={(e) => setConfirmed(e.target.checked)} />
+            <input type="checkbox" checked={confirmed} disabled={cmd.busy || review.isFetching}
+              onChange={(e) => { cmd.clearError(); setApproved(e.target.checked ? revision : null); }} />
             {label(k('confirm'))}
           </label>
           <button className="o-btn o-btn--primary"
-            disabled={!complete || !confirmed || cmd.busy || figures.isFetching || deductions.isFetching}
+            disabled={!complete || !confirmed || cmd.busy || review.isFetching}
             onClick={() => {
               setParams({ asOf: f.start }, { replace: true });
-              void cmd.run('vat-' + f.start, k('recorded'), (clientEventId) =>
-                cmd.client.callOp(ledgerVatDeclare, { clientEventId, year: f.year, period: f.period }), true);
+              void cmd.run('vat-' + f.start + '-' + revision, k('recorded'), async (clientEventId) => {
+                try {
+                  await cmd.client.callOp(ledgerVatDeclare, { clientEventId, ...args, revision });
+                } catch (e) {
+                  if (e instanceof ApiFailure && e.code === 'vat_review_changed') {
+                    setApproved(null);
+                    await review.refetch();
+                  }
+                  throw e;
+                }
+              }, true);
             }}>
             {label(k('post'))}
           </button>
           {cmd.error != null && (error ? <p role="alert">{label(error)}</p> : <ErrorState error={cmd.error} />)}
         </>
-      ) : state !== 'frozen' && <p role="note">{label(k(state))}</p>}
+      ) : !filed && state !== 'frozen' && <p role="note">{label(k(state))}</p>}
       <nav className="o-pf-bar" aria-label={label('compta:books.navigation')}>
         <Link className="o-link" to={reportUrl('journal-cgnc', range)}>{label('compta:menu.journal-cgnc')}</Link>
         <Link className="o-link" to={reportUrl('balance-cgnc', range)}>{label('compta:menu.balance-cgnc')}</Link>
@@ -132,25 +145,26 @@ function Returns({ settings }: { settings: OpOutput<typeof ledgerSettings> }) {
   const permissions = usePermissions();
   const plan = usePlan();
   const periods = useOp(ledgerPeriods, {});
-  if (periods.isPending) return <Loading />;
+  const history = useOp(ledgerVatHistory, {});
+  if (periods.isPending || history.isPending) return <Loading />;
   if (periods.isError) return <ErrorState error={periods.error} onRetry={() => void periods.refetch()} />;
+  if (history.isError) return <ErrorState error={history.error} onRetry={() => void history.refetch()} />;
   const today = todayIso();
-  const all = filings(settings.booksStart ?? '', settings.vatPeriod, periods.data, today);
+  const all = filings(settings.booksStart ?? '', settings.vatPeriod, periods.data, today, history.data);
   const date = day(params.get('asOf'));
   const current = all.find((f) => date && f.start <= date && date <= f.end) ?? all.find((f) => !f.frozen) ?? all.at(-1);
   if (!current) return <Empty help={label(k('noPeriod'))} />;
   const state = filingState(current, all, today, settings.live && permissions.has('periods.close') && plan?.access === 'full');
   return (
     <>
-      {settings.paused && <p className="o-pf-legal">{label('compta:books.paused')}</p>}
-      <label className="o-field mo-books-choice">{label(k(settings.vatPeriod))}
+      <label className="o-field mo-books-choice">{label(k(current.kind))}
         <select className="o-field__input" value={current.start} onChange={(e) => setParams({ asOf: e.target.value })}>
           {all.map((f) => <option key={f.start} value={f.start}>
             {frDay(f.start)}{divider}{frDay(f.end)}{divider}{label(k(f.frozen ? 'final' : 'draft'))}
           </option>)}
         </select>
       </label>
-      <ReturnPeriod key={current.start + state} f={current} state={state} />
+      <ReturnPeriod key={current.start + current.kind + state} f={current} state={state} />
     </>
   );
 }
@@ -164,7 +178,8 @@ export function VatReturn() {
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> :
-          q.data.live || q.data.paused ? <Returns settings={q.data} /> :
+          q.data.paused ? <p role="note">{label('compta:books.paused')}</p> :
+          q.data.live ? <Returns settings={q.data} /> :
             <Link className="o-link" to={base + 'cloture-periode'}>{label(k('activate'))}</Link>}
       </div>
     </div>

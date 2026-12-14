@@ -1,4 +1,4 @@
-import type { ledgerSettings, ledgerVatReturn, OpOutput } from '@erp/contract';
+import type { ledgerSettings, ledgerVatHistory, ledgerVatReturn, OpOutput } from '@erp/contract';
 import type { Period } from './periods';
 
 export type Frequency = OpOutput<typeof ledgerSettings>['vatPeriod'];
@@ -9,11 +9,16 @@ export type Filing = {
 export type Figures = OpOutput<typeof ledgerVatReturn>;
 export const vatPage = '/a/comptabilite/declaration-tva';
 export const vatTotals = ['collected', 'deductible', 'lost', 'withheld', 'credit_used', 'due', 'credit'] as const;
-export function filings(booksStart: string, frequency: Frequency, periods: Period[], today: string): Filing[] {
-  const result: Filing[] = [];
+export function filings(booksStart: string, frequency: Frequency, periods: Period[], today: string, history: OpOutput<typeof ledgerVatHistory> = []): Filing[] {
+  const locked = (end: string) => periods.some(r => r.endDate === end && r.status === 'locked');
+  // The calendar can be missing for older nil returns. Only the return register
+  // defines the date range and frequency of an immutable filing.
+  const result: Filing[] = history.map(r => ({ ...r, frozen: true, locked: locked(r.end) }));
   const step = frequency === 'quarterly' ? 3 : 1;
-  const d = new Date(booksStart + 'T00:00:00Z');
-  d.setUTCMonth(Math.floor(d.getUTCMonth() / step) * step, 1);
+  const last = result.at(-1);
+  const d = new Date((last?.end ?? booksStart) + 'T00:00:00Z');
+  if (last) d.setUTCDate(d.getUTCDate() + 1);
+  else d.setUTCMonth(Math.floor(d.getUTCMonth() / step) * step, 1);
   while (Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) <= today) {
     const start = d.toISOString().slice(0, 10);
     const year = d.getUTCFullYear();
@@ -21,8 +26,7 @@ export function filings(booksStart: string, frequency: Frequency, periods: Perio
     d.setUTCMonth(d.getUTCMonth() + step, 1);
     const end = new Date(d.getTime() - 86400000).toISOString().slice(0, 10);
     // The settlement posts into the final month. A locked earlier month does not prevent a quarterly filing.
-    const finalMonth = periods.find((r) => r.endDate === end);
-    result.push({ year, period, kind: frequency, start, end, frozen: !!finalMonth?.vatDeclared, locked: finalMonth?.status === 'locked' });
+    result.push({ year, period, kind: frequency, start, end, frozen: false, locked: locked(end) });
   }
   return result;
 }
