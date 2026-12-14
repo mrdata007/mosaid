@@ -58,10 +58,6 @@ const estimate = (o: Partial<CalcEstimate> = {}): CalcEstimate => ({
   published: {}, linesToFix: 0, costsMissing: 1, canPrice: true, canSell: true, priceAsked: false, rateBp: 2000, targetHtCentimes: null, costCentimes: 124_800, priceCentimes: 156_000,
   minMarginBp: 1500, minJobPriceCentimes: null, quoteHtCentimes: null, ...o,
 }) as CalcEstimate;
-const metreurView = (o: Partial<CalcEstimate> = {}) =>
-  estimate({ canPrice: false, canSell: false, rateBp: null, costCentimes: null, priceCentimes: null, minMarginBp: null,
-    lines: estimate().lines.map((l) => ({ ...l, unitCostCentimes: null, costSource: null, costCentimes: null, priceCentimes: null })), ...o });
-
 function show(e: CalcEstimate) {
   reads.set(calcGet.name, e);
   render(
