@@ -20,6 +20,7 @@ import { QuickTitle } from '../../views/kanban/QuickTitle';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withProjectEvent } from './events';
+import '../../views/bureau/bureau.css';
 import { formatMinutes, isFrozen } from './logic';
 import { Faces, pk, Refusal, Row, StateDot } from './ui';
 
@@ -213,7 +214,20 @@ export function ProjectBoard() {
   });
 
   const crumbs = [{ label: label(pk('menu.projets')), to: '/a/projet/projets' }, { label: project.data?.name ?? '' }];
-  const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />;
+  const head = (
+    <ControlPanel
+      start={
+        <>
+          <Breadcrumbs crumbs={crumbs} />
+          {project.data && (
+            <Link className="o-btn o-btn--secondary" to={`/a/projet/projets/${project.data.id}`}>
+              {label(pk('directory.sheet'))}
+            </Link>
+          )}
+        </>
+      }
+    />
+  );
   let body;
   if (!projectId) body = <Empty help={label(pk('board.noProject'))} />;
   else if (project.isPending || stages.isPending) body = <Loading rows={4} />;
@@ -286,7 +300,7 @@ export function ProjectBoard() {
     );
   }
   return (
-    <div className="o-pj-board-view">
+    <div className="o-pj-board-view" data-bureau="list" data-std="">
       {head}
       <div className="o-content o-pj-board-content">
         {body}

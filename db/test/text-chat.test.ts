@@ -40,6 +40,17 @@ describe('0850 text chat SQL', () => {
     const worst = await t.asAdmin((q) => q<{ w: string }>(`SELECT app._ai_worst_case('text_chat', $1)::text AS w`, [MODEL]));
     expect(Number(worst[0]!.w)).toBe(120_000 * 3 + 4_096 * 15);
 
+    // 1520 (Ali 2026-12-14): the text chat runs on Gemini 4 Hydrogen; priced so status / begin / finish accept it.
+    const price = await t.asAdmin((q) =>
+      q<{ i: string; o: string; r: string; w: string }>(`SELECT usd_in::text AS i, usd_out::text AS o, usd_cache_read::text AS r, usd_cache_write::text AS w FROM app._ai_price('gemini-4-hydrogen', 0)`),
+    );
+    expect(price[0]!).toMatchObject({ i: '1.5', o: '7.5', r: '0.075' });
+    expect(Number(price[0]!.w)).toBe(1.875);
+    const worstH = await t.asAdmin((q) => q<{ w: string }>(`SELECT app._ai_worst_case('text_chat', 'gemini-4-hydrogen')::text AS w`));
+    expect(Number(worstH[0]!.w)).toBe(120_000 * 1.5 + 4_096 * 7.5);
+    const neon = await t.asAdmin((q) => q<{ i: string; o: string }>(`SELECT usd_in::text AS i, usd_out::text AS o FROM app._ai_price('gemini-4-neon', 0)`));
+    expect(neon[0]!).toMatchObject({ i: '3', o: '15' });
+
     const fns = await t.asAdmin((q) =>
       q<{ name: string; app_user: boolean; pub: boolean }>(`
         SELECT p.proname AS name, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,

@@ -23,6 +23,7 @@ import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { useEmployeeNames } from './apercu';
@@ -152,6 +153,8 @@ function RejectDialog({ usage, item, onClose }: { usage: Usage; item: string; on
   );
 }
 
+type QueueFilter = 'all' | 'needs_check' | 'ready';
+
 export function ConsommationsPage() {
   const a = useAction();
   const label = useLabel();
@@ -160,6 +163,7 @@ export function ConsommationsPage() {
   const items = useOp(itemsList, {}, { enabled: (usages.data?.length ?? 0) > 0 });
   const nameOf = useEmployeeNames();
   const [deciding, setDeciding] = useState<{ usage: Usage; kind: 'confirm' | 'reject' } | null>(null);
+  const [filter, setFilter] = useState<QueueFilter>('all');
   const lots = new Set((items.data ?? []).filter((i) => i.tracksBatches).map((i) => i.id));
   const itemText = (u: Usage) => `${u.itemCode} ${u.itemName}`;
 
@@ -175,63 +179,117 @@ export function ConsommationsPage() {
     if (usages.error) return <ErrorState error={usages.error} onRetry={() => void usages.refetch()} />;
     const rows = usages.data ?? [];
     if (rows.length === 0) return <Empty help={label(k('empty'))} />;
+    const checkCount = rows.filter((u) => u.status === 'needs_check').length;
+    const readyCount = rows.length - checkCount;
+    const visible = filter === 'all' ? rows : rows.filter((u) => (filter === 'needs_check' ? u.status === 'needs_check' : u.status !== 'needs_check'));
+    const filters: { id: QueueFilter; labelKey: LabelKey }[] = [
+      { id: 'all', labelKey: k('filters.all') },
+      { id: 'needs_check', labelKey: k('filters.needsCheck') },
+      { id: 'ready', labelKey: k('filters.ready') },
+    ];
     return (
-      <table className="o-fab-table o-fab-table--dense" aria-label={label(k('title'))}>
-        <thead>
-          <tr>
-            <th>{label(k('columns.date'))}</th>
-            <th>{label(k('columns.run'))}</th>
-            <th>{label(k('columns.item'))}</th>
-            <th>{label(k('columns.direction'))}</th>
-            <th data-num>{label(k('columns.qty'))}</th>
-            <th>{label(k('columns.unit'))}</th>
-            <th>{label(k('columns.location'))}</th>
-            <th>{label(k('columns.employee'))}</th>
-            <th>{label(k('columns.source'))}</th>
-            <th>{label(k('columns.status'))}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((u) => {
-            return (
-              <tr key={u.id} data-check={u.status === 'needs_check' || undefined}>
-                <td data-label={label(k('columns.date'))}>{formatDateValue(u.createdAt.slice(0, 10))}</td>
-                <td data-label={label(k('columns.run'))}>
-                  <Link to={`/a/fabrication/ordres/${encodeURIComponent(u.runId)}`}>{runRef({ number: u.runNumber, year: u.runYear })}</Link>
-                </td>
-                <td data-label={label(k('columns.item'))}>{itemText(u)}</td>
-                <td data-label={label(k('columns.direction'))}>{tf(`usage.direction.${u.direction}`)}</td>
-                <td data-num data-label={label(k('columns.qty'))}>{qtyInput(u.proposedQtyBase)}</td>
-                <td data-label={label(k('columns.unit'))}>{u.unitCode}</td>
-                <td data-label={label(k('columns.location'))}>{u.locationName}</td>
-                <td data-label={label(k('columns.employee'))}>{nameOf(u.employeeId)}</td>
-                <td data-label={label(k('columns.source'))}>{tf(`usages.source.${u.source}`)}</td>
-                <td data-label={label(k('columns.status'))}>
-                  <span className="o-badge" data-tone={u.status === 'needs_check' ? 'warning' : 'info'}>
-                    {u.status === 'needs_check' ? <EyeIcon /> : <ClockIcon />}
-                    {tf(`usage.status.${u.status}`)}
-                  </span>
-                  {u.checkReason && <span className="o-fab-reason">{reasonText(u.checkReason)}</span>}
-                </td>
-                <td className="o-fab-actions">
-                  <button type="button" className="o-btn o-btn--primary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'confirm' })}>
-                    {label(k('confirm'))}
-                  </button>
-                  <button type="button" className="o-btn o-btn--secondary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'reject' })}>
-                    {label(k('reject'))}
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <>
+        {!showStubs() && (
+          <div className="o-fab-queue-bar">
+            <section className="o-fab-summary" aria-label={label(k('summary'))}>
+              <dl>
+                <div>
+                  <dt>{label(k('queueTotal'))}</dt>
+                  <dd>{rows.length}</dd>
+                </div>
+                <div data-tone={checkCount > 0 ? 'warning' : undefined}>
+                  <dt>{label(k('queueCheck'))}</dt>
+                  <dd>{checkCount}</dd>
+                </div>
+                <div>
+                  <dt>{label(k('queueReady'))}</dt>
+                  <dd>{readyCount}</dd>
+                </div>
+              </dl>
+            </section>
+            <div className="o-fab-filters" role="group" aria-label={label(k('filters.label'))}>
+              {filters.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className="o-btn o-btn--secondary o-fab-filter"
+                  aria-pressed={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {label(f.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {visible.length === 0 ? (
+          <Empty help={label(k('filteredEmpty'))} />
+        ) : (
+          <div className="o-fab-card-table">
+            <table className="o-fab-table o-fab-table--dense" aria-label={label(k('title'))}>
+              <thead>
+                <tr>
+                  <th>{label(k('columns.date'))}</th>
+                  <th>{label(k('columns.run'))}</th>
+                  <th>{label(k('columns.item'))}</th>
+                  <th>{label(k('columns.direction'))}</th>
+                  <th data-num>{label(k('columns.qty'))}</th>
+                  <th>{label(k('columns.unit'))}</th>
+                  <th>{label(k('columns.location'))}</th>
+                  <th>{label(k('columns.employee'))}</th>
+                  <th>{label(k('columns.source'))}</th>
+                  <th>{label(k('columns.status'))}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((u) => {
+                  const emp = nameOf(u.employeeId);
+                  return (
+                    <tr key={u.id} data-check={u.status === 'needs_check' || undefined}>
+                      <td data-col="date" data-label={label(k('columns.date'))}>
+                        <bdi dir="ltr">{formatDateValue(u.createdAt.slice(0, 10))}</bdi>
+                      </td>
+                      <td data-col="run" data-label={label(k('columns.run'))}>
+                        <Link to={`/a/fabrication/ordres/${encodeURIComponent(u.runId)}`}><bdi dir="ltr">{runRef({ number: u.runNumber, year: u.runYear })}</bdi></Link>
+                      </td>
+                      <td data-col="item" data-label={label(k('columns.item'))}><bdi>{itemText(u)}</bdi></td>
+                      <td data-col="direction" data-label={label(k('columns.direction'))}>{tf(`usage.direction.${u.direction}`)}</td>
+                      <td data-col="qty" data-num data-label={label(k('columns.qty'))}>
+                        <bdi dir="ltr">{qtyInput(u.proposedQtyBase)}</bdi>
+                      </td>
+                      <td data-col="unit" data-label={label(k('columns.unit'))}>{u.unitCode}</td>
+                      <td data-col="location" data-label={label(k('columns.location'))}><bdi>{u.locationName}</bdi></td>
+                      <td data-col="employee" data-empty={!emp || undefined} data-label={label(k('columns.employee'))}>{emp}</td>
+                      <td data-col="source" data-label={label(k('columns.source'))}>{tf(`usages.source.${u.source}`)}</td>
+                      <td data-col="status" data-label={label(k('columns.status'))}>
+                        <span className="o-badge" data-tone={u.status === 'needs_check' ? 'warning' : 'info'}>
+                          {u.status === 'needs_check' ? <EyeIcon /> : <ClockIcon />}
+                          {tf(`usage.status.${u.status}`)}
+                        </span>
+                        {u.checkReason && <span className="o-fab-reason">{reasonText(u.checkReason)}</span>}
+                      </td>
+                      <td className="o-fab-actions">
+                        <button type="button" className="o-btn o-btn--primary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'confirm' })}>
+                          {label(k('confirm'))}
+                        </button>
+                        <button type="button" className="o-btn o-btn--secondary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'reject' })}>
+                          {label(k('reject'))}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </>
     );
   };
 
   return (
-    <div className="o-fab-page">
+    <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-fab-content">{body()}</div>
       {deciding?.kind === 'confirm' && (

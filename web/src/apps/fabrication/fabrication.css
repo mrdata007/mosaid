@@ -356,3 +356,557 @@
   min-block-size: var(--mo-s-10);
   min-inline-size: var(--mo-s-10);
 }
+
+/* Bureau design system for Fabrication (direction C, shared tokens from #612). */
+[data-customer] main:has(.o-fab-page[data-bureau]) .mo-phone-hint :is(.o-btn, .mo-phone-hint__close) {
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
+}
+
+html[data-customer] .o-fab-page[data-bureau="page"] {
+  --fab-warn: var(--o-color-badge-warning);
+  --fab-warn-tint: color-mix(in srgb, var(--o-color-badge-warning) 10%, var(--bureau-card));
+
+  .o-fab-content {
+    padding: var(--mo-s-5) var(--bureau-pad) var(--bureau-pad);
+    background: var(--bureau-page);
+    display: flex;
+    flex-direction: column;
+    gap: var(--bureau-gap);
+  }
+
+  .o-breadcrumbs__title {
+    white-space: normal;
+  }
+
+  /* Summary strip + one-tap queue filter chips on Consommations à valider. */
+  .o-fab-queue-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-4);
+  }
+
+  .o-fab-summary {
+    margin: 0;
+    padding: var(--mo-s-3) var(--mo-s-5);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+  }
+
+  .o-fab-summary dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mo-s-3) var(--mo-s-6);
+    margin: 0;
+  }
+
+  .o-fab-summary dl > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mo-s-1);
+    min-inline-size: 0;
+  }
+
+  .o-fab-summary dl > div + div {
+    padding-inline-start: var(--mo-s-5);
+    border-inline-start: var(--bureau-border);
+  }
+
+  .o-fab-summary dt {
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-muted);
+    white-space: nowrap;
+  }
+
+  .o-fab-summary dd {
+    margin: 0;
+    font-family: var(--mo-font-display);
+    font-size: var(--mo-text-title-mobile);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    color: var(--mo-text);
+  }
+
+  .o-fab-summary div[data-tone="warning"] dd {
+    color: var(--o-color-danger);
+  }
+
+  .o-fab-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-2);
+  }
+
+  .o-fab-filter {
+    border-radius: var(--mo-r-full);
+    padding-inline: var(--mo-s-4);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    color: var(--mo-text-2);
+    font-size: var(--mo-text-sm);
+    font-weight: var(--mo-weight-bold);
+    box-shadow: none;
+    white-space: nowrap;
+  }
+
+  .o-fab-filter:hover {
+    background: var(--bureau-tint);
+    color: var(--mo-text);
+  }
+
+  .o-fab-filter[aria-pressed="true"] {
+    background: var(--bureau-selection);
+    border-color: var(--bureau-link);
+    color: var(--bureau-link);
+  }
+
+  /* Elevated Bureau card wrapper for Fabrication tables. */
+  .o-fab-card-table {
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    overflow-x: auto;
+  }
+
+  .o-fab-table {
+    font-size: var(--mo-text-sm);
+    color: var(--mo-text);
+  }
+
+  .o-fab-table thead th {
+    padding: var(--mo-s-3) var(--mo-s-2);
+    background: var(--bureau-wash);
+    border-block-end: var(--bureau-border);
+    color: var(--mo-muted);
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-fab-table tbody td {
+    padding: var(--mo-s-3) var(--mo-s-2);
+    border-block-end: var(--bureau-border);
+  }
+
+  .o-fab-table :is(th, td):first-child {
+    padding-inline-start: var(--mo-s-4);
+  }
+
+  .o-fab-table :is(th, td):last-child {
+    padding-inline-end: var(--mo-s-4);
+  }
+
+  .o-fab-table tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  .o-fab-table td a {
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-bold);
+    text-decoration: none;
+  }
+
+  .o-fab-table td a:hover {
+    text-decoration: underline;
+  }
+
+  .o-fab-table--dense td[data-col="item"] {
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-text);
+  }
+
+  .o-fab-table--dense td[data-num] {
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-text);
+  }
+
+  .o-fab-table--dense td[data-col="date"] {
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-muted);
+  }
+
+  .o-fab-table--dense tr[data-check] td {
+    background: var(--fab-warn-tint);
+  }
+
+  .o-fab-reason {
+    margin-block-start: var(--mo-s-2);
+    padding: var(--mo-s-2) var(--mo-s-3);
+    border-radius: var(--mo-r-sm);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    color: var(--mo-text);
+    font-size: var(--mo-text-xs);
+    line-height: 1.4;
+  }
+
+  .o-fab-actions {
+    white-space: nowrap;
+  }
+
+  .o-fab-table--dense .o-fab-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--mo-s-2);
+    border-block-end: var(--bureau-border);
+  }
+
+  .o-fab-table--dense tbody tr:last-child td.o-fab-actions {
+    border-block-end: 0;
+  }
+
+  .o-fab-table--dense .o-fab-rowbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    padding-inline: var(--mo-s-4);
+    margin: 0;
+  }
+
+  .o-fab-table--dense .o-fab-rowbtn + .o-fab-rowbtn {
+    margin: 0;
+  }
+
+  /* Vue d'ensemble (RunOverviewPage) Bureau KPI strip and headings. */
+  .o-fab-overview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mo-s-4);
+  }
+
+  .o-fab-figures {
+    padding: var(--mo-s-4) var(--mo-s-5);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    gap: var(--mo-s-4) var(--mo-s-7);
+  }
+
+  .o-fab-figure dt {
+    font-size: var(--mo-text-xs);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-muted);
+  }
+
+  .o-fab-figure dd {
+    font-family: var(--mo-font-display);
+    font-size: var(--mo-text-lg);
+    font-weight: var(--mo-weight-display);
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-text);
+  }
+
+  .o-fab-h2 {
+    margin-block: var(--mo-s-3) 0;
+    font-family: var(--mo-font-display);
+    font-size: var(--bureau-section);
+    font-weight: var(--mo-weight-display);
+    color: var(--mo-text);
+  }
+
+  /* Atelier en direct Bureau cards. */
+  .o-fab-floor {
+    gap: var(--bureau-gap);
+  }
+
+  .o-fab-run {
+    padding: var(--mo-s-5);
+    background: var(--bureau-card);
+    border: var(--bureau-border);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+  }
+
+  .o-fab-run__head {
+    padding-block-end: var(--mo-s-3);
+    border-block-end: var(--bureau-border);
+    align-items: center;
+  }
+
+  .o-fab-run__title {
+    color: var(--bureau-link);
+    font-family: var(--mo-font-display);
+    font-weight: var(--mo-weight-display);
+  }
+
+  .o-fab-run__sub {
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-muted);
+  }
+
+  .o-fab-run__steps {
+    list-style: none;
+    padding-inline-start: 0;
+    margin-block-start: var(--mo-s-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--mo-s-2);
+  }
+
+  .o-fab-run__step {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-2) var(--mo-s-3);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-page);
+  }
+
+  .o-fab-run__step[data-busy] {
+    background: var(--bureau-selection);
+  }
+
+  .o-fab-run__step[data-busy] .o-fab-run__people {
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  :is(.o-fab-rowbtn, td a, .o-fab-run__title):focus-visible {
+    outline: var(--mo-s-1) solid var(--bureau-link);
+    outline-offset: var(--mo-s-1);
+  }
+
+  @media (width >= 48em) {
+    .o-fab-table--dense thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+
+    .o-fab-table--dense tr[data-check] td:first-child {
+      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+    }
+
+    td[data-num] {
+      text-align: end;
+    }
+  }
+
+  @media (width < 48em) {
+    --bureau-hit: var(--mo-s-10);
+
+    > .o-cp {
+      padding: var(--mo-s-3);
+    }
+
+    .o-breadcrumbs__title {
+      font-size: var(--mo-text-title-mobile);
+    }
+
+    .o-fab-content {
+      padding: var(--mo-s-3);
+      gap: var(--mo-s-3);
+    }
+
+    .o-fab-queue-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--mo-s-3);
+    }
+
+    .o-fab-summary {
+      padding: var(--mo-s-3) var(--mo-s-4);
+    }
+
+    .o-fab-summary dl {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--mo-s-2);
+    }
+
+    .o-fab-summary dl > div + div {
+      padding-inline-start: var(--mo-s-3);
+    }
+
+    .o-fab-summary dt {
+      white-space: normal;
+      line-height: 1.25;
+    }
+
+    .o-fab-summary dd {
+      font-size: var(--mo-text-xl);
+    }
+
+    .o-fab-filter {
+      min-block-size: var(--mo-s-10);
+      min-inline-size: var(--mo-s-10);
+    }
+
+    .o-fab-card-table {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: visible;
+    }
+
+    .o-fab-table--dense tbody {
+      display: flex;
+      flex-direction: column;
+      gap: var(--mo-s-3);
+    }
+
+    /* Compact, scannable Bureau card per consumption row on phones. */
+    .o-fab-table--dense tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--mo-s-2) var(--mo-s-3);
+      margin: 0;
+      padding: var(--mo-s-4);
+      background: var(--bureau-card);
+      border: var(--bureau-border);
+      border-radius: var(--bureau-radius);
+      box-shadow: var(--bureau-shadow);
+    }
+
+    .o-fab-table--dense tr[data-check] {
+      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+    }
+
+    .o-fab-table--dense tr[data-check] td {
+      background: transparent;
+      border-inline-start: 0;
+      box-shadow: none;
+    }
+
+    .o-fab-table--dense td {
+      padding: 0;
+      border: 0;
+      align-items: baseline;
+      font-size: var(--mo-text-sm);
+    }
+
+    .o-fab-table--dense td[data-empty] {
+      display: none;
+    }
+
+    .o-fab-table--dense td[data-col="run"] {
+      grid-column: 1;
+      grid-row: 1;
+      justify-content: flex-start;
+      align-items: center;
+      text-align: start;
+    }
+
+    .o-fab-table--dense td[data-col="run"] a {
+      min-block-size: var(--mo-s-10);
+      min-inline-size: var(--mo-s-10);
+    }
+
+    .o-fab-table--dense td[data-col="date"] {
+      grid-column: 2;
+      grid-row: 1;
+      justify-content: flex-end;
+      align-items: center;
+      font-size: var(--mo-text-xs);
+    }
+
+    .o-fab-table--dense :is(td[data-col="run"], td[data-col="date"], td[data-col="item"], td[data-col="status"])::before {
+      content: none;
+    }
+
+    .o-fab-table--dense td[data-col="item"] {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: flex-start;
+      text-align: start;
+      font-size: var(--mo-text-lg);
+      font-weight: var(--mo-weight-display);
+      line-height: 1.3;
+    }
+
+    .o-fab-table--dense td[data-col="qty"] {
+      grid-column: 1;
+      grid-row: 3;
+      padding: var(--mo-s-2) var(--mo-s-3);
+      border-radius: var(--mo-r-md);
+      background: var(--bureau-wash);
+      align-items: center;
+      font-size: var(--mo-text-xl);
+    }
+
+    .o-fab-table--dense td[data-col="qty"]::before {
+      font-size: var(--mo-text-xs);
+      font-weight: var(--mo-weight-bold);
+    }
+
+    .o-fab-table--dense td[data-col="unit"] {
+      grid-column: 2;
+      grid-row: 3;
+      padding: var(--mo-s-2) var(--mo-s-3);
+      border-radius: var(--mo-r-md);
+      background: var(--bureau-wash);
+      align-items: center;
+      font-weight: var(--mo-weight-bold);
+    }
+
+    .o-fab-table--dense td[data-col="unit"]::before {
+      content: none;
+    }
+
+    .o-fab-table--dense td[data-col="status"] {
+      grid-column: 1 / -1;
+      grid-row: 4;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--mo-s-2);
+      text-align: start;
+    }
+
+    .o-fab-table--dense :is(td[data-col="direction"], td[data-col="location"], td[data-col="employee"], td[data-col="source"]) {
+      grid-column: 1 / -1;
+      padding-block: var(--mo-s-1);
+      border-block-start: var(--bureau-border);
+    }
+
+    .o-fab-table--dense td[data-col="direction"]::before,
+    .o-fab-table--dense td[data-col="location"]::before,
+    .o-fab-table--dense td[data-col="employee"]::before,
+    .o-fab-table--dense td[data-col="source"]::before {
+      font-size: var(--mo-text-xs);
+      color: var(--mo-muted);
+    }
+
+    .o-fab-table--dense td.o-fab-actions {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--mo-s-3);
+      padding-block-start: var(--mo-s-3);
+      border-block-start: var(--bureau-border);
+      border-block-end: 0;
+    }
+
+    .o-fab-table--dense td.o-fab-actions .o-fab-rowbtn {
+      inline-size: 100%;
+    }
+  }
+}
+
+[data-customer] .o-dialog:has(.o-fab-dialog__text) {
+  --o-field-h: var(--mo-s-10);
+
+  .o-dialog__title { font-family: var(--mo-font-display); font-weight: var(--mo-weight-wordmark); }
+  .o-fab-dialog__fields { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-3); }
+  .o-fab-dialog__label { font-weight: var(--mo-weight-bold); }
+  .o-fab-dialog__fields .o-field__input { font-variant-numeric: tabular-nums; }
+  .o-dialog__footer { gap: var(--mo-s-3); }
+
+  :is(.o-dialog__close, .o-btn, .o-field__input) {
+    min-inline-size: var(--o-field-h);
+    min-block-size: var(--o-field-h);
+  }
+}

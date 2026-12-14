@@ -10,7 +10,7 @@
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TEXT_CHAT_NOTICE_VERSION, TEXT_CHAT_PAGES } from '@erp/contract';
+import { TEXT_CHAT_MODEL, TEXT_CHAT_NOTICE_VERSION, TEXT_CHAT_PAGES } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { makePinHasher } from '../src/auth/pin.js';
@@ -68,9 +68,11 @@ describe('geminiTextChatClient and extractLinks', () => {
   it('posts to fixed Google host with x-goog-api-key header only and parses text, tool calls and usage', async () => {
     let seenUrl = '';
     let seenHeaders: Record<string, string> = {};
+    let seenBody: Record<string, unknown> = {};
     const fetchFn: TextChatFetch = async (url, init) => {
       seenUrl = url;
       seenHeaders = init.headers;
+      seenBody = JSON.parse(init.body) as Record<string, unknown>;
       return {
         ok: true,
         status: 200,
@@ -92,7 +94,7 @@ describe('geminiTextChatClient and extractLinks', () => {
     const client = geminiTextChatClient(fetchFn, FAKE_KEY);
     const out = await client.complete(
       {
-        model: 'gemini-4-neon',
+        model: TEXT_CHAT_MODEL,
         systemText: 'sys',
         messages: [{ role: 'user', parts: [{ kind: 'text', text: 'Solde ?' }] }],
         tools: [],
@@ -100,12 +102,92 @@ describe('geminiTextChatClient and extractLinks', () => {
       },
       new AbortController().signal,
     );
-    expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-4-neon:generateContent`);
+    expect(TEXT_CHAT_MODEL).toBe('gemini-4-hydrogen');
+    expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-4-hydrogen:generateContent`);
+    // Ali 2026-12-14: Hydrogen at thinking level low (as measured), 1024 output tokens thinking included, no temperature.
+    expect(seenBody).toEqual({
+      systemInstruction: { parts: [{ text: 'sys' }] },
+      contents: [{ role: 'user', parts: [{ text: 'Solde ?' }] }],
+      generationConfig: { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } },
+    });
     expect(seenUrl).not.toContain(FAKE_KEY);
     expect(seenHeaders['x-goog-api-key']).toBe(FAKE_KEY);
     expect(out.text).toBe('Je vérifie les caisses.');
     expect(out.toolCalls).toEqual([{ id: 'call-1', name: 'caisses', args: {} }]);
     expect(out.usage).toEqual({ inputTokens: 250, outputTokens: 50 });
+  });
+
+  it('sends the thoughtSignature of a tool call back with it on the next round and never shows thought text', async () => {
+    const bodies: { contents: unknown[] }[] = [];
+    const replies = [
+      {
+        candidates: [
+          {
+            content: {
+              parts: [
+                { text: 'raisonnement interne', thought: true },
+                { functionCall: { name: 'caisses', args: {} }, thoughtSignature: 'sig-A' },
+                { functionCall: { name: 'stock', args: { vue: 'en_stock' } } },
+              ],
+            },
+          },
+        ],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 30 },
+      },
+      { candidates: [{ content: { parts: [{ text: 'Caisse : 1 200 DH.' }] } }], usageMetadata: { promptTokenCount: 150, candidatesTokenCount: 10 } },
+    ];
+    const fetchFn: TextChatFetch = async (_url, init) => {
+      bodies.push(JSON.parse(init.body) as { contents: unknown[] });
+      const data = replies[bodies.length - 1];
+      return { ok: true, status: 200, json: async () => data };
+    };
+    const client = geminiTextChatClient(fetchFn, FAKE_KEY);
+    const user = { role: 'user' as const, parts: [{ kind: 'text' as const, text: 'Solde et stock ?' }] };
+    const first = await client.complete({ model: TEXT_CHAT_MODEL, systemText: 'sys', messages: [user], tools: [], language: 'fr' }, new AbortController().signal);
+    expect(first.text).toBe('');
+    expect(first.toolCalls).toEqual([
+      { id: 'call-1', name: 'caisses', args: {}, signature: 'sig-A' },
+      { id: 'call-2', name: 'stock', args: { vue: 'en_stock' } },
+    ]);
+    expect(first.usage).toEqual({ inputTokens: 100, outputTokens: 50 });
+
+    const second = await client.complete(
+      {
+        model: TEXT_CHAT_MODEL,
+        systemText: 'sys',
+        messages: [
+          user,
+          { role: 'model', parts: first.toolCalls.map((call) => ({ kind: 'functionCall' as const, call })) },
+          {
+            role: 'user',
+            parts: first.toolCalls.map((c) => ({ kind: 'functionResponse' as const, result: { id: c.id, name: c.name, response: { reponse: 'ok' } } })),
+          },
+        ],
+        tools: [],
+        language: 'fr',
+      },
+      new AbortController().signal,
+    );
+    expect(second.text).toBe('Caisse : 1 200 DH.');
+    // Google's order for parallel calls: all calls (signature on the first, as received), then all responses.
+    expect(bodies[1]!.contents).toEqual([
+      { role: 'user', parts: [{ text: 'Solde et stock ?' }] },
+      {
+        role: 'model',
+        parts: [
+          { functionCall: { name: 'caisses', args: {} }, thoughtSignature: 'sig-A' },
+          { functionCall: { name: 'stock', args: { vue: 'en_stock' } } },
+        ],
+      },
+      {
+        role: 'user',
+        parts: [
+          { functionResponse: { name: 'caisses', response: { reponse: 'ok' } } },
+          { functionResponse: { name: 'stock', response: { reponse: 'ok' } } },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(bodies)).not.toContain(FAKE_KEY);
   });
 
   it('extractLinks keeps only internal /a/ paths and never emits external hosts', () => {

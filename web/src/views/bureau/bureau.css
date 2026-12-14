@@ -904,6 +904,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-smart-buttons {
     gap: var(--mo-s-2);
     .o-smart {
+      inline-size: auto;
+      block-size: auto;
+      padding-inline: var(--mo-s-4);
       border: none;
       background: var(--bureau-tint);
       border-radius: var(--mo-r-md);

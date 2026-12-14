@@ -23,6 +23,34 @@ const permissions = [...DEMO_PERMISSIONS, 'employees.view', 'wages.view', 'payro
 
 for (const lang of ['fr', 'ar'] as const) {
   for (const theme of ['light', 'dark'] as const) {
+    test('Month cards keep figures visible and open the selected run · ' + lang + ' · ' + theme, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      const months = fixture(payrollRunsList, [{ ...period, stale: false, people: 148, included: 146,
+        grossCentimes: 13_845_010_404, netToPayCentimes: 12_600_312_450, employerTotalCentimes: 2_745_000_000 }]);
+      await mockApi(page, { ops: [
+        fixture(payrollRunGet, run), months,
+        ...defaultOps({ permissions }).filter(e => e.op !== payrollRunGet && e.op !== payrollRunsList),
+      ] });
+      await page.goto(`/a/paie/mois?lang=${lang}`);
+      const card = page.locator('.o-pa-run');
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.fonts.ready);
+      const open = page.locator('.o-pa-months .o-cp .o-btn--primary');
+      await expect(open).toBeInViewport({ ratio: 1 });
+      expect(await open.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      await expect(card.locator('.o-pa-run__fig-main')).toContainText(/126\s*003\s*124,50/);
+      const amounts = card.locator('.mo-money');
+      await expect(amounts).toHaveCount(3);
+      expect(await amounts.evaluateAll(nodes => nodes.every(node => {
+        const box = node.getBoundingClientRect();
+        const cardBox = node.closest('a')!.getBoundingClientRect();
+        return node.scrollWidth <= node.clientWidth + 1 && box.left >= cardBox.left && box.right <= cardBox.right;
+      }))).toBe(true);
+      await card.click();
+      await expect(page).toHaveURL(new RegExp('run=' + id));
+      await expect(page.getByText(run.people[0]!.displayName)).toBeVisible();
+    });
+
     test('Review a computed month without running it again · ' + lang + ' · ' + theme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       await mockApi(page, { ops: [

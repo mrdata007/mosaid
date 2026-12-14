@@ -6,6 +6,8 @@ import { TEXT_CHAT_MODEL } from '@erp/contract';
 import { isAiChannel } from '../src/ai/channel.js';
 import { READER_GEMINI_MODEL, READER_MODEL } from '../src/inbox/model-reader.js';
 import { LIVE_MODEL } from '../src/voice-chat/live.js';
+import { TEXT_CHAT_GENERATION_CONFIG } from '../src/text-chat/client.js';
+import { buildGoogleBody } from '../src/ai/router/adapters/google.js';
 import { fakeAdapter, textAnswer } from '../src/ai/router/adapters/fake.js';
 import { estimateCostUsd, type UsageRecord } from '../src/ai/router/cost.js';
 import { createRouter, FORBIDDEN_TOOL, RouterError, type CompleteOptions, type PlannedAttempt, type ReserveResult } from '../src/ai/router/router.js';
@@ -28,14 +30,23 @@ function table(patch: Partial<RouteTable>): RouteTable {
 describe('route defaults = what each workflow uses today', () => {
   it('names the same models as the code that runs today', () => {
     expect(DEFAULT_ROUTES.voice_chat).toMatchObject({ provider: 'google_live', model: LIVE_MODEL });
-    expect(DEFAULT_ROUTES.text_chat).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL, options: { maxOutputTokens: 1024, temperature: 0.2 } });
-    expect(DEFAULT_ROUTES.actions_read).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL });
+    expect(TEXT_CHAT_MODEL).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_ROUTES.text_chat).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL, options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
+    expect(DEFAULT_ROUTES.text_chat.options).not.toHaveProperty('temperature');
+    expect(DEFAULT_ROUTES.actions_read).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL, options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
     expect(DEFAULT_ROUTES.inbox_read).toMatchObject({ provider: 'google_interactions', model: READER_GEMINI_MODEL, options: { thinkingLevel: 'high', maxOutputTokens: 16_000 } });
     expect(DEFAULT_ROUTES.inbox_read.fallback).toMatchObject({ provider: 'anthropic', model: READER_MODEL, options: { reasoningEffort: 'medium', maxOutputTokens: 4_000 } });
     expect(DEFAULT_ROUTES.tender_read).toMatchObject({ provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 16_000 } });
     expect(DEFAULT_ROUTES.tender_advice).toMatchObject({ provider: 'anthropic', model: null, modelSource: 'company_switch', options: { maxOutputTokens: 2_000 } });
     expect(DEFAULT_ROUTES.notice_parse).toMatchObject({ provider: 'anthropic', model: null, modelSource: 'platform_switch', options: { maxOutputTokens: 1_500 } });
     for (const w of ['actions_draft', 'actions_commit', 'tender_scan', 'nightly_summary'] as const) expect(DEFAULT_ROUTES[w].provider).toBe('off');
+  });
+
+  it('text_chat and actions_read build the same generationConfig the live text chat client sends', () => {
+    for (const w of ['text_chat', 'actions_read'] as const) {
+      expect(buildGoogleBody(DEFAULT_ROUTES[w].options, ask('x')).generationConfig).toEqual(TEXT_CHAT_GENERATION_CONFIG);
+    }
+    expect(TEXT_CHAT_GENERATION_CONFIG).toEqual({ maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } });
   });
 
   it('covers every workflow, passes its own checks, and no AI_ROUTES = the defaults unchanged', () => {
@@ -46,8 +57,10 @@ describe('route defaults = what each workflow uses today', () => {
     expect(loadConfig(ENV).aiRoutes).toEqual(DEFAULT_ROUTES);
   });
 
-  it('prices match the database (0219, 0225 text rates)', () => {
+  it('prices match the database (0219, 0225 text rates, 1520)', () => {
     expect(DEFAULT_PRICES['gemini-4-neon']).toMatchObject({ input: 3, output: 15 });
+    expect(DEFAULT_PRICES['gemini-4-hydrogen']).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.075 });
+    expect(DEFAULT_PRICES[TEXT_CHAT_MODEL]).toBeDefined();
     expect(DEFAULT_PRICES['claude-opus-5-5']).toMatchObject({ input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 });
     expect(DEFAULT_PRICES['claude-haiku-5-5']).toMatchObject({ input: 0.1, output: 0.5 });
   });
@@ -55,8 +68,10 @@ describe('route defaults = what each workflow uses today', () => {
 
 describe('AI_ROUTES overrides', () => {
   it('changes only what it names; a named model wins over the switch', () => {
-    const t = loadRoutes(JSON.stringify({ text_chat: { model: 'gemini-4-hydrogen', options: { thinkingLevel: 'low' } }, tender_read: { model: 'claude-sonnet-5-5' } }));
-    expect(t.text_chat).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', options: { maxOutputTokens: 1024, temperature: 0.2, thinkingLevel: 'low' } });
+    // Since 2026-12-14 the default is Hydrogen at thinking level low: the override names another model and level.
+    const t = loadRoutes(JSON.stringify({ text_chat: { model: 'gemini-4-neon', options: { thinkingLevel: 'medium' } }, tender_read: { model: 'claude-sonnet-5-5' } }));
+    expect(t.text_chat).toMatchObject({ provider: 'google', model: 'gemini-4-neon', options: { maxOutputTokens: 1024, thinkingLevel: 'medium' } });
+    expect(t.actions_read).toEqual(DEFAULT_ROUTES.actions_read);
     expect(t.tender_read).toMatchObject({ model: 'claude-sonnet-5-5', modelSource: 'fixed' });
     expect(t.inbox_read).toEqual(DEFAULT_ROUTES.inbox_read);
   });
@@ -131,10 +146,10 @@ describe('router', () => {
     const a = await r.complete('text_chat', ask('PROMPT-SECRET-TEXT'), sig(), OPEN);
     expect(channel).toBe(true);
     expect(isAiChannel()).toBe(false);
-    expect(google.calls[0]).toMatchObject({ model: 'gemini-4-neon', options: { maxOutputTokens: 1024, temperature: 0.2 } });
+    expect(google.calls[0]).toMatchObject({ model: 'gemini-4-hydrogen', options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
     expect(a).toMatchObject({ workflow: 'text_chat', provider: 'google', attempt: 'primary', reason: null, text: 'ANSWER-SECRET-TEXT' });
     expect(logs).toEqual([
-      { workflow: 'text_chat', provider: 'google', model: 'gemini-4-neon', attempt: 'primary', outcome: 'ok', reason: null, inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 0, cacheWriteTokens: 0, latencyMs: 0, costUsd: 4.5 },
+      { workflow: 'text_chat', provider: 'google', model: 'gemini-4-hydrogen', attempt: 'primary', outcome: 'ok', reason: null, inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 0, cacheWriteTokens: 0, latencyMs: 0, costUsd: 2.25 },
     ]);
     const line = JSON.stringify(logs);
     for (const s of ['SECRET', 'PROMPT', 'ANSWER', 'SYSTEM']) expect(line).not.toContain(s);
@@ -501,7 +516,9 @@ describe('router', () => {
 describe('cost estimate', () => {
   it('prices plain, cached and cache-write input separately; unknown model = null', () => {
     expect(estimateCostUsd(DEFAULT_PRICES, 'claude-opus-5-5', { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 500_000, cacheWriteTokens: 100_000 })).toBe(0.4 * 4 + 0.5 * 0.2 + 0.1 * 5);
-    expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-4-hydrogen', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();
+    expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-unpriced-test', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();
+    // Hydrogen (1520, unconfirmed against Google's page): 1.5 in / 7.5 out / 0.075 cache read per million.
+    expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-4-hydrogen', { inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 200_000, cacheWriteTokens: 0 })).toBeCloseTo(0.8 * 1.5 + 0.1 * 7.5 + 0.2 * 0.075, 9);
     // Ergo-1.0 global (model card): 1 in / 3 out / 0.03 cache read / 1.25 cache write per million.
     expect(estimateCostUsd(DEFAULT_PRICES, 'global.amazon.ergo-1.0', { inputTokens: 2_500_000, outputTokens: 1_000_000, cachedTokens: 2_000_000, cacheWriteTokens: 0 })).toBeCloseTo(0.5 + 0.06 + 3, 6);
   });

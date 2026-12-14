@@ -1,4 +1,11 @@
 {
+  "journal": {
+    "allInvoices": "Toutes",
+    "allPayments": "Tous",
+    "date": "Date",
+    "dueDate": "Échéance",
+    "filters": "Filtrer par statut"
+  },
   "app": "Comptabilité",
   "ledgerErrors": {
     "vat_review_changed": "Les chiffres ou les déductions ont changé. Rien n’a été enregistré. Vérifiez à nouveau la déclaration avant de confirmer.",

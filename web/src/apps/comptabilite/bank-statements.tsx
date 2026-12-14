@@ -506,7 +506,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
       clientEventId, lineId, items: [{ kind: p.kind, id: p.id, action: p.action, amount: p.amount }]
     }));
   }
-  return <section aria-label={t('choices')}>
+  return <section className="o-bank-choices" aria-label={t('choices')}>
     {balanced && choices.isError && <ErrorState error={choices.error} />}
     {balanced && choices.isSuccess && choices.data.length === 0 && <p>{t('none')}</p>}
     {choices.data?.map(p => <p className="o-bank-match" key={p.kind + p.id + p.action}>
@@ -558,7 +558,7 @@ export function BankStatements() {
   const lines = useOp(bankStatementLines, { statementId: id }, { enabled: Boolean(selected) });
   const selectedLine = lines.data?.find(l => l.id === lineId);
   const select = (value: string) => { setId(value); setLineId(''); };
-  return <div className="o-pf-view"><ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
+  return <div className="o-pf-view" data-bureau="bank-review"><ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
     <div className="o-content o-pf-content">
       {perms.has('bank.import') && <EntryGrid accounts={accounts.data ?? []} onSaved={select} canManageAccounts={perms.has('cash.manage')} />}
       {accounts.isError && <ErrorState error={accounts.error} />}
