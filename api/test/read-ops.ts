@@ -21,6 +21,8 @@ export const READ_OPS = new Set([
   'ledger.balance_sheet',
   'ledger.cpc',
   'ledger.vat_return',
+  'ledger.vat_history',
+  'ledger.vat_review',
   'ledger.vat_deductions',
   'ledger.vat_deductions_csv',
   'ledger.periods',
@@ -232,6 +234,7 @@ export const READ_OPS = new Set([
   'checks.get',
   'suppliers.get',
   'accounting.dashboard',
+  'accounting.invoice_gaps',
   // A3c Achats reads
   'purchase_orders.kpis',
   'purchase_orders.aggregate',

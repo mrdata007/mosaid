@@ -27,6 +27,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -660,7 +661,7 @@ export function ConfigurationPage() {
   const label = useLabel();
   const canWrite = grants(usePermissions(), ['tenders.manage']);
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content o-mp-config">
         <BidPriceHelpSwitch />

@@ -561,6 +561,46 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
   });
 });
 
+describe('F22 opening reminders', () => {
+  it('keeps the imported reference in every reminder path, retaining the fallback for lump sums', async () => {
+    const c = await seedInvoicing(t, 'TEST opening reminders', { live: true });
+    const customer = await createCustomer(c, 'TEST source', { email: 'source@example.invalid' });
+    const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const date = addDaysIso(today, -45);
+    const due = addDaysIso(today, -15);
+    const ref = 'TEST/2026/00041';
+    const id = (await t.asUser(c.as('ventes'), (q) => q<{ id: string }>(
+      'SELECT app.add_customer_open_item($1, $2, 12550, $3, $4)::text AS id', [customer, ref, date, due],
+    )))[0]!.id;
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.set_customer_opening_balance($1, 50000, $2)', [c.p.customer, due]));
+    const rows = await t.asUser(c.as('finance'), (q) => q<{ customer_id: string; invoices: unknown[] }>('SELECT customer_id, invoices FROM app.collection_queue()'));
+    const line = { invoiceId: id, number: ref, openCentimes: 12550 };
+    expect(rows.find((r) => r.customer_id === customer)?.invoices[0]).toMatchObject(line);
+    expect(rows.find((r) => r.customer_id === c.p.customer)?.invoices[0]).toMatchObject({ number: 'Solde antérieur' });
+    const prep = await t.asUser(c.as('finance'), (q) => q<{ v: { invoices: unknown[] } }>(
+      'SELECT app.collection_prepare($1, NULL) AS v', [customer],
+    ));
+    expect(prep[0]!.v.invoices[0]).toMatchObject(line);
+    const mail = (sql: string, args: string[]) => t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_mailer');
+      return q<{ invoices: unknown[] }>(sql, args);
+    });
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"enabled":false}'::jsonb)`));
+    for (const [fn, period] of [['mail_c1_due', '2026-W48'], ['mail_c3_due', date.slice(0, 7)]] as const) {
+      const out = await mail(`SELECT invoices FROM app.${fn}($1,$2,$3) WHERE customer_id = $4`, [c.co.companyId, period, today, customer]);
+      expect(out[0]?.invoices[0]).toMatchObject({ number: ref });
+    }
+    await t.asUser(c.as('owner'), async (q) => {
+      await q(`SELECT app.collection_settings_set('{"enabled":true,"mode":"auto_email"}'::jsonb)`);
+      await q(`SELECT app.mail_settings_set('{"masterOn":true}'::jsonb)`);
+    });
+    const job = await mail('SELECT invoices FROM app.collection_due($1) WHERE company_id = $2 AND customer_id = $3', [today, c.co.companyId, customer]);
+    expect(job[0]?.invoices[0]).toMatchObject(line);
+    const claim = await mail(`SELECT app.collection_auto_claim($1,$2,$3,ARRAY[$4::uuid],'sending')->'invoices' AS invoices`, [c.co.companyId, customer, today, id]);
+    expect(claim[0]?.invoices[0]).toMatchObject(line);
+  });
+});
+
 describe('1451 Relances on by default: suggestions only, nothing sent', () => {
   const outboxCount = async (companyId: string) =>
     Number((await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM public.mail_outbox WHERE company_id = $1', [companyId])))[0]!.n);

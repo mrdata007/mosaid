@@ -15,6 +15,7 @@
 //   customer's terms: app._resolved_due), so a draft confirmed another day is never back-dated.
 // - MOS-UX-008: every problem at once, each under its own line and field (aria-invalid + aria-describedby), a
 //   summary line, the focus on the first one. Untouched empty lines are left out, as on the quote form.
+import '../../i18n/ns/ventes';
 import { customersGet, meCompany } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
@@ -26,8 +27,9 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { Many2One } from '../../views/form/Many2One';
-import { dateText } from '../../views/form/parse';
-import { useToast } from '../../views/states/states';
+import { dateText, moneyInput, qtyInput } from '../../views/form/parse';
+import { ErrorState, Loading, useToast } from '../../views/states/states';
+import type { Invoice } from './factures.form';
 import { todayIso } from '../comptabilite/money';
 import { itemPickSource } from '../items-pick';
 import { PartnerPicker, type Partner } from '../partner-pick';
@@ -91,7 +93,25 @@ function useCustomerTerms(customer: Partner | null): number | null {
   return enabled ? (q.data?.paymentTermsDays ?? null) : null;
 }
 
-export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
+/** Never copy links to order/delivery lines, verification, exemption evidence or settlement. */
+export function copiedInvoiceLines(source: Invoice, pricesIncludeVat: boolean): Row[] {
+  return source.lines.map((l) => ({
+    ...blank(), itemId: l.itemId, description: l.description, unitId: l.unitId,
+    qty: qtyInput(l.qty), vatRateBp: String(l.vatRateBp),
+    price: source.pricesIncludeVat === pricesIncludeVat ? moneyInput(l.unitPriceCentimes) : '',
+  }));
+}
+
+export function DuplicateInvoice({ rec, onClose }: { rec: Invoice; onClose: () => void }) {
+  const company = useOp(meCompany, {});
+  if (company.isPending) return <Loading rows={4} />;
+  if (!company.data) return <ErrorState error={company.error} onRetry={company.refetch} />;
+  return <NewInvoiceDialog onClose={onClose} source={rec} />;
+}
+
+export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }: {
+  onClose: () => void; invoicePath?: string; source?: Invoice;
+}) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -109,12 +129,22 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   const [problem, setProblem] = useState<NewInvoiceProblem | null>(null);
   const [refusal, setRefusal] = useState<CreateRefusal | null>(null);
   const [text, setText] = useState('');
-  const [customer, setCustomer] = useState<Partner | null>(null);
+  const [customer, setCustomer] = useState<Partner | null>(() => source ? { id: source.customerId, name: source.customerName } : null);
   const [invoiceDateField, setInvoiceDateField] = useState<DateField>({ auto: true });
   const [dueDateField, setDueDateField] = useState<DateField>({ auto: true });
   const [invoiceDateTyping, setInvoiceDateTyping] = useState(false);
   const [dueDateTyping, setDueDateTyping] = useState(false);
-  const [lines, setLines] = useState<Row[]>(() => [blank()]);
+  const company = useOp(meCompany, {});
+  const pricesIncludeVat = company.data?.pricesIncludeVat ?? false;
+  const [lines, setLines] = useState<Row[]>(() => source ? copiedInvoiceLines(source, pricesIncludeVat) : [blank()]);
+  const [reviewedBasis, setReviewedBasis] = useState(pricesIncludeVat);
+  const staleCopy = !!source && reviewedBasis !== pricesIncludeVat;
+  // Reset before painting the new basis. An uncertain write retains its exact body for replay.
+  if (staleCopy && !fixed && !busy) {
+    setLines(rows => rows.map(row => ({ ...row, price: '' })));
+    setReviewedBasis(pricesIncludeVat);
+    setRefusal('price_basis_changed');
+  }
   // after a refused "Créer": every problem is drawn (and follows the typing until it is fixed)
   const [showProblems, setShowProblems] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
@@ -123,8 +153,6 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const locked = busy || fixed;
 
-  const company = useOp(meCompany, {});
-  const pricesIncludeVat = company.data?.pricesIncludeVat ?? false;
   const terms = useCustomerTerms(customer);
   const today = todayIso();
   // what the fields show; what is sent stays empty while a field is still the proposal (the database decides then)
@@ -175,7 +203,7 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
   };
 
   async function create() {
-    if (sending.current) return;
+    if (sending.current || (staleCopy && !write.fixed)) return;
     // a body not fixed yet: every problem is said at once, nothing is sent
     if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, lines).count > 0) {
       setShowProblems(true);
@@ -189,19 +217,32 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
     setProblem(null);
     setRefusal(null);
     try {
-      const r = await write.send(client, () => planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines)));
+      const r = await write.send(client, () => {
+        const plan = planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines));
+        return source && 'input' in plan
+          ? { input: { ...plan.input, expectedPricesIncludeVat: reviewedBasis } }
+          : plan;
+      });
       setFixed(write.fixed);
       if ('problem' in r) return setProblem(r.problem);
       if ('refusal' in r) {
         unsure.current = unsure.current || write.fixed;
+        if (r.refusal === 'price_basis_changed') {
+          setLines(rows => rows.map(row => ({ ...row, price: '' })));
+          await company.refetch();
+        }
         return setRefusal(r.refusal);
       }
       // made: nothing is lost any more, leaving needs no question
       dirtyRef.current = false;
       await queryClient.invalidateQueries();
-      onClose();
       toast.success(label(k('made')));
-      navigate(`${INVOICE_PATH}/${encodeURIComponent(r.id)}`, { state: { from: `${location.pathname}${location.search}` } });
+      if (source) {
+        navigate(location.pathname.replace(/\/new$/, `/${encodeURIComponent(r.id)}`), { replace: true });
+      } else {
+        onClose();
+        navigate(`${invoicePath}/${encodeURIComponent(r.id)}`, { state: { from: `${location.pathname}${location.search}` } });
+      }
     } finally {
       sending.current = false;
       setBusy(false);
@@ -323,7 +364,8 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
         ]}
       >
         <div className="o-new-invoice" ref={box} onKeyDownCapture={onBodyKeyDownCapture}>
-          <p className="o-dialog__text">{label(k('intro'))}</p>
+          <p className="o-dialog__text">{source ? label('views:actionsMenu.invoiceCopy') : label(k('intro'))}</p>
+          {source && source.pricesIncludeVat !== pricesIncludeVat && refusal !== 'price_basis_changed' && <p role="alert">{label('views:actionsMenu.reenterPrices')}</p>}
           {customer ? (
             <p className="o-dialog__text">
               <strong>{label(k('customer'))}</strong>

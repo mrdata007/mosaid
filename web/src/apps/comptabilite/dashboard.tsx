@@ -2,18 +2,19 @@
 // accounting.dashboard (one call). Each section is null when the person may not see it: then its card is not
 // drawn (never a 0). Sales card: drafts to validate, unpaid, late (count + server sum), each a link to the
 // customer invoices with that filter; bills card: to validate (+ unpaid / late with supplier_payments.view);
-// cash / bank cards: the cash position (a bank balance only when one was typed). Odoo's buttons with no op
-// (Nouvelle facture, Charger, Connecter la banque, Nouvelle transaction), the ⋮ menus, "Écarts dans la séquence",
-// the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
+// cash / bank cards: the cash position (a bank balance only when one was typed). Bank connection,
+// the Point de vente card and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
+import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
 import { accountingDashboard, cashBankBalanceSet, cashMove, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { grants } from '../permissions';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { usePlan } from '../../plan/context';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -26,10 +27,13 @@ import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { planLockedToken, type LabelKey } from '../registry';
 import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
+import { canImportBill } from '../inbox/app';
+import { InvoiceGaps } from './invoice-gaps';
 import './comptabilite.css';
 import './dashboard.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
+const NewInvoiceDialog = lazy(() => import('../ventes/factures.new').then(m => ({ default: m.NewInvoiceDialog })));
 const k = (s: string) => `compta:dashboard.${s}` as LabelKey;
 const mk = (s: string) => `compta:money.${s}` as LabelKey;
 const BASE = '/a/comptabilite';
@@ -44,7 +48,7 @@ export interface StatLine {
   stub?: boolean;
 }
 
-export type DashboardDialogAction = 'bankBalance' | 'defaultRegister' | 'cashDeposit';
+export type DashboardDialogAction = 'bankBalance' | 'defaultRegister' | 'cashDeposit' | 'invoice' | 'gaps';
 
 export interface Card {
   id: string;
@@ -66,7 +70,7 @@ const count = (key: string, n: number) => i18n.t(`dashboard.${key}` as 'dashboar
  * The cards of the sections the server sent (null section = no card), in the reference's order. Pure: the
  * figures are the server's; links carry the list filter that shows the same documents.
  */
-export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card[] {
+export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullPlan = true): Card[] {
   const cards: Card[] = [];
   if (d.sales) {
     cards.push({
@@ -74,13 +78,14 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       titleKey: k('sales'),
       to: `${BASE}/factures`,
       accent: true,
-      primary: { labelKey: k('newInvoice'), stub: true },
-      links: [],
+      primary: grants(granted, ['sales.view', 'sales.manage', 'partners.view'])
+        ? { labelKey: k('newInvoice'), action: 'invoice' } : null,
+      links: grants(granted, ['sales.view', 'payments.view', 'numbering.view'])
+        ? [{ id: 'gaps', labelKey: k('sequenceGaps'), action: 'gaps' }] : [],
       stats: [
         { id: 'draft', text: count('toValidate', d.sales.draft.count), centimes: d.sales.draft.centimes, to: `${BASE}/factures?f=draft` },
         { id: 'unpaid', text: count('unpaid', d.sales.unpaid.count), centimes: d.sales.unpaid.centimes, to: `${BASE}/factures?f=unpaid` },
         { id: 'overdue', text: count('overdue', d.sales.overdue.count), centimes: d.sales.overdue.centimes, to: `${BASE}/factures?f=overdue` },
-        { id: 'gaps', text: i18n.t('dashboard.sequenceGaps', { ns: 'compta' }), centimes: null, warning: true, stub: true },
       ],
       chart: 'bars',
     });
@@ -92,7 +97,8 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       titleKey: k('bills'),
       to: `${BASE}/factures-fournisseurs`,
       accent: true,
-      primary: { labelKey: k('upload'), stub: true },
+      primary: canImportBill(granted)
+        ? { labelKey: k('upload'), to: '/a/inbox/boite?upload=bill' } : null,
       // "Créer manuellement": a bill typed by hand (bills.propose, purchases.draft), "sans pièce" until a file is attached
       links: grants(granted, ['purchases.draft']) ? [{ id: 'manual', labelKey: k('createManually'), to: `${BASE}/factures-fournisseurs/new` }] : [],
       subStub: true,
@@ -104,7 +110,13 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       chart: 'bars',
     });
   }
-  cards.push({ id: 'misc', titleKey: k('misc'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
+  if (grants(granted, ['ledger.view', 'ledger.post_manual'])) {
+    cards.push({
+      id: 'misc', titleKey: k('misc'), to: `${BASE}/journal-cgnc?journal=OD`,
+      primary: fullPlan ? { labelKey: k('newEntry'), to: `${BASE}/journal-cgnc?new=OD` } : null,
+      links: [], stats: [], chart: null,
+    });
+  }
   if (d.cash) {
     const c = d.cash;
     const canManageCash = grants(granted, ['cash.manage']);
@@ -128,8 +140,10 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
         ...(grants(granted, ['supplier_payments.view'])
           ? [{ id: 'carnets', labelKey: 'compta:menu.carnets' as LabelKey, to: `${BASE}/carnets` }]
           : []),
-        { id: 'newTx', labelKey: k('newTransaction'), stub: true },
-        { id: 'import', labelKey: k('importFile'), stub: true },
+        ...(canViewBank && grants(granted, ['bank.import']) ? [
+          { id: 'newTx', labelKey: k('newTransaction'), to: `${BASE}/rapprocher?entry=manual` },
+          { id: 'import', labelKey: k('importFile'), to: `${BASE}/rapprocher?entry=file` },
+        ] : []),
       ],
       // the last bank balance typed or reconciled statement closing balance (none: no line, never 0)
       stats: [
@@ -531,12 +545,13 @@ export function ComptaDashboard() {
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
+  const plan = usePlan();
   const q = useOp(accountingDashboard, {});
   const [dialog, setDialog] = useState<DashboardDialogAction | null>(null);
   const body = () => {
     if (q.isPending) return <Loading rows={4} />;
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-    const cards = dashboardCards(q.data, granted).filter((c) => !c.stub || showStubs());
+    const cards = dashboardCards(q.data, granted, plan?.access === 'full').filter((c) => !c.stub || showStubs());
     if (!cards.some((c) => !c.stub)) return <Empty help={label(k('empty'))} />;
     return (
       <div className="o-jdash">
@@ -550,6 +565,12 @@ export function ComptaDashboard() {
     <div className="o-jdash-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-jdash-content">{body()}</div>
+      {dialog === 'gaps' && <InvoiceGaps onClose={() => setDialog(null)} />}
+      {dialog === 'invoice' && (
+        <Suspense fallback={<Loading />}>
+          <NewInvoiceDialog onClose={() => setDialog(null)} invoicePath={`${BASE}/factures`} />
+        </Suspense>
+      )}
       {dialog === 'defaultRegister' && <DefaultRegisterDialog onClose={() => setDialog(null)} />}
       {dialog === 'bankBalance' && <BankBalanceDialog initialCentimes={q.data?.cash?.bankCentimes ?? null} onClose={() => setDialog(null)} />}
       {dialog === 'cashDeposit' && <CashDepositDialog onClose={() => setDialog(null)} />}

@@ -203,6 +203,12 @@ export const invoicesGet = defineOp({
   name: 'invoices.get',
   input: z.strictObject({ invoiceId: Id }),
   output: InvoiceRow.extend({
+    /** Exact links, including when several invoiced lines belong to the same delivery. */
+    deliveryNotes: z.array(z.strictObject({ id: Id, displayNumber: z.string() })).optional(),
+    /** Direct postings only. Not returned without ledger.view. The journal owns the lines and totals. */
+    ledgerEntries: z.array(z.strictObject({
+      id: Id, date: IsoDate, journal: z.string(), number: z.number().int().nullable(), seq: z.number().int(),
+    })).nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     pricesIncludeVat: z.boolean(),
     /** 0074: what we owe the customer when credit notes exceed what was left (null as openCentimes). */

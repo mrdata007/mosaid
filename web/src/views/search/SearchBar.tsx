@@ -20,6 +20,23 @@ export const textDir = (s: string): 'ltr' | 'rtl' | undefined => {
   return /\p{L}/u.test(s) ? 'ltr' : undefined;
 };
 
+function FacetValue({ text, remove }: { text: string; remove: () => void }) {
+  const { t } = useTranslation('views');
+  return (
+    <>
+      <bdi className="o-facet__values" title={text}>{text}</bdi>
+      <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: text })} onClick={remove}>
+        <CloseIcon />
+      </button>
+    </>
+  );
+}
+
+function ResolvedFacet({ value, useLabelFor, remove }: { value: string; useLabelFor: (value: string) => string; remove: () => void }) {
+  const text = useLabelFor(value);
+  return <FacetValue text={text} remove={remove} />;
+}
+
 export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption }: { searchCaption?: SearchCaption; def: SearchDef; prefsKey: string; state: ViewState; onChange: (s: SearchState) => void; title: string }) {
   const { t } = useTranslation('views');
   const label = useLabel();
@@ -82,19 +99,22 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
       <div className="o-searchview__box">
         <SearchIcon className="o-searchview__icon" />
         <ul className="o-searchview__facets">
-          {shown.map((f, i) => (
-            <li key={i} className="o-facet" data-kind={f.kind}>
-              {f.kind !== 'search' && (
-                <span className="o-facet__kind" aria-hidden="true">
-                  {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
-                </span>
-              )}
-              <bdi className="o-facet__values" title={searchCaption && f.kind === 'search' ? facetLabel(f) : undefined}>{facetLabel(f)}</bdi>
-              <button type="button" className="o-facet__remove" aria-label={t('search.removeFacet', { facet: facetLabel(f) })} onClick={() => onChange(removeFacet(def, state, f))}>
-                <CloseIcon />
-              </button>
-            </li>
-          ))}
+          {shown.map((f, i) => {
+            const resolve = f.kind === 'search' ? def.searchFields.find((field) => field.id === f.field)?.useFacetLabel : undefined;
+            const remove = () => onChange(removeFacet(def, state, f));
+            return (
+              <li key={i} className="o-facet" data-kind={f.kind}>
+                {f.kind !== 'search' && (
+                  <span className="o-facet__kind" aria-hidden="true">
+                    {f.kind === 'groupBy' ? <LayersIcon /> : <FilterIcon />}
+                  </span>
+                )}
+                {resolve && f.kind === 'search'
+                  ? <ResolvedFacet key={f.field} value={f.text} useLabelFor={resolve} remove={remove} />
+                  : <FacetValue text={facetLabel(f)} remove={remove} />}
+              </li>
+            );
+          })}
         </ul>
         <input
           className="o-searchview__input"

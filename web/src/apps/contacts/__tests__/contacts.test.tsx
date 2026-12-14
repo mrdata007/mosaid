@@ -1,7 +1,7 @@
 // W12 Contacts: one Odoo-look app over the two partner kinds (customers.* and suppliers.*), the same screens as
 // Ventes / Comptabilité (no copy), Fournisseurs only with purchases.view, the Configuration lists replica-only.
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -75,6 +75,43 @@ describe('Contacts app', () => {
     expect(contactSubtitle(null, '')).toBe('');
   });
 
+  it('shares only the internal path and hides write actions from a reader', async () => {
+    const row = demoCustomers().find((r) => r.active)!;
+    const path = `/a/contacts/contacts/${row.id}`;
+    const { user, calls } = renderAt(`${path}?lang=fr#section`, ['partners.view', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Supprimer|Archiver/ })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Partager' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByLabelText('Lien interne')).toHaveValue(window.location.origin + path);
+    await user.click(dialog.getByText('Copier le lien'));
+    expect(await dialog.findByText('Lien copié.')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe(window.location.origin + path);
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
+  it('starts a separate unsaved copy with fresh identity and contact details', async () => {
+    const row = demoCustomers().find((r) => r.active && r.city)!;
+    const { user, calls } = renderAt(`/a/contacts/contacts/${row.id}`, ['partners.view', 'partners.edit', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    expect(await screen.findByText(/Copie de «/)).toHaveTextContent(row.name);
+    expect(screen.getByLabelText('Ville')).toHaveValue(row.city);
+    for (const field of ['Nom', 'Téléphone', 'ICE', 'Raison sociale']) expect(screen.getByLabelText(field)).toHaveValue('');
+    expect(calls('customers.create')).toHaveLength(0);
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
+  it('keeps the original if the user backs out of a soft delete', async () => {
+    const row = demoCustomers().find((r) => r.active)!;
+    const { user, calls } = renderAt(`/a/contacts/contacts/${row.id}`, ['partners.view', 'partners.edit', 'sales.view']);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(row.name);
+    await user.keyboard('{Escape}');
+    expect(calls('customers.update')).toHaveLength(0);
+  });
+
   it('Contacts opens the customers kanban on customers.list', async () => {
     const { calls } = renderAt('/a/contacts/contacts', ['partners.view', 'sales.view']);
     await waitFor(() => expect(calls('customers.list').length).toBeGreaterThan(0));
@@ -102,6 +139,25 @@ describe('Contacts app', () => {
 describe('Contacts form: field messages', () => {
   const EDIT = ['partners.view', 'partners.edit', 'sales.view'];
   const FIRST = demoCustomers()[0]!;
+  it('opens posted invoices by exact customer ID and shows the name even for an empty list', async () => {
+    const { user, calls } = renderAt(`/a/contacts/contacts/${FIRST.id}`, ['partners.view', 'sales.view']);
+    const invoices = await screen.findByRole('link', { name: /Factures/ });
+    await act(async () => { await user.click(invoices); });
+    const label = `Client : ${FIRST.name}`;
+    const chip = await screen.findByTitle(label, {}, { timeout: 15000 });
+    expect(chip).toHaveTextContent(label);
+    expect(chip.closest('.o-facet')?.querySelector('button')?.getAttribute('aria-label')).toContain(FIRST.name);
+    expect(document.querySelector('.o-searchview')).not.toHaveTextContent(FIRST.id);
+    await waitFor(() => expect(calls('invoices.list')[0]?.input).toMatchObject({ search: { field: 'customerId', text: FIRST.id }, filters: expect.arrayContaining(['posted']) }));
+  });
+
+  it('does not request a customer record without partners.view or display its ID', async () => {
+    const { calls } = renderAt(`/a/ventes/factures?q=customerId%3A${FIRST.id}&f=posted`, ['sales.view']);
+    await waitFor(() => expect(calls('invoices.list').length).toBeGreaterThan(0));
+    expect(calls('customers.get')).toHaveLength(0);
+    expect(document.querySelector('.o-facet[data-kind="search"]')).toHaveTextContent('Client');
+    expect(document.querySelector('.o-searchview')).not.toHaveTextContent(FIRST.id);
+  });
   const fieldOf = (input: HTMLElement) => input.closest('.o-field') as HTMLElement;
 
   it('the phone refuses "abc" under the field and sends nothing; a real number is then saved', async () => {

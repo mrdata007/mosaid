@@ -20,6 +20,7 @@ import { employeeSource } from '../projets/ui';
 import { withSiteEvent } from './events';
 import { ck, formatBp, lotLabel, modeKey, type SiteMode } from './logic';
 import { LotCostsPanel, LotsPanel, RequestLink, RequestsPanel, TeamPanel } from './panels';
+import { ChantiersFilters, SiteCard } from './SiteDirectory';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
 import { importActions } from '../../views/import/ImportGear';
@@ -95,9 +96,16 @@ export function cardSubtitle(r: Pick<ChantierRow, 'city' | 'openRequests'>): str
   return parts.filter(Boolean).join(' · ');
 }
 
+function SiteRequestAction({ rec }: { rec: ChantierRow }) {
+  return isClosed(rec) ? null : <RequestLink rec={rec} siteName={rec.name} />;
+}
+
 /** M-CW-01: one card per site; it opens the site's form. */
 export const CHANTIERS_KANBAN = defineKanban({
   list: CHANTIERS_LIST,
+  className: 'o-cw-sites',
+  directory: { filters: ChantiersFilters, card: SiteCard },
+  cardAction: SiteRequestAction,
   title: (r) => r.name,
   subtitle: cardSubtitle,
   progress: (r) => (r.progressBp === null ? null : { bp: r.progressBp, text: formatBp(r.progressBp), label: i18n.t('kanban.progress', { ns: 'chantiers', value: formatBp(r.progressBp) }) }),
@@ -402,7 +410,7 @@ export function chantierGear(r: Chantier | null): FormAction<Chantier>[] {
   ];
 }
 
-const isClosed = (r: Chantier | null) => r !== null && (r.projectStatus === 'closed' || r.projectStatus === 'cancelled');
+const isClosed = (r: Pick<Chantier, 'projectStatus'> | null) => r !== null && (r.projectStatus === 'closed' || r.projectStatus === 'cancelled');
 
 export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   key: 'chantiers.form',
@@ -416,6 +424,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   recordId: (r) => r.projectId,
   title: (r) => r?.name ?? null,
   titleLabelKey: ck('form.titleLabel'),
+  groupLabels: [ck('form.sectionInfo'), ck('form.sectionPlanning')],
   toDraft: chantierDraft,
   validate: (d) => {
     const e: Record<string, 'required' | 'invalidNumber'> = {};

@@ -148,7 +148,7 @@
      "name": "كيف يتم الأداء؟",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "بتحويل بنكي أو بشيك، كل ثلاثة أشهر ومسبقاً. مع الاشتراك السنوي، تؤدي 10 أشهر وتستفيد من 12."
+      "text": "بتحويل بنكي فقط، مسبقاً، كل ثلاثة أشهر أو كل سنة، بفاتورة من RISMA Technologies. لا نقبل الشيك. مع الاشتراك السنوي، تؤدي 10 أشهر وتستفيد من 12، ومصاريف الانطلاق مجانية."
      }
     },
     {
@@ -169,10 +169,10 @@
     },
     {
      "@type": "Question",
-     "name": "ماذا يشمل الانطلاق؟",
+     "name": "ماذا تشمل مصاريف الانطلاق؟",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "إن قمت به بنفسك فهو مجاني: استيراد موجَّه ينقل معطياتك من Excel أو Odoo. وإن فضّلت، يتكفّل به فريق Mosaid مقابل 1 500 درهم دون احتساب الرسوم، تُؤدّى مرة واحدة: استيراد معطياتك وتدريب فريقك."
+      "text": "فتح حساب مقاولتك في Mosaid، واستيراد فريقنا لمعطياتك (الزبناء والمورّدون والأصناف ومخزون الانطلاق والفواتير المفتوحة)، وحصة تدريب واحدة. تُؤدّى مرة واحدة في أول فاتورة بعد التجربة: 990 درهماً (Atelier) أو 1 990 درهماً (Pro) أو 3 990 درهماً (Marchés) دون احتساب الرسوم. وهي مجانية مع الاشتراك السنوي."
      }
     },
     {
@@ -199,7 +199,7 @@
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=85f456c8">
-<link rel="stylesheet" href="tarifs.css?v=6a127bb4">
+<link rel="stylesheet" href="tarifs.css?v=db45cf7e">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -323,7 +323,7 @@
         <p class="tf-lead">ثلاث صيغ حسب نشاط مقاولتك. جرّب <bdi dir="ltr">30</bdi> يوماً مجاناً، ثم اختر ما يناسبك.</p>
         <fieldset class="bill">
           <legend class="sr-only">فترة الفوترة</legend>
-          <label><input class="sr-only" type="radio" name="bill" id="bill-m" value="m" checked><span>شهري</span></label>
+          <label><input class="sr-only" type="radio" name="bill" id="bill-q" value="q" checked><span>كل ثلاثة أشهر</span></label>
           <label><input class="sr-only" type="radio" name="bill" id="bill-y" value="y"><span>سنوي <b class="bill__tag">شهران مجاناً</b></span></label>
         </fieldset>
         <p class="tf-ht">جميع الأسعار بالدرهم، دون احتساب الرسوم. تُضاف الضريبة على القيمة المضافة في الفاتورة.</p>
@@ -339,10 +339,10 @@
         <h3 class="plan__name" id="plan-atelier"><span lang="fr" dir="ltr">Atelier</span></h3>
         <p class="plan__who">للمحل التجاري والورشة الصغيرة والتاجر.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">299</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">2 990</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في السنة</span></p>
+          <p class="plan__row price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">299</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">يُفوتَر كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">2 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y"><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر.<br>توفّر <bdi dir="ltr">598</bdi> درهم دون احتساب الرسوم في السنة.</span></p>
+        <p class="plan__bill"><span class="is-q">يُفوتَر <bdi dir="ltr">897</bdi> درهم دون احتساب الرسوم كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">2 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y">يُفوتَر <bdi dir="ltr">2 990</bdi> درهم دون احتساب الرسوم في السنة، مسبقاً.<br><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر: توفّر <bdi dir="ltr">598</bdi> درهم دون احتساب الرسوم.</span></p>
+        <p class="plan__setup"><span class="is-q">مصاريف الانطلاق: <bdi dir="ltr">990</bdi> درهم دون احتساب الرسوم، مرة واحدة، في أول فاتورة. مجانية مع الاشتراك السنوي.</span><span class="is-y">مصاريف الانطلاق مجانية مع الاشتراك السنوي (بدل <bdi dir="ltr">990</bdi> درهم دون احتساب الرسوم).</span></p>
         <a class="btn btn--lg btn--dark plan__btn" href="ar-demo.html" data-demo>جرّب مجاناً لمدة <bdi dir="ltr">30</bdi> يوماً</a>
         <p class="plan__nocard">دون بطاقة بنكية</p>
         <ul class="plan__caps">
@@ -365,10 +365,10 @@
         <h3 class="plan__name" id="plan-pro"><span lang="fr" dir="ltr">Pro</span></h3>
         <p class="plan__who">للمصنّع، ولمقاولة البناء التي تضم نحو عشرة أشخاص، ولتاجر الجملة الذي يشغّل مندوبي مبيعات.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">799</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">7 990</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في السنة</span></p>
+          <p class="plan__row price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">799</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">يُفوتَر كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">7 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y"><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر.<br>توفّر <bdi dir="ltr">1 598</bdi> درهم دون احتساب الرسوم في السنة.</span></p>
+        <p class="plan__bill"><span class="is-q">يُفوتَر <bdi dir="ltr">2 397</bdi> درهم دون احتساب الرسوم كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">7 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y">يُفوتَر <bdi dir="ltr">7 990</bdi> درهم دون احتساب الرسوم في السنة، مسبقاً.<br><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر: توفّر <bdi dir="ltr">1 598</bdi> درهم دون احتساب الرسوم.</span></p>
+        <p class="plan__setup"><span class="is-q">مصاريف الانطلاق: <bdi dir="ltr">1 990</bdi> درهم دون احتساب الرسوم، مرة واحدة، في أول فاتورة. مجانية مع الاشتراك السنوي.</span><span class="is-y">مصاريف الانطلاق مجانية مع الاشتراك السنوي (بدل <bdi dir="ltr">1 990</bdi> درهم دون احتساب الرسوم).</span></p>
         <a class="btn btn--lg btn--primary plan__btn" href="ar-demo.html" data-demo>جرّب مجاناً لمدة <bdi dir="ltr">30</bdi> يوماً</a>
         <p class="plan__nocard">دون بطاقة بنكية</p>
         <ul class="plan__caps">
@@ -392,10 +392,10 @@
         <h3 class="plan__name" id="plan-marches"><span lang="fr" dir="ltr">Marchés</span></h3>
         <p class="plan__who">للمقاولة التي تشارك في الصفقات العمومية.</p>
         <div class="plan__price">
-          <p class="plan__row is-m price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">1 499</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
-          <p class="plan__row is-y price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">14 990</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في السنة</span></p>
+          <p class="plan__row price-row"><span class="plan__num"><bdi dir="ltr" lang="fr">1 499</bdi></span><span class="plan__unit">درهم · دون احتساب الرسوم / في الشهر</span></p>
         </div>
-        <p class="plan__bill"><span class="is-m">يُفوتَر كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">14 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y"><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر.<br>توفّر <bdi dir="ltr">2 998</bdi> درهم دون احتساب الرسوم في السنة.</span></p>
+        <p class="plan__bill"><span class="is-q">يُفوتَر <bdi dir="ltr">4 497</bdi> درهم دون احتساب الرسوم كل ثلاثة أشهر، مسبقاً.<br>أو <bdi dir="ltr">14 990</bdi> درهم دون احتساب الرسوم في السنة، مع شهرين مجاناً.</span><span class="is-y">يُفوتَر <bdi dir="ltr">14 990</bdi> درهم دون احتساب الرسوم في السنة، مسبقاً.<br><bdi dir="ltr">12</bdi> شهراً بثمن <bdi dir="ltr">10</bdi> أشهر: توفّر <bdi dir="ltr">2 998</bdi> درهم دون احتساب الرسوم.</span></p>
+        <p class="plan__setup"><span class="is-q">مصاريف الانطلاق: <bdi dir="ltr">3 990</bdi> درهم دون احتساب الرسوم، مرة واحدة، في أول فاتورة. مجانية مع الاشتراك السنوي.</span><span class="is-y">مصاريف الانطلاق مجانية مع الاشتراك السنوي (بدل <bdi dir="ltr">3 990</bdi> درهم دون احتساب الرسوم).</span></p>
         <a class="btn btn--lg btn--dark plan__btn" href="ar-demo.html" data-demo>جرّب مجاناً لمدة <bdi dir="ltr">30</bdi> يوماً</a>
         <p class="plan__nocard">دون بطاقة بنكية</p>
         <ul class="plan__caps">
@@ -413,7 +413,7 @@
         <p class="plan__note">تنشئ ملف طلب العروض يدوياً وتحتفظ برابط الإعلان.</p>
       </article>
         </div>
-        <ul class="tf-sure"><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><bdi dir="ltr">30</bdi> يوماً من التجربة، دون بطاقة بنكية</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>الأسعار دون احتساب الرسوم، والضريبة تُضاف في الفاتورة</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>الأداء بتحويل بنكي أو بشيك</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>استيراد موجَّه من <span lang="fr" dir="ltr">Excel</span> أو <span lang="fr" dir="ltr">Odoo</span>، مجاناً</span></li></ul>
+        <ul class="tf-sure"><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span><bdi dir="ltr">30</bdi> يوماً من التجربة، دون بطاقة بنكية</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>الأسعار دون احتساب الرسوم، والضريبة تُضاف في الفاتورة</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>الأداء مسبقاً بتحويل بنكي</span></li><li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>مصاريف الانطلاق مجانية مع الاشتراك السنوي</span></li></ul>
         <p class="tf-team"><a class="link-arrow" href="ar-demo.html" data-demo>تحدّث إلى فريقنا <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
       </div>
     </section>
@@ -424,7 +424,7 @@
         <table class="cmp" role="table">
           <caption class="sr-only">مقارنة بين صيغ <span lang="fr" dir="ltr">Atelier</span> و<span lang="fr" dir="ltr">Pro</span> و<span lang="fr" dir="ltr">Marchés</span></caption>
           <colgroup><col><col class="cmp__col"><col class="cmp__col"><col class="cmp__col"></colgroup>
-          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="cmp__corner"><span class="sr-only">الخاصية</span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name"><span lang="fr" dir="ltr">Atelier</span></span><span class="cmp__price"><span class="is-m"><bdi dir="ltr">299</bdi> درهم دون احتساب الرسوم / في الشهر</span><span class="is-y"><bdi dir="ltr">2 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th><th scope="col" role="columnheader" class="cmp__h cmp__pick"><span class="cmp__name"><span lang="fr" dir="ltr">Pro</span></span><span class="cmp__price"><span class="is-m"><bdi dir="ltr">799</bdi> درهم دون احتساب الرسوم / في الشهر</span><span class="is-y"><bdi dir="ltr">7 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name"><span lang="fr" dir="ltr">Marchés</span></span><span class="cmp__price"><span class="is-m"><bdi dir="ltr">1 499</bdi> درهم دون احتساب الرسوم / في الشهر</span><span class="is-y"><bdi dir="ltr">14 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th></tr></thead>
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="cmp__corner"><span class="sr-only">الخاصية</span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name"><span lang="fr" dir="ltr">Atelier</span></span><span class="cmp__price"><span class="is-q"><bdi dir="ltr">897</bdi> درهم دون احتساب الرسوم / كل ثلاثة أشهر</span><span class="is-y"><bdi dir="ltr">2 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th><th scope="col" role="columnheader" class="cmp__h cmp__pick"><span class="cmp__name"><span lang="fr" dir="ltr">Pro</span></span><span class="cmp__price"><span class="is-q"><bdi dir="ltr">2 397</bdi> درهم دون احتساب الرسوم / كل ثلاثة أشهر</span><span class="is-y"><bdi dir="ltr">7 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th><th scope="col" role="columnheader" class="cmp__h"><span class="cmp__name"><span lang="fr" dir="ltr">Marchés</span></span><span class="cmp__price"><span class="is-q"><bdi dir="ltr">4 497</bdi> درهم دون احتساب الرسوم / كل ثلاثة أشهر</span><span class="is-y"><bdi dir="ltr">14 990</bdi> درهم دون احتساب الرسوم / في السنة</span></span></th></tr></thead>
       <tbody role="rowgroup">
         <tr class="cmp__grouprow" role="row"><th scope="rowgroup" colspan="4" class="cmp__group" role="columnheader" aria-colspan="4">المستخدمون والوثائق</th></tr>
         <tr class="cmp__row" role="row"><th scope="row" role="rowheader">حسابات المستخدمين</th><td class="" role="cell"><span class="cmp__num"><bdi dir="ltr">5</bdi></span></td><td class="cmp__pick" role="cell"><span class="cmp__num"><bdi dir="ltr">12</bdi></span></td><td class="" role="cell"><span class="cmp__num"><bdi dir="ltr">25</bdi></span></td></tr>
@@ -490,21 +490,21 @@
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-table"/></svg>
-          <h3>الانطلاق بنفسك</h3>
-          <p class="extra__price">مجاناً</p>
-          <p>استيراد موجَّه ينقل معطياتك من <span lang="fr" dir="ltr">Excel</span> أو <span lang="fr" dir="ltr">Odoo</span>.</p>
+          <h3>مصاريف الانطلاق</h3>
+          <p class="extra__price">من <bdi dir="ltr">990</bdi> إلى <bdi dir="ltr">3 990</bdi> درهم · دون احتساب الرسوم <small>مرة واحدة</small></p>
+          <p><span lang="fr" dir="ltr">Atelier</span> <bdi dir="ltr">990</bdi>، <span lang="fr" dir="ltr">Pro</span> <bdi dir="ltr">1 990</bdi>، <span lang="fr" dir="ltr">Marchés</span> <bdi dir="ltr">3 990</bdi> درهم، في أول فاتورة، وليس أبداً خلال التجربة. مجانية مع الاشتراك السنوي. تشمل فتح حساب مقاولتك، واستيراد معطياتك (الزبناء والمورّدون والأصناف ومخزون الانطلاق والفواتير المفتوحة)، وحصة تدريب واحدة.</p>
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-chat"/></svg>
-          <h3>الانطلاق مع فريق <span lang="fr" dir="ltr">Mosaid</span></h3>
-          <p class="extra__price"><bdi dir="ltr">1 500</bdi> درهم · دون احتساب الرسوم <small>مرة واحدة</small></p>
-          <p>نستورد معطياتك وندرّب فريقك.</p>
+          <h3>الاشتراك السنوي</h3>
+          <p class="extra__price extra__price--text">شهران مجاناً</p>
+          <p>تؤدي <bdi dir="ltr">10</bdi> أشهر وتستفيد من <bdi dir="ltr">12</bdi>، ومصاريف الانطلاق مجانية.</p>
         </article>
         <article class="extra">
           <svg class="icon extra__ico" aria-hidden="true"><use href="#i-cash"/></svg>
-          <h3>الأداء</h3>
-          <p class="extra__price extra__price--text">كل ثلاثة أشهر، مسبقاً</p>
-          <p>بتحويل بنكي أو بشيك. الاشتراك السنوي: تؤدي <bdi dir="ltr">10</bdi> أشهر وتستفيد من <bdi dir="ltr">12</bdi>.</p>
+          <h3>كيف تؤدي</h3>
+          <p class="extra__price extra__price--text">كل ثلاثة أشهر أو كل سنة، مسبقاً</p>
+          <p>بتحويل بنكي فقط، بفاتورة من <span lang="fr" dir="ltr">RISMA Technologies</span>. لا نقبل الشيك ولا البطاقة البنكية.</p>
         </article>
       </div>
       <p class="tf-ht tf-ht--after">جميع الأسعار بالدرهم، دون احتساب الرسوم. تُضاف الضريبة على القيمة المضافة في الفاتورة.</p>
@@ -521,10 +521,10 @@
         <div class="tf-faq__list">
         <details class="q" open><summary><h3>هل الأسعار المعروضة دون احتساب الرسوم؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>نعم. جميع الأسعار في هذه الصفحة بالدرهم ودون احتساب الرسوم. تُضاف الضريبة على القيمة المضافة في الفاتورة.</p></details>
         <details class="q"><summary><h3>كيف تتم التجربة المجانية؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>تستفيد من <bdi dir="ltr">30</bdi> يوماً من الولوج الكامل، دون بطاقة بنكية. إن لم تشترك، يصبح الحساب للقراءة فقط لمدة <bdi dir="ltr">30</bdi> يوماً: تطّلع على معطياتك دون إدخال معطيات جديدة. بعد ذلك يُقفل الحساب، وتبقى معطياتك محفوظة.</p></details>
-        <details class="q"><summary><h3>كيف يتم الأداء؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>بتحويل بنكي أو بشيك، كل ثلاثة أشهر ومسبقاً. مع الاشتراك السنوي، تؤدي <bdi dir="ltr">10</bdi> أشهر وتستفيد من <bdi dir="ltr">12</bdi>.</p></details>
+        <details class="q"><summary><h3>كيف يتم الأداء؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>بتحويل بنكي فقط، مسبقاً، كل ثلاثة أشهر أو كل سنة، بفاتورة من <span lang="fr" dir="ltr">RISMA Technologies</span>. لا نقبل الشيك. مع الاشتراك السنوي، تؤدي <bdi dir="ltr">10</bdi> أشهر وتستفيد من <bdi dir="ltr">12</bdi>، ومصاريف الانطلاق مجانية.</p></details>
         <details class="q"><summary><h3>ما المقصود بـ«وثيقة يقرؤها الذكاء الاصطناعي»؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>هي فاتورة مورّد أو وصل تسليم يقرؤه <span lang="fr" dir="ltr">Mosaid</span> من صورة أو ملف ليُعدّ مسودة. قد تخطئ القراءة، خصوصاً من صورة: لذلك تراجع كل مسودة وتصادق عليها بنفسك. وهي في مرحلة تجريبية، غير مفعّلة افتراضياً.</p></details>
         <details class="q"><summary><h3>وماذا لو تجاوزتُ حصتي من الوثائق؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>تضيف <bdi dir="ltr">100</bdi> وثيقة مقابل <bdi dir="ltr">99</bdi> درهماً دون احتساب الرسوم. راسلنا، وسيضيفها فريقنا إلى حسابك. الإضافة ليست تلقائية.</p></details>
-        <details class="q"><summary><h3>ماذا يشمل الانطلاق؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>إن قمت به بنفسك فهو مجاني: استيراد موجَّه ينقل معطياتك من <span lang="fr" dir="ltr">Excel</span> أو <span lang="fr" dir="ltr">Odoo</span>. وإن فضّلت، يتكفّل به فريق <span lang="fr" dir="ltr">Mosaid</span> مقابل <bdi dir="ltr">1 500</bdi> درهم دون احتساب الرسوم، تُؤدّى مرة واحدة: استيراد معطياتك وتدريب فريقك.</p></details>
+        <details class="q"><summary><h3>ماذا تشمل مصاريف الانطلاق؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>فتح حساب مقاولتك في <span lang="fr" dir="ltr">Mosaid</span>، واستيراد فريقنا لمعطياتك (الزبناء والمورّدون والأصناف ومخزون الانطلاق والفواتير المفتوحة)، وحصة تدريب واحدة. تُؤدّى مرة واحدة في أول فاتورة بعد التجربة: <bdi dir="ltr">990</bdi> درهماً (<span lang="fr" dir="ltr">Atelier</span>) أو <bdi dir="ltr">1 990</bdi> درهماً (<span lang="fr" dir="ltr">Pro</span>) أو <bdi dir="ltr">3 990</bdi> درهماً (<span lang="fr" dir="ltr">Marchés</span>) دون احتساب الرسوم. وهي مجانية مع الاشتراك السنوي.</p></details>
         <details class="q"><summary><h3>هل التطبيق متوفر بالعربية؟ وهل يجب تثبيته على الهاتف؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>التطبيق بالفرنسية، وتتوفر شاشات بالعربية، أما عناوين ملفات PDF فبالفرنسية. ولا حاجة إلى تثبيت أي شيء: يُستعمل <span lang="fr" dir="ltr">Mosaid</span> على الحاسوب وفي متصفّح هاتفك.</p></details>
         <details class="q"><summary><h3>ماذا تعني كلمة «تجريبي» في صيغة <span lang="fr" dir="ltr">Marchés</span>؟</h3><svg class="icon q__chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><p>اقتراح طلبات العروض ورأي الذكاء الاصطناعي في الملف ما زالا في مرحلة تجريبية. تنشئ ملف طلب العروض يدوياً وتحتفظ برابط الإعلان.</p></details>
         </div>

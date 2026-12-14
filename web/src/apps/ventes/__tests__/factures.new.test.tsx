@@ -19,6 +19,7 @@ import { moneyInput, qtyInput } from '../../../views/form/parse';
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
+import { dashboardFixture } from '../../comptabilite/fixtures';
 import { companyServer } from '../../fixtures';
 import { demoCustomers } from '../clients.fixtures';
 import { demoOrder, ordersServer, ordersState } from '../commandes.fixtures';
@@ -283,8 +284,8 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 }
 
 /** Nouveau -> the dialog with the customer picked and one line typed (description, quantity, price, rate). */
-async function openAndFill(user: ReturnType<typeof userEvent.setup>, l: { qty?: string; price?: string } = {}) {
-  await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+async function openAndFill(user: ReturnType<typeof userEvent.setup>, l: { qty?: string; price?: string } = {}, action = 'Nouveau') {
+  await user.click(await screen.findByRole('button', { name: action }));
   const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
   await user.type(within(dialog).getByRole('searchbox', { name: 'Client' }), 'Atelier');
   await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
@@ -298,6 +299,36 @@ async function openAndFill(user: ReturnType<typeof userEvent.setup>, l: { qty?: 
 }
 
 describe('Nouveau on Factures clients (dialog)', () => {
+  it('keeps a new dashboard invoice in Accounting with the dashboard as its return path', async () => {
+    const dashboard = '/a/comptabilite/tableau-de-bord';
+    const { user, router, calls } = renderAt(dashboard, {
+      first: [dashboardFixture()], permissions: [...ALL, 'partners.view', 'payments.view'],
+    });
+    const dialog = await openAndFill(user, {}, 'Nouvelle facture');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/factures\/0{8}-0000-4000-8002-/));
+    expect(router.state.location.state).toMatchObject({ from: dashboard });
+    expect(calls(invoicesCreate.name)).toHaveLength(1);
+    expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it('replaces the Accounting copy dialog with its independent draft and keeps Back on the source', async () => {
+    const path = '/a/comptabilite/factures/' + FORM_INVOICES.posted;
+    const { user, router, calls } = renderAt(path, { permissions: [...ALL, 'partners.view', 'payments.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(router.state.location.pathname).toBe('/a/comptabilite/factures/new');
+    await user.click(dialog.getByRole('button', { name: 'Créer la facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/factures\/0{8}-0000-4000-8002-/));
+    expect(router.state.location.pathname).not.toBe(path);
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(calls(invoicesCreate.name)).toHaveLength(1);
+    expect(calls('invoices.post')).toHaveLength(0);
+    await router.navigate(-1);
+    expect(router.state.location.pathname).toBe(path);
+  });
+
   it('needs sales.manage', async () => {
     renderAt('/a/ventes/factures', { permissions: ['sales.view'] });
     await screen.findAllByText('FA-2026-0012');

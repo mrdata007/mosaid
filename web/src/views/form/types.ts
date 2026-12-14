@@ -150,6 +150,8 @@ export interface FormAction<R> {
   labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   destructive?: boolean;
+  /** Gear actions that must operate on the exact saved record on screen. */
+  requiresClean?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;
   /**
@@ -171,7 +173,7 @@ export interface FormAction<R> {
    * A stub with `opens` is drawn in the replica build only and opens its preview there (the e-mail button: no
    * e-mail is sent before Ali's OK and a mail service).
    */
-  opens?: 'preview' | 'email';
+  opens?: 'preview' | 'email' | 'duplicate';
   /** On 409 already_decided (someone decided it first): reload the record and show it, no error. */
   reloadOnDecided?: boolean;
   /** Other codes meaning "the record changed meanwhile" (e.g. invalid_transition): reload and show it, no error box. */
@@ -261,6 +263,8 @@ export interface Step {
 export interface SmartButton {
   searchCaption?: import('../search/model').SearchCaption;
   id: string;
+  /** Opens the attachments panel of the current record using the same rights as the paperclip. */
+  attachments?: boolean;
   labelKey: LabelKey;
   /** null = no count in the database (a stub draws the label alone, never an invented number). */
   count: number | null;
@@ -317,6 +321,8 @@ export interface FormDef<R, D, L = unknown> {
   editNeeds?: PermissionNeeds | ((rec: R | null) => PermissionNeeds);
   /** Where "Nouveau" leads (default: this action's new record), e.g. an order is born as a quote. */
   newPath?: string;
+  /** When creating the record immediately starts work, name that effect on the save button. */
+  createLabelKey?: LabelKey;
   /** The toast after a save (default "Enregistré"), e.g. a customer whose legal fields go to the Checker. */
   savedKey?: (draft: D, rec: R | null) => LabelKey | null;
   /**
@@ -364,6 +370,10 @@ export interface FormDef<R, D, L = unknown> {
   /** Display the stored total only while this unnumbered draft matches the server. */
   savedDraft?: (rec: R) => { status: LabelKey; total: LabelKey; centimes: number } | null;
   toDraft: (rec: R | null) => D;
+  /** Opt in to a copy. Start from new defaults and select reusable fields from the freshly loaded record. */
+  duplicate?: (source: R, base: D, ctx: FormContext) => D;
+  /** Forms whose normal creation flow is a standalone dialog, e.g. invoices. */
+  duplicateDialog?: ComponentType<{ rec: R; onClose: () => void }>;
   /** Optional hook returning async default field values (e.g. default warehouse) merged into the untouched base draft. */
   useDefaults?: (rec: R | null) => Partial<D> | null;
   /**
@@ -412,6 +422,8 @@ export interface FormDef<R, D, L = unknown> {
     labelKey: LabelKey;
     stub?: boolean;
     when?: (rec: R | null) => boolean;
+    /** Replace the tab title and omit the lines when only a balance was imported. */
+    totalsOnlyLabel?: (rec: R | null) => LabelKey | null;
     /** The tab's own two field groups (catalogue V-11 notebook); absent = the lines and totals. */
     left?: FieldDef<D, R>[];
     right?: FieldDef<D, R>[];

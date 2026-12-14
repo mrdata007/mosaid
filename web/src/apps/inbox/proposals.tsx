@@ -11,6 +11,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { localText } from './logic';
 
@@ -34,8 +35,15 @@ export function decideCode(kind: Draft['kind']): string {
   return kind === 'transfer' ? 'stock.post' : kind === 'partner' ? 'partners.edit' : 'drive.upload';
 }
 
+/** Use the stock list's precision, but never round a proposed movement before approval. */
+export function proposalQuantity(value: string, rtl: boolean): string {
+  const [whole, fraction = ''] = value.split('.');
+  const qty = fraction.length <= 3 ? formatQty(value) : `${formatQty(whole!).split(',')[0]},${fraction}`;
+  return rtl ? `\u2066${qty}\u2069` : qty;
+}
+
 function Summary({ d }: { d: Draft }) {
-  const { t } = useTranslation('inbox');
+  const { t, i18n } = useTranslation('inbox');
   if (d.transfer) {
     return (
       <>
@@ -43,7 +51,7 @@ function Summary({ d }: { d: Draft }) {
         <ul className="o-proposal__lines">
           {d.transfer.lines.map((l, i) => (
             <li key={`${l.itemId}-${i}`}>
-              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: l.qtyBase, unit: l.unitCode ?? '' })}
+              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: proposalQuantity(l.qtyBase, i18n.dir() === 'rtl'), unit: l.unitCode ?? '' })}
               {l.batchNumber ? ` (${t('proposals.transfer.batch', { batch: l.batchNumber })})` : ''}
             </li>
           ))}

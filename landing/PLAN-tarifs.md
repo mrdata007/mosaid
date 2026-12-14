@@ -4,6 +4,8 @@ Written 2026-11-21 on `claude/landing-tarifs`. Design plan only; a builder imple
 Content source: `docs/business/grille-tarifaire-2026-11-21.md` at commit e117fcaa (the corrected grid).
 Design source: `landing/styles.css`, `landing/index.html`, `landing/PLAN-rillet-match.md`.
 
+**Update 2026-12-13 (owner's billing terms):** payment by bank transfer only, in advance, quarterly (897 / 2 397 / 4 497 DH HT) or yearly (2 990 / 7 990 / 14 990 DH HT, 2 months free); no monthly payment, no cheque, no card. Mandatory one-time setup fee ("mise en service" / مصاريف الانطلاق) 990 / 1 990 / 3 990 DH HT on the first paid invoice, never during the trial, offered with the yearly plan; it covers opening the company, importing the data and one training session. The old "free if you import yourself, or 1 500 DH HT" rule is gone. The toggle is now Trimestriel / Annuel (default Trimestriel); the headline stays the monthly figure and is no longer toggled. Rows below updated to match.
+
 ## 0. Rules the builder must not break
 
 1. Every price carries "HT" (FR) or "دون احتساب الرسوم" (AR) next to it. The page says VAT is added on the invoice. **No VAT rate is printed** (the grid says "20 % expected, to be checked with the accountant"; see "Your calls").
@@ -34,7 +36,7 @@ Read one page at a time as text: Pennylane (`/fr/tarifs`), Odoo (`/fr_FR/pricing
 ## 2. Decisions
 
 - **Highlighted plan: Pro.** The grid says to sell to construction firms and wholesalers first, and both live in Pro (chantiers, pointage, négoce). Marchés is sold as a pilot, so it should not be the default pick; Atelier does not cover costs.
-- **Default toggle state: monthly.** It is the no-JavaScript state and the lowest commitment. Yearly is one click away and its price is always visible in small text.
+- **Default toggle state: quarterly** (updated 2026-12-13; was monthly). It is the no-JavaScript state and the lowest commitment. Yearly is one click away and its price is always visible in small text.
 - **The toggle needs no JavaScript.** Two radio buttons plus CSS `:has()`. Browsers without `:has()` hide the toggle and show monthly with the yearly line.
 - **New stylesheet `landing/tarifs.css`**, loaded after `styles.css` on the two new pages only, so the home page stays as light as it is. No new JS file.
 - **Card order on phone:** Atelier, Pro, Marchés (same as desktop and as the table columns).
@@ -230,7 +232,7 @@ In the Arabic column, `⟦x⟧` means "wrap x in `<bdi dir="ltr">`" (numbers) or
 | H1 | Des prix clairs, en dirhams. | أسعار واضحة، بالدرهم. |
 | Lead | Trois formules, selon votre métier. Vous essayez 30 jours gratuitement, puis vous choisissez. | ثلاث صيغ حسب نشاط مقاولتك. جرّب ⟦30⟧ يوماً مجاناً، ثم اختر ما يناسبك. |
 | Toggle legend (sr-only) | Période de facturation | فترة الفوترة |
-| Toggle option 1 | Mensuel | شهري |
+| Toggle option 1 | Trimestriel | كل ثلاثة أشهر |
 | Toggle option 2 | Annuel | سنوي |
 | Toggle tag | 2 mois offerts | شهران مجاناً |
 | HT line (`p.tf-ht`, reused in C and E) | Tous les prix sont en dirhams, hors taxes (HT). La TVA est ajoutée sur la facture. | جميع الأسعار بالدرهم، دون احتساب الرسوم. تُضاف الضريبة على القيمة المضافة في الفاتورة. |
@@ -250,8 +252,8 @@ In the Arabic column, `⟦x⟧` means "wrap x in `<bdi dir="ltr">`" (numbers) or
 | Documents hint | Factures fournisseurs et bons de livraison, lus à partir d'une photo ou d'un fichier. | فواتير المورّدين ووصولات التسليم، تُقرأ من صورة أو ملف. |
 | Reassurance 1 | 30 jours d'essai, sans carte bancaire | ⟦30⟧ يوماً من التجربة، دون بطاقة بنكية |
 | Reassurance 2 | Prix HT, TVA ajoutée sur la facture | الأسعار دون احتساب الرسوم، والضريبة تُضاف في الفاتورة |
-| Reassurance 3 | Paiement par virement ou par chèque | الأداء بتحويل بنكي أو بشيك |
-| Reassurance 4 | Import guidé depuis Excel ou Odoo, gratuit | استيراد موجَّه من ⟦Excel⟧ أو ⟦Odoo⟧، مجاناً |
+| Reassurance 3 | Paiement d'avance par virement bancaire | الأداء مسبقاً بتحويل بنكي |
+| Reassurance 4 | Mise en service offerte avec l'abonnement annuel | مصاريف الانطلاق مجانية مع الاشتراك السنوي |
 | Link under the line | Parler à l'équipe | تحدّث إلى فريقنا |
 
 ### 6.3 Plan cards: per plan
@@ -383,17 +385,17 @@ The "AI budget cap" row of the grid is **not** shown.
 | Card 1 price | 99 DH HT | ⟦99⟧ درهم · دون احتساب الرسوم |
 | Card 1 text | Quand le quota du mois ne suffit pas. Sur demande : notre équipe les ajoute à votre compte. | عندما لا تكفي حصة الشهر. عند الطلب: يضيفها فريقنا إلى حسابك. |
 | Card 2 icon | `#i-table` | |
-| Card 2 title | Mise en route par vous-même | الانطلاق بنفسك |
-| Card 2 price | Gratuit | مجاناً |
-| Card 2 text | Un import guidé reprend vos données depuis Excel ou Odoo. | استيراد موجَّه ينقل معطياتك من ⟦Excel⟧ أو ⟦Odoo⟧. |
+| Card 2 title | Mise en service | مصاريف الانطلاق |
+| Card 2 price | 990 à 3&#8239;990 DH HT <small>une seule fois</small> | من ⟦990⟧ إلى ⟦3 990⟧ درهم · دون احتساب الرسوم <small>مرة واحدة</small> |
+| Card 2 text | Atelier 990, Pro 1 990, Marchés 3 990 DH HT, sur la première facture, jamais pendant l'essai. Offerte avec l'abonnement annuel. Elle comprend l'ouverture de votre société, l'import de vos données (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation. | (see ar-tarifs.html) |
 | Card 3 icon | `#i-chat` | |
-| Card 3 title | Mise en route par Mosaid | الانطلاق مع فريق ⟦Mosaid⟧ |
-| Card 3 price | 1&#8239;500 DH HT <small>une seule fois</small> | ⟦1 500⟧ درهم · دون احتساب الرسوم <small>مرة واحدة</small> |
-| Card 3 text | Nous importons vos données et nous formons votre équipe. | نستورد معطياتك وندرّب فريقك. |
+| Card 3 title | Abonnement annuel | الاشتراك السنوي |
+| Card 3 price | 2 mois offerts | شهران مجاناً |
+| Card 3 text | 10 mois payés pour 12, et la mise en service offerte. | تؤدي ⟦10⟧ أشهر وتستفيد من ⟦12⟧، ومصاريف الانطلاق مجانية. |
 | Card 4 icon | `#i-cash` | |
-| Card 4 title | Paiement | الأداء |
-| Card 4 price | Par trimestre, d'avance | كل ثلاثة أشهر، مسبقاً |
-| Card 4 text | Par virement bancaire ou par chèque. Abonnement annuel : 10 mois payés pour 12. | بتحويل بنكي أو بشيك. الاشتراك السنوي: تؤدي ⟦10⟧ أشهر وتستفيد من ⟦12⟧. |
+| Card 4 title | Comment payer | كيف تؤدي |
+| Card 4 price | Par trimestre ou par an, d'avance | كل ثلاثة أشهر أو كل سنة، مسبقاً |
+| Card 4 text | Par virement bancaire uniquement, sur facture de RISMA Technologies. Pas de chèque, pas de carte. | بتحويل بنكي فقط، بفاتورة من ⟦RISMA Technologies⟧. لا نقبل الشيك ولا البطاقة البنكية. |
 
 The `<small>` in card 3's price is 14 px / 400, `var(--text-2)`. Card 4's "price" is text, so it uses 22 px there (`.extra__price--text { font-size: var(--h3); }`).
 
@@ -412,13 +414,13 @@ The `<small>` in card 3's price is 14 px / 400, `var(--text-2)`. Card 4's "price
 | Q2 | Comment se passe l'essai gratuit ? | كيف تتم التجربة المجانية؟ |
 | A2 | Vous avez 30 jours d'accès complet, sans carte bancaire. Si vous ne vous abonnez pas, le compte passe en lecture seule pendant 30 jours : vous consultez vos données sans pouvoir en saisir. Ensuite il est verrouillé. Vos données sont conservées. | تستفيد من ⟦30⟧ يوماً من الولوج الكامل، دون بطاقة بنكية. إن لم تشترك، يصبح الحساب للقراءة فقط لمدة ⟦30⟧ يوماً: تطّلع على معطياتك دون إدخال معطيات جديدة. بعد ذلك يُقفل الحساب، وتبقى معطياتك محفوظة. |
 | Q3 | Comment se fait le paiement ? | كيف يتم الأداء؟ |
-| A3 | Par virement bancaire ou par chèque, au trimestre et d'avance. Avec l'abonnement annuel, vous payez 10 mois pour 12. | بتحويل بنكي أو بشيك، كل ثلاثة أشهر ومسبقاً. مع الاشتراك السنوي، تؤدي ⟦10⟧ أشهر وتستفيد من ⟦12⟧. |
+| A3 | Par virement bancaire uniquement, d'avance, par trimestre ou par an, sur facture de RISMA Technologies. Le chèque n'est pas accepté. Avec l'abonnement annuel, vous payez 10 mois pour 12 et la mise en service est offerte. | بتحويل بنكي فقط، مسبقاً، كل ثلاثة أشهر أو كل سنة، بفاتورة من ⟦RISMA Technologies⟧. لا نقبل الشيك. مع الاشتراك السنوي، تؤدي ⟦10⟧ أشهر وتستفيد من ⟦12⟧، ومصاريف الانطلاق مجانية. |
 | Q4 | Qu'est-ce qu'un « document lu par l'IA » ? | ما المقصود بـ«وثيقة يقرؤها الذكاء الاصطناعي»؟ |
 | A4 | C'est une facture fournisseur ou un bon de livraison que Mosaid lit à partir d'une photo ou d'un fichier, pour préparer un brouillon. La lecture peut se tromper, surtout sur une photo : vous vérifiez et vous validez chaque brouillon. Elle est activée entreprise par entreprise. | هي فاتورة مورّد أو وصل تسليم يقرؤه ⟦Mosaid⟧ من صورة أو ملف ليُعدّ مسودة. قد تخطئ القراءة، خصوصاً من صورة: لذلك تراجع كل مسودة وتصادق عليها بنفسك. وتُفعَّل القراءة لكل مقاولة على حدة. |
 | Q5 | Et si j'ai plus de documents que mon quota ? | وماذا لو تجاوزتُ حصتي من الوثائق؟ |
 | A5 | Vous ajoutez 100 documents pour 99 DH HT. Écrivez-nous : notre équipe les ajoute à votre compte. L'ajout n'est pas automatique. | تضيف ⟦100⟧ وثيقة مقابل ⟦99⟧ درهماً دون احتساب الرسوم. راسلنا، وسيضيفها فريقنا إلى حسابك. الإضافة ليست تلقائية. |
-| Q6 | Que comprend la mise en route ? | ماذا يشمل الانطلاق؟ |
-| A6 | Seul, c'est gratuit : un import guidé reprend vos données depuis Excel ou Odoo. Si vous préférez, Mosaid s'en charge pour 1 500 DH HT, payés une seule fois : import de vos données et formation de votre équipe. | إن قمت به بنفسك فهو مجاني: استيراد موجَّه ينقل معطياتك من ⟦Excel⟧ أو ⟦Odoo⟧. وإن فضّلت، يتكفّل به فريق ⟦Mosaid⟧ مقابل ⟦1 500⟧ درهم دون احتساب الرسوم، تُؤدّى مرة واحدة: استيراد معطياتك وتدريب فريقك. |
+| Q6 | Que comprend la mise en service ? | ماذا تشمل مصاريف الانطلاق؟ |
+| A6 | L'ouverture de votre société dans Mosaid, l'import de vos données par notre équipe (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation. Elle est facturée une seule fois, sur la première facture après l'essai : 990 DH HT (Atelier), 1 990 DH HT (Pro) ou 3 990 DH HT (Marchés). Elle est offerte avec l'abonnement annuel. | (see ar-tarifs.html) |
 | Q7 | L'application est-elle en arabe ? Faut-il l'installer sur le téléphone ? | هل التطبيق متوفر بالعربية؟ وهل يجب تثبيته على الهاتف؟ |
 | A7 | L'application est en français pour l'instant ; les écrans en arabe arrivent. Il n'y a rien à installer : Mosaid s'utilise sur ordinateur et dans le navigateur de votre téléphone. | التطبيق متوفر حالياً باللغة الفرنسية، والواجهة العربية قادمة. ولا حاجة إلى تثبيت أي شيء: يُستعمل ⟦Mosaid⟧ على الحاسوب وفي متصفّح هاتفك. |
 | Q8 | Que veut dire « pilote » dans la formule Marchés ? | ماذا تعني كلمة «تجريبي» في صيغة ⟦Marchés⟧؟ |
@@ -517,7 +519,7 @@ On `tarifs.html` and `ar-tarifs.html`:
 2. At 390 px: cards stacked at 342 px; the table shows a label line then three centred cells, with the plan names stuck under the nav; no sideways scroll at 390 or at 320.
 3. Toggle: mouse, keyboard and screen reader; every price on the page (cards and table header) changes together. With JavaScript off it still works. With `:has()` unsupported (test by temporarily renaming the selector) the toggle is hidden and monthly plus the yearly line show.
 4. Search both HTML files for these words and find none: WhatsApp, واتساب, darija, الدارجة, voix, Comptabilité, المحاسبة, grand livre, carte bancaire en ligne, iPhone, Android, App Store, marge, USD, "20 %", "en arabe" other than in "écrans en arabe à venir" and Q7, relance. ("sans carte bancaire" for the trial is allowed.)
-5. Every amount on both pages is followed by HT / دون احتساب الرسوم. Amounts match the grid: 299 / 799 / 1&#8239;499; 2 990 / 7 990 / 14 990; 99; 1 500; 5 / 12 / 25; 100 / 300 / 600.
+5. Every amount on both pages is followed by HT / دون احتساب الرسوم. Amounts match the grid: 299 / 799 / 1&#8239;499; 2 990 / 7 990 / 14 990; 99; setup 990 / 1 990 / 3 990; quarterly 897 / 2 397 / 4 497; 5 / 12 / 25; 100 / 300 / 600.
 6. `tools/check.mjs` passes on both new pages (nav, phone menu, dialog, RTL) and still passes on `index.html` and `ar.html`; `tools/contrast.mjs` 0 failures; Lighthouse as in section 11.
 7. Arabic page: all numbers read left to right, nothing flipped; reviewed by a native reader.
 8. The "Tarifs" link works from both home pages (desktop menu, phone menu, footer) and shows as current on the pricing pages.

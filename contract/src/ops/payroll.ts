@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, Id, IdAnswer } from './common.js';
-import { normalizeDigits } from '../imports/values.js';
+import { readRib } from '../rib.js';
 
 /** Operations with personal pay data. They require the company switch and are never model tools. */
 export const PAYROLL_OP_PREFIXES = ['payroll.', 'payslips.', 'pay_runs.', 'salary_advances.'] as const;
@@ -32,10 +32,7 @@ export const PayRubricBehaviour = z.enum(['exempt_allowance', 'health_insurance'
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {
-  const digits = normalizeDigits(text).replace(/[\s.-]/g, '');
-  if (!/^[0-9]{24}$/.test(digits)) return null;
-  const key = 97n - ((BigInt(digits.slice(0, 22)) * 100n) % 97n);
-  return key === BigInt(digits.slice(22)) ? digits : null;
+  return readRib(text).digits;
 }
 const Rib = z.string().max(40).transform((s, ctx) => {
   const digits = ribDigits(s);
@@ -493,10 +490,10 @@ export const PAYSLIP_OPS = [payrollRunPost, payrollRunReverse, payrollPayslipsLi
  * Payslip PDF layouts the server can draw, by version. A payslip keeps the layout of its first print
  * (payslip_mentions.layout_version): a new layout is a new version added here, never a change to an old one.
  */
-export const PAYSLIP_PDF_LAYOUTS = ['v1'] as const;
+export const PAYSLIP_PDF_LAYOUTS = ['v1', 'v2'] as const;
 export type PayslipPdfLayout = (typeof PAYSLIP_PDF_LAYOUTS)[number];
 /** The layout a FIRST print freezes. */
-export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v1';
+export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v2';
 
 /** Mentions the first print needs (payslip_incomplete detail). Employer / employee names always exist. */
 export const PAYSLIP_MENTION_CODES = ['employer_address', 'employer_cnss', 'employee_cnss', 'employee_job', 'employee_hired_on', 'paid_on'] as const;
@@ -528,6 +525,12 @@ export const PayslipMentions = z.strictObject({
 
 export const PayslipDocumentLine = PayslipLine.extend({ ledgerKey: z.string().nullable() });
 
+/** The run's wage account. The database records no allocation of a payment to an individual. */
+export const WageSettlement = z.strictObject({
+  state: z.enum(['unpaid', 'partial', 'settled', 'nothing_due', 'cancelled']),
+  dates: z.array(z.iso.date()),
+}).refine(({ state, dates }) => state === 'cancelled' || ((state === 'settled' || state === 'partial') === (dates.length > 0)));
+
 export const PayslipDocument = z.strictObject({
   id: Id,
   employeeId: Id,
@@ -546,12 +549,14 @@ export const PayslipDocument = z.strictObject({
   totals: z.record(z.string(), z.number()),
   lines: z.array(PayslipDocumentLine),
   mentions: PayslipMentions,
+  /** Absent only on archived v1 print data. */
+  settlement: WageSettlement.optional(),
 });
 export type PayslipDocument = z.output<typeof PayslipDocument>;
 
 export const payrollPayslipPrint = defineOp({
   name: 'payroll.payslip_print',
-  /** paidOn: asked at the first print only (frozen then); ignored afterwards. */
+  /** paidOn is the planned date at the first print. Only recorded wage payments settle the run. */
   input: z.strictObject({ payslipId: Id, paidOn: z.iso.date().nullable() }),
   output: PayslipDocument,
 });

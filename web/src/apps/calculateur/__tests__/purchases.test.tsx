@@ -84,6 +84,18 @@ it('when every line is skipped there is nothing to order, but the lines stay on 
   expect(screen.getByRole('button', { name: 'Créer les commandes brouillon' })).toBeEnabled();
 });
 
+it('keeps the price per 100 and uses the run count for the French and Arabic factory labels', () => {
+  const labels = i18n.cloneInstance();
+  labels.addResourceBundle('ar', 'calc', arCalc, true, true);
+  const text = (lng: string, count: number) => labels.t('bridge.useFactory', { ns: 'calc', lng, count, amount: '12 500,00 DH' });
+  expect(text('fr', 1)).toBe('Utiliser 12 500,00 DH pour 100 unités · 1 fabrication');
+  expect(text('fr', 2)).toMatch(/2 fabrications$/);
+  expect(text('ar', 1)).toBe('استعمل 12 500,00 DH لكل 100 وحدة · عملية تصنيع واحدة');
+  expect(text('ar', 2)).toMatch(/عمليتا تصنيع$/);
+  expect(text('ar', 3)).toMatch(/3 عمليات تصنيع$/);
+  expect(text('ar', 12)).toMatch(/12 عملية تصنيع$/);
+});
+
 it('has the Arabic label', () => {
   expect(arCalc.bridge.skip).toBe('لا تشترِ هذا السطر');
   expect(arCalc.errors.calc_unallocated_cost.length).toBeGreaterThan(10);

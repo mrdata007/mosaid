@@ -1,7 +1,7 @@
 // Calculateur de devis — pure helpers of the screens (no React): typed numbers -> save texts, read lines -> save rows,
 // the live preview of quantities with the contract's evaluator (the same code the API runs on save), chunked saves
 // under the 64 KB request limit. Never an amount: money is read from the server only.
-import { applyPatch, quantitiesOf, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
+import { applyPatch, parseDec, quantitiesOf, roundDiv, SCALE, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
 import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
@@ -147,9 +147,10 @@ export function chunkPatch(patch: CalcPatch): CalcPatch[] {
 export function keyUnitValue(e: CalcEstimate, priceCentimes: number | null): { unit: string; centimes: number } | null {
   if (!e.keyUnit || priceCentimes === null) return null;
   const from = e.published[e.keyUnit.from] ?? e.variables.find((v) => v.key === e.keyUnit!.from)?.value ?? null;
-  const q = from === null ? 0 : Number(from);
-  if (!(q > 0)) return null;
-  return { unit: e.keyUnit.unit, centimes: Math.round(priceCentimes / q) };
+  const q = from === null ? null : parseDec(String(from));
+  if (q === null || q <= 0n || !Number.isSafeInteger(priceCentimes)) return null;
+  const centimes = roundDiv(BigInt(priceCentimes) * SCALE, q);
+  return { unit: e.keyUnit.unit, centimes: Number(centimes) };
 }
 
 /** Margin on the selling price and mark-up on the cost, in bp (both always shown, D7). */
@@ -201,7 +202,7 @@ export function badges(l: CalcLine): { qty: string; cost: string | null } {
 const UNITS_AR: Record<string, string> = {
   voyage: 'رحلة', voyages: 'رحلة', forfait: 'جزافي', ff: 'جزافي', pers: 'شخص', personne: 'شخص', personnes: 'شخص',
   j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
-  u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
+  u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', 'pièces': 'قطعة', pieces: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
   kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
   km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
 };

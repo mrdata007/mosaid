@@ -6,6 +6,10 @@
 // 1310: « Propositions de Mosaid IA » (proposals.tsx): the transfers, client / supplier records and filings the
 // assistant prepared, decided here; shown to whoever may see one kind (the server filters each row).
 import type { AppDef } from '../registry';
+import { grants } from '../permissions';
+
+export const canImportBill = (granted: ReadonlySet<string>) =>
+  grants(granted, ['purchases.view', 'purchases.draft', 'inbox.submit', 'inbox.view', 'inbox.process']);
 
 export const INBOX: AppDef = {
   id: 'inbox',

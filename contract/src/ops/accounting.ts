@@ -81,6 +81,8 @@ export const BillRow = z.strictObject({
   supplierId: Id.nullable(),
   supplierName: z.string().nullable(),
   supplierRef: z.string().nullable(),
+  /** Source document identifier for an imported balance, distinct from the supplier's own reference. */
+  openingRef: z.string().nullable().optional(),
   invoiceDate: IsoDate.nullable(),
   dueDate: IsoDate.nullable(),
   /** As printed; null on a proposal whose figure is still missing (needs_check; never null once confirmed). */
@@ -118,6 +120,8 @@ export const billsGet = defineOp({
   name: 'bills.get',
   input: z.strictObject({ billId: Id }),
   output: BillRow.extend({
+    /** Only when the caller can open the inbox document. */
+    inboxItemId: Id.nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
@@ -162,6 +166,10 @@ export const billsGet = defineOp({
         projectId: Id.nullable().optional(),
         /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
         receiptSourceNumber: z.string().nullable().optional(),
+        purchaseOrderId: Id.nullable().optional(),
+        purchaseOrderNumber: z.string().nullable().optional(),
+        receiptId: Id.nullable().optional(),
+        receiptNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */
         description: z.string().nullable(),
         qty: z.string().nullable(),
@@ -268,8 +276,22 @@ export const accountingDashboard = defineOp({
   }),
 });
 
+/** Only internal intervals between issued numbers. A first number above 1 is valid on takeover. */
+export const accountingInvoiceGaps = defineOp({
+  name: 'accounting.invoice_gaps',
+  input: z.strictObject({ offset: z.number().int().min(0).max(2147483600).default(0) }),
+  output: z.array(z.strictObject({
+    kind: z.enum(['invoice', 'credit_note']),
+    year: z.number().int(),
+    beforeId: Id, beforeRef: z.string(),
+    afterId: Id, afterRef: z.string(),
+    first: z.number().int().positive(), last: z.number().int().positive(),
+  })).max(31),
+});
+
 export const ACCOUNTING_OPS = [
   accountingDashboard,
+  accountingInvoiceGaps,
   paymentsList,
   supplierPaymentsList,
   paymentsGet,

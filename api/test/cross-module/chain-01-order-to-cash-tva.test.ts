@@ -345,6 +345,8 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(blocked).toEqual({ status: 400, body: { code: 'missing_mentions' } });
     const inv = await op<{ status: string; displayNumber: string | null; ttcCentimes: number }>('invoices.get', ventes, { invoiceId });
     expect(inv).toMatchObject({ status: 'draft', displayNumber: null, ttcCentimes: 96_000 });
+    expect(inv).toMatchObject({ deliveryNotes: [{ id: dnId, displayNumber: `BL-${year}-0001` }], ledgerEntries: null });
+    expect(await op('invoices.get', tok('finance'), { invoiceId })).toMatchObject({ ledgerEntries: [] });
     // No invoice counter consumed.
     expect(await sql(`SELECT 1 FROM document_counters WHERE company_id = $1 AND doc_type = 'sales_invoice'`, [C.co.companyId])).toEqual([]);
     const { entries } = await ledgerStep();
@@ -376,8 +378,14 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(inv).toMatchObject({ status: 'posted', displayNumber: `FA-${year}-0001`, htCentimes: 80_000, vatCentimes: 16_000, ttcCentimes: 96_000, openCentimes: 96_000 });
     // Ledger (CGNC): Dr 3421 clients 96 000 / Cr 7111 ventes 80 000 / Cr 4455 TVA facturée 16 000. Stock: no second
     // movement (the goods left with the delivery note).
-    const { net } = await ledgerStep();
+    const { net, entries } = await ledgerStep();
     expect(net).toEqual({ '3421': 96_000, '7111': -80_000, '4455': -16_000 });
+    expect(inv).toMatchObject({
+      deliveryNotes: [{ id: dnId, displayNumber: `BL-${year}-0001` }],
+      ledgerEntries: [{ id: entries[0]!.id, journal: 'VT', date: today, seq: entries[0]!.seq, number: null }],
+    });
+    expect(await op('invoices.get', ventes, { invoiceId })).toMatchObject({ ledgerEntries: null });
+    expect(await op('ledger.entry_get', tok('finance'), { id: entries[0]!.id })).toMatchObject({ sourceId: invoiceId, sourceType: 'invoice' });
     expect(await stockMap(itemX)).toEqual({ [`${storeA}|${lotLate}`]: '8.000', [`${storeB}|${lotEarly}`]: '4.000' });
   });
 
@@ -385,7 +393,7 @@ describe('Chain 01 — order to cash + VAT', () => {
     const finance = tok('finance');
     const owner = tok('owner');
     bankAccountId = (
-      await op<{ id: string }>('bank_accounts.add', owner, { clientEventId: ev(), label: 'Compte fictif', bankName: 'Banque Fictive', rib: '000000000000000000001234' })
+      await op<{ id: string }>('bank_accounts.add', owner, { clientEventId: ev(), label: 'Compte fictif', bankName: 'Banque Fictive', rib: '000000000000000000031234' })
     ).id;
     // Partial payment: LCN 600,00 due today, allocated to the invoice.
     lcnId = (
@@ -675,6 +683,12 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(audit).toEqual([{ dump_floor: 1, restart_floor: 7, gap: 6, reason: 'reprise après restauration' }]);
     expect(await op('invoices.post', sales, { invoiceId: id })).toMatchObject({ number: 8 });
     expect(await op('invoices.get', tok('finance'), { invoiceId: id })).toMatchObject({ status: 'posted', displayNumber: `FA-${year}-0008` });
+    expect(await op('accounting.invoice_gaps', tok('owner'))).toEqual([{
+      kind: 'invoice', year, beforeId: invoiceId, beforeRef: `FA-${year}-0001`,
+      afterId: id, afterRef: `FA-${year}-0008`, first: 2, last: 7,
+    }]);
+    expect(await op('accounting.invoice_gaps', tok('owner'), { offset: 1 })).toEqual([]);
+    expect((await call('accounting.invoice_gaps', sales)).status).toBe(403);
     expect((await ledgerStep()).net).toEqual({ '3421': 12_000, '7124': -10_000, '4455': -2_000 });
   });
 

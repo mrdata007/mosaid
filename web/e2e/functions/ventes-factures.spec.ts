@@ -68,7 +68,23 @@ test('ventes: factures record', async ({ browser }) => {
     expect(o2.lines.reduce((a: number, l: any) => a + Number(l.toInvoiceQty), 0)).toBeGreaterThan(toInvoiceBefore.reduce((a: number, b: number) => a + b, 0));
   });
 
-  await m.row(S, 'Numériser le document', async () => { throw new Skip('not in live: replica stub on the draft invoice'); });
+  await m.row(S, 'Numériser le document', async () => {
+    const c = await draftInvoice('invoice_scan');
+    const id = c.invoiceIds[0];
+    const before = await inv(id);
+    await go(id);
+    await btn('Numériser le document').click();
+    const dlg = page!.getByRole('dialog', { name: 'Numériser le document' });
+    const photo = dlg.getByLabel('Prendre une photo');
+    await expect(photo).toHaveAttribute('capture', 'environment');
+    const name = 'TEST-' + id + '.png';
+    const buffer = await page!.getByRole('heading').first().screenshot();
+    await photo.setInputFiles({ name, mimeType: 'image/png', buffer });
+    await expect(dlg.getByRole('button', { name, exact: true })).toBeVisible();
+    const docs = await api.op<any>('drive.record_documents', { recordType: 'invoice', recordId: id });
+    expect(docs.rows.some((r: { name: string }) => r.name === name)).toBe(true);
+    expect((await inv(id)).lines).toEqual(before.lines);
+  });
 
   await m.row(S, 'Envoyer par e-mail', async () => {
     const c = await postedInvoice();
@@ -143,7 +159,21 @@ test('ventes: factures record', async ({ browser }) => {
     expect((await inv(id)).status).toBe('posted');
   });
 
-  await m.row(S, 'Envoyer & Imprimer, Enregistrer un paiement (credit note)', async () => { throw new Skip('not in live: replica stubs on posted credit notes'); });
+  await m.row(S, 'Envoyer & Imprimer, Enregistrer un paiement (credit note)', async () => {
+    const id = (globalThis as any).__creditNote as string;
+    expect(id).toBeTruthy();
+    await go(id);
+    await btn('Envoyer & Imprimer').click();
+    const dlg = page!.getByRole('dialog');
+    const pdf = await clickForPdf(page!, () => dlg.getByRole('button', { name: 'Imprimer', exact: true }).click());
+    expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
+    await page!.keyboard.press('Escape');
+    await btn('Enregistrer un paiement').click();
+    const original = (await inv(id)).corrects.invoiceId;
+    await expect(dlg.getByRole('link')).toHaveAttribute('href', new RegExp(original));
+    await expect(dlg.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);
+    await page!.keyboard.press('Escape');
+  });
 
   await m.row(S, 'Facture corrigée (smart)', async () => {
     const id = (globalThis as any).__creditNote as string | undefined;
@@ -229,8 +259,20 @@ test('ventes: factures record', async ({ browser }) => {
     const c = await postedInvoice();
     await go(c.invoiceIds[0]);
     const items = await gearItems(page!);
-    for (const x of ['Dupliquer', 'Supprimer', 'Partager']) expect(items).not.toContain(x);
-    throw new Skip('not in live: replica stubs (absent from the live gear)');
+    expect(items).not.toContain('Supprimer');
+    await openMenu(page!, 'Partager');
+    await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
+    await page!.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
+    await openMenu(page!, 'Dupliquer');
+    await btn('Créer la facture brouillon').click();
+    await expect(page!).toHaveURL(/\/factures\/[0-9a-f-]{36}$/);
+    const id = page!.url().split('/').pop()!;
+    expect(id).not.toBe(c.invoiceIds[0]);
+    expect((await inv(id)).status).toBe('draft');
+    await openMenu(page!, 'Supprimer');
+    await btn('Annuler le brouillon').click();
+    await expect.poll(async () => (await inv(id)).status).toBe('cancelled');
+    expect((await inv(c.invoiceIds[0])).status).toBe('posted');
   });
 
   void take;

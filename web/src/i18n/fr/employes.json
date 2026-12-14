@@ -103,6 +103,10 @@
     "noSite": "Aucun pointage sur un chantier auquel vous avez accès."
   },
   "actions": {
+    "state": "Statut",
+    "active": "Actif",
+    "sheet": "Fiche de l’employé",
+    "copyHelp": "Seuls le métier et le type d’employé seront repris. Saisissez le nom et ajoutez la photo de la nouvelle personne.",
     "print": "Imprimer",
     "archive": "Archiver",
     "archiveTitle": "Archiver l'employé",

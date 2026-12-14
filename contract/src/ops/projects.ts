@@ -429,6 +429,7 @@ export const tasksGet = defineOp({
   name: 'tasks.get',
   input: z.strictObject({ taskId: Id }),
   output: TaskRow.extend({
+    projectStatus: ProjectStatus.optional(),
     description: z.string(),
     photoPath: z.string().nullable(),
     parentTitle: z.string().nullable(),

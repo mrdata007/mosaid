@@ -80,7 +80,16 @@ describe('BUG-004: Bank account creation in Rapprocher and Comptes bancaires', (
     const dialog = await screen.findByRole('dialog', { name: 'Ajouter un compte bancaire' });
     await user.type(within(dialog).getByLabelText('Libellé'), 'Compte principal');
     await user.type(within(dialog).getByLabelText('Banque'), 'Attijariwafa');
-    await user.type(within(dialog).getByLabelText('RIB'), '007780000123456789012345');
+    const field = within(dialog).getByLabelText('RIB');
+    await user.type(field, '0077800001234567890123');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('exactement 24 chiffres');
+    await user.type(field, '45');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('clé du RIB est incorrecte');
+    expect(calls('bank_accounts.add')).toHaveLength(0);
+    await user.clear(field);
+    await user.type(field, '007780000123456789012396');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
 
     await waitFor(() => expect(calls('bank_accounts.add')).toHaveLength(1));

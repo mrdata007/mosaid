@@ -140,10 +140,10 @@ describe('chain 13 (W4-7a): supplier bill -> cheque handover (4411->51419) -> ba
   it('sets up two bank accounts, confirms a 75-day-old supplier bill, prints and hands over a cheque on bank 2 (4411 -> 51419)', async () => {
     invoiceDate = addDays(today, -75);
     bank1 = (await data<{ id: string }>('bank_accounts.add', 'owner', {
-      clientEventId: randomUUID(), label: 'Compte Courant 1', bankName: 'Attijariwafa', rib: '007000000000000000001111',
+      clientEventId: randomUUID(), label: 'Compte Courant 1', bankName: 'Attijariwafa', rib: '007000000000000000741111',
     })).id;
     bank2 = (await data<{ id: string }>('bank_accounts.add', 'owner', {
-      clientEventId: randomUUID(), label: 'Compte Courant 2', bankName: 'BMCE', rib: '011000000000000000002222',
+      clientEventId: randomUUID(), label: 'Compte Courant 2', bankName: 'BMCE', rib: '011000000000000000682222',
     })).id;
     const [b2] = await admin<{ code: string; jcode: string }>(
       `SELECT a.code, j.code AS jcode FROM ledger_account_rules r

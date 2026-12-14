@@ -43,6 +43,19 @@
     "lots": "Lots"
   },
   "overview": {
+    "search": "Rechercher une opération ou un dépôt",
+    "noMatches": "Aucune opération trouvée. Essayez un autre nom ou effacez la recherche.",
+    "actions": "Actions · {{operation}}",
+    "all": "Tout afficher",
+    "drafts": "Brouillons",
+    "posted": "Opérations validées",
+    "newReceipt": "Nouvelle réception",
+    "newTransfer": "Nouveau transfert",
+    "manufacturing": "Fabrication",
+    "allStores": "Tous les dépôts",
+    "openRuns": "Ordres en cours",
+    "closedRuns": "Ordres clôturés",
+    "newRun": "Nouvel ordre de fabrication",
     "open": {
       "receipts": "Voir les réceptions",
       "internal": "Voir les transferts",
@@ -95,6 +108,12 @@
       "invalid": "Une quantité n'est pas valide.",
       "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
     }
+  },
+  "stockSheet": {
+    "receipt": "Bon de réception",
+    "expiry": "Péremption",
+    "loading": "Préparation de l’impression…",
+    "unavailable": "Certaines lignes sont incomplètes. Vérifiez les articles, les quantités et les unités avant d’imprimer."
   },
   "picking": {
     "status": {
@@ -473,6 +492,7 @@
     }
   },
   "moves": {
+    "all": "Tous les mouvements",
     "columns": {
       "date": "Date",
       "type": "Mouvement",

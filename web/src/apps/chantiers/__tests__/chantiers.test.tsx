@@ -211,6 +211,27 @@ describe('chantiers kanban, list and create', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/chantiers/chantiers/${siteId(1)}`));
   });
 
+  it('the site card opens a material request for that site in one action without submitting it', async () => {
+    const { user, router, calls } = renderAt('/a/chantiers/chantiers', { role: 'chef' });
+    const shortcut = await screen.findByRole('link', { name: /Demander du matériel · Villa Bouskoura/ });
+    expect(shortcut.closest('[role="button"]')).toBeNull();
+    expect(shortcut).toHaveAttribute('href', `/a/chantiers/demande?p=${siteId(1)}`);
+    shortcut.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByPlaceholderText('par ex. ciment 50 kg')).toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?p=${siteId(1)}`);
+    expect(calls(siteRequestsDraft.name)).toHaveLength(0);
+  });
+
+  it.each([
+    ['/a/chantiers/chantiers', 'achats', 'Villa Bouskoura'],
+    ['/a/chantiers/chantiers?f=archived', 'owner', 'Hangar Ain Sebaa'],
+  ] as const)('hides the request shortcut on %s for %s', async (path, role, name) => {
+    renderAt(path, { role });
+    await screen.findByText(name);
+    expect(screen.queryByRole('link', { name: /Demander du matériel/ })).toBeNull();
+  });
+
   it('the site row rule: the chief sees only the site he is a member of', async () => {
     renderAt('/a/chantiers/chantiers', { role: 'chef' });
     await screen.findByText('Villa Bouskoura');
@@ -633,8 +654,16 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Associez cette demande à un article du catalogue');
+    expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/prix|fournisseur/i);
+    const item = within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' });
+    expect(item).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Aller au champ à compléter' }));
+    expect(item).toHaveFocus();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Saisissez une quantité supérieure à 0');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(calls(siteRequestsToTransfer.name)).toHaveLength(1));
     const sent = calls(siteRequestsToTransfer.name)[0]!.input as OpInput<typeof siteRequestsToTransfer>;
@@ -759,5 +788,34 @@ describe('FW3 (MOS-UX-014) the owner in no team is not stopped on the phone', ()
   it('a chief in no team still gets the sentence that says who adds him (no invented right)', async () => {
     renderAt('/a/chantiers/demande', { role: 'chef', server: { noTeam: true } });
     expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
+  });
+});
+
+describe('Bureau filter bars on Chantiers and Demandes', () => {
+  it('switches site filters and city grouping in one click while keeping Mes chantiers combinable', async () => {
+    const { user } = renderAt('/a/chantiers/chantiers');
+    await screen.findByText('Villa Bouskoura');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des chantiers' });
+    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(screen.getByRole('button', { name: 'Mes chantiers' }));
+    expect(screen.getByRole('button', { name: 'Mes chantiers' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(bar).getByRole('button', { name: 'En cours' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(screen.queryByText('Immeuble Maarif')).toBeNull());
+    expect(screen.getByText('Villa Bouskoura')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mes chantiers' }));
+    await user.click(within(bar).getByRole('button', { name: 'Archivés' }));
+    expect(await screen.findByText('Hangar Ain Sebaa')).toBeInTheDocument();
+    expect(screen.queryByText('Villa Bouskoura')).toBeNull();
+  });
+
+  it('filters material requests by status in one click on Demandes', async () => {
+    const { user } = renderAt('/a/chantiers/demandes');
+    await screen.findByText('DM-2026-0001');
+    const bar = screen.getByRole('navigation', { name: 'Filtres des demandes' });
+    await user.click(within(bar).getByRole('button', { name: 'Refusée' }));
+    await waitFor(() => expect(screen.queryByText('DM-2026-0001')).toBeNull());
+    expect(await screen.findByText('DM-2026-0003')).toBeInTheDocument();
   });
 });

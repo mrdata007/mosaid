@@ -301,8 +301,17 @@ html[dir='rtl'] .o-offers > .o-plan-transfer[open] > summary::before {
 }
 
 .o-offer__ht,
-.o-offer__year {
+.o-offer__year,
+.o-offer__setup {
   margin: 0;
+  color: var(--o-color-text);
+}
+
+/* 1518: the terms under the cards (quarterly or yearly, transfer only, what the setup covers) */
+.o-offers__terms {
+  max-inline-size: var(--o-plan-offers-max);
+  margin: var(--mo-s-4) auto 0;
+  padding-inline-start: var(--mo-s-5);
   color: var(--o-color-text);
 }
 

@@ -269,6 +269,20 @@ describe('payment, plan change, plan chosen', () => {
     expect(await rows('plan_chosen_transfer', c.id)).toHaveLength(2);
   });
 
+  it('1518: plan_chosen_transfer of a first quarterly period states the quarter + the setup fee (VAT on the total)', async () => {
+    const c = await company({ lang: 'fr' });
+    await sql(
+      `INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status, setup_ht_centimes)
+       VALUES ($1, 'atelier', 'quarterly', 89700, 89700, $2, 'pending', 99000)`,
+      [c.id, `MOS-${c.id.replaceAll('-', '').slice(0, 4)}-2612`],
+    );
+    const p = (await rows('plan_chosen_transfer', c.id))[0]!.params;
+    const plain = (v: unknown) => String(v).replace(/\s/g, ' ');
+    expect(plain(p.MONTANT_HT)).toBe('1 887,00 MAD'); // 897,00 + 990,00
+    expect(plain(p.MONTANT_TVA)).toBe('377,40 MAD');
+    expect(plain(p.MONTANT_TTC)).toBe('2 264,40 MAD');
+  });
+
   it('payment_received: one per payment, amounts TTC first, the end of the period as dd/mm/yyyy', async () => {
     const c = await company({ lang: 'fr' });
     await sql(

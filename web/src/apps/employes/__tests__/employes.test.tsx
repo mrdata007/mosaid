@@ -5,7 +5,7 @@ import { mePermissions, workersList, workersSave } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -138,6 +138,44 @@ describe('Employés screens', () => {
     expect(siteHint({ siteName: null, siteLastDay: null })).toBe('Aucun pointage sur un chantier auquel vous avez accès.');
     // a server before 0106 sends no site keys at all
     expect(siteHint({})).toBe('Aucun pointage sur un chantier auquel vous avez accès.');
+  });
+
+  it('prints only the employment sheet, including for a reader without edit rights', async () => {
+    const { user, calls } = renderAt(`/a/employes/employes/${workerId(1)}`, ['employees.view']);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    try {
+      await user.click(await screen.findByRole('button', { name: 'Actions' }));
+      expect(screen.queryByRole('menuitem', { name: 'Dupliquer' })).toBeNull();
+      await user.click(screen.getByRole('menuitem', { name: 'Imprimer' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Fiche de l’employé' }));
+      expect(dialog.getByText('Brahim Démo')).toBeInTheDocument();
+      const page = document.querySelector('.o-print-page')!;
+      expect(page).toHaveTextContent('Brahim Démo');
+      expect(page).not.toHaveTextContent(/AB100000|CNSS|CIN|Salaire|DH/);
+      expect(page.querySelector('img')).toBeNull();
+      await user.click(dialog.getByRole('button', { name: 'Imprimer' }));
+      expect(print).toHaveBeenCalledTimes(1);
+      await user.click(dialog.getByRole('button', { name: 'Annuler' }));
+      expect(document.querySelector('.o-print-page')).toBeNull();
+      expect(calls(workersSave.name)).toHaveLength(0);
+    } finally {
+      print.mockRestore();
+    }
+  });
+
+  it('duplicates only the trade and kind and still needs a new name and face before saving', async () => {
+    const { user, calls, router } = renderAt(`/a/employes/employes/${workerId(1)}`);
+    const source = rec(1);
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Nouvel employé' }));
+    expect(await screen.findByLabelText('Métier')).toHaveValue(source.trade);
+    expect(screen.getByLabelText("Type d'employé")).toHaveValue(source.workerKind);
+    expect(screen.getByLabelText("Nom de l'employé")).toHaveValue('');
+    expect(router.state.location.state).toEqual({ job: { trade: source.trade, kind: source.workerKind } });
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    expect(calls(workersSave.name)).toHaveLength(0);
   });
 
   it('S3: the employee form has its chatter (record type employee, the employee id)', async () => {

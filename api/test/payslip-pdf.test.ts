@@ -18,6 +18,7 @@ import {
   payslipFileName,
   payslipGaps,
   renderPayslip,
+  renderPayslipStatement,
 } from '../src/pdf/payslip.js';
 import { payslipDoc } from './fixtures/payslip-doc.js';
 import { pdfPages, pdfPieces } from './pdf-text.js';
@@ -222,8 +223,37 @@ describe('French + Arabic on one page', () => {
     expect(pdfPages(await renderPayslip(payslipDoc({ lines: many })))).toBe(1);
   });
 
+  it('prints a planned date and the actual state of the wage account without implying an individual transfer', async () => {
+    expect(PAYSLIP_PDF_LAYOUT).toBe('v2');
+    const doc = payslipDoc({}, { layoutVersion: 'v2' });
+    await expect(renderPayslipStatement(doc)).rejects.toThrow('missing_wage_settlement');
+    for (const [state, dates, expected] of [
+      ['unpaid', [], 'Aucun règlement des salaires enregistré'],
+      ['nothing_due', [], 'Aucun salaire à régler pour la période'],
+      ['cancelled', [], 'Paie annulée'],
+      ['partial', ['2026-04-01'], 'Salaires de la période réglés en partie'],
+      ['settled', ['2026-04-01', '2026-04-03'], 'Salaires de la période soldés le 03/04/2026'],
+    ] as const) {
+      const bytes = await renderPayslipStatement({ ...doc, settlement: { state, dates: [...dates] } });
+      const pieces = pdfPieces(bytes);
+      expect(pieces).toContain('Paiement prévu le : 31/03/2026 — par virement');
+      expect(pieces).toContain(expected);
+      expect(pieces.join(' ')).not.toContain('Payé le');
+      if (dates.length) expect(pieces.join(' ')).toContain('01/04/2026');
+    }
+  });
+
+  it('distinguishes the old date on a current statement and preserves the v1 archive', async () => {
+    const old = payslipDoc();
+    const archived = await renderPayslip(old);
+    const issued = await renderPayslipStatement({ ...old, settlement: { state: 'settled', dates: ['2026-04-01'] } });
+    expect(pdfPieces(issued)).toContain('Date indiquée au premier tirage : 31/03/2026 — par virement');
+    expect(pdfPieces(issued)).toContain('Salaires de la période soldés le 01/04/2026');
+    expect(await renderPayslip(old)).toEqual(archived);
+  });
+
   it('snapshot of the text layer (layout v1)', async () => {
-    expect(PAYSLIP_PDF_LAYOUT).toBe('v1');
+    expect(payslipDoc().mentions.layoutVersion).toBe('v1');
     expect((await text()).join('\n')).toMatchSnapshot();
   });
 

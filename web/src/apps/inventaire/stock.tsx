@@ -10,9 +10,9 @@
 // Odoo's Virtuellement disponible / Entrant / Sortant / Quantité réservée, the row buttons (Historique, Réassort,
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
-import { meCompany, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
+import { deliveriesGet, Id, meCompany, receiptsGet, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
@@ -294,22 +294,61 @@ export const EMPLACEMENTS_LIST = defineList({
  * the scrap's reason), else the receipt it traces back to, else nothing. The list follows it only when the person may
  * open the target (receipts need purchases.view).
  */
-export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'reason' | 'destructionId'>): string | null {
+export function movePath(r: Pick<MoveRow, 'type' | 'transferId' | 'receiptId' | 'deliveryNoteId' | 'reason' | 'destructionId'>): string | null {
   if (r.destructionId) return `/a/inventaire/rebut/${encodeURIComponent(r.destructionId)}`;
   if (r.transferId) return `/a/inventaire/${r.type === 'to_damaged' || r.reason !== null ? 'rebut' : 'interne'}/${encodeURIComponent(r.transferId)}`;
   if (r.receiptId) return `/a/inventaire/receptions/${encodeURIComponent(r.receiptId)}`;
+  if (r.deliveryNoteId) return `/a/inventaire/livraisons/${encodeURIComponent(r.deliveryNoteId)}`;
   return null;
+}
+
+const pickingKeys = ['receipt', 'delivery'] as const;
+
+function usePickingInput() {
+  const [params] = useSearchParams();
+  for (const kind of pickingKeys) {
+    const id = Id.safeParse(params.get(kind)).data;
+    if (id) return { picking: { kind, id } };
+  }
+  return {};
+}
+
+function PickingBanner() {
+  const { picking } = usePickingInput();
+  const label = useLabel();
+  const rights = usePermissions();
+  const receipt = useOp(receiptsGet, { receiptId: picking?.id ?? '' },
+    { enabled: picking?.kind === 'receipt' && rights.has('purchases.view') });
+  const delivery = useOp(deliveriesGet, { deliveryNoteId: picking?.id ?? '' },
+    { enabled: picking?.kind === 'delivery' && rights.has('sales.view') });
+  if (!picking) return null;
+  const incoming = picking.kind === 'receipt';
+  const doc = incoming ? receipt.data : delivery.data;
+  const path = incoming ? 'receptions' : 'livraisons';
+  return (
+    <div className="o-form-banner" data-tone="info">
+      {label('inventaire:picking.smart.detailed')}
+      {doc && <Link className="o-btn o-btn--link" to={`/a/inventaire/${path}/${doc.id}`}>
+        {label(incoming ? 'inventaire:moveType.receipt' : 'inventaire:moveType.delivery')} <bdi>{doc.displayNumber}</bdi>
+      </Link>}
+      <Link className="o-btn o-btn--secondary" to="/a/inventaire/historique">{label(h('all'))}</Link>
+    </div>
+  );
 }
 
 export const MOVES_LIST = defineList({
   op: stockMoves,
   key: 'inventaire.moves.list',
+  useInput: usePickingInput,
+  retainParams: pickingKeys,
+  banner: PickingBanner,
   rowId: (r: MoveRow) => r.id,
   columns: [
     { id: 'date', labelKey: h('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 146 },
     { id: 'type', labelKey: h('columns.type'), widget: 'text', value: (r) => r.destructionId ? i18n.t('stockDestruction.destruction', { ns: 'inventaire' }) : i18n.t(`moveType.${r.type}` as 'moveType.receipt', { ns: 'inventaire' }), sort: 'type', width: 150 },
     { id: 'product', labelKey: h('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true },
     { id: 'location', labelKey: h('columns.location'), widget: 'text', value: (r) => r.locationName, width: 160 },
+    { id: 'batch', labelKey: o('columns.batch'), widget: 'text', value: (r) => r.batchNumber, width: 125, optional: 'show' },
     { id: 'qty', labelKey: h('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 92, danger: (r) => Number(r.qtyBase) < 0 },
     { id: 'unit', labelKey: h('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 70 },
     { id: 'value', labelKey: h('columns.value'), widget: 'money', value: (r) => r.valueCentimes, optional: 'hide', width: 120, needs: ['stock_value.view'] },

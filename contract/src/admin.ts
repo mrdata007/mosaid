@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { normalizeDigits } from './imports/values.js';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
 import { CompanyIndustry } from './ops/company-industry.js';
-import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
+import { PlanAccess, PlanState, PlanTier, SubscriptionNextOption } from './ops/plan.js';
 import { Rib } from './rib.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
@@ -64,6 +64,8 @@ export const ADMIN_CODES = [
   'test_company',
   // 1393: « Corriger la date payé jusqu'au » on a company that has no payment yet
   'no_payment_yet',
+  // 1518 review B: the old monthly formula never gets a new period
+  'monthly_closed',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];
@@ -628,6 +630,8 @@ export const AdminSleepingOwnersAnswer = z.strictObject({
 /** The approved rule: quarterly in advance, or yearly (12 months for the price of 10). Monthly is not offered. */
 export const SUBSCRIPTION_PERIODS = ['quarterly', 'yearly'] as const;
 export const SubscriptionPeriod = z.enum(SUBSCRIPTION_PERIODS);
+/** Reading only: a period stored before the rule (1391 allowed monthly) stays readable; it can never be chosen again. */
+export const SubscriptionPeriodRead = z.enum(['monthly', 'quarterly', 'yearly']);
 export const SUBSCRIPTION_PHASES = ['none', 'pending', 'paid', 'grace', 'read_only', 'blocked'] as const;
 export const SubscriptionPhase = z.enum(SUBSCRIPTION_PHASES);
 
@@ -661,18 +665,24 @@ export const AdminGraceBody = AdminWriteBase.extend({ days: z.number().int().min
 export const AdminSubscriptionPlan = z.strictObject({
   planTier: PlanTier,
   planLabel: z.string(),
-  period: SubscriptionPeriod,
+  period: SubscriptionPeriodRead,
   status: z.enum(['pending', 'active']),
   /** The price of the grid; amountHtCentimes is what is charged (lower with a discountReason). */
   listHtCentimes: z.number().int(),
   discountReason: z.string().nullable(),
   amountHtCentimes: z.number().int(),
+  /** 1518: the setup fee still due on the next transfer (the first quarterly period of a trial company; 0 afterwards). */
+  setupHtCentimes: z.number().int().default(0),
   vatBp: z.number().int(),
+  /** VAT and TTC of the next transfer: amountHtCentimes + setupHtCentimes, VAT 20 % on the total. */
   vatCentimes: z.number().int(),
   amountTtcCentimes: z.number().int(),
   /** The reference the client writes on his next transfer. */
   paymentRef: z.string(),
   chosenAt: z.string(),
+  /** Review C of #646: an old monthly choice (it takes no payment); its next payment is one of nextOptions (quarterly, yearly). */
+  monthlyClosed: z.boolean().optional(),
+  nextOptions: z.array(SubscriptionNextOption).nullable().optional(),
 });
 export const AdminSubscriptionPayment = z.strictObject({
   id: z.uuid(),
@@ -680,11 +690,13 @@ export const AdminSubscriptionPayment = z.strictObject({
   reference: z.string(),
   planTier: PlanTier,
   planLabel: z.string(),
-  period: SubscriptionPeriod,
+  period: SubscriptionPeriodRead,
   periodStart: Day,
   periodEnd: Day,
   listHtCentimes: z.number().int(),
   discountReason: z.string().nullable(),
+  /** 1518: the setup fee inside htCentimes (its own invoice line); 0 on every payment but a company's first quarterly one. */
+  setupHtCentimes: z.number().int().default(0),
   htCentimes: z.number().int(),
   vatCentimes: z.number().int(),
   ttcCentimes: z.number().int(),
@@ -705,7 +717,9 @@ export const AdminSubscriptionAnswer = z.strictObject({
   buyerHasIce: z.boolean(),
   /** A test copy: no payment can be recorded. */
   testCompany: z.boolean(),
-  priceGrid: z.array(z.strictObject({ planTier: PlanTier, quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int() })),
+  priceGrid: z.array(z.strictObject({ planTier: PlanTier, quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int(), setupHtCentimes: z.number().int().default(0) })),
+  /** 1518: a first quarterly payment of this company would carry the setup fee (a trial company that never paid). */
+  setupDue: z.boolean().default(false),
   subscription: AdminSubscriptionPlan.nullable(),
   payments: z.array(AdminSubscriptionPayment),
   /** The RISMA identity printed on the invoice is complete (RC, ICE, IF set in the program's environment): no payment can be recorded otherwise. */
