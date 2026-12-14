@@ -523,7 +523,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
         )}
         {write.refusal && <Banner tone="danger">{t(`errors.${write.refusal}`)}</Banner>}
         {/* FW2 (MOS-UX-009): never a silent "Reçu": the reader's state and, when it will not read, the next step */}
-        <ItemReaderStatus status={item.status} cls={item.class} />
+        <ItemReaderStatus item={item} />
         {item.external && item.acceptedAtLocal === null && item.status !== 'rejected' && item.hrGate !== 'hr' && (
           <Banner tone="warning">{t('external.pending')}</Banner>
         )}

@@ -23,6 +23,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { createElement, lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
@@ -39,6 +40,7 @@ import { changedFields, createInput, duplicatePartner, partnerGear, touchesLegal
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
+import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
@@ -152,6 +154,7 @@ export interface BillLine {
 }
 
 export interface BillDraft {
+  inboxItemId?: string;
   /** Made when a new bill opens: with the content it keys the bills.propose event id (money: one bill per content). */
   seed: string;
   supplier: Option | null;
@@ -367,7 +370,8 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     const lines = billLinesInput(d.lines);
     const event = proposeEvent(d.seed);
     try {
-      const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines })).id;
+      const source = d.inboxItemId ? { inboxItemId: d.inboxItemId } : {};
+      const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines, ...source })).id;
       if (proposeEvents.get(d.seed) === event) proposeEvents.delete(d.seed);
       return id;
     } catch (e) {
@@ -556,6 +560,11 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     chatter: (r) => ({ recordType: 'supplier_invoice', recordId: r.id }),
     titleLabelKey: (r) => (r?.kind === 'opening' ? b('opening') : (r?.kind ?? kind) === 'credit_note' ? b('creditSubtitle') : b('subtitle')),
     title: (r) => (r ? billNumber(r) : null),
+    useDefaults(r) {
+      const [params] = useSearchParams();
+      const inboxItemId = params.get('inboxItem');
+      return !r && kind === 'invoice' && inboxItemId ? { inboxItemId } : null;
+    },
     toDraft: (r) => billDraft(r),
     validate(d) {
       const e: Record<string, 'required' | 'invalidAmount' | 'invalidNumber'> = {};
@@ -567,9 +576,9 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       return e;
     },
     save: (client, d, rec) => saveBill(client, d, rec, kind),
-    saveErrorKeys: { invalid_event: b('errors.maybeSaved') },
+    saveErrorKeys: { invalid_event: b('errors.maybeSaved'), already_decided: b('sourceChanged'), hr_gate_blocked: b('sourceChanged'), not_ready: b('sourceChanged') },
     saveErrorText: (e) => (e instanceof BillLinesLockedError ? i18n.t('bills.errors.linesLocked', { ns: 'compta' }) : null),
-    savedKey: (_d, rec) => (rec ? null : b('createdSansPiece')),
+    savedKey: (d, rec) => rec ? null : b(d.inboxItemId ? 'sourceAttached' : 'createdSansPiece'),
     canEdit: (r) => r === null || r.status === 'proposed' || r.status === 'needs_check',
     status: (r) => (r === null || r.status === 'proposed' || r.status === 'needs_check' ? 'draft' : r.status),
     steps: [
@@ -583,10 +592,16 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     banner: billBanner,
     // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
     // FW2 (MOS-UX-007 / 016): a number already posted for this supplier, with the bill and the way out
-    notice: withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice),
+    notice: withVatNotice<Bill>(BillSources, withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice)),
     // L6: the supplier payments that pay this bill
-    smartButtons: (r) =>
-      paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
+    smartButtons: (r) => {
+      const buttons: SmartButton[] = paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') });
+      if (r.inboxItemId) buttons.push({
+        id: 'inbox', labelKey: b('sourceDocument'), count: null, icon: 'document', fit: true,
+        to: `/a/inbox/boite?item=${encodeURIComponent(r.inboxItemId)}`, needs: ['inbox.view'],
+      });
+      return buttons;
+    },
     actions: billActions,
     gear: (r) => [
       ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
@@ -601,7 +616,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
         labelKey: b('fields.file'),
         hidden: (r) => r?.kind === 'opening' && !r.photoPath,
         widget: 'char',
-        get: (_d, r) => (r ? i18n.t(r.photoPath ? 'bills.fileAttached' : 'bills.sansPiece', { ns: 'compta' }) : i18n.t('bills.sansPiece', { ns: 'compta' })),
+        get: (d, r) => i18n.t(r?.photoPath ? 'bills.fileAttached' : d.inboxItemId ? 'bills.sourcePending' : 'bills.sansPiece', { ns: 'compta' }),
         readOnly: () => true,
       },
     ],

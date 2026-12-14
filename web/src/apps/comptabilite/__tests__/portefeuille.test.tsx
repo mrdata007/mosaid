@@ -403,6 +403,61 @@ describe('portfolio rules', () => {
 });
 
 describe('M-C-80 Portefeuille', () => {
+  it.each([
+    ['', '5512', 'paiements', 1],
+    ['?f=suppliers', '0042', 'paiements-fournisseurs', 7],
+  ] as const)('opens the underlying payment from a list row %s', async (query, number, path, n) => {
+    const { router, user } = renderAt('/a/comptabilite/portefeuille' + query);
+    await user.click(await screen.findByRole('cell', { name: number }));
+    expect(router.state.location.pathname).toBe(`/a/comptabilite/${path}/${instrumentId(n)}`);
+  });
+
+  it('uses the selected chequebook for follow-up, resets confirmation and prevents new issues from finished books', async () => {
+    const bookB = { ...chequeBook, id: instrumentId(21), series: 'B', firstNumber: '0000004', lastNumber: '0000006' };
+    const spent = { ...chequeBook, id: instrumentId(22), status: 'finished' as const, series: 'C' };
+    const papers = [chequeBook, bookB, spent].map((book, i) => ({
+      id: instrumentId(31 + i), kind: book.kind, bookId: book.id, bankAccountId: book.bankAccountId,
+      leafId: instrumentId(41 + i), leafNumber: book.firstNumber, supplierId: null, expenseId: null,
+      payeeName: 'Essai ' + book.series, amountCentimes: 10000, wordsLang: 'fr' as const,
+      place: 'Rabat', issueDate: '2025-01-03', dueDate: null, state: 'prepared' as const,
+      handwritten: false, outcome: null, outcomeOn: null,
+    }));
+    const { user, calls } = renderAt('/a/comptabilite/portefeuille', {
+      permissions: [...ACCOUNTANT, 'cheques.prepare', 'cheques.issue'],
+      first: [
+        fixture(instrumentBooksList, [spent, chequeBook, bookB]),
+        fixture(issuedList, papers),
+        fixture(instrumentBooksGet, input => ({
+          ...[chequeBook, bookB, spent].find(b => b.id === input.id)!,
+          createdBy: instrumentId(2), createdAt: '2025-01-01T10:00:00Z', leaves: [],
+        })),
+      ],
+      routes: { 'POST /v1/instrument-print/history': { status: 200, body: [] } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const form = within(await screen.findByRole('dialog'));
+    const select = await form.findByLabelText('Chéquier');
+    expect(select).toHaveValue(chequeBook.id);
+    const follow = () => user.click(form.getByText('Imprimer ou suivre un papier enregistré'));
+    await follow();
+    await user.click(await form.findByLabelText(/vérifié le numéro.*0000001/));
+    await user.selectOptions(select, bookB.id);
+    await follow();
+    expect(await form.findByLabelText(/vérifié le numéro.*0000004/)).not.toBeChecked();
+    expect(form.getByRole('button', { name: 'Déclarer la remise manuscrite' })).toBeDisabled();
+    expect(form.getByLabelText('Papier enregistré')).toHaveTextContent('0000004 · Essai B · 03/01/2025');
+    expect(form.getByLabelText('Papier enregistré')).not.toHaveTextContent('0000001');
+    fireEvent.change(form.getByLabelText('Bénéficiaire'), { target: { value: 'Essai' } });
+    fireEvent.change(form.getByLabelText('Montant (DH)'), { target: { value: '12' } });
+    fireEvent.change(form.getByLabelText('Lieu d’émission'), { target: { value: 'Rabat' } });
+    expect(form.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+    await user.selectOptions(select, spent.id);
+    expect(form.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await follow();
+    expect(await form.findByLabelText('Papier enregistré')).toHaveTextContent('Essai C');
+    expect(calls(issuedSave.name)).toHaveLength(0);
+  });
+
   it('lists cheques and LCN in by agreed cashing day; En retard asks the server for due=late', async () => {
     const { calls } = renderAt('/a/comptabilite/portefeuille');
     await screen.findByRole('columnheader', { name: /Date d'encaissement convenue/ });

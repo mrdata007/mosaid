@@ -245,6 +245,21 @@ describe('instruments portfolio', () => {
 });
 
 describe('customer statement', () => {
+  it('prints a payment and its reversal with the same list number, including after 9999', async () => {
+    const c = await fresh();
+    const first = await payIn(c, 'transfer', 1250, '2025-03-01');
+    await t.asAdmin((q) => q("UPDATE document_counters SET last_number = 9999 WHERE company_id = $1 AND doc_type = 'payment_in' AND year = 2025", [c.co.companyId]));
+    const next = await payIn(c, 'cheque', 1000, '2025-03-02', cheque('F15-TEST'));
+    await setStatus(c, next, 'bounced', '2025-03-03');
+    const st = await val<{ lines: { documentId: string; kind: string; number: string }[]; closingCentimes: number }>(
+      c.as('finance'), `SELECT app.customer_statement($1, '2025-03-01', '2025-03-31') AS v`, [c.p.customer],
+    );
+    expect(st.lines.map((l) => [l.documentId, l.kind, l.number])).toEqual([
+      [first, 'payment', '2025/0001'], [next, 'payment', '2025/10000'], [next, 'payment_bounced', '2025/10000'],
+    ]);
+    expect(st.closingCentimes).toBe(-1250);
+  });
+
   it('opening balance, invoices, credit notes, payments, bounced reversal, running balance to the centime', async () => {
     const c = await fresh();
     await invoice(c, [serviceLine(10000)], '2025-02-10', true);

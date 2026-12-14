@@ -203,9 +203,9 @@ export const MONEY_ENTRIES = [
   // 0075: vendor bills entered by hand (a file is optional: "sans pièce" needs the Checker).
   // 0099: with purchaseOrderId the database makes the lines from the order (received - billed); NULL = the 0075 path.
   registerOp(billsPropose, {
-    sql: `SELECT app.propose_supplier_bill_once($1, $2, $3::app.payable_kind, $4::jsonb, $5::jsonb, $6::uuid)::text AS id`,
+    sql: `SELECT app.propose_supplier_bill_with_source_once($1, $2, $3::app.payable_kind, $4::jsonb, $5::jsonb, $6::uuid, $7::uuid)::text AS id`,
     params: (i) => [
-      i.clientEventId, i.fileId, i.kind, JSON.stringify(snakeKeys(i.header)), JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.purchaseOrderId ?? null,
+      i.clientEventId, i.fileId, i.kind, JSON.stringify(snakeKeys(i.header)), JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.purchaseOrderId ?? null, i.inboxItemId ?? null,
     ],
     guard: { permission: 'purchases.draft' },
     map: idOf,
