@@ -233,6 +233,49 @@ describe('tenants: command palette search, overview, renewals', () => {
       ],
     });
   });
+
+  it('1519: the overview of a subscribed tenant keeps the shape older API versions parse; the activation form reads its references apart', async () => {
+    const ref = (co: string, back: number) =>
+      sql<{ r: string }>(`SELECT app._subscription_ref($1, to_char(app._casablanca_day(now()) - make_interval(months => $2::int), 'YYMM')) AS r`, [co, back]).then((x) => x[0]!.r);
+    // a legacy monthly trial chosen last month, and a full-price quarterly choice
+    const legacy = await company('Activation Ref Mensuel');
+    const quarterly = await company('Activation Ref Trimestre');
+    const bare = await company('Activation Ref Sans Choix');
+    const legacyOld = await ref(legacy.companyId, 1);
+    const quarterlyOld = await ref(quarterly.companyId, 1);
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
+               VALUES ($1::uuid, 'atelier', 'monthly', 29900, 29900, $2, 'pending')`, [legacy.companyId, legacyOld]);
+      await q(`INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, discount_reason, payment_ref, status)
+               VALUES ($1::uuid, 'pro', 'quarterly', 120000, 239700, 'Remise de lancement', $2, 'pending')`, [quarterly.companyId, quarterlyOld]);
+    });
+    // the overview: 200 for a subscribed tenant (no key beyond 1518's), the legacy row with the next reference
+    const o = await get(lectCookie, `/admin/v1/tenants/${legacy.companyId}/overview`);
+    expect(o.status).toBe(200);
+    const sub = (o.body as { subscription: Record<string, unknown> }).subscription;
+    expect(sub.paymentRef).toBe(await ref(legacy.companyId, 0));
+    expect(Object.keys(sub)).not.toContain('nextPaymentRef');
+    expect((await get(lectCookie, `/admin/v1/tenants/${quarterly.companyId}/overview`)).status).toBe(200);
+    // the new read
+    const a = await get(lectCookie, `/admin/v1/tenants/${legacy.companyId}/activation-ref`);
+    expect(a.status).toBe(200);
+    expect(a.body).toEqual({
+      companyId: legacy.companyId, planTier: 'atelier', period: 'monthly', paymentRef: await ref(legacy.companyId, 0), nextPaymentRef: await ref(legacy.companyId, 0),
+      amountHtCentimes: 29900, listHtCentimes: 29900, discountReason: null,
+    });
+    expect((await get(lectCookie, `/admin/v1/tenants/${quarterly.companyId}/activation-ref`)).body).toEqual({
+      companyId: quarterly.companyId, planTier: 'pro', period: 'quarterly', paymentRef: await ref(quarterly.companyId, 1), nextPaymentRef: await ref(quarterly.companyId, 0),
+      amountHtCentimes: 120000, listHtCentimes: 239700, discountReason: 'Remise de lancement',
+    });
+    expect((await get(lectCookie, `/admin/v1/tenants/${bare.companyId}/activation-ref`)).body).toEqual({
+      companyId: bare.companyId, planTier: null, period: null, paymentRef: null, nextPaymentRef: await ref(bare.companyId, 0),
+      amountHtCentimes: null, listHtCentimes: null, discountReason: null,
+    });
+    expect((await get(undefined, `/admin/v1/tenants/${legacy.companyId}/activation-ref`)).status).toBe(401);
+    expect((await get(lectCookie, `/admin/v1/tenants/${cid()}/activation-ref`)).status).toBe(404);
+    expect((await get(lectCookie, '/admin/v1/tenants/zzz/activation-ref')).status).toBe(404);
+  });
 });
 
 describe('tenants: executive KPIs', () => {
