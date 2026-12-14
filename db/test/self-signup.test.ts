@@ -589,11 +589,14 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     expect(await latestAiData()).not.toBeNull();
   });
 
-  it('app_auth can no longer call the 1480 13-argument submit directly', async () => {
+  it('the 1480 13-argument submit is gone for app_auth (renamed internal helper, not callable)', async () => {
     const s = uniqueSignup();
+    const args = [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax];
     await expect(
-      asRole('app_auth', `SELECT * FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-        [s.company, s.ice, s.trade, s.city, s.owner, s.email, s.phone, s.lang, s.cgu, s.tokenHash, s.verifyUrl, s.dailyMax, s.pendingMax]),
+      asRole('app_auth', `SELECT * FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, args),
+    ).rejects.toThrow(/does not exist/);
+    await expect(
+      asRole('app_auth', `SELECT * FROM auth._submit_self_signup_1480($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`, args),
     ).rejects.toThrow(/permission denied/);
   });
 

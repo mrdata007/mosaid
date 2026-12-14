@@ -12,7 +12,9 @@
 --    'ai_data' text is published the acceptance is REQUIRED: no box ticked (NULLs) -> ai_data_required; not the
 --    latest version or not its exact text -> terms_outdated. Nothing is stored on a refusal. When none is
 --    published there is nothing to accept (the acceptance must be NULL) and the wall stays closed as before.
---    The 1480 13-argument function stays, as the internal step, but app_auth may no longer call it directly.
+--    The 1480 13-argument function becomes the internal helper auth._submit_self_signup_1480 (renamed, body
+--    unchanged; internal auth helpers start with '_' and app_auth cannot call them, 0038 test), so the
+--    acceptance cannot be skipped by calling it directly.
 -- 4. auth._self_signup_create_company (restated from 1480, its only definition): on top of 1480, for the new
 --    company only:
 --      - "Écrire à Mosaid IA" (companies.text_chat) is ON, notice 'signup', at / by = now / the owner.
@@ -72,8 +74,16 @@ GRANT EXECUTE ON FUNCTION auth.signup_ai_data_text() TO app_auth;
 -- 3. Submission with the acceptance
 -- ---------------------------------------------------------------------------------------------
 
--- The 1480 function becomes the internal step (called by the definer below only).
-REVOKE ALL ON FUNCTION auth.submit_self_signup(text, text, text, text, text, text, text, text, boolean, text, text, integer, integer) FROM app_auth;
+-- The 1480 function becomes the internal helper (called by the definer below only). Renamed once (safe to run twice).
+DO $$
+BEGIN
+  IF to_regprocedure('auth.submit_self_signup(text, text, text, text, text, text, text, text, boolean, text, text, integer, integer)') IS NOT NULL THEN
+    ALTER FUNCTION auth.submit_self_signup(text, text, text, text, text, text, text, text, boolean, text, text, integer, integer)
+      RENAME TO _submit_self_signup_1480;
+  END IF;
+END
+$$;
+REVOKE ALL ON FUNCTION auth._submit_self_signup_1480(text, text, text, text, text, text, text, text, boolean, text, text, integer, integer) FROM PUBLIC, app_auth;
 
 CREATE OR REPLACE FUNCTION auth.submit_self_signup(
   p_company_name text,
@@ -123,7 +133,7 @@ CREATE OR REPLACE FUNCTION auth.submit_self_signup(
     END IF;
 
     SELECT * INTO r
-      FROM auth.submit_self_signup(p_company_name, p_ice, p_trade, p_city, p_owner_name, p_owner_email, p_owner_phone,
+      FROM auth._submit_self_signup_1480(p_company_name, p_ice, p_trade, p_city, p_owner_name, p_owner_email, p_owner_phone,
                                    p_lang, p_cgu_accepted, p_token_hash, p_verify_url, p_daily_max, p_pending_max) s;
 
     IF r.signup_id IS NOT NULL AND v_latest IS NOT NULL THEN
