@@ -16,9 +16,9 @@
 <link rel="apple-touch-icon" href="../img/favicon_180.png">
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=85f456c8">
-<link rel="stylesheet" href="signup.css?v=576d72f8">
+<link rel="stylesheet" href="signup.css?v=554c4421">
 <script src="../consent.js?v=ba2198d5" defer></script>
-<script src="signup.js?v=e3424fb5" defer></script>
+<script src="signup.js?v=165ee697" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -121,6 +121,24 @@
           <span>J’accepte les <a href="../legal.html" target="_blank" rel="noopener">conditions générales d’utilisation et la politique de confidentialité</a>.</span>
         </label>
         <span class="err" id="err-cgu"></span>
+      </div>
+
+      <!-- 1522: "Données et IA" (filled from the published text by signup.js; hidden when none is published) -->
+      <div class="fld signup-ia" id="ia-block" hidden>
+        <label class="signup-cgu signup-ia__box" for="s-ia">
+          <input id="s-ia" type="checkbox" name="ia_donnees" value="oui">
+          <span id="ia-checkbox"></span>
+        </label>
+        <p class="note" id="ia-summary"></p>
+        <p class="note">En cochant cette case, « Écrire à Mosaid IA » est activé dès l’ouverture de votre compte. Vous pouvez le désactiver à tout moment dans Paramètres.</p>
+        <button type="button" class="btn btn--ghost signup-ia__more" id="ia-more" aria-expanded="false" aria-controls="ia-text">Lire le texte complet</button>
+        <div class="signup-ia__text" id="ia-text" role="region" aria-labelledby="ia-title" tabindex="-1" hidden>
+          <p class="signup-ia__draft" id="ia-draft" hidden>Texte provisoire</p>
+          <h2 class="signup-ia__title" id="ia-title"></h2>
+          <p class="signup-ia__popup" id="ia-popup"></p>
+          <div class="signup-ia__body" id="ia-body"></div>
+        </div>
+        <span class="err" id="err-ia_donnees"></span>
       </div>
 
       <div class="hp" aria-hidden="true">
