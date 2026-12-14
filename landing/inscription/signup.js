@@ -6,7 +6,8 @@
 // 3) 1522: when the status carries aiData (the published "Données et IA" text), the box is shown in the PAGE's
 //    language, unticked; 1523: it is OPTIONAL (unticked -> the sign-up goes through, nothing about it is sent).
 //    "Lire le texte complet" opens every part of that text on the page (the stored sha256 covers all of it).
-//    Text is set with textContent only. No aiData -> box hidden, nothing sent.
+//    Text is set with textContent only; the body's small markdown is built as DOM nodes (renderMd, never HTML).
+//    No aiData -> box hidden, nothing sent.
 (() => {
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
@@ -183,6 +184,69 @@
     if (el) el.textContent = text;
   };
 
+  // The small markdown the published texts use (same rules as the app's web/src/terms/markdown.tsx): "## " / "### "
+  // headings, "- " lists, "> " quotes, **bold**, blank-line paragraphs. Built as DOM nodes (createElement /
+  // createTextNode), never as an HTML string: anything else in a text stays plain text and nothing in it can run.
+  // Display only: what is sent (version, lang, sha256) is the server's, unchanged.
+  function mdBlocks(md) {
+    const blocks = [];
+    let para = [];
+    let quote = [];
+    let list = null;
+    const flush = () => {
+      if (para.length) blocks.push({ kind: 'p', text: para.join(' ') });
+      if (quote.length) blocks.push({ kind: 'quote', text: quote.join(' ') });
+      if (list) blocks.push({ kind: 'ul', items: list });
+      para = [];
+      quote = [];
+      list = null;
+    };
+    for (const raw of String(md).replace(/\r\n?/g, '\n').split('\n')) {
+      const line = raw.trim();
+      if (line === '') { flush(); continue; }
+      const h = /^(#{1,3})\s+(.*)$/.exec(line);
+      if (h) { flush(); blocks.push({ kind: h[1].length <= 2 ? 'h3' : 'h4', text: h[2] }); continue; }
+      const li = /^[-*]\s+(.*)$/.exec(line);
+      if (li) { if (para.length || quote.length) flush(); (list ??= []).push(li[1]); continue; }
+      const q = /^>\s?(.*)$/.exec(line);
+      if (q) { if (para.length || list) flush(); quote.push(q[1]); continue; }
+      if (list || quote.length) flush();
+      para.push(line);
+    }
+    flush();
+    return blocks;
+  }
+
+  /** Appends one line's text to el, **bold** spans as <strong>; every piece goes in as a text node. */
+  function mdInline(el, text) {
+    for (const part of text.split(/(\*\*[^*]+\*\*)/g)) {
+      if (part === '') continue;
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        const b = document.createElement('strong');
+        b.textContent = part.slice(2, -2);
+        el.appendChild(b);
+      } else {
+        el.appendChild(document.createTextNode(part));
+      }
+    }
+    return el;
+  }
+
+  function renderMd(id, md) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.replaceChildren();
+    for (const b of mdBlocks(md)) {
+      if (b.kind === 'ul') {
+        const ul = document.createElement('ul');
+        for (const it of b.items) ul.appendChild(mdInline(document.createElement('li'), it));
+        box.appendChild(ul);
+      } else {
+        box.appendChild(mdInline(document.createElement(b.kind === 'quote' ? 'blockquote' : b.kind), b.text));
+      }
+    }
+  }
+
   function showAiData(aiData) {
     const t = aiData && Number.isInteger(aiData.version) ? aiData[lang] : null;
     const ok = t && ['title', 'summary', 'checkbox', 'popup', 'body', 'sha256'].every((k) => typeof t[k] === 'string')
@@ -199,7 +263,7 @@
     setText('ia-summary', t.summary);
     setText('ia-title', t.title);
     setText('ia-popup', t.popup);
-    setText('ia-body', t.body);
+    renderMd('ia-body', t.body);
     const draft = document.getElementById('ia-draft');
     if (draft) draft.hidden = aiData.draft !== true;
     if (iaBox) {

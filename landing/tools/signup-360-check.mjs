@@ -6,6 +6,8 @@
 //   >= 44px touch target, full text opens on the page, POST carries the exact version / lang / sha256
 // - 1523: the box is OPTIONAL: not required, marked « (facultatif) » / « (اختياري) », an unticked submit goes through
 //   with none of the four ia_* fields
+// - 1523: the body's small markdown is rendered (##, -, >, **bold** as h3 / li / blockquote / strong built as DOM
+//   nodes): no literal ** or leading "- " visible, HTML inside a body stays inert text, FR + AR/RTL
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -57,7 +59,9 @@ const AI_TEXT = (lang, sha) => ({
   summary: lang === 'ar' ? 'ملخص النص.' : 'Résumé du texte.',
   checkbox: lang === 'ar' ? 'أوافق على نص المعطيات والذكاء الاصطناعي.' : 'J’accepte le texte Données et IA.',
   popup: lang === 'ar' ? 'تفعيل المساعد؟' : 'Activer l’assistant IA ?',
-  body: 'Ligne 1 <b>pas du HTML</b>\nligne 2',
+  body: lang === 'ar'
+    ? '## ما يفعله المساعد\n\n**باختصار:** نص تجريبي.\n\n- **كيف يعمل:** ترسل رسائلك.\n- نقطة ثانية <b>pas du HTML</b>\n\n> اقتباس مهم\n\n<script>window.__pwned = 1</script> <img src=x onerror="window.__pwned = 2">\nligne 2'
+    : '## Ce que fait Mosaid IA\n\n**En bref :** texte d’essai.\n\n- **Comment ça fonctionne :** vos messages partent.\n- Deuxième point <b>pas du HTML</b>\n\n> Citation importante\n\n<script>window.__pwned = 1</script> <img src=x onerror="window.__pwned = 2">\nligne 2',
   sha256: sha.repeat(64),
 });
 const AI_DATA = { version: 3, draft: true, fr: AI_TEXT('fr', 'a'), ar: AI_TEXT('ar', 'b') };
@@ -171,6 +175,32 @@ try {
     check(`${label} IA: "read" opens every hashed part on the page`, !opened.hidden && opened.expanded === 'true'
       && [t.title, t.summary, t.checkbox, t.popup, 'ligne 2'].every((x) => opened.text.includes(x)));
     check(`${label} IA: text is set as text, never as HTML`, !opened.bodyHtml.includes('<b>') && opened.bodyHtml.includes('&lt;b&gt;'));
+    const md = await pIa.evaluate(() => {
+      const body = document.getElementById('ia-body');
+      const ul = body.querySelector('ul');
+      return {
+        text: body.innerText,
+        h3: [...body.querySelectorAll('h3')].map((e) => e.textContent),
+        strong: [...body.querySelectorAll('strong')].map((e) => e.textContent),
+        li: [...body.querySelectorAll('ul > li')].map((e) => e.textContent),
+        quote: [...body.querySelectorAll('blockquote')].map((e) => e.textContent),
+        liMarker: ul ? getComputedStyle(ul).listStyleType : '',
+        ulDir: ul ? getComputedStyle(ul).direction : '',
+        bodyDir: getComputedStyle(body).direction,
+        unsafe: body.querySelectorAll('script, img, b, [onerror]').length,
+        pwned: window.__pwned === undefined ? null : window.__pwned,
+      };
+    });
+    check(`${label} MD: no literal ** / leading "- " / "## " / "> " visible in the rendered text`,
+      !md.text.includes('**') && !/^\s*-\s/m.test(md.text) && !/^\s*##\s/m.test(md.text) && !/^\s*>\s/m.test(md.text),
+      md.text.slice(0, 60).replace(/\n/g, ' | '));
+    check(`${label} MD: heading, bold, list items and quote are real elements`, md.h3.length === 1 && md.strong.length === 2
+      && md.li.length === 2 && md.li[0].startsWith(md.strong[1]) && md.quote.length === 1 && md.liMarker === 'disc',
+      `h3=${md.h3.length} strong=${md.strong.length} li=${md.li.length} quote=${md.quote.length} marker=${md.liMarker}`);
+    check(`${label} MD: <script> / <img onerror> / <b> inside a body stay inert text`, md.unsafe === 0 && md.pwned === null
+      && md.text.includes('<script>window.__pwned = 1</script>') && md.text.includes('<img src=x onerror=') && md.li[1].includes('<b>pas du HTML</b>'),
+      `unsafe=${md.unsafe} pwned=${md.pwned}`);
+    check(`${label} MD: direction follows the page (${dir})`, md.bodyDir === dir && md.ulDir === dir, `${md.bodyDir}/${md.ulDir}`);
     check(`${label} IA: draft label shown for a draft text`, await pIa.evaluate(() => !document.getElementById('ia-draft').hidden));
     check(`${label} IA: 360px no horizontal scroll with the text open`, opened.scrollWidth <= 360, `scrollWidth=${opened.scrollWidth}`);
     check(`${label} IA: no CNDP / certification words`, !/\b(cndp|certifi[ée]|certif|homologu)\b/i.test(opened.text));
