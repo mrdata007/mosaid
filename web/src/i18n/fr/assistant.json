@@ -12,6 +12,14 @@
   "budgetReached": "Budget Mosaid IA du mois atteint.",
   "budgetChoosePlan": "Choisir une formule",
   "budgetWhatsapp": "WhatsApp",
+  "blocked": {
+    "consent": "Pour écrire à Mosaid IA, le texte « Données et IA » doit d'abord être accepté.",
+    "consentAction": "Voir le texte",
+    "off": "Écrire à Mosaid IA n'est pas activé. Le propriétaire peut l'activer dans Paramètres.",
+    "offAction": "Activer dans Paramètres",
+    "role": "Écrire à Mosaid IA est réservé au propriétaire et aux administrateurs de la société.",
+    "unavailable": "Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard."
+  },
   "usage": {
     "label": "Mosaid IA ce mois-ci",
     "line": "Mosaid IA ce mois-ci : {{percent}} % utilisé. Remise à zéro le {{date}}.",

@@ -40,9 +40,11 @@ import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import type { Phase } from '../voice-chat/session';
 import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
-import { useAiGate } from '../terms/ai-gate';
+import { useAiGate, useAiGateClosed } from '../terms/ai-gate';
+import { sectionHref } from '../apps/parametres/sections';
 import { UsageMeter } from './UsageMeter';
-import { formatResetDay, TEXT_STATUS_INPUT } from './usage';
+import { showsUsage, textBlock } from './text-reason';
+import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
 const SP = ' ';
@@ -172,6 +174,8 @@ export interface AssistantPanelProps {
   onAddItem: (item: ThreadItem) => void;
   onUpdateItem: (id: string, patch: Partial<Extract<ThreadItem, { kind: 'file' }>>) => void;
   textStatus: OpOutput<typeof textChatStatus> | undefined;
+  /** text_chat.status could not be read (not: still loading). */
+  textStatusFailed?: boolean;
   canUploadFile: boolean;
 }
 
@@ -395,12 +399,14 @@ export default function AssistantPanel({
   onAddItem,
   onUpdateItem,
   textStatus,
+  textStatusFailed = false,
   canUploadFile,
 }: AssistantPanelProps) {
   const { t } = useTranslation('assistant');
   const { t: tVoice } = useTranslation('accueil');
   // 1131: while the owner has not accepted the AI data text, the pop-up first (Activer / Plus tard)
   const aiGate = useAiGate();
+  const aiClosed = useAiGateClosed();
   const session = useSession();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -422,23 +428,27 @@ export default function AssistantPanel({
   const [disabledHint, setDisabledHint] = useState<string | null>(null);
   const [budgetHitAt, setBudgetHitAt] = useState<{ status: typeof textStatus } | null>(null);
 
-  const budgetBlocked = Boolean(textStatus?.budgetBlocked) || (budgetHitAt !== null && budgetHitAt.status === textStatus);
+  const budgetHit = budgetHitAt !== null && budgetHitAt.status === textStatus;
+  // Exactly one true reason when writing is not possible (text-reason.ts: consent, off, role, budget, unavailable).
+  const block = textBlock({ status: textStatus, failed: textStatusFailed, aiClosed, budgetHit });
+  const budgetBlocked = block === 'budget';
   const voiceShown = Boolean(voice);
   const voiceEnabled = Boolean(voice && voice.status?.available && voice.status?.on && voice.status?.isOwner);
-  const textEnabled = Boolean(textStatus?.available && textStatus?.on && textStatus?.allowed && !budgetBlocked);
+  // The AI text not accepted yet does not disable the composer: sending opens the existing accept pop-up (aiGate).
+  const textEnabled = Boolean(textStatus?.available && textStatus?.on && textStatus?.allowed && !textStatus.budgetBlocked && !budgetHit);
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const voiceActive = voicePhase !== 'idle';
 
-  const whyTextOff = !textEnabled ? (budgetBlocked ? null : t('comingSoon')) : null;
-  const note = budgetBlocked ? null : (disabledHint ?? whyTextOff);
+  const note = block ? null : disabledHint;
   const whatsappHref = contactHref();
   // 1521: the month's share of Mosaid IA, shown to every member who can write. A refused turn (budget hit)
-  // reads 100 % at once, before the refreshed status arrives: the bar must match the wall people hit.
+  // reads 100 % at once, before the refreshed status arrives: the bar must match the wall people hit. It is never
+  // drawn for another reason (AI text not accepted, switch off, role, unavailable): no false "100 %".
   const usage = textStatus?.usage;
-  const showUsage = Boolean(usage && textStatus?.available && textStatus?.on && textStatus?.allowed);
+  const showUsage = Boolean(usage && textStatus?.available && textStatus?.on && textStatus?.allowed) && showsUsage(block);
   const usagePct = budgetBlocked ? 100 : (usage?.usedPercent ?? 0);
   const usageLevel = budgetBlocked ? 'exhausted' : (usage?.level ?? 'ok');
-  const resetDay = usage ? formatResetDay(usage.resetsOn) : '';
+  const resetDay = formatResetDay(usage?.resetsOn ?? nextMonthStart());
 
   // Move focus into the composer on open (or onto Close when writing is off).
   useEffect(() => {
@@ -484,7 +494,7 @@ export default function AssistantPanel({
 
   function handleTalkClick() {
     if (!voiceEnabled) {
-      if (!budgetBlocked) setDisabledHint(t('comingSoon'));
+      if (!block) setDisabledHint(t('comingSoon'));
       return;
     }
     setDisabledHint(null);
@@ -540,10 +550,7 @@ export default function AssistantPanel({
   async function sendNow(raw: string) {
     const message = raw.trim().slice(0, TEXT_CHAT_MAX_MESSAGE);
     if (!message || sending) return;
-    if (!textEnabled) {
-      if (!budgetBlocked) setDisabledHint(t('comingSoon'));
-      return;
-    }
+    if (!textEnabled) return;
     setDisabledHint(null);
     setDraft('');
     onAddItem({ id: `u-${crypto.randomUUID()}`, kind: 'text', role: 'user', text: message });
@@ -783,8 +790,9 @@ export default function AssistantPanel({
           </UsageMeter>
         )}
         {budgetBlocked ? (
-          <div className="mo-asst-budget" role="status">
+          <div className="mo-asst-budget" role="status" data-reason="budget">
             <p className="mo-asst-budget__text">{t('budgetReached')}</p>
+            {!showUsage && <p className="mo-asst-budget__text">{t('usage.reset', { date: resetDay })}</p>}
             <div className="mo-asst-budget__actions">
               <Link className="mo-asst-budget__cta mo-asst-budget__cta--primary" to="/abonnement" onClick={handleLinkClick}>
                 {t('budgetChoosePlan')}
@@ -800,6 +808,24 @@ export default function AssistantPanel({
                 </a>
               )}
             </div>
+          </div>
+        ) : block ? (
+          <div className="mo-asst-budget" role="status" data-reason={block}>
+            <p className="mo-asst-budget__text">{t(`blocked.${block}`)}</p>
+            {block === 'consent' && (
+              <div className="mo-asst-budget__actions">
+                <button type="button" className="mo-asst-budget__cta mo-asst-budget__cta--primary" onClick={() => aiGate(() => inputRef.current?.focus())}>
+                  {t('blocked.consentAction')}
+                </button>
+              </div>
+            )}
+            {block === 'off' && textStatus?.allowed && (
+              <div className="mo-asst-budget__actions">
+                <Link className="mo-asst-budget__cta mo-asst-budget__cta--primary" to={sectionHref('voix')} onClick={handleLinkClick}>
+                  {t('blocked.offAction')}
+                </Link>
+              </div>
+            )}
           </div>
         ) : (
           note && (
