@@ -45,6 +45,14 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
 @media (width < 48em) {
   html[data-customer] [data-bureau="list"][data-list^="compta."] {
     .o-status-tabs { margin-block-start: 0; }
+    &[data-list^="compta.paiements."] .o-status-tabs {
+      flex-wrap: wrap;
+      .o-status-tabs__chip {
+        flex: 1 0 calc(25% - var(--mo-s-2));
+        padding-inline: var(--mo-s-2);
+        white-space: normal;
+      }
+    }
     .o-list[data-phone-cards] thead tr {
       display: grid;
       grid-template-columns: var(--bureau-hit) repeat(3, minmax(0, 1fr)) var(--bureau-hit);

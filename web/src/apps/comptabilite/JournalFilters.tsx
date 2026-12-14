@@ -17,9 +17,11 @@ export function JournalFilters() {
   if (showStubs()) return null;
   const def = a.action.list!.search;
   const byStatus = supplier ? ['proposed', 'needs_check', 'confirmed', 'rejected'] : ['draft', 'posted', 'cancelled'];
-  const ids = payments ? ['recorded', 'deposited', 'cleared', 'bounced']
-    : credit || !canSeePayments ? byStatus : ['unpaid', 'overdue', 'paid'];
-  const tabs = def.filters.filter(f => ids.includes(f.id) && !f.stub)
+  const invoiceIds = credit || !canSeePayments ? byStatus : ['unpaid', 'overdue', 'paid'];
+  // StatusTabs replaces only the filters it displays. Include the entire
+  // payment status group so a previous status cannot survive beside a new one.
+  const statusGroup = def.filters.find(f => f.id === 'cleared')?.group;
+  const tabs = def.filters.filter(f => !f.stub && (payments ? f.group === statusGroup : invoiceIds.includes(f.id)))
     .map(f => ({ id: f.id, label: label(f.labelKey), filters: [f.id] }));
   return <StatusTabs def={def} label={t('journal.filters')}
     tabs={[{ id: 'all', label: t(payments ? 'journal.allPayments' : 'journal.allInvoices'), filters: [] }, ...tabs]} />;

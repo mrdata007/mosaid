@@ -8,7 +8,9 @@ Sur la liste des factures, le total comptabilisé et le montant restant dû sont
 | Ouvrir la facture échue depuis la liste non filtrée en passant par le filtre | 3 → 2 | 3 → 2 |
 | Ouvrir une facture déjà visible | 1 → 1 | 1 → 1 |
 
-Recette sur une société TEST locale avec des données fictives, avant et après sur le socle `6df42156`. Le premier parcours sélectionne la même pièce FA-2026-0005 et écarte FA-2026-0003 dans les deux langues. Les captures sont des illustrations de revue. Les références Playwright restent sur GitHub.
+Recette sur une société TEST locale avec des données fictives, sur le socle initial `6df42156`. Les deux vues après modification des paiements ont été actualisées sur `8b05d847`. Le premier parcours sélectionne la même pièce FA-2026-0005 et écarte FA-2026-0003 dans les deux langues. Les captures sont des illustrations de revue. Les références Playwright restent sur GitHub.
+
+Dans Paiements, passer de « Annulé » à « Comptabilisé » prend un clic. Les trois paiements comptabilisés totalisent 19 000,00 DH. Le chèque annulé de 1 500,00 DH est exclu. Si « Virement » est actif, les deux virements restent sélectionnés pour un total de 13 000,00 DH. Le récapitulatif et le pied de liste reprennent le total envoyé par le serveur.
 
 Les listes et fiches commerciales utilisent le cadre Bureau. Le changement du composant partagé est limité à ces vues dans Comptabilité. Les rapports de suivi, relances, échéanciers, carnets, comptes et lettres utilisent des styles locaux. Le tableau de bord, les écritures, le grand livre, la TVA, le rapprochement et la clôture restent hors périmètre. Aucune modification du calcul des montants, des habilitations ou des appels serveur.
 

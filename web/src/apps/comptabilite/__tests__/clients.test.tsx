@@ -5,7 +5,7 @@
 import { demoInvoice } from '../../ventes/factures.fixtures';
 import { demoOrder } from '../../ventes/commandes.fixtures';
 import { invoiceTotals } from '../../ventes/factures.form';
-import { mePermissions, paymentsAllocate, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus } from '@erp/contract';
+import { mePermissions, paymentsAllocate, paymentsList, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus, supplierPaymentsList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -36,12 +36,24 @@ const VIEWS: ViewRenderers = {
 
 const ACCOUNTANT = ['sales.view', 'sales.manage', 'sales.post', 'partners.view', 'payments.view', 'payments.record', 'cash.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; paymentsView?: boolean } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; paymentsView?: boolean; paymentTotals?: typeof paymentsList | typeof supplierPaymentsList } = {}) {
   const orders = ordersState();
   const inv = invoicingServer(orders, { paymentsView: opts.paymentsView ?? true });
   const compta = comptaServer({ invoices: inv.invoices, paymentsView: opts.paymentsView ?? true });
+  // The demo payment lists omit totals. Supply the fixture page's sum here so a
+  // stale status changes both displayed totals as it would on the real list.
+  const list = opts.paymentTotals;
+  const entries = compta.entries.map((entry) => {
+    if (!list || entry.op.name !== list.name) return entry;
+    return fixture(list, (query) => {
+      const { data } = entry.answer(query).body as { data: unknown };
+      const page = list.output.parse(data);
+      const ttcCentimes = page.rows.reduce((sum, row) => sum + row.amountCentimes, 0);
+      return { ...page, totals: { count: page.total, htCentimes: null, ttcCentimes } };
+    });
+  });
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...entries, ...salesServer().entries, ...chatterServer().entries],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -215,6 +227,39 @@ describe('payments (C-15)', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.each([
+    { path: 'paiements', op: paymentsList, from: 'cancelled', method: '', count: 3, amount: '19 000,00 DH' },
+    { path: 'paiements', op: paymentsList, from: 'endorsed', method: 'transfer', count: 2, amount: '13 000,00 DH' },
+    { path: 'paiements-fournisseurs', op: supplierPaymentsList, from: 'cancelled', method: 'transfer', count: 1, amount: '5 000,00 DH' },
+    { path: 'paiements-fournisseurs', op: supplierPaymentsList, from: 'endorsed', method: '', count: 1, amount: '5 000,00 DH' },
+  ])('$path replaces $from with cleared and keeps the method and exact total', async ({ path, op, from, method, count, amount }) => {
+    const initial = [from, method].filter(Boolean);
+    const { router, user, calls } = renderAt(`/a/comptabilite/${path}?f=${initial.join(',')}`, {
+      permissions: [...ACCOUNTANT, 'supplier_payments.view'],
+      paymentTotals: op,
+    });
+    const cleared = await screen.findByRole('button', { name: 'Comptabilisé' });
+    await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
+    if (path === 'paiements' && from === 'cancelled') {
+      expect(await screen.findByText('2026/0009')).toBeVisible();
+      expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(/^1 500,00 DH$/);
+    }
+
+    await user.click(cleared);
+    const expected = ['cleared', method].filter(Boolean).sort();
+    await waitFor(() => {
+      const input = calls(op.name).at(-1)?.input as { filters: string[] };
+      expect([...input.filters].sort()).toEqual(expected);
+    });
+    expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(expected);
+    expect(cleared).toHaveAttribute('aria-pressed', 'true');
+    const exactAmount = new RegExp(`^${amount}$`);
+    await waitFor(() => expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(exactAmount));
+    expect(document.querySelector('.o-bureau-summary .mo-money')).toHaveTextContent(exactAmount);
+    expect(document.querySelectorAll('tbody tr.o-list__row')).toHaveLength(count);
+    expect(screen.queryByText('2026/0009')).toBeNull();
   });
 
   it('a recorded cheque: Marquer comme encaissé asks the date, a retry after a network failure sends the same event id', async () => {
