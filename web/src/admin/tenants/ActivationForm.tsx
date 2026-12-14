@@ -1,14 +1,15 @@
 // « Activer un virement » inside the drawer: plan, period, transfer date, amount TTC, reference, start (computed), renewal date, note.
 // One POST (activate-virement): plan choice + payment + invoice + renewal date in one database transaction. The start of the
 // period is decided by the database (a recorded payment is final); the form shows the same rule so nothing surprises.
-import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PAYMENT_REFERENCE_RE } from '@erp/contract';
 import { useToast } from '../../views/states/states';
 import { adminErrorKey, AdminFailure } from '../api';
 import { formatDay, formatDh } from '../format';
 import { useAdminSession } from '../session';
+import { useAdminGet } from '../useAdminGet';
 import { useTranslation } from 'react-i18next';
-import { activationRef, addDays, centimesField, discountDroppedBy, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
+import { activationRef, type ActivationRefAnswer, addDays, centimesField, discountDroppedBy, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
 import { useLabels, useTn } from './parts';
 
 type Period = 'quarterly' | 'yearly';
@@ -64,10 +65,22 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
   const minDate = addDays(today, -MAX_BACK_DAYS);
   const amountOk = amountCentimes !== null && amountCentimes > 0;
   const dateInRange = dateOk && receivedOn >= minDate;
+  // 1519: the references and the recorded discount come from their own read (the overview keeps the shape older APIs parse).
+  // Loading, missing or failed: no reference and no discount warning are shown, never a wrong one.
+  const refRead = useAdminGet<ActivationRefAnswer>(`/tenants/${overview.id}/activation-ref`);
+  const refData = refRead.loading || refRead.error ? null : refRead.data;
+  const reloadRef = refRead.reload;
+  const seenOverview = useRef(overview);
+  useEffect(() => {
+    // a fresh overview (after a check or a change) reads the references again
+    if (seenOverview.current === overview) return;
+    seenOverview.current = overview;
+    reloadRef();
+  }, [overview, reloadRef]);
   // the plan changes while a real discount was recorded: the agreed discount is dropped
-  const discountDropped = discountDroppedBy(overview, tier, period);
+  const discountDropped = discountDroppedBy(refData, tier, period);
   // the reference an empty field records (the stored one, or the next one when the activation records a new plan choice first)
-  const refShown = activationRef(overview, tier, period);
+  const refShown = activationRef(refData, tier, period);
   const valid = dateInRange && refOk && amountOk && !mustCheck && !overview.testCompany && overview.status !== 'suspended';
 
   async function submit(e: FormEvent) {

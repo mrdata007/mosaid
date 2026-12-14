@@ -6,11 +6,13 @@
 -- the STORED s.payment_ref: across a month boundary an unpaid legacy trial showed MOS-xxxx-2611 to staff (drawer, company page,
 -- « Laissez vide pour utiliser … ») while the activation with an empty reference recorded MOS-xxxx-2612.
 --
--- Here, the two reads restated from 1518 with only this changed:
---   staff.subscription_get   paymentRef = the owner page's expression (stored ref for quarterly / yearly, next ref for a legacy row)
---   staff.tenant_overview    the same paymentRef, plus three read-only fields for the activation form of the drawer:
---                              nextPaymentRef   the reference a plan choice recorded now gets (activation changing plan or period)
---                              listHtCentimes, discountReason   the recorded discount, so the form warns only when one really exists
+-- Here, the two reads restated from 1518 with only the VALUE of paymentRef changed (the owner page's expression: stored ref for
+-- quarterly / yearly, next ref for a legacy row). Their key sets stay EXACTLY those of 1518 (review of #653: the admin API parses
+-- them strictly, so a new key would make the API version before this one answer 500 after a rollback):
+--   staff.subscription_get   staff.tenant_overview
+-- And one NEW read, called only by the admin API of this version (an older API never calls it, so a rollback is safe):
+--   staff.activation_ref_get(token, company)   what « Activer un virement » needs beside the overview: the stored and the next
+--                                               reference, and the recorded discount (list price and reason)
 -- No amount, no fee rule, no write path, no table changes. CREATE OR REPLACE keeps owner, rights and SECURITY DEFINER; they are
 -- restated below anyway (as 1391 / 1492 wrote them). The file can be replayed by hand.
 
@@ -152,11 +154,8 @@ CREATE OR REPLACE FUNCTION staff.tenant_overview(p_token_hash text, p_company uu
         'aiSwitchesTotal', (SELECT count(*)::integer FROM public.ai_doc_switches a WHERE a.company_id = c.id)),
       'subscription', CASE WHEN s.company_id IS NULL THEN NULL ELSE jsonb_build_object(
         'planTier', s.plan_tier, 'period', s.period, 'status', s.status,
-        -- 1519: as staff.subscription_get and the owner page; nextPaymentRef is what a plan choice recorded now gets (an activation
-        -- changing the plan or the period records one first); list and reason tell a real recorded discount from a full price
+        -- 1519: as staff.subscription_get and the owner page (no new key here: see staff.activation_ref_get)
         'paymentRef', CASE WHEN s.period IN ('quarterly', 'yearly') THEN s.payment_ref ELSE app._subscription_next_ref(c.id) END,
-        'nextPaymentRef', app._subscription_next_ref(c.id),
-        'listHtCentimes', s.list_ht_centimes, 'discountReason', s.discount_reason,
         'amountHtCentimes', s.amount_ht_centimes,
         'setupHtCentimes', v_setup,
         'amountTtcCentimes', s.amount_ht_centimes + v_setup + app._vat_centimes(s.amount_ht_centimes + v_setup, app._platform_vat_bp()),
@@ -188,3 +187,38 @@ CREATE OR REPLACE FUNCTION staff.tenant_overview(p_token_hash text, p_company uu
 ALTER FUNCTION staff.tenant_overview(text, uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION staff.tenant_overview(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION staff.tenant_overview(text, uuid) TO app_staff;
+
+-- The activation form's own read (new in 1519). paymentRef: what an activation keeping the plan and the period records (NULL: no
+-- plan choice yet); nextPaymentRef: what an activation changing the plan or the period records (it records a new plan choice
+-- first, which gets app._subscription_next_ref); listHtCentimes / discountReason: the recorded discount (amount < list price).
+CREATE OR REPLACE FUNCTION staff.activation_ref_get(p_token_hash text, p_company uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'lecture');
+    s app.company_subscriptions;
+    v_has boolean;
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.companies x WHERE x.id = p_company) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
+    v_has := FOUND;
+    RETURN jsonb_build_object(
+      'companyId', p_company,
+      'planTier', CASE WHEN v_has THEN s.plan_tier END,
+      'period', CASE WHEN v_has THEN s.period END,
+      'paymentRef', CASE WHEN NOT v_has THEN NULL
+                         WHEN s.period IN ('quarterly', 'yearly') THEN s.payment_ref
+                         ELSE app._subscription_next_ref(p_company) END,
+      'nextPaymentRef', app._subscription_next_ref(p_company),
+      'amountHtCentimes', CASE WHEN v_has THEN s.amount_ht_centimes END,
+      'listHtCentimes', CASE WHEN v_has THEN s.list_ht_centimes END,
+      'discountReason', CASE WHEN v_has THEN s.discount_reason END);
+  END
+  $$;
+
+ALTER FUNCTION staff.activation_ref_get(text, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION staff.activation_ref_get(text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION staff.activation_ref_get(text, uuid) TO app_staff;

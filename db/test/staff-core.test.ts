@@ -194,6 +194,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.company_modules_get(text,uuid)',
         'staff.company_modules_list(text,text,integer)',
         'staff.set_company_module_once(text,uuid,uuid,text,boolean,text)',
+        // 1519: the activation form's references and recorded discount (the overview keeps its 1518 keys)
+        'staff.activation_ref_get(text,uuid)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -313,7 +315,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
     // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
-    expect(fns.length).toBe(64); // 1492: + 7 tenants/KPI/activation; 1493: + 4 radar/audit/infra (owner approved 2026-12-09); 1494: + pin_status, begin_pin_check, finish_pin_check, require_pin, check_role, set_plan_pinned, company_modules_get / _list, set_company_module_once (was 44); 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
+    expect(fns.length).toBe(65); // 1519: + activation_ref_get; 1492: + 7 tenants/KPI/activation; 1493: + 4 radar/audit/infra (owner approved 2026-12-09); 1494: + pin_status, begin_pin_check, finish_pin_check, require_pin, check_role, set_plan_pinned, company_modules_get / _list, set_company_module_once (was 44); 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
     await createStaff('t3admin', 'admin');
   });
 

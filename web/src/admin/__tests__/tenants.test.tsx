@@ -1,6 +1,6 @@
 // Tenants & billing screens: the directory (URL-kept filters, sort, drawer on top of the list, activation by transfer), the executive
 // strip, renewals and the Ctrl K command palette. The server is a fake fetch (see kit.tsx).
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -13,7 +13,7 @@ import { todayIso } from '../tenants/ActivationForm';
 import { addDays, dhToCentimes, gridTtc, periodEnd, periodStart, setupHt, ttcOf, type TenantOverview } from '../tenants/model';
 import { formatDay } from '../format';
 import { TableSkeleton } from '../tenants/parts';
-import { fakeServer, newId, ok, sessionAs, type Handler } from './kit';
+import { fail, fakeServer, newId, ok, sessionAs, type Handler } from './kit';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -76,6 +76,12 @@ const overview = (over: Record<string, unknown> = {}) => ({
   graceDays: 10,
   payments: [{ id: '44444444-4444-4444-8444-444444444444', receivedOn: '2026-10-15', reference: 'VIR 4411', planTier: 'pro', period: 'quarterly', periodStart: '2026-10-16', periodEnd: '2027-01-15', ttcCentimes: 287640, invoiceNumber: 'FAC-2026-0001' }],
   planEvents: [],
+  ...over,
+});
+
+/** 1519: the answer of GET /tenants/:id/activation-ref (no plan choice by default). */
+const activationRefOf = (over: Record<string, unknown> = {}) => ({
+  companyId: A, planTier: null, period: null, paymentRef: null, nextPaymentRef: 'MOS-1111-2702', amountHtCentimes: null, listHtCentimes: null, discountReason: null,
   ...over,
 });
 
@@ -285,59 +291,70 @@ describe('tenants directory', () => {
 
   it('changing plan while the agreed price was below the grid warns that the discount is dropped', async () => {
     const o = overview({ subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, amountTtcCentimes: 120000 } });
-    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
+    // 1519: the recorded discount comes from the activation form's own read
+    const ref = activationRefOf({ planTier: 'pro', period: 'quarterly', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, listHtCentimes: 239700, discountReason: 'Remise' });
+    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)], [`GET /tenants/${A}/activation-ref`]: [ok(ref)] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
     await user.selectOptions(within(form).getByLabelText('Offre'), 'atelier');
-    expect(within(form).getByText(/cette remise est abandonnée/)).toBeInTheDocument();
+    expect(await within(form).findByText(/cette remise est abandonnée/)).toBeInTheDocument();
   });
 
-  // follow-up of #646 (1519): a legacy monthly Atelier trial chosen last month (MOS-4242-2611) is activated this month (MOS-4242-2612)
-  const legacy = (over: Record<string, unknown> = {}) =>
+  // follow-up of #646 (1519): a legacy monthly Atelier trial chosen last month (stored MOS-4242-2611) is activated this month
+  // (MOS-4242-2612). The overview keeps its 1518 shape; the references and the discount come from GET /tenants/:id/activation-ref.
+  const legacy = () =>
     overview({
       planState: 'trial', status: 'trial', planTier: 'atelier', planLabel: 'Atelier', paidUntil: null, graceUntil: null, trialEndsOn: addDays(todayIso(), 5), payments: [], setupDue: true,
       subscription: {
-        planTier: 'atelier', period: 'monthly', status: 'pending', paymentRef: 'MOS-4242-2612', nextPaymentRef: 'MOS-4242-2612', listHtCentimes: 29900, discountReason: null,
-        amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
+        planTier: 'atelier', period: 'monthly', status: 'pending', paymentRef: 'MOS-4242-2612', amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
         nextOptions: [
           { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 },
           { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
         ],
-        ...over,
       },
     });
+  const legacyRef = (over: Record<string, unknown> = {}) =>
+    activationRefOf({ planTier: 'atelier', period: 'monthly', paymentRef: 'MOS-4242-2612', nextPaymentRef: 'MOS-4242-2612', amountHtCentimes: 29900, listHtCentimes: 29900, ...over });
 
   it('follow-up #646: a full-price legacy monthly plan gives no discount warning; the hint is the reference the activation records', async () => {
-    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy())] }, `/abonnements?open=${A}&act=1`);
+    const { calls } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy())], [`GET /tenants/${A}/activation-ref`]: [ok(legacyRef())] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(await within(form).findByText('Laissez vide pour utiliser MOS-4242-2612')).toBeInTheDocument();
     expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
     expect(form.textContent).not.toContain('MOS-4242-2611');
-  });
-
-  it('follow-up #646: an older server answer (no list price) never compares a monthly price with a quarter', async () => {
-    const o = legacy({ listHtCentimes: undefined, discountReason: undefined, nextPaymentRef: undefined });
-    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
-    const form = await screen.findByRole('form', { name: 'Activer un virement' });
-    await within(form).findByText('Laissez vide pour utiliser MOS-4242-2612');
-    expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+    expect(calls.some((c) => c.path === `/tenants/${A}/activation-ref`)).toBe(true);
   });
 
   it('follow-up #646: a real recorded discount on a legacy monthly row still warns', async () => {
-    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy({ amountHtCentimes: 25000, discountReason: 'Remise de lancement' }))] }, `/abonnements?open=${A}&act=1`);
+    renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy())], [`GET /tenants/${A}/activation-ref`]: [ok(legacyRef({ amountHtCentimes: 25000, discountReason: 'Remise de lancement' }))] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(await within(form).findByText(/cette remise est abandonnée/)).toBeInTheDocument();
   });
 
   it('follow-up #646: a quarterly row shows its stored reference; changing the period shows the next one (a new plan choice is recorded first)', async () => {
-    const o = overview({ subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', nextPaymentRef: 'MOS-1111-2702', listHtCentimes: 239700, discountReason: null, amountHtCentimes: 239700, amountTtcCentimes: 287640 } });
-    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)] }, `/abonnements?open=${A}&act=1`);
+    const ref = activationRefOf({ planTier: 'pro', period: 'quarterly', paymentRef: 'MOS-1111-2701', nextPaymentRef: 'MOS-1111-2702', amountHtCentimes: 239700, listHtCentimes: 239700 });
+    const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/activation-ref`]: [ok(ref)] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(await within(form).findByText('Laissez vide pour utiliser MOS-1111-2701')).toBeInTheDocument();
     await user.selectOptions(within(form).getByLabelText('Période'), 'yearly');
     expect(within(form).getByText('Laissez vide pour utiliser MOS-1111-2702')).toBeInTheDocument();
     // full price: no warning when changing the period
     expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+  });
+
+  it('follow-up #646: the read missing (an older API) or failing: no reference is named and no discount warning, the form still works', async () => {
+    for (const answer of [fail(404, 'not_found'), fail(403, 'forbidden_role'), fail(500, 'internal')]) {
+      const { calls } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(legacy())], [`GET /tenants/${A}/activation-ref`]: [answer] }, `/abonnements?open=${A}&act=1`);
+      const form = await screen.findByRole('form', { name: 'Activer un virement' });
+      await waitFor(() => expect(calls.some((c) => c.path === `/tenants/${A}/activation-ref`)).toBe(true));
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(within(form).queryByText(/Laissez vide pour utiliser/)).toBeNull();
+      expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
+      expect(within(form).getByRole('button', { name: 'Activer' })).toBeEnabled();
+      cleanup();
+    }
   });
 
   it('lecture sees no activation button anywhere', async () => {

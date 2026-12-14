@@ -4,6 +4,7 @@ import type { z } from '@erp/contract';
 import type {
   AdminExecutiveAnswer,
   AdminRenewalsAnswer,
+  AdminTenantActivationRefAnswer,
   AdminTenantOverviewAnswer,
   AdminTenantSearchAnswer,
   AdminTenantsAnswer,
@@ -12,6 +13,8 @@ import type {
 export type TenantsAnswer = z.output<typeof AdminTenantsAnswer>;
 export type TenantRow = TenantsAnswer['rows'][number];
 export type TenantOverview = z.output<typeof AdminTenantOverviewAnswer>;
+/** 1519: the activation form's own read (references and the recorded discount). */
+export type ActivationRefAnswer = z.output<typeof AdminTenantActivationRefAnswer>;
 export type RenewalsAnswer = z.output<typeof AdminRenewalsAnswer>;
 export type SearchAnswer = z.output<typeof AdminTenantSearchAnswer>;
 export type ExecutiveAnswer = z.output<typeof AdminExecutiveAnswer>;
@@ -70,28 +73,24 @@ export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | '
 }
 
 /**
- * 1519: the reference an activation with an empty field records. The same plan and period: the stored reference. Another plan or
- * period (always the case for a legacy monthly row): the activation records a new plan choice first, which gets the next reference.
- * Null without a subscription (the server makes the reference then).
+ * 1519: the reference an activation with an empty field records, from the activation form's own read. The same plan and period:
+ * the stored reference. Another plan or period (always the case for a legacy monthly row), or no plan choice yet: the activation
+ * records a new plan choice first, which gets the next reference. Null while the read is missing or failed: no reference is
+ * shown rather than a wrong one.
  */
-export function activationRef(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): string | null {
-  const sub = o.subscription;
-  if (!sub) return null;
-  if (sub.planTier === tier && sub.period === period) return sub.paymentRef;
-  return sub.nextPaymentRef ?? sub.paymentRef; // absent on an answer of an older server
+export function activationRef(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'yearly'): string | null {
+  if (!r) return null;
+  if (r.planTier === tier && r.period === period) return r.paymentRef;
+  return r.nextPaymentRef;
 }
 
 /**
- * 1519: changing plan or period drops a discount only when one was really recorded: the price below its own list price. An answer of
- * an older server (no list price) compares with the grid of the SAME period; a legacy monthly price is never compared with a quarter.
+ * 1519: changing plan or period drops a discount only when one was really recorded: the price below its own list price. No
+ * warning without the read (missing or failed) and none without a plan choice; a monthly price is never compared with a quarter.
  */
-export function discountDroppedBy(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): boolean {
-  const sub = o.subscription;
-  if (!sub || (sub.planTier === tier && sub.period === period)) return false;
-  if (sub.listHtCentimes !== undefined) return sub.amountHtCentimes < sub.listHtCentimes;
-  if (sub.period !== 'quarterly' && sub.period !== 'yearly') return false;
-  const grid = gridHt(o, sub.planTier, sub.period);
-  return grid !== null && sub.amountHtCentimes < grid;
+export function discountDroppedBy(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'yearly'): boolean {
+  if (!r || r.planTier === null || (r.planTier === tier && r.period === period)) return false;
+  return r.amountHtCentimes !== null && r.listHtCentimes !== null && r.amountHtCentimes < r.listHtCentimes;
 }
 
 /**
