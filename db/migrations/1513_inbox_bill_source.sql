@@ -1,9 +1,9 @@
 -- A manual bill is recorded with its source in one transaction. The existing bill operation
 -- handles file eligibility, replay and normal draft validation. The linked item retains all pages.
-CREATE INDEX inbox_supplier_bill_source ON public.inbox_items (company_id, linked_id)
+CREATE INDEX IF NOT EXISTS inbox_supplier_bill_source ON public.inbox_items (company_id, linked_id)
   WHERE linked_type = 'supplier_invoice' AND binned_at IS NULL;
 
-CREATE FUNCTION app.propose_supplier_bill_with_source_once(
+CREATE OR REPLACE FUNCTION app.propose_supplier_bill_with_source_once(
   p_event uuid, p_file_id uuid, p_kind app.payable_kind, p_header jsonb, p_lines jsonb,
   p_po_id uuid, p_item uuid
 ) RETURNS uuid

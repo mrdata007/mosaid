@@ -6,6 +6,8 @@ DO $patch$
 DECLARE
   sig text;
   body text;
+  old_count integer;
+  new_count integer;
   old_number constant text := $expr$coalesce(i.display_number, 'Solde antérieur')$expr$;
   new_number constant text := $expr$coalesce(i.display_number, nullif(i.opening_ref, ''), 'Solde antérieur')$expr$;
 BEGIN
@@ -18,7 +20,11 @@ BEGIN
     'app.mail_c3_due(uuid,text,date)'
   ] LOOP
     body := pg_get_functiondef(sig::regprocedure);
-    IF length(body) - length(replace(body, old_number, '')) <> length(old_number) THEN
+    old_count := (length(body) - length(replace(body, old_number, ''))) / length(old_number);
+    new_count := (length(body) - length(replace(body, new_number, ''))) / length(new_number);
+    IF old_count = 0 AND new_count = 1 THEN
+      CONTINUE;
+    ELSIF old_count <> 1 OR new_count <> 0 THEN
       RAISE EXCEPTION 'unexpected opening reference in %', sig;
     END IF;
     EXECUTE replace(body, old_number, new_number);

@@ -12,6 +12,7 @@
 //                   (c) inbox_items & files policies + inbox ops hide hr_gate IN ('pending','hr','unknown')
 //                       when app._payroll_ai_channel() is true (even for Owner!).
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
@@ -450,6 +451,28 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     expect(achatsAudit.filter((r) => r.hr_gate === 'hr')).toEqual([]);
   });
 
+  it('replays the manual bill and all six opening reminder changes without accepting drift', async () => {
+    const bill = readFileSync(new URL('../migrations/1513_inbox_bill_source.sql', import.meta.url), 'utf8');
+    const reminders = readFileSync(new URL('../migrations/1515_opening_reminders.sql', import.meta.url), 'utf8');
+    await t.db.exec(bill);
+    await t.db.exec(reminders);
+    expect(await admin("SELECT count(*)::int AS n FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'inbox_supplier_bill_source'"))
+      .toEqual([{ n: 1 }]);
+    const definitions = await admin<{ body: string }>(`SELECT pg_get_functiondef(sig::regprocedure) AS body
+      FROM unnest(ARRAY['app.collection_queue()', 'app.collection_prepare(uuid,uuid[])', 'app.collection_due(date)',
+        'app.collection_auto_claim(uuid,uuid,date,uuid[],text)', 'app.mail_c1_due(uuid,text,date)', 'app.mail_c3_due(uuid,text,date)']) AS t(sig)`);
+    expect(definitions).toHaveLength(6);
+    for (const { body } of definitions) {
+      expect(body).not.toContain("coalesce(i.display_number, 'Solde antérieur')");
+      expect(body.split("coalesce(i.display_number, nullif(i.opening_ref, ''), 'Solde antérieur')")).toHaveLength(2);
+    }
+    // Exercise the same drift check with malformed inputs, leaving the installed definitions intact.
+    for (const expr of ["'unrelated'", "old_number || new_number", "new_number || new_number", "old_number || old_number"]) {
+      await expect(t.db.exec(reminders.replace('pg_get_functiondef(sig::regprocedure)', expr)))
+        .rejects.toThrow('unexpected opening reference');
+    }
+  });
+
   it('manual entry locks a cleared item once, retains all pages and rolls back on an invalid bill', async () => {
     const buyer = C.as('achats');
     const pages = [await internalPage(buyer, 'TEST-manual-1'), await internalPage(buyer, 'TEST-manual-2')];
@@ -461,17 +484,18 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     await fails(val(C.as('ventes'), sql, args), 'forbidden_role');
     await fails(val(Z.as('owner'), sql, args), 'not_found');
     await fails(val(buyer, sql, [args[0], JSON.stringify({ supplier_id: Z.p.supplier }), item]), 'not_found');
-    expect(await val(buyer, 'SELECT linked_id AS v FROM inbox_items WHERE id = $1', [item])).toBeNull();
+    expect(await val(buyer, 'SELECT linked_id AS v FROM inbox_items WHERE id = $1 AND company_id = $2', [item, C.co.companyId])).toBeNull();
     const bill = await val<string>(buyer, sql, args);
     expect(await val(buyer, sql, args)).toBe(bill);
     await fails(val(buyer, sql, [randomUUID(), args[1], item]), 'already_decided');
-    expect(await admin('SELECT photo_path, supplier_ref FROM supplier_invoices WHERE id = $1', [bill])).toEqual([
+    expect(await admin('SELECT photo_path, supplier_ref FROM supplier_invoices WHERE id = $1 AND company_id = $2', [bill, C.co.companyId])).toEqual([
       { photo_path: `file:${pages[0]}`, supplier_ref: 'TEST-07' },
     ]);
-    expect(await admin('SELECT linked_id, status, class FROM inbox_items WHERE id = $1', [item])).toEqual([
+    expect(await admin('SELECT linked_id, status, class FROM inbox_items WHERE id = $1 AND company_id = $2', [item, C.co.companyId])).toEqual([
       { linked_id: bill, status: 'drafted', class: 'supplier_invoice' },
     ]);
-    expect(await admin('SELECT file_id FROM inbox_item_files WHERE item_id = $1 ORDER BY page_no', [item])).toEqual(pages.map(file_id => ({ file_id })));
+    expect(await admin('SELECT file_id FROM inbox_item_files WHERE item_id = $1 AND company_id = $2 ORDER BY page_no', [item, C.co.companyId]))
+      .toEqual(pages.map(file_id => ({ file_id })));
   });
 
   it('auth.inbox_apply_hr_gate is one-way (idempotent on same verdict, already_decided on flip) and 6-arg bills.propose enforces hr_gate=clear + accepted', async () => {
