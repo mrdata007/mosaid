@@ -1,0 +1,105 @@
+{
+ "id": "ia",
+ "title": {
+  "fr": "Mosaid IA prépare, vous validez",
+  "ar": "Mosaid IA يُعدّ وأنت تصادق"
+ },
+ "steps": [
+  {
+   "img": {
+    "fr": "s4-1-fr.webp",
+    "ar": "s4-1-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 2.1,
+    "y": 75.3,
+    "w": 97.9,
+    "h": 6.2,
+    "ar": {
+     "x": 0.0,
+     "y": 75.3,
+     "w": 97.9,
+     "h": 6.2
+    }
+   },
+   "caption": {
+    "fr": "Une facture fournisseur est arrivée dans la boîte de réception. Ouvrez-la.",
+    "ar": "وصلت فاتورة مورّد إلى صندوق الوارد. افتحها."
+   }
+  },
+  {
+   "img": {
+    "fr": "s4-2-fr.webp",
+    "ar": "s4-2-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 6.2,
+    "y": 21.2,
+    "w": 33.1,
+    "h": 5.2,
+    "ar": {
+     "x": 68.2,
+     "y": 21.2,
+     "w": 25.7,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Mosaid IA a lu la facture. Touchez Créer le brouillon.",
+    "ar": "قرأ Mosaid IA الفاتورة. المس «إنشاء المسودة»."
+   }
+  },
+  {
+   "img": {
+    "fr": "s4-3-fr.webp",
+    "ar": "s4-3-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 8.5,
+    "y": 32.4,
+    "w": 33.1,
+    "h": 5.2,
+    "ar": {
+     "x": 65.9,
+     "y": 30.4,
+     "w": 25.7,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Choisissez le fournisseur. Rien n'est validé tant que vous ne confirmez pas.",
+    "ar": "اختر المورّد. لا يُعتمد أي شيء قبل أن تؤكّد أنت."
+   }
+  },
+  {
+   "img": {
+    "fr": "s4-4-fr.webp",
+    "ar": "s4-4-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 6.2,
+    "y": 21.2,
+    "w": 31.2,
+    "h": 5.2,
+    "ar": {
+     "x": 72.5,
+     "y": 21.2,
+     "w": 21.4,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Le brouillon est prêt. Mosaid IA propose, vous validez dans Achats.",
+    "ar": "المسودة جاهزة. Mosaid IA يقترح وأنت من يصادق في المشتريات."
+   }
+  }
+ ]
+}
