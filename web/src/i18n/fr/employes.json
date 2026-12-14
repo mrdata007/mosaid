@@ -64,7 +64,7 @@
   },
   "photo": {
     "badge": "Photo à prendre",
-    "banner": "Photo à prendre : cet employé a été importé sans photo. Prenez la photo de son visage.",
+    "banner": "Photo à prendre : cet employé n'a pas encore de photo. Prenez la photo de son visage.",
     "add": "Ajouter la photo",
     "dialogTitle": "Photo du visage · {{name}}",
     "help": "Prenez ou choisissez la photo du visage de la personne. Elle remplace la silhouette grise.",
@@ -90,7 +90,8 @@
     "payBasis": "Base de paie",
     "dayRate": "Taux",
     "dayRateSuffix": "DH",
-    "face": "Photo du visage"
+    "face": "Photo du visage",
+    "faceOptional": "Photo du visage (facultative)"
   },
   "tabs": {
     "prive": "Informations privées",
@@ -117,11 +118,13 @@
   },
   "new": {
     "title": "Nouvel employé",
-    "help": "Le nom et la photo du visage sont obligatoires : c'est le visage que l'équipe touche sur le téléphone du chantier. La CIN, le n° CNSS et le taux s'ajoutent ensuite sur la fiche.",
+    "help": "Seul le nom est obligatoire. La photo du visage est facultative : c'est le visage que l'équipe touche sur le téléphone du chantier. La CIN, le n° CNSS et le taux s'ajoutent ensuite sur la fiche.",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "required": "Obligatoire.",
     "faceRequired": "Choisissez la photo du visage.",
+    "faceHint": "Sans photo, une silhouette grise s'affiche. La photo aide la personne à trouver sa vignette pour se connecter : vous pourrez l'ajouter plus tard avec « Ajouter la photo ».",
+    "removeFace": "Retirer la photo",
     "too_large": "La photo dépasse 5 Mo.",
     "unsupported": "Ce navigateur ne peut pas envoyer de photo."
   },

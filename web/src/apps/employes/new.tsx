@@ -1,9 +1,11 @@
-// Employés › Nouveau: a new worker needs a name and a face (workers.save refuses one without). The face is a photo
-// the person in front of the office takes or picks (uploaded first, same file id on a retry), then workers.save
-// with the name, trade and kind; the page then opens the employee's form. CIN / CNSS and the day rate are added on
-// the form (CIN / CNSS go to the Checker; the day rate needs wages.edit).
+// Employés › Nouveau: a new worker needs a name; the face is optional (tester 2026-12-14: office staff entering people
+// from a PC have no photo at hand). With a photo: taken or picked, uploaded first (same file id on a retry), checked
+// as before (type, size, server rules). Without: workers.save gets PHOTO_PLACEHOLDER_FACE and the server gives the
+// company's grey silhouette (0198, the Excel-import path): "Photo à prendre" on the list and form, "Ajouter la photo"
+// later. The silhouette is never a login face (server rule), so the page says a photo helps the person find their
+// tile. The page then opens the employee's form. CIN / CNSS and the day rate are added on the form.
 import { useQueryClient } from '@tanstack/react-query';
-import { workersSave } from '@erp/contract';
+import { PHOTO_PLACEHOLDER_FACE, workersSave } from '@erp/contract';
 import { useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +34,8 @@ export function NewEmployeePage() {
   const [trade, setTrade] = useState<string>(() => typeof job?.trade === 'string' ? job.trade.slice(0, 60) : '');
   const [kind, setKind] = useState<string>(() => WORKER_KINDS.find((k) => k === job?.kind) ?? 'journalier');
   const [face, setFace] = useState<File | null>(null);
+  // a new key empties the file input when the picked photo is removed
+  const [pickerKey, setPickerKey] = useState(0);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -39,12 +43,12 @@ export function NewEmployeePage() {
   const nameMissing = name.trim() === '';
   async function save() {
     setTried(true);
-    if (nameMissing || !face || busy) return;
+    if (nameMissing || busy) return;
     setBusy(true);
     setFailure(null);
     try {
-      uploaded.current ??= await uploadFace(session.transport, fileId, face);
-      const out = await client.callOp(workersSave, workerCreateInput({ displayName: name, trade, workerKind: kind, facePhotoPath: uploaded.current }));
+      const facePhotoPath = face ? (uploaded.current ??= await uploadFace(session.transport, fileId, face)) : PHOTO_PLACEHOLDER_FACE;
+      const out = await client.callOp(workersSave, workerCreateInput({ displayName: name, trade, workerKind: kind, facePhotoPath }));
       await queryClient.invalidateQueries();
       navigate(`/a/employes/employes/${encodeURIComponent(out.id)}`, { replace: true });
     } catch (e) {
@@ -100,7 +104,8 @@ export function NewEmployeePage() {
             </div>
             <div className="o-sheet__group">
               <FacePicker
-                label={t('fields.face')}
+                key={pickerKey}
+                label={t('fields.faceOptional')}
                 file={face}
                 disabled={busy}
                 onChange={(f) => {
@@ -110,10 +115,23 @@ export function NewEmployeePage() {
                   uploaded.current = null;
                 }}
               />
-              {tried && !face && (
-                <div className="o-field__error" role="alert">
-                  {t('new.faceRequired')}
-                </div>
+              {face ? (
+                <button
+                  type="button"
+                  className="o-btn o-btn--secondary o-employee-new__remove-face"
+                  disabled={busy}
+                  onClick={() => {
+                    setFace(null);
+                    setFileId(crypto.randomUUID());
+                    uploaded.current = null;
+                    setPickerKey((n) => n + 1);
+                  }}
+                >
+                  {t('new.removeFace')}
+                </button>
+              ) : (
+                // not an error: the employee is saved with the silhouette
+                <p className="o-settings__desc o-employee-new__face-hint">{t('new.faceHint')}</p>
               )}
             </div>
           </div>
