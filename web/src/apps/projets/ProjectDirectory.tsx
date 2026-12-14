@@ -32,6 +32,7 @@ export function ProjectsFilters() {
     { id: 'draft', label: label(statusKey('draft')), filters: ['draft'] },
     { id: 'accepted', label: label(statusKey('accepted')), filters: ['accepted'] },
     { id: 'closed', label: label(statusKey('closed')), filters: ['closed'] },
+    { id: 'cancelled', label: label(statusKey('cancelled')), filters: ['cancelled'] },
   ];
   return (
     <div className="o-bureau-filterbar">
