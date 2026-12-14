@@ -21,6 +21,7 @@ import { formatMoney } from '../../i18n/format';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
@@ -459,7 +460,7 @@ export function AnalysePage() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get('tab'));
   return (
-    <div className="o-list-view o-mp-page o-mp-analyse">
+    <div className="o-list-view o-mp-page o-mp-analyse" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-mp-reco__toolbar">
         <div className="o-mp-reco__tabs" role="tablist" aria-label={label(ak('tabs.label'))}>

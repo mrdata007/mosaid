@@ -26,7 +26,7 @@ export function TerrainPage() {
   const only = !projectId && mine.data?.rows.length === 1 ? mine.data.rows[0]!.projectId : null;
   const id = projectId ?? only;
   return (
-    <div className="o-cw-page o-cw-phone">
+    <div className="o-cw-page o-cw-phone" data-bureau="list" data-std="">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-cw-phone__body">
         {id ? (

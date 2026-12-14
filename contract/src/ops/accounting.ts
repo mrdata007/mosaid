@@ -120,6 +120,8 @@ export const billsGet = defineOp({
   name: 'bills.get',
   input: z.strictObject({ billId: Id }),
   output: BillRow.extend({
+    /** Only when the caller can open the inbox document. */
+    inboxItemId: Id.nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
     checkReason: z.string().nullable(),
     photoPath: z.string().nullable(),
@@ -164,6 +166,10 @@ export const billsGet = defineOp({
         projectId: Id.nullable().optional(),
         /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
         receiptSourceNumber: z.string().nullable().optional(),
+        purchaseOrderId: Id.nullable().optional(),
+        purchaseOrderNumber: z.string().nullable().optional(),
+        receiptId: Id.nullable().optional(),
+        receiptNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */
         description: z.string().nullable(),
         qty: z.string().nullable(),

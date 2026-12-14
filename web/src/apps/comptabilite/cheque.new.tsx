@@ -42,9 +42,14 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
   // One dialog issues a cheque or an LCN: the kind decides which books are listed and which fields show.
   const [kind, setKind] = useState<'cheque' | 'lcn'>('cheque');
   const lcn = kind === 'lcn';
-  const active = books.data?.filter(b => b.kind === kind && b.status === 'active') ?? [];
+  // One selector for preparation, printing and follow-up. A finished book is read
+  // here for follow-up only, never used to reserve another leaf.
+  const canIssue = permissions.has('cheques.issue');
+  const available = books.data?.filter(b => b.kind === kind && (b.status === 'active' || (canIssue && b.status === 'finished'))) ?? [];
+  const active = available.find(b => b.status === 'active');
   const [selected, setSelected] = useState('');
-  const bookId = active.find(b => b.id === selected)?.id ?? active[0]?.id ?? '';
+  const book = available.find(b => b.id === selected) ?? active ?? available[0];
+  const bookId = book?.status === 'active' ? book.id : '';
   const duplicates = useOp(issuedDuplicateCandidates, { bookId }, { enabled: !!bookId && permissions.has('cheques.prepare'), retry: false });
   const [duplicateOf, setDuplicateOf] = useState('');
   const chosenDuplicate = duplicates.data?.some(d => d.leafId === duplicateOf) ? duplicateOf : '';
@@ -139,7 +144,7 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
     { label: label('compta:money.cancel'), onClick: onClose },
   ]}><div className="o-money">
       {alerts.data?.circulationVsBalance && <CirculationAlertCard circ={alerts.data.circulationVsBalance} onlyWarning />}
-      {books.isPending ? <Loading /> : books.isError ? <ErrorState error={books.error} /> : !active.length && <p role="status">{label(key('noBooks'))}</p>}
+      {books.isPending ? <Loading /> : books.isError ? <ErrorState error={books.error} /> : !active && <p role="status">{label(key('noBooks'))}</p>}
       <label className="o-field o-money__row">{label(key('kind'))}
         <select className="o-field__input" value={kind} onChange={e => { setKind(e.target.value === 'lcn' ? 'lcn' : 'cheque'); setSelected(''); setDuplicateOf(''); }}>
           <option value="cheque">{label(key('cheque'))}</option>
@@ -147,8 +152,8 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
         </select>
       </label>
       <label className="o-field o-money__row">{label(key(lcn ? 'lcnBook' : 'book'))}
-        <select className="o-field__input" value={bookId} onChange={e => { setSelected(e.target.value); setDuplicateOf(''); }}>
-          {active.map(b => <option key={b.id} value={b.id}>{[b.series, b.firstNumber, b.lastNumber].filter(Boolean).join(' · ')}</option>)}
+        <select className="o-field__input" value={book?.id ?? ''} onChange={e => { setSelected(e.target.value); setDuplicateOf(''); }}>
+          {available.map(b => <option key={b.id} value={b.id}>{[b.series, b.firstNumber, b.lastNumber, b.status === 'finished' && label(key('followOnly'))].filter(Boolean).join(' · ')}</option>)}
         </select>
       </label>
       {!lcn && categories.data && categories.data.length > 0 && (
@@ -259,6 +264,6 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
       </label>
       {!arabicConfirmed && <p role="status">{label(key('arabicSoon'))}</p>}
       {write.refusal !== 'cheque_future_date' && <RefusalLine refusal={write.refusal} />}
-      {permissions.has('cheques.issue') && books.data && <ChequeCalibration books={books.data.filter(b => b.status !== 'closed')} lang={lang} />}
+      {canIssue && book && <ChequeCalibration key={book.id} book={book} lang={lang} />}
     </div></Dialog>;
 }

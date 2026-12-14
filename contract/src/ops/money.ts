@@ -355,6 +355,8 @@ export const billsPropose = defineOp({
     .strictObject({
       clientEventId: Id,
       purchaseOrderId: Id.nullable().optional(),
+      /** Manual entry from an unread inbox document. The server resolves the original file. */
+      inboxItemId: Id.optional(),
       fileId: Id.nullable().default(null),
       kind: z.enum(['invoice', 'credit_note']).default('invoice'),
       header: z.strictObject({
@@ -370,6 +372,9 @@ export const billsPropose = defineOp({
     })
     .refine((v) => v.purchaseOrderId == null || (v.kind === 'invoice' && v.lines.length === 0 && v.header.correctsId === null), {
       message: 'purchaseOrderId: an invoice, no lines, no correctsId',
+    })
+    .refine((v) => v.inboxItemId === undefined || (v.kind === 'invoice' && v.fileId === null && v.purchaseOrderId == null && v.header.correctsId === null), {
+      message: 'inboxItemId: manual invoice with no other source',
     }),
   output: IdAnswer,
 });

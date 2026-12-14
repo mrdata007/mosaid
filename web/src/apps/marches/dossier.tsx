@@ -14,6 +14,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { dateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { bpText } from './contract-logic';
@@ -322,7 +323,7 @@ export function DossierPage() {
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else body = <DossierBody d={q.data} />;
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={!q.data} />} />
       <div className="o-content">{body}</div>
     </div>

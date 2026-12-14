@@ -80,6 +80,7 @@ const CONFLICT: readonly DbCode[] = [
   'instrument_unavailable',
   'number_taken',
   'invalid_transition',
+  'price_basis_changed',
   'last_owner',
   'mentions_unverified',
   'negative_instalment',

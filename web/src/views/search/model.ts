@@ -43,6 +43,8 @@ export interface SearchCaption {
 export interface SearchFieldDef {
   id: string;
   labelKey: LabelKey;
+  /** For an exact record filter, resolve the chip independently of the value sent to the server. */
+  useFacetLabel?: (value: string) => string;
 }
 
 export interface SearchDef {

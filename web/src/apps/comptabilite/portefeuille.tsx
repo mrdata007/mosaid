@@ -113,7 +113,7 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
   createDialog: NewChequeDialog,
   createNeeds: ['cheques.prepare', 'supplier_payments.view'],
   banner: PortfolioBanner,
-  rowOpens: false,
+  rowPath: paymentPath,
   useInput: usePortfolioInput,
   page: (all, q) =>
     localPage(all, q, {
