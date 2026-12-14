@@ -3,10 +3,12 @@ import type { DemoPlan } from '../../apps/fixtures';
 
 export const OFFERS: NonNullable<DemoPlan['offers']> = {
   vatBp: 2000,
+  // 1518: a trial company that never paid: its first quarterly invoice carries the setup fee (990 / 1 990 / 3 990 DH HT)
+  setupDue: true,
   tiers: [
-    { tier: 'atelier', label: 'Atelier', monthlyHtCentimes: 29900, quarterlyHtCentimes: 89700, quarterlyTtcCentimes: 107640, yearlyHtCentimes: 299000, yearlyTtcCentimes: 358800, maxLogins: 5, monthlyAiDocs: 100 },
-    { tier: 'pro', label: 'Pro', monthlyHtCentimes: 79900, quarterlyHtCentimes: 239700, quarterlyTtcCentimes: 287640, yearlyHtCentimes: 799000, yearlyTtcCentimes: 958800, maxLogins: 12, monthlyAiDocs: 300 },
-    { tier: 'marches', label: 'Marchés', monthlyHtCentimes: 149900, quarterlyHtCentimes: 449700, quarterlyTtcCentimes: 539640, yearlyHtCentimes: 1499000, yearlyTtcCentimes: 1798800, maxLogins: 25, monthlyAiDocs: 600 },
+    { tier: 'atelier', label: 'Atelier', monthlyHtCentimes: 29900, quarterlyHtCentimes: 89700, quarterlyTtcCentimes: 107640, yearlyHtCentimes: 299000, yearlyTtcCentimes: 358800, setupHtCentimes: 99000, setupTtcCentimes: 118800, maxLogins: 5, monthlyAiDocs: 100 },
+    { tier: 'pro', label: 'Pro', monthlyHtCentimes: 79900, quarterlyHtCentimes: 239700, quarterlyTtcCentimes: 287640, yearlyHtCentimes: 799000, yearlyTtcCentimes: 958800, setupHtCentimes: 199000, setupTtcCentimes: 238800, maxLogins: 12, monthlyAiDocs: 300 },
+    { tier: 'marches', label: 'Marchés', monthlyHtCentimes: 149900, quarterlyHtCentimes: 449700, quarterlyTtcCentimes: 539640, yearlyHtCentimes: 1499000, yearlyTtcCentimes: 1798800, setupHtCentimes: 399000, setupTtcCentimes: 478800, maxLogins: 25, monthlyAiDocs: 600 },
   ],
 };
 

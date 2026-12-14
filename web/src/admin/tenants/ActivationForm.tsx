@@ -8,7 +8,7 @@ import { adminErrorKey, AdminFailure } from '../api';
 import { formatDay, formatDh } from '../format';
 import { useAdminSession } from '../session';
 import { useTranslation } from 'react-i18next';
-import { addDays, centimesField, gridHt, gridTtc, periodEnd, periodStart, PLAN_TIERS, type TenantOverview } from './model';
+import { addDays, centimesField, gridHt, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
 import { useLabels, useTn } from './parts';
 
 type Period = 'quarterly' | 'yearly';
@@ -48,6 +48,7 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
   const mustCheck = blockedOn === overview;
 
   const planAmount = gridTtc(overview, tier, period);
+  const setupFee = setupHt(overview, tier, period);
   const amountShown = planAmount === null ? '' : centimesField(planAmount);
   const amountCentimes = planAmount;
   const start = useMemo(
@@ -141,6 +142,7 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
         {planAmount !== null && (
           <span id={f('amount-hint')} className="mo-tn-hint">
             {t('activate.amountHint', { amount: formatDh(planAmount) })}
+            {setupFee > 0 && <> {t('activate.setupIncluded', { fee: formatDh(setupFee) })}</>}
           </span>
         )}
       </div>

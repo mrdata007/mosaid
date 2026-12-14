@@ -62,12 +62,22 @@ export function gridHt(o: TenantOverview, tier: string, period: 'quarterly' | 'y
   return row ? (period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes) : null;
 }
 
-/** The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null. */
+/** 1518: the setup fee HT this payment carries: a trial company's first quarterly payment only (never yearly, never after a payment). */
+export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number {
+  if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.setupHtCentimes ?? 0; // absent on an answer of an older server = no fee
+  if (o.setupDue !== true || period !== 'quarterly') return 0;
+  return o.priceGrid.find((g) => g.planTier === tier)?.setupHtCentimes ?? 0;
+}
+
+/**
+ * The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null.
+ * 1518: includes the setup fee when this payment carries it (VAT on the total, as the server computes it).
+ */
 export function gridTtc(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
   if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.amountTtcCentimes;
   const row = o.priceGrid.find((g) => g.planTier === tier);
   if (!row) return null;
-  return ttcOf(period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes, o.vatBp);
+  return ttcOf((period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes) + setupHt(o, tier, period), o.vatBp);
 }
 
 /** '1 234,56' or '1234.5' -> centimes; null when it is not an amount. Western digits only. */

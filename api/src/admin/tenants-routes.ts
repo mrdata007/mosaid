@@ -123,14 +123,21 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
       c.query<Rec>(
         `SELECT id::text AS "companyId", name, kind, due_on::text AS "dueOn", days_left AS "daysLeft", grace_until::text AS "graceUntil",
                 status, plan_tier AS "planTier", city, owner_name AS "ownerName", owner_email_masked AS "ownerEmailMasked", period,
-                amount_ttc_centimes::text AS "amountTtc", last_payment_on::text AS "lastPaymentOn", total::int AS total
+                amount_ttc_centimes::text AS "amountTtc", last_payment_on::text AS "lastPaymentOn", total::int AS total,
+                monthly_closed AS "monthlyClosed", yearly_ttc_centimes::text AS "yearlyTtc"
            FROM staff.renewals_list($1, $2)`,
         [th, q.days],
       ),
     );
     return AdminRenewalsAnswer.parse({
       total: num(rows[0]?.total),
-      rows: rows.map(({ total: _t, amountTtc, ...r }) => ({ ...r, amountTtcCentimes: amountTtc === null || amountTtc === undefined ? null : num(amountTtc) })),
+      rows: rows.map(({ total: _t, amountTtc, yearlyTtc, ...r }) => ({
+        ...r,
+        amountTtcCentimes: amountTtc === null || amountTtc === undefined ? null : num(amountTtc),
+        // review C of #646: an old monthly row states the quarter (amountTtcCentimes) and the year of its tier
+        monthlyClosed: r.monthlyClosed === true,
+        yearlyTtcCentimes: yearlyTtc === null || yearlyTtc === undefined ? null : num(yearlyTtc),
+      })),
     });
   });
 
@@ -181,6 +188,7 @@ export function registerAdminTenantsRoutes(app: FastifyInstance, deps: AdminTena
         paidUntil: r.paidUntil,
         graceUntil: r.graceUntil,
         ttcCentimes: num(r.ttcCentimes),
+        setupHtCentimes: num(r.setupHtCentimes),
         reference: r.reference,
       },
     });

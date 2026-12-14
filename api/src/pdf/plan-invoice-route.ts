@@ -47,6 +47,7 @@ export function registerPlanInvoicePdfRoute(app: FastifyInstance, deps: PlanInvo
       periodEnd: r.periodEnd,
       listHtCentimes: r.listHtCentimes,
       discountReason: r.discountReason,
+      setupHtCentimes: r.setupHtCentimes,
       htCentimes: r.htCentimes,
       vatBp: r.vatBp,
       vatCentimes: r.vatCentimes,

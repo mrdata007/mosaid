@@ -1,6 +1,6 @@
 // 1455: the subscription page. The plan names and prices of the grid (TTC first), in French and in Arabic with Western digits;
 // the owner's RISMA invoices with a PDF download (owner only, the server refuses everyone else); empty and error states.
-import { mePermissions, planStatus } from '@erp/contract';
+import { mePermissions, planStatus, type SubscriptionNextOptionValue } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -75,6 +75,126 @@ describe('plan names and prices', () => {
     expect(cards[1]!.querySelector('.o-offer__button')).toHaveClass('o-btn--secondary');
     expect(cards[0]!.querySelector('.o-offer__button')).toHaveClass('o-btn--primary');
     vi.unstubAllEnvs();
+  });
+});
+
+describe('1518: the terms of the site (quarterly or yearly, transfer only, setup fee on the first quarterly invoice)', () => {
+  it('a trial company: each card states its setup fee (HT and TTC), waived with the yearly plan; the terms are under the cards', async () => {
+    renderAt(withOffers(demoPlan({ daysLeft: 20 })));
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const cards = [...document.querySelectorAll('.o-offer')];
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual([
+      'Mise en service : 990,00 DH HT (1 188,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+      'Mise en service : 1 990,00 DH HT (2 388,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+      'Mise en service : 3 990,00 DH HT (4 788,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
+    ]);
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('par trimestre ou par an');
+    expect(terms).toContain('Pas de paiement au mois.');
+    expect(terms).toContain('virement bancaire uniquement : pas de chèque, pas de carte');
+    expect(terms).toContain('import de vos données');
+    expect(document.body.textContent).not.toMatch(/1 500|mise en route gratuite|par chèque/i);
+  });
+
+  it('a company that already paid: no fee to pay, the setup terms line is gone, transfer only stays', async () => {
+    const plan = withOffers(demoPlan({ state: 'active' }));
+    renderAt({ ...plan, offers: { ...plan.offers!, setupDue: false } });
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const cards = [...document.querySelectorAll('.o-offer')];
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual(Array(3).fill('Mise en service déjà réglée ou offerte : rien de plus à payer.'));
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('virement bancaire uniquement');
+    expect(terms).not.toContain('import de vos données');
+  });
+
+  it('the transfer box of a first quarter: the total with the fee, and the fee on its own line', async () => {
+    renderAt(
+      withOffers(demoPlan({ daysLeft: 20 }), {
+        subscription: {
+          phase: 'pending',
+          paidUntil: null,
+          graceUntil: null,
+          daysToPaidUntil: null,
+          planTier: 'atelier',
+          period: 'quarterly',
+          paymentRef: 'MOS-ab12-2612',
+          amountHtCentimes: 89700,
+          setupHtCentimes: 99000,
+          amountTtcCentimes: 226440,
+        },
+      }),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const box = plain(document.querySelector('.o-plan-transfer'));
+    expect(box).toContain('Montant à virer : 2 264,40 DH TTC (1 887,00 DH HT)');
+    expect(box).toContain('Dont mise en service (une seule fois) : 990,00 DH HT');
+  });
+
+  it('in Arabic: the setup fee and the terms, Western digits only', async () => {
+    await setLanguage('ar');
+    renderAt(withOffers(demoPlan({ daysLeft: 20 })));
+    await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
+    expect(plain(document.querySelector('.o-offer__setup'))).toContain('مصاريف الانطلاق: 990,00 DH');
+    const terms = plain(document.querySelector('.o-offers__terms'));
+    expect(terms).toContain('التحويل البنكي فقط');
+    expect(terms).toContain('لا يوجد دفع شهري');
+    expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
+  });
+});
+
+// review C of #646: a company still on an old monthly choice is never asked for a monthly amount (staff could not record it)
+describe('a legacy monthly company: monthly payment has ended, the next payment is quarterly or yearly', () => {
+  const QUARTER = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
+  const QUARTER_FIRST = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 };
+  const YEAR = { period: 'yearly' as const, amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 };
+  const monthly = (state: 'active' | 'trial', nextOptions: SubscriptionNextOptionValue[]) =>
+    withOffers(demoPlan(state === 'active' ? { state: 'active' } : { daysLeft: 20 }), {
+      subscription: {
+        phase: state === 'active' ? 'paid' : 'pending',
+        paidUntil: state === 'active' ? '2027-01-20' : null,
+        graceUntil: state === 'active' ? '2027-01-30' : null,
+        daysToPaidUntil: state === 'active' ? 20 : null,
+        planTier: 'atelier',
+        period: 'monthly',
+        paymentRef: 'MOS-ab12-2702',
+        amountHtCentimes: null,
+        setupHtCentimes: null,
+        amountTtcCentimes: null,
+        monthlyClosed: true,
+        nextOptions,
+      },
+    });
+
+  it('already paid: no monthly amount; quarterly 1 076,40 or yearly 3 588,00 TTC, no setup fee, the reference', async () => {
+    renderAt(monthly('active', [QUARTER, YEAR]));
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const box = plain(document.querySelector('.o-plan-transfer'));
+    expect(box).toContain('Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel ou annuel, au choix :');
+    expect(box).toContain('Trimestriel (3 mois) : 1 076,40 DH TTC (897,00 DH HT)');
+    expect(box).toContain('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
+    expect(box).toContain('Référence à écrire sur le virement : MOS-ab12-2702');
+    expect(box).toContain('Indiquez la formule choisie (trimestrielle ou annuelle) avec votre preuve de paiement.');
+    expect(box).not.toMatch(/358,80|299,00|Montant à virer|mise en service/);
+  });
+
+  it('still on trial, never paid: the first quarter carries the setup fee, the year does not', async () => {
+    renderAt(monthly('trial', [QUARTER_FIRST, YEAR]));
+    await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
+    const box = plain(document.querySelector('.o-plan-transfer'));
+    expect(box).toContain('Trimestriel (3 mois) : 2 264,40 DH TTC (1 887,00 DH HT) Dont mise en service (une seule fois) : 990,00 DH HT');
+    expect(box).toContain('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
+    expect(box).not.toMatch(/358,80 DH|Montant à virer/);
+  });
+
+  it('in Arabic: the same, Western digits only', async () => {
+    await setLanguage('ar');
+    renderAt(monthly('active', [QUARTER, YEAR]));
+    await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
+    const box = plain(document.querySelector('.o-plan-transfer'));
+    expect(box).toContain('انتهى الدفع الشهري');
+    expect(box).toContain('1 076,40 DH');
+    expect(box).toContain('3 588,00 DH');
+    expect(box).not.toMatch(/[٠-٩۰-۹]/);
   });
 });
 

@@ -178,9 +178,16 @@ export function TenantDrawer({ id, name, activate, onActivate, onClose, onChange
               <dl className="mo-tn-dl">
                 <dt>{t('drawer.subscription')}</dt>
                 <dd>
-                  {o.subscription
-                    ? t('drawer.subscriptionValue', { plan: labels.plan(o.subscription.planTier), period: labels.period(o.subscription.period), amount: formatDh(o.subscription.amountTtcCentimes) })
-                    : t('drawer.noSubscription')}
+                  {!o.subscription
+                    ? t('drawer.noSubscription')
+                    : o.subscription.monthlyClosed && o.subscription.nextOptions && o.subscription.nextOptions.length === 2
+                      ? // review C of #646: an old monthly choice: never its monthly amount, the next payment instead
+                        t('drawer.subscriptionMonthlyClosed', {
+                          plan: labels.plan(o.subscription.planTier),
+                          quarter: formatDh(o.subscription.nextOptions[0]!.amountTtcCentimes),
+                          year: formatDh(o.subscription.nextOptions[1]!.amountTtcCentimes),
+                        })
+                      : t('drawer.subscriptionValue', { plan: labels.plan(o.subscription.planTier), period: labels.period(o.subscription.period), amount: formatDh(o.subscription.amountTtcCentimes) })}
                 </dd>
                 {o.subscription && (
                   <>
