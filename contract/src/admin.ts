@@ -64,6 +64,8 @@ export const ADMIN_CODES = [
   'test_company',
   // 1393: « Corriger la date payé jusqu'au » on a company that has no payment yet
   'no_payment_yet',
+  // 1518 review B: the old monthly formula never gets a new period
+  'monthly_closed',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];

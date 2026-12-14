@@ -111,6 +111,36 @@ describe('company page: subscription section', () => {
     expect(within(section).queryByText('Frais de mise en service')).toBeNull();
   });
 
+  it('1518 review B: admin, an old monthly row takes no new payment; the note says to choose quarterly or yearly; old invoices stay printable', async () => {
+    const monthly = sub({ subscription: { ...plan, period: 'monthly', amountHtCentimes: 29900, listHtCentimes: 29900, vatCentimes: 5980, amountTtcCentimes: 35880 } });
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage({ planState: 'active', status: 'active' }))], [SUB]: [ok(monthly)] }, PAGE);
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
+    expect(await within(section).findByText(/Ancienne formule mensuelle : aucun nouveau paiement/)).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'Paiement reçu' })).toBeNull();
+    expect(within(section).getByRole('button', { name: /FAC-2026-0001/ })).toBeEnabled();
+    // the way out: record a quarterly or yearly choice (monthly is not in the list)
+    await user.click(within(section).getByRole('button', { name: 'Enregistrer la formule choisie' }));
+    const d = await screen.findByRole('dialog');
+    const period = within(d).getByLabelText('Période de paiement') as HTMLSelectElement;
+    expect(period.value).toBe('quarterly');
+    expect(within(period).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['quarterly', 'yearly']);
+  });
+
+  it('1518 review B: a refused payment because of the old monthly formula says what to do', async () => {
+    const { user, calls } = renderAdmin({
+      'GET /session': [sessionAs('admin')],
+      [GET]: [ok(companyPage())],
+      [SUB]: [ok(sub())],
+      [`POST /companies/${COMPANY_ID}/payment`]: [fail(409, 'monthly_closed')],
+    }, PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
+    const d = await screen.findByRole('dialog');
+    await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
+    await user.click(within(d).getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByText(/La formule mensuelle n'est plus proposée : enregistrez d'abord une formule trimestrielle ou annuelle/)).toBeInTheDocument();
+    expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/payment'))).toBe(true);
+  });
+
   it('admin: while RC / ICE / IF of RISMA are not set the warning shows and « Paiement reçu » is disabled', async () => {
     renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ invoiceIdentityComplete: false }))] }, PAGE);
     expect(await screen.findByText(/Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés/)).toBeInTheDocument();

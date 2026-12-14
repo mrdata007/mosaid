@@ -45,6 +45,8 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   test_company: { status: 409, code: 'test_company' },
   // 1393: the paid-until correction needs a first payment
   no_payment_yet: { status: 409, code: 'no_payment_yet' },
+  // 1518 review B: a legacy monthly choice cannot take a new payment; record a quarterly or yearly choice first
+  monthly_closed: { status: 409, code: 'monthly_closed' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
   other_company: { status: 409, code: 'other_company' },
 });

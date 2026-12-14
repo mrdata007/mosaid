@@ -168,6 +168,26 @@ describe('admin routes: roles, flow, errors', () => {
     const badBody = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'gold', period: 'quarterly' });
     expect(badBody.status).toBe(400);
   });
+
+  it('1518 review B: an old monthly choice takes no new payment (409 monthly_closed, nothing written); a quarterly choice reopens it, no setup fee', async () => {
+    const co = await seedCompany(t, 'Mensuel HTTP');
+    const day = await today();
+    const base = `/admin/v1/companies/${co.companyId}`;
+    await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    // the row as a version before 1392 wrote it, on a company that already paid by hand (the 1518 guard is newer than it)
+    await t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE app.company_subscriptions SET period = 'monthly', amount_ht_centimes = 29900, list_ht_centimes = 29900, setup_ht_centimes = 0 WHERE company_id = $1`, [co.companyId]);
+      await q(`UPDATE companies SET plan_state = 'active', paid_until = $2::date + 20, grace_until = $2::date + 30 WHERE id = $1`, [co.companyId, day]);
+    });
+    const refused = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 35880, reference: 'VIR MENSUEL' });
+    expect([refused.status, refused.body.code]).toEqual([409, 'monthly_closed']);
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co.companyId])).toHaveLength(0);
+    await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 107640, reference: 'VIR TRIM' });
+    expect(paid.status).toBe(200);
+    expect(paid.body.data).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, ttcCentimes: 107640 });
+  });
 });
 
 describe('the RISMA invoice PDF', () => {

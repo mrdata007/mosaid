@@ -172,7 +172,10 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const agreedCentimes = agreed.trim() === '' ? null : dhToCentimes(agreed);
   const discount = agreedCentimes !== null && gridPrice !== null && agreedCentimes < gridPrice;
   const choiceOk = agreed.trim() === '' || (agreedCentimes !== null && agreedCentimes > 0 && (gridPrice === null || agreedCentimes <= gridPrice) && (!discount || discountWhy.trim().length >= 3));
-  const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany;
+  // 1518 review B: an old monthly choice never takes a new payment (the database refuses it: monthly_closed); staff record a
+  // quarterly or yearly choice first, at the next renewal. Its old invoices stay listed and printable below.
+  const monthlyClosed = d?.subscription?.period === 'monthly';
+  const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany && !monthlyClosed;
   const fixOk = /^\d{4}-\d{2}-\d{2}$/.test(fixDate);
 
   return (
@@ -226,6 +229,11 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                   <Row label={t('subscription.reference')}>
                     <bdi dir="ltr">{d.subscription.paymentRef}</bdi>
                   </Row>
+                  {monthlyClosed && (
+                    <p className="mo-adm-alert" role="note">
+                      {t('subscription.monthlyClosed')}
+                    </p>
+                  )}
                 </>
               ) : (
                 <Row label={t('subscription.plan')}>{t('subscription.noPlan')}</Row>
@@ -238,7 +246,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
               <button type="button" className="o-btn o-btn--secondary" disabled={mustCheck} onClick={() => start('choice')}>
                 {t('subscription.choose')}
               </button>
-              {d.subscription && (
+              {d.subscription && !monthlyClosed && (
                 <button type="button" className="o-btn o-btn--primary" disabled={!mayPay || mustCheck} onClick={() => start('pay')}>
                   {t('subscription.pay')}
                 </button>
