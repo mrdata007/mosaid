@@ -161,8 +161,8 @@ export const SALES_ENTRIES = [
 
   registerOp(quotesCreate, {
     // 0223: one function; with a clientEventId a repeat returns the same quote, without (NULL) a plain create as before.
-    sql: `SELECT app.create_quote_once($5::uuid, $1, $2::jsonb, $3, $4::date)::text AS id`,
-    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil, i.clientEventId ?? null],
+    sql: `SELECT app.create_quote_checked_once($5::uuid, $1, $2::jsonb, $3, $4::date, $6::boolean)::text AS id`,
+    params: (i) => [i.customerId, linesJson(i.lines), i.projectId, i.validUntil, i.clientEventId ?? null, i.expectedPricesIncludeVat ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
@@ -478,8 +478,8 @@ export const SALES_ENTRIES = [
 
   registerOp(invoicesCreate, {
     // 0074: replay-safe (same event + same content -> the same draft).
-    sql: `SELECT app.create_invoice_once($1, $2, $3::jsonb, $4::date, $5::date, $6)::text AS id`,
-    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId],
+    sql: `SELECT app.create_invoice_checked_once($1, $2, $3::jsonb, $4::date, $5::date, $6, $7::boolean)::text AS id`,
+    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId, i.expectedPricesIncludeVat ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),

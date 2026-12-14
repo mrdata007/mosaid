@@ -137,6 +137,14 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
   const company = useOp(meCompany, {});
   const pricesIncludeVat = company.data?.pricesIncludeVat ?? false;
   const [lines, setLines] = useState<Row[]>(() => source ? copiedInvoiceLines(source, pricesIncludeVat) : [blank()]);
+  const [reviewedBasis, setReviewedBasis] = useState(pricesIncludeVat);
+  const staleCopy = !!source && reviewedBasis !== pricesIncludeVat;
+  // Reset before painting the new basis. An uncertain write retains its exact body for replay.
+  if (staleCopy && !fixed && !busy) {
+    setLines(rows => rows.map(row => ({ ...row, price: '' })));
+    setReviewedBasis(pricesIncludeVat);
+    setRefusal('price_basis_changed');
+  }
   // after a refused "Créer": every problem is drawn (and follows the typing until it is fixed)
   const [showProblems, setShowProblems] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
@@ -195,7 +203,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
   };
 
   async function create() {
-    if (sending.current) return;
+    if (sending.current || (staleCopy && !write.fixed)) return;
     // a body not fixed yet: every problem is said at once, nothing is sent
     if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, lines).count > 0) {
       setShowProblems(true);
@@ -209,11 +217,20 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
     setProblem(null);
     setRefusal(null);
     try {
-      const r = await write.send(client, () => planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines)));
+      const r = await write.send(client, () => {
+        const plan = planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines));
+        return source && 'input' in plan
+          ? { input: { ...plan.input, expectedPricesIncludeVat: reviewedBasis } }
+          : plan;
+      });
       setFixed(write.fixed);
       if ('problem' in r) return setProblem(r.problem);
       if ('refusal' in r) {
         unsure.current = unsure.current || write.fixed;
+        if (r.refusal === 'price_basis_changed') {
+          setLines(rows => rows.map(row => ({ ...row, price: '' })));
+          await company.refetch();
+        }
         return setRefusal(r.refusal);
       }
       // made: nothing is lost any more, leaving needs no question
@@ -348,7 +365,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
       >
         <div className="o-new-invoice" ref={box} onKeyDownCapture={onBodyKeyDownCapture}>
           <p className="o-dialog__text">{source ? label('views:actionsMenu.invoiceCopy') : label(k('intro'))}</p>
-          {source && source.pricesIncludeVat !== pricesIncludeVat && <p role="alert">{label('views:actionsMenu.reenterPrices')}</p>}
+          {source && source.pricesIncludeVat !== pricesIncludeVat && refusal !== 'price_basis_changed' && <p role="alert">{label('views:actionsMenu.reenterPrices')}</p>}
           {customer ? (
             <p className="o-dialog__text">
               <strong>{label(k('customer'))}</strong>

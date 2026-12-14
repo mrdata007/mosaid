@@ -1,6 +1,6 @@
 -- The existing 2-argument entry point can also cancel sent orders. The gear's
 -- soft delete has its own precondition and event digest, checked under the row lock.
-CREATE FUNCTION app.cancel_purchase_order_once(p_event uuid, p_po_id uuid, p_draft_only boolean) RETURNS uuid
+CREATE OR REPLACE FUNCTION app.cancel_purchase_order_once(p_event uuid, p_po_id uuid, p_draft_only boolean) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$

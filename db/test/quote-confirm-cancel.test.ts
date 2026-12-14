@@ -1,5 +1,7 @@
 // 0049: the relaxed quotes check (a cancelled quote may have no number; draft <-> no number still
 // holds for every other status) and app.confirm_quote / app.cancel_quote at the database level.
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
@@ -53,6 +55,47 @@ describe('0049 quotes check', () => {
   });
 });
 
+describe('copy price basis', () => {
+  it('replays both draft removal migrations and keeps the checked writes callable', async () => {
+    for (const file of ['1511_quote_draft_removal', '1512_purchase_draft_removal']) {
+      await t.db.exec(readFileSync(new URL('../migrations/' + file + '.sql', import.meta.url), 'utf8'));
+    }
+    const roles = await t.asAdmin(q => q(`SELECT has_function_privilege('app_user', sig, 'EXECUTE') AS granted
+      FROM unnest(ARRAY['app.cancel_quote(uuid,boolean)', 'app.cancel_purchase_order_once(uuid,uuid,boolean)',
+       'app.create_quote_checked_once(uuid,uuid,jsonb,uuid,date,boolean)',
+       'app.create_invoice_checked_once(uuid,uuid,jsonb,date,date,uuid,boolean)']) AS t(sig)`));
+    expect(roles).toEqual(Array.from({ length: 4 }, () => ({ granted: true })));
+  });
+
+  it.each(['quotes', 'invoices'] as const)('%s rejects a stale HT or TTC preview with no draft or event', async (table) => {
+    const c = await seedInvoicing(t, 'TEST ' + table);
+    const setBasis = (ttc: boolean) => t.asUser(c.as('owner'), q => q('SELECT app.set_company_prices_include_vat($1)', [ttc]));
+    const sql = table === 'quotes'
+      ? 'SELECT app.create_quote_checked_once($1,$2,$3::jsonb,NULL,NULL,$4) AS id'
+      : 'SELECT app.create_invoice_checked_once($1,$2,$3::jsonb,NULL,NULL,NULL,$4) AS id';
+    const create = async (event: string, ttc: boolean) =>
+      (await t.asUser(c.as('ventes'), q => q<{ id: string }>(sql, [event, c.p.customer, LINES, ttc])))[0]!.id;
+    const read = () => t.asAdmin(q => q(`SELECT id, prices_include_vat AS ttc, ht_centimes::int AS net,
+      vat_centimes::int AS vat, ttc_centimes::int AS gross FROM ${table} WHERE company_id = $1 ORDER BY prices_include_vat`, [c.co.companyId]));
+    await setBasis(false);
+    const sourceEvent = randomUUID();
+    const source = await create(sourceEvent, false);
+    const original = { id: source, ttc: false, net: 20000, vat: 4000, gross: 24000 };
+    expect(await read()).toEqual([original]);
+    const event = randomUUID();
+    await setBasis(true);
+    await expect(create(event, false)).rejects.toThrow('price_basis_changed');
+    expect(await read()).toEqual([original]);
+    expect(await t.asAdmin(q => q('SELECT 1 FROM client_events WHERE company_id=$1 AND client_event_id=$2', [c.co.companyId, event]))).toEqual([]);
+    expect(await create(sourceEvent, false)).toBe(source);
+    const copy = await create(event, true);
+    await setBasis(false);
+    expect(await create(event, true)).toBe(copy);
+    await expect(create(randomUUID(), true)).rejects.toThrow('price_basis_changed');
+    expect(await read()).toEqual([original, { id: copy, ttc: true, net: 16667, vat: 3333, gross: 20000 }]);
+  });
+});
+
 describe('draft-only quote removal', () => {
   const remove = (id: string) => t.asUser(L.as('ventes'), x => x('SELECT app.cancel_quote($1, true)', [id]));
   it('keeps the unnumbered draft, lines, actor and cancellation date', async () => {
@@ -60,8 +103,8 @@ describe('draft-only quote removal', () => {
     await remove(id);
     const row = await t.asAdmin(q => q(
       `SELECT status::text, number, cancelled_by, cancelled_at IS NOT NULL AS dated,
-              (SELECT count(*)::int FROM quote_lines WHERE quote_id = a.id) AS lines
-         FROM quotes a WHERE id = $1`, [id]));
+              (SELECT count(*)::int FROM quote_lines WHERE quote_id = a.id AND company_id = a.company_id) AS lines
+         FROM quotes a WHERE id = $1 AND company_id = $2`, [id, L.co.companyId]));
     expect(row).toEqual([{ status: 'cancelled', number: null, cancelled_by: L.co.userIds.ventes, dated: true, lines: 1 }]);
     await expect(remove(id)).rejects.toThrow('already_decided');
   });
@@ -72,7 +115,7 @@ describe('draft-only quote removal', () => {
     await expect(remove(id)).rejects.toThrow('already_decided');
     await t.asUser(L.as('ventes'), q => q('SELECT app.confirm_quote($1)', [id]));
     await expect(remove(id)).rejects.toThrow('already_decided');
-    expect(await t.asAdmin(q => q('SELECT status::text, cancelled_at FROM quotes WHERE id=$1', [id])))
+    expect(await t.asAdmin(q => q('SELECT status::text, cancelled_at FROM quotes WHERE id=$1 AND company_id=$2', [id, L.co.companyId])))
       .toEqual([{ status: 'accepted', cancelled_at: null }]);
   });
 

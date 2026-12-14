@@ -232,6 +232,7 @@ export const DB_CODES = [
   // 0653: Taxes "Nouveau" on a rate already in the company's list (nothing renamed)
   'vat_rate_exists',
   'invalid_transition',
+  'price_basis_changed',
   'last_owner',
   'mentions_unverified',
   'missing_mentions',

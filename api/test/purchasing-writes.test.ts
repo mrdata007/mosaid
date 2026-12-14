@@ -170,9 +170,9 @@ describe('Achats writes', () => {
     const remove = { clientEventId: randomUUID(), purchaseOrderId: other, draftOnly: true };
     expect((await op('purchase_orders.cancel', tok(L, 'achats'), remove)).status).toBe(200);
     expect((await op('purchase_orders.cancel', tok(L, 'achats'), remove)).status).toBe(200);
-    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1', [other])).toEqual([{ s: 'cancelled', n: null }]);
+    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1 AND company_id = $2', [other, L.co.companyId])).toEqual([{ s: 'cancelled', n: null }]);
     expect((await op('purchase_orders.cancel', tok(L, 'owner'), { clientEventId: randomUUID(), purchaseOrderId: d })).status).toBe(200);
-    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1', [d])).toEqual([{ s: 'cancelled', n: null }]);
+    expect(await sql('SELECT status::text AS s, number AS n FROM purchase_orders WHERE id = $1 AND company_id = $2', [d, L.co.companyId])).toEqual([{ s: 'cancelled', n: null }]);
     expect(await op('purchase_orders.send', tok(L, 'owner'), { clientEventId: randomUUID(), purchaseOrderId: d })).toMatchObject({
       status: 409,
       body: { code: 'already_decided' },

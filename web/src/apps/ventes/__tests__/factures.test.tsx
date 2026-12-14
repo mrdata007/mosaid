@@ -3,13 +3,13 @@
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
 import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -50,14 +50,15 @@ function renderAt(path: string, opts: { permissions?: string[]; invoicing?: Invo
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const queryClient = createQueryClient();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, user: userEvent.setup(), inv: s.inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, queryClient, user: userEvent.setup(), inv: s.inv, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(7000 + i).padStart(12, '0')}`);
@@ -650,6 +651,44 @@ describe('V5 screens', () => {
       expect(lines[0]).not.toHaveProperty('lineId');
       expect(copiedInvoiceLines(source, !basis).every((l) => l.price === '')).toBe(true);
     }
+  });
+
+  it('a refreshed company while Dupliquer is open invalidates both prices before even a double click', async () => {
+    const invoice = { ...demoInvoice('posted', demoOrder('invoiced')), pricesIncludeVat: false };
+    const { user, calls, queryClient } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`,
+      { first: [fixture(invoicesGet, invoice)] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    const copy = within(await screen.findByRole('dialog'));
+    const fields = () => copy.getAllByLabelText(/^Prix unitaire, ligne/);
+    expect(fields()).toHaveLength(2);
+    for (const field of fields()) expect(field).not.toHaveValue('');
+    await act(async () => {
+      queryClient.setQueriesData({ queryKey: ['me.company'] }, (current: unknown) =>
+        current && typeof current === 'object' ? { ...current, pricesIncludeVat: true } : current);
+    });
+    expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
+    await waitFor(() => { for (const field of fields()) expect(field).toHaveValue(''); });
+    await user.dblClick(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('a basis change while the copy is open clears the prices before another write', async () => {
+    const invoice = { ...demoInvoice('posted', demoOrder('invoiced')), pricesIncludeVat: false };
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, {
+      first: [fixture(invoicesGet, invoice), failure(invoicesCreate, 409, 'price_basis_changed')],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    const copy = within(await screen.findByRole('dialog'));
+    const prices = () => copy.getAllByLabelText(/^Prix unitaire, ligne/);
+    expect(prices()[0]).not.toHaveValue('');
+    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
+    expect(calls('invoices.create')[0]!.input).toMatchObject({ expectedPricesIncludeVat: false });
+    for (const input of prices()) expect(input).toHaveValue('');
+    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    expect(calls('invoices.create')).toHaveLength(1);
   });
 
   it('the gear offers a draft copy and a private link on posted invoices, never removal', async () => {

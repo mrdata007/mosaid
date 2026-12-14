@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
+import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -16,7 +17,7 @@ import { QUOTE_PATH, recordPath } from './links';
 export function draftFromSale(source: Order | Quote, pricesIncludeVat: boolean, clientEventId: string): OpInput<typeof quotesCreate> | null {
   if (source.pricesIncludeVat !== pricesIncludeVat) return null;
   return {
-    clientEventId, customerId: source.customerId, projectId: null, validUntil: null,
+    clientEventId, customerId: source.customerId, projectId: null, validUntil: null, expectedPricesIncludeVat: pricesIncludeVat,
     lines: source.lines.map((line) => ({
       ...(line.itemId ? { itemId: line.itemId } : {}),
       ...(line.unitId ? { unitId: line.unitId } : {}),
@@ -38,8 +39,9 @@ export function CopyToQuoteDialog({ rec, onClose }: { rec: Order | Quote; onClos
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [basisChanged, setBasisChanged] = useState(false);
   const quote = 'quoteDate' in rec;
-  const input = company.data && draftFromSale(rec, company.data.pricesIncludeVat, event);
+  const input = !basisChanged && company.data && draftFromSale(rec, company.data.pricesIncludeVat, event);
 
   async function create() {
     if (!input || inFlight.current) return;
@@ -52,7 +54,10 @@ export function CopyToQuoteDialog({ rec, onClose }: { rec: Order | Quote; onClos
       onClose();
       void navigate(recordPath(QUOTE_PATH, id));
     } catch (e) {
-      setError(e);
+      if (e instanceof ApiFailure && e.code === 'price_basis_changed') {
+        setBasisChanged(true);
+        void company.refetch();
+      } else setError(e);
     } finally {
       setBusy(false);
       inFlight.current = false;

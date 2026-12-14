@@ -163,6 +163,7 @@ export const quotesGet = defineOp({
 export const quotesCreate = defineOp({
   name: 'quotes.create',
   input: z.strictObject({
+    expectedPricesIncludeVat: z.boolean().optional(),
     customerId: Id,
     lines: Lines,
     projectId: Id.nullable().default(null),
@@ -297,6 +298,7 @@ export const ordersGet = defineOp({
 export const invoicesCreate = defineOp({
   name: 'invoices.create',
   input: z.strictObject({
+    expectedPricesIncludeVat: z.boolean().optional(),
     /** 0074: replay-safe (a double click makes one draft). Same id + same content -> the same draft; other content -> invalid_event. */
     clientEventId: Id,
     customerId: Id,

@@ -191,7 +191,7 @@ describe('POST /v1/sales/send-document', () => {
     const inv = await createInvoice(t, C.as('office'), C.p.customer, [serviceLine(15_000)]);
     await approveInvoiceText(t, C, inv);
     await postInvoice(t, C.as('office'), inv);
-    const [line] = await admin<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1', [inv]);
+    const [line] = await admin<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id = $1 AND company_id = $2', [inv, C.co.companyId]);
     const [credit] = await t.asUser(C.as('office'), (q) => q<{ id: string }>(
       'SELECT app.create_credit_note($1, $2::jsonb) AS id', [inv, JSON.stringify([{ invoice_line_id: line!.id, qty: 1 }])],
     ));
@@ -207,7 +207,7 @@ describe('POST /v1/sales/send-document', () => {
     expect(mail.subject).toMatch(/^Avoir AV-\d{4}-\d{4} — /);
     expect(mail.attachments![0]!.name).toMatch(/^AV-\d{4}-\d{4}\.pdf$/);
     expect(salesMailSubject('credit_note', 'ar', 'AV-1', 'TEST')).toBe('إشعار دائن AV-1 — TEST');
-    expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'invoice' AND record_id = $1", [id])).toHaveLength(1);
+    expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'invoice' AND record_id = $1 AND company_id = $2", [id, C.co.companyId])).toHaveLength(1);
   });
 
   it('a draft invoice is refused; a confirmed invoice is sent with its PDF and is not "marked" (no such state)', async () => {
