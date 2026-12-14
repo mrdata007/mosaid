@@ -17,6 +17,7 @@
     "count": "النتائج",
     "htCentimes": "المجموع دون ضريبة",
     "ttcCentimes": "المجموع مع الضريبة",
+    "openingCentimes": "الأرصدة الافتتاحية",
     "openCentimes": "المبلغ المتبقي"
   },
   "exportFile": {

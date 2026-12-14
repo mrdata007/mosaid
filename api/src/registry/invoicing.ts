@@ -240,11 +240,15 @@ export const INVOICING_ENTRIES = [
                  -- BTP-007 / FIN-04: the footer sums the POSTED documents shown (a draft or cancelled row is not
                  -- counted). An opening (kind 'opening', imported balance, posted) carries one amount (TTC, VAT not
                  -- split): in the TTC sum like its Total cell, out of the HT sum, where its cell is blank (null when
-                 -- every posted row is an opening). Revenue reports still leave openings out.
+                 -- every posted row is an opening). Revenue reports still leave openings out. openingCentimes = the
+                 -- openings' share of ttcCentimes (the summary bar shows TTC - openings next to HT, openings apart).
                  (SELECT json_build_object('count', count(*)::int,
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'posted') THEN NULL
                                                               ELSE coalesce(sum(ht_centimes) FILTER (WHERE status = 'posted' AND kind <> 'opening'), 0) END::bigint,
                                            'ttcCentimes', coalesce(sum(ttc_centimes) FILTER (WHERE status = 'posted'), 0)::bigint,
+                                           -- the openings inside ttcCentimes, so a summary can show HT / TTC over the same
+                                           -- invoices and the openings apart (display only; no stored amount changes)
+                                           'openingCentimes', coalesce(sum(ttc_centimes) FILTER (WHERE status = 'posted' AND kind = 'opening'), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(

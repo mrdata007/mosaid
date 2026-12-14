@@ -17,6 +17,7 @@
     "count": "Résultats",
     "htCentimes": "Total HT",
     "ttcCentimes": "Total TTC",
+    "openingCentimes": "Soldes d'ouverture",
     "openCentimes": "Reste à payer"
   },
   "exportFile": {

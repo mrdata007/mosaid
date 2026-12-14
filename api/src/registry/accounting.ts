@@ -370,6 +370,8 @@ export const ACCOUNTING_ENTRIES = [
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'confirmed') THEN NULL
                                                               ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE status = 'confirmed' AND kind <> 'opening'), 0) END::bigint,
                                            'ttcCentimes', coalesce(sum(total_centimes) FILTER (WHERE status = 'confirmed'), 0)::bigint,
+                                           -- the openings inside ttcCentimes (summary bar: TTC - openings next to HT, openings apart)
+                                           'openingCentimes', coalesce(sum(total_centimes) FILTER (WHERE status = 'confirmed' AND kind = 'opening'), 0)::bigint,
                                            'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
                     FROM base) AS totals,
                  (SELECT json_agg(json_build_object(

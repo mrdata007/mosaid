@@ -234,11 +234,11 @@ describe('open amounts, allocate, release, status', () => {
     // Totals: the whole filtered set (not the page), equal to the database's own sums.
     type Tot = Page & { totals: { count: number; htCentimes: number; ttcCentimes: number } };
     const t0 = await data<Tot>('invoices.list', tok(L, 'finance'), {});
-    const sums = (await t.asAdmin((q) => q<{ n: number; ht: string; ttc: string }>(
-      "SELECT count(*)::int AS n, sum(ht_centimes) FILTER (WHERE kind <> 'opening' AND status = 'posted')::text AS ht, sum(ttc_centimes) FILTER (WHERE status = 'posted')::text AS ttc FROM invoices WHERE company_id = $1", [L.co.companyId])))[0]!;
+    const sums = (await t.asAdmin((q) => q<{ n: number; ht: string; ttc: string; op: string }>(
+      "SELECT count(*)::int AS n, sum(ht_centimes) FILTER (WHERE kind <> 'opening' AND status = 'posted')::text AS ht, sum(ttc_centimes) FILTER (WHERE status = 'posted')::text AS ttc, coalesce(sum(ttc_centimes) FILTER (WHERE kind = 'opening' AND status = 'posted'), 0)::text AS op FROM invoices WHERE company_id = $1", [L.co.companyId])))[0]!;
     // BTP-007 / FIN-04: TTC = the posted rows shown (openings included); HT leaves openings out (VAT not split); drafts out; count and openCentimes keep them.
     // 0076: openCentimes = the sum of the documents' open amounts (checked page by page below).
-    expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc), openCentimes: expect.any(Number) });
+    expect(t0.totals).toEqual({ count: sums.n, htCentimes: Number(sums.ht), ttcCentimes: Number(sums.ttc), openingCentimes: Number(sums.op), openCentimes: expect.any(Number) });
     const full = await data<Tot>('invoices.list', tok(L, 'finance'), { filters: ['unpaid'] });
     let seen = 0;
     let ttc = 0; // posted rows (openings included), as the footer
