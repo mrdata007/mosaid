@@ -113,65 +113,104 @@
   list-style: none;
 }
 
+.o-pa[data-bureau] > .o-content {
+  max-inline-size: none;
+  padding: var(--mo-s-3) var(--bureau-pad);
+}
+
+.o-pa[data-bureau] {
+  --o-pa-gap: var(--mo-s-4);
+  --o-pa-radius: var(--bureau-radius);
+  --o-pa-touch: var(--bureau-hit);
+}
+
+.o-pa-months .o-pa-runs {
+  container-type: inline-size;
+  gap: var(--o-pa-gap);
+}
+
 .o-pa-run {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--o-color-border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--mo-s-3);
+  padding: var(--mo-s-5);
   border-radius: var(--o-pa-radius);
   background: var(--o-color-surface);
-  color: var(--o-color-text);
+  box-shadow: var(--bureau-shadow);
+  color: var(--mo-text);
 }
 
-.o-pa-run:hover,
-.o-pa-run:focus-visible {
-  border-color: var(--o-color-primary);
-}
-
-.o-pa-run[data-status='annule'] {
-  opacity: 0.7;
+.o-pa-run:is(:hover, :focus-visible) {
+  outline: var(--mo-s-1) solid var(--bureau-link);
+  text-decoration: none;
 }
 
 .o-pa-run__head {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--mo-s-3);
   align-items: center;
 }
 
 .o-pa-run__month {
-  font-size: 1.125rem;
-  font-weight: var(--o-font-weight-bold);
-  color: var(--o-color-text-strong);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  font: var(--mo-weight-wordmark) var(--mo-text-xl)/var(--mo-leading-tight) var(--mo-font-display);
   text-transform: capitalize;
 }
 
-.o-pa-run__people {
-  color: var(--o-color-muted);
-  font-size: 0.875rem;
+.o-pa-run__month svg, .o-pa-run__arrow, .o-pa-months .o-btn svg {
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+  flex: none;
 }
 
-.o-pa-run__figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 8px 16px;
+.o-pa-run__month svg { color: var(--bureau-link); }
+.o-pa-run__arrow {
+  grid-area: 1 / -2 / 2 / -1;
+  place-self: center;
+  color: var(--bureau-link);
 }
-
+.o-pa-run__people { grid-column: 1 / -1; color: var(--mo-muted); }
+.o-pa-run__figures { display: grid; grid-column: 1 / -1; gap: var(--mo-s-3); }
 .o-pa-run__fig {
   display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mo-s-2) var(--mo-s-3);
+  font-weight: var(--mo-weight-bold);
 }
 
-.o-pa-run__fig-label {
-  color: var(--o-color-muted);
-  font-size: 0.8125rem;
+.o-pa-run__fig-label { color: var(--mo-muted); font-size: var(--mo-text-sm); font-weight: var(--mo-weight-bold); }
+.o-pa-run__fig:first-child {
+  color: var(--design-positive-ink);
+  background: var(--design-positive-bg);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-radius: var(--mo-r-md);
+}
+.o-pa-run__fig:first-child .o-pa-run__fig-label { color: inherit; }
+.o-pa-run__fig-main { font-size: var(--mo-text-xl); font-weight: var(--mo-weight-wordmark); }
+.o-pa-run__fig > :last-child { margin-inline-start: auto; text-align: end; }
+.o-pa-run .mo-money { color: inherit; }
+
+@container (width >= 47em) {
+  .o-pa-run { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; column-gap: var(--bureau-gap); }
+  .o-pa-run__people { grid-column: 1; align-self: start; }
+  .o-pa-run__figures { grid-area: 1 / 2 / 3 / 3; grid-template-columns: 1.5fr 1fr 1fr; align-items: center; gap: var(--bureau-gap); }
+  .o-pa-run__fig { flex-direction: column; align-items: flex-end; text-align: end; }
+  .o-pa-run__fig:first-child { padding-block: var(--mo-s-4); }
+  .o-pa-run__arrow { grid-row: 1 / 3; }
 }
 
-.o-pa-run__fig-main {
-  font-size: 1.125rem;
-  font-weight: var(--o-font-weight-bold);
+@media (width < 48em) {
+  html[data-customer] .o-pa-months[data-bureau] > .o-cp { padding-inline: var(--mo-s-4); }
+  .o-pa-months[data-bureau] .o-cp__start .o-breadcrumbs__title { font-size: var(--mo-touch-text-md); }
+  .o-pa-months[data-bureau] .o-content { padding-inline: var(--mo-s-4); }
+  .o-pa-months .o-cp__start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mo-s-3); inline-size: 100%; }
+  .o-pa-months .o-pa-run { padding: var(--mo-s-4); }
+  .o-pa-months .o-pa-run__month { font-size: var(--mo-text-lg); }
 }
 
 /* ---- the run ---- */
