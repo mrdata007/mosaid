@@ -16,6 +16,7 @@ import { DECONSTRUCTION_LIST, NOMENCLATURES_LIST } from './configuration';
 import { ConsommationsPage } from './consommations';
 import { ORDRE_FORM, ORDRES_KANBAN, ORDRES_LIST } from './ordres';
 import { FICHE_FORM, FICHES_LIST } from './produits';
+import '../../views/bureau/bureau.css';
 import './fabrication.css';
 
 export const SCREENS: AppScreens = {

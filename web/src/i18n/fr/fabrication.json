@@ -254,6 +254,17 @@
   },
   "usages": {
     "title": "Consommations à valider",
+    "summary": "File de contrôle",
+    "queueTotal": "En attente",
+    "queueCheck": "À vérifier",
+    "queueReady": "Prêtes à valider",
+    "filters": {
+      "label": "Filtrer la file",
+      "all": "Toutes",
+      "needsCheck": "À vérifier",
+      "ready": "Prêtes"
+    },
+    "filteredEmpty": "Aucune ligne pour ce filtre.",
     "empty": "Aucune consommation à valider.",
     "openRun": "Ouvrir l'ordre",
     "confirm": "Valider",

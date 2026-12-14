@@ -19,6 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { qtyInput } from '../../views/form/parse';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
@@ -94,92 +95,98 @@ function RunOverview({ run }: { run: Run }) {
       {run.steps.length === 0 ? (
         <p className="o-fab-none">{label(k('noSteps'))}</p>
       ) : (
-        <table className="o-fab-table" aria-label={label(k('steps'))}>
-          <thead>
-            <tr>
-              <th>{label(k('step'))}</th>
-              <th data-num>{label(k('minutes'))}</th>
-              {stepLabour && <th data-num>{label('fabrication:runs.fields.labour')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {run.steps.map((s) => (
-              <tr key={s.stepId} data-inactive={!s.active || undefined}>
-                <td>{stepName.get(s.stepId)}</td>
-                <td data-num>{minutesText(s.minutes)}</td>
-                {stepLabour && <td data-num>{s.labourCentimes !== null && <Money centimes={s.labourCentimes} />}</td>}
+        <div className="o-fab-card-table">
+          <table className="o-fab-table" aria-label={label(k('steps'))}>
+            <thead>
+              <tr>
+                <th>{label(k('step'))}</th>
+                <th data-num>{label(k('minutes'))}</th>
+                {stepLabour && <th data-num>{label('fabrication:runs.fields.labour')}</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {run.steps.map((s) => (
+                <tr key={s.stepId} data-inactive={!s.active || undefined}>
+                  <td>{stepName.get(s.stepId)}</td>
+                  <td data-num>{minutesText(s.minutes)}</td>
+                  {stepLabour && <td data-num>{s.labourCentimes !== null && <Money centimes={s.labourCentimes} />}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <h2 className="o-fab-h2">{label(k('work'))}</h2>
       {run.work.length === 0 ? (
         <p className="o-fab-none">{label(k('noWork'))}</p>
       ) : (
-        <table className="o-fab-table" aria-label={label(k('work'))}>
-          <thead>
-            <tr>
-              <th>{label(k('step'))}</th>
-              <th>{label(k('employee'))}</th>
-              <th data-num>{label(k('minutes'))}</th>
-              {workLabour && <th data-num>{label('fabrication:runs.fields.labour')}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {run.work.map((w) => (
-              <tr key={`${w.stepId}-${w.employeeId}`}>
-                <td>{stepName.get(w.stepId) ?? ''}</td>
-                <td>{nameOf(w.employeeId)}</td>
-                <td data-num>{minutesText(w.minutes)}</td>
-                {workLabour && <td data-num>{w.labourCentimes !== null && <Money centimes={w.labourCentimes} />}</td>}
+        <div className="o-fab-card-table">
+          <table className="o-fab-table" aria-label={label(k('work'))}>
+            <thead>
+              <tr>
+                <th>{label(k('step'))}</th>
+                <th>{label(k('employee'))}</th>
+                <th data-num>{label(k('minutes'))}</th>
+                {workLabour && <th data-num>{label('fabrication:runs.fields.labour')}</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {run.work.map((w) => (
+                <tr key={`${w.stepId}-${w.employeeId}`}>
+                  <td>{stepName.get(w.stepId) ?? ''}</td>
+                  <td>{nameOf(w.employeeId)}</td>
+                  <td data-num>{minutesText(w.minutes)}</td>
+                  {workLabour && <td data-num>{w.labourCentimes !== null && <Money centimes={w.labourCentimes} />}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <h2 className="o-fab-h2">{label(k('components'))}</h2>
       {run.usages.length === 0 ? (
         <p className="o-fab-none">{label(k('noComponents'))}</p>
       ) : (
-        <table className="o-fab-table" aria-label={label(k('components'))}>
-          <thead>
-            <tr>
-              <th>{label('fabrication:runs.lines.item')}</th>
-              <th>{label('fabrication:runs.lines.direction')}</th>
-              <th data-num>{label('fabrication:runs.lines.qty')}</th>
-              <th>{label('fabrication:runs.lines.unit')}</th>
-              <th>{label('fabrication:runs.lines.status')}</th>
-              <th>{label(k('employee'))}</th>
-              {usageValue && <th data-num>{label(k('value'))}</th>}
-              {canReverse && <th />}
-            </tr>
-          </thead>
-          <tbody>
-            {run.usages.map((u) => (
-              <tr key={u.id}>
-                <td>{[u.itemCode, u.itemName].join(' ')}</td>
-                <td>{tf(`usage.direction.${u.direction}`)}</td>
-                <td data-num>{usedQtyText(u)}</td>
-                <td>{u.unitCode}</td>
-                <td>{tf(`usage.status.${u.status}`)}</td>
-                <td>{nameOf(u.employeeId)}</td>
-                {usageValue && <td data-num>{u.valueCentimes !== null && <Money centimes={u.valueCentimes} />}</td>}
-                {canReverse && (
-                  <td>
-                    {u.status === 'confirmed' && u.stockMovementId && (
-                      <button type="button" className="o-btn o-btn--secondary o-fab-rowbtn" onClick={() => setReversing(u.id)}>
-                        {label(k('reverse'))}
-                      </button>
-                    )}
-                  </td>
-                )}
+        <div className="o-fab-card-table">
+          <table className="o-fab-table" aria-label={label(k('components'))}>
+            <thead>
+              <tr>
+                <th>{label('fabrication:runs.lines.item')}</th>
+                <th>{label('fabrication:runs.lines.direction')}</th>
+                <th data-num>{label('fabrication:runs.lines.qty')}</th>
+                <th>{label('fabrication:runs.lines.unit')}</th>
+                <th>{label('fabrication:runs.lines.status')}</th>
+                <th>{label(k('employee'))}</th>
+                {usageValue && <th data-num>{label(k('value'))}</th>}
+                {canReverse && <th />}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {run.usages.map((u) => (
+                <tr key={u.id}>
+                  <td>{[u.itemCode, u.itemName].join(' ')}</td>
+                  <td>{tf(`usage.direction.${u.direction}`)}</td>
+                  <td data-num>{usedQtyText(u)}</td>
+                  <td>{u.unitCode}</td>
+                  <td>{tf(`usage.status.${u.status}`)}</td>
+                  <td>{nameOf(u.employeeId)}</td>
+                  {usageValue && <td data-num>{u.valueCentimes !== null && <Money centimes={u.valueCentimes} />}</td>}
+                  {canReverse && (
+                    <td>
+                      {u.status === 'confirmed' && u.stockMovementId && (
+                        <button type="button" className="o-btn o-btn--secondary o-fab-rowbtn" onClick={() => setReversing(u.id)}>
+                          {label(k('reverse'))}
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {reversing && <ReverseDialog usageId={reversing} onClose={() => setReversing(null)} />}
     </div>
@@ -267,7 +274,7 @@ export function RunOverviewPage() {
     return <RunOverview run={q.data} />;
   };
   return (
-    <div className="o-fab-page">
+    <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
       <div className="o-content o-fab-content">{body()}</div>
     </div>
@@ -343,7 +350,7 @@ export function AtelierPage() {
     );
   };
   return (
-    <div className="o-fab-page">
+    <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel
         start={<Breadcrumbs crumbs={a.crumbs} />}
         end={
