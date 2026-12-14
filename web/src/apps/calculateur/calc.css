@@ -190,6 +190,11 @@
 
 .o-calc-measures { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .o-calc-measure { display: inline-flex; align-items: center; gap: 4px; }
+.o-calc-measures .o-field__label { display: grid; gap: var(--mo-s-2); min-inline-size: 0; }
+.o-calc-measures .o-calc-measure { min-inline-size: 0; gap: var(--mo-s-2); }
+.o-calc-measures .o-calc-big-input { flex: 1; min-inline-size: 0; }
+.o-calc-measures .o-calc-unit { flex: none; white-space: nowrap; }
+.o-calc-version-action.o-btn { min-block-size: var(--mo-s-10); }
 .o-calc-group { margin: 12px 0 4px; font-size: 1rem; }
 .o-calc-section { margin-block: 8px; padding-block: 8px; border-block-start: 1px solid var(--o-color-border); }
 .o-calc-section[data-mode='per_unit'] { padding-inline-start: 8px; border-inline-start: 3px solid var(--o-color-primary); }

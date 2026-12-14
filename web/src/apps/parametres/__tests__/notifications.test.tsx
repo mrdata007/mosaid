@@ -32,7 +32,7 @@ const ROWS: OpOutput<typeof mailOutboxList> = [
   },
 ];
 
-function mount(o: { isOwner?: boolean; settings?: Settings; prefs?: Prefs } = {}) {
+function mount(o: { isOwner?: boolean; settings?: Settings; prefs?: Prefs; rows?: typeof ROWS } = {}) {
   let settings = o.settings ?? OFF;
   let prefs = o.prefs ?? { marchesDigest: false, ownerSummary: false, canMarches: true, isOwner: o.isOwner ?? true };
   const transport = fixtureTransport(
@@ -48,7 +48,7 @@ function mount(o: { isOwner?: boolean; settings?: Settings; prefs?: Prefs } = {}
         prefs = { ...prefs, ...i.fields };
         return { ok: true as const };
       }),
-      fixture(mailOutboxList, ROWS),
+      fixture(mailOutboxList, o.rows ?? ROWS),
     ],
     SESSION,
   );
@@ -109,9 +109,22 @@ describe('E-mails automatiques (owner)', () => {
   it('the last sends: who, what, when (as the server gives it), status; never an address', async () => {
     mount();
     expect(await screen.findByText('Client Inventé')).toBeInTheDocument();
-    expect(screen.getByText('2026-11-16 08:00')).toBeInTheDocument();
+    const sent = screen.getByText('16/11/2026 08:00');
+    expect(sent).toBeInTheDocument();
+    expect(sent).toHaveAttribute('datetime', '2026-11-16T08:00');
+    expect(sent).toHaveAttribute('dir', 'ltr');
     expect(screen.getByText('Envoyé')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('@');
+  });
+
+  it('uses the local send time across midnight and the local creation time for an unsent message', async () => {
+    const row = { ...ROWS[0]!, createdLocal: '2026-12-31T23:58', sentLocal: '2027-01-01T00:01' };
+    mount({ rows: [row, {
+      ...row, id: '22222222-2222-4222-8222-222222222222', sentAt: null, sentLocal: null, status: 'queued',
+    }] });
+    expect(await screen.findByText('01/01/2027 00:01')).toHaveAttribute('datetime', row.sentLocal);
+    expect(screen.getByText('31/12/2026 23:58')).toHaveAttribute('datetime', row.createdLocal);
+    expect(screen.getByText('En attente')).toBeInTheDocument();
   });
 });
 

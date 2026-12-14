@@ -48,15 +48,16 @@ export interface PdfDeps {
  * only reused when it is byte-identical (else 409, review M1), so a layout change must move the id:
  *   v2 (W3-A1): adds the VAT per rate and the payment terms;
  *   v3 (D6): seller name printed once, legal form not repeated when in name, RC includes court city.
- * Old v1/v2 files stay where they are and are re-served when byte-identical; newly printed invoices use v3.
+ *   v4 (F20): the unit price heading identifies the document's stored HT or TTC basis.
+ * Old files stay where they are and are re-served only when byte-identical.
  */
-export const INVOICE_PDF_LAYOUT = 'v3';
+export const INVOICE_PDF_LAYOUT = 'v4';
 
 /**
  * A v4-shaped uuid fixed for one posted invoice (and one layout version): an HMAC of a server secret, so no
  * client can know it in advance and place a file there (review M1).
  */
-export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1' | 'v2' | typeof INVOICE_PDF_LAYOUT = INVOICE_PDF_LAYOUT): string {
+export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1' | 'v2' | 'v3' | typeof INVOICE_PDF_LAYOUT = INVOICE_PDF_LAYOUT): string {
   // v1 (before W3-A1) had no version in the input
   const h = createHmac('sha256', key).update(layout === 'v1' ? `mosaid-pdf:invoice:${invoiceId}` : `mosaid-pdf:invoice:${layout}:${invoiceId}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
@@ -71,6 +72,7 @@ export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 
 }
 
 export interface Header {
+  pricesIncludeVat?: boolean;
   number: number | null;
   year: number | null;
   status: string;
@@ -114,6 +116,7 @@ const frDate = (iso: string | null | undefined): string | null => (iso ? iso.spl
 
 /** purchase_orders.get as the PDF reads it (A3d). */
 interface PoHeader {
+  pricesIncludeVat: boolean;
   displayNumber: string | null;
   status: string;
   supplierId: string;
@@ -202,6 +205,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
 
   const doc: PdfDoc = {
     title,
+    unitPriceBasis: h.pricesIncludeVat === undefined ? null : h.pricesIncludeVat ? 'TTC' : 'HT',
     number,
     dates,
     draft,
@@ -244,7 +248,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
  */
 export function invoiceLayoutV1(doc: PdfDoc): PdfDoc {
   return {
-    ...doc,
+    ...invoiceLayoutV3(doc),
     seller: doc.legacySeller ?? doc.seller,
     buyer: doc.legacyBuyer ?? doc.buyer,
     vatBreakdown: null,
@@ -258,7 +262,11 @@ export function invoiceLayoutV1(doc: PdfDoc): PdfDoc {
  * and buyer headers. Used only to recognise a v2 file already stored for a posted invoice (same bytes = served).
  */
 export function invoiceLayoutV2(doc: PdfDoc): PdfDoc {
-  return { ...doc, seller: doc.legacySeller ?? doc.seller, buyer: doc.legacyBuyer ?? doc.buyer };
+  return { ...invoiceLayoutV3(doc), seller: doc.legacySeller ?? doc.seller, buyer: doc.legacyBuyer ?? doc.buyer };
+}
+
+export function invoiceLayoutV3(doc: PdfDoc): PdfDoc {
+  return { ...doc, unitPriceBasis: null };
 }
 
 export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
@@ -396,6 +404,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
         buyer: partyOf(legal.supplier, po.supplierName),
         // Typed-total lines (priceSource typed_total) have no unit price / rate: printed as a dash.
         lines: po.lines.map((l) => ({ description: l.itemName, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
+        unitPriceBasis: po.pricesIncludeVat ? 'TTC' : 'HT',
         totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
         creationDate: new Date(po.createdAt),
       };
@@ -422,11 +431,12 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
     const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), quoteLanguage(legal.buyerLanguage, body.data.lang));
     if (posted) {
-      // W3-A1 review N1 + D6: a posted invoice already printed with layout v1 or v2 is served from that stored file
+      // A posted invoice already printed with an older layout is served from that stored file
       // (byte-identical re-print), only when it matches the exact legacy rendering of this invoice (kind, mime, hash).
       for (const [ver, toLegacy] of [
         ['v1', invoiceLayoutV1],
         ['v2', invoiceLayoutV2],
+        ['v3', invoiceLayoutV3],
       ] as const) {
         const legacyId = postedInvoiceFileId(id, deps.idKey, ver);
         const stored = (await runOp(exec, ops.fileGet, token, { id: legacyId })) as { kind: string; mime: string; sha256: string; bytes: number } | null;

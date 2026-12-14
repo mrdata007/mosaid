@@ -24,6 +24,7 @@ import { QuoteSendDialog } from './send-document';
 import { QuoteCalcLink } from './calc-link';
 import { usePermissions } from '../../shell/context';
 import { itemPickSource, useItemName } from '../items-pick';
+import { purchasePicker } from '../PurchaseQuickCreate';
 import { salesVatNotice, vatOptionsFor, withVatNotice } from './vat2026';
 import { useOp } from '../../api/query';
 import type { ApiClient } from '../../api/client';
@@ -157,14 +158,14 @@ const quoteCustomers: Many2OneSource = withCustomerCreate(customers);
 
 /** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
 const catalogue = itemPickSource();
-const items: Many2OneSource = {
+const items: Many2OneSource = purchasePicker('item', {
   useOptions(text, onCreated, open) {
     const result = catalogue.useOptions(text, onCreated, open);
     const allowed = usePermissions().has('catalog.edit');
     const hint = allowed ? 'devisForm.productSetup' : 'devisForm.productAsk';
     return { ...result, hint: i18n.t(hint, { ns: 'ventes' }) };
   },
-};
+});
 
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
@@ -524,8 +525,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         wrap: true,
         get: (l) => l.item,
         set: (l, v) => {
-          const item = (v as Option | null) ?? null;
-          return item?.value === l.item?.value ? l : newItem(l, item);
+          const item = (v as (Option & { baseUnitId?: string }) | null) ?? null;
+          return item?.value === l.item?.value ? l : newItem(l, item, item?.baseUnitId);
         },
         source: items,
         useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '',

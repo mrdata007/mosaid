@@ -311,6 +311,7 @@ describe('PDFs purchase_order / rfq', () => {
     expect(rfq.text).toContain('CF-PDF');
     expect(rfq.text).not.toContain('BROUILLON');
     expect(rfq.text).not.toContain('Total TTC');
+    expect(rfq.text).not.toContain('Prix unitaire');
     const draft = await pdfOf(k, 'purchase_order', id);
     expect(draft.text).toContain('BROUILLON — sans valeur');
     expect(draft.text).not.toMatch(/BCF-/);
@@ -320,6 +321,7 @@ describe('PDFs purchase_order / rfq', () => {
     expect(sent.text).toContain(`Bon de commande ${num}`);
     expect(sent.text).not.toContain('BROUILLON');
     expect(sent.text).toContain('12,50'); // unit price HT
+    expect(sent.text).toContain('Prix unitaire HT');
     expect(sent.text).toContain('37,50 DH'); // HT
     expect(sent.text).toContain('7,50 DH'); // VAT
     expect(sent.text).toContain('45,00 DH'); // TTC

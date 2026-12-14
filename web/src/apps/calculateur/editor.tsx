@@ -1026,7 +1026,7 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
   const showCost = e.canPrice;
   const tone = empty || !showCost ? 'neutral' : marginTone(f.marginBp, e.minMarginBp);
   const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
-  const key = keyUnitValue(e, price);
+  const key = keyUnitValue(e, toPrice ? null : price);
   const perms = usePermissions();
   const own = useOp(calcOwnHints, { id: e.id }, { enabled: showCost && perms.has('purchase_prices.view') });
   const usual = own.data?.usualMarginBp ?? null;
@@ -1049,9 +1049,12 @@ function Result({ e, lang, tools, quoteAction }: { e: CalcEstimate; lang: Lang; 
         <span className="o-calc-bigprice__label">{t(e.quoteHtCentimes !== null ? 'editor.quotePrice' : 'editor.salePrice')}</span>
         {toPrice ? <span className="o-calc-bigprice__value">{t('editor.toPrice')}</span> : <bdi dir="ltr" className="o-calc-bigprice__value">{money(price)}</bdi>}
         {key && (
-          <span className="o-calc-bigprice__key">
-            {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
-          </span>
+          <>
+            <span className="o-calc-bigprice__key">
+              {t('editor.keyUnit', { unit: unitText(key.unit, lang) })} <bdi dir="ltr">{money(key.centimes)}</bdi>
+            </span>
+            <span className="o-calc-help">{t('editor.keyUnitRounding')}</span>
+          </>
         )}
       </div>
       {showCost && <dl className="o-calc-figures o-calc-figures--small">
