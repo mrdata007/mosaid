@@ -16,9 +16,9 @@
 <link rel="apple-touch-icon" href="../img/favicon_180.png">
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=85f456c8">
-<link rel="stylesheet" href="signup.css?v=554c4421">
+<link rel="stylesheet" href="signup.css?v=54fd2f20">
 <script src="../consent.js?v=ba2198d5" defer></script>
-<script src="signup.js?v=165ee697" defer></script>
+<script src="signup.js?v=094fde1d" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -123,11 +123,11 @@
         <span class="err" id="err-cgu"></span>
       </div>
 
-      <!-- 1522: "Données et IA" (filled from the published text by signup.js; hidden when none is published) -->
+      <!-- 1522: "Données et IA" (filled from the published text by signup.js; hidden when none is published). 1523: optional. -->
       <div class="fld signup-ia" id="ia-block" hidden>
         <label class="signup-cgu signup-ia__box" for="s-ia">
           <input id="s-ia" type="checkbox" name="ia_donnees" value="oui">
-          <span id="ia-checkbox"></span>
+          <span><span id="ia-checkbox"></span> <span class="signup-ia__opt">(facultatif)</span></span>
         </label>
         <p class="note" id="ia-summary"></p>
         <p class="note">En cochant cette case, « Écrire à Mosaid IA » est activé dès l’ouverture de votre compte. Vous pouvez le désactiver à tout moment dans Paramètres.</p>

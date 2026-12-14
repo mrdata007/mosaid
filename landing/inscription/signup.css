@@ -13,11 +13,19 @@
 .signup-status--err { background: #FDE6EA; color: #9E1029; }
 /* 1522: "Données et IA" box. The whole label is the touch target (>= 44px); the full text opens on the page. */
 .signup-ia__box { min-block-size: 44px; align-items: center; }
+.signup-ia__opt { color: #5B5E73; font-weight: 400; white-space: nowrap; }
 .signup-ia__more { min-block-size: 44px; margin-block-start: 4px; }
 .signup-ia__text { margin-block-start: 10px; padding: 14px 16px; border: 1px solid #DADBE6; border-radius: 12px; background: #fff; max-block-size: 60vh; overflow-y: auto; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; }
 .signup-ia__title { font-size: 17px; margin-block-end: 8px; }
 .signup-ia__popup { font-weight: 600; }
-.signup-ia__body { white-space: pre-wrap; }
+/* The body's small markdown (##, -, >, **bold**) built as DOM nodes by signup.js; same look as the app's terms screen. */
+.signup-ia__body h3, .signup-ia__body h4 { margin-block: 16px 6px; font-size: 1.15em; line-height: 1.35; }
+.signup-ia__body h4 { font-size: 1.05em; }
+.signup-ia__body p, .signup-ia__body ul { margin-block: 0 10px; }
+.signup-ia__body ul { padding-inline-start: 1.4em; list-style: disc; }
+.signup-ia__body li { margin-block-end: 4px; }
+.signup-ia__body blockquote { margin: 0 0 12px; padding-block: 6px; padding-inline: 10px; border-inline-start: 4px solid #DADBE6; background: #F6F6FA; }
+.signup-ia__body strong { font-weight: 700; }
 .signup-ia__draft { display: inline-block; padding: 2px 8px; border-radius: 8px; background: #FFF3D6; color: #6B4A00; font-size: 13px; }
 html[dir="rtl"] .signup-cgu { line-height: 1.5; }
 html[dir="rtl"] .signup-status { line-height: 1.6; }

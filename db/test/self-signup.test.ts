@@ -4,9 +4,11 @@
 // (expired unverified does NOT block), verified daily cap vs pending cap, single-use + 24h expiry,
 // company creation via admin_create_company_one_seat + 1380 activation_outbox, VERIFY_URL scrubbing,
 // 1457 lifecycle events firing on self-signup companies, 7-day purge, and RLS isolation.
-// 1522 (last block; its last test publishes a new 'ai_data' version): the 'ai_data' acceptance required once a text is
-// published, recorded for the owner; with it, Mosaid IA text chat and the calculator help ON (voice stays off).
+// 1522 (last block; its last test publishes a new 'ai_data' version): the 'ai_data' acceptance ticked on the form,
+// recorded for the owner; with it, Mosaid IA text chat and the calculator help ON (voice stays off).
+// 1523: the box is optional; unticked -> company created with no acceptance, switches off, wall closed.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
@@ -632,7 +634,7 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     expect(cols[0]!.d).toBe('false');
   });
 
-  it('text published: the page gets all of it, the box is required, the exact latest text only, nothing stored on refusal', async () => {
+  it('text published: the page gets all of it, the box is optional (1523), the exact latest text only when ticked, nothing stored on refusal', async () => {
     const fr = (await latestAiData('fr'))!;
     const ar = (await latestAiData('ar'))!;
     const page = await asRole<{ version: number; lang: string; title: string; summary: string; checkbox_label: string; popup: string; body: string; body_sha256: string; draft: boolean }>(
@@ -644,14 +646,81 @@ describe('1522: Mosaid IA text chat on at sign-up, ai_data acceptance ticked on 
     const p = page[0]!;
     expect(sha256([p.title, p.summary, p.checkbox_label, p.popup, p.body].join('\n\n'))).toBe(fr.sha);
 
+    // 1523: unticked is no longer refused (was ai_data_required in 1522); an incomplete tick is malformed.
     const none = uniqueSignup({ aiVersion: null });
-    await expect(submit(none)).rejects.toThrow('ai_data_required');
-    await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr' }))).rejects.toThrow('ai_data_required');
+    expect((await submit(none)).outcome).toBe('pending');
+    const partial = uniqueSignup({ aiVersion: fr.version, aiLang: 'fr' });
+    await expect(submit(partial)).rejects.toThrow('invalid_input');
     await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr', aiSha: 'b'.repeat(64) }))).rejects.toThrow('terms_outdated');
     await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'ar', aiSha: fr.sha }))).rejects.toThrow('terms_outdated');
     await expect(submit(uniqueSignup({ aiVersion: fr.version + 1, aiLang: 'fr', aiSha: fr.sha }))).rejects.toThrow('terms_outdated');
     await expect(submit(uniqueSignup({ aiVersion: fr.version, aiLang: 'fr', aiSha: fr.sha, ipHash: 'not-a-hash' }))).rejects.toThrow('invalid_input');
-    expect((await sql<{ n: number }>(`SELECT count(*)::int AS n FROM auth.self_signups WHERE owner_email = $1`, [none.email]))[0]!.n).toBe(0);
+    const stale = uniqueSignup({ aiVersion: fr.version, aiLang: 'fr', aiSha: 'c'.repeat(64) });
+    await expect(submit(stale)).rejects.toThrow('terms_outdated');
+    for (const refused of [partial, stale]) {
+      expect((await sql<{ n: number }>(`SELECT count(*)::int AS n FROM auth.self_signups WHERE owner_email = $1`, [refused.email]))[0]!.n).toBe(0);
+    }
+    // the unticked one is stored with no acceptance at all
+    expect((await sql<{ v: number | null; l: string | null; s: string | null; at: string | null; ip: string | null }>(
+      `SELECT ai_data_version AS v, ai_data_lang AS l, ai_data_sha256 AS s, ai_data_accepted_at::text AS at, ai_data_ip_hash AS ip
+         FROM auth.self_signups WHERE owner_email = $1`,
+      [none.email],
+    ))).toEqual([{ v: null, l: null, s: null, at: null, ip: null }]);
+  });
+
+  it('1523: unticked box with a text published -> company created, no acceptance, text chat / calculator help OFF, wall closed', async () => {
+    expect(await latestAiData('fr')).not.toBeNull();
+    // An IP hash sent without a ticked box is ignored (never stored on its own).
+    const s = uniqueSignup({ aiVersion: null, ipHash: IP });
+    const sub = await submit(s);
+    expect(sub.outcome).toBe('pending');
+    expect((await sql<{ v: number | null; ip: string | null }>(
+      `SELECT ai_data_version AS v, ai_data_ip_hash AS ip FROM auth.self_signups WHERE id = $1`, [sub.signup_id],
+    ))).toEqual([{ v: null, ip: null }]);
+    const ver = await verify(s.tokenHash);
+    expect(ver.outcome).toBe('verified');
+    expect(await company(ver.company_id!)).toEqual({
+      text_chat: false, text_chat_notice: null, text_chat_by: null, voice_chat: false, voice_chat_notice: null,
+    });
+    expect(await sql(`SELECT 1 FROM public.terms_acceptances WHERE company_id = $1 AND kind = 'ai_data'`, [ver.company_id])).toEqual([]);
+    expect(await wallOpen(ver.company_id!)).toBe(false);
+    expect(await calcSwitch(ver.company_id!)).toEqual([]);
+    expect(await calcState(ver.company_id!, ver.owner_user_id!)).toMatchObject({ suggest: false });
+    // The owner can accept later in the app, exactly like any company: then the wall opens.
+    const fr = (await latestAiData('fr'))!;
+    await t.asUser(owner(ver.company_id!, ver.owner_user_id!), (q) =>
+      q(`SELECT app.terms_accept('ai_data', $1, 'fr', $2, NULL)`, [fr.version, fr.sha]));
+    expect(await wallOpen(ver.company_id!)).toBe(true);
+  });
+
+  it('1523: unticked box on a reviewed sign-up approved by staff -> no switch, no acceptance', async () => {
+    const s = uniqueSignup({ ice: badModIce(9200), aiVersion: null });
+    const sub = await submit(s);
+    await verify(s.tokenHash);
+    const explTok = await makeStaffSession('exploitation');
+    const r = await asRole<{ r: { companyId: string } }>(
+      'app_staff',
+      `SELECT staff.approve_signup_once($1, $2, $3, $4, $5, $6, 7) AS r`,
+      [explTok, randomUUID(), sub.signup_id, 'Verified ICE certificate', sha256(randomBytes(32).toString('base64url')), FAKE_SEALED],
+    );
+    const id = r[0]!.r.companyId;
+    expect((await company(id)).text_chat).toBe(false);
+    expect(await wallOpen(id)).toBe(false);
+    expect(await calcSwitch(id)).toEqual([]);
+  });
+
+  it('1523 replays safely: same function, owner, grants, definer, search_path; unticked still goes through', async () => {
+    await t.db.exec(readFileSync(new URL('../migrations/1523_signup_ai_data_optional.sql', import.meta.url), 'utf8'));
+    const fn = await sql<{ owner: string; definer: boolean; config: string[]; auth_exec: boolean; public_exec: boolean; user_exec: boolean }>(
+      `SELECT pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer, p.proconfig AS config,
+              has_function_privilege('app_auth', p.oid, 'EXECUTE') AS auth_exec,
+              has_function_privilege('app_user', p.oid, 'EXECUTE') AS user_exec,
+              EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0) AS public_exec
+         FROM pg_proc p WHERE p.oid = 'auth.submit_self_signup(text, text, text, text, text, text, text, text, boolean, text, text, integer, integer, integer, text, text, text)'::regprocedure`,
+    );
+    expect(fn).toEqual([{ owner: 'app_owner', definer: true, config: ['search_path=auth, app, public, pg_temp'], auth_exec: true, public_exec: false, user_exec: false }]);
+    expect(await sql(`SELECT 1 FROM pg_proc WHERE proname = 'submit_self_signup' AND pronamespace = 'auth'::regnamespace`)).toHaveLength(1);
+    expect((await submit(uniqueSignup({ aiVersion: null }))).outcome).toBe('pending');
   });
 
   it('ticked box: stored on the sign-up, written for the owner at creation (audited as the owner), wall open, voice still off', async () => {

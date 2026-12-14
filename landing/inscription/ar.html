@@ -17,9 +17,9 @@
 <link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=85f456c8">
-<link rel="stylesheet" href="signup.css?v=554c4421">
+<link rel="stylesheet" href="signup.css?v=54fd2f20">
 <script src="../consent.js?v=ba2198d5" defer></script>
-<script src="signup.js?v=165ee697" defer></script>
+<script src="signup.js?v=094fde1d" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">الانتقال إلى المحتوى</a>
@@ -124,11 +124,11 @@
         <span class="err" id="err-cgu"></span>
       </div>
 
-      <!-- 1522: "Données et IA" (filled from the published text by signup.js; hidden when none is published) -->
+      <!-- 1522: "Données et IA" (filled from the published text by signup.js; hidden when none is published). 1523: optional. -->
       <div class="fld signup-ia" id="ia-block" hidden>
         <label class="signup-cgu signup-ia__box" for="s-ia">
           <input id="s-ia" type="checkbox" name="ia_donnees" value="oui">
-          <span id="ia-checkbox"></span>
+          <span><span id="ia-checkbox"></span> <span class="signup-ia__opt">(اختياري)</span></span>
         </label>
         <p class="note" id="ia-summary"></p>
         <p class="note">بتحديد هذه الخانة، تُفعَّل خدمة « الكتابة إلى مساعدك الذكي » منذ فتح حسابك. يمكنك إيقافها في أي وقت من الإعدادات.</p>

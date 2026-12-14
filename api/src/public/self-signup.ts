@@ -8,9 +8,10 @@
 //                                     (30-day trial) + queues 1380 sealed activation outbox (retried by sender),
 //                                     or routes 'to_review' to 'self_signup' with review:true (identical public answer).
 //   (No GET /verify: mail scanners prefetch links; creation requires an explicit POST from the confirm button.)
-// 1522: the form's "Données et IA" box (ia_donnees + ia_version / ia_langue / ia_sha256 of the text shown) is required
-// when a text is published; with it the new company starts with "Écrire à Mosaid IA" on and the owner's acceptance
-// recorded (keyed IP hash, as the in-app accept). Refusals: 400 { code: ai_data_required | terms_outdated, fields }.
+// 1522 + 1523: the form's "Données et IA" box (ia_donnees + ia_version / ia_langue / ia_sha256 of the text shown) is
+// OPTIONAL (1523): all four fields or none. Ticked -> the new company starts with "Écrire à Mosaid IA" on and the
+// owner's acceptance recorded (keyed IP hash, as the in-app accept); not ticked -> the sign-up goes through with no
+// acceptance (AI off, the owner may accept later in the app). Refusal: 400 { code: terms_outdated, fields }.
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08), company creation.
 import type { KeyObject } from 'node:crypto';
 import { adminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
@@ -58,7 +59,7 @@ export const SelfSignupSchema = z
     telephone: MoroccanPhone,
     langue: z.enum(['fr', 'ar']),
     cgu: AcceptedCgu,
-    // 1522: the "Données et IA" box and the exact text it was ticked on (all four, or none when not ticked).
+    // 1522: the "Données et IA" box and the exact text it was ticked on (all four, or none when not ticked: 1523).
     ia_donnees: AcceptedCgu.optional(),
     ia_version: z.coerce.number().int().min(1).max(9999).optional(),
     ia_langue: z.enum(['fr', 'ar']).optional(),
@@ -69,8 +70,10 @@ export const SelfSignupSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
-    if (v.ia_donnees && (v.ia_version === undefined || v.ia_langue === undefined || v.ia_sha256 === undefined)) {
-      ctx.addIssue({ code: 'custom', path: ['ia_donnees'], message: 'ai_data_text_missing' });
+    // 1523: optional as a group: all four present (box ticked on that exact text) or all four absent.
+    const given = [v.ia_donnees, v.ia_version, v.ia_langue, v.ia_sha256].filter((x) => x !== undefined).length;
+    if (given !== 0 && given !== 4) {
+      ctx.addIssue({ code: 'custom', path: ['ia_donnees'], message: 'ai_data_incomplete' });
     }
   });
 
@@ -254,8 +257,8 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
     const verifyPath = d.langue === 'ar' ? '/inscription/ar.html' : '/inscription/';
     const verifyUrl = `${origin}${verifyPath}#v=${token}`;
 
-    // 1522: the box ticked -> the text it was ticked on + the keyed IP hash; not ticked -> NULLs (the database
-    // refuses with ai_data_required when a text is published).
+    // 1522: the box ticked -> the text it was ticked on + the keyed IP hash; not ticked -> NULLs (1523: the sign-up
+    // goes through with no 'ai_data' acceptance).
     const ai = d.ia_donnees
       ? { version: d.ia_version ?? null, lang: d.ia_langue ?? null, sha: d.ia_sha256 ?? null, ip: termsIpHash(deps.pepper, req.ip) }
       : { version: null, lang: null, sha: null, ip: null };
@@ -294,7 +297,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
       if (e.code === 'P0001' && e.message === 'invalid_input') {
         return reply.code(400).send({ code: 'invalid_input' });
       }
-      if (e.code === 'P0001' && (e.message === 'ai_data_required' || e.message === 'terms_outdated')) {
+      if (e.code === 'P0001' && e.message === 'terms_outdated') {
         return reply.code(400).send({ code: e.message, fields: ['ia_donnees'] });
       }
       throw err;
