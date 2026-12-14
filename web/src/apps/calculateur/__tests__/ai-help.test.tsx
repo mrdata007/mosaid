@@ -60,31 +60,32 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('the three helps', () => {
-  it('only the helps that are ON and allowed are offered (calc_ai.state); nothing on and nothing waiting: the block is not drawn', () => {
+  it('only the helps that are ON and allowed are offered (calc_ai.state); nothing on and nothing waiting: no box, one quiet line', () => {
     reads.set(calcAiState.name, { suggest: true, bordereau: true, prices: false });
     show();
-    expect(screen.getByRole('button', { name: 'Décrire le travail' })).toBeTruthy();
+    // front door: « Décrire le travail » is the box itself (always open), the two others are entries under it
+    expect(screen.getByRole('textbox', { name: 'Décrivez le travail' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lire un bordereau' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Lire une liste de prix' })).toBeNull();
-    expect(screen.getByText(/ne donne jamais un prix/)).toBeTruthy();
+    expect(screen.getByText(/choisit le modèle et remplit les mesures/)).toBeTruthy();
     cleanup();
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
-    expect(screen.queryByText(/Mosaid IA/)).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText("Mosaid IA n'est pas activée pour ce module.")).toBeTruthy();
     cleanup();
     // everything off but a proposal is waiting: it can still be decided
     reads.set(calcAiDrafts.name, [suggest]);
     show();
-    expect(screen.queryByRole('button', { name: 'Décrire le travail' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Décrivez le travail' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeTruthy();
   });
 
   it('suggest: the description goes to the route with one event id, kept on a retry; a refusal is said in words', async () => {
     post.mockResolvedValue({ status: 409, body: { code: 'ai_disabled' } });
     show();
-    await userEvent.click(screen.getByRole('button', { name: 'Décrire le travail' }));
-    const run = screen.getByRole('button', { name: 'Proposer un modèle' }) as HTMLButtonElement;
+    const run = screen.getByRole('button', { name: 'Préparer le calcul' }) as HTMLButtonElement;
     expect(run.disabled).toBe(true);
     await userEvent.type(screen.getByRole('textbox'), 'Hangar de 20 m sur 40 m');
     await userEvent.click(run);
@@ -101,12 +102,11 @@ describe('the three helps', () => {
   it('an unusable answer (echec) is said with its reason', async () => {
     post.mockResolvedValue({ status: 200, body: { runId: '33333333-3333-4333-8333-333333333333', status: 'echec', draftId: null, errorCode: 'bad_answer', replay: false } });
     show();
-    await userEvent.click(screen.getByRole('button', { name: 'Décrire le travail' }));
     await userEvent.type(screen.getByRole('textbox'), 'Un mur');
-    await userEvent.click(screen.getByRole('button', { name: 'Proposer un modèle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Préparer le calcul' }));
     expect((await screen.findByRole('alert')).textContent).toBe("Mosaid IA n'a rien pu proposer : la réponse était inutilisable");
     // S2: a finished (failed) run is not replayed: the next click is a new run with a new event id
-    await userEvent.click(screen.getByRole('button', { name: 'Proposer un modèle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Préparer le calcul' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect((post.mock.calls[1] as [string, { clientEventId: string }])[1].clientEventId).not.toBe((post.mock.calls[0] as [string, { clientEventId: string }])[1].clientEventId);
   });
@@ -243,9 +243,14 @@ describe('a proposal, line by line', () => {
     expect(callOp.mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual([calcAiReject.name]);
   });
 
-  it('no proposal: says so', () => {
+  it('no proposal: no empty « Propositions » block (front door spec 0.1: shown only when one is waiting)', () => {
     show();
-    expect(screen.getByText('Aucune proposition en attente.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Propositions de Mosaid IA' })).toBeNull();
+    expect(screen.queryByText('Aucune proposition en attente.')).toBeNull();
+    cleanup();
+    reads.set(calcAiDrafts.name, [suggest]);
+    show();
+    expect(screen.getByRole('heading', { name: 'Propositions de Mosaid IA' })).toBeTruthy();
   });
 });
 
