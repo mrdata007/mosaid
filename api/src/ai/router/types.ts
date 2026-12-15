@@ -29,6 +29,12 @@ export const WORKFLOWS = [
   'tender_advice',
   'notice_parse',
   'nightly_summary',
+  // The agent (docs/AGENTIC_AI_ARCHITECTURE.md section 3): classify and pick the sub-agent, choose tools and
+  // arguments, word the final answer; and vision extraction of an incoming document.
+  'agent_route',
+  'agent_plan',
+  'agent_summary',
+  'doc_extract',
 ] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
 
@@ -39,9 +45,11 @@ export type WorkflowName = (typeof WORKFLOWS)[number];
  * 'google': Gemini generateContent (any Gemini model name, thinking level, tools, JSON schema).
  * 'google_live': Gemini Live (voice). A websocket, not a completion: the router only names its model.
  * 'bedrock': Amazon Bedrock Chat Completions (Ergo-1.0).
+ * 'openai_compat': OpenAI Chat Completions wire format at a NAMED endpoint (AI_ENDPOINTS: vLLM, SGLang, Ollama
+ *   or a hosted compatible service). A target on it must name its endpoint; no endpoint is approved by default.
  * 'fake': tests and the evaluation harness (no network, no cost).
  */
-export const PROVIDERS = ['off', 'anthropic', 'google_interactions', 'google', 'google_live', 'bedrock', 'fake'] as const;
+export const PROVIDERS = ['off', 'anthropic', 'google_interactions', 'google', 'google_live', 'bedrock', 'openai_compat', 'fake'] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
 
 export const TIERS = ['standard', 'flex', 'priority', 'batch'] as const;
@@ -75,6 +83,8 @@ export interface ModelTarget {
    */
   model: string | null;
   options: RouteOptions;
+  /** openai_compat only: the AI_ENDPOINTS name to call (required there, refused elsewhere). */
+  endpoint?: string;
 }
 
 /** actions_commit only (configurable): when the strong model takes over from the primary. */
@@ -90,7 +100,11 @@ export interface Escalation {
 export interface Route extends ModelTarget {
   /** Where the model name comes from today (documentation + `model: null` check). */
   modelSource: 'fixed' | 'company_switch' | 'platform_switch';
-  /** Tried once when the primary fails with a provider error or a timeout. null = none. */
+  /**
+   * Tried once when the primary fails with a provider error or a timeout, or (structured calls) when its
+   * answer is still invalid after the one repair. Never to weaker data terms (zero retention -> not) and
+   * never to a provider not approved for the workflow. null = none.
+   */
   fallback: ModelTarget | null;
   escalation?: Escalation | null;
   /** The environment switch that turns the workflow on today (documentation only). */
@@ -112,6 +126,11 @@ export interface ToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  /**
+   * Gemini's thoughtSignature on this functionCall part (google adapter), sent back unchanged with the call
+   * on the next round: Gemini 3 / 4 reject a tool round whose first functionCall lost its signature.
+   */
+  signature?: string;
 }
 
 export type ChatPart =
@@ -155,6 +174,8 @@ export interface ChatAnswer {
   /** The model that answered. */
   model: string;
   usage: ChatUsage;
+  /** The visible text parts as received, before they were joined into `text` (google adapter). */
+  textParts?: string[];
 }
 
 export type AdapterErrorCode = 'model_error' | 'model_timeout' | 'model_refused' | 'unsupported';
@@ -173,5 +194,27 @@ export interface ChatAdapter {
   readonly provider: ProviderName;
   /** Tiers this adapter can honour (a route naming another one is refused when the routes are loaded). */
   readonly tiers: readonly Tier[];
-  complete(model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal): Promise<ChatAnswer>;
+  /** `endpoint` = the target's AI_ENDPOINTS name (openai_compat); the other adapters ignore it. */
+  complete(model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal, endpoint?: string): Promise<ChatAnswer>;
 }
+
+// ---- named endpoints (AI_ENDPOINTS) ----------------------------------------------------------------
+
+export const ENDPOINT_KINDS = ['self_hosted', 'provider'] as const;
+export type EndpointKind = (typeof ENDPOINT_KINDS)[number];
+
+/** One declared OpenAI-compatible endpoint. The key itself is never here: only the NAME of its variable. */
+export interface Endpoint {
+  name: string;
+  /** https base URL up to and including the API version path (e.g. https://llm.example/v1). */
+  baseUrl: string;
+  /** The environment variable holding the key, read at call time (never logged). */
+  apiKeyEnv: string;
+  kind: EndpointKind;
+  /** The endpoint keeps nothing (no prompt or answer retention). A fallback never goes from true to false. */
+  zeroRetention: boolean;
+  /** Per-call timeout in ms (default 25 000: the agent's per-model-call budget). */
+  timeoutMs?: number;
+}
+
+export type EndpointTable = ReadonlyMap<string, Endpoint>;

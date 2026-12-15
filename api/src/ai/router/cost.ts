@@ -13,13 +13,16 @@ export function estimateCostUsd(prices: Record<string, Price>, model: string, u:
   return Math.round(usd * 1_000_000) / 1_000_000;
 }
 
-export type Attempt = 'primary' | 'fallback' | 'escalation';
+/** 'repair' = the one re-ask of a structured call whose answer failed validation (structured.ts). */
+export type Attempt = 'primary' | 'fallback' | 'escalation' | 'repair';
 
 /** One line per model call. Nothing here can hold company text. */
 export interface UsageRecord {
   workflow: WorkflowName;
   provider: string;
   model: string;
+  /** The AI_ENDPOINTS name (openai_compat only; absent otherwise). A name, never a URL or a key. */
+  endpoint?: string;
   attempt: Attempt;
   /** 'ok' or an error code. */
   outcome: string;
