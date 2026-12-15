@@ -1,7 +1,8 @@
-import { moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 import { mockApi } from './mock-api';
+import { openFinancePage } from './finance-menu';
 import { expect, test, type Locator } from './settled';
 
 function row(n: number, source: WeeklyMoneyRow['source'], reference: string, status: string, centimes: string, dueDate: string): WeeklyMoneyRow {
@@ -56,6 +57,7 @@ for (const lang of ['fr', 'ar'] as const) {
         fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
         fixture(moneyFinanceWeekly, { state: 'ready', today: '2026-12-16', monday: '2026-12-14', facts: [...facts] }),
         fixture(moneyFinanceWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: proof[key] })),
+        fixture(moneyReceivables, { state: 'empty', today: '2026-12-16', totalCentimes: null, count: 0, rows: [], next: null }),
         fixture(moneyWeeklyEmail, preference),
         fixture(moneySetWeeklyEmail, ({ enabled }) => { subscribed = enabled; return preference(); }),
       ],
@@ -75,15 +77,15 @@ for (const lang of ['fr', 'ar'] as const) {
     await activate(tile);
     await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
     await checkName(page.locator('.design-heading'));
-    if (isMobile) {
-      const menu = page.locator('.o-navbar__burger');
+    const menu = page.locator('.o-navbar__burger');
+    if (await menu.isVisible()) {
       const toggle = menu.locator('button[aria-expanded]');
       await activate(toggle);
       await checkName(menu.locator('.o-menu__header'));
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     } else {
-      await checkName(page.locator('.o-navbar__sections .o-menu__header'));
+      await checkName(page.locator('.design-path .o-menu__header:visible'));
     }
     const support = page.locator('.o-finance-support a');
     await expect(support).toBeVisible();
@@ -126,5 +128,15 @@ for (const lang of ['fr', 'ar'] as const) {
     expect(calls(moneyFinanceWeeklyRows.name)).toEqual(facts.map(({ key, revision }) => ({ key, revision, cursor: null })));
     expect(calls(moneySetWeeklyEmail.name)).toEqual([{ enabled: true }, { enabled: false }]);
     expect(calls(moneyWeeklyEmail.name).length).toBeGreaterThanOrEqual(3);
+
+    expect(calls(moneyReceivables.name)).toEqual([]);
+    await openFinancePage(page, isMobile, 'creances');
+    const balances = page.getByRole('region', { name: lang === 'ar' ? 'من يدين لي وكم؟' : 'Qui me doit quoi ?' });
+    await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
+    await expect(balances).not.toContainText('0,00 DH');
+    expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);
+    await activate(page.locator('a.design-back'));
+    await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
+    await expect(card).toBeVisible();
   });
 }
