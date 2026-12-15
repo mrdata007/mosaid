@@ -85,7 +85,16 @@ for (const lang of ['fr', 'ar'] as const) {
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     } else {
-      await checkName(page.locator('.design-path .o-menu__header:visible'));
+      const title = page.locator('.design-path .o-menu__header:visible');
+      await checkName(title);
+      await page.evaluate(() => document.fonts.ready);
+      const textTop = (item: Locator) => item.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().top;
+      });
+      const link = page.locator('.design-path .o-navbar__sections a[aria-current="page"]:visible');
+      expect(Math.abs(await textTop(title.locator('bdi')) - await textTop(link))).toBeLessThanOrEqual(1);
     }
     const support = page.locator('.o-finance-support a');
     await expect(support).toBeVisible();

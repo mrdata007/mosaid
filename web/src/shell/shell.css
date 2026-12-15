@@ -727,8 +727,16 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.design-heading .o-navbar__brand-text:has(.o-finance-beta),
-.o-navbar__sections .o-menu__header:has(.o-finance-beta) { white-space: normal; }
+.design-heading .o-navbar__brand-text:has(.o-finance-beta) { white-space: normal; }
+/* The desktop title shares a row with the links, unlike the stacked menu headings. */
+.o-navbar__sections > .o-menu__header:has(.o-finance-beta) {
+  display: flex;
+  align-items: center;
+  margin-block-start: 0;
+  padding-block: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
 .design-destinations a:has(.o-finance-beta) { flex-shrink: 0; }
 
 [data-theme="dark"] .o-menu__theme-icon {
