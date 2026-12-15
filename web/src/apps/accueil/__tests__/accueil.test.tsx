@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, moneyWeekly, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -57,6 +57,24 @@ beforeEach(() => {
   resetAccueilSeen();
 });
 afterEach(() => vi.useRealTimers());
+
+describe('Accueil weekly money access', () => {
+  const quiet = fixture(moneyWeekly, { state: 'quiet', monday: '2026-12-14', today: '2026-12-16', facts: [] });
+  it('mounts the brief alongside upcoming receipts for the owner', async () => {
+    const { input } = renderAt('/a/accueil/accueil', OWNER, [quiet], {}, companyServer({ isOwner: true }));
+    await tileIds();
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Votre argent cette semaine' })).toBeVisible());
+    expect(document.querySelector('[data-next-receipts]')).toBeInTheDocument();
+    expect(input(moneyWeekly.name)).toEqual({});
+  });
+
+  it('does not request the brief for a non-owner with the same permissions', async () => {
+    const { inputs, queryClient } = renderAt('/a/accueil/accueil', OWNER, [quiet]);
+    await tileIds();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(inputs(moneyWeekly.name)).toEqual([]);
+  });
+});
 
 describe('Accueil app', () => {
   it('first tile of the grid, open to every member, one action', () => {

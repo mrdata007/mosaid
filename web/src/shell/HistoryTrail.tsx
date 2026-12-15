@@ -2,7 +2,8 @@
 // Back / Forward (POP) puts the screen back where it was scrolled, once its rows have arrived (max 3 s).
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
-import { forgetScroll, readTrail, recallScroll, rememberScroll, SCROLL_AREAS, stepTrail, writeTrail } from './in-app-history';
+import { readTrail, writeTrail } from './in-app-history';
+import { forgetScroll, recallScroll, rememberScroll, SCROLL_AREAS, stepTrail } from './trail-steps';
 
 const RESTORE_MS = 3000;
 

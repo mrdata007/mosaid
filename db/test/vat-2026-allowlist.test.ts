@@ -194,6 +194,9 @@ describe('Marchés: bordereau, marché, avenant, décompte', () => {
       randomUUID(),
       JSON.stringify({ reference: `AO-${randomUUID().slice(0, 6)}`, buyer_name: 'Commune', object: 'Voirie', nature: 'travaux', ...(deadline ? { submission_deadline: deadline } : {}) }),
     ]);
+  // a deadline must lie in the future when typed (invalid_date otherwise): a fixed 2026 date expired on 2026-12-15.
+  // Any deadline from 2026-01-01 on takes the same branch of the rule, so take one a year ahead.
+  const FUTURE_DEADLINE = `${new Date().getUTCFullYear() + 1}-06-15T10:00`;
   const tenderLine = (T: string, bp: number) =>
     A.val<string>(A.as('ventes'), 'SELECT app.tender_line_save($1, NULL, $2::jsonb)::text AS v', [
       T,
@@ -202,7 +205,7 @@ describe('Marchés: bordereau, marché, avenant, décompte', () => {
   const lines14 = M001_LINES.map((l) => ('vat_rate_bp' in l ? { ...l, vat_rate_bp: 1400 } : l));
 
   it('bordereau: a tender due in 2026 (or without a deadline) refuses 14 % and 13 %; 0, 10 and 20 % pass', async () => {
-    const T = await tender('2026-12-15T10:00');
+    const T = await tender(FUTURE_DEADLINE);
     await expect(tenderLine(T, 1400)).rejects.toThrow('vat_rate_retired');
     await expect(tenderLine(T, 1300)).rejects.toThrow('vat_rate_retired');
     for (const bp of ALLOWED) expect(await tenderLine(T, bp)).toMatch(/^[0-9a-f-]{36}$/);
@@ -212,7 +215,7 @@ describe('Marchés: bordereau, marché, avenant, décompte', () => {
 
   it('bordereau: a tender due in 2025 keeps its 14 % (history)', async () => {
     // a deadline in the past cannot be typed any more (invalid_date): a tender made in 2025, still open
-    const T = await tender('2026-12-15T10:00');
+    const T = await tender(FUTURE_DEADLINE);
     await rawAdmin("UPDATE tenders SET submission_deadline = '2025-10-01T10:00:00+01' WHERE id = $1", [T]);
     expect(await tenderLine(T, 1400)).toMatch(/^[0-9a-f-]{36}$/);
   });

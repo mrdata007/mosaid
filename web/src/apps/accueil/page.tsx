@@ -33,6 +33,7 @@ import { CashForecastTile } from './CashForecastTile';
 import { CalcTiles } from './CalcTiles';
 import { FitMoney, FitText, fitStyle } from './Fit';
 import { NextReceipts } from './NextReceipts';
+import { WeeklyMoneyBrief } from './WeeklyMoneyBrief';
 import { showStubs } from '../../views/replica';
 import { useApiClient, useOp } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
@@ -488,6 +489,11 @@ export function AccueilPage() {
         <ProfilePanel canSeeActivities={w.activities} />
         <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
       </aside>
+      {(tiles.length > 0 || !asked.some(q => q.isPending)) && company.data?.isOwner && (granted.has('payments.view') || granted.has('supplier_payments.view')) && (
+        <ErrorBoundary fallback={() => null}>
+          <WeeklyMoneyBrief />
+        </ErrorBoundary>
+      )}
     </>
   );
   const body = () => {

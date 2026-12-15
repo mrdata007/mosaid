@@ -1,4 +1,37 @@
 {
+  "weekly": {
+    "email": {
+      "label": "Recevoir le lien du résumé par e-mail le lundi",
+      "hint": "E-mail en français, sans montant, uniquement si le résumé contient des éléments.",
+      "unverified": "Confirmez votre adresse e-mail pour recevoir le lien du résumé le lundi.",
+      "saving": "Enregistrement en cours…",
+      "error": "Enregistrement non confirmé. Vérifiez votre choix et réessayez si nécessaire."
+    },
+    "title": "Votre argent cette semaine",
+    "updated": "Mis à jour le {{date}}",
+    "refresh": "Actualiser",
+    "learning": "Vos factures ouvertes et vos chèques ou LCN à échéance apparaîtront ici.",
+    "quiet": "Aucune ligne à afficher cette semaine dans ces listes.",
+    "late": "Retard de paiement de plus de 45 jours",
+    "bills": "Factures fournisseurs à payer cette semaine",
+    "incoming": "Chèques et LCN clients en attente cette semaine",
+    "outgoing": "LCN émises en attente cette semaine",
+    "clients": "Clients concernés",
+    "documents": "Factures",
+    "instruments": "Chèques et LCN",
+    "issued": "LCN",
+    "due": "Échéance",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "error": "Le résumé de la semaine est indisponible.",
+    "status": {
+      "posted": "Validée",
+      "confirmed": "Confirmée",
+      "recorded": "Enregistré",
+      "deposited": "Déposé",
+      "given": "Remise"
+    }
+  },
   "bureau": {
     "overview": "Vue d’ensemble",
     "priority": "À traiter en priorité"

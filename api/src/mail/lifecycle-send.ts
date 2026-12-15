@@ -1,9 +1,10 @@
 // The lifecycle e-mail events sender (migration 1457): drains app.lifecycle_event_outbox and POSTs each row to the n8n workflow
-// « Mosaid 10 - Lifecycle e-mails » (n8n picks the Brevo template). Started every 5 minutes by deploy/systemd/mosaid-lifecycle-send.timer,
+// « Mosaid 10 - Lifecycle e-mails » (n8n picks the Brevo template). Started every minute by deploy/systemd/mosaid-lifecycle-send.timer,
 // or by hand: deploy/mosaid.sh lifecycle-send [--dry-run].
 //   N8N_LIFECYCLE_URL   the lifecycle webhook (https). Empty = the lifecycle events are not sent (they wait, then expire after 3 days).
 //   N8N_DEMO_LEAD_URL   the demo-lead webhook (https). Empty = the new demo requests are not forwarded (they wait 14 days).
 //   N8N_LIFECYCLE_KEY   sent as the X-Mosaid-Key header. Empty = the whole feature is off. NEVER logged, never in a row, never in an error.
+//   WEEKLY_MONEY_EMAIL  only "on" enables the optional French notification. Requires the lifecycle webhook and key.
 // A lifecycle event is posted as {event, email, name, lang, params}; a demo lead as {request_id, created_at, company, name, phone, email, city, trade}.
 // One try = one POST with a 10 s timeout. 2xx = done. 408 / 429 / 5xx / no answer = tried again later (10 min, 30 min, 2 h, 6 h, 12 h; 6 tries
 // in all; delivery is AT-LEAST-ONCE: if the POST succeeded but the finish call failed, the row comes back after 15 minutes and is sent again).
@@ -14,6 +15,11 @@ import type { Fetcher } from '../auth/recovery-http.js';
 export const DEMO_LEAD_EVENT = 'demo_lead';
 export const SIGNUP_VERIFY_EVENT = 'signup_verify';
 export const SELF_SIGNUP_EVENT = 'self_signup';
+const WEEKLY_MONEY_EVENT = 'weekly_money_brief';
+
+export function weeklyMoneyMailEnabled(env: Record<string, string | undefined>): boolean {
+  return env.WEEKLY_MONEY_EMAIL === 'on';
+}
 
 export interface LifecycleConfig {
   /** null = the lifecycle events are off. */
@@ -21,6 +27,11 @@ export interface LifecycleConfig {
   /** null = the demo leads are off. */
   demoUrl: string | null;
   key: string;
+  weeklyMoney?: boolean;
+}
+
+function weeklyDeliveryOn(cfg: LifecycleConfig): boolean {
+  return cfg.weeklyMoney === true && !!cfg.url && cfg.key.trim().length > 0;
 }
 
 function parseUrl(name: string, v: string | undefined): string | null {
@@ -45,7 +56,7 @@ export function lifecycleConfigFromEnv(env: Record<string, string | undefined>):
   const key = (env.N8N_LIFECYCLE_KEY ?? '').trim();
   if (key === '' || (url === null && demoUrl === null)) return null;
   if (/[\u0000-\u001f\u007f]/.test(key)) throw new Error('N8N_LIFECYCLE_KEY');
-  return { url, demoUrl, key };
+  return { url, demoUrl, key, ...(weeklyMoneyMailEnabled(env) && url ? { weeklyMoney: true } : {}) };
 }
 
 export interface OutboxRow {
@@ -63,6 +74,8 @@ const SELF_SIGNUP_FIELDS = [...DEMO_FIELDS, 'source', 'ice', 'verified', 'compan
 
 /** The JSON body n8n receives for a row. Exported for the tests. */
 export function bodyFor(row: OutboxRow): Record<string, unknown> {
+  // The template has a fixed Accueil link. No amounts, names or company data leave Mosaid.
+  if (row.event === WEEKLY_MONEY_EVENT) return { event: row.event, email: row.recipient, name: '', lang: 'fr', params: {} };
   if (row.event === DEMO_LEAD_EVENT) return Object.fromEntries(DEMO_FIELDS.map((k) => [k, row.params[k] ?? null]));
   if (row.event === SELF_SIGNUP_EVENT) {
     const base = Object.fromEntries(SELF_SIGNUP_FIELDS.map((k) => [k, row.params[k] ?? null]));
@@ -77,7 +90,7 @@ export type SendResult = { ok: true } | { ok: false; retry: boolean; error: stri
 export async function postRow(cfg: LifecycleConfig, row: OutboxRow, fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' })): Promise<SendResult> {
   const isLead = row.event === DEMO_LEAD_EVENT || row.event === SELF_SIGNUP_EVENT;
   const url = isLead ? cfg.demoUrl : cfg.url;
-  if (url === null) return { ok: false, retry: true, error: 'off' };
+  if (url === null || (row.event === WEEKLY_MONEY_EVENT && !weeklyDeliveryOn(cfg))) return { ok: false, retry: true, error: 'off' };
   try {
     const res = await fetcher(url, {
       method: 'POST',
@@ -101,6 +114,7 @@ export interface LifecycleSummary {
   /** Put back for a later run. */
   retry: number;
   failed: number;
+  weeklyEnqueueFailed?: true;
   /** The outbox by status (dry run and live): { pending, done, ... } */
   counts: Record<string, number>;
   /** Pending rows due now. */
@@ -147,6 +161,15 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
       ...(config.url !== null ? ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d', SIGNUP_VERIFY_EVENT] : []),
       ...(config.demoUrl !== null ? [DEMO_LEAD_EVENT, SELF_SIGNUP_EVENT] : []),
     ];
+    if (weeklyDeliveryOn(config)) {
+      // The DB owns scheduling, dedupe and access checks. Isolate enqueue failure from the rest of the queue.
+      try {
+        await call(db, 'SELECT app.lifecycle_enqueue_weekly_money() AS n');
+        events.push(WEEKLY_MONEY_EVENT);
+      } catch {
+        s.weeklyEnqueueFailed = true;
+      }
+    }
     const rows = await call<OutboxRow>(db, 'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM app.lifecycle_claim($1::int, $2::text[])', [deps.limit ?? 25, events]);
     s.claimed = rows.length;
     for (const row of rows) {
