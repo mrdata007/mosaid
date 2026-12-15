@@ -7,10 +7,12 @@ import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
 import '../i18n/ns/views';
 
-import { TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import { agentThreadsList, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
+  lazy,
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -47,6 +49,7 @@ import { showsUsage, textBlock } from './text-reason';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
+const AgentPanel = lazy(() => import('./AgentPanel'));
 const SP = ' ';
 const COMMA = ', ';
 /** The composer grows from 1 to about 6 lines, then scrolls. */
@@ -439,6 +442,20 @@ export default function AssistantPanel({
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const voiceActive = voicePhase !== 'idle';
 
+  const [actions, setActions] = useState(false);
+  // The private list doubles as the company's capability check. Older servers
+  // and companies without the switch keep the existing chat interface.
+  const agentEnabled = textEnabled && !aiClosed && !voiceActive;
+  const listInput = { limit: 50 };
+  const threads = useQuery({
+    queryKey: opKey(agentThreadsList, listInput),
+    queryFn: ({ signal }) => client.callOp(agentThreadsList, listInput, signal),
+    enabled: agentEnabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const showActions = actions && agentEnabled && threads.isSuccess;
+
   const note = block ? null : disabledHint;
   const whatsappHref = contactHref();
   // 1521: the month's share of Mosaid IA, shown to every member who can write. A refused turn (budget hit)
@@ -653,7 +670,7 @@ export default function AssistantPanel({
             className="mo-asst-icon-btn"
             aria-label={t('newChat')}
             title={t('newChat')}
-            disabled={items.length === 0 || sending}
+            disabled={showActions || items.length === 0 || sending}
             onClick={handleNewConversation}
           >
             <NewChatIcon />
@@ -680,6 +697,20 @@ export default function AssistantPanel({
         </div>
       </header>
 
+      {showActions ? (
+        <Suspense fallback={<p role="status">{t('thinking')}</p>}>
+          <AgentPanel
+            threads={threads.data}
+            onBack={() => {
+              setActions(false);
+              void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, TEXT_STATUS_INPUT) });
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+            onLink={handleLinkClick}
+          />
+        </Suspense>
+      ) : (
+        <>
       <div
         ref={threadRef}
         className="mo-asst-thread"
@@ -879,6 +910,17 @@ export default function AssistantPanel({
               >
                 <ClipIcon />
               </button>
+              {agentEnabled && threads.isSuccess && (
+                <button
+                  type="button"
+                  data-testid="agent-mode"
+                  className="mo-asst-suggestion"
+                  disabled={sending}
+                  onClick={() => setActions(true)}
+                >
+                  {t('agent.mode')}
+                </button>
+              )}
               {voiceShown && (
                 <button
                   type="button"
@@ -920,6 +962,8 @@ export default function AssistantPanel({
           />
         </div>
       </form>
+        </>
+      )}
 
       {voice?.notice && (
         <NoticeDialog acceptLabel={tVoice('voice.noticeAccept')} onAccept={voice.acceptNotice} onCancel={voice.refuseNotice} />
