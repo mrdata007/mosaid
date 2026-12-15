@@ -74,6 +74,13 @@ export const ListTotals = z.strictObject({
   ttcCentimes: z.number().int().nullable(),
   /** As ListGroup.openCentimes, over the whole filtered set. */
   openCentimes: z.number().int().nullable().optional(),
+  /**
+   * invoices.list / bills.list only: the posted (confirmed) opening balances of the filtered set. They carry one
+   * amount (no HT / VAT split), so they are inside ttcCentimes (the Total column) but outside htCentimes. A summary
+   * that shows HT and TTC side by side shows ttcCentimes - openingCentimes as TTC (the same documents as the HT) and
+   * this sum apart. Sent only when the input asks for it (withOpening: true), absent otherwise and on the other lists.
+   */
+  openingCentimes: z.number().int().optional(),
 });
 
 /**

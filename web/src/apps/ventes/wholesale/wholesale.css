@@ -3,12 +3,12 @@
 
 /* M-: a line under the server's proposal (or its list price skipped): orange underline + text */
 .o-lines td[data-mark='warning'] {
-  box-shadow: inset 0 -2px 0 var(--o-warning, #e99d00);
+  box-shadow: inset 0 -2px 0 var(--o-color-warning);
 }
 
 .o-lines td[data-mark='warning'] .o-field__input,
 .o-lines td[data-mark='warning'] > span {
-  color: #a66a00;
+  color: var(--o-color-warning-text);
 }
 
 .o-lines__said {

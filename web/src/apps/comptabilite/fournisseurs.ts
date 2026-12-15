@@ -49,6 +49,9 @@ import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
+/** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
+const OPENING_INPUT = { withOpening: true } as const;
+const withOpening = () => OPENING_INPUT;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 type BillRow = OpOutput<typeof billsList>['rows'][number];
 export type Bill = NonNullable<OpOutput<typeof billsGet>>;
@@ -86,6 +89,8 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     banner: JournalFilters,
     op: billsList,
     key: `compta.bills.${kind}.list`,
+    // the summary bar shows the opening balances apart (totals.openingCentimes, sent only when asked)
+    useInput: withOpening,
     phoneCards: true,
     totalsOnly: 'confirmed',
     rowId: (r) => r.id,
@@ -495,7 +500,8 @@ const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.re
  * N7: a bill that brings items asks where the stock goes (the dialog); one without items confirms at once, as before.
  * The PIN is asked either way.
  */
-export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillDialog });
+const ConfirmBillWithCheck = (p: { rec: Bill; onClose: () => void; onFollow?: (next: FormAction<Bill>) => void }) => createElement(ConfirmBillDialog, { ...p, requestCheck: requestCheckAction });
+export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillWithCheck });
 
 /** The buttons of a bill by its state (C-21: Confirmer · Annuler on a draft). */
 export function billActions(r: Bill | null): FormAction<Bill>[] {

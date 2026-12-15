@@ -987,7 +987,8 @@
       "qty": "Quantité",
       "unit": "UdM",
       "price": "Prix",
-      "listPrice": "Prix catalogue",
+      "listPrice": "Prix avant remise",
+      "discountSum": "Calcul de la ligne : {{qty}} × {{list}} − {{rate}} % = {{ht}}. Le prix {{net}} est arrondi au centime.",
       "vat": "TVA",
       "ht": "Hors taxes"
     },

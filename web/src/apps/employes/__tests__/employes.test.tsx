@@ -1,7 +1,8 @@
 // W12 Employés (Ali's RH rules): employees.view reads, employees.edit changes; wages only with wages.view (changed
 // with wages.edit, the pay keys never sent without it); a CIN / CNSS change goes to the Checker; the ID photo is
-// never shown; kanban / list / form on workers.list / workers.save; a new employee needs a name and a face.
-import { mePermissions, workersList, workersSave } from '@erp/contract';
+// never shown; kanban / list / form on workers.list / workers.save; a new employee needs a name, the face is optional
+// (without one: PHOTO_PLACEHOLDER_FACE, the server's silhouette, "Photo à prendre").
+import { mePermissions, PHOTO_PLACEHOLDER_FACE, workersList, workersSave } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -20,7 +21,7 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { EMPLOYES } from '../app';
 import { siteHint } from '../screens';
-import { demoWorkers, drawnAvatarSvg, workerId, workersServer } from '../fixtures';
+import { demoWorkers, drawnAvatarSvg, SILHOUETTE_PATH, workerId, workersServer } from '../fixtures';
 import { filterWorkers, toDraft, touchesIdentity, validateDraft, workerCreateInput, workerUpdateInput, type Employee } from '../logic';
 
 const VIEWS: ViewRenderers = {
@@ -163,7 +164,7 @@ describe('Employés screens', () => {
     }
   });
 
-  it('duplicates only the trade and kind and still needs a new name and face before saving', async () => {
+  it('duplicates only the trade and kind and still needs a new name before saving (the face is optional)', async () => {
     const { user, calls, router } = renderAt(`/a/employes/employes/${workerId(1)}`);
     const source = rec(1);
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
@@ -174,7 +175,8 @@ describe('Employés screens', () => {
     expect(screen.getByLabelText("Nom de l'employé")).toHaveValue('');
     expect(router.state.location.state).toEqual({ job: { trade: source.trade, kind: source.workerKind } });
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    expect(await screen.findByText('Obligatoire.')).toBeInTheDocument();
+    expect(screen.queryByText('Choisissez la photo du visage.')).toBeNull();
     expect(calls(workersSave.name)).toHaveLength(0);
   });
 
@@ -242,20 +244,80 @@ describe('Employés screens', () => {
     expect(document.querySelectorAll('img[src*="/v1/files/"]')).toHaveLength(1);
   });
 
-  it('new employee: name and face required, then the face upload and workers.save', async () => {
+  it('new employee with a photo: name required, then the face upload and workers.save (unchanged)', async () => {
     const { user, calls, router } = renderAt('/a/employes/nouveau');
     await user.click(await screen.findByRole('button', { name: 'Enregistrer' }));
     expect(screen.getByText('Obligatoire.')).toBeInTheDocument();
-    expect(screen.getByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    // the face is not an error any more: a gentle hint, never role=alert
+    expect(screen.queryByText('Choisissez la photo du visage.')).toBeNull();
+    expect(calls('workers.save')).toHaveLength(0);
     await user.type(screen.getByLabelText("Nom de l'employé"), 'Nouvel Ouvrier');
     await user.type(screen.getByLabelText('Métier'), 'Ferrailleur');
     await user.selectOptions(screen.getByLabelText("Type d'employé"), 'tacheron');
-    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.upload(screen.getByLabelText('Photo du visage (facultative)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    // a photo is there: no hint, a way to take it back
+    expect(screen.queryByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retirer la photo' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
     const fileId = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query).get('id');
     expect(calls('workers.save')[0]!.input).toEqual({ id: null, displayName: 'Nouvel Ouvrier', trade: 'Ferrailleur', workerKind: 'tacheron', facePhotoPath: `file:${fileId}` });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\/00000000-0000-4000-8000-0000000079\d\d$/));
+  });
+
+  it('new employee without a photo (office PC): saved with the silhouette, "Photo à prendre" on the form and the list', async () => {
+    const { user, calls, router, w } = renderAt('/a/employes/nouveau');
+    // the hint is plain text under the picker, not an alert, and nothing blocks the save
+    const hint = await screen.findByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion et ne peut pas se connecter par son visage\./);
+    expect(hint.closest('[role="alert"]')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.type(screen.getByLabelText("Nom de l'employé"), 'Employé Bureau');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
+    // no upload: the server makes the face (0198)
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    expect(calls('workers.save')[0]!.input).toEqual({ id: null, displayName: 'Employé Bureau', trade: '', workerKind: 'journalier', facePhotoPath: PHOTO_PLACEHOLDER_FACE });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\/00000000-0000-4000-8000-0000000079\d\d$/));
+    const made = w.workers.find((x) => x.displayName === 'Employé Bureau')!;
+    expect(made).toMatchObject({ facePhotoPath: SILHOUETTE_PATH, photoMissing: true });
+    // the form: the silhouette image (a real file, never a broken image), the banner and "Ajouter la photo"
+    expect(await screen.findByText(/Photo à prendre : cet employé n'a pas encore de photo/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter la photo' })).toBeVisible();
+    expect(document.querySelector(`img[src*="${SILHOUETTE_PATH.slice(5)}"]`)).not.toBeNull();
+  });
+
+  it('new employee: a picked photo taken back saves with the silhouette; edit then adds the real photo', async () => {
+    const { user, calls, router, w } = renderAt('/a/employes/nouveau');
+    await user.type(await screen.findByLabelText("Nom de l'employé"), 'Employé Retour');
+    await user.upload(screen.getByLabelText('Photo du visage (facultative)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer la photo' }));
+    expect(screen.queryByRole('button', { name: 'Retirer la photo' })).toBeNull();
+    expect(screen.getByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    expect(calls('workers.save')[0]!.input).toMatchObject({ facePhotoPath: PHOTO_PLACEHOLDER_FACE });
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\//));
+    // edit: Ajouter la photo puts the real face (same checks as before), the badge goes
+    await user.click(await screen.findByRole('button', { name: 'Ajouter la photo' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.upload(within(dialog).getByLabelText('Photo du visage'), new File([new Uint8Array([4, 5, 6])], 'vrai.png', { type: 'image/png' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer la photo' }));
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(2));
+    const fileId = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query).get('id');
+    expect(calls('workers.save')[1]!.input).toEqual({ id: w.workers.find((x) => x.displayName === 'Employé Retour')!.id, facePhotoPath: `file:${fileId}` });
+    expect(w.workers.find((x) => x.displayName === 'Employé Retour')).toMatchObject({ facePhotoPath: `file:${fileId}`, photoMissing: false });
+  });
+
+  it('new employee page in Arabic: the optional face and its hint', async () => {
+    await setLanguage('ar');
+    try {
+      renderAt('/a/employes/nouveau');
+      expect(await screen.findByText(/بدون صورة، لا يظهر هذا الشخص في شاشة تسجيل الدخول/)).toBeInTheDocument();
+      expect(screen.getByLabelText('صورة الوجه (اختيارية)')).toBeInTheDocument();
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('employees.view without employees.edit: no Nouveau, the new page is closed', async () => {

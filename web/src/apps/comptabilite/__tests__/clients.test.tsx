@@ -5,7 +5,7 @@
 import { demoInvoice } from '../../ventes/factures.fixtures';
 import { demoOrder } from '../../ventes/commandes.fixtures';
 import { invoiceTotals } from '../../ventes/factures.form';
-import { mePermissions, paymentsAllocate, paymentsList, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus, supplierPaymentsList } from '@erp/contract';
+import { invoicesList, mePermissions, paymentsAllocate, paymentsList, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus, supplierPaymentsList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -158,6 +158,40 @@ describe('Factures clients (C-10)', () => {
     expect(within(paid).getByText('Payée')).toBeInTheDocument();
     // credit notes are on their own menu
     expect(screen.queryByText('AV-2026-0001')).toBeNull();
+  });
+
+  it('summary bar: HT and TTC over the same invoices, the opening balances as their own figure (tester 2026-12-14)', async () => {
+    const row = (over: Record<string, unknown>) => ({
+      kind: 'invoice', status: 'posted', number: null, year: null, displayNumber: null, openingRef: null, invoiceDate: '2026-11-16', dueDate: null,
+      customerId: '00000000-0000-4000-8000-0000000000c1', customerName: 'Client Barre', salesOrderId: null,
+      createdAt: '2026-11-16T12:00:00Z', paymentState: 'not_paid', overdueDays: null, ...over,
+    });
+    const page = {
+      rows: [
+        row({ id: '00000000-0000-4000-8000-0000000000a1', number: 1, year: 2026, displayNumber: 'FA-2026-0001', htCentimes: 14_900, vatCentimes: 2980, ttcCentimes: 17_880, openCentimes: 17_880 }),
+        row({ id: '00000000-0000-4000-8000-0000000000a2', kind: 'opening', openingRef: 'ODOO-77', htCentimes: 0, vatCentimes: 0, ttcCentimes: 31_102_500, openCentimes: 31_102_500 }),
+      ],
+      total: 2,
+      groups: [],
+      totals: { count: 2, htCentimes: 14_900, ttcCentimes: 31_120_380, openingCentimes: 31_102_500, openCentimes: 31_120_380 },
+    };
+    const { calls } = renderAt('/a/comptabilite/factures', { first: [fixture(invoicesList, () => page as never)] });
+    await screen.findByText('FA-2026-0001');
+    // the list asks for the openings apart (opt-in: an older tab keeps the old totals shape)
+    expect(calls('invoices.list').every((c) => (c.input as { withOpening?: boolean }).withOpening === true)).toBe(true);
+    const bar = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('.o-bureau-summary');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    const figure = (name: string) => within(bar).getByText(name).closest('div')!.querySelector('dd')!.textContent;
+    expect(figure('Total HT')).toMatch(/^149,00\sDH$/);
+    // the invoices' own TTC (149,00 + 29,80), not the 311 203,80 that mixed in the openings
+    expect(figure('Total TTC')).toMatch(/^178,80\sDH$/);
+    expect(figure("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
+    // 178,80 + 311 025,00 = 311 203,80: the Total column's footer still sums every posted row
+    expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    expect(bar.querySelector('[data-sum="ttcCentimes"] dd')).not.toHaveTextContent('311');
   });
 
   it('without payments.view: no Paiement column, no pill, no "il y a"', async () => {

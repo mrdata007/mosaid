@@ -5,7 +5,7 @@
    only --o-color-* / --o-shadow-* (here) and the --o-* sizes (metrics file). The same swap is written once
    for gate 1 in tools/metrics.ts (SWAP).
    Mosaid-only screens use the --mo-* tokens directly (--mo-nav-*, the --mo-*-bg status pairs, the
-   yellow draft pill); copied screens never do (grep test in styles.test.ts). */
+   dashed draft pill); copied screens never do (grep test in styles.test.ts). */
 :root {
   /* ---- the one swap: reference brand purple -> Mosaid Indigo ---- */
   --o-color-primary: var(--mo-indigo); /* ref #714b67: primary buttons, outline "Nouveau", filter facet, smart value */
@@ -76,6 +76,8 @@
   --o-color-text-danger: #d44c59; /* C-10 overdue rows: number and "il y a N jours" (Odoo 17 text-danger) */
   --o-color-badge-warning: #e99d00; /* warning pill (comptabilite.md, inventaire.md) */
   --o-color-badge-warning-text: #000000; /* inventaire.md: black text on the warning pill */
+  --o-color-warning: #e99d00; /* warning marks (credit chip dot, line underline, review dot): the warning pill fill */
+  --o-color-warning-text: #a66a00; /* warning words on a white cell (wholesale line under its proposal): not measured */
   --o-color-badge-neutral: #d8dadd; /* Annulé */
   --o-color-badge-neutral-text: #000000; /* "dark text" (ventes.md) */
 

@@ -1,8 +1,8 @@
 // Invented Employés data for tests and Playwright (no real person: names are made up and every face is a drawn
 // avatar, an SVG made here). One in-memory set of workers answers workers.list and workers.save with the server's
 // rules that the screens depend on: wages null without wages.view, the pay keys refused without wages.edit, a new
-// employee needs a name and a face, a CIN / CNSS change puts the identity check back to "waiting".
-import { workersList, workersSave, type OpOutput } from '@erp/contract';
+// employee needs a name and a face (a photo or PHOTO_PLACEHOLDER_FACE, the silhouette), a CIN / CNSS change puts the identity check back to "waiting".
+import { PHOTO_PLACEHOLDER_FACE, workersList, workersSave, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 
 type Worker = OpOutput<typeof workersList>[number];
@@ -52,6 +52,9 @@ export interface WorkersOptions {
 }
 
 /** workers.list / workers.save over one in-memory set. */
+/** The company's silhouette file in these fixtures (the server makes it on first use, 0198). */
+export const SILHOUETTE_PATH = 'file:00000000-0000-4000-8000-00000000f00d';
+
 export function workersServer(opts: WorkersOptions = {}) {
   const workers = (opts.workers ?? demoWorkers()).map((w) => ({ ...w }));
   const has = (c: string) => (opts.permissions ?? ['employees.view', 'employees.edit', 'wages.view', 'wages.edit']).includes(c);
@@ -70,11 +73,15 @@ export function workersServer(opts: WorkersOptions = {}) {
           if (!i.displayName || !i.facePhotoPath) return fail(400, 'invalid_event');
           made += 1;
           const id = `00000000-0000-4000-8000-${String(7900 + made).padStart(12, '0')}`;
-          workers.push({ ...demoWorkers(1)[0]!, id, displayName: i.displayName, facePhotoPath: i.facePhotoPath, trade: i.trade ?? '', workerKind: i.workerKind ?? 'journalier', idNumber: null, cnssNumber: null, cnssState: 'a_immatriculer', identityStatus: 'none', payBasis: null, dayRateCentimes: null, hiredOn: null });
+          // 0198: PHOTO_PLACEHOLDER_FACE = the company's silhouette file ("photo à prendre")
+          const silhouette = i.facePhotoPath === PHOTO_PLACEHOLDER_FACE;
+          workers.push({ ...demoWorkers(1)[0]!, id, displayName: i.displayName, facePhotoPath: silhouette ? SILHOUETTE_PATH : i.facePhotoPath, photoMissing: silhouette, trade: i.trade ?? '', workerKind: i.workerKind ?? 'journalier', idNumber: null, cnssNumber: null, cnssState: 'a_immatriculer', identityStatus: 'none', payBasis: null, dayRateCentimes: null, hiredOn: null });
           return ok({ id });
         }
         const w = workers.find((x) => x.id === i.id);
         if (!w) return fail(404, 'not_found');
+        // 0198: a face is never put back to the silhouette on an update
+        if (i.facePhotoPath === PHOTO_PLACEHOLDER_FACE || i.facePhotoPath === SILHOUETTE_PATH) return fail(400, 'invalid_event');
         const { id: _id, ...fields } = i;
         Object.assign(w, fields);
         if ('idNumber' in i || 'cnssNumber' in i) w.identityStatus = 'waiting';

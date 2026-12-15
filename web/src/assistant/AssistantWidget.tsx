@@ -304,6 +304,7 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
             onAddItem={addItem}
             onUpdateItem={updateItem}
             textStatus={textStatus}
+            textStatusFailed={textStatusQuery.isError}
             canUploadFile={canUploadFile}
           />
         </Suspense>

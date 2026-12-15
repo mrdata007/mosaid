@@ -11,7 +11,7 @@ A member should recognise the next step in French or Arabic on a 375 px phone.
 | Status | Light-theme text / surface | Meaning |
 | --- | --- | --- |
 | Success | `#075E39` / `#DFF3E9` | Completed or validated |
-| Warning | `#7A4700` / `#FDEBD8` | Due soon or needs attention |
+| Warning | `#8A2B06` / `#FFE8DD` | Due soon or needs attention |
 | Danger | `#9E1029` / `#FDE6EA` | Failed, overdue or destructive |
 
 Meet WCAG AA in each theme. Normal text needs 4.5∶1 contrast. Large text, meaningful control boundaries, icons and focus indicators need 3∶1. Give buttons, links, menu items and checkbox labels a 44 × 44 CSS px hit area. Keep keyboard focus visible.

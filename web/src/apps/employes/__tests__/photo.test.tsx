@@ -93,7 +93,7 @@ describe('photo à prendre: screens', () => {
 
   it('the form: banner, "Ajouter la photo" uploads the face and saves it; the badge goes', async () => {
     const { user, calls, w } = renderAt(`/a/employes/employes/${workerId(4)}`);
-    expect(await screen.findByText(/Photo à prendre : cet employé a été importé sans photo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Photo à prendre : cet employé n'a pas encore de photo/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ajouter la photo' }));
     const dialog = await screen.findByRole('dialog');
     // nothing picked: asked for the face, nothing sent

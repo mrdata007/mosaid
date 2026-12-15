@@ -526,6 +526,17 @@ function CompanyLegalBody({ legal }: { legal: CompanyLegalDetail }) {
   );
 }
 
+type NextKey = 'review.next.approvedInvoice' | 'review.next.approved' | 'review.next.rejected' | 'review.next.openInvoice' | 'review.openRecord';
+
+/** After the decision: what to do now and the button back to the record (null while waiting, or replaced). */
+export function nextStepOf(subject: string, status: string): { text: NextKey; open: NextKey } | null {
+  const invoice = subject === 'invoice' || subject === 'supplier_invoice';
+  const open: NextKey = invoice ? 'review.next.openInvoice' : 'review.openRecord';
+  if (status === 'approved') return { text: invoice ? 'review.next.approvedInvoice' : 'review.next.approved', open };
+  if (status === 'rejected') return { text: 'review.next.rejected', open };
+  return null;
+}
+
 /** The review sheet of one check; `asked` = its waiting row (what was asked, for a bill) when still waiting. */
 export function CheckReview({ checkId, asked }: { checkId: string; asked: WaitingRow | undefined }) {
   const { t } = useTranslation('verification');
@@ -554,6 +565,9 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
     (c.companyLegal?.contentChanged ?? false) ||
     (s === 'worker_identity' && (iq.data?.contentChanged ?? false)) ||
     mp.changed;
+  // Live test 2026-12-14: once decided, the way back to the document is a clear button with the next step in words
+  // (an approved invoice: go back and press Confirmer), not only the small « Ouvrir la fiche » link.
+  const next = nextStepOf(s, c.status);
   // the worker's read must be there before deciding (the Checker approves what he saw)
   const readable =
     decidable(c.subjectType) &&
@@ -628,12 +642,20 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <p className="o-verif__meta">
           <span><Trans ns="verification" i18nKey="review.requested" values={{ name: personName(c.requestedByName, t('deletedUser')), date: formatDateValue(c.requestedAt) }} components={{ person: <bdi />, when: <bdi dir="ltr" /> }} /></span>
           {c.decidedAt && <span><Trans ns="verification" i18nKey="review.decided" values={{ name: personName(c.decidedByName, t('deletedUser')), date: formatDateValue(c.decidedAt) }} components={{ person: <bdi />, when: <bdi dir="ltr" /> }} /></span>}
-          {recordTo && (
+          {recordTo && !next && (
             <Link className="o-link" to={recordTo}>
               {t('review.openRecord')}
             </Link>
           )}
         </p>
+        {next && recordTo && (
+          <div className="o-verif__next" role="status">
+            <p>{t(next.text)}</p>
+            <Link className="o-btn o-btn--primary" to={recordTo}>
+              {t(next.open)}
+            </Link>
+          </div>
+        )}
         {body}
       </div>
       {rejecting && (

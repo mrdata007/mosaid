@@ -12,6 +12,14 @@
   "budgetReached": "بلغت ميزانية Mosaid IA لهذا الشهر حدها.",
   "budgetChoosePlan": "اختيار صيغة",
   "budgetWhatsapp": "واتساب",
+  "blocked": {
+    "consent": "للكتابة إلى Mosaid IA، يجب أولاً قبول نص « البيانات والذكاء الاصطناعي ».",
+    "consentAction": "عرض النص",
+    "off": "الكتابة إلى Mosaid IA غير مفعّلة. يمكن للمالك تفعيلها في الإعدادات.",
+    "offAction": "التفعيل في الإعدادات",
+    "role": "الكتابة إلى Mosaid IA مخصّصة لمالك الشركة ومسؤوليها.",
+    "unavailable": "Mosaid IA غير متاح حالياً. حاولوا مرة أخرى لاحقاً."
+  },
   "usage": {
     "label": "Mosaid IA هذا الشهر",
     "line": "Mosaid IA هذا الشهر: \u2066{{percent}} %\u2069 مستعمل. يعود العداد إلى الصفر يوم \u2066{{date}}\u2069.",

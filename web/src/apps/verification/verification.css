@@ -48,6 +48,18 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 .o-verif__meta .o-link { display: inline-flex; align-items: center; }
 .o-verif__actions { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); margin-block-end: var(--mo-s-3); }
 .o-verif__actions:empty { display: none; }
+/* after the decision: the next step in words and the button back to the record (live test 2026-12-14) */
+.o-verif__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+  margin: 0 0 var(--o-verif-gap);
+  padding: var(--mo-s-3);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+}
+.o-verif__next p { margin: 0; flex: 1 1 16rem; }
 .o-verif__actions .o-btn { white-space: normal; }
 
 @media (width >= 48em) {
