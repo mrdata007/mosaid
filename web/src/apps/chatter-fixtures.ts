@@ -41,12 +41,12 @@ export const DEMO_MEMBERS: Person[] = [
 
 /** The six types every company is seeded with (0045), in their order. */
 export const DEMO_ACTIVITY_TYPES: ActivityType[] = [
-  { id: uuid(3101), key: 'email', name: 'Email', icon: null, defaultDays: 0, sort: 10, active: true },
+  { id: uuid(3101), key: 'email', name: 'E-mail', icon: null, defaultDays: 0, sort: 10, active: true },
   { id: uuid(3102), key: 'call', name: 'Appeler', icon: null, defaultDays: 2, sort: 20, active: true },
   { id: uuid(3103), key: 'meeting', name: 'Réunion', icon: null, defaultDays: 0, sort: 30, active: true },
   { id: uuid(3104), key: 'todo', name: 'À faire', icon: null, defaultDays: 5, sort: 40, active: true },
   { id: uuid(3105), key: 'reminder', name: 'Rappel', icon: null, defaultDays: 0, sort: 50, active: true },
-  { id: uuid(3106), key: 'upload', name: 'Télécharger un document', icon: null, defaultDays: 5, sort: 60, active: true },
+  { id: uuid(3106), key: 'upload', name: 'Importer un document', icon: null, defaultDays: 5, sort: 60, active: true },
 ];
 
 /** Thread of a confirmed quote as the reference shows it (V-03-form-chatter): a status change and the creation. */

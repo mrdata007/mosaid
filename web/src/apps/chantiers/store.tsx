@@ -197,7 +197,7 @@ function CancelDirectDialog({ row, onClose }: { row: DirectRow; onClose: () => v
   };
   return (
     <Dialog
-      title={`${label(ck('store.cancelDirectTitle'))} ${row.itemName}`}
+      title={i18n.t('store.cancelDirectTitle', { ns: 'chantiers', item: row.itemName })}
       onClose={onClose}
       buttons={[
         { label: label(ck('store.cancelDirect')), primary: true, onClick: submit, disabled: w.busy },
@@ -236,7 +236,7 @@ export function UseDialog({ site, row, onClose }: { site: Site; row: StoreRow; o
   };
   return (
     <Dialog
-      title={`${label(ck('store.useTitle'))} ${row.itemName}`}
+      title={i18n.t('store.useTitle', { ns: 'chantiers', item: row.itemName })}
       onClose={onClose}
       buttons={[
         { label: label(ck('store.use')), primary: true, onClick: submit, disabled: w.busy },
@@ -278,7 +278,7 @@ export function CountDialog({ site, row, onClose }: { site: Site; row: StoreRow;
   };
   return (
     <Dialog
-      title={`${label(ck('store.countTitle'))} ${row.itemName}`}
+      title={i18n.t('store.countTitle', { ns: 'chantiers', item: row.itemName })}
       onClose={onClose}
       buttons={[
         { label: label(ck('store.count')), primary: true, onClick: submit, disabled: w.busy },

@@ -20,7 +20,7 @@
     "tab_dormant": "Dormantes",
     "flag_active": "Active",
     "flag_at_risk": "À risque",
-    "flag_dormant": "Dormant > {{days}} j",
+    "flag_dormant": "Dormante > {{days}} j",
     "col_name": "Entreprise",
     "col_flag": "Niveau",
     "col_score": "Score",
@@ -41,7 +41,7 @@
     "howInvoices": "Factures créées : jusqu'à 30 points (5 factures ou plus).",
     "howQuotes": "Devis créés : jusqu'à 15 points (5 devis ou plus).",
     "howStock": "Mouvements de stock : jusqu'à 15 points (10 mouvements ou plus).",
-    "howDormant": "Dormant : aucune connexion et aucun document (facture, devis, mouvement de stock) en {{days}} jours.",
+    "howDormant": "Dormante : aucune connexion et aucun document (facture, devis, mouvement de stock) en {{days}} jours.",
     "howRisk": "À risque : pas dormante, mais un score inférieur à 55."
   },
   "audit": {

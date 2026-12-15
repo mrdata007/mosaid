@@ -224,7 +224,7 @@
     "columns": {
       "invoice": "Facture"
     },
-    "invoiceDraft": "Facture brouillon",
+    "invoiceDraft": "Facture en brouillon",
     "cancel": {
       "bodyDraft": "Ce bon de livraison n'a encore rien fait sortir du stock : il sera simplement annulé.",
       "bodyPosted": "Les produits reviendront en stock. Impossible si une facture en cours y est liée."
@@ -391,7 +391,7 @@
     "invalid_date": "Date impossible : elle ne peut être ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
     "price_required": "Indiquez le montant TTC sur chaque ligne sans bon de commande, enregistrez, puis validez.",
-    "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez.",
+    "other": "Ce mouvement n'a pas pu être enregistré. Rechargez la page et vérifiez.",
     "stale": "Le stock a changé pendant la validation : validez à nouveau.",
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
@@ -439,8 +439,8 @@
       "incoming": "Entrant",
       "outgoing": "Sortant",
       "unit": "Unité",
-      "min": "Quantité min",
-      "max": "Quantité max",
+      "min": "Quantité min.",
+      "max": "Quantité max.",
       "forecast": "Prévision",
       "damaged": "Au rebut",
       "onOrder": "En commande",
@@ -585,8 +585,8 @@
     "reglesReassort": {
       "product": "Produit",
       "location": "Emplacement",
-      "min": "Quantité min",
-      "max": "Quantité max",
+      "min": "Quantité min.",
+      "max": "Quantité max.",
       "unit": "Unité",
       "guideTitle": "Réapprovisionnement par stock minimum",
       "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les articles à commander."

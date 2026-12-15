@@ -305,7 +305,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
       first: [dashboardFixture()], permissions: [...ALL, 'partners.view', 'payments.view'],
     });
     const dialog = await openAndFill(user, {}, 'Nouvelle facture');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/factures\/0{8}-0000-4000-8002-/));
     expect(router.state.location.state).toMatchObject({ from: dashboard });
     expect(calls(invoicesCreate.name)).toHaveLength(1);
@@ -319,7 +319,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
     const dialog = within(await screen.findByRole('dialog'));
     expect(router.state.location.pathname).toBe('/a/comptabilite/factures/new');
-    await user.click(dialog.getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(dialog.getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/factures\/0{8}-0000-4000-8002-/));
     expect(router.state.location.pathname).not.toBe(path);
     expect(router.state.historyAction).toBe('REPLACE');
@@ -338,7 +338,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('makes one draft from the typed lines (no order, no amount computed) and opens it; never posts', async () => {
     const { user, router, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user);
-    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
     const sent = calls(invoicesCreate.name);
     expect(sent).toHaveLength(1);
@@ -358,7 +358,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('#350: Arabic-Indic numerals (quantity ٢, price ١٢٫٥٠) make the same draft as 2 and 12,50; totals 25.00 / 5.00 / 30.00', async () => {
     const { user, router, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user, { qty: '٢', price: '١٢٫٥٠' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
     const sent = calls(invoicesCreate.name);
     expect(sent).toHaveLength(1);
@@ -374,14 +374,14 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('nothing is sent while a field is not valid; the reason is said', async () => {
     const { user, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user, { price: 'douze' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     // FW1 (MOS-UX-008): the reason is said on its own line and field (it was one sentence for the whole dialog)
     expect(await within(dialog).findByText('Ligne 1 : prix manquant ou non valable (ex. 1 250,50).')).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' }), '');
     const price = within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
     await user.clear(price);
     await user.type(price, '10');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText('Ligne 1 : choisissez le taux de TVA.')).toBeInTheDocument();
     expect(calls(invoicesCreate.name)).toHaveLength(0);
     // the fields stay open: nothing went out
@@ -391,7 +391,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('a lost answer: the fields lock, Réessayer sends the same body with the same event id', async () => {
     const { user, router, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 503, 'internal')] });
     const dialog = await openAndFill(user);
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/Pas de réponse du serveur/)).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Quantité, ligne 1' })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
@@ -403,13 +403,13 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('a refusal that wrote nothing: the fields open again and the next send has a new event id', async () => {
     const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 400, 'invalid_rate')] });
     const dialog = await openAndFill(user);
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/Un taux de TVA n'est plus actif/)).toBeInTheDocument();
     const qty = within(dialog).getByRole('textbox', { name: 'Quantité, ligne 1' });
     expect(qty).toBeEnabled();
     await user.clear(qty);
     await user.type(qty, '3');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(calls(invoicesCreate.name)).toHaveLength(2));
     const [a, b] = calls(invoicesCreate.name) as { clientEventId: string; lines: { qty: number }[] }[];
     expect(b!.clientEventId).not.toBe(a!.clientEventId);
@@ -419,9 +419,9 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('invalid_event: the button is blocked (a draft may exist under this id); "Fermer et revoir la liste" closes and reads the list again', async () => {
     const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 400, 'invalid_event')] });
     const dialog = await openAndFill(user);
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/une facture a peut-être déjà été créée/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' })).toBeDisabled();
     expect(calls(invoicesCreate.name)).toHaveLength(1);
     const reads = calls('invoices.list').length;
     await user.click(within(dialog).getByRole('button', { name: 'Fermer et revoir la liste' }));
@@ -432,7 +432,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('a refusal the dialog cannot settle (an unknown code): Réessayer with the same id, and a way out to the list', async () => {
     const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 409, 'quota_exceeded')] });
     const dialog = await openAndFill(user);
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/Réponse inattendue du serveur/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Réessayer' })).toBeEnabled();
     expect(within(dialog).getByRole('button', { name: 'Fermer et revoir la liste' })).toBeInTheDocument();
@@ -471,7 +471,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('a price typed with a dot then 3 digits ("12.500") asks for a comma; nothing is sent', async () => {
     const { user, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user, { price: '12.500' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/tapez une virgule pour les centimes/)).toBeInTheDocument();
     expect(calls(invoicesCreate.name)).toHaveLength(0);
   });
@@ -479,7 +479,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
   it('a quantity with 4 decimals is refused, not rounded', async () => {
     const { user, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user, { qty: '1,2345' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await within(dialog).findByText(/3 décimales au plus/)).toBeInTheDocument();
     expect(calls(invoicesCreate.name)).toHaveLength(0);
   });
@@ -626,7 +626,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     expect(totals.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
 
     // Create the draft and verify client preview matched the server draft to the exact centime!
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
     const createdId = router.state.location.pathname.split('/').pop()!;
     const created = inv.invoices.get(createdId)!;

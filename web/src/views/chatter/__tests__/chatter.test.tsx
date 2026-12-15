@@ -176,7 +176,7 @@ describe('chatter: writing', () => {
     expect(calls('activities.plan')[0]).toMatchObject({ summary: 'Relancer', dueDate: '2026-11-19', assignedUserId: DEMO_USER_ID });
     expect(await screen.findByText('Activités planifiées')).toBeInTheDocument();
     expect(screen.getByText('Appeler', { selector: 'strong' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Marquer comme fait' }));
+    await user.click(screen.getByRole('button', { name: 'Marquer comme terminée' }));
     await waitFor(() => expect(screen.queryByText('Activités planifiées')).toBeNull());
     expect(await screen.findByText('Activité terminée')).toBeInTheDocument();
   });

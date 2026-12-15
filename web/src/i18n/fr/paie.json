@@ -310,7 +310,7 @@
     "confirm": "Annuler le brouillon",
     "keep": "Garder",
     "done": "Brouillon annulé."
-  },
+  },
   "rateName": {
     "cimr_deduction": "Déduction des cotisations CIMR",
     "cnss": "Cotisations CNSS",
@@ -437,7 +437,7 @@
     "invalid_date": "La date choisie n'est pas valide (ou future).",
     "period_locked": "Ce mois comptable est verrouillé.",
     "year_closed": "Cet exercice comptable est clôturé.",
-    "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise des cumuls ne peut plus changer.",
+    "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise des cumuls ne peut plus être modifiée.",
     "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
     "invalid_transition": "Cette paie n'est pas vérifiée : faites-la vérifier avant de la valider.",
     "rule_missing": "Un compte comptable de la paie manque. Voyez avec le comptable (Comptabilité, règles)."
@@ -573,7 +573,7 @@
       "parameter_invalid": "Le taux légal de cette date est incorrect dans Mosaid. Contactez le support.",
       "rate_unverified": "Le taux n’est pas encore validé par le comptable : le paiement peut être préparé, pas confirmé.",
       "invalid_date": "La date du paiement ne peut pas être après aujourd’hui.",
-      "duplicate_id_number": "Ce CIN est déjà enregistré pour un autre bénéficiaire. Choisissez-le dans la liste.",
+      "duplicate_id_number": "Cette CIN est déjà enregistrée pour un autre bénéficiaire. Choisissez-le dans la liste.",
       "occasional_cheque_unsupported": "Le paiement par chèque arrive bientôt : passez par un virement.",
       "already_decided": "Ce paiement a déjà changé d’état. L’écran est à jour.",
       "invalid_transition": "Ce paiement n’est pas dans un état qui permet cela.",
@@ -743,7 +743,7 @@
       "unsorted": "les assurés ne sont pas dans l’ordre de leur numéro CNSS (ou un numéro est en double).",
       "recap_mismatch": "le récapitulatif (A03) ne correspond pas aux lignes des assurés.",
       "other_month": "Ce préétabli est celui d’un autre mois : choisissez le bon mois ou le bon fichier.",
-      "too_large": "Le fichier est trop gros pour un préétabli (1 Mo au plus)."
+      "too_large": "Le fichier est trop volumineux pour un préétabli (1 Mo au plus)."
     },
     "matching": "Correspondance avec les salariés",
     "matched": "Assurés du préétabli reconnus : {{n}}",
@@ -796,7 +796,7 @@
       "invalid_input": "Les données envoyées ne sont pas valides.",
       "invalid_event": "Cette action a déjà été envoyée avec d’autres données. Rechargez la page.",
       "not_found": "Introuvable.",
-      "too_large": "Le fichier est trop gros.",
+      "too_large": "Le fichier est trop volumineux.",
       "network": "Pas de connexion au serveur. Réessayez.",
       "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
     }
@@ -1010,7 +1010,7 @@
     "summary": "{{months}} mois · brut",
     "irShort": "· IR",
     "signed": "Saisi par {{name}}, {{when}} (version {{version}})",
-    "lockedHelp": "Une paie de cette année est validée : la reprise ne peut plus changer.",
+    "lockedHelp": "Une paie de cette année est validée : la reprise ne peut plus être modifiée.",
     "enter": "Saisir les cumuls",
     "correct": "Corriger",
     "none": "Aucune paie avant Mosaid",
@@ -1067,7 +1067,7 @@
       "duplicate": ": salarié déjà sur une autre ligne."
     },
     "errors": {
-      "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise ne peut plus changer.",
+      "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise ne peut plus être modifiée.",
       "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
       "invalid_input": "Un montant est incorrect. Vérifiez les cumuls.",
       "not_found": "Salarié introuvable. Rechargez la page.",
@@ -1085,7 +1085,7 @@
     "title": "Valider la paie de {{month}} ?",
     "text_one": "{{count}} personne sera payée. Net total à payer :",
     "text_other": "{{count}} personnes seront payées. Net total à payer :",
-    "pin": "Les bulletins et l'écriture comptable sont créés. Après validation, la paie ne se modifie plus (seul le propriétaire peut l'annuler, avec son PIN).",
+    "pin": "Les bulletins et l'écriture comptable sont créés. Après validation, la paie ne peut plus être modifiée (seul le propriétaire peut l'annuler, avec son PIN).",
     "confirm": "Valider la paie",
     "cancel": "Pas maintenant"
   }

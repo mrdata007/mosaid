@@ -106,7 +106,7 @@ describe('FW1 "Nouvelle facture" dialog', () => {
     expect(within(dialog).getByText(`Échéance proposée selon le délai de paiement du client : ${CUSTOMER.paymentTermsDays} jours.`)).toBeInTheDocument();
     await user.type(box(dialog, 'Libellé, ligne 1'), 'Pose');
     await user.type(box(dialog, 'Prix unitaire, ligne 1'), '100');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
     // left as proposed: the database decides (posting day, customer terms), exactly as before
     expect(calls(invoicesCreate.name)[0]).toMatchObject({ invoiceDate: null, dueDate: null, lines: [{ description: 'Pose', qty: 1, unitPriceCentimes: 10000, vatRateBp: 2000 }] });
@@ -126,7 +126,7 @@ describe('FW1 "Nouvelle facture" dialog', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 3' }), '');
     await user.type(box(dialog, 'Libellé, ligne 4'), 'Remise');
     await user.type(box(dialog, 'Prix unitaire, ligne 4'), '-50');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('À corriger avant de créer la facture : 3 (en rouge ci-dessus).');
     const said = (field: HTMLElement) => {
@@ -241,7 +241,7 @@ describe('FW1 posting and cancelling a draft', () => {
     const { user, calls } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`]);
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
-    const dlg = await screen.findByRole('dialog', { name: /Annuler la facture brouillon de/ });
+    const dlg = await screen.findByRole('dialog', { name: /Annuler la facture en brouillon de/ });
     const back = within(dlg).getByRole('button', { name: 'Retour' });
     const destroy = within(dlg).getByRole('button', { name: 'Annuler le brouillon' });
     expect(back).toHaveFocus();
@@ -249,7 +249,7 @@ describe('FW1 posting and cancelling a draft', () => {
     expect(destroy).not.toHaveClass('o-btn--primary');
     expect(destroy).toHaveAttribute('data-destructive', 'true');
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Annuler la facture brouillon de/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Annuler la facture en brouillon de/ })).toBeNull());
     expect(calls('invoices.cancel_draft')).toHaveLength(0);
   });
 });

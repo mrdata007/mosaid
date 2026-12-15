@@ -256,7 +256,7 @@
     "title": "Rouvrir le projet",
     "body": "Le projet repasse en « Accepté » et peut de nouveau être modifié."
   },
-  "done": "Fait",
+  "done": "Terminé",
   "errors": {
     "network": "Pas de connexion. Réessayez : rien ne sera enregistré deux fois.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",

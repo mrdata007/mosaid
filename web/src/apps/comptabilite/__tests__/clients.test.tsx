@@ -274,7 +274,7 @@ describe('payments (C-15)', () => {
       permissions: [...ACCOUNTANT, 'supplier_payments.view'],
       paymentTotals: op,
     });
-    const cleared = await screen.findByRole('button', { name: 'Comptabilisé' });
+    const cleared = await screen.findByRole('button', { name: 'Encaissé' });
     await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
     if (path === 'paiements' && from === 'cancelled') {
       expect(await screen.findByText('2026/0009')).toBeVisible();

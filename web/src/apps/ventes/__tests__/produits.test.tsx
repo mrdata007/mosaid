@@ -166,7 +166,7 @@ describe('Produits kanban / list (V-10)', () => {
     // Référence interne alone is still offered
     await user.keyboard('{Backspace}');
     await user.type(box, 'IT-0003');
-    await user.click(screen.getByRole('option', { name: 'Rechercher Référence interne pour : IT-0003' }));
+    await user.click(screen.getByRole('option', { name: 'Rechercher « IT-0003 » dans Référence interne' }));
     await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ search: { field: 'code', text: 'IT-0003' } }));
   });
 

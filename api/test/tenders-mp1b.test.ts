@@ -270,7 +270,7 @@ describe('list rows, get, guarantees.get, Drive links', () => {
     // The filed bordereau: no working-copy mark, the filing time printed.
     const p = flat((await pdfOf(v, T3)).text);
     expect(p).not.toContain('Document de travail — non déposé');
-    expect(p).toContain(`Offre déposée : 30/05/2030 à ${(filed.submittedAtLocal as string).slice(11)}`);
+    expect(p).toContain(`Offre déposée le : 30/05/2030 à ${(filed.submittedAtLocal as string).slice(11)}`);
     // A guarantee approved then edited.
     const G = (await data<{ rows: Row[] }>('guarantees.list', v, { tenderId: T })).rows[0]!.id as string;
     await data('guarantees.save', v, { clientEventId: randomUUID(), guaranteeId: G, fields: { status: 'active', bank: 'Banque Test', reference: 'CP-9', issuedOn: '2026-11-15' } });

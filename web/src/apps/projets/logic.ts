@@ -1,6 +1,7 @@
 // Projets (W8): small pure helpers. Hours are typed "h:mm" and sent as whole minutes; every figure (minutes,
 // centimes, counts, margins) comes from the server: nothing here adds up a total.
 import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
 import { normalizeNumberText } from '../../views/form/parse';
@@ -111,7 +112,7 @@ export const missingCost = (labourCentimes: number | null) => labourCentimes ===
 /** Margin in basis points -> "77,15 %". */
 export function formatBp(bp: number | null): string {
   if (bp === null) return '';
-  return `${new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(bp / 100)} %`;
+  return `${formatNumber(bp / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
 }
 
 /** Initial of a name for a drawn avatar. */

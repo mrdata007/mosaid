@@ -111,17 +111,17 @@
   "groupBy": {
     "stage": "Étape",
     "nature": "Nature",
-    "buyer": "Acheteur",
+    "buyer": "Maître d'ouvrage",
     "responsible": "Responsable"
   },
   "search": {
     "reference": "Référence",
     "object": "Objet",
-    "buyer": "Acheteur"
+    "buyer": "Maître d'ouvrage"
   },
   "columns": {
     "reference": "Référence",
-    "buyer": "Acheteur",
+    "buyer": "Maître d'ouvrage",
     "object": "Objet",
     "deadline": "Date limite",
     "chip": "Reste",
@@ -176,8 +176,8 @@
   },
   "fields": {
     "reference": "Référence",
-    "buyer": "Acheteur",
-    "buyerCustomer": "Acheteur (client)",
+    "buyer": "Maître d'ouvrage",
+    "buyerCustomer": "Maître d'ouvrage (client)",
     "object": "Objet",
     "nature": "Nature",
     "procedure": "Procédure",
@@ -222,7 +222,7 @@
     "go": "Go",
     "nogo": "No-go",
     "requestCheck": "Demander la vérification",
-    "file": "Marquer déposé",
+    "file": "Marquer comme déposé",
     "won": "Gagné",
     "lost": "Perdu",
     "cancel": "Annuler l'appel d'offres",
@@ -233,7 +233,7 @@
   },
   "go": {
     "title": "Répondre à cet appel d'offres ?",
-    "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé à l'acheteur."
+    "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé au maître d'ouvrage."
   },
   "nogo": {
     "title": "Ne pas répondre ?",
@@ -281,7 +281,7 @@
   },
   "ready": {
     "title": "Prêt à déposer ?",
-    "passed": "La date limite est passée. Si l'offre a été déposée à temps sur le portail, notez-le avec « Marquer déposé ».",
+    "passed": "La date limite est passée. Si l'offre a été déposée à temps sur le portail, notez-le avec « Marquer comme déposé ».",
     "allOk": "Tout est prêt pour marquer l'offre déposée.",
     "go": {
       "ok": "Décision « Go » prise",
@@ -344,9 +344,9 @@
     "receiptRequired": "Joignez le reçu de dépôt du portail.",
     "receiptOptional": "Reçu du portail (facultatif)",
     "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à une personne autorisée à ajouter des documents.",
-    "submit": "Marquer déposé",
+    "submit": "Marquer comme déposé",
     "lateSubmit": "Enregistrer le dépôt",
-    "done": "Offre marquée déposée."
+    "done": "Offre marquée comme déposée."
   },
   "lots": {
     "none": "Pas de lot : le bordereau est pour tout l'appel d'offres.",
@@ -526,7 +526,7 @@
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
     "too_many": "20 alertes maximum : supprimez-en une.",
-    "invalid_event_contract": "Demande refusée : choisissez le client acheteur (maître d'ouvrage) et vérifiez les champs.",
+    "invalid_event_contract": "Demande refusée : choisissez le client maître d'ouvrage et vérifiez les champs.",
     "invalid_date_issued": "La date d'émission ne peut pas être dans le futur.",
     "buyer_decided": "Le marché est déjà créé : son client ne peut plus être modifié ici.",
     "buyer_not_found": "Ce client est introuvable ou archivé."
@@ -546,8 +546,8 @@
     "activate": "Activer",
     "requestCheck": "Demander la vérification",
     "requestRelease": "Demander la mainlevée",
-    "released": "Marquer libérée",
-    "called": "Saisie par l'acheteur",
+    "released": "Marquer comme libérée",
+    "called": "Marquer comme saisie",
     "attachPaper": "Joindre le document de la banque",
     "replacePaper": "Remplacer le document de la banque"
   },
@@ -574,8 +574,8 @@
     "body": "La banque a libéré l'argent : la caution sort de l'argent bloqué."
   },
   "gCalled": {
-    "title": "Caution saisie par l'acheteur ?",
-    "body": "L'acheteur a gardé l'argent de la caution. Cela ne peut pas être annulé ici."
+    "title": "Caution saisie par le maître d'ouvrage ?",
+    "body": "Le maître d'ouvrage a gardé l'argent de la caution. Cela ne peut pas être annulé ici."
   },
   "gBanner": {
     "approved": "Caution vérifiée par le Vérificateur (cette version).",
@@ -808,8 +808,8 @@
     "body": "Le bordereau gagné de {{reference}} est recopié dans le marché ; le projet et la caution définitive à constituer sont préparés.",
     "termSetDefault": "Celui de la nature (par défaut)",
     "termSetHint": "Les taux et délais du marché ; vous pourrez les corriger d'après le CPS.",
-    "buyerFirst": "Choisissez d'abord le client acheteur (maître d'ouvrage) : l'avis dit « {{name}} ».",
-    "buyerRequired": "Choisissez le client acheteur."
+    "buyerFirst": "Choisissez d'abord le client maître d'ouvrage : l'avis dit « {{name}} ».",
+    "buyerRequired": "Choisissez le client maître d'ouvrage."
   },
   "cTabs": {
     "conditions": "Conditions",
@@ -1033,7 +1033,7 @@
   },
   "dApproved": {
     "title": "Chiffres approuvés par le {{party}}",
-    "body": "Recopiez les quantités cumulées, la date et le net cumulé imprimés sur le décompte approuvé par le {{party}}. Le serveur calcule ses chiffres et compare le net.",
+    "body": "Recopiez les quantités cumulées, la date et le net cumulé imprimés sur le décompte approuvé par le {{party}}. Mosaid calcule les montants et compare le net.",
     "on": "Approuvé le",
     "net": "Net cumulé imprimé",
     "netHint": "Le net à payer cumulé, tel qu'il figure sur le décompte papier.",
@@ -1045,11 +1045,11 @@
   "dInvoice": {
     "holdbackWarning": "La retenue de garantie (3423) est une créance commerciale liée au marché. La RAS de TVA sur attestation (art. 117 du CGI) est une retenue fiscale distincte.",
     "title": "Créer la facture du décompte",
-    "body": "Une facture brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
+    "body": "Une facture en brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
     "figures": "Montants de la période",
     "date": "Date de la facture",
     "dateHint": "Si vide : aujourd'hui.",
-    "done": "Facture brouillon créée."
+    "done": "Facture en brouillon créée."
   },
   "dClock": {
     "title": "Dépôt chez le maître d'ouvrage",
@@ -1079,7 +1079,7 @@
     "status": "État",
     "approve": "Approuver",
     "approvedOn": "Approuvé le {{date}}",
-    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}}).",
+    "vatHint": "La TVA est calculée automatiquement au taux de la révision ({{rate}}).",
     "vatRate": "Taux de TVA",
     "vatDefault": "Taux de la révision ({{rate}})",
     "vatNone": "Sans taux (délai uniquement)",
@@ -1099,7 +1099,7 @@
   },
   "pay": {
     "title": "Paiements",
-    "help": "Délai légal des marchés publics : retard compté par le serveur après l'échéance, intérêts moratoires estimés au taux de chaque trimestre.",
+    "help": "Délai légal des marchés publics : retard calculé automatiquement après l'échéance, intérêts moratoires estimés au taux de chaque trimestre.",
     "show": "Afficher",
     "filter": {
       "all": "Tous",
@@ -1189,13 +1189,13 @@
     "groupBy": {
       "procedure": "Procédure",
       "nature": "Nature",
-      "buyer": "Acheteur",
+      "buyer": "Maître d'ouvrage",
       "place": "Lieu"
     },
     "search": {
       "words": "Objet",
       "reference": "Référence",
-      "buyer": "Acheteur",
+      "buyer": "Maître d'ouvrage",
       "place": "Lieu",
       "qualification": "Qualification"
     },
@@ -1226,7 +1226,7 @@
       "nature": "Nature",
       "reference": "Référence",
       "object": "Objet",
-      "buyer": "Acheteur",
+      "buyer": "Maître d'ouvrage",
       "place": "Lieu d’exécution",
       "deadline": "Date limite de dépôt",
       "estimate": "Estimation",
@@ -1262,7 +1262,7 @@
       "sum": "(somme des lots)"
     },
     "errors": {
-      "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou acheteur manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
+      "notice_unreadable": "Cet avis n’a pas pu être lu (référence, objet ou maître d'ouvrage manquant) : créez l’appel d’offres avec « Nouveau » et le lien du portail.",
       "deadline_passed": "La date limite de cet avis est passée : il ne peut plus être suivi."
     },
     "recoTab": "Recommandation",
@@ -1411,7 +1411,7 @@
     },
     "field": {
       "reference": "Référence",
-      "buyer_name": "Acheteur",
+      "buyer_name": "Maître d'ouvrage",
       "object": "Objet",
       "estimate_centimes": "Estimation (DH)",
       "caution_centimes": "Caution provisoire (DH)",
@@ -1878,7 +1878,7 @@
     "place": "Lieu",
     "deadline": "Date limite",
     "qualification": "Qualification",
-    "buyer": "Acheteur",
+    "buyer": "Maître d'ouvrage",
     "missing": "à vérifier sur le portail",
     "count_one": "{{count}} avis",
     "count_other": "{{count}} avis",
@@ -1976,7 +1976,7 @@
     },
     "cut": {
       "natureBand": "Nature et taille",
-      "buyerType": "Type d’acheteur",
+      "buyerType": "Type de maître d'ouvrage",
       "family": "Métier",
       "zone": "Zone",
       "procedure": "Procédure"
@@ -1999,8 +1999,8 @@
         "etat": "État",
         "collectivite": "Collectivité",
         "etablissement_public": "Établissement public",
-        "autre": "Autre acheteur",
-        "inconnu": "Acheteur non précisé"
+        "autre": "Autre maître d'ouvrage",
+        "inconnu": "Maître d'ouvrage non précisé"
       },
       "autre": "Autre",
       "procedureUnknown": "Procédure inconnue"
@@ -2052,7 +2052,7 @@
         "date": "Décidé le",
         "result": "Résultat",
         "nature": "Nature",
-        "buyer": "Acheteur",
+        "buyer": "Maître d'ouvrage",
         "object": "Objet",
         "ours": "Votre montant",
         "winner": "Attributaire",
@@ -2069,8 +2069,8 @@
         "nature": "Nature",
         "procedure": "Procédure",
         "reference": "Référence",
-        "buyerName": "Acheteur public",
-        "buyerType": "Type d’acheteur",
+        "buyerName": "Maître d'ouvrage",
+        "buyerType": "Type de maître d'ouvrage",
         "place": "Lieu",
         "object": "Objet",
         "estimate": "Estimation (TTC)",
@@ -2083,7 +2083,7 @@
       },
       "error": {
         "decidedOn": "Date du résultat : jj/mm/aaaa.",
-        "buyerName": "Indiquez l’acheteur public.",
+        "buyerName": "Indiquez le maître d'ouvrage.",
         "object": "Indiquez l’objet.",
         "estimate": "Estimation : montant illisible.",
         "ours": "Votre montant : montant illisible.",
@@ -2093,7 +2093,7 @@
     },
     "paste": {
       "title": "Coller des anciens résultats",
-      "help": "Copiez les lignes du tableur et collez-les ici, une par résultat, dans cet ordre : Date · Résultat (gagné / perdu) · Nature · Acheteur · Objet · Estimation · Votre montant · Montant de l’attributaire · Base (HT / TTC, TTC si vide). Une ligne de titres en premier est permise. Tout est ajouté, ou rien.",
+      "help": "Copiez les lignes du tableur et collez-les ici, une par résultat, dans cet ordre : Date · Résultat (gagné / perdu) · Nature · Maître d'ouvrage · Objet · Estimation · Votre montant · Montant de l’attributaire · Base (HT / TTC, TTC si vide). Une ligne de titres en premier est permise. Tout est ajouté, ou rien.",
       "area": "Lignes collées",
       "preview": "Aperçu",
       "submit_one": "Ajouter {{count}} résultat",
@@ -2104,7 +2104,7 @@
         "date": "Ligne {{row}} : la date n’est pas une date (jj/mm/aaaa).",
         "result": "Ligne {{row}} : le résultat doit être « gagné » ou « perdu ».",
         "nature": "Ligne {{row}} : la nature doit être travaux, fournitures ou services.",
-        "buyer": "Ligne {{row}} : l’acheteur manque.",
+        "buyer": "Ligne {{row}} : le maître d'ouvrage manque.",
         "object": "Ligne {{row}} : l’objet manque.",
         "amount": "Ligne {{row}} : un montant est illisible.",
         "basis": "Ligne {{row}} : la base doit être HT ou TTC.",
@@ -2115,7 +2115,7 @@
     }
   },
   "buyer": {
-    "noRight": "Vous ne pouvez pas voir les clients : demandez à un responsable de lier le client acheteur.",
+    "noRight": "Vous ne pouvez pas voir les clients : demandez à un responsable de lier le client maître d'ouvrage.",
     "search": "Chercher un client",
     "searchHint": "Nom du client",
     "hint": "Le maître d'ouvrage avec qui le marché sera conclu.",
@@ -2126,10 +2126,10 @@
     "unlinked": "Aucun client lié",
     "change": "Changer",
     "link": "Lier",
-    "neededForContract": "Liez le client acheteur pour pouvoir créer le marché.",
-    "title": "Acheteur (client)",
-    "body": "Acheteur sur l'avis : {{name}}. Choisissez le client qui sera le maître d'ouvrage du marché.",
-    "saved": "Client acheteur enregistré."
+    "neededForContract": "Liez le client maître d'ouvrage pour pouvoir créer le marché.",
+    "title": "Maître d'ouvrage (client)",
+    "body": "Maître d'ouvrage sur l'avis : {{name}}. Choisissez le client qui sera le maître d'ouvrage du marché.",
+    "saved": "Client maître d'ouvrage enregistré."
   },
   "variant": {
     "oui": "Oui",
@@ -2137,9 +2137,9 @@
   },
   "buyers": {
     "title": "Acheteurs publics",
-    "help": "Les clients marqués comme acheteurs publics sont proposés comme acheteur d'un nouvel appel d'offres.",
-    "add": "Ajouter un acheteur public",
-    "edit": "Modifier l'acheteur public",
+    "help": "Les clients marqués comme maîtres d'ouvrage publics sont proposés comme maître d'ouvrage d'un nouvel appel d'offres.",
+    "add": "Ajouter un maître d'ouvrage public",
+    "edit": "Modifier le maître d'ouvrage public",
     "customer": "Client",
     "customerPlaceholder": "Tapez au moins 2 lettres du nom du client",
     "otherCustomer": "Choisir un autre client",
@@ -2147,19 +2147,19 @@
     "none": "Aucun client de ce nom. Créez d'abord le client dans Ventes › Clients.",
     "failed": "La recherche n'a pas abouti. Réessayez.",
     "pickFirst": "Choisissez un client.",
-    "type": "Type d'acheteur",
+    "type": "Type de maître d'ouvrage",
     "ice": "ICE",
-    "dialogHelp": "Le client reste le même ; seul son statut d'acheteur public change.",
-    "empty": "Aucun acheteur public",
+    "dialogHelp": "Le client reste le même ; seul son statut de maître d'ouvrage public change.",
+    "empty": "Aucun maître d'ouvrage public",
     "emptyHelp": "Ajoutez les communes, offices et ministères qui publient vos appels d'offres.",
     "editOne": "Modifier : {{name}}",
     "remove": "Retirer",
     "removeOne": "Retirer : {{name}}",
-    "removeTitle": "Retirer l'acheteur public",
-    "removeBody": "{{name}} ne sera plus proposé comme acheteur. Le client et ses appels d'offres restent.",
-    "saved": "Acheteur public enregistré",
-    "removed": "Acheteur public retiré",
-    "noneYet": "Aucun acheteur public n'est encore enregistré.",
+    "removeTitle": "Retirer le maître d'ouvrage public",
+    "removeBody": "{{name}} ne sera plus proposé comme maître d'ouvrage. Le client et ses appels d'offres restent.",
+    "saved": "Maître d'ouvrage public enregistré",
+    "removed": "Maître d'ouvrage public retiré",
+    "noneYet": "Aucun maître d'ouvrage public n'est encore enregistré.",
     "goConfig": "Ajouter des acheteurs publics"
   },
   "next": {
@@ -2167,7 +2167,7 @@
     "quoteTitle": "Créer le devis",
     "projectName": "Nom du projet : {{name}}",
     "customer": "Client : {{name}}",
-    "noCustomer": "Pas de client : l'acheteur « {{buyer}} » n'est lié à aucun client. Choisissez-le sur le formulaire.",
+    "noCustomer": "Pas de client : le maître d'ouvrage « {{buyer}} » n'est lié à aucun client. Choisissez-le sur le formulaire.",
     "project": "Projet : {{name}}",
     "noProject": "Sans projet : l'appel d'offres n'a pas encore de projet.",
     "notLinked": "Le projet ne sera pas rattaché à l'appel d'offres (« Créer le marché » le fait).",
@@ -2236,7 +2236,7 @@
     "scope": "Lot analysé",
     "wholeTender": "Appel d'offres entier",
     "wholeNotice": "Avis entier",
-    "bandSentence": "Fourchette légale indicative ({{nature}}) : entre {{lowPct}} et {{highPct}} par rapport à l'estimation de l'acheteur. Aucun prix n'est rempli automatiquement.",
+    "bandSentence": "Fourchette légale indicative ({{nature}}) : entre {{lowPct}} et {{highPct}} par rapport à l'estimation du maître d'ouvrage. Aucun prix n'est rempli automatiquement.",
     "minLegal": "Plancher légal",
     "estimate": "Estimation",
     "maxLegal": "Plafond légal",
@@ -2247,7 +2247,7 @@
     "tooHigh": "Trop cher",
     "pastRange": "Attributions passées (P25–P75)",
     "belowCost": "Sous votre coût",
-    "noEstimate": "Estimation de l'acheteur absente : la bande légale ne peut pas être calculée.",
+    "noEstimate": "Estimation du maître d'ouvrage absente : la bande légale ne peut pas être calculée.",
     "noNature": "Nature du marché absente : la bande légale ne peut pas être calculée.",
     "comparablesCount_zero": "0 marché comparable",
     "comparablesCount_one": "{{count}} marché comparable",
@@ -2265,7 +2265,7 @@
     "lotWithWinner": "{{lot}} — {{winner}}",
     "col": {
       "lot": "Lot / Objet",
-      "buyer": "Acheteur",
+      "buyer": "Maître d'ouvrage",
       "date": "Date",
       "estimate": "Estimation",
       "winningPct": "% attribution"
@@ -2285,7 +2285,7 @@
       "winningAmount": "Montant attribué (DH)",
       "error": {
         "decidedOn": "Indiquez une date d'attribution valide (jj/mm/aaaa).",
-        "buyerName": "Indiquez le nom de l'acheteur.",
+        "buyerName": "Indiquez le nom du maître d'ouvrage.",
         "object": "Indiquez l'objet du marché ou du lot.",
         "estimate": "Indiquez une estimation valide supérieure à 0.",
         "winning": "Indiquez un montant attribué valide supérieur à 0.",

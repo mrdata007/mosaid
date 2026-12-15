@@ -1,6 +1,6 @@
 ﻿key;meaning_fr;display_ary;voice_ary;voice_fr;statut
 alert.customer_late;Client en retard de paiement;الكليان {name} تعطل فالخلاص: {amount}، هادي {days}.;الكليان {name} تعطل فالخلاص: {amount}، هادي {days}.;Le client {name} est en retard de paiement : {amount}, depuis {days}.;confirmé
-alert.stock_low;Stock presque fini;السطوك ديال {name} قرب يسالي: بقاو غير {count}.;السطوك ديال {name} قرب يسالي: بقاو غير {count}.;Le stock de {name} est presque fini : il reste {count}.;confirmé
+alert.stock_low;Stock presque épuisé;السطوك ديال {name} قرب يسالي: بقاو غير {count}.;السطوك ديال {name} قرب يسالي: بقاو غير {count}.;Le stock de {name} est presque épuisé : il en reste {count}.;confirmé
 alert.invoice_to_check;Facture à vérifier;كاينة فاكتورة ديال {amount} كتسناك تشوفها.;كاينة فاكتورة ديال {amount} كتسناك تشوفها.;Une facture de {amount} attend votre vérification.;confirmé
 alert.cheque_due_tomorrow;Chèque à payer demain;كاين شيك ديال {amount} خاصو يتخلص غدا.;كاين شيك ديال {amount} خاصو يتخلص غدا.;Un chèque de {amount} arrive à échéance demain.;confirmé
 alert.project_losing;Projet en perte;المشروع ديال {name} راه خاسر: ناقص {amount}.;المشروع ديال {name} راه خاسر: ناقص {amount}.;Le projet {name} perd de l'argent : moins {amount}.;confirmé

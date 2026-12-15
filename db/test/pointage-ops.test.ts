@@ -269,7 +269,7 @@ describe('refused worker: keep or delete the CIN (Ali 2026-11-18: the office cho
       [p],
     );
     expect(audit.map((a) => a.action)).toEqual(['insert', 'delete']);
-    expect(audit[1]!.old_row).toEqual({ company_id: C.co.companyId, proposal_id: p, detail: 'CIN supprimé' });
+    expect(audit[1]!.old_row).toEqual({ company_id: C.co.companyId, proposal_id: p, detail: 'CIN supprimée' });
     const leak = await admin<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE (coalesce(old_row::text, '') || coalesce(new_row::text, '')) LIKE '%EF300400%'`);
     expect(leak[0]!.n).toBe(0);
     // Replay: same event + same body -> the same answer; other body -> invalid_event.

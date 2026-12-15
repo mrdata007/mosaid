@@ -155,7 +155,7 @@ describe('search', () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Atlas');
-    expect(screen.getByRole('option', { name: 'Rechercher Client pour : Atlas' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Rechercher « Atlas » dans Client' })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(lastQuery().search).toEqual({ field: 'customer', text: 'Atlas' }));
     expect(await screen.findByText('Client : Atlas')).toBeInTheDocument();

@@ -33,6 +33,21 @@ export function formatNumber0(value: number): string {
   return spaced(number0, value, false);
 }
 
+const customFormats = new Map<string, Intl.NumberFormat>();
+
+/** Any number formatted French-style: narrow no-break space for thousands, comma for decimals (never fr-MA's dot). */
+export function formatNumber(value: number, opts?: { minimumFractionDigits?: number; maximumFractionDigits?: number }): string {
+  const min = opts?.minimumFractionDigits ?? 0;
+  const max = opts?.maximumFractionDigits ?? Math.max(min, 3);
+  const key = `${min}:${max}`;
+  let fmt = customFormats.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: false, numberingSystem: 'latn' });
+    customFormats.set(key, fmt);
+  }
+  return spaced(fmt, value, max > 0);
+}
+
 /** The long date of the header in the active language: ar-MA in Arabic, fr-MA otherwise (Casablanca day). */
 export function formatLongDate(date: Date, language: string): string {
   return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long', timeZone: 'Africa/Casablanca' }).format(date);

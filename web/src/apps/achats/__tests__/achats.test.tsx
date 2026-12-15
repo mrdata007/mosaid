@@ -262,7 +262,7 @@ describe('screens', () => {
     const kpis = await screen.findByRole('region', { name: 'Tableau de bord des achats' });
     await waitFor(() => expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer : 1/ })).toBeInTheDocument());
     expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · En retard : 1/ })).toBeInTheDocument();
-    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 jours');
+    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 jour');
     const late = await screen.findByRole('row', { name: /BCF-2026-0041/ });
     // the activity clock of the row (activityState)
     expect(late.querySelector('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');

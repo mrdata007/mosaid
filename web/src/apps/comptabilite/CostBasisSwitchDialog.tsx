@@ -17,7 +17,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
-import { formatMoney } from '../../i18n/format';
+import { formatMoney, formatNumber } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -66,7 +66,7 @@ const ERROR_KEYS = {
 /** Formats basis points (e.g. 2000) into a plain rate percentage string (e.g. "20"). */
 export function rateNumberText(rateBp: number): string {
   const pct = rateBp / 100;
-  return Number.isInteger(pct) ? String(pct) : new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 }).format(pct);
+  return Number.isInteger(pct) ? String(pct) : formatNumber(pct, { maximumFractionDigits: 2 });
 }
 
 const itemDisplay = (code: string, name: string) => `${code} — ${name}`;

@@ -367,7 +367,7 @@ describe('deliveries', () => {
     const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, { permissions: [...STOREKEEPER, 'sales.manage'], first: [made] });
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Créer une facture en brouillon' }));
     await waitFor(() => expect(calls(invoicesCreateFromDeliveries.name)).toHaveLength(1));
     expect(calls(invoicesCreateFromDeliveries.name)[0]!.input).toMatchObject({ deliveryNoteIds: [INV_DELIVERIES.posted], clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
@@ -431,7 +431,7 @@ describe('deliveries', () => {
     const { router, user } = renderAt('/a/inventaire/livraisons', { first: [fixture(deliveriesList, page)] });
     const tr = await screen.findByRole('row', { name: /BL-2026-0211/ });
     expect(within(tr).getByRole('link', { name: 'BC-2026-0002' })).toHaveAttribute('href', `/a/ventes/commandes/${row.salesOrderId!}`);
-    await user.click(within(tr).getByRole('link', { name: 'Facture brouillon' }));
+    await user.click(within(tr).getByRole('link', { name: 'Facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/comptabilite/factures/${INVOICE_ID}`));
   });
 
