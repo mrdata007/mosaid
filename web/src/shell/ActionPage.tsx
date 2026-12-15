@@ -85,6 +85,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
   const from = typeof (location.state as { from?: unknown } | null)?.from === 'string' ? (location.state as { from: string }).from : base;
 
+  const { apps } = useShellConfig();
+  const viaCrm = app.id === 'ventes' && (actionId === 'devis' || actionId === 'clients') && location.state?.viaCrm === true;
   const setState = useCallback(
     (next: ViewState, opts: { replace?: boolean } = {}) => {
       // Paging or switching views keeps the implicit default out of the URL. A user selection has its own array.
@@ -94,9 +96,9 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
         const value = params.get(key);
         if (value !== null) query.set(key, value);
       }
-      return setParams(query, { replace: opts.replace ?? false });
+      return setParams(query, { replace: opts.replace ?? false, ...(viaCrm ? { state: { viaCrm } } : {}) });
     },
-    [setParams, ownerFilters, action.list, params],
+    [setParams, ownerFilters, action.list, params, viaCrm],
   );
   const openRecord = useCallback(
     (id: string, ids?: string[]) => navigate(`${base}/${encodeURIComponent(id)}`, { state: { from: `${location.pathname}${location.search}`, ids } }),
@@ -113,11 +115,13 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
     opened.current = true;
     if (action.initialQuery && !recordId && params.size === 0) setParams(new URLSearchParams(action.initialQuery), { replace: true });
   }, [action.initialQuery, recordId, params, setParams]);
-  const title = label(action.titleKey);
+  const source = viaCrm ? findAction(apps, 'crm', 'mes-devis') : null;
+  const title = label(source && actionId === 'devis' && state.filters?.includes('mine') ? source.action.titleKey : action.titleKey);
+  const crmLabel = source ? label(source.app.nameKey) : '';
   const value = useMemo<ActionValue>(() => {
-    const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : [{ label: title }];
+    const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : crmLabel ? [{ label: crmLabel, to: '/a/crm/pipeline' }, { label: title }] : [{ label: title }];
     return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };
-  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from]);
+  }, [app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, title, from, crmLabel]);
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
@@ -205,7 +209,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
-      {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={`${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
+      {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={found.app.id === 'fabrication' ? 'fabrication' : `${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
       <Suspense fallback={<Loading rows={6} />}>
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>

@@ -318,6 +318,7 @@ export function SubscriptionPage() {
   const { t, i18n } = useTranslation('plan');
   const plan = usePlan();
   const href = contactHref();
+  const availability = useOp(planStatus, {}, { enabled: false });
   const offers = plan?.offers;
   const arabic = i18n.language.startsWith('ar');
   return (
@@ -368,7 +369,11 @@ export function SubscriptionPage() {
           })}
         </div>
       ) : (
-        <p className="o-offers__empty">{t('offers.unavailable')}</p>
+        <section className="o-offers__empty">
+          <p>{t('offers.unavailable')}</p>
+          {href && <a className="o-btn o-btn--primary" href={href} target="_blank" rel="noopener noreferrer">{t('links.contact')}</a>}
+          <button className="o-btn o-btn--secondary" type="button" disabled={availability.isFetching} onClick={() => void availability.refetch()}>{t('retryOffers')}</button>
+        </section>
       )}
       {offers && offers.tiers.length > 0 && (
         <ul className="o-offers__terms">

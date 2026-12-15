@@ -80,10 +80,12 @@ export function headerKeys(reading: AiTenderReading): HeaderKey[] {
 }
 
 /** Everything ticked, each value as proposed. */
-export function initialReview(reading: AiTenderReading): ReviewState {
+export function initialReview(reading: AiTenderReading, flags: readonly string[] = []): ReviewState {
+  // Document-wide warnings require explicit choices, even on intact rows.
+  const safe = !flags.some(f => f !== 'champs_ecartes');
   const header: ReviewState['header'] = {};
-  for (const k of headerKeys(reading)) header[k] = { on: true, text: headerInput(k, reading.header[k]) };
-  return { header, lots: reading.lots.map(() => true), papers: reading.papers.map(() => true), lines: reading.lines.map(() => true) };
+  for (const k of headerKeys(reading)) header[k] = { on: safe && !reading.dropped.includes(k), text: headerInput(k, reading.header[k]) };
+  return { header, lots: reading.lots.map(() => safe), papers: reading.papers.map(() => safe), lines: reading.lines.map(() => safe) };
 }
 
 /**

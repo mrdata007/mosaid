@@ -1,6 +1,7 @@
 // Status chips above a list (UI polish A5 / C2): big tappable chips that set the list's EXISTING search filters
 // (same as ticking them in the filter menu) and show the one in force as selected. Counts only when the caller
 // has them (never computed here). Only the chip-owned filters change; others (Mes devis…) are kept.
+import { useTranslation } from 'react-i18next';
 import { useAction } from '../shell/ActionPage';
 import { activeFilters, type SearchDef, type SearchState } from './search/model';
 import './status-tabs.css';
@@ -33,10 +34,19 @@ export function applyTab(def: SearchDef, s: SearchState, tabs: StatusTab[], tab:
 
 export function StatusTabs({ def, tabs, label }: { def: SearchDef; tabs: StatusTab[]; label: string }) {
   const a = useAction();
+  const { t: translate } = useTranslation('views');
   const sel = selectedTab(tabs, activeFilters(def, a.state));
+  const compact = a.app.id === 'projet' && tabs.length > 4;
+  const extras = a.app.id === 'comptabilite' && a.actionId.includes('paiements') && tabs.length > 4;
+  const visible = (tab: StatusTab, index: number) => !extras || index < 3 || tab.id === sel;
+  const rest = tabs.filter((tab, index) => !visible(tab, index));
   return (
     <nav className="o-status-tabs" aria-label={label}>
-      {tabs.map((t) => (
+      {compact && <select className="o-field__input o-tab-picker" aria-label={label} value={sel ?? 'all'} onChange={e => {
+        const next = tabs.find(tab => tab.id === e.target.value);
+        if (next) a.setState({ ...a.state, ...applyTab(def, a.state, tabs, next), page: 1 });
+      }}>{tabs.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}</select>}
+      {tabs.filter(visible).map((t) => (
         <button
           key={t.id}
           type="button"
@@ -49,6 +59,13 @@ export function StatusTabs({ def, tabs, label }: { def: SearchDef; tabs: StatusT
           {typeof t.count === 'number' && <bdi dir="ltr" className="o-status-tabs__n">{t.count}</bdi>}
         </button>
       ))}
+      {rest.length > 0 && <select className="o-field__input o-tab-more" aria-label={label} value="" onChange={e => {
+        const next = rest.find(tab => tab.id === e.target.value);
+        if (next) a.setState({ ...a.state, ...applyTab(def, a.state, tabs, next), page: 1 });
+      }}>
+        <option value="" disabled>{translate('numberedOption', { label, n: rest.length })}</option>
+        {rest.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+      </select>}
     </nav>
   );
 }

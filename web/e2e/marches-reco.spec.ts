@@ -17,6 +17,11 @@ import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Role = keyof typeof ROLE_CODES;
 
+// Deadlines and relative labels refer to the same day as the fixture data.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T10:00:00Z'));
+});
+
 function reco(page: Page, o: { role?: Role; reco?: Omit<RecoOptions, 'codes' | 'ns'> } = {}): Promise<SeenRequest[]> {
   const codes = ROLE_CODES[o.role ?? 'owner'];
   const mp = marchesServer({ codes });
@@ -100,6 +105,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // an alert: created, its count shown
     await tab(page, 'Pour vous').click();
+    await page.locator('.o-mp-reco-options > summary').click();
     const alerts = page.getByRole('region', { name: 'Mes alertes' });
     await alerts.getByRole('button', { name: 'Créer une alerte' }).click();
     const ad = page.getByRole('dialog', { name: 'Nouvelle alerte' });
@@ -132,6 +138,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     await expect(page).toHaveScreenshot(`mp-08-why-${size()}.png`);
     // Mes alertes: the dialog of an alert
     await page.goto('/a/marches/recommandes');
+    await page.locator('.o-mp-reco-options > summary').click();
     await page.getByRole('region', { name: 'Mes alertes' }).getByRole('button', { name: 'Modifier l’alerte Voirie Rabat-Salé' }).click();
     await expect(page.getByRole('dialog', { name: 'Modifier l’alerte' }).getByLabel('Nom de l’alerte')).toHaveValue('Voirie Rabat-Salé');
     await settle(page);

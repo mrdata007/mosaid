@@ -59,6 +59,7 @@ const CODE_SEARCH: SearchDef = {
 export const CODES_BARRES_LIST = defineLocalList({
   op: barcodesList,
   key: 'ventes.wholesale.barcodes',
+  phoneOrder: ['item', 'unit', 'code'],
   rowId: (r: CodeRow) => r.code,
   columns: [
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r: CodeRow) => r.itemName, sort: 'item', width: 403 },

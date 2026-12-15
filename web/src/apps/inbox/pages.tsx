@@ -35,7 +35,7 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
   const none = t('none');
   return (
     <div className="o-list__scroll">
-      <table className="o-list o-inbox__list">
+      <table data-mobile-rows="mail" className="o-list o-inbox__list">
         <thead>
           <tr>
             <th className="o-list__head">{t('col.receivedAt')}</th>
@@ -52,22 +52,22 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} className="o-list__row" tabIndex={0} data-item={r.id} data-unread={r.class === null || undefined} onClick={() => onOpen(r.id)} onKeyDown={rowKey(() => onOpen(r.id))}>
-              <td className="o-list__cell">
+              <td data-rank="6" data-caption={t('col.receivedAt')} className="o-list__cell">
                 <span dir="ltr">{localText(r.receivedAtLocal)}</span>
               </td>
-              <td className="o-list__cell">
+              <td data-rank="5" data-caption={t('col.sender')} className="o-list__cell">
                 {r.senderName ?? none}
                 {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
               </td>
-              <td className="o-list__cell">
+              <td data-rank="2" data-caption={t('col.class')} className="o-list__cell">
                 <ClassLabel cls={r.class} />
               </td>
-              <td className="o-list__cell">{partnerText(r) ?? none}</td>
-              <td className="o-list__cell">{r.reference ?? none}</td>
-              <td className="o-list__cell" data-num="">
+              <td data-rank="1" data-caption={t('col.partner')} className="o-list__cell">{partnerText(r) ?? none}</td>
+              <td data-rank="7" data-caption={t('col.reference')} className="o-list__cell">{r.reference ?? none}</td>
+              <td data-rank="3" data-caption={t('col.total')} className="o-list__cell" data-num="">
                 {r.totalCentimes === null ? none : <Money centimes={r.totalCentimes} />}
               </td>
-              <td className="o-list__cell">
+              <td data-rank="4" data-caption={t('col.status')} className="o-list__cell">
                 <StatusBadge status={r.status} />
               </td>
             </tr>
@@ -199,6 +199,22 @@ function Panel({
     <nav className="o-inbox__panel" aria-label={t('panel.title')}>
       <h2 className="o-inbox__panel-title">{t('panel.title')}</h2>
       {counts.isError && <ErrorState error={counts.error} onRetry={() => void counts.refetch()} />}
+      <select className="o-inbox__choose o-field__input" aria-label={t('panel.title')}
+        value={binActive ? 'bin' : linksActive ? 'links' : active}
+        onChange={e => {
+          const f = e.target.value;
+          if (f === 'bin') onBin?.();
+          else if (f === 'links') onLinks?.();
+          else onChoose(parsePanel(f));
+        }}>
+        {PANEL.filter(f => !(mine && f === 'external')).map(f => (
+          <option key={f} value={f}>
+            {f === 'all' && mine ? t('mine') : t(`panel.${f}`)} {countOf(counts.data, f) ?? ''}
+          </option>
+        ))}
+        {onLinks && <option value="links">{t('links.title')}</option>}
+        {onBin && <option value="bin">{t('bin.title')}</option>}
+      </select>
       <ul className="o-inbox__filters">
         {PANEL.filter((f) => !(mine && f === 'external')).map((f) => {
           const n = countOf(counts.data, f);

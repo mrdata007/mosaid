@@ -18,7 +18,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ControlPanel } from '../../views/ControlPanel';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { ErrorState, Loading } from '../../views/states/states';
 import { formatDateValue } from '../../views/list/widgets';
 
 import { BankAccountDialog } from './bank-accounts';
@@ -75,7 +75,7 @@ export function statementSaveErrorKey(e: unknown): 'saveInvalid' | 'saveDuplicat
   return null;
 }
 
-function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: string; label: string }[]; onSaved: (id: string) => void; canManageAccounts: boolean }) {
+function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boolean; accounts: { id: string; label: string }[]; onSaved: (id: string) => void; canManageAccounts: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
   const client = useApiClient();
   const write = useBankWrite();
@@ -157,7 +157,7 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
     });
   }
   return <>
-    <button type="button" className="o-btn o-btn--secondary o-bank-entry__toggle" aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
+    <button type="button" className={first ? 'o-btn o-btn--primary o-bank-entry__toggle' : 'o-btn o-btn--secondary o-bank-entry__toggle'} aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
       {t('enter')}
     </button>
     {open && <div id={`${ids}-entry`}>
@@ -560,10 +560,11 @@ export function BankStatements() {
   const select = (value: string) => { setId(value); setLineId(''); };
   return <div className="o-pf-view" data-bureau="bank-review"><ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
     <div className="o-content o-pf-content">
-      {perms.has('bank.import') && <EntryGrid accounts={accounts.data ?? []} onSaved={select} canManageAccounts={perms.has('cash.manage')} />}
+      {statements.data?.length === 0 && <p role="status">{t('empty')}</p>}
+      {perms.has('bank.import') && <EntryGrid first={statements.data?.length === 0} accounts={accounts.data ?? []} onSaved={select} canManageAccounts={perms.has('cash.manage')} />}
       {accounts.isError && <ErrorState error={accounts.error} />}
       {statements.isPending ? <Loading /> : statements.isError ? <ErrorState error={statements.error} /> :
-        !statements.data.length ? <Empty help={t('empty')} /> :
+        !statements.data.length ? null :
           <ul>{statements.data.map(s => <li key={s.id}><button className="o-link" type="button" onClick={() => select(s.id)}>
             {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{formatDateValue(s.start)}{dateRange}{formatDateValue(s.end)}{separator}{t(s.status)}
           </button></li>)}</ul>}

@@ -42,6 +42,7 @@ const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
 
 function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number; icons?: boolean }) {
   const label = useLabel();
+  const current = useMatch('/a/:app/:action/*')?.params.action;
   return (
     <>
       {nodes.map((n) => {
@@ -56,6 +57,7 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
             key={n.id}
             role="menuitem"
             className={depth > 0 ? 'o-menu__item o-menu__item--indent' : 'o-menu__item'}
+            aria-current={current === n.action ? "page" : undefined}
             to={`/a/${app.id}/${n.action}`}
             onClick={close}
           >
@@ -76,18 +78,45 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
   );
 }
 
+function containsAction(node: MenuNode, action?: string): boolean {
+  return !!action && (node.action === action || !!node.children?.some(child => containsAction(child, action)));
+}
+
+/** Condense the long public procurement menu after filtering permissions.
+ * Alerts and the tender board stay one click away. The phone menu already stacks. */
+function procurementSections(menu: MenuNode[]): MenuNode[] {
+  const sections: MenuNode[] = [];
+  const groups = [
+    { id: 'contrats', keys: ['contrats', 'cautions', 'decomptes', 'paiements'] },
+    { id: 'echeances', keys: ['echeances', 'pieces'] },
+  ];
+  for (const node of menu) {
+    const group = groups.find(g => g.keys.includes(node.id));
+    if (!group) {
+      sections.push(node);
+      continue;
+    }
+    const children = menu.filter(n => group.keys.includes(n.id));
+    if (node !== children[0]) continue;
+    sections.push(children.length > 1 ? { id: group.id, labelKey: node.labelKey, children } : node);
+  }
+  return sections;
+}
+
 function AppSections({ app }: { app: AppDef }) {
   const granted = usePermissions();
   const hidden = useHiddenActions(app.id);
   const label = useLabel();
+  const current = useMatch('/a/:app/:action/*')?.params.action;
   const menu = visibleMenu(app, granted, showStubs(), hidden);
+  const sections = !showStubs() && app.id === 'marches' && menu.length > 7 ? procurementSections(menu) : menu;
   return (
-    <ul className="o-navbar__sections">
+    <ul className="o-navbar__sections" data-app={app.id}>
       {app.id === 'finance' && menu.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
-      {menu.map((section) => (
-        <li key={section.id}>
+      {sections.map((section) => (
+        <li key={section.id} data-current={containsAction(section, current) || undefined}>
           {section.action ? (
-            <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
+            <Link className="o-navbar__item" aria-current={current === section.action ? "page" : undefined} to={`/a/${app.id}/${section.action}`}>
               {label(section.labelKey)}
               {section.badge && <section.badge />}
             </Link>

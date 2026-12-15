@@ -35,7 +35,7 @@ type AnyKanban = KanbanViewDef<any>;
 interface Page {
   rows: unknown[];
   total: number;
-  groups: { key: string | null; label: string | null; count: number }[];
+  groups: { key: string | null; label: string | null; htCentimes?: number | null; count: number }[];
 }
 
 export function KanbanView({ action }: ViewProps) {
@@ -51,6 +51,10 @@ export function KanbanView({ action }: ViewProps) {
 function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; onOpen: () => void }) {
   const label = useLabel();
   const navigate = useNavigate();
+  const withAction = (card: React.ReactNode) => {
+    const Action = def.cardAction;
+    return Action && !showStubs() ? <div className="o-kanban__entry">{card}<Action rec={row} /></div> : card;
+  };
   const onOpen = def.openPath ? () => void navigate(def.openPath!(row)) : openRecord;
   if (def.directory && !showStubs()) {
     const DirectoryCard = def.directory.card;
@@ -69,7 +73,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
     const src = def.image(row);
     return (
       <article className="o-kanban__card o-kanban__card--image" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
-        <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>
+        {(src || showStubs()) && <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>}
         <div className="o-kanban__details o-kanban__details--image">
           <span className="o-kanban__title o-kanban__title--wrap" title={def.title(row)}>{def.title(row)}</span>
           {(def.lines?.(row) ?? []).map((l, i) => (
@@ -88,7 +92,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
   }
   if (def.picture) {
     const sub = def.subtitle(row);
-    return (
+    return withAction(
       <article className="o-kanban__card o-kanban__card--picture" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
         <div className="o-kanban__picture" aria-hidden="true">
           {def.initials ? <span className="o-kanban__initials">{initialsOf(def.title(row))}</span> : def.picture(row) === 'company' ? <BuildingIcon /> : <PersonIcon />}
@@ -102,11 +106,11 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
                 {(def.counters?.(row) ?? []).map((c) => (
                   <span key={c.id} className="o-kanban__counter" title={label(c.labelKey)} aria-label={`${label(c.labelKey)} ${c.count}`}>
                     {c.icon === 'sales' ? <SalesIcon className="o-kanban__counter-icon" /> : <InvoiceIcon className="o-kanban__counter-icon" />}
-                    {c.count}
+                    {c.count} {!showStubs() && label(c.labelKey)}
                   </span>
                 ))}
               </span>
-              {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
+              {def.activity && <ActivityClock written={!showStubs()} state={def.activity(row)} className="o-kanban__activity" />}
             </div>
           )}
         </div>
@@ -143,7 +147,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       <div className="o-kanban__line o-kanban__line--end">
         <span className="o-kanban__sub">
           <span dir="ltr">{def.subtitle(row)}</span>
-          {def.activity && <ActivityClock state={def.activity(row)} className="o-kanban__activity" />}
+          {def.activity && <ActivityClock written={!showStubs()} state={def.activity(row)} className="o-kanban__activity" />}
         </span>
         {badge && (
           <span className="o-badge o-kanban__badge" data-tone={badge.tone} data-s={badge.s}>
@@ -154,14 +158,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       </div>
     </article>
   );
-  const Action = def.cardAction;
-  if (!Action) return card;
-  return (
-    <div className="o-kanban__entry">
-      {card}
-      <Action rec={row} />
-    </div>
-  );
+  return withAction(card);
 }
 
 /** "Atelier Bois du Souss" -> "AB"; one word -> its first two letters; nothing usable -> "?". */
@@ -231,11 +228,18 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = list.createNeeds ?? formNeeds ?? [];
   const canCreate = !list.noCreate && !list.createStub && grants(granted, createNeeds);
-  const query = toListQuery(list.search, a.state, list);
+  const { t } = useTranslation('views');
+  const forecast = list.key === 'crm.prevision' && !a.state.groupBy.length;
+  const [period, setPeriod] = useState('');
+  const query = toListQuery(list.search, forecast ? { ...a.state, groupBy: ['close_month'] } : a.state, list);
   // a 'local' list (the op answers the whole small set, e.g. workers.list) is cut in the page, as ListView does
   const local = list.source?.kind === 'local' ? list.source : null;
   const q = useOp(list.op, (local ? {} : query) as OpInput<typeof list.op>, { keepPrevious: true });
   const page = (local ? (q.data === undefined ? undefined : { ...local.page(q.data, query), groups: [] }) : q.data) as Page | undefined;
+  const periods = forecast ? page?.groups ?? [] : [];
+  const current = periods.find(g => (g.key ?? 'undated') === period);
+  const groups = current ? [current] : page?.groups ?? [];
+  const horizon = groups.reduce((sum, g) => sum + (g.htCentimes ?? 0), 0);
   const open =(rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
 
   let body;
@@ -245,7 +249,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>
-        {page.groups.map((g) => (
+        {groups.map((g) => (
           <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} canCreate={canCreate} />
         ))}
       </div>
@@ -270,6 +274,13 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
         newStub={list.createStub}
         pager={page && !query.groupBy ? <Pager page={a.state.page} pageSize={list.pageSize} total={page.total} onPage={(p) => a.setState({ ...a.state, page: p })} /> : null}
       />
+      {periods.length > 0 && <div className="o-summary-controls">
+        <label>{t('closePeriod')} <select className="o-field__input" value={current ? period : ''} onChange={e => setPeriod(e.target.value)}>
+          <option value="">{t('allPeriods')}</option>
+          {periods.map(g => <option key={g.key ?? 'undated'} value={g.key ?? 'undated'}>{t('numberedOption', { label: g.key == null ? t('undated') : g.label || g.key, n: g.count })}</option>)}
+        </select></label>
+        {groups.every(g => g.htCentimes != null) && Number.isSafeInteger(horizon) && <strong>{t('revenueTotal')} <Money centimes={horizon} /></strong>}
+      </div>}
       {list.banner && <list.banner />}
       {directory && <directory.filters />}
       <div className="o-content o-kanban-content">{body}</div>
@@ -292,7 +303,7 @@ function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: 
   const [unfolded, setUnfolded] = useState(!def.foldedGroups);
   // some groups come as codes (status): the definition names them
   const key = def.groupLabelKey?.((query as { groupBy: string }).groupBy, group.key);
-  const name = key ? label(key) : (group.label ?? t('list.noGroup'));
+  const name = def.list.key === 'crm.prevision' && group.key == null ? t('undated') : key ? label(key) : (group.label ?? t('list.noGroup'));
   const offsets = Array.from({ length: pages }, (_, i) => i * list.pageSize);
   const loaded = Object.values(ids).reduce((n, x) => n + x.length, 0);
   const allIds = offsets.flatMap((o) => ids[o] ?? []);

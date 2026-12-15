@@ -65,6 +65,7 @@ export const CONTRACT_SEARCH = {
 export const CONTRACTS_LIST = defineList({
   op: contractsList,
   key: 'marches.contracts',
+  phoneOrder: ['object', 'number', 'invoiced', 'current', 'status', 'customer'],
   rowId: (r: CRow) => r.id,
   columns: [
     { id: 'number', labelKey: mk('contract.number'), widget: 'text', value: (r: CRow) => r.number, sort: 'number', strong: true, width: 120 },

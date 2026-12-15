@@ -54,7 +54,7 @@ export const FICHES_LIST = defineLocalList({
   columns: [
     { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: ProductRow) => p.name, sort: 'name', grow: true, strong: true },
     { id: 'steps', labelKey: k('columns.steps'), widget: 'text', value: (p: ProductRow) => String(activeSteps(p)), sort: 'steps', width: 120 },
-    { id: 'stock', labelKey: k('columns.stock'), widget: 'text', value: (p: ProductRow) => (p.stockItemId ? '✓' : null), width: 150 },
+    { id: 'stock', labelKey: k('columns.stock'), widget: 'text', value: (p: ProductRow) => tf(p.stockItemId ? 'itemLinked' : 'itemUnlinked'), width: 150 },
   ],
   page: (all, query) => productsPage(all, query),
   search: {
