@@ -5,13 +5,20 @@ html[data-customer] .o-home:has(.mo-launch__title) {
   scroll-padding-block: var(--mo-s-5) var(--mo-s-11);
 }
 
+/* Accès rapide (owner 2026-12-15: the solid ink block was "too dark in light mode"). A soft indigo tint that belongs
+   to the brand, white chips with a hairline, indigo icons; hover / focus / pressed = indigo fill, on-ink text.
+   The design tokens swap with the theme (styles/customer.css, html[data-customer][data-theme='dark']), so dark mode
+   gets the dark tint, dark chips and the light indigo icons from the same rules. Measured contrast:
+   light: title 15.61:1 on the tint, chip text 19.24:1, icon 7.37:1 on the chip, focus ring 5.98:1 on the tint,
+          text on the indigo fill 7.37:1;
+   dark:  title 12.07:1, chip text 15.49:1, icon 7.03:1, focus ring 5.48:1, text on the indigo fill 7.37:1. */
 .mo-launch {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--mo-s-3);
-  background: var(--mo-ink);
-  color: var(--design-on-ink);
+  background: var(--design-selected, var(--mo-indigo-100));
+  color: var(--design-ink, var(--mo-ink));
   border-radius: var(--mo-s-5);
   padding: var(--mo-s-3);
 }
@@ -31,7 +38,8 @@ html[data-customer] .o-home:has(.mo-launch__title) {
   padding: var(--mo-s-3);
   min-block-size: var(--design-hit);
   color: inherit;
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: var(--design-sheet, var(--o-color-surface));
+  border: var(--o-hairline) solid var(--design-rule, var(--o-color-border));
   border-radius: var(--mo-r-md);
   font-size: var(--mo-text-sm);
   font-weight: var(--mo-weight-bold);
@@ -39,9 +47,9 @@ html[data-customer] .o-home:has(.mo-launch__title) {
   overflow-wrap: anywhere;
 }
 
-.mo-launch a:is(:hover,:focus-visible,:active) { background: var(--mo-indigo); color: var(--design-on-ink); }
-.mo-launch a:focus-visible { outline: var(--mo-s-1) solid currentColor; }
-.mo-launch .design-app-icon { color: var(--mo-indigo-300); inline-size: var(--mo-s-6); block-size: var(--mo-s-6); flex: none; }
+.mo-launch a:is(:hover,:focus-visible,:active) { background: var(--mo-indigo); border-color: var(--mo-indigo); color: var(--design-on-ink); }
+.mo-launch a:focus-visible { outline: var(--mo-s-1) solid var(--design-accent, var(--mo-indigo)); outline-offset: var(--mo-s-1); }
+.mo-launch .design-app-icon { color: var(--design-accent, var(--mo-indigo)); inline-size: var(--mo-s-6); block-size: var(--mo-s-6); flex: none; }
 .mo-launch a:is(:hover,:focus-visible,:active) svg { color: inherit; }
 
 .mo-launch__title {
