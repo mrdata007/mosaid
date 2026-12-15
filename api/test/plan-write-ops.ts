@@ -267,6 +267,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'locations.save',
   'mail.prefs_set',
   'mail.settings_set',
+  'money.set_weekly_email',
   'marches_reco.alert_delete',
   'marches_reco.alert_open',
   'marches_reco.alert_save',

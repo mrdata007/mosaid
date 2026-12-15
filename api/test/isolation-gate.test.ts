@@ -228,6 +228,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'marches_reco', op: 'marches_reco.profile_get', expect: 'own_200', payload: () => ({}) },
   { family: 'me', op: 'me.company', expect: 'own_200', payload: () => ({}) },
   { family: 'members', op: 'members.pick', expect: 'own_200', payload: () => ({ q: null }) },
+  { family: 'money', op: 'money.weekly', expect: 'own_200', payload: () => ({}) },
   {
     family: 'notes',
     op: 'notes.post',

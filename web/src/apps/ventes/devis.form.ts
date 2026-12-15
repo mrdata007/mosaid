@@ -4,6 +4,7 @@
 import { CustomerAddress, useCustomerBlock } from './customer-address';
 import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
+import { QuoteInvoiceNeeds } from './customer-needs';
 import {
   customersList,
   quotesCancel,
@@ -298,9 +299,9 @@ export function quoteSmartButtons(r: Quote): SmartButton[] {
   return r.orderId ? [{ id: 'order', labelKey: 'ventes:devisForm.smart.order', count: null, icon: 'sales', fit: true, to: recordPath(ORDER_PATH, r.orderId), needs: NEEDS.sales }] : [];
 }
 
-/** Late-payer warning (W5-3d) and the Calculateur links (1400) above the sheet. */
+/** Late-payer warning (W5-3d), what the invoice will need from the customer (address, ICE) and the Calculateur links (1400) above the sheet. */
 function QuoteDraftNotices(props: { draft: QuoteDraft; rec: Quote | null }) {
-  return createElement(Fragment, null, createElement(QuoteLatePayerNotice, props), createElement(QuoteCalcLink, props));
+  return createElement(Fragment, null, createElement(QuoteLatePayerNotice, props), createElement(QuoteInvoiceNeeds, props), createElement(QuoteCalcLink, props));
 }
 
 /** The quote's own notices with the next-step panel (« Fait — et ensuite ? ») on top. */
