@@ -237,6 +237,8 @@ export const AUDITED_TABLES = [
   'inbox_upload_links',
   // 1310: Mosaid IA proposals (transfer / partner / filing) and who decided them
   'ai_drafts',
+  // 1535: the agent's pending actions (each human decision; input and preview masked)
+  'agent_pending_actions',
   // 1300: proposed customer payments (Mosaid IA draft; confirm / reject)
   'customer_payment_proposals',
   // 1251, 1254 (W5-7 customer portal): invited contacts and shared Drive documents
