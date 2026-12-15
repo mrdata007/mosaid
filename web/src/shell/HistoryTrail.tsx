@@ -1,9 +1,9 @@
-// Mounted once in the shell: records this tab's in-app trail (in-app-history.ts) and each screen's scroll, and on a
-// Back / Forward (POP) puts the screen back where it was scrolled, once its rows have arrived (max 3 s).
+// Mounted once in the shell (lazy): records each screen's scroll and on a Back / Forward (POP) puts the screen back
+// where it was scrolled, once its rows have arrived (max 3 s). The trail itself is recorded in the first load
+// (useTrailRecorder). Once listening it marks <html data-history="ready">.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
-import { readTrail, writeTrail } from './in-app-history';
-import { forgetScroll, recallScroll, rememberScroll, SCROLL_AREAS, stepTrail } from './trail-steps';
+import { forgetScroll, recallScroll, rememberScroll, SCROLL_AREAS } from './trail-steps';
 
 const RESTORE_MS = 3000;
 
@@ -22,7 +22,6 @@ export function HistoryTrail() {
   const moved = useRef(false);
 
   useLayoutEffect(() => {
-    writeTrail(stepTrail(readTrail(), { kind, key: loc.key, path: loc.pathname + loc.search }, current.current));
     moved.current = current.current !== null;
     if (!moved.current) forgetScroll(loc.key);
     current.current = loc.key;
@@ -35,7 +34,11 @@ export function HistoryTrail() {
       if (hit && current.current) rememberScroll(current.current, hit.area, hit.el.scrollTop);
     };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+    document.documentElement.dataset.history = 'ready';
+    return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      delete document.documentElement.dataset.history;
+    };
   }, []);
 
   useEffect(() => {
