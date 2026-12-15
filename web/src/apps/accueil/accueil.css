@@ -826,7 +826,7 @@ html[data-customer] .o-accueil .o-bureau-home .o-weekly {
       cursor: pointer;
     }
     input { flex-shrink: 0; }
-    [role="alert"] { color: var(--mo-danger-ink); }
+    [role="alert"] { color: var(--o-color-text-danger); }
   }
   .o-weekly-proof { padding-inline: var(--mo-s-3); }
   ul { list-style: none; margin: 0; padding: 0; }
