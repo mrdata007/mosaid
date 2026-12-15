@@ -175,8 +175,10 @@ describe('Factures clients (C-10)', () => {
       groups: [],
       totals: { count: 2, htCentimes: 14_900, ttcCentimes: 31_120_380, openingCentimes: 31_102_500, openCentimes: 31_120_380 },
     };
-    renderAt('/a/comptabilite/factures', { first: [fixture(invoicesList, () => page as never)] });
+    const { calls } = renderAt('/a/comptabilite/factures', { first: [fixture(invoicesList, () => page as never)] });
     await screen.findByText('FA-2026-0001');
+    // the list asks for the openings apart (opt-in: an older tab keeps the old totals shape)
+    expect(calls('invoices.list').every((c) => (c.input as { withOpening?: boolean }).withOpening === true)).toBe(true);
     const bar = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('.o-bureau-summary');
       expect(el).not.toBeNull();

@@ -123,7 +123,7 @@
     "cancel": "Annuler",
     "required": "Obligatoire.",
     "faceRequired": "Choisissez la photo du visage.",
-    "faceHint": "Sans photo, une silhouette grise s'affiche. La photo aide la personne à trouver sa vignette pour se connecter : vous pourrez l'ajouter plus tard avec « Ajouter la photo ».",
+    "faceHint": "Sans photo, cette personne n'apparaît pas sur l'écran de connexion et ne peut pas se connecter par son visage. Vous pourrez ajouter la photo plus tard avec « Ajouter la photo ».",
     "removeFace": "Retirer la photo",
     "too_large": "La photo dépasse 5 Mo.",
     "unsupported": "Ce navigateur ne peut pas envoyer de photo."

@@ -135,6 +135,13 @@ describe('vendor bills screens', () => {
     expect(within(partial).getByText('Partiellement réglée')).toBeInTheDocument();
   });
 
+  it('Factures fournisseurs asks for the opening balances apart (bills.list withOpening: true, #668)', async () => {
+    const { calls } = renderAt('/a/comptabilite/factures-fournisseurs');
+    await screen.findByText('F-221');
+    expect(calls('bills.list').length).toBeGreaterThan(0);
+    expect(calls('bills.list').every((c) => (c.input as { withOpening?: boolean }).withOpening === true)).toBe(true);
+  });
+
   it('the footer sums only the CONFIRMED bills and is labelled so (FR "Total confirmé", AR "مجموع المؤكَّد")', async () => {
     renderAt('/a/comptabilite/factures-fournisseurs');
     await screen.findByText('F-221');

@@ -256,7 +256,7 @@ describe('Employés screens', () => {
     await user.selectOptions(screen.getByLabelText("Type d'employé"), 'tacheron');
     await user.upload(screen.getByLabelText('Photo du visage (facultative)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
     // a photo is there: no hint, a way to take it back
-    expect(screen.queryByText(/Sans photo, une silhouette grise/)).toBeNull();
+    expect(screen.queryByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Retirer la photo' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
@@ -268,7 +268,7 @@ describe('Employés screens', () => {
   it('new employee without a photo (office PC): saved with the silhouette, "Photo à prendre" on the form and the list', async () => {
     const { user, calls, router, w } = renderAt('/a/employes/nouveau');
     // the hint is plain text under the picker, not an alert, and nothing blocks the save
-    const hint = await screen.findByText(/Sans photo, une silhouette grise s'affiche\. La photo aide la personne à trouver sa vignette/);
+    const hint = await screen.findByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion et ne peut pas se connecter par son visage\./);
     expect(hint.closest('[role="alert"]')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     await user.type(screen.getByLabelText("Nom de l'employé"), 'Employé Bureau');
@@ -292,7 +292,7 @@ describe('Employés screens', () => {
     await user.upload(screen.getByLabelText('Photo du visage (facultative)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Retirer la photo' }));
     expect(screen.queryByRole('button', { name: 'Retirer la photo' })).toBeNull();
-    expect(screen.getByText(/Sans photo, une silhouette grise/)).toBeInTheDocument();
+    expect(screen.getByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
     expect(calls('POST /v1/files')).toHaveLength(0);
@@ -313,7 +313,7 @@ describe('Employés screens', () => {
     await setLanguage('ar');
     try {
       renderAt('/a/employes/nouveau');
-      expect(await screen.findByText(/بدون صورة تظهر صورة رمادية افتراضية/)).toBeInTheDocument();
+      expect(await screen.findByText(/بدون صورة، لا يظهر هذا الشخص في شاشة تسجيل الدخول/)).toBeInTheDocument();
       expect(screen.getByLabelText('صورة الوجه (اختيارية)')).toBeInTheDocument();
     } finally {
       await setLanguage('fr');

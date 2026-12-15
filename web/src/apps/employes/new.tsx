@@ -2,8 +2,8 @@
 // from a PC have no photo at hand). With a photo: taken or picked, uploaded first (same file id on a retry), checked
 // as before (type, size, server rules). Without: workers.save gets PHOTO_PLACEHOLDER_FACE and the server gives the
 // company's grey silhouette (0198, the Excel-import path): "Photo à prendre" on the list and form, "Ajouter la photo"
-// later. The silhouette is never a login face (server rule), so the page says a photo helps the person find their
-// tile. The page then opens the employee's form. CIN / CNSS and the day rate are added on the form.
+// later. The silhouette is never a login face (0198): without a real photo the person has no sign-in tile, and
+// the page says so. The page then opens the employee's form. CIN / CNSS and the day rate are added on the form.
 import { useQueryClient } from '@tanstack/react-query';
 import { PHOTO_PLACEHOLDER_FACE, workersSave } from '@erp/contract';
 import { useId, useRef, useState } from 'react';
