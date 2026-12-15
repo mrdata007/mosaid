@@ -5,7 +5,7 @@
   },
   "who": {
     "title": "Qui êtes-vous ?",
-    "help": "Sélectionnez votre photo.",
+    "help": "Choisissez votre nom ou votre photo.",
     "grid": "Ouvriers",
     "empty": "Aucun ouvrier.",
     "emptyHelp": "Le bureau ajoute les ouvriers dans Employés.",

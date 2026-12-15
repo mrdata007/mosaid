@@ -47,6 +47,7 @@ function useInvoiceCustomerLabel(value: string) {
 export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
+  phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'status', 'invoiceDate'],
   totalsOnly: 'posted',
   phoneCards: true,
   banner: FacturesTabs,

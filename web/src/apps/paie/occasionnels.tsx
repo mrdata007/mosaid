@@ -603,6 +603,7 @@ function YearList() {
       />
       <div className="o-content">
         <p className="o-pa-help o-pa-intro">{t('occ.intro')}</p>
+        <details className="o-pa-help"><summary>{t('occWho')}</summary><p>{t('occExceptions')}</p></details>
         <nav className="o-pa-occ-years" aria-label={t('occ.year')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('occ.yearPrev')} disabled={year <= 2000} onClick={() => setYear(year - 1)}>
             <span aria-hidden="true">{t('occ.prevSign')}</span>
@@ -616,7 +617,7 @@ function YearList() {
         </nav>
         {rateLine}
         {body}
-        <YearSummary year={year} />
+        {visible.length > 0 && <YearSummary year={year} />}
       </div>
       {creating && (
         <NewPaymentDialog

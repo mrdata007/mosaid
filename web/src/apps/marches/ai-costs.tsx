@@ -39,6 +39,7 @@ export function AiCostsPage() {
           <div>
             <dt>{label(mk('ai.costs.limit'))}</dt>
             <dd dir="ltr">{usd(d.limitMicroUsd)}</dd>
+            {d.limitMicroUsd === 0 && <dd>{label(mk('zeroLimit'))}</dd>}
           </div>
           <div>
             <dt>{label(mk('ai.costs.spent'))}</dt>
@@ -80,7 +81,7 @@ export function AiCostsPage() {
             </div>
           )}
         </section>
-        <section aria-label={label(mk('ai.costs.recent'))}>
+        {(d.months.length > 0 || d.recent.length > 0) && <section aria-label={label(mk('ai.costs.recent'))}>
           <h2 className="o-mp-ai__h">{label(mk('ai.costs.recent'))}</h2>
           {d.recent.length === 0 ? (
             <Empty help={label(mk('ai.costs.empty'))} />
@@ -116,7 +117,7 @@ export function AiCostsPage() {
               </table>
             </div>
           )}
-        </section>
+        </section>}
       </div>
     );
   }

@@ -123,7 +123,7 @@ export const PARAMETRES: SettingsDef = {
             backKey: s('invoicingConfirm.back'),
           },
         },
-        { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), input: 'numberFormat', checkbox: false, ownerOnly: true },
+        { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), input: 'numberFormat', previewText: formatNumberPreview, checkbox: false, ownerOnly: true },
         stub('postal', true),
         stub('warnings', true),
         stub('amountInWords', true),
@@ -218,12 +218,14 @@ type Rate = OpOutput<typeof vatRates>[number];
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
   key: 'compta.taxes.list',
+  phoneOrder: ['name', 'rate', 'active', 'available'],
   rowId: (r) => String(r.rateBp),
   columns: [
     { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: (r) => r.label ?? pct(r.rateBp), sort: 'name', grow: true },
     // Atelier Bois FIN-05.4: 7 % / 14 % (any rate outside 0 / 10 / 20 %) marked as gone since 2026
     { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.taxes.retiredRate', { ns: 'compta', rate: pct(r.rateBp) }) : pct(r.rateBp)), sort: 'rate', width: 220 },
-    { id: 'active', labelKey: s('taxes.active'), widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 100 },
+    { id: 'active', labelKey: 'compta:enabledSetting', widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 160 },
+    { id: 'available', labelKey: 'compta:newEntries', widget: 'text', value: (r) => i18n.t(r.active && !isRetiredRate(r.rateBp, null) ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 200 },
   ],
   search: { filters: [], groupBys: [], searchFields: [{ id: 'name', labelKey: s('taxes.name') }], defaultFilters: [], maxGroupBys: 0 },
   sortFields: ['name', 'rate'],

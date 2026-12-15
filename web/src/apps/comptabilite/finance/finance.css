@@ -297,3 +297,5 @@
   padding: 8px;
   border-bottom: 1px solid var(--o-color-border);
 }
+
+.mo-fin-layout:not(:has(aside)) { grid-template-columns: minmax(0,1fr); }

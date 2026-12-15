@@ -149,6 +149,8 @@ export function TasksFilters() {
   return (
     <div className="o-bureau-filterbar">
       <StatusTabs def={search} tabs={tabs} label={t('directory.tasksFilters')} />
+      {(active.length > 0 || a.state.search.length > 0) &&
+        <button type="button" className="o-bureau-filterbar__toggle" onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}>{label('views:list.clearSearch')}</button>}
       <button
         type="button"
         className="o-bureau-filterbar__toggle"

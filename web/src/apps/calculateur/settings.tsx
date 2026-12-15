@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
+import { Money } from '../../i18n/Money';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState, Loading } from '../../views/states/states';
 import { bpOf, centimesOf } from './logic';
@@ -29,6 +30,13 @@ export function SettingsPage() {
   );
 }
 
+/** A fixed 100 DH cost, before the minimum and the rounding policy. */
+export function examplePrice(mode: 'margin' | 'markup', rate: string) {
+  const bp = bpOf(rate);
+  if (bp == null || (mode === 'margin' && bp > 9500)) return null;
+  return mode === 'markup' ? 10000 + bp : Math.round(100000000 / (10000 - bp));
+}
+
 function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
   const { t } = useTranslation('calc');
   const client = useApiClient();
@@ -43,6 +51,7 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
   });
   const [bad, setBad] = useState(false);
   const [saved, setSaved] = useState(false);
+  const preview = examplePrice(d.mode, d.rate);
   async function save() {
     const rate = bpOf(d.rate);
     const min = bpOf(d.min, 10000);
@@ -61,7 +70,8 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
           ))}
         </fieldset>
         <label className="o-field__label">{t('settings.defaultRate')}<input className="o-field__input" dir="ltr" inputMode="decimal" value={d.rate} onChange={(e) => setD({ ...d, rate: e.target.value })} /></label>
-        <label className="o-field__label">{t('settings.minMargin')}<input className="o-field__input" dir="ltr" inputMode="decimal" value={d.min} onChange={(e) => setD({ ...d, min: e.target.value })} /></label>
+        {preview != null && <output className="o-calc-help">{t('samplePrice')} <strong><Money centimes={preview} /></strong></output>}
+      <label className="o-field__label">{t('settings.minMargin')}<input className="o-field__input" dir="ltr" inputMode="decimal" value={d.min} onChange={(e) => setD({ ...d, min: e.target.value })} /></label>
         <p className="o-calc-help">{t('settings.minMarginHelp')}</p>
         <label className="o-field__label">{t('settings.minPrice')}<input className="o-field__input" dir="ltr" inputMode="decimal" value={d.minPrice} onChange={(e) => setD({ ...d, minPrice: e.target.value })} /></label>
         <label className="o-field__label">{t('editor.rounding')}

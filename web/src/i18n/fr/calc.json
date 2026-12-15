@@ -1,4 +1,7 @@
 {
+  "samplePrice": "Exemple pour 100 DH de coût, avant arrondi et minimum",
+  "createQuote": "Créer un devis",
+  "rateUnit": "Montant en DH/{{unit}}",
   "app": "Calculateur de devis",
   "pdf": {
     "annex": "Annexe du devis (PDF)",
@@ -43,7 +46,7 @@
     "recent": "Calculs récents",
     "emptyTitle": "Aucun calcul pour l'instant",
     "emptyHelp": "Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
-    "emptyHelpManual": "Cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
+    "emptyHelpManual": "Cliquez sur « Créer un devis » et choisissez un modèle.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}",
     "manual": "Nouveau devis à la main"
@@ -418,8 +421,8 @@
       "market": "Base de prix Mosaid, le {{date}}"
     },
     "add": "Ajouter un tarif",
-    "labelFr": "Nom en français",
-    "labelAr": "Nom en arabe",
+    "labelFr": "Nom en français (obligatoire)",
+    "labelAr": "Nom en arabe (facultatif)",
     "kind": "Type",
     "kinds": {
       "labour": "Main-d'œuvre",

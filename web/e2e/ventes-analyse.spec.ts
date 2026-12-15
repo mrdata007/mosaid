@@ -40,7 +40,7 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await expect(page).toHaveURL(/\/a\/ventes\/analyse-ventes$/);
   await expect(page.locator('.o-breadcrumbs')).toHaveText('Analyse des ventes');
   await expect(page.locator('.o-facet')).toHaveText(['Bons de commande', 'Date de la commande : 365 derniers jours']);
-  await expect(page.locator('.o-graph canvas')).toBeVisible();
+  await expect(page.locator('.o-graph-summary')).toContainText('octobre 2026');
   expect(aggregates(seen)[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18' });
   // the pivot: grand total and the one month = the SQL sum (Total hors taxes)
   await page.getByRole('button', { name: 'Tableau croisé dynamique' }).click();
@@ -69,7 +69,7 @@ test('Analyse › Clients opens grouped by Client, sorted descending; removing t
   await page.goto('/a/ventes/analyse-clients');
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours', 'Client']);
   await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.o-graph canvas')).toBeVisible();
+  await expect(page.locator('.o-graph-bars li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Supprimer Client' }).click();
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours']);
   await expect(page).not.toHaveURL(/g=customer/);
@@ -79,7 +79,7 @@ test('gate 3: Analyse des ventes graph and pivot (invented orders)', async ({ pa
   await mockApi(page);
   await page.goto('/a/ventes/analyse-ventes');
   await settle(page);
-  await expect(page.locator('.o-graph canvas')).toBeVisible();
+  await expect(page.locator('.o-graph-summary')).toContainText('octobre 2026');
   await expect(page).toHaveScreenshot('analyse-ventes-graph.png');
   await page.goto('/a/ventes/analyse-ventes?view=pivot');
   await settle(page);

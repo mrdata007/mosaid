@@ -510,3 +510,6 @@
 .o-calc-figures dd { margin-inline-start: auto; }
 .o-calc-bigprice + .o-calc-make,
 .o-calc-light + .o-calc-make { margin-block-start: 0; }
+
+.o-calc .o-calc-pricing > .o-field__label { display: grid; gap: var(--mo-s-2); margin-block: var(--mo-s-2); }
+.o-calc .o-calc-pricing > output { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); padding: var(--mo-s-3); background: var(--o-color-surface); }

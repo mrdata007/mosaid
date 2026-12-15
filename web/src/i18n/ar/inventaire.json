@@ -1,4 +1,10 @@
 {
+  "chooseReceipt": "اختيار استلام",
+  "postedDeliveries": "سندات التسليم المعتمدة",
+  "countProgress": "تم عدّ {{n}} من {{total}}",
+  "pendingCount": "بانتظار العدّ",
+  "resumeCount": "متابعة الجرد",
+  "needSupplier": "حدّد المورد",
   "app": "المخزون",
   "menu": {
     "apercu": "نظرة عامة",
@@ -36,7 +42,7 @@
     "conditionnements": "تعبئة المنتجات",
     "regles-reassort": "قواعد إعادة التزويد",
     "h-udm": "وحدات القياس",
-    "categories-udm": "فئات وحدات القياس",
+    "categories-udm": "وحدات القياس",
     "h-livraison": "التسليم",
     "modes-expedition": "طرق الشحن",
     "retours-fournisseurs": "مرتجعات الموردين",
@@ -362,7 +368,7 @@
     "siteNotAllowed": "لا يمكنك نقل المخزون إلى هذا الورش: يجب أن تكون عضوًا فيه أو أن تملك صلاحية «عرض كل الأوراش»."
   },
   "scrap": {
-    "title": "أوامر الإتلاف",
+    "title": "إخراج من المخزون",
     "subtitle": "تسجيل كـ تالف / هالك",
     "done": "تم تسجيل التالف: خرج المنتج من المخزون الصالح للاستعمال",
     "columns": {

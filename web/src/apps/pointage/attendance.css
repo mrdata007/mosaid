@@ -227,6 +227,16 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
     > .o-cp > .o-cp__end { grid-area: 1 / 2; }
     .o-pt-pick, .o-pt-tabs, .o-pt-filter { inline-size: 100%; }
     .o-pt-pick select:not(.o-pt-filter) { flex: 1 1 0; inline-size: 0; padding-inline: var(--mo-s-2); }
+    .o-pt-pick:has(.o-pt-pick__day) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      /* Keep the full day visible and leave workers in reach below the controls. */
+      @media (width >= 22rem) {
+        &:has(.o-pt-pick__site) { grid-template-columns: minmax(0, 1fr) minmax(12.5rem, 1.5fr); }
+      }
+      select.o-field__input { inline-size: 100%; min-inline-size: 0; max-inline-size: none; }
+    }
+    .o-pt-roll .o-pt-grid { padding-block-end: calc(var(--mo-s-10) + var(--mo-s-7) + env(safe-area-inset-bottom)); }
     .o-pt-pick .o-pt-month__label { flex: auto; }
     .o-pt-roll__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--mo-s-3); }
     .o-pt-roll__title { grid-column: 1 / -1; }

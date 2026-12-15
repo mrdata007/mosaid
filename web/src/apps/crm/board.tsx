@@ -167,6 +167,7 @@ export function PipelineBoard() {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [moving, setMoving] = useState(false);
   const [quick, setQuick] = useState<string | null>(null);
   // the stage dialog of a column's gear, or 'new' ("+ Étape"); crm.configure only
   const [stageEdit, setStageEdit] = useState<{ id: string; name: string; folded: boolean; isWon: boolean } | 'new' | null>(null);
@@ -291,9 +292,21 @@ export function PipelineBoard() {
           <DragBoard
             columns={cols}
             idOf={(o) => o.id}
-            card={(o) => <OppCard o={o} />}
+            card={(o) => <>
+              <OppCard o={o} />
+              {canWrite && <select className="o-field__input o-stage-jump" value="" disabled={moving}
+                aria-label={`${label(ck('moveToStage'))} · ${o.name}`}
+                onKeyDown={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}
+                onChange={e => {
+                  setMoving(true);
+                  void move({ itemId: o.id, fromColumn: o.stageId, toColumn: e.target.value, afterItemId: null }).finally(() => setMoving(false));
+                }}>
+                <option value="" disabled>{label(ck('moveToStage'))}</option>
+                {stages.data.filter(s => s.id !== o.stageId).map(s => <option key={s.id} value={s.id}>{stageLabel(s.name)}</option>)}
+              </select>}
+            </>}
             columnLabel={(id) => stageLabel(stages.data.find((s) => s.id === id)?.name ?? '')}
-            canDrag={canWrite}
+            canDrag={canWrite && !moving}
             touchHold
             onMove={move}
           />

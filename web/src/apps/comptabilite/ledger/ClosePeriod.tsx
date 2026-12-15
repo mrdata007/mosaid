@@ -3,7 +3,7 @@ import {
   ledgerResume, ledgerSettings, type OpOutput,
 } from '@erp/contract';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useOp, useOpMutation } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import { formatBigIntMoney } from '../../../i18n/format';
@@ -82,7 +82,6 @@ function Activation({ paused, allowed }: { paused: boolean; allowed: boolean }) 
   );
   return (
     <>
-      <p className="o-pf-legal">{label(k('explain'))}</p>
       <div className="o-pf-bar">
         <div className="o-field">
           <label htmlFor="ledger-start">{label(k('start'))}</label>
@@ -97,6 +96,9 @@ function Activation({ paused, allowed }: { paused: boolean; allowed: boolean }) 
             <option value="no">{label(k('no'))}</option>
           </select>
         </label>
+      </div>
+      <p className="o-pf-legal">{label(k('explain'))}</p>
+      <div>
         <button className="o-btn o-btn--secondary" disabled={busy || !valid}
           onClick={() => start && preview.mutate({ booksStart: start, recoversVat })}>{label(k('preview'))}</button>
       </div>
@@ -243,15 +245,20 @@ export function ClosePeriod() {
   const plan = usePlan();
   const permissions = usePermissions();
   const settings = useOp(ledgerSettings, {});
+  const target: unknown = useLocation().state?.report;
   const rights = { owner: plan?.isOwner === true, close: permissions.has('periods.close') && plan?.access === 'full' };
   return (
     <div className="o-pf-view mo-books" data-bureau="books" data-report="close">
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
-        <p className="o-pf-legal">{label(k('latePosting'))}</p>
+        {settings.data?.live && <p className="o-pf-legal">{label(k('latePosting'))}</p>}
+        {typeof target === 'string' && target.startsWith('/a/comptabilite/') && <Link className="o-link" to={target}>{label('compta:backReport')}</Link>}
         {settings.isPending ? <Loading /> : settings.isError ? <ErrorState error={settings.error} onRetry={() => void settings.refetch()} /> :
           settings.data.live ? <Periods settings={settings.data} rights={rights} /> :
-            <Activation paused={settings.data.paused} allowed={rights.owner && rights.close} />}
+            <section className="o-setup-panel">
+              {!settings.data.paused && <><h2>{label('compta:setupBooks')}</h2><p>{label('compta:setupLater')}</p></>}
+              <Activation paused={settings.data.paused} allowed={rights.owner && rights.close} />
+            </section>}
       </div>
     </div>
   );

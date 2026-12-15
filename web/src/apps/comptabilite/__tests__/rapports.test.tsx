@@ -180,6 +180,7 @@ describe('S6 / GA-10 Balance âgée des clients', () => {
     const { user, calls } = renderAt('/a/comptabilite/balance-clients');
     await screen.findByRole('link', { name: 'Atlas Négoce' });
     const day = screen.getByRole('textbox', { name: 'Au' });
+    await user.clear(day);
     await user.type(day, '31/10/2026{Enter}');
     await waitFor(() => expect(calls(receivablesAging.name).map((c) => c.input)).toContainEqual({ asOf: '2026-10-31' }));
   });
@@ -188,6 +189,7 @@ describe('S6 / GA-10 Balance âgée des clients', () => {
     const { user, calls } = renderAt('/a/comptabilite/balance-clients');
     await screen.findByRole('link', { name: 'Atlas Négoce' });
     const day = screen.getByRole('textbox', { name: 'Au' });
+    await user.clear(day);
     await user.type(day, '31/02/2026{Enter}');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(calls(receivablesAging.name).map((c) => c.input)).toEqual([{ asOf: null }]);

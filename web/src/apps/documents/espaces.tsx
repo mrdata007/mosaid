@@ -50,7 +50,8 @@ export function espaceRows(folders: readonly Folder[], cats: readonly TagCategor
   return folders
     .filter((f) => f.archived === archivedOnly)
     .map((f) => ({ folder: f, path: folderPath(folders, f.id, folderLabel), categories: cats.filter((c) => c.folderId === f.id).map((c) => c.name).join(', ') }))
-    .filter((r) => !text || r.path.toLocaleLowerCase('fr').includes(text));
+    .filter((r) => !text || r.path.toLocaleLowerCase('fr').includes(text))
+    .sort((a, b) => a.path.localeCompare(b.path));
 }
 
 export function EspacesPage() {
@@ -66,9 +67,9 @@ export function EspacesPage() {
   const columns = (
     [
       { id: 'handle', labelKey: k('espaces.columns.handle'), widget: 'handle', value: () => null, stub: true, width: 34 },
-      { id: 'name', labelKey: k('espaces.columns.name'), widget: 'text', value: (r: EspaceRow) => r.path, width: 330 },
+      { id: 'name', labelKey: k('espaces.columns.name'), widget: 'text', value: (r: EspaceRow) => r.folder.parentId ? '\u2003'.repeat(Math.min(r.path.split(' / ').length - 1, 5)) + '↳ ' + r.path : r.path, width: 330 },
       { id: 'active', labelKey: k('espaces.columns.active'), widget: 'text', value: () => null, stub: true, width: 72 },
-      { id: 'categories', labelKey: k('espaces.columns.categories'), widget: 'text', value: (r: EspaceRow) => r.categories || null, width: 281 },
+      { id: 'categories', labelKey: k('espaces.columns.categories'), widget: 'text', value: (r: EspaceRow) => r.categories || label(k('noCategories')), width: 281 },
       { id: 'write', labelKey: k('espaces.columns.write'), widget: 'text', value: () => null, stub: true, width: 237 },
       { id: 'read', labelKey: k('espaces.columns.read'), widget: 'text', value: () => null, stub: true, grow: true },
     ] as ColumnDef<EspaceRow>[]

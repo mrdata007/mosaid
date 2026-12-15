@@ -41,12 +41,13 @@ export const slipTitle = (r: { displayNumber: string | null }) => r.displayNumbe
 export const REMISES_LIST = defineLocalList<typeof bankDepositsList, SlipRow>({
   op: bankDepositsList,
   key: 'compta.remises.list',
+  phoneOrder: ['number', 'bank', 'total', 'depositedOn', 'status'],
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: k('columns.number'), widget: 'text', value: slipTitle, strong: true, width: 140, info: (r) => r.status === 'draft' },
     { id: 'depositedOn', labelKey: k('columns.depositedOn'), widget: 'date', value: (r) => r.depositedOn, sort: 'date', width: 130 },
-    { id: 'bank', labelKey: k('columns.bank'), widget: 'text', value: (r) => r.bankName, sort: 'bank', grow: true },
-    { id: 'account', labelKey: k('columns.account'), widget: 'text', value: (r) => r.bankAccount, optional: 'show', width: 200 },
+    { id: 'bank', labelKey: k('columns.bank'), widget: 'text', value: (r) => [r.bankName, r.bankAccount ? '•••• ' + r.bankAccount.replace(/\s/g, '').slice(-4) : null].filter(Boolean).join(' · '), sort: 'bank', grow: true },
+    { id: 'account', labelKey: k('columns.account'), widget: 'text', value: (r) => r.bankAccount ? '•••• ' + r.bankAccount.replace(/\s/g, '').slice(-4) : null, optional: 'hide', width: 200 },
     { id: 'lines', labelKey: k('columns.lines'), widget: 'text', value: (r) => String(r.lineCount), width: 120 },
     { id: 'total', labelKey: k('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', emphasis: true, width: 130 },
     { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => SLIP_STATUS[r.status], width: 110 },

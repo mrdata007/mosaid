@@ -123,10 +123,16 @@ test.describe('MP3 run path', () => {
 
     // Paiements: the new row waiting, D1 of M-001 with its interest, M-002 without a rate for 2026-Q4
     await page.goto('/a/marches/paiements');
-    const table = page.getByRole('table', { name: 'Paiements' });
-    await expect(table.getByRole('row').filter({ hasText: 'M-2026/14' })).toContainText('En attente', { timeout: 15_000 });
-    await expect(table.getByRole('row').filter({ hasText: 'M-001' })).toContainText(/253,04/);
-    await expect(table.getByRole('row').filter({ hasText: 'M-002' }).getByText('Taux du trimestre manquant')).toBeVisible();
+    const cards = (page.viewportSize()?.width ?? 0) < 768;
+    const payments = cards ? page.getByRole('article') : page.getByRole('table', { name: 'Paiements' }).getByRole('row');
+    const payment = (name: string) => payments.filter({ has: page.getByRole('link', { name, exact: true }) });
+    await expect(payment('M-2026/14')).toContainText('En attente', { timeout: 15_000 });
+    if (cards) {
+      await payment('M-001').locator('summary').click();
+      await payment('M-002').locator('summary').click();
+    }
+    await expect(payment('M-001').getByText(/253,04/)).toBeVisible();
+    await expect(payment('M-002').getByText('Taux du trimestre manquant')).toBeVisible();
   });
 });
 

@@ -361,7 +361,7 @@ describe('Paramètres › Documents acceptés', () => {
 
   it('the owner: AI off, everyone\'s acceptances, reads and accepts the AI data text (the PIN asked)', async () => {
     const { transport, user } = renderPage(true, false, [pinRequired, ok]);
-    expect(await screen.findByText(/coupées pour toute l'entreprise tant que vous n'acceptez pas/, {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText(/Voix et IA désactivées. Consultez les conditions de transfert de données hors du Maroc avant toute activation/, {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Personne' })).toBeTruthy();
     expect(screen.getByText('Fatima Démo')).toBeTruthy();
     expect(screen.getByText('Karim Démo')).toBeTruthy();
@@ -379,7 +379,7 @@ describe('Paramètres › Documents acceptés', () => {
 
   it('staff: their own rows only, no person column, no accept button for the owner\'s text', async () => {
     renderPage(false, false);
-    expect(await screen.findByText(/Le propriétaire n'a pas accepté l'envoi de données hors du Maroc/, {}, { timeout: 8000 })).toBeTruthy();
+    expect(await screen.findByText(/Voix et IA désactivées. Le propriétaire peut consulter les conditions de traitement des données/, {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Vos accords' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Personne' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Lire et accepter' })).toBeNull();

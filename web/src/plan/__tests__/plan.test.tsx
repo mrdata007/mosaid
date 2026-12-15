@@ -221,7 +221,7 @@ describe('lock page (blocked)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeInTheDocument();
     expect(document.querySelector('.o-navbar')).toBeNull();
     expect(screen.getByRole('link', { name: 'Voir les offres' })).toHaveAttribute('href', '/abonnement');
-    expect(screen.queryByRole('link', { name: 'Nous contacter' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Contacter Mosaid' })).toBeNull();
     // nothing but plan.status / me.permissions-free: no app op ran
     expect(calls('quotes.list')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Se déconnecter' }));
@@ -270,15 +270,15 @@ describe('/abonnement', () => {
     renderAt('/abonnement', [demoPlan({ daysLeft: 20 })]);
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     expect(document.querySelectorAll('.o-offer')).toHaveLength(0);
-    expect(screen.getByText(/Les prix ne sont pas disponibles/)).toBeInTheDocument();
+    expect(screen.getByText(/Les prix sont indisponibles/)).toBeInTheDocument();
   });
 
-  it('every button is "Nous contacter" once the build config gives the WhatsApp number', async () => {
+  it('every button is "Contacter Mosaid" once the build config gives the WhatsApp number', async () => {
     vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
     renderAt('/abonnement', [withOffers(demoPlan({ daysLeft: 20 }))]);
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const links = [...document.querySelectorAll('.o-offer a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Nous contacter', 'Nous contacter', 'Nous contacter']);
+    expect(links.map((a) => a.textContent)).toEqual(['Contacter Mosaid', 'Contacter Mosaid', 'Contacter Mosaid']);
     for (const a of links) expect(a).toHaveAttribute('href', 'https://wa.me/212600000000');
   });
 

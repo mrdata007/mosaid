@@ -67,6 +67,7 @@ export const PROJECT_SEARCH = {
 export const PROJETS_LIST = defineList({
   op: projectsList,
   key: 'projet.projets',
+  phoneOrder: ['name', 'health', 'status', 'customer', 'manager'],
   rowId: (r: ProjectRow) => r.id,
   columns: [
     { id: 'star', labelKey: pk('columns.favourite'), widget: 'star', value: () => null, width: 40, stub: true },

@@ -354,9 +354,13 @@ export function AtelierPage() {
       <ControlPanel
         start={<Breadcrumbs crumbs={a.crumbs} />}
         end={
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => void runs.refetch()}>
+          <div className="o-summary-controls">
+            {runs.isRefetchError && <span role="alert">{label('fabrication:staleRefresh')}</span>}
+            {runs.dataUpdatedAt > 0 && <small>{label('fabrication:lastRefresh')} <bdi dir="ltr">{new Intl.DateTimeFormat('fr-MA', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(runs.dataUpdatedAt)}</bdi></small>}
+            <button type="button" className="o-btn o-btn--secondary" disabled={runs.isFetching} onClick={() => void runs.refetch()}>
             {label('fabrication:atelier.refresh')}
-          </button>
+            </button>
+          </div>
         }
       />
       <div className="o-content o-fab-content">{body()}</div>

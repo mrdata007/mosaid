@@ -87,13 +87,14 @@ export function refusalText(e: unknown): string {
 export const RECEPTIONS_LIST = defineList({
   op: receiptsList,
   key: 'inventaire.receptions.list',
+  phoneOrder: ['contact', 'reference', 'date', 'status'],
   rowId: (r: ReceiptRow) => r.id,
   columns: [
     { id: 'priority', labelKey: p('columns.priority'), widget: 'star', value: () => null, width: 31, stub: true },
-    { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: receiptNumber, sort: 'number', strong: true, width: 124 },
+    { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: (r) => r.number === null ? `${receiptNumber(r)} · ${r.id.slice(-6)}` : receiptNumber(r), sort: 'number', strong: true, width: 124 },
     { id: 'from', labelKey: p('columns.from'), widget: 'text', value: () => null, width: 151, stub: true },
     { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 151, stub: true },
-    { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true },
+    { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.supplierName || i18n.t('needSupplier', { ns: 'inventaire' }), sort: 'supplier', grow: true },
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
     { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },

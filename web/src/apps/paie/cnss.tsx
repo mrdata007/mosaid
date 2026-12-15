@@ -311,7 +311,11 @@ export function CnssPage() {
     <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
-        <p className="o-pa-help o-pa-intro">{t('cnss.intro')}</p>
+        <ol className="o-pa-help o-pa-intro">
+          <li>{t('cnssFirst')}</li>
+          <li>{t('cnssSecond', { month: monthName(ym.year, ym.month) })}</li>
+          <li>{t('cnssThird')}</li>
+        </ol>
         <Note tone="warning">{t('cnss.verify')}</Note>
         <nav className="o-pa-occ-years" aria-label={t('cnss.month')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('cnss.monthPrev')} disabled={ym.year <= 2000 && ym.month === 1} onClick={() => setMonth(shiftMonth(ym, -1))}>

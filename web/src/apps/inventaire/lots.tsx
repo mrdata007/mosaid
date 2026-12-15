@@ -47,6 +47,7 @@ export function lotBadge(r: { expired: boolean | null; daysLeft?: number | null 
 export const LOTS_LIST = defineList({
   op: stockLotsList,
   key: 'inventaire.lots.list',
+  phoneOrder: ['lot', 'expiry', 'state', 'location', 'item', 'qty'],
   rowId: (r: LotRow) => r.id,
   columns: [
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r) => `${r.itemCode} ${r.itemName}`, sort: 'item', grow: true, strong: true },
