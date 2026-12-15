@@ -20,7 +20,9 @@ export async function roleContext(browser: Browser, role: string, opts: { locale
   let ok = false;
   for (const code of readState().codes[role]!) {
     await page.goto(`/enrol#c=${code}`);
-    ok = await page.getByLabel(/^Code PIN/).isVisible({ timeout: 6000 }).catch(() => false);
+    // Enrolment renders after the server answers. An immediate visibility check
+    // consumed the next code before the first PIN prompt appeared.
+    ok = await page.getByLabel(/^Code PIN/).first().waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
     if (ok) break;
   }
   if (!ok) throw new Error(`no usable enrolment code left for ${role}`);

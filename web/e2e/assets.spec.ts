@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { textChatStatus, voiceChatStatus } from '@erp/contract';
+import { moneyDirectorAccess, textChatStatus, voiceChatStatus } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { defaultOps, mockApi } from './mock-api';
 
@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }) => {
   // the floating assistant asks both status ops on every page: answered "off" so no 404 reaches the console
   await mockApi(page, {
     ops: [
+      fixture(moneyDirectorAccess, { enabled: false, owner: false, weekly: false, receivables: false, exposure: false, cash: false }),
       fixture(voiceChatStatus, { available: false, on: false, isOwner: true, monthSecondsLeft: 0, daySecondsLeft: 0, busy: false, budgetBlocked: false }),
       fixture(textChatStatus, { available: false, on: false, allowed: false, budgetBlocked: false, inboxReaderAvailable: false }),
       ...defaultOps().filter((e) => e.op !== voiceChatStatus && e.op !== textChatStatus),

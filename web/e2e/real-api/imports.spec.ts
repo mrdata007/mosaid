@@ -164,7 +164,7 @@ test('real API import: Clients from a 300-line file — columns, test, refused l
   // 1. Fichier: the model and the limits, then the file
   await openImport(page);
   await expect(page.getByRole('button', { name: 'Télécharger le modèle' })).toBeVisible();
-  await expect(page.getByText(/5 Mo au plus, 5 000 lignes au plus/)).toBeVisible();
+  await expect(page.getByText(/5 Mo et 5 000 lignes maximum/)).toBeVisible();
   await sendFile(page);
 
   // 2. Colonnes: guessed from the headers, first values shown

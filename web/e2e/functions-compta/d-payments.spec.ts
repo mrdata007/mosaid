@@ -1,4 +1,5 @@
 // Paiements record: every status button, with the effect checked on the payment, the invoice and the cash register.
+import { randomUUID } from 'node:crypto';
 import { test, type Page } from '@playwright/test';
 import { login, op, rec, shot, sql, pinIfAsked, status, expect } from './lib';
 import { customers, postedInvoice, recordPay, buttonsOf, type Ctx } from './h';
@@ -78,18 +79,28 @@ test('cheque: Annuler le paiement -> Annulé, invoice due again', async () => {
 test('cash payment: Annuler takes cash out of the register; register balance moves', async () => {
   const cu = custs[7]!;
   const regs = await op(c.owner, 'cash.registers', {});
-  console.log('REGISTERS', JSON.stringify(regs.data).slice(0, 300));
-  const bal = async () => String(((await op(c.owner, 'cash.registers', {})).data as { balanceCentimes: number }[])[0]!.balanceCentimes);
-  const before = [{ b: await bal() }];
+  expect(regs.status).toBe(200);
+  if (regs.data.length === 0) {
+    const created = await op(c.owner, 'cash.create_register', { clientEventId: randomUUID(), name: 'Caisse E2E' });
+    expect(created.status, JSON.stringify(created)).toBe(200);
+  }
+  const bal = async () => {
+    const registers = await op<{ balanceCentimes: number }[]>(c.owner, 'cash.registers', {});
+    expect(registers.status).toBe(200);
+    return registers.data.reduce((sum, register) => sum + register.balanceCentimes, 0);
+  };
+  const before = await bal();
   const inv = await postedInvoice(c, cu.id, 60000);
   const pid = await recordPay(c, cu.id, inv.id, 60000, 'cash', n++);
-  const mid = [{ b: await bal() }];
+  const mid = await bal();
   await openPay(pid);
   await dlgGo('Annuler le paiement', 'Annuler le paiement');
-  const after = [{ b: await bal() }];
-  console.log('CASH', before[0]!.b, mid[0]!.b, after[0]!.b);
+  const after = await bal();
   const st = await payState(c.owner, inv.id);
-  verdict('Annuler le paiement (espèces)', st === 'not_paid' && Number(mid[0]!.b) - Number(before[0]!.b) === 60000 && after[0]!.b === before[0]!.b, `cash: ${mid[0]!.b} -> ${after[0]!.b}; invoice ${st}`, `cash ${mid[0]!.b} -> ${after[0]!.b}`);
+  const restored = st === 'not_paid' && mid - before === 60000 && after === before;
+  const note = `cash: ${before} -> ${mid} -> ${after}; invoice ${st}`;
+  verdict('Annuler le paiement (espèces)', restored, note, note);
+  expect(restored, note).toBe(true);
 });
 
 test('Endosser then Endossement retourné', async () => {
