@@ -7,6 +7,8 @@ import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
 import './instrument-exposure.css';
 
+const separator = ' · ';
+
 function Amount({ value }: { value: string }) {
   return <bdi dir="ltr">{formatBigIntMoney(value)}</bdi>;
 }
@@ -19,7 +21,7 @@ function Paper({ paper }: { paper: ExposurePaper }) {
       <summary>
         <span>
           <strong><bdi>{paper.party}</bdi></strong>
-          <span>{t(`exposure.${paper.method}`)} <bdi>{paper.reference}</bdi>{' · '}{t(`exposure.${paper.status}`)}</span>
+          <span>{t(`exposure.${paper.method}`)} <bdi>{paper.reference}</bdi>{separator}{t(`exposure.${paper.status}`)}</span>
           <span>{bounced
             ? t('exposure.rejectedOn', { date: formatDateValue(paper.changedOn) })
             : paper.dueDate ? t('exposure.due', { date: formatDateValue(paper.dueDate) }) : t('exposure.noDate')}</span>
@@ -87,7 +89,7 @@ export function InstrumentExposure() {
               const amount = data[`${bucket}Centimes`];
               return amount !== null && (
                 <button type="button" key={bucket} aria-pressed={data.bucket === bucket} onClick={() => setInput({ bucket })}>
-                  {t(`exposure.totals.${bucket}`)}{' · '}{formatNumber0(data[`${bucket}Count`])}
+                  {t(`exposure.totals.${bucket}`)}{separator}{formatNumber0(data[`${bucket}Count`])}
                   <strong><Amount value={amount} /></strong>
                 </button>
               );
