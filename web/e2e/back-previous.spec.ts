@@ -16,6 +16,9 @@ test.beforeEach(async ({ page }) => {
 /** The area that scrolls the quote list (the list's own scroller when it has one, else the screen). */
 const scroller = (page: Page) => page.locator('main .o-list__scroll, main .o-content').first();
 
+/** The scroll keeper (a lazy chunk) listens: from here a scroll is remembered for Back. */
+const historyReady = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-history', 'ready');
+
 async function quotes(page: Page) {
   const list = quotesFixture(demoQuotes(40).map((q) => ({ ...q, status: 'draft' as const })));
   await mockApi(page, { ops: [list, ...defaultOps().filter((entry) => entry.op !== list.op)] });
@@ -28,6 +31,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
     const rows = page.locator('tr.o-list__row, .o-list__row');
     await expect(rows.nth(20)).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
+    await historyReady(page);
     const area = scroller(page);
     await area.evaluate((el) => (el.scrollTop = Math.min(300, el.scrollHeight - el.clientHeight)));
     const top = await area.evaluate((el) => el.scrollTop);
@@ -66,6 +70,7 @@ test('Premiers pas -> a step -> Retour = Premiers pas, where it was scrolled', a
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('/premiers-pas');
   await expect(page.locator('.mo-onboarding__step')).toHaveCount(6);
+  await historyReady(page);
   const guide = page.locator('main .o-content').first();
   await guide.evaluate((el) => (el.scrollTop = el.scrollHeight));
   const top = await guide.evaluate((el) => el.scrollTop);

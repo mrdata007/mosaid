@@ -203,7 +203,13 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             className="design-back"
             disabled={!gridOrigin}
             type="button"
-            onClick={() => gridOrigin && navigate(gridOrigin)}
+            onClick={() => {
+              if (!gridOrigin) return;
+              // the page the grid was opened from is the one behind: go back to it (no new entry, so its own
+              // Retour still leads where it led before); else take its place
+              if (inAppBack()?.path === gridOrigin) void navigate(-1);
+              else void navigate(gridOrigin, { replace: true });
+            }}
           >
             <ChevronIcon />
           </button>

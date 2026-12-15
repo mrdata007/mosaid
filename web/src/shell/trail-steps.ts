@@ -1,38 +1,7 @@
 // How the in-app trail (in-app-history.ts) moves with each navigation, the scroll kept per entry, and leaving a page
 // that must not stay behind. Used by the lazy HistoryTrail and by forms, so it stays out of the first load.
 import type { NavigateFunction } from 'react-router';
-import { inAppBack, writeTrail, type Trail, type TrailEntry } from './in-app-history';
-
-export type NavKind = 'POP' | 'PUSH' | 'REPLACE';
-
-const MAX_ENTRIES = 200;
-const MAX_SCROLLS = 60;
-
-const fresh = (entry: TrailEntry): Trail => ({ entries: [entry], index: 0 });
-
-/**
- * The trail after one navigation. `previousKey` is the entry the shell was showing just before (null on first mount):
- * a PUSH or REPLACE only extends the trail when it starts from where the trail says we are, anything else (a page
- * outside the shell in between, a stale trail) starts a fresh trail, so Back never leaves the app.
- */
-export function stepTrail(trail: Trail | null, nav: { kind: NavKind; key: string; path: string }, previousKey: string | null): Trail {
-  const entry = { key: nav.key, path: nav.path };
-  const at = trail && trail.index >= 0 && trail.index < trail.entries.length ? trail.entries[trail.index] : undefined;
-  if (!trail || !at) return fresh(entry);
-  if (nav.kind === 'POP') {
-    const found = trail.entries.findIndex((e) => e.key === nav.key);
-    return found >= 0 && trail.entries[found]!.path === nav.path ? { entries: trail.entries, index: found } : fresh(entry);
-  }
-  if (!previousKey || at.key !== previousKey) return fresh(entry);
-  if (nav.kind === 'REPLACE') {
-    const entries = trail.entries.slice();
-    entries[trail.index] = entry;
-    return { entries, index: trail.index };
-  }
-  const entries = [...trail.entries.slice(0, trail.index + 1), entry];
-  const drop = Math.max(0, entries.length - MAX_ENTRIES);
-  return { entries: entries.slice(drop), index: entries.length - 1 - drop };
-}
+import { inAppBack, writeTrail } from './in-app-history';
 
 /** The scrolled areas of one entry's screen, by class (the screen, or a list's own scroller). */
 export type ScrollSpot = Record<string, number>;
@@ -41,6 +10,8 @@ export type ScrollSpot = Record<string, number>;
 export const SCROLL_AREAS = ['o-content', 'o-list__scroll'] as const;
 
 const scrolls = new Map<string, ScrollSpot>();
+
+const MAX_SCROLLS = 60;
 
 export function rememberScroll(key: string, area: string, top: number) {
   const spot = { ...scrolls.get(key), [area]: Math.max(0, Math.round(top) || 0) };

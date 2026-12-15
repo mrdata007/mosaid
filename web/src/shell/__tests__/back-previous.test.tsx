@@ -12,8 +12,8 @@ import { setLanguage } from '../../i18n';
 import { appRoutes } from '../../router';
 import { useAction } from '../ActionPage';
 import { ShellConfigProvider, type ViewRenderers } from '../context';
-import { inAppBack, previousEntry, readTrail, writeTrail, type Trail } from '../in-app-history';
-import { forgetScroll, leaveTo, recallScroll, rememberScroll, resetTrail, stepTrail } from '../trail-steps';
+import { inAppBack, previousEntry, readTrail, stepTrail, writeTrail, type Trail } from '../in-app-history';
+import { forgetScroll, leaveTo, recallScroll, rememberScroll, resetTrail } from '../trail-steps';
 
 describe('the in-app trail (pure)', () => {
   const at = (trail: Trail) => trail.entries[trail.index]!.path;
@@ -188,6 +188,8 @@ describe('Retour = the previous page', () => {
   it('Back puts the screen back where it was scrolled', async () => {
     const { router, user } = renderShell('/a/ventes/devis');
     const list = await screen.findByTestId('list-scroll', {}, { timeout: 15_000 });
+    // the scroll keeper is a lazy chunk: it marks the page once it listens
+    await waitFor(() => expect(document.documentElement.dataset.history).toBe('ready'));
     list.scrollTop = 480;
     fireEvent.scroll(list);
     await user.click(screen.getByRole('button', { name: 'open record' }));
@@ -204,6 +206,20 @@ describe('Retour = the previous page', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
     await user.click(screen.getByRole('button', { name: 'Retour' }));
     await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
+  });
+
+  it('launcher Retour goes back in history: the page it returns to keeps its own Retour (no loop to the launcher)', async () => {
+    const { router, user } = renderShell('/a/ventes/devis?f=draft');
+    await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
+    await where('record S00012');
+    await user.click(screen.getByRole('link', { name: /^Menu d'accueil/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    await where('record S00012');
+    expect(router.state.historyAction).toBe('POP');
+    await user.click(back());
+    await where('list');
+    expect(router.state.location.search).toBe('?f=draft');
   });
 
   it('Premiers pas -> a step -> Retour = Premiers pas', async () => {
