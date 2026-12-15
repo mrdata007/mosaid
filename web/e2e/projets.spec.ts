@@ -128,6 +128,13 @@ test.describe('Feuilles de temps and the close', () => {
     await expect(page).toHaveURL(/\/a\/projet\/a-valider\?f=draft&q=project/);
     await expect(page.getByRole('row', { name: /Hamid Tazi/ }).getByText('Coût horaire non renseigné')).toBeVisible();
     await settle(page);
+    const review = page.getByRole('row', { name: /Hamid Tazi/ }).getByRole('button', { name: 'Examiner' });
+    await expect(review).toBeVisible();
+    expect(await review.evaluate(button => {
+      const cell = button.closest('td')!.getBoundingClientRect();
+      const action = button.getBoundingClientRect();
+      return action.left >= cell.left - 1 && action.right <= cell.right + 1;
+    })).toBe(true);
     if (isDesktop()) await expect(page).toHaveScreenshot('a-valider.png');
   });
 

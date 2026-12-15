@@ -12,6 +12,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { SelectionDialogProps } from '../../views/list/types';
@@ -24,7 +25,7 @@ const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
 export const LABEL_MAX = 60;
 
 /** 2000 -> "20 %", 550 -> "5,5 %". */
-export const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+export const pct = (bp: number) => `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
 
 /** "20", "5,5", "5.50", "7 %" -> basis points (2000, 550, 550, 700); null when not a rate 0..100 with 2 decimals at most. */
 export function parseRatePercent(text: string): number | null {

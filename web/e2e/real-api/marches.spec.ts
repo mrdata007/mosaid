@@ -128,7 +128,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const create = ventes.getByRole('dialog', { name: "Nouvel appel d'offres" });
   await create.getByLabel("Lien de l'avis").fill('https://www.marchespublics.gov.ma/index.php?refConsultation=REALAPI1');
   await create.getByLabel('Référence').fill('AO E2E-1');
-  await create.getByLabel('Acheteur', { exact: true }).fill('Commune E2E');
+  await create.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune E2E');
   await create.getByLabel('Objet').fill('Réfection de la voirie E2E');
   await create.getByLabel('Date limite de dépôt').fill('15/03/2027 10:00');
   await create.getByLabel('Caution provisoire').fill('1 500');
@@ -141,7 +141,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   // ventes prepares: no Go, no Marquer déposé
   await expect(ventes.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
   await expect(ventes.getByRole('button', { name: 'Go', exact: true })).toHaveCount(0);
-  await expect(ventes.getByRole('button', { name: 'Marquer déposé' })).toHaveCount(0);
+  await expect(ventes.getByRole('button', { name: 'Marquer comme déposé' })).toHaveCount(0);
 
   // 2. a lot
   await ventes.getByRole('tab', { name: 'Lots' }).click();
@@ -181,7 +181,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(ventes.getByText('En attente du Vérificateur')).toBeVisible();
   await checker.goto(`/a/marches/appels-offres/${id}`);
   await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
-  for (const b of ['Demander la vérification', 'Marquer déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
+  for (const b of ['Demander la vérification', 'Marquer comme déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
   await approveOnScreen(checker, id, /AO E2E-1/);
 
   // 6. the owner says go
@@ -216,10 +216,10 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(owner.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
 
   // 8. filed with the PIN, then won
-  await owner.getByRole('button', { name: 'Marquer déposé' }).click();
+  await owner.getByRole('button', { name: 'Marquer comme déposé' }).click();
   const file = owner.getByRole('dialog', { name: "Marquer l'offre déposée" });
   await expect(file.getByText('Caution vérifiée par le Vérificateur')).toBeVisible();
-  await file.getByRole('button', { name: 'Marquer déposé' }).click();
+  await file.getByRole('button', { name: 'Marquer comme déposé' }).click();
   await pinIfAsked(owner);
   await expect(owner.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
   await owner.getByRole('button', { name: 'Gagné' }).click();
@@ -254,7 +254,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const before = h >= 1 ? `${day.split('-').reverse().join('/')} ${String(h - 1).padStart(2, '0')}:${hm.slice(3)}` : `${day.split('-').reverse().join('/')} 00:00`;
   await owner.goto(`/a/marches/appels-offres/${id3}`);
   await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
-  await owner.getByRole('button', { name: 'Marquer déposé' }).click();
+  await owner.getByRole('button', { name: 'Marquer comme déposé' }).click();
   const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
   await expect(late.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
   await late.getByLabel('Heure du dépôt sur le portail').fill(before);

@@ -26,7 +26,7 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   const dialog = page.getByRole('dialog', { name: 'Créer les factures' });
   await expect(dialog.getByRole('radio', { name: 'Facture normale' })).toBeChecked();
   await expect(dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
-  await dialog.getByRole('button', { name: 'Créer une facture brouillon' }).dblclick();
+  await dialog.getByRole('button', { name: 'Créer une facture en brouillon' }).dblclick();
   await expect(page).toHaveURL(/\/a\/ventes\/factures\/0{8}-0000-4000-8002-0{11}1$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
   const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { clientEventId: string });
@@ -52,7 +52,7 @@ test("mixed order (service + 'order' item + 'delivery' item not delivered): one 
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS, orders: [demoPolicyOrder(['service', 'order', 'delivery'])] });
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Créer les factures' }).getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await page.getByRole('dialog', { name: 'Créer les factures' }).getByRole('button', { name: 'Créer une facture en brouillon' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
   await expect(page.locator('.o-lines__row')).toHaveCount(2);
   const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { lines: { qty: number }[] });
@@ -70,7 +70,7 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
   await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
-  await dlg.getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await dlg.getByRole('button', { name: 'Créer une facture en brouillon' }).click();
   await expect(dlg.getByRole('alert')).toHaveText('Déjà facturé ou brouillon existant.');
   await dlg.getByRole('button', { name: 'Voir les factures' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}$`));
@@ -148,7 +148,7 @@ test('Commandes à facturer: from the menu, no facet, no Nouveau; Créer des fac
   await rows.nth(1).locator('.o-check').click();
   await page.getByRole('button', { name: 'Créer des factures' }).click();
   const dlg = page.getByRole('dialog', { name: 'Créer les factures' });
-  await dlg.getByRole('button', { name: 'Créer une facture brouillon' }).click();
+  await dlg.getByRole('button', { name: 'Créer une facture en brouillon' }).click();
   await expect(dlg.getByRole('listitem')).toHaveCount(2);
   const events = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => (r.body as { clientEventId: string }).clientEventId);
   expect(new Set(events).size).toBe(2);
@@ -201,7 +201,7 @@ test.describe('gate 3: V5 screens', () => {
   test('Ventes incitatives (V-09)', async ({ page }) => {
     await mockApi(page);
     await page.goto('/a/ventes/ventes-incitatives');
-    await expect(page.getByText('Aucune vente incitative à réaliser.')).toBeVisible();
+    await expect(page.getByText('Aucune vente complémentaire')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('ventes-incitatives.png');
   });

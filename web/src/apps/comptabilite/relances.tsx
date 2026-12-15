@@ -113,6 +113,7 @@ export function RelancesPage() {
   const [pauseUntil, setPauseUntil] = useState<string | null>(null);
   const [savingPause, setSavingPause] = useState(false);
   /** Customer whose quick action was just used: shows « Fait — suivant » on that card. */
+  const [preferred, setPreferred] = useState<Record<string, string>>({});
   const [doneId, setDoneId] = useState<string | null>(null);
 
   if (settings.isPending || (settings.data?.enabled && queue.isPending)) {
@@ -362,8 +363,24 @@ export function RelancesPage() {
                 language: row.preferredLanguage,
               }),
             );
+            const actions = [
+              canShareRow && callHref && { id: 'call', name: t('relances.quick.call'), href: callHref },
+              canShareRow && waHref && { id: 'whatsapp', name: t('relances.quick.whatsapp'), href: waHref },
+              canEmail && { id: 'email', name: t('relances.actions.email') },
+              canShareRow && { id: 'share', name: t('relances.actions.share') },
+            ].filter(a => !!a);
+            const primary = actions.find(a => a && a.id === preferred[row.customerId]) || actions[0];
             const busy = busyId === row.customerId || (row.pauseId !== null && busyId === row.pauseId);
 
+            const contact = (action: typeof primary, main = false) => {
+              if (!action) return null;
+              const cls = main ? 'o-btn o-btn--primary mo-rel-quick__btn' : 'o-btn o-btn--secondary';
+              return 'href' in action ? (
+                <a key={action.id} className={cls} href={action.href} target={action.id === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => setDoneId(row.customerId)}>{action.name}</a>
+              ) : (
+                <button key={action.id} type="button" className={cls} disabled={busy} onClick={() => action.id === 'email' ? void onOpenEmail(row) : void onShare(row)}>{action.name}</button>
+              );
+            };
             return (
               <article
                 key={row.customerId}
@@ -472,22 +489,7 @@ export function RelancesPage() {
 
                 {canSend && canShareRow && (
                   <div className="mo-rel-actions mo-rel-quick" data-testid={`relance-quick-${row.customerId}`}>
-                    {callHref && (
-                      <a className="o-btn o-btn--primary mo-rel-quick__btn" href={callHref} onClick={() => setDoneId(row.customerId)}>
-                        {t('relances.quick.call')}
-                      </a>
-                    )}
-                    {waHref && (
-                      <a
-                        className="o-btn o-btn--primary mo-rel-quick__btn"
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setDoneId(row.customerId)}
-                      >
-                        {t('relances.quick.whatsapp')}
-                      </a>
-                    )}
+                    {contact(primary, true)}
                     <button
                       type="button"
                       className="o-btn o-btn--secondary mo-rel-quick__btn"
@@ -508,23 +510,15 @@ export function RelancesPage() {
                 )}
 
                 {canSend && (
-                  <div className="mo-rel-actions">
-                    <button
-                      type="button"
-                      className="o-btn o-btn--primary"
-                      disabled={busy || !canShareRow}
-                      onClick={() => void onShare(row)}
-                    >
-                      {t('relances.actions.share')}
-                    </button>
-                    <button
-                      type="button"
-                      className="o-btn o-btn--secondary"
-                      disabled={busy || !canEmail}
-                      onClick={() => void onOpenEmail(row)}
-                    >
-                      {t('relances.actions.email')}
-                    </button>
+                  <details className="mo-rel-other">
+                    <summary>{t('otherChannels')}</summary>
+                    <div className="mo-rel-actions">
+                    {actions.length > 1 && <label>{t('favoriteChannel')}
+                      <select className="o-field__input" value={primary ? primary.id : ''} onChange={e => setPreferred({ ...preferred, [row.customerId]: e.target.value })}>
+                        {actions.map(a => a && <option key={a.id} value={a.id}>{a.name}</option>)}
+                      </select>
+                    </label>}
+                    {actions.filter(a => a !== primary).map(a => contact(a))}
                     {row.paused && row.pauseId ? (
                       <button
                         type="button"
@@ -550,7 +544,8 @@ export function RelancesPage() {
                     )}
                     {!row.customerEmail && <span className="mo-rel-sub">{t('relances.noEmail')}</span>}
                     {row.emailOptedOut && <span className="mo-rel-sub">{t('relances.optedOut')}</span>}
-                  </div>
+                    </div>
+                  </details>
                 )}
               </article>
             );

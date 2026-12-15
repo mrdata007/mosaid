@@ -1,4 +1,6 @@
 {
+  "chooseSite": "اختيار هذا الورش",
+  "switchSite": "تغيير الورش",
   "app": "الأوراش",
   "menu": {
     "chantiers": "الأوراش",
@@ -210,8 +212,8 @@
     "date": "التاريخ",
     "use": "مستعمل",
     "count": "جرد",
-    "useTitle": "مستعمل:",
-    "countTitle": "جرد:",
+    "useTitle": "مستعمل: {{item}}",
+    "countTitle": "جرد: {{item}}",
     "qtyUsed": "الكمية المستعملة",
     "qtyCounted": "الكمية المعدودة",
     "qtyInvalid": "يجب إدخال كمية أكبر من 0.",
@@ -227,7 +229,7 @@
     "directTitle": "مُستلَم ومُستعمَل",
     "directEmpty": "لا يوجد أي استلام في الورش.",
     "cancelDirect": "إلغاء الاستلام",
-    "cancelDirectTitle": "إلغاء استلام",
+    "cancelDirectTitle": "إلغاء استلام {{item}}",
     "cancelDirectConfirm": "تم احتساب هذا الاستلام كمُستعمَل في الورش. سيؤدي إلغاؤه إلى إعادة تكلفة الورش كما كانت وإلغاء الاستلام.",
     "cancelDirectReason": "سبب الإلغاء",
     "cancelDirectReasonNeeded": "اذكر السبب.",
@@ -341,8 +343,8 @@
     "createSite": "إنشاء ورش",
     "notFoundTitle": "الورش غير موجود",
     "notFoundHelp": "هذا الورش غير موجود أو أنك لست ضمن فريقه.",
-    "ask": "طلب",
-    "requests": "الطلبات",
+    "ask": "طلب مواد",
+    "requests": "تتبع طلباتي",
     "stock": "المخزون"
   },
   "errors": {

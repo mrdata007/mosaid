@@ -1071,3 +1071,14 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
     padding-inline: var(--mo-s-4);
   }
 }
+
+.o-cw-choose { display: flex; gap: var(--mo-s-2); align-items: center; color: var(--o-color-primary); }
+.o-cw-choose span { font-size: 1.3em; }
+@media (width < 48em) {
+  .o-cw-phone .o-cw-bigs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .o-cw-bigs .o-cw-big[data-primary] { grid-column: 1 / -1; }
+  .o-cw-bigs .o-cw-big__word { white-space: normal; }
+}
+
+.o-cw-next::after { content: "›"; }
+[dir="rtl"] .o-cw-next::after { content: "‹"; }

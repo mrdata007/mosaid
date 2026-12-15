@@ -358,8 +358,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       const deadline = local(b.tender.submissionDeadlineLocal);
       if (deadline) dates.push(['Date limite de dépôt', deadline]);
       const submitted = local(b.tender.submittedAtLocal);
-      if (filed && submitted) dates.push(['Offre déposée', submitted]);
-      if (b.tender.offerValidityDays) dates.push(["Validité de l'offre", `${b.tender.offerValidityDays} jours`]);
+      if (filed && submitted) dates.push(['Offre déposée le', submitted]);
+      if (b.tender.offerValidityDays) dates.push(["Validité de l'offre", `${b.tender.offerValidityDays} ${b.tender.offerValidityDays <= 1 ? 'jour' : 'jours'}`]);
       const bytes = await renderBordereau({
         company: partyOf(b.company, b.companyName),
         reference: b.tender.reference,

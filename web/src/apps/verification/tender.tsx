@@ -8,7 +8,7 @@
 // time is the server's (amounts in centimes, Casablanca wall-clock text re-written only).
 import { companyQualificationsList, guaranteesGet, tenderLinesList, tenderRequirementsList, tendersGet, type OpOutput } from '@erp/contract';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -262,8 +262,7 @@ function GuaranteeBody({ g, askedRev }: { g: Guarantee; askedRev: number }) {
             {differs && (
               <div className="o-field__hint o-verif__asked">
                 <Shape s="warn" />
-                {t('marches.ruleDiffers')}
-                <Money centimes={g.ruleCentimes!} />
+                <Trans i18nKey="marches.ruleDiffers" ns="verification" components={{ amount: <Money centimes={g.ruleCentimes!} /> }} />
                 {g.amountReason ? ` — ${g.amountReason}` : ''}
               </div>
             )}

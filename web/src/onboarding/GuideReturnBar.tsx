@@ -13,9 +13,11 @@ export function GuideReturnBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const state = guideReturnState(pathname, readGuideReturn());
+  const onGuide = pathname === GUIDE_PATH;
   useEffect(() => {
-    if (state === 'clear') clearGuideReturn();
-  }, [state]);
+    // elsewhere on his own: drop the marker; on the guide itself GuidePage drops it when it opens
+    if (state === 'clear' && !onGuide) clearGuideReturn();
+  }, [state, onGuide]);
   if (state !== 'show') return null;
   return (
     <nav className="mo-guide-return" aria-label={t('guideReturn.label')} data-testid="guide-return">

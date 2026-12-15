@@ -150,6 +150,7 @@ export function stockChip(r: { usableQtyBase: string; belowMin: boolean }): { to
 export const STOCK_LIST = defineList({
   op: stockItems,
   key: 'inventaire.stock.list',
+  phoneOrder: ['product', 'qty', 'damaged', 'unitCost', 'value', 'chip'],
   rowId: (r: ItemRow) => r.id,
   columns: [
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
@@ -247,6 +248,7 @@ export const LOCATION_KIND_KEY: Record<LevelRow['locationKind'], LabelKey> = {
 export const EMPLACEMENTS_LIST = defineList({
   op: stockOnHand,
   key: 'inventaire.onhand.list',
+  phoneOrder: ['product', 'location', 'qty'],
   rowId: (r: LevelRow) => `${r.itemId}|${r.locationId}|${r.batchId ?? ''}`,
   columns: [
     { id: 'location', labelKey: o('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 180 },

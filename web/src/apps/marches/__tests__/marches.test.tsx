@@ -8,7 +8,9 @@ import { mePermissions, tendersCreate, tendersList, tendersMarkLost, tendersMark
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(() => { vi.useRealTimers(); });
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -236,6 +238,9 @@ describe('event id of tenders.create (rule of money.tsx)', () => {
 
 describe('M-MP-01 board', () => {
   it('one column per stage (tenders.list with its groupKey), cards with the J-n chip, papers ring and estimate', async () => {
+    // The fixture's reference day for tender and document countdowns.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T11:00:00Z'));
     const { calls } = renderAt('/a/marches/appels-offres');
     const repere = await screen.findByRole('region', { name: 'Repéré' });
     const card = await within(repere).findByRole('article', { name: 'AO 21/2026' });
@@ -276,7 +281,7 @@ describe('M-MP-01 board', () => {
     const dialog = await screen.findByRole('dialog', { name: "Nouvel appel d'offres" });
     await user.type(within(dialog).getByLabelText("Lien de l'avis"), 'https://example.com/ao');
     await user.type(within(dialog).getByLabelText('Référence'), 'AO 30/2026');
-    await user.type(within(dialog).getByLabelText('Acheteur'), 'Commune Démo');
+    await user.type(within(dialog).getByLabelText("Maître d'ouvrage"), 'Commune Démo');
     await user.type(within(dialog).getByLabelText('Objet'), 'Éclairage public');
     await user.type(within(dialog).getByLabelText('Date limite de dépôt'), '20/12/2026 10:00');
     await user.type(within(dialog).getByLabelText('Caution provisoire'), '5 000');
@@ -301,7 +306,7 @@ describe('M-MP-10 form', () => {
     expect(within(gate).getByText('Caution provisoire active')).toBeInTheDocument();
     expect(within(gate).getByText('Offre pas encore vérifiée')).toBeInTheDocument();
     expect(screen.getByText('Pas encore demandée')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Marquer déposé' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Marquer comme déposé' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
     const text = flat(table.textContent);
@@ -370,7 +375,7 @@ describe('M-MP-10 form', () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(2)}`, { role: 'ventes' });
     await screen.findByRole('button', { name: 'Demander la vérification' });
     expect(screen.queryByRole('button', { name: 'Go' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Marquer déposé' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Marquer comme déposé' })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByText(/Aucune ligne/);
     expect(screen.queryByRole('columnheader', { name: /Coût estimé/ })).toBeNull();
@@ -390,7 +395,7 @@ describe('M-MP-10 form', () => {
   it('the Checker reads, edits nothing (no buttons, no line actions)', async () => {
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { role: 'checker' });
     await screen.findByRole('list', { name: 'Prêt à déposer ?' });
-    for (const b of ['Go', 'Demander la vérification', 'Marquer déposé', "Annuler l'appel d'offres"]) expect(screen.queryByRole('button', { name: b })).toBeNull();
+    for (const b of ['Go', 'Demander la vérification', 'Marquer comme déposé', "Annuler l'appel d'offres"]) expect(screen.queryByRole('button', { name: b })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByRole('table', { name: 'Bordereau des prix' });
     expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();
@@ -418,10 +423,10 @@ describe('M-MP-10 form', () => {
 
   it('Marquer déposé: blocked while anything is red (no request sent)', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
-    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
     await within(dialog).findByText(/Tant qu'une ligne est rouge/);
-    expect(within(dialog).getByRole('button', { name: 'Marquer déposé' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Marquer comme déposé' })).toBeDisabled();
     expect(calls(tendersMarkSubmitted.name)).toHaveLength(0);
   });
 
@@ -430,17 +435,17 @@ describe('M-MP-10 form', () => {
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
-    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
     await within(dialog).findByText('Caution vérifiée par le Vérificateur');
     expect(within(dialog).queryByText(/code PIN/)).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme déposé' }));
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
     expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
     const sent = calls(tendersMarkSubmitted.name).map((c) => c.input as OpInput<typeof tendersMarkSubmitted>);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: tenderId(3), submittedAtLocal: null, note: null, receiptDocumentId: null });
-    expect(screen.queryByRole('button', { name: 'Marquer déposé' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Marquer comme déposé' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Gagné' })).toBeInTheDocument();
   });
 
@@ -449,12 +454,12 @@ describe('M-MP-10 form', () => {
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 503, 'unavailable')] });
-    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
     await within(dialog).findByText('Caution vérifiée par le Vérificateur');
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme déposé' }));
     await waitFor(() => expect(calls(tendersMarkSubmitted.name)).toHaveLength(1));
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme déposé' }));
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
     const sent = calls(tendersMarkSubmitted.name).map((c) => c.input as OpInput<typeof tendersMarkSubmitted>);
     expect(sent).toHaveLength(2);
@@ -467,7 +472,7 @@ describe('M-MP-10 form', () => {
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
     await screen.findByText(/La date limite est passée/);
-    await user.click(screen.getByRole('button', { name: 'Marquer déposé' }));
+    await user.click(screen.getByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await within(dialog).findByText('Offre vérifiée par le Vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
@@ -496,11 +501,11 @@ describe('M-MP-10 form', () => {
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
-    await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
+    await user.click(await screen.findByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
     await within(dialog).findByText('Offre vérifiée par le Vérificateur');
     await user.upload(within(dialog).getByLabelText('Reçu du portail (facultatif)'), new File(['%PDF'], 'recu.pdf', { type: 'application/pdf' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme déposé' }));
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
     expect(calls('drive_documents.create')[0]!.input).toMatchObject({ linked: { recordType: 'tender', recordId: tenderId(3) } });
     const sent = calls(tendersMarkSubmitted.name)[0]!.input as OpInput<typeof tendersMarkSubmitted>;
@@ -706,6 +711,9 @@ describe('M-MP-03 Échéances and Pièces à renouveler', () => {
   });
 
   it('papers expired or expiring: red / orange / green, each opens Documents', async () => {
+    // The fixture's reference day for tender and document countdowns.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T11:00:00Z'));
     renderAt('/a/marches/pieces');
     const link = await screen.findByRole('link', { name: 'Attestation CNSS octobre.pdf' });
     expect(link.getAttribute('href')).toMatch(/^\/a\/documents\/documents\?ws=.+&doc=.+/);

@@ -97,7 +97,7 @@ describe('W3-C: search and group-by on 300-customer lists (GA-05 / GA-06 / GA-11
     const box = await screen.findByRole('combobox', { name: 'Rechercher…' });
     await user.type(box, '+212612341000');
     // the first proposal is the default of Enter
-    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Rechercher Nom, téléphone, ICE ou ville pour : +212612341000');
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Rechercher « +212612341000 » dans Nom, téléphone, ICE ou ville');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ search: { field: 'all', text: '+212612341000' } }));
     expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe('W3-C: search and group-by on 300-customer lists (GA-05 / GA-06 / GA-11
     // the dropdown still offers one field: Téléphone
     await user.keyboard('{Backspace}');
     await user.type(box, '0612341000');
-    await user.click(screen.getByRole('option', { name: 'Rechercher Téléphone pour : 0612341000' }));
+    await user.click(screen.getByRole('option', { name: 'Rechercher « 0612341000 » dans Téléphone' }));
     await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ search: { field: 'phone', text: '0612341000' } }));
     expect(await screen.findByRole('navigation', { name: '1-1 / 1' })).toBeInTheDocument();
   });

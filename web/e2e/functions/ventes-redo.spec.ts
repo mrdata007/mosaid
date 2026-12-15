@@ -74,7 +74,7 @@ test('ventes: redo', async ({ browser }) => {
     await btn('Créer une facture').click();
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Facture normale/);
-    await dlg.getByRole('button', { name: /Créer une facture brouillon/ }).click();
+    await dlg.getByRole('button', { name: /Créer une facture en brouillon/ }).click();
     await expect.poll(async () => (await order(o.orderId)).invoices.length, { timeout: 10000 }).toBe(1);
     const i = await inv((await order(o.orderId)).invoices[0].id);
     expect(i.status).toBe('draft');
@@ -142,7 +142,7 @@ test('ventes: redo', async ({ browser }) => {
     await go(`/a/ventes/factures/${id}`);
     await openMenu(page!, 'Annuler');
     const dlg = page!.getByRole('dialog');
-    await expect(dlg).toContainText(/Annuler la facture brouillon/);
+    await expect(dlg).toContainText(/Annuler la facture en brouillon/);
     await dlg.getByRole('button').last().click();
     await expect.poll(async () => (await inv(id)).status, { timeout: 10000 }).toBe('cancelled');
     expect((await order(o.orderId)).lines.every((l: any) => Number(l.toInvoiceQty) > 0)).toBe(true);

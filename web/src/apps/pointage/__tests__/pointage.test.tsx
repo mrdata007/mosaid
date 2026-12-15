@@ -99,7 +99,7 @@ describe('M-PT-01 Appel du jour', () => {
     await user.click(within(card('Hamid Tazi')).getByRole('button', { name: 'Absent' }));
     await user.click(within(card('Omar Nouri')).getByRole('button', { name: 'Présent' }));
     expect(screen.getByText(/Présents : 2 · ½ : 1 · Absents : 1/)).toBeInTheDocument();
-    expect(screen.getByText('1 sans réponse')).toBeInTheDocument();
+    expect(screen.getByText('1 non pointé')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Signer' }));
     expect(await screen.findByText(/Signée par Samir Démo \(18\/11\/2026 10:00\)/)).toBeInTheDocument();
     const saved = calls('attendance.sheet_save')[0]!.input as { days: unknown[]; workDate: string; projectId: string };
@@ -133,7 +133,7 @@ describe('M-PT-01 Appel du jour', () => {
     expect(calls('attendance.sheet_get')[0]!.input).toMatchObject({ projectId: SITES.anfa.id });
     cleanup();
     const missing = renderAt('/a/pointage/appel?site=missing');
-    await screen.findByText("Ce chantier n'est pas visible pour vous.", { selector: ':not(option)' });
+    await screen.findByText("Ce chantier n'est pas accessible.", { selector: ':not(option)' });
     expect(missing.calls('attendance.sheet_get')).toHaveLength(0);
   });
 
@@ -372,10 +372,10 @@ describe('M-PT-10 Feuilles à valider', () => {
     expect(calls('attendance.sheet_validate')[0]!.input).toEqual({ sheetId: SHEETS.riadToday });
   });
 
-  it('my own sheet: "une autre personne du bureau doit décider"; a waiting new worker blocks too', async () => {
+  it('my own sheet: "une autre personne du bureau doit valider"; a waiting new worker blocks too', async () => {
     const { user, router } = renderAt(`/a/pointage/a-valider?s=${SHEETS.riadMine}&p=${SITES.riad.id}&d=2026-11-16`, { permissions: OFFICE });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Vous en êtes l\'auteur : une autre personne du bureau doit décider.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vous en êtes l\'auteur : une autre personne du bureau doit valider.');
     await router.navigate(`/a/pointage/a-valider?s=${SHEETS.anfaWaiting}&p=${SITES.anfa.id}&d=2026-11-15`);
     expect(await screen.findByText(/1 nouveau journalier attend une décision/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Valider' }));
@@ -411,7 +411,8 @@ describe('M-PT-11 Nouveaux journaliers', () => {
   it('accept: CIN from the server (employees.view), no day rate without wages.edit; my own proposal refused in words', async () => {
     const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE });
     const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
-    expect(within(omar).getByText('CIN : BB334455')).toBeInTheDocument();
+    expect(omar).not.toHaveTextContent('BB334455');
+    expect(within(omar).getByText('CIN : •••• 4455')).toBeInTheDocument();
     expect(within(omar).getByText('Venu avec Brahim.')).toBeInTheDocument();
     await user.click(within(omar).getByRole('button', { name: 'Accepter' }));
     const dialog = screen.getByRole('dialog', { name: 'Accepter Omar Nouri' });
@@ -423,7 +424,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     const said = (await screen.findByRole('heading', { name: 'Said Alaoui' })).closest('li') as HTMLElement;
     await user.click(within(said).getByRole('button', { name: 'Accepter' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accepter' }));
-    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('une autre personne du bureau doit décider');
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('une autre personne du bureau doit valider');
   });
 
   it('with wages.edit the day rate is typed in DH and sent in centimes', async () => {
@@ -474,7 +475,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     // kept: the refused list offers to delete it later, with the same warning
     await user.selectOptions(screen.getByRole('combobox', { name: 'Afficher' }), 'refuse');
     const refused = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
-    expect(within(refused).getByText('CIN : BB334455')).toBeInTheDocument();
+    expect(within(refused).getByText('CIN : •••• 4455')).toBeInTheDocument();
     await user.click(within(refused).getByRole('button', { name: 'Supprimer la CIN' }));
     const confirm = screen.getByRole('dialog', { name: 'Supprimer la CIN de Omar Nouri' });
     expect(confirm).toHaveTextContent('ne pourra pas être récupérée');
@@ -525,7 +526,7 @@ describe('M-PT-12 État du mois', () => {
     expect(within(table).queryByRole('columnheader', { name: 'Brut' })).toBeNull();
     const brahim = within(table).getByText('Brahim Ouali').closest('tr') as HTMLElement;
     expect(brahim).toHaveTextContent('Sans n° CNSS');
-    expect(brahim).toHaveTextContent('Villa Anfa : 11 j + 2 demi');
+    expect(brahim).toHaveTextContent('Villa Anfa : 11 j + 2 ½ j');
     expect(screen.getByText(/2 ouvriers ont travaillé sans n° CNSS : Brahim Ouali, Rachid Fassi./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/DH/);
     expect(screen.getByText('novembre 2026')).toBeInTheDocument();

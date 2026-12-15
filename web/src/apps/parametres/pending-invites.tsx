@@ -26,7 +26,7 @@ export function PendingInvites() {
   return (
     <section className="o-pending" aria-label={t('pending.title', { count: rows.length })}>
       <h2 className="o-pending__title">{t('pending.title', { count: rows.length })}</h2>
-      <p className="o-settings__desc">{t('pending.help')}</p>
+      <p className="o-settings__desc">{t('pending.help')} {t('sheetHelp')}</p>
       <ul className="o-pending__list">
         {rows.map((p) => {
           const st = inviteState(p, now);

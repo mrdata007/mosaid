@@ -492,7 +492,7 @@ describe('W5-3d Late-payer warning banner on all 4 sales forms (warns, never blo
     await user.click(await screen.findByRole('button', { name: new RegExp(targetName, 'i') }));
     await waitFor(() => expect(screen.getByTestId('late-payer-banner')).toBeTruthy());
     // Create button MUST stay enabled (never blocks!)
-    const createBtn = screen.getByRole('button', { name: /Créer la facture brouillon/i });
+    const createBtn = screen.getByRole('button', { name: /Créer la facture en brouillon/i });
     expect((createBtn as HTMLButtonElement).disabled).toBe(false);
   });
 });

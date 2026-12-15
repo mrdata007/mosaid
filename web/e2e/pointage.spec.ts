@@ -112,7 +112,7 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
     await expect(page).toHaveScreenshot('pointage-sheets.png');
     await page.locator(`tr[data-sheet="${SHEETS.riadMine}"]`).click();
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.getByRole('alert')).toHaveText("Vous en êtes l'auteur : une autre personne du bureau doit décider.");
+    await expect(page.getByRole('alert')).toHaveText("Vous en êtes l'auteur : une autre personne du bureau doit valider.");
     await settle(page);
     await expect(page).toHaveScreenshot('pointage-self-refused.png');
     await page.goBack();
@@ -125,7 +125,8 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
   test('new workers: the ID card on demand, accept with the CIN typed from the card', async ({ page }) => {
     const { seen } = await open(page, '/a/pointage/journaliers', OFFICE);
     const omar = page.locator('li.o-pt-proposal', { hasText: 'Omar Nouri' });
-    await expect(omar).toContainText('CIN : BB334455');
+    await expect(omar).toContainText('CIN : •••• 4455');
+    await expect(omar).not.toContainText('BB334455');
     await settle(page);
     await expect(page).toHaveScreenshot('pointage-workers.png');
     expect(bodies(seen, 'drive_documents.get')).toHaveLength(0);

@@ -1,4 +1,7 @@
 {
+  "samplePrice": "Exemple pour 100 DH de coût, avant arrondi et minimum",
+  "createQuote": "Créer un devis",
+  "rateUnit": "Montant en DH/{{unit}}",
   "app": "Calculateur de devis",
   "pdf": {
     "annex": "Annexe du devis (PDF)",
@@ -7,7 +10,7 @@
     "sheet": "Fiche interne (PDF)",
     "filed": "Annexe jointe au devis (voir ses documents).",
     "denied": "Vous n’avez pas le droit d’imprimer ce document.",
-    "failed": "Le PDF n’a pas pu être fait. Réessayez."
+    "failed": "Le PDF n’a pas pu être généré. Réessayez."
   },
   "menu": {
     "calculs": "Calculs",
@@ -18,7 +21,7 @@
   },
   "status": {
     "draft": "Brouillon",
-    "quoted": "Devis fait",
+    "quoted": "Devis établi",
     "sent": "Envoyé",
     "won": "Gagné",
     "lost": "Perdu",
@@ -43,7 +46,7 @@
     "recent": "Calculs récents",
     "emptyTitle": "Aucun calcul pour l'instant",
     "emptyHelp": "Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
-    "emptyHelpManual": "Cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
+    "emptyHelpManual": "Cliquez sur « Créer un devis » et choisissez un modèle.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}",
     "manual": "Nouveau devis à la main"
@@ -81,7 +84,7 @@
     "failure": {
       "bad_answer": "la réponse était inutilisable",
       "document_unreadable": "le document est illisible",
-      "too_large": "le document est trop gros",
+      "too_large": "le document est trop volumineux",
       "model_error": "le service a eu un problème, réessayez",
       "model_timeout": "cela a pris trop de temps",
       "model_refused": "le service a refusé de lire",
@@ -100,10 +103,10 @@
       "invalid_input": "Vérifiez ce que vous avez saisi.",
       "stale": "Quelqu'un a modifié ce calcul, réessayez.",
       "calc_frozen": "Ce calcul est figé.",
-      "generic": "Ça n'a pas marché, réessayez.",
+      "generic": "Une erreur est survenue. Réessayez.",
       "vat_missing": "En TTC, chaque ligne gardée doit avoir sa TVA lue : décochez les lignes « TVA non lue » ou choisissez HT.",
       "empty_document": "Ce bordereau n'a aucune ligne de prix.",
-      "too_many": "Plus de 500 lignes ou de 60 lots : le bordereau est trop gros pour un calcul.",
+      "too_many": "Plus de 500 lignes ou de 60 lots : le bordereau est trop volumineux pour un calcul.",
       "invalid_quantity": "Une unité du bordereau dépasse 20 caractères.",
       "no_calc": "Le gérant doit d'abord ouvrir le calcul de cet appel d'offres (bouton « Calculer » de l'appel d'offres)."
     },
@@ -150,7 +153,7 @@
     "steps": "Étapes du calcul",
     "previous": "Précédent",
     "next": "Suivant",
-    "metreurNote": "Les prix et la marge sont faits par le responsable.",
+    "metreurNote": "Les prix et la marge sont fixés par le responsable.",
     "title": "Nom du calcul",
     "openQuotes_one": "{{count}} devis ouvert",
     "openQuotes_other": "{{count}} devis ouverts",
@@ -162,7 +165,7 @@
     "newProspect": "Nouveau client « {{name}} »",
     "frozen": "Le devis est parti chez le client : ce calcul est figé.",
     "newVersion": "Nouvelle version",
-    "badNumber": "Écrivez un nombre (par exemple 12,5).",
+    "badNumber": "Saisissez un nombre (par exemple 12,5).",
     "newSection": "Nouvelle section",
     "addSection": "Ajouter une section",
     "sectionTitle": "Nom de la section",
@@ -237,7 +240,7 @@
     "apply": "Appliquer",
     "applyAll": "Tout appliquer",
     "openQuote": "Ouvrir le devis {{number}}",
-    "quoteMade": "Le devis est fait.",
+    "quoteMade": "Le devis est créé.",
     "quoteUpdated": "Le devis est à jour.",
     "openQuoteBtn": "Ouvrir le devis",
     "draftQuote": "(brouillon)",
@@ -369,7 +372,7 @@
     "percent_skips_per_unit": "Frais « tout ce qui précède » : les ouvrages au prix unitaire avant cette ligne ne sont pas comptés"
   },
   "errors": {
-    "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget ou des lots. Choisissez un projet brouillon au budget vide et sans lot.",
+    "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget ou des lots. Choisissez un projet en brouillon au budget vide et sans lot.",
     "calc_unallocated_cost": "Des coûts ne sont rattachés à aucun prix du bordereau. Mettez-les dans un prix ou en pourcentage dans chaque prix.",
     "calc_group_sections": "Regroupez d’abord les sections du calcul en 60 lots maximum.",
     "calc_unit_unknown": "L’unité de cette ligne ne correspond pas à une unité du produit.",
@@ -398,7 +401,7 @@
     "invalid_input": "Valeur refusée.",
     "discount_over_limit": "Remise au-dessus de votre limite sur un article.",
     "invalid_rate": "Taux de TVA refusé.",
-    "generic": "Cela n'a pas marché. Réessayez.",
+    "generic": "Une erreur est survenue. Réessayez.",
     "load": "Le calcul n'a pas pu être chargé.",
     "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
     "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
@@ -418,8 +421,8 @@
       "market": "Base de prix Mosaid, le {{date}}"
     },
     "add": "Ajouter un tarif",
-    "labelFr": "Nom en français",
-    "labelAr": "Nom en arabe",
+    "labelFr": "Nom en français (obligatoire)",
+    "labelAr": "Nom en arabe (facultatif)",
     "kind": "Type",
     "kinds": {
       "labour": "Main-d'œuvre",
@@ -431,7 +434,7 @@
       "other": "Autre"
     },
     "unit": "Unité",
-    "bad": "Écrivez un nom et un montant.",
+    "bad": "Saisissez un nom et un montant.",
     "save": "Enregistrer"
   },
   "unvalued": {
@@ -448,7 +451,7 @@
     "minMargin": "Marge minimum (%)",
     "minMarginHelp": "Sous ce minimum, la marge passe en rouge et le devis demande votre confirmation. 0 = pas d'alerte.",
     "minPrice": "Prix minimum d'un chantier (DH)",
-    "bad": "Vérifiez les nombres (marge sur prix de vente : 95 % au plus).",
+    "bad": "Vérifiez les nombres (marge sur le prix de vente : 95 % au plus).",
     "saved": "Enregistré",
     "save": "Enregistrer",
     "contribute": "Contribuer à la Base de prix Mosaid",
@@ -519,7 +522,7 @@
     "skip": "Ne pas acheter cette ligne",
     "nothingToBuy": "Aucun achat à préparer pour ce calcul.",
     "purchaseHelp": "Vérifiez le fournisseur, le prix HT et la TVA de chaque achat. Les prix proposés viennent du calcul figé. Les commandes seront enregistrées en brouillon.",
-    "createDrafts": "Créer les commandes brouillon",
+    "createDrafts": "Créer les commandes en brouillon",
     "createJob": "Créer le projet / chantier",
     "openProject": "Ouvrir le projet",
     "openSite": "Ouvrir les lots du chantier",
@@ -596,23 +599,23 @@
     "unitCost": "Coût unitaire",
     "percent": "Taux",
     "perUnitNote": "Section « par unité » : son coût et son prix sont répartis entre les catégories au prorata du coût unitaire de ses lignes.",
-    "loadError": "La comparaison n'a pas pu être faite.",
+    "loadError": "La comparaison n'a pas pu être effectuée.",
     "same": "Les deux versions donnent les mêmes chiffres."
   },
   "whatif": {
     "title": "Et si…",
     "help": "Essayez un changement de prix sans rien enregistrer : le coût, le prix et la marge se recalculent tout de suite.",
-    "pctOf": "Changement de {{category}} en pourcent",
+    "pctOf": "Changement de {{category}} en pourcentage",
     "reset": "Remettre à zéro",
     "empty": "Tapez un pourcentage (par exemple +10 pour 10 % de plus) sur une ou plusieurs catégories.",
-    "bad": "Écrivez un pourcentage entre -100 et +1000.",
+    "bad": "Saisissez un pourcentage entre -100 et +1 000.",
     "notSaved": "Rien n'est enregistré.",
     "rounding": "Les coûts unitaires sont arrondis au centime.",
     "noCosts": "Mettez d'abord des coûts sur les lignes.",
     "reasonLabel": "Raison de la version",
     "suggestReason": "Et si… {{list}}",
     "createVersion": "Créer une version avec ces changements",
-    "failed": "Le calcul « Et si… » n'a pas pu être fait."
+    "failed": "Le calcul « Et si… » n'a pas pu être effectué."
   },
   "risk": {
     "title": "Aléas / risque",
@@ -622,7 +625,7 @@
     "reason": "Raison (facultatif)",
     "add": "Ajouter la ligne Aléas / risque",
     "sectionTitle": "Aléas",
-    "bad": "Écrivez un taux (par exemple 5)."
+    "bad": "Saisissez un taux (par exemple 5)."
   },
   "lists": {
     "title": "Listes de prix fournisseurs",

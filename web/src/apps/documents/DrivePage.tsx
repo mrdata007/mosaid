@@ -35,7 +35,7 @@ import type { LabelKey, ViewType } from '../registry';
 import { uploadKey, uploadThen } from './events';
 import { FileIcon, FolderIcon } from './icons';
 import { InspectorSummary, Inspector, refusalKey, openFile } from './Inspector';
-import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
+import { canPreview, docName, driveRefusalOf, fileKind, isCancelledLink, folderPath, folderTree, formatBytes, parseWorkspace, tagLabels, uploadBlock, usagePercent, usageTone, workspaceParam, type DriveRefusal, type Folder, type TagCategory, type Workspace } from './logic';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
 export const PAGE_SIZE = 80;
@@ -307,6 +307,13 @@ export function DrivePage() {
               ))}
             </nav>
           )}
+          {ws.kind === 'all' && folderList.length > 0 && <label className="o-summary-controls">
+            {label(k('chooseArea'))}
+            <select className="o-field__input" value="" onChange={e => chooseWorkspace({ kind: 'folder', id: e.target.value })}>
+              <option disabled value="">{label(k('chooseArea'))}</option>
+              {folderList.map(f => <option key={f.id} value={f.id}>{folderPath(folderList, f.id, folderLabel)}</option>)}
+            </select>
+          </label>}
           {(block === 'folder_read' || block === 'not_here') && (
             <p id={inputId + '-help'} className="o-docs__upload-help">{label(k(block === 'folder_read' ? 'upload.folderRead' : ws.kind === 'all' ? 'library.choose' : 'upload.notHere'))}</p>
           )}

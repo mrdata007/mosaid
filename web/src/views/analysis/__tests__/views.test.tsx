@@ -127,11 +127,14 @@ describe('pivot (W14)', () => {
 describe('graph (W14)', () => {
   it('bars by Client, measure Total, values from the server; line mode and descending order', async () => {
     const { user } = renderView('/a/ventes/devis?view=graph&f=');
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    const figure = await screen.findByRole('figure');
     const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [] });
-    expect(charts.at(-1)).toMatchObject({ type: 'bar', label: 'Total', labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
+    expect(figure.querySelector('figcaption')).toHaveTextContent('Total');
+    const bars = within(figure).getAllByRole('listitem');
+    expect(bars.map(bar => bar.querySelector('bdi')?.textContent)).toEqual(sums.cells.map(c => c.rowLabel));
+    sums.cells.forEach((c, i) => expect(bars[i]).toHaveTextContent(cellText(c.ttcCentimes)));
     await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
-    await waitFor(() => expect(charts.at(-1)!.type).toBe('line'));
+    await waitFor(() => expect(charts.at(-1)?.type).toBe('line'));
     await user.click(screen.getByRole('button', { name: 'Décroissant' }));
     await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
   });
@@ -139,11 +142,13 @@ describe('graph (W14)', () => {
   it('a number search is sent with the filters; the bars are the server answer for it', async () => {
     const { calls } = renderView('/a/ventes/devis?view=graph&f=&q=number:DV-2026-0101');
     const search = { field: 'number' as const, text: 'DV-2026-0101' };
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    const figure = await screen.findByRole('figure');
     expect(calls('quotes.aggregate').at(-1)).toMatchObject({ rows: 'customer', filters: [], search });
     const sums = answerAggregate(QUOTES, { rows: 'customer', filters: [], search });
     expect(sums.cells).toHaveLength(1);
-    expect(charts.at(-1)).toMatchObject({ labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
+    const bar = within(figure).getByRole('listitem');
+    expect(bar).toHaveTextContent(sums.cells[0]!.rowLabel!);
+    expect(bar).toHaveTextContent(cellText(sums.cells[0]!.ttcCentimes));
     expect(screen.queryByRole('note')).toBeNull();
   });
 

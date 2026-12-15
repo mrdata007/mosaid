@@ -24,7 +24,7 @@ import {
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { ApiClient } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -142,6 +142,8 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
   createStub: false,
   createNeeds: ['purchases.post'],
   createDialog: NewSupplierReturnDialog,
+  createLabel: 'inventaire:chooseReceipt',
+  emptyActions: true,
   emptyHelp: { titleKey: 'inventaire:listEmpty.supplierReturnsTitle', bodyKeys: ['inventaire:listEmpty.supplierReturnsHelp'] },
   groupLabel: (by, key, label) => (by === 'status' && key && PICKING_STATE[key] ? i18n.t(PICKING_STATE[key].labelKey.replace('inventaire:', '') as 'picking.status.draft', { ns: 'inventaire' }) : label),
 });
@@ -151,7 +153,7 @@ export function CustomerReturnsHint() {
   const label = useLabel();
   return (
     <p className="o-form-banner" data-tone="info" role="note">
-      {label(k('customerHint'))}
+      {label(k('customerHint'))} <Link to="/a/inventaire/livraisons?f=posted">{label('inventaire:postedDeliveries')}</Link>
     </p>
   );
 }

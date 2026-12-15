@@ -1,7 +1,8 @@
 // Cell widgets of the list (plan W7): text, date, money, number, badge, avatar, activity, handle, star.
 // Numbers and dates go through Intl (fr-MA); amounts are the database's centimes, shown as they are.
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useOpenable } from '../../apps/links';
 import { grantedRecordPath } from '../../apps/record-links';
 import { formatPhone } from '../../i18n/format';
 import { formatMoney } from '../../i18n/format';
@@ -33,6 +34,11 @@ export function formatDateValue(v: string): string {
   }
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? v : dateTimeFmt.format(d);
+}
+
+function BadgeLink({ to, children }: { to: string; children: ReactNode }) {
+  const path = useOpenable()(to);
+  return path ? <Link className="o-cell__link" to={path} onClick={e => e.stopPropagation()}>{children}</Link> : children;
 }
 
 const LINK_SEP = ', ';
@@ -118,12 +124,13 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     }
     case 'badge': {
       const b = col.badge?.(row);
-      return b ? (
+      const badge = b ? (
         <span className="o-badge" data-tone={b.tone} data-s={b.s}>
           <Shape s={b.s} />
           {b.text ?? label(b.labelKey)}
         </span>
       ) : null;
+      return b?.to ? <BadgeLink to={b.to}>{badge}</BadgeLink> : badge;
     }
     case 'avatar':
       return typeof v === 'string' ? (
@@ -137,7 +144,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
         </span>
       ) : null;
     case 'activity':
-      return <ActivityClock state={v} />;
+      return <ActivityClock written={col.phoneLabel} state={v} />;
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text':

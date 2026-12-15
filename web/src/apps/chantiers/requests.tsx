@@ -673,6 +673,7 @@ export function SitePicker({ basePath }: { basePath: string }) {
             <Link className="o-cw-site" to={`${basePath}?p=${s.projectId}`}>
               <span className="o-cw-site__name">{s.name}</span>
               <span className="o-cw-muted">{s.city}</span>
+              <span className="o-cw-choose">{label(ck('chooseSite'))} <span aria-hidden="true" className="o-cw-next" /></span>
             </Link>
           </li>
         ))}
@@ -690,7 +691,10 @@ export function RequestPage() {
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-cw-phone__body">
         {projectId ? (
-          <RequestForm key={projectId} projectId={projectId} />
+          <>
+            <Link className="o-link" to="/a/chantiers/demande">{i18n.t('switchSite', { ns: 'chantiers' })}</Link>
+            <RequestForm key={projectId} projectId={projectId} />
+          </>
         ) : (
           <SitePicker basePath="/a/chantiers/demande" />
         )}

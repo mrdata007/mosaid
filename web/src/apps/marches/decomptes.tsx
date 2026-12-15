@@ -9,7 +9,7 @@
 // money.tsx does). The attachement form takes the quantities of the period, line by line.
 import { attachementsAccept, attachementsFile, attachementsGet, attachementsSave, contractsGet, decomptesCreateInvoice, decomptesGet, decomptesList, decomptesPropose, decomptesRecordApproved, decomptesRequestCheck, decomptesSave, paymentClocksSave } from '@erp/contract';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -40,6 +40,7 @@ function useContractFilter(): Record<string, unknown> {
 export const DECOMPTES_LIST = defineList({
   op: decomptesList,
   key: 'marches.decomptes',
+  phoneOrder: ['number', 'period', 'contract', 'netPeriod', 'netCum', 'buyerNet', 'status'],
   rowId: (r: DRow) => r.id,
   columns: [
     { id: 'contract', labelKey: mk('pay.contract'), widget: 'text', value: (r: DRow) => r.contractNumber, strong: true, width: 120 },
@@ -672,6 +673,10 @@ export function attachementActions(r: Attachement | null): FormAction<Attachemen
 
 export const ATTACHEMENT_FORM: FormDef<Attachement, Record<string, never>> = {
   key: 'marches.attachement.form',
+  draftNotice: ({ rec }) => rec ? null : <div className="o-setup-panel">
+    <p>{mt('startContract')}</p>
+    <Link to={C_BASE} className="o-btn o-btn--primary">{mt('chooseContract')}</Link>
+  </div>,
   editNeeds: ['contracts.manage'],
   useRecord(rid) {
     const q = useOp(attachementsGet, { attachementId: rid ?? NO_ID }, { enabled: rid !== null });

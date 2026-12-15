@@ -777,8 +777,11 @@ export function RecoPage() {
   );
   const listColumn = (
     <div className="o-mp-reco__list-col">
-      {pg.data && <Completeness pg={pg.data} />}
-      <Alerts active={s.alertId} onOpen={openAlert} />
+      <details className="o-mp-reco-options">
+        <summary>{mt('profileAlerts', { n: pg.data?.completenessPct ?? 0 })}</summary>
+        {pg.data && <Completeness pg={pg.data} />}
+        <Alerts active={s.alertId} onOpen={openAlert} />
+      </details>
       {activeAlert && (
         <p className="o-mp-reco__alert-filter" role="status">
           <span>{mt('reco.alerts.filtering', { name: activeAlert.label })}</span>

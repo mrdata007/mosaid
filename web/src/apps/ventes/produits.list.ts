@@ -93,13 +93,14 @@ export const PRODUITS_KANBAN = defineKanban({
   subtitle: () => '',
   image: (r) => photoUrl(r.photoPath),
   // the reference's line is "Prix : 0,00 DH" (no sale price in the database): ours is the quantity in stock
-  lines: (r) => [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.usableQtyBase), unit: r.unitCode })],
+  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), Number(r.usableQtyBase) === 0 ? i18n.t('stockZero', { ns: 'ventes' }) : i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.usableQtyBase), unit: r.unitCode })],
 });
 
 /** V-12: Référence interne · Nom · Valeurs de la variante · Prix de vente · Coût · En stock · Prévu · Unité. */
 export const VARIANTES_LIST = defineList({
   op: stockItems,
   key: 'ventes.variantes.list',
+  phoneOrder: ['name', 'code', 'onHand', 'price', 'cost'],
   rowId: (r) => r.id,
   columns: [
     star,

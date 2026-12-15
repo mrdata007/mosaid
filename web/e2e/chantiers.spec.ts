@@ -159,7 +159,7 @@ test.describe('M-CW-01 Chantiers', () => {
     await dialog.getByLabel('Ville').fill('Dar Bouazza');
     await dialog.getByRole('button', { name: 'Créer le chantier' }).click();
     // the "Fait — et ensuite ?" panel, then the new form
-    const next = page.getByRole('dialog', { name: 'Fait — et ensuite ?' });
+    const next = page.getByRole('dialog', { name: 'Enregistré — et ensuite ?' });
     await expect(next).toBeVisible();
     await next.getByRole('button', { name: 'Ouvrir le chantier' }).click();
     await expect(page.getByRole('heading', { name: 'Villa Dar Bouazza' })).toBeVisible();
@@ -203,7 +203,7 @@ test.describe('M-CW-22 / M-CW-30 the site chief on his phone', () => {
     await expect(page.getByRole('heading', { name: 'Villa Bouskoura' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('M-CW-30-terrain.png');
-    await page.getByRole('button', { name: 'Demander' }).click();
+    await page.getByRole('button', { name: 'Demander du matériel' }).click();
     await expect(page).toHaveURL(new RegExp(`/a/chantiers/demande\\?p=${siteId(1)}$`));
     await page.getByPlaceholder('par ex. ciment 50 kg').fill('Treillis soudé');
     await page.getByRole('button', { name: 'Plus' }).click();

@@ -12,14 +12,14 @@ export type ActivityStateValue = z.output<typeof ActivityState>;
 const STATES: readonly string[] = ['none', 'overdue', 'today', 'planned'];
 
 /** A value that is not one of the four states draws nothing (never a guessed colour). */
-export function ActivityClock({ state, className }: { state: unknown; className?: string }) {
+export function ActivityClock({ state, className, written }: { state: unknown; className?: string; written?: boolean }) {
   const { t } = useTranslation('views');
   if (typeof state !== 'string' || !STATES.includes(state)) return null;
   const s = state as ActivityStateValue;
   const label = t(`activityState.${s}`);
   return (
-    <span className={className ? `o-activity-clock ${className}` : 'o-activity-clock'} data-state={s} role="img" aria-label={label} title={label}>
+    <><span className={className ? `o-activity-clock ${className}` : 'o-activity-clock'} data-state={s} role="img" aria-label={label} title={label}>
       <ClockIcon />
-    </span>
+    </span>{written && s !== 'none' && <span className="o-activity-text">{label}</span>}</>
   );
 }

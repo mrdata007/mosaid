@@ -1,4 +1,12 @@
 {
+  "enrolStatus": "État du code",
+  "codeActive": "Actif",
+  "codeExpired": "Expiré",
+  "emptyDocs": "Les documents seront consultables ici dès leur publication dans votre langue.",
+  "sheetHelp": "La fiche remplace les identifiants temporaires. Le code sert à inscrire un appareil.",
+  "languageScope": "Langue de l’interface Mosaid",
+  "connectHow": "Comment connecter un assistant ?",
+  "connectDetails": "Démarrez la connexion depuis votre assistant, puis vérifiez les droits demandés sur la page de consentement Mosaid.",
   "aiEmpty": {
     "mine": "Aucun assistant connecté",
     "team": "Aucune connexion à un assistant",
@@ -46,7 +54,7 @@
     "inscriptions": "Codes d'inscription",
     "assistants-ia": "Assistants IA",
     "mes-connexions-ia": "Mes connexions IA",
-    "connexions-ia": "Connexions IA",
+    "connexions-ia": "Connexions IA de la société",
     "journal-ia": "Journal IA"
   },
   "recovery": {
@@ -114,7 +122,7 @@
     },
     "users": "Utilisateurs",
     "addPerson": "Ajouter une personne",
-    "addPersonHelp": "Pas d'invitation par e-mail : vous créez la personne, puis vous lui montrez un QR ou lui donnez un lien pour son téléphone.",
+    "addPersonHelp": "Pas d'invitation par e-mail : vous créez la personne, puis vous lui montrez un code QR ou lui donnez un lien pour son téléphone.",
     "addPersonLink": "Nouvelle personne",
     "activeUsers_one": "{{count}} utilisateur actif",
     "activeUsers_other": "{{count}} utilisateurs actifs",
@@ -254,7 +262,7 @@
       "pwLockedFor_other": "Mot de passe bloqué après 5 essais faux : nouveau navigateur possible dans {{count}} minutes. Son téléphone et son ordinateur habituel marchent toujours. Vous pouvez le débloquer maintenant.",
       "owner": "Propriétaire du compte : personne d'autre ne peut le modifier.",
       "notManageable": "Cette personne a des droits que vous n’avez pas. Demandez au propriétaire de modifier son accès.",
-      "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, il choisira son code à la première ouverture."
+      "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, l'utilisateur choisira son code à la première ouverture."
     },
     "actions": {
       "enrol": "Ajouter un appareil",
@@ -268,7 +276,7 @@
       "unlockPasswordBody": "{{name}} pourra de nouveau se connecter sur un nouveau navigateur avec son mot de passe actuel (ou sa fiche d'accès). Si les essais faux venaient de quelqu'un d'autre, le prochain blocage sera plus long.",
       "archive": "Archiver",
       "archiveTitle": "Archiver la personne",
-      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se fermeront. Vous pourrez le réactiver.",
+      "archiveBody": "{{name}} ne pourra plus se connecter et ses sessions se fermeront. Vous pourrez réactiver cet accès.",
       "unarchive": "Réactiver",
       "rename": "Corriger le nom",
       "face": "Changer le visage",
@@ -285,7 +293,7 @@
       "invalidFace": "Cette photo n'a pas été acceptée. Choisissez une image JPEG, PNG ou WebP."
     },
     "rightsOf": "Droits du rôle « {{role}} » (ils se modifient sur le rôle).",
-    "rightsHidden": "Vous ne voyez pas les droits du rôle « {{role}} ».",
+    "rightsHidden": "Vous n'avez pas accès aux droits du rôle « {{role}} ».",
     "rename": {
       "title": "Corriger le nom de {{name}}",
       "titleShop": "Renommer le téléphone d'atelier",
@@ -313,7 +321,7 @@
     "rolePlaceholder": "Choisissez un rôle",
     "title": "Nouvelle personne",
     "kind": "Type",
-    "help": "Le nom, le numéro de mobile et le rôle sont obligatoires (la photo du visage est facultative). Ensuite, ajoutez son téléphone depuis sa fiche : un QR ou un lien, jamais un e-mail.",
+    "help": "Le nom, le numéro de mobile et le rôle sont obligatoires (la photo du visage est facultative). Ensuite, ajoutez son téléphone depuis sa fiche : un code QR ou un lien, jamais un e-mail.",
     "helpShop": "Le téléphone partagé de l'atelier : il ne prépare que des brouillons et n'a pas de code PIN.",
     "label": "Nom du téléphone",
     "face": "Photo du visage",
@@ -335,7 +343,7 @@
       "role_inactive": "Ce rôle est archivé."
     },
     "next": {
-      "title": "Fait. Comment donner l'accès à {{name}} ?",
+      "title": "Enregistré. Comment donner l'accès à {{name}} ?",
       "help": "La personne est ajoutée. Il reste à lui donner son accès : une fiche d'accès (identifiant et mot de passe provisoire) à lui remettre en main propre.",
       "give": "Donner l'accès",
       "later": "Plus tard",
@@ -344,7 +352,7 @@
   },
   "enrol": {
     "title": "Ajouter un appareil",
-    "help": "Un lien à usage unique pour le téléphone ou le navigateur de {{name}}. Il choisira son code PIN à la première ouverture.",
+    "help": "Un lien à usage unique pour le téléphone ou le navigateur de {{name}}. L'utilisateur choisira son code PIN à la première ouverture.",
     "helpShop": "Un lien à usage unique pour le téléphone partagé de l'atelier « {{name}} ».",
     "label": "Nom de l'appareil",
     "phoneOf": "Téléphone de {{name}}",
@@ -372,7 +380,7 @@
     "forbidden": "Vous ne pouvez pas ajouter d'appareil pour cette personne."
   },
   "pinDialog": {
-    "which": "Sur quel appareil choisira-t-il le nouveau code ?",
+    "which": "Sur quel appareil l'utilisateur choisira-t-il le nouveau code ?",
     "noDevice": "Aucun téléphone actif pour cette personne : ajoutez d'abord un appareil.",
     "cancel": "Annuler",
     "reset": {
@@ -424,7 +432,7 @@
     },
     "banner": {
       "revoked": "Appareil révoqué : il ne peut plus se connecter.",
-      "connector": "Un assistant IA relié au compte : il lit et prépare des brouillons avec les droits de sa personne."
+      "connector": "Un assistant IA relié au compte : il lit et prépare des brouillons avec les droits de l'utilisateur associé."
     },
     "noneForPerson": "Aucun appareil pour cette personne.",
     "revoke": "Révoquer",
@@ -472,7 +480,7 @@
       "droits": "Droits d'accès"
     },
     "banner": {
-      "owner": "Le rôle Propriétaire a tous les droits ; il ne se modifie pas.",
+      "owner": "Le rôle Propriétaire a tous les droits ; il ne peut pas être modifié.",
       "shop": "Téléphone d'atelier : brouillons seulement. Seuls les droits de brouillon se cochent."
     },
     "actions": {
@@ -484,7 +492,7 @@
     "errors": {
       "ownerOnly": "Seul le propriétaire modifie les rôles.",
       "nameTaken": "Un autre rôle porte déjà ce nom.",
-      "ownerRole": "Le rôle Propriétaire ne se modifie pas.",
+      "ownerRole": "Le rôle Propriétaire ne peut pas être modifié.",
       "inUse": "Ce rôle est encore donné à quelqu'un : changez d'abord son rôle."
     },
     "grid": {
@@ -498,9 +506,9 @@
       "calcPriceNote": "Prix de vente et devis. Les coûts et les marges demandent aussi « Voir les coûts ».",
       "refused": {
         "forbidden_role": "Seul le propriétaire modifie les rôles.",
-        "owner_role_locked": "Le rôle Propriétaire ne se modifie pas.",
+        "owner_role_locked": "Le rôle Propriétaire ne peut pas être modifié.",
         "draft_only_role": "Un téléphone d'atelier ne prend que des droits de brouillon.",
-        "unknown_permission": "Un de ces droits n'existe pas encore sur ce serveur."
+        "unknown_permission": "Un de ces droits n'est pas pris en charge dans cette version."
       }
     }
   },
@@ -574,7 +582,7 @@
   },
   "codes": {
     "sales_view": "Voir les ventes",
-    "sales_manage": "Faire devis et commandes",
+    "sales_manage": "Créer des devis et commandes",
     "sales_post": "Valider livraisons et factures",
     "sale_prices_view": "Voir les prix de vente",
     "pricelists_manage": "Gérer les listes de prix",
@@ -653,7 +661,7 @@
     "contracts_post": "Facturer un décompte",
     "drive_view": "Ouvrir les documents",
     "drive_upload": "Ajouter des documents",
-    "drive_manage": "Gérer dossiers et droits",
+    "drive_manage": "Gérer les dossiers et les droits",
     "company_edit": "Modifier les réglages de la société",
     "users_manage": "Gérer les personnes et appareils",
     "audit_view": "Voir le journal d'audit",
@@ -721,7 +729,7 @@
   },
   "accessSheet": {
     "generate": "Générer des identifiants",
-    "help": "Une fiche d'accès pour {{name}} : son identifiant et un mot de passe provisoire, valable 7 jours et une seule fois. À la première connexion, il choisira son e-mail, son mot de passe et son code PIN.",
+    "help": "Une fiche d'accès pour {{name}} : son identifiant et un mot de passe provisoire, valable 7 jours et une seule fois. À la première connexion, l'utilisateur choisira son e-mail, son mot de passe et son code PIN.",
     "replaces": "Une fiche encore valable pour cette personne ne marchera plus. Votre code PIN est demandé.",
     "create": "Générer la fiche",
     "retry": "Réessayer",
@@ -927,8 +935,8 @@
   },
   "terms": {
     "aiOn": "Voix et IA : autorisées. Le propriétaire a accepté l'envoi de données hors du Maroc.",
-    "aiOff": "Voix et IA : coupées pour toute l'entreprise. Le propriétaire n'a pas accepté l'envoi de données hors du Maroc.",
-    "aiOffOwner": "Voix et IA : coupées pour toute l'entreprise tant que vous n'acceptez pas l'envoi de données hors du Maroc.",
+    "aiOff": "Voix et IA désactivées. Le propriétaire peut consulter les conditions de traitement des données.",
+    "aiOffOwner": "Voix et IA désactivées. Consultez les conditions de transfert de données hors du Maroc avant toute activation.",
     "readAiData": "Lire et accepter",
     "documents": "Les documents",
     "documentsHelp": "Chaque nouvelle version est présentée à la prochaine connexion. Un texte publié n'est jamais modifié.",

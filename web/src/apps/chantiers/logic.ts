@@ -3,6 +3,7 @@
 // stock levels are the server's (chantiers.progress, stock.on_hand), only formatted.
 import { DEFAULT_SITE_LOTS } from '@erp/contract';
 import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 import type { LabelKey } from '../registry';
 import { normalizeNumberText, parseQty } from '../../views/form/parse';
 
@@ -31,8 +32,7 @@ export const REQUEST_SHAPE = { demande: 'draft', commande: 'info', transfere: 'o
 /** 4550 bp -> "45,5 %" (no-break space); null -> '' (no progress yet: nothing, never 0). */
 export function formatBp(bp: number | null): string {
   if (bp === null) return '';
-  const pct = bp / 100;
-  return `${pct.toLocaleString('fr-MA', { maximumFractionDigits: 1 })} %`;
+  return `${formatNumber(bp / 100, { maximumFractionDigits: 1 })}\u00a0%`;
 }
 
 /** Width of a progress bar, 0..100 (a server figure over 100 % is drawn full). */

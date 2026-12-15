@@ -23,6 +23,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
+import { activeFilters } from '../search/model';
 import { formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
@@ -97,7 +99,13 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   if (order) cells.sort((x, y) => (valueOf(x) - valueOf(y)) * (order === 'asc' ? 1 : -1));
   const labels = cells.map((c) => dimLabel(dim, c.rowKey, c.rowLabel));
   const values = cells.map(valueOf);
-  const dataKey = JSON.stringify([labels, values, mode, stacked, measure]);
+  const filters = activeFilters(def.search, a.state);
+  const period = def.search.filters.find(f => f.id === 'date')?.options?.find(o => filters.includes('date:' + o.id));
+  const single = dim === 'month' && values.length === 1 && mode === 'line';
+  const bars = mode === 'bar' && (dim === 'salesperson' || dim === 'customer');
+  const max = values.reduce((n, v) => Math.max(n, Math.abs(v)), 1);
+  const amount = (v: number) => measure === 'count' ? <bdi>{v}</bdi> : <Money centimes={v} />;
+  const dataKey = JSON.stringify([labels, values, mode, stacked, measure, dim]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -137,6 +145,33 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   if (def.stub) body = <div className="o-graph" data-stub="true" />;
   else if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (!values.length && a.app.id === 'achats' && period) body = (
+    <div className="o-graph-summary">
+      <strong>{t('emptyMonth', { period: period.label })}</strong>
+      <button type="button" className="o-btn o-btn--secondary"
+        onClick={() => a.setState({ ...a.state, filters: filters.filter(f => !f.startsWith('date:')), page: 1 })}>{t('resetMonth')}</button>
+    </div>
+  );
+  else if (single) body = (
+    <div className="o-graph-summary" aria-live="polite">
+      <span>{measureLabel} {labels[0]}</span>
+      <strong>{amount(values[0]!)}</strong>
+    </div>
+  );
+  else if (bars && values.length && values.every(v => v >= 0)) body = (
+    <figure className="o-graph-bars" data-vertical={dim === 'salesperson' && values.length <= 6 || undefined}>
+      <figcaption>{measureLabel}</figcaption>
+      <ul>
+        {values.map((v, i) => (
+          <li key={i}>
+            <bdi>{labels[i]}</bdi>
+            <span aria-hidden="true" style={{ '--bar': (v / max * 100) + '%', '--share': v / max } as React.CSSProperties} />
+            <strong>{amount(v)}</strong>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
   else if (values.length === 0) body = <Empty title={t('analysis.chart.empty')} />;
   else
     body = (

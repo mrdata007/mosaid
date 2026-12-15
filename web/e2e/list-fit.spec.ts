@@ -8,7 +8,7 @@ import { fixture, type FixtureEntry } from '../src/api/transport';
 import { PERMISSION_CODES } from '../src/apps/permissions';
 import { crmServer } from '../src/apps/crm/fixtures';
 import { marchesServer } from '../src/apps/marches/fixtures';
-import { inventaireServer } from '../src/apps/inventaire/fixtures';
+import { INV_ITEMS, inventaireServer } from '../src/apps/inventaire/fixtures';
 import { l3Server } from '../src/apps/inventaire/l3.fixtures';
 import { CHAR_EM } from '../src/views/list/fit';
 import { expect, test, type Page } from './settled';
@@ -125,11 +125,14 @@ for (const width of [894, 375] as const) {
         await open(page, '/a/inventaire/lots', lang, [...l3Server().entries, ...inventaireServer().entries]);
         const items = page.locator('td[data-col="item"]');
         await expect(items.first()).toBeVisible();
+        const fullNames = INV_ITEMS.map(item => `${item.code} ${item.name}`);
         for (const cell of await items.all()) {
-          const text = (await cell.getAttribute('title')) ?? '';
-          // the name itself (the values of the columns that went may follow under it)
-          const name = cell.locator(':scope > :first-child');
-          await expect(name).toHaveText(text);
+          // A labelled phone card puts the field label before the value. Desktop may put other fields below it.
+          const name = cell.locator(width === 375 ? ':scope > .o-list__value' : ':scope > :first-child');
+          await expect(name).toBeVisible();
+          const text = await name.innerText();
+          expect(fullNames).toContain(text);
+          if (width !== 375) await expect(cell).toHaveAttribute('title', text);
           const box = await name.evaluate((el) => ({ h: el.scrollHeight - el.clientHeight, w: el.scrollWidth - el.clientWidth }));
           expect(box.h, `${text} no hidden line`).toBeLessThanOrEqual(1);
           expect(box.w, `${text} not cut sideways`).toBeLessThanOrEqual(1);

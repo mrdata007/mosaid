@@ -545,7 +545,7 @@ describe('plan gate', () => {
         ['search', { query: 'Client' }],
       ] as const) {
         const r = await callTool('owner', name, args);
-        expect([name, r.isError, r.text]).toEqual([name, true, 'Le compte Mosaid de la société est bloqué. Seul le patron peut le rouvrir dans Mosaid.']);
+        expect([name, r.isError, r.text]).toEqual([name, true, 'Le compte Mosaid de la société est bloqué. Seul le propriétaire peut le rouvrir dans Mosaid.']);
         expect(r.structured).toBeUndefined();
       }
     } finally {

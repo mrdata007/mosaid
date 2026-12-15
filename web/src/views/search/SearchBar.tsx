@@ -44,7 +44,9 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
   const [favorites, setFavorites] = useState<Favorite[]>(() => readPref(`${prefsKey}.favorites`, [], isFavorites));
-  const shown = facets(def, state);
+  const compactTasks = prefsKey === 'projet.mesTaches' || prefsKey === 'projet.taches';
+  const shown = facets(def, state).filter(f => !compactTasks || f.kind !== 'filter' ||
+    !f.values.every(v => ['open', 'closed', 'mine', 'late', 'high'].includes(v)));
   const suggestions = text.trim() ? def.searchFields : [];
 
   const facetLabel = (f: Facet): string => {
@@ -85,7 +87,10 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
     } else if (e.key === 'Escape') {
       setText('');
     } else if (e.key === 'Backspace' && text === '') {
-      onChange(removeLastFacet(def, state));
+      const last = shown.at(-1);
+      if (compactTasks) {
+        if (last) onChange(removeFacet(def, state, last));
+      } else onChange(removeLastFacet(def, state));
     }
   }
 

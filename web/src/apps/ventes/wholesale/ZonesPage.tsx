@@ -90,7 +90,10 @@ export function ZonesPage() {
                   <NameCell id={`${label(k('columns.name'))} ${z.position}`} name={z.name} busy={busy} onSave={(n) => save({ id: z.id, name: n })} />
                 </td>
                 <td>
-                  <input type="checkbox" aria-label={`${label(k('columns.active'))} ${z.name}`} checked={z.active} disabled={busy} onChange={(e) => void save({ id: z.id, active: e.target.checked })} />
+                  <label className="o-zone-toggle">
+                    <input type="checkbox" aria-label={`${label(k('columns.active'))} ${z.name}`} checked={z.active} disabled={busy} onChange={(e) => void save({ id: z.id, active: e.target.checked })} />
+                    {label(k('columns.active'))}
+                  </label>
                 </td>
               </tr>
             ))}

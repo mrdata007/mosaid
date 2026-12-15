@@ -187,7 +187,7 @@ describe('À vérifier', () => {
     await user.click(old);
     expect(await waitingRows()).toHaveLength(2);
     expect(old).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('combobox', { name: 'Âge' })).toHaveValue('over7');
+    expect(screen.getByRole('combobox', { name: 'Ancienneté' })).toHaveValue('over7');
     expect(router.state.location.search).toBe('?lang=fr&sort=asc&age=over7');
     await user.click(screen.getByRole('button', { name: 'Toutes' }));
     expect(router.state.location.search).toBe('?lang=fr&sort=asc');
@@ -201,7 +201,7 @@ describe('À vérifier', () => {
     expect(await waitingRows()).toHaveLength(1);
     expect(router.state.location.search).toBe('?type=worker_identity');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'all');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Âge' }), 'over7');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Ancienneté' }), 'over7');
     expect(await waitingRows()).toHaveLength(2);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Demandé par' }), PEOPLE.hassan.id);
     expect(router.state.location.search).toContain('by=' + PEOPLE.hassan.id);
@@ -330,7 +330,7 @@ describe('review and decide', () => {
   it('own bill, not the owner: the server refuses, said in plain French; still waiting', async () => {
     const { user } = renderAt(at(CK.billMine));
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
-    expect(await screen.findByText(/Refusé par le serveur : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
+    expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
   });
 
@@ -552,7 +552,7 @@ describe('review and decide', () => {
     expect(screen.getByText('CP-2026-0042')).toBeInTheDocument();
     expect(screen.getByText('Aucun document joint dans Mosaid.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
-    expect(await screen.findByText(/Refusé par le serveur : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
+    expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
   });
 
@@ -683,7 +683,7 @@ describe('L2 selection', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner cette page' }));
     await user.click(screen.getByRole('button', { name: 'Suivant' }));
     expect(await screen.findByText('50 fiches sélectionnées')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Sélectionner les 103 fiches correspondantes' }));
+    await user.click(screen.getByRole('button', { name: 'Sélectionner les 103 fiches éligibles sur 103' }));
     expect(calls('checks.bulk_ids').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Refuser la sélection' }));
     const confirm = screen.getByRole('dialog');

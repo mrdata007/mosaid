@@ -359,7 +359,7 @@ export function LettresBanque() {
         <h2>{label(k('orders.title'))}</h2>
         {candidates.isPending ? <Loading rows={3} /> : candidates.isError ? <p role="alert">{failure(candidates.error)}</p> : candidates.data.length === 0 ? <Empty help={label(k('orders.empty'))} /> : (
           <div className="o-pf-scroll">
-            <table className="o-list o-pf-table o-pf-table--fit">
+            <table data-mobile-rows="bank" className="o-list o-pf-table o-pf-table--fit">
               <thead><tr>
                 <th />
                 <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
@@ -368,19 +368,19 @@ export function LettresBanque() {
               <tbody>
                 {candidates.data.map((c) => (
                   <tr key={c.paymentId} data-testid={`candidate-${c.paymentId}`}>
-                    <td>
+                    <td data-rank="0">
                       {canOrder && (
                         <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={c.letterNumber !== null}
                           checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
                       )}
                     </td>
-                    <td dir="ltr">{c.number}</td>
-                    <td dir="ltr">{formatDateValue(c.paidOn)}</td>
-                    <td>{c.supplierName}</td>
-                    <td>{c.bankAccountLabel ?? '—'}</td>
-                    <td data-num><Money centimes={c.amountCentimes} /></td>
-                    <td>{label(k(c.ribOk ? 'ribOk' : 'ribMissing'))}</td>
-                    <td dir="ltr">{c.letterNumber ?? '—'}</td>
+                    <td data-rank="3" data-caption={label(k('col.payment'))} dir="ltr">{c.number}</td>
+                    <td data-rank="4" data-caption={label(k('col.date'))} dir="ltr">{formatDateValue(c.paidOn)}</td>
+                    <td data-rank="1" data-caption={label(k('col.supplier'))}>{c.supplierName}</td>
+                    <td data-rank="5" data-caption={label(k('col.account'))}>{c.bankAccountLabel ?? '—'}</td>
+                    <td data-rank="2" data-caption={label(k('col.amount'))} data-num><Money centimes={c.amountCentimes} /></td>
+                    <td data-rank="6" data-caption={label(k('col.rib'))}>{label(k(c.ribOk ? 'ribOk' : 'ribMissing'))}</td>
+                    <td data-rank="7" data-caption={label(k('col.order'))} dir="ltr">{c.letterNumber ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

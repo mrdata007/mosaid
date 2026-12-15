@@ -117,7 +117,7 @@
   },
   "reader": {
     "upload": {
-      "on": "Lecture automatique activée : chaque document envoyé est lu par le serveur, puis proposé ici pour vérification.",
+      "on": "Lecture automatique activée : chaque document envoyé est lu automatiquement, puis proposé ici pour vérification.",
       "off": "Lecture automatique désactivée sur ce serveur : le document sera gardé dans la boîte, mais pas lu. Saisissez ensuite la facture à la main.",
       "unknown": "État de la lecture automatique inconnu (pas de réponse du serveur) : le document sera gardé dans la boîte."
     },
@@ -283,7 +283,7 @@
   },
   "links": {
     "title": "Liens d'envoi",
-    "help": "Partagez un lien ou un QR code pour recevoir des factures ou bons de livraison sans compte Mosaid.",
+    "help": "Partagez un lien ou un code QR pour recevoir des factures ou bons de livraison sans compte Mosaid.",
     "serverOff": "Les liens d'envoi publics sont désactivés sur ce serveur. L'administrateur du serveur doit activer les dépôts publics. Le propriétaire peut ensuite autoriser les liens pour l'entreprise.",
     "companyOff": "Le propriétaire doit autoriser la réception via liens publics pour cette entreprise.",
     "waiting": "En attente de configuration du serveur",
@@ -295,7 +295,7 @@
     "labelPlaceholder": "Ex. Fournisseurs chantier Casablanca",
     "labelField": "Libellé du lien",
     "expiresField": "Validité (jours)",
-    "maxFilesField": "Fichiers max / jour",
+    "maxFilesField": "Fichiers max. / jour",
     "create": "Créer le lien",
     "created": "Lien d'envoi créé.",
     "empty": "Aucun lien d'envoi pour le moment.",
@@ -309,9 +309,9 @@
     "expired": "Expiré",
     "copy": "Copier le lien",
     "copied": "Lien copié.",
-    "qr": "QR code",
-    "qrTitle": "QR code du lien d'envoi",
-    "qrAlt": "QR code pour {{label}}",
+    "qr": "Code QR",
+    "qrTitle": "Code QR du lien d'envoi",
+    "qrAlt": "Code QR pour {{label}}",
     "rotate": "Changer le lien",
     "rotated": "Lien renouvelé : l'ancien ne fonctionne plus.",
     "revoke": "Révoquer",
@@ -346,7 +346,7 @@
     "receivedTitle": "Reçu",
     "receivedBody": "Votre document a bien été transmis à {{company}}.",
     "sendAnother": "Envoyer un autre document",
-    "errNoFile": "Prenez une photo ou choisissez un fichier (JPEG, PNG, WebP ou PDF, 5 Mo max).",
+    "errNoFile": "Prenez une photo ou choisissez un fichier (JPEG, PNG, WebP ou PDF, 5 Mo max.).",
     "errTooLarge": "Fichier trop lourd (5 Mo maximum).",
     "errInvalidFile": "Format non accepté (photo JPEG, PNG, WebP ou PDF uniquement).",
     "errInvalidPhone": "Numéro de téléphone non valide. Écrivez un numéro marocain (06 12 34 56 78) ou un numéro international avec son indicatif (+33 1 23 45 67 89), ou laissez le champ vide.",
@@ -360,7 +360,7 @@
     "help": "Ce que Mosaid IA a préparé : rien n'est fait tant qu'une personne n'accepte pas.",
     "empty": {
       "title": "Aucune proposition en attente.",
-      "help": "Quand Mosaid IA prépare un transfert de stock, une fiche client ou fournisseur ou le classement d'un document, il apparaît ici."
+      "help": "Quand Mosaid IA prépare un transfert de stock, une fiche client ou fournisseur ou le classement d'un document, la proposition apparaît ici."
     },
     "kind": {
       "transfer": "Transfert de stock",
@@ -394,12 +394,12 @@
       "done": "Document classé."
     },
     "errors": {
-      "already_decided": "Cette proposition a déjà été décidée.",
+      "already_decided": "Cette proposition a déjà été traitée.",
       "insufficient_stock": "Stock insuffisant dans le magasin de départ : rien n'a bougé.",
       "batch_required": "Choisissez un lot pour cet article : rien n'a bougé.",
       "duplicate_partner": "Une fiche avec cet ICE existe déjà : rien n'a été créé.",
       "not_found": "Cette proposition n'est plus disponible.",
-      "forbidden": "Votre rôle ne permet pas de décider cette proposition.",
+      "forbidden": "Votre rôle ne permet pas de traiter cette proposition.",
       "read_only": "Le compte de la société est en lecture seule.",
       "network": "Mosaid ne répond pas. Réessayez.",
       "other": "Mosaid a refusé : rien n'a été fait."

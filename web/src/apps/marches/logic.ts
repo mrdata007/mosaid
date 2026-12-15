@@ -70,6 +70,14 @@ function validHour(hm: string): boolean {
 
 export type Chip = 'green' | 'neutral' | 'orange' | 'red' | 'grey';
 
+/** Match app.deadline_chip (0068) if a cached open tender spans a day change.
+ * Only the server can say the tender has closed early or within the current day. */
+export function deadlineTone(days: number | null, chip: Chip | null): Chip | null {
+  if (days === null || chip === null || chip === 'grey') return chip;
+  if (days < 0) return 'grey';
+  return days > 14 ? 'green' : days >= 8 ? 'neutral' : days >= 3 ? 'orange' : 'red';
+}
+
 /** The chip's words: 'J-12', "Aujourd'hui" (J-0), 'Clos' (grey); null without a deadline. Never computed here. */
 export function chipWords(daysLeft: number | null, chip: Chip | null): { key: 'days' | 'today' | 'closed'; n: number } | null {
   if (chip === null) return null;

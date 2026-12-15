@@ -877,3 +877,19 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria
   html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row { border: 0; margin-block: var(--mo-s-3); padding-inline: var(--mo-s-4); }
   html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row > td { padding-block: var(--mo-s-1); }
 }
+
+@media (width >= 48em) {
+  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav {
+    color: var(--mo-text);
+    background: var(--o-color-surface);
+    border-inline-end: var(--o-hairline) solid var(--o-color-border);
+  }
+  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] :is(.mo-setnav__item,.mo-setnav__icon) { color: var(--mo-text); }
+  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav__item:hover { background: var(--bureau-paper); }
+  .mo-general[data-bureau] .mo-setnav__body[data-mode="sidebar"] .mo-setnav__item[aria-current] {
+    color: var(--o-color-primary);
+    background: color-mix(in srgb, var(--o-color-primary) 9%, var(--o-color-surface));
+    border-inline-start: 0;
+    box-shadow: none;
+  }
+}

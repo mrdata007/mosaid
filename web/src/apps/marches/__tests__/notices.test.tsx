@@ -7,7 +7,7 @@ import { mePermissions, tenderNoticesList, tendersCreateFromNotice, type OpInput
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry, type Transport } from '../../../api/transport';
@@ -57,6 +57,12 @@ function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; not
 
 const noRawKeys = () => expect(document.body.textContent ?? '').not.toMatch(/marches:/);
 afterEach(() => resetNoticeRange());
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+});
+afterEach(() => { vi.useRealTimers(); });
 
 describe('notices (pure)', () => {
   const base = noticesServer().notices;
