@@ -142,8 +142,8 @@ function EmailSection({ email, verified, claim, mailOn, onChanged }: { email: st
 
   const toConfirm = claim ?? (email && !verified ? email : null);
   return (
-    <section className="o-settings__box mo-profile__box" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} className="o-settings__title">
+    <section className="o-settings__box mo-profile__box" aria-labelledby="email">
+      <h2 id="email" tabIndex={-1} className="o-settings__title">
         {t('profile.emailTitle')}
       </h2>
       <p className="o-settings__desc">{t('profile.emailHelp')}</p>
@@ -373,6 +373,10 @@ function OwnerTransferConfirmSection() {
 export function ProfilePage() {
   const { t, i18n } = useTranslation('auth');
   const q = useOp(accountGet, {});
+  const loaded = !!q.data;
+  useEffect(() => {
+    if (loaded && window.location.hash === '#email') document.getElementById('email')?.focus();
+  }, [loaded]);
   const qc = useQueryClient();
   const mailOn = useMailAvailable();
   const refresh = () => void qc.invalidateQueries({ queryKey: [accountGet.name] });
