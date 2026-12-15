@@ -91,9 +91,18 @@
 .o-calc-input--missing { border-color: var(--o-color-danger, #b42318); box-shadow: 0 0 0 1px var(--o-color-danger, #b42318); }
 
 /* ---- home ---- */
-.o-calc-home { display: flex; flex-direction: column; gap: 16px; }
+/* Owner 2026-12-15 (« rectangles not aligned »): every block of the front door on one start edge, one rhythm between
+   the blocks and between a heading and its block, the model tiles of a row at one height, filling the width. */
+.o-calc-home { display: flex; flex-direction: column; gap: var(--mo-s-5); }
+.o-calc-home > section,
+.o-calc-home .o-calc-models { display: flex; flex-direction: column; gap: var(--mo-s-3); margin: 0; padding: 0; }
+.o-calc-home .o-calc-h2 { margin: 0; }
 .o-calc-tiles,
-.o-calc-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.o-calc-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--mo-s-3); }
+/* auto-fit, not auto-fill: no empty track left at the end of the row; one column on a phone */
+.o-calc-tiles { grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
+.o-calc-tiles > li { display: flex; min-inline-size: 0; }
+.o-calc-tiles .o-calc-tile { block-size: 100%; justify-content: flex-start; }
 .o-calc-cards { grid-template-columns: 1fr; }
 .o-calc-tile,
 .o-calc-card {
@@ -480,8 +489,8 @@
 .o-calc-apply-rates { margin-block-start: 16px; }
 .o-calc-use { min-block-size: 32px; padding-block: 2px; }
 
-/* home: « Autres métiers » looks like a button */
-.o-calc-others { align-self: flex-start; min-block-size: var(--o-calc-touch); padding-inline: 16px; }
+/* home: « Autres métiers », a disclosure on the same start edge as the tiles (no extra inset, no shadow of its own) */
+.o-calc-others { align-self: flex-start; min-block-size: var(--o-calc-touch); margin: 0; padding-inline: var(--mo-s-4); box-shadow: none; }
 
 @media (max-width: 767px) {
   .o-calc-bigprice__value { font-size: 2.25rem; }

@@ -129,6 +129,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'ai_connectors', op: 'ai_connectors.settings', expect: 'own_200', payload: () => ({}) },
   // 1310: Mosaid IA drafts (transfer / partner / filing proposals); the foreign-id creates are in CROSS_TENANT_WRITES.
   { family: 'ai_drafts', op: 'ai_drafts.list', expect: 'own_200', payload: () => ({}) },
+  // 1535: the agent is off on every company until companies.agent_actions is turned on: a foreign id -> 409 ai_disabled
+  { family: 'agent', op: 'agent.action_get', expect: 'foreign_refuse', payload: (r) => ({ id: r.customer }) },
   // 1400-1407: Calculateur de devis (own-company reads; a foreign calculation answers not_found, api/test/calc.test.ts)
   { family: 'calc', op: 'calc.list', expect: 'own_200', payload: () => ({}) },
   { family: 'calc_templates', op: 'calc_templates.list', expect: 'own_200', payload: () => ({}) },

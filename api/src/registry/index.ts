@@ -93,6 +93,8 @@ import { MONEY_RECEIVABLE_ENTRIES } from './money-receivables.js';
 import { SALES_SEND_INTERNAL_ENTRIES } from './sales-send.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals)
 import { AI_DRAFTS_ENTRIES } from './ai-drafts.js';
+// 1535: Mosaid IA agent runtime (threads, steps, approval queue)
+import { AGENT_ENTRIES, AGENT_INTERNAL_ENTRIES } from './agent.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -180,6 +182,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...MONEY_RECEIVABLE_ENTRIES,
   // 1310: Mosaid IA drafts
   ...AI_DRAFTS_ENTRIES,
+  // 1535: Mosaid IA agent runtime
+  ...AGENT_ENTRIES,
   // 1400-1407: Calculateur de devis
   ...CALC_ENTRIES,
   ...CALC_CONNECTION_ENTRIES,
@@ -217,4 +221,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...TERMS_INTERNAL_ENTRIES,
   // 1441: POST /v1/ai/calc-run
   ...CALC_AI_INTERNAL_ENTRIES,
+  // 1535: the agent loop and the commit route (thread open, steps, proposals, commit begin / finish, training capture)
+  ...AGENT_INTERNAL_ENTRIES,
 ]);

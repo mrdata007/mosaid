@@ -604,7 +604,7 @@
     "status": {
       "recorded": "Enregistré",
       "deposited": "Déposé",
-      "cleared": "Comptabilisé",
+      "cleared": "Encaissé",
       "bounced": "Rejeté",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
@@ -612,7 +612,7 @@
     "filters": {
       "recorded": "Enregistré",
       "deposited": "Déposé",
-      "cleared": "Comptabilisé",
+      "cleared": "Encaissé",
       "bounced": "Rejeté",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
@@ -798,7 +798,7 @@
     "checkRequired": {
       "title": "Vérification nécessaire",
       "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle quelle avant sa confirmation.",
-      "waiting": "La vérification est déjà demandée : il reste à l'approuver (le Vérificateur, ou vous-même si vous êtes le patron). Ouvrez la demande, approuvez-la, puis revenez confirmer.",
+      "waiting": "La vérification est déjà demandée : il reste à l'approuver (le Vérificateur, ou vous-même si vous êtes le propriétaire). Ouvrez la demande, approuvez-la, puis revenez confirmer.",
       "open": "Ouvrir la demande de vérification"
     },
     "rejectConfirm": {
@@ -1004,7 +1004,7 @@
       "supplier_return_link_required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
       "supplier_return_link_invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
       "supplier_return_posting_unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
-      "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
+      "batch_required": "Un article de cette facture est suivi par lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
       "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
       "seller_cash_art_193": "Article 193 : cette facture atteint 20 000 DH. Un règlement en espèces exige un justificatif prévu par la loi.",
@@ -1085,7 +1085,7 @@
       "network": "Pas de réponse du serveur. Réessayez : le fichier ne sera pas enregistré deux fois.",
       "forbidden": "Vous n'avez pas le droit de joindre une pièce.",
       "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
-      "other": "Refusé par le serveur. Rien n'a été joint."
+      "other": "Le fichier n'a pas pu être joint."
     }
   },
   "parametres": {

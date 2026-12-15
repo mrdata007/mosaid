@@ -383,6 +383,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // 1310: Mosaid IA drafts
   'ai_drafts.get',
   'ai_drafts.list',
+  // 1535: Mosaid IA agent runtime
+  'agent.action_get',
+  'agent.thread_get',
+  'agent.threads_list',
   'ai_connections.list',
   'ai_connections.mine',
   'ai_connectors.settings',

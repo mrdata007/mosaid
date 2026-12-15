@@ -11,7 +11,7 @@ import { useShellConfig, usePermissions } from '../shell/context';
 import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlusIcon, StarIcon } from '../views/icons';
 import { Loading } from '../views/states/states';
 import { guideDestination } from './destinations';
-import { guideScopes, markGuideReturn, readGuideScroll, saveGuideScroll } from './guide-return';
+import { clearGuideReturn, guideScopes, markGuideReturn, readGuideScroll, saveGuideScroll } from './guide-return';
 import { isStaleGuide } from './eligibility';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
@@ -113,6 +113,9 @@ export function GuidePage() {
   // The guide scrolls inside its own .o-content: its position is kept for the browser's Back and the return bar.
   const scroller = useRef<HTMLDivElement>(null);
   const restored = useRef(false);
+  // back on the guide: the way back to it is no longer needed (the bar itself never clears here: drawn late, a lazy
+  // chunk, it would wipe the marker a step link had just left)
+  useEffect(() => clearGuideReturn(), []);
   useEffect(() => {
     if (!status || restored.current || !scroller.current) return;
     restored.current = true;

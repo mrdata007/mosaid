@@ -1,5 +1,5 @@
 // Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
-import { lazy, Suspense, useEffect, useState, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
@@ -20,6 +20,7 @@ import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './AppIcon';
 import { FinanceName } from './FinanceName';
 import { CustomerNav } from './CustomerNav';
+import { activeSection } from './active-section';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
@@ -78,9 +79,8 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
   );
 }
 
-function containsAction(node: MenuNode, action?: string): boolean {
-  return !!action && (node.action === action || !!node.children?.some(child => containsAction(child, action)));
-}
+// the row's measuring (row-fit.ts) is its own small chunk; once loaded it runs in the layout effect, before paint
+let rowFitModule: typeof import('./row-fit') | null = null;
 
 /** Condense the long public procurement menu after filtering permissions.
  * Alerts and the tender board stay one click away. The phone menu already stacks. */
@@ -104,19 +104,50 @@ function procurementSections(menu: MenuNode[]): MenuNode[] {
 }
 
 function AppSections({ app }: { app: AppDef }) {
+  const { t, i18n } = useTranslation('shell');
   const granted = usePermissions();
   const hidden = useHiddenActions(app.id);
   const label = useLabel();
-  const current = useMatch('/a/:app/:action/*')?.params.action;
   const menu = visibleMenu(app, granted, showStubs(), hidden);
+  // screen audit (#688): Marchés publics groups its contract and deadline entries; the rest of a long row goes to « Plus »
   const sections = !showStubs() && app.id === 'marches' && menu.length > 7 ? procurementSections(menu) : menu;
+  const current = useMatch('/a/:app/:action/*')?.params.action;
+  const active = activeSection(sections, current);
+  const list = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLLIElement>(null);
+  // the widths of the entries as drawn in one row, measured once per app / language / set of entries
+  const signature = `${app.id}|${i18n.language}|${sections.map((section) => section.id).join(',')}`;
+  const widths = useRef<{ signature: string; values: number[]; fonts?: boolean } | null>(null);
+  const [kept, setKept] = useState<number[] | null>(null);
+  useLayoutEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    const start = (m: typeof import('./row-fit')) => {
+      if (!live) return;
+      stop = m.watchRow(list.current, more.current, widths, signature, active, (next) =>
+        setKept((prev) => (next && prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next)));
+    };
+    if (rowFitModule) start(rowFitModule);
+    else void import('./row-fit').then((m) => {
+      rowFitModule = m;
+      start(m);
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [signature, active, kept]);
+  const shown = kept ?? sections.map((_, i) => i);
+  const overflow = sections.filter((_, i) => !shown.includes(i));
   return (
-    <ul className="o-navbar__sections" data-app={app.id}>
-      {app.id === 'finance' && menu.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
-      {sections.map((section) => (
-        <li key={section.id} data-current={containsAction(section, current) || undefined}>
+    // until the row is measured (row-fit.ts may still be on its way) it shows only what fits: no spill past its end
+    <ul className="o-navbar__sections" ref={list} data-app={app.id} data-fitting={kept ? undefined : ''}>
+      {/* Mosaid Finance: its Bêta name leads the row (not an entry: row-fit.ts takes its width off the room) */}
+      {app.id === 'finance' && sections.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
+      {sections.map((section, i) => (
+        <li key={section.id} data-section="" data-current={i === active || undefined} hidden={!shown.includes(i)}>
           {section.action ? (
-            <Link className="o-navbar__item" aria-current={current === section.action ? "page" : undefined} to={`/a/${app.id}/${section.action}`}>
+            <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`} aria-current={i === active ? 'page' : undefined}>
               {label(section.labelKey)}
               {section.badge && <section.badge />}
             </Link>
@@ -127,6 +158,12 @@ function AppSections({ app }: { app: AppDef }) {
           )}
         </li>
       ))}
+      {/* « Plus »: always drawn so its width is known, out of the row and of the tab order while nothing overflows */}
+      <li ref={more} className="o-navbar__more" data-idle={overflow.length ? undefined : ''} aria-hidden={overflow.length ? undefined : true}>
+        <Dropdown label={t('sectionsMoreNamed')} button={t('sectionsMore')} buttonClassName="o-navbar__item" menuClassName="o-menu" align="end">
+          {(close) => <MenuItems app={app} nodes={overflow} close={close} depth={0} />}
+        </Dropdown>
+      </li>
     </ul>
   );
 }

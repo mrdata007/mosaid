@@ -116,7 +116,7 @@ test.describe('win path', () => {
     const create = page.getByRole('dialog', { name: "Nouvel appel d'offres" });
     await create.getByLabel("Lien de l'avis").fill('https://www.marchespublics.gov.ma/index.php?refConsultation=E2E1');
     await create.getByLabel('Référence').fill('AO 40/2026');
-    await create.getByLabel('Acheteur', { exact: true }).fill('Commune Démo');
+    await create.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune Démo');
     await create.getByLabel('Objet').fill('Réhabilitation du marché municipal');
     await create.getByLabel('Date limite de dépôt').fill('15/12/2026 10:00');
     await create.getByLabel('Estimation').fill('180 000');
@@ -192,10 +192,10 @@ test.describe('win path', () => {
     await expect(page.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
 
     // filed: no PIN since the 2026-12-04 PIN reduction, one call
-    await page.getByRole('button', { name: 'Marquer déposé' }).click();
+    await page.getByRole('button', { name: 'Marquer comme déposé' }).click();
     const file = page.getByRole('dialog', { name: "Marquer l'offre déposée" });
     await expect(file.getByText('Caution vérifiée par le Vérificateur')).toBeVisible();
-    await file.getByRole('button', { name: 'Marquer déposé' }).click();
+    await file.getByRole('button', { name: 'Marquer comme déposé' }).click();
     await expect(page.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
     await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     expect(ops(seen, 'tenders.mark_submitted')).toHaveLength(1);
@@ -210,7 +210,7 @@ test.describe('win path', () => {
     const seen = await marches(page, { mp });
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByText(/La date limite est passée/)).toBeVisible();
-    await page.getByRole('button', { name: 'Marquer déposé' }).click();
+    await page.getByRole('button', { name: 'Marquer comme déposé' }).click();
     const d = page.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await expect(d.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
     await d.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
@@ -248,7 +248,7 @@ test.describe('role run', () => {
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Go', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Marquer déposé' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Marquer comme déposé' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Bordereau des prix' }).click();
     await expect(page.getByRole('table', { name: 'Bordereau des prix' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: /Coût estimé/ })).toHaveCount(0);

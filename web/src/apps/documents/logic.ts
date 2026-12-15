@@ -4,7 +4,8 @@
 import type { driveDocumentsGet, driveFoldersList, driveTagsList, driveUsage, OpOutput } from '@erp/contract';
 import { DRIVE_FILE_MAX_BYTES, DRIVE_INLINE_MIMES } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { i18n, LOCALE } from '../../i18n';
+import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 
 export type Folder = OpOutput<typeof driveFoldersList>[number];
 export type TagCategory = OpOutput<typeof driveTagsList>[number];
@@ -125,15 +126,12 @@ export function canPreview(mime: string): boolean {
   return DRIVE_INLINE_MIMES.includes(mime) && mime !== 'text/plain';
 }
 
-const num1 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-const num2 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
-
 /** 53 o · 12,4 Ko · 3,2 Mo · 1 Go (1024 steps, French units). */
 export function formatBytes(n: number): string {
   const arabic = i18n.language === 'ar';
   const unit = arabic ? ['بايت', 'كيلوبايت', 'ميغابايت', 'غيغابايت'] : ['o', 'Ko', 'Mo', 'Go'];
   const level = n < 1024 ? 0 : n < 1024 ** 2 ? 1 : n < 1024 ** 3 ? 2 : 3;
-  const amount = (level === 3 ? num2 : num1).format(n / 1024 ** level);
+  const amount = formatNumber(n / 1024 ** level, { maximumFractionDigits: level === 3 ? 2 : 1 });
   return arabic ? '\u2066' + amount + '\u2069 ' + unit[level] : amount + ' ' + unit[level];
 }
 

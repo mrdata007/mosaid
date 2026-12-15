@@ -120,7 +120,7 @@ test.describe('M-CH-02 bill without a file', () => {
   test('own bill, not the owner: the server refuses, said in plain French', async ({ page }) => {
     const seen = await open(page, review(CK.billMine));
     await page.getByRole('button', { name: 'Approuver' }).click();
-    await expect(page.getByRole('alert')).toContainText('Refusé par le serveur : vous avez vous-même demandé cette vérification');
+    await expect(page.getByRole('alert')).toContainText('Action refusée : vous avez vous-même demandé cette vérification');
     await expect(page.locator('.o-verif__state')).toContainText('En attente');
     expect(decides(seen)).toHaveLength(1);
     await settle(page);
@@ -197,7 +197,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await expect(page.getByRole('heading', { name: 'AO 14/2026 — Banque Démo' })).toBeVisible();
     await expect(page.getByText('CP-2026-0042')).toBeVisible();
     await page.getByRole('button', { name: 'Approuver' }).click();
-    await expect(page.getByRole('alert')).toContainText('Refusé par le serveur : vous avez vous-même demandé cette vérification');
+    await expect(page.getByRole('alert')).toContainText('Action refusée : vous avez vous-même demandé cette vérification');
     await settle(page);
     await expect(page).toHaveScreenshot('mp-12-caution-check.png');
   });

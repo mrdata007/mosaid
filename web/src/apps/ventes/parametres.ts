@@ -11,6 +11,7 @@
 import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 import { useOpenable } from '../links';
 import { INVOICING_SWITCH_PATH } from './links';
 import type { SettingsDef } from '../../views/settings/types';
@@ -122,7 +123,7 @@ export const PARAMETRES: SettingsDef = {
 export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
   const active = rates.filter((r) => r.active).sort((a, b) => b.rateBp - a.rateBp);
   if (active.length === 0) return i18n.t('parametres.noVatRate', { ns: 'ventes' });
-  const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(bp / 100)} %`;
+  const pct = (bp: number) => `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
   const text = (r: (typeof active)[number]) => {
     const p = pct(r.rateBp);
     if (!r.label) return p;

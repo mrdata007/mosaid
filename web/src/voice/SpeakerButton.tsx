@@ -4,6 +4,7 @@
 // (voice.status available: false, §6.5): no speaker at all. Never throws.
 import type { SpeechLang } from '@erp/contract';
 import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { VoiceKey } from './pack';
 import type { SpeechPiece } from './script';
 import { useSpeak } from './useVoice';
@@ -21,8 +22,6 @@ export interface SpeakerButtonProps {
   onIndex?: (index: number) => void;
 }
 
-const OFF_TITLE = 'Voix indisponible : les sons ne sont pas encore sur cet appareil. Réessayez une fois connecté.';
-
 function SpeakerIcon({ off, on }: { off: boolean; on: boolean }) {
   return (
     <svg className="mo-speaker__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -35,6 +34,7 @@ function SpeakerIcon({ off, on }: { off: boolean; on: boolean }) {
 }
 
 export function SpeakerButton({ pieces, label, voice, language, className, onIndex }: SpeakerButtonProps) {
+  const { t } = useTranslation('common');
   const opts: { voice?: VoiceKey; language?: SpeechLang } = {};
   if (voice) opts.voice = voice;
   if (language) opts.language = language;
@@ -65,7 +65,7 @@ export function SpeakerButton({ pieces, label, voice, language, className, onInd
       aria-pressed={speaking}
       data-state={state}
       disabled={off}
-      title={off ? OFF_TITLE : label}
+      title={off ? t('voice.unavailable') : label}
       onClick={onClick}
     >
       <SpeakerIcon off={off} on={speaking} />

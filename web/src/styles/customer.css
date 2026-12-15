@@ -504,12 +504,14 @@ html[data-customer]:lang(ar) {
   block-size: var(--design-hit);
   padding-inline: 7px;
 }
-/* FW4 (MOS-UI-007): a long app menu (Marchés: Analyse was past the edge at 1280) wraps onto a second line inside the
-   space left by the back and home buttons; no entry is cut and none needs a scroll. */
+/* One row (owner 2026-12-15: the wrapped second line left the back chevron and « Applications » between two lines):
+   the entries that do not fit go into « Plus » (shell/section-fit.ts), the current screen's entry stays in the row. */
 .design-path .o-navbar__sections {
+  position: relative;
   flex: 1 1 0;
-  flex-wrap: wrap;
-  gap: 2px var(--mo-s-1);
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  column-gap: var(--mo-s-1);
 }
 .design-path .o-navbar__sections .o-navbar__item {
   display: inline-flex;
@@ -520,9 +522,9 @@ html[data-customer]:lang(ar) {
   border-radius: var(--mo-s-2);
   font-weight: 600;
 }
-.design-path .o-navbar__sections:has(> li:nth-child(7)) .o-navbar__item { padding-inline: var(--mo-s-2); }
+.design-path .o-navbar__sections:has(> :nth-child(7 of [data-section])) .o-navbar__item { padding-inline: var(--mo-s-2); }
 @media (width < 84em) {
-  .design-path .o-navbar__sections[data-app="paie"]:has(> li:nth-child(6)) .o-navbar__item {
+  .design-path .o-navbar__sections[data-app="paie"]:has(> :nth-child(6 of [data-section])) .o-navbar__item {
     font-size: var(--mo-text-sm);
     padding-inline: var(--mo-s-1);
   }
@@ -543,6 +545,9 @@ html[data-customer]:lang(ar) {
   box-shadow: inset 0 -.18em var(--design-accent);
   font-weight: 700;
 }
+.design-path .o-navbar__sections > li { flex: none; }
+/* before the first fit (Navbar AppSections): one row, nothing drawn past its end */
+.design-path .o-navbar__sections[data-fitting] { overflow: hidden; }
 .design-home,
 .design-back {
   display: inline-flex;

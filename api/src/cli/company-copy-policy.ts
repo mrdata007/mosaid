@@ -117,6 +117,11 @@ export const skippedTables = {
     'inbox_upload_links',
     // 1310: Mosaid IA proposals wait for a person of the live company; a test copy starts with none
     'ai_drafts',
+    // 1535: Mosaid IA agent threads, traces and pending actions belong to the live company's users; a test copy starts with none
+    'agent_threads',
+    'agent_steps',
+    'agent_pending_actions',
+    'agent_training_traces',
     // 1300: AI-proposed customer payments waiting for a person belong to the live company; a test copy starts with none
     'customer_payment_proposals',
     // 1401 Calculateur de devis: the company's calculations, rate card, own templates / library rows and settings start

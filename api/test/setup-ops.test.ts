@@ -1288,6 +1288,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_drafts.accept_transfer': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'ai_drafts.accept': async () => ({ id: randomUUID() }),
   'ai_drafts.reject': async () => ({ id: randomUUID() }),
+  // 1535: Mosaid IA agent (off on every company by default: 409 ai_disabled past the guard)
+  'agent.threads_list': async () => ({}),
+  'agent.thread_get': async () => ({ id: randomUUID() }),
+  'agent.action_get': async () => ({ id: randomUUID() }),
+  'agent.action_decide': async () => ({ clientEventId: randomUUID(), id: randomUUID(), decision: 'approve' }),
   // 1400-1407 Calculateur de devis: an empty calculation made by the owner (revision 1); the money and quote ops answer
   // their business code (nothing to show, not_found) past the guard.
   'projects.budget_from_calc': async () => ({ id: randomUUID() }),

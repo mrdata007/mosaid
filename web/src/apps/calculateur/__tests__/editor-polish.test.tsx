@@ -182,7 +182,7 @@ describe('the métreur (calc.use only)', () => {
   it('« À chiffrer » sends once to the owner; the sentence about the responsable is shown once', async () => {
     callOp.mockResolvedValue({ activityId: '00000000-0000-4000-8000-000000000001', alreadyAsked: false });
     show(metreurView());
-    expect(screen.getAllByText('Les prix et la marge sont faits par le responsable.')).toHaveLength(1);
+    expect(screen.getAllByText('Les prix et la marge sont fixés par le responsable.')).toHaveLength(1);
     expect(screen.queryByRole('slider')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'À chiffrer : envoyer au responsable' }));
     expect(callOp).toHaveBeenCalledWith(calcAskPrice, expect.objectContaining({ id: 'e1', lang: 'fr' }));
