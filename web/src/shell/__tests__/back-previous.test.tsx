@@ -129,7 +129,7 @@ function renderShell(path: string) {
   return { router, user: userEvent.setup() };
 }
 
-const back = () => screen.getByRole('link', { name: 'Retour', exact: true });
+const back = () => screen.getByRole('link', { name: 'Retour' });
 const where = async (text: string) => waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(text));
 
 describe('Retour = the previous page', () => {
@@ -206,13 +206,13 @@ describe('Retour = the previous page', () => {
     await screen.findByRole('button', { name: 'open record' });
     await user.click(screen.getByRole('link', { name: /^Menu d'accueil/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
-    await user.click(screen.getByRole('button', { name: 'Retour', exact: true }));
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
     await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
   });
 
   it('Premiers pas -> a step -> Retour = Premiers pas', async () => {
     const { router, user } = renderShell('/premiers-pas');
-    await screen.findByRole('link', { name: 'Retour', exact: true });
+    await screen.findByRole('link', { name: 'Retour' });
     await act(() => router.navigate('/a/ventes/devis'));
     await screen.findByRole('button', { name: 'open record' });
     await user.click(back());
