@@ -129,10 +129,6 @@ html[data-customer] .o-dialog[data-bureau="dialog"] {
     padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
   }
 
-  select.o-field__input:enabled {
-    border-color: var(--o-color-border-strong);
-  }
-
   .o-field__input::placeholder {
     color: var(--o-color-placeholder);
   }

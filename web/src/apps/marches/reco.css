@@ -247,7 +247,7 @@
 
 .o-mp-profile__grid .o-field__input {
   box-sizing: border-box;
-  min-block-size: var(--o-btn-h);
+  min-block-size: var(--design-target, var(--o-btn-h));
 }
 
 .o-mp-profile__natures {

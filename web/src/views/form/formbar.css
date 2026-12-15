@@ -47,7 +47,7 @@ fieldset.o-formbar > legend {
 .o-formbar .o-field__input,
 .o-formbar .o-btn {
   box-sizing: border-box;
-  min-block-size: var(--o-btn-h);
+  min-block-size: var(--design-target, var(--o-btn-h));
 }
 
 /* a box fills its field; the field is as wide as its size below or its label, whichever is wider (width 0 +

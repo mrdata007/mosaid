@@ -18,8 +18,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  inline-size: var(--o-field-h);
-  min-block-size: var(--o-field-h);
+  inline-size: var(--design-target, var(--o-field-h));
+  min-block-size: var(--design-target, var(--o-field-h));
   padding: 0;
   border: var(--o-hairline) solid var(--o-color-border-strong);
   border-radius: var(--o-btn-radius);
@@ -29,8 +29,8 @@
 }
 
 .o-formbar .o-date__btn {
-  inline-size: var(--o-btn-h);
-  min-block-size: var(--o-btn-h);
+  inline-size: var(--design-target, var(--o-btn-h));
+  min-block-size: var(--design-target, var(--o-btn-h));
 }
 
 .o-date__btn:hover:not(:disabled),

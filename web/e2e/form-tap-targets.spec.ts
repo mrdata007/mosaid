@@ -38,6 +38,19 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(page.locator('[data-field="customer"] .o-field__required')).toBeVisible();
       await expect(page.locator('[data-field="customer"] [aria-required="true"]')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+      // A select matches :read-only in Chromium even when the user can change it.
+      const selects = page.locator('.o-lines select.o-field__input:enabled');
+      await expect(selects.first()).toBeVisible();
+      const edge = await page.locator('.o-date__input').first().evaluate(el => getComputedStyle(el).borderTopColor);
+      for (const select of await selects.all()) {
+        await expect(select).toHaveCSS('border-top-color', edge);
+        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 48 : 44);
+      }
+      await page.keyboard.press('Tab');
+      await selects.first().focus();
+      await expect(selects.first()).toHaveCSS('outline-style', 'solid');
+      await expect(selects.first()).not.toHaveCSS('border-top-color', edge);
     });
   }
 }

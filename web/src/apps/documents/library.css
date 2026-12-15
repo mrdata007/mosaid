@@ -189,6 +189,12 @@ html[data-customer] .o-docs[data-bureau="library"] {
     border-radius: var(--mo-r-md);
     padding-inline: var(--mo-s-3);
     color: var(--mo-text);
+
+    &:enabled:where(:not([readonly], [aria-invalid="true"])) {
+      border-color: var(--o-color-border-strong);
+
+      &:is(:hover, :focus) { border-color: var(--o-color-action); }
+    }
   }
   .o-docs__inspector .o-docs__tag {
     max-inline-size: 100%;
