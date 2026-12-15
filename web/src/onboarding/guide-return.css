@@ -1,0 +1,33 @@
+/* "Retour aux premiers pas" (GuideReturnBar): a slim bar in the page flow, above the step's screen. */
+.mo-guide-return {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-gutter);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--mo-info-bg);
+  color: var(--mo-info-ink);
+}
+
+.mo-guide-return__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--design-hit, 44px);
+  padding-inline: var(--mo-s-3);
+  border-radius: var(--o-sheet-radius);
+  color: inherit;
+  font-weight: var(--mo-weight-bold);
+  text-decoration: underline;
+  text-underline-offset: var(--mo-s-1);
+}
+
+.mo-guide-return__link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.mo-guide-return__link:focus-visible {
+  outline: none;
+  box-shadow: var(--o-focus);
+}
