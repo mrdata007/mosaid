@@ -650,6 +650,8 @@ html[data-customer] .o-accueil .o-bureau-home {
   /* owner 2026-12-15: a calm hover that cannot be cut by the strip's rounded corners (it clips the tint to them): one
      tint, no ring; the keyboard ring above stays inset, clear of the corners on all four sides */
   .design-metrics a.o-accueil__tile:hover { background: var(--home-wash); box-shadow: none; }
+  /* inside the strip a tile does not lift (customer-motion.css): its title and figure stay level with the others */
+  .design-metrics a.o-accueil__tile:is(:hover, :active) { translate: none; }
   /* the cards above the strip (Calculs en cours, Devis en attente…): same surface, same calm hover, and the row fills
      its width (no empty third column when there are two) */
   [data-calc-tiles] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }

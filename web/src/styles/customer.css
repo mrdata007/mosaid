@@ -513,6 +513,8 @@ html[data-customer]:lang(ar) {
   min-inline-size: 0;
 }
 .design-path .o-navbar__sections > li { flex: none; }
+/* before the first fit (Navbar AppSections): one row, nothing drawn past its end */
+.design-path .o-navbar__sections[data-fitting] { overflow: hidden; }
 .design-home,
 .design-back {
   display: inline-flex;

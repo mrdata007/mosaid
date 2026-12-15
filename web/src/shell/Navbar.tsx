@@ -113,7 +113,8 @@ function AppSections({ app }: { app: AppDef }) {
   const shown = kept ?? sections.map((_, i) => i);
   const overflow = sections.filter((_, i) => !shown.includes(i));
   return (
-    <ul className="o-navbar__sections" ref={list}>
+    // until the row is measured (row-fit.ts may still be on its way) it shows only what fits: no spill past its end
+    <ul className="o-navbar__sections" ref={list} data-fitting={kept ? undefined : ''}>
       {sections.map((section, i) => (
         <li key={section.id} data-section="" hidden={!shown.includes(i)}>
           {section.action ? (

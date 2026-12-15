@@ -37,6 +37,8 @@ for (const width of [1100, 1300, 1600]) {
       const row = page.locator('.design-path');
       const shown = row.locator('.o-navbar__sections > li[data-section]:not([hidden])');
       await expect(shown.first()).toBeVisible();
+      // the row has measured itself (its measuring code is a lazy chunk)
+      await expect(row.locator('.o-navbar__sections')).not.toHaveAttribute('data-fitting');
       // one line: the chevron, « Applications » and every entry left in the row share one middle
       const back = await middle(page, '.design-path .design-back');
       expect(Math.abs((await middle(page, '.design-path .design-home')) - back)).toBeLessThanOrEqual(2);
@@ -44,14 +46,14 @@ for (const width of [1100, 1300, 1600]) {
         expect(Math.abs(top - back)).toBeLessThanOrEqual(2);
       }
       // nothing past the row's end
-      const fits = await row.evaluate((nav) => {
+      const fits = () => row.evaluate((nav) => {
         const end = nav.getBoundingClientRect();
         return [...nav.querySelectorAll('.o-navbar__sections > li:not([hidden]):not([data-idle])')].every((li) => {
           const r = li.getBoundingClientRect();
           return r.left >= end.left - 1 && r.right <= end.right + 1;
         });
       });
-      expect(fits).toBe(true);
+      await expect.poll(fits).toBe(true);
       // the current screen's entry is in the row, marked
       await expect(row.locator('a[aria-current="page"]')).toBeVisible();
       const hiddenCount = await row.locator('.o-navbar__sections > li[data-section][hidden]').count();
