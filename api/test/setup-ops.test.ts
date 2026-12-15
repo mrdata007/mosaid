@@ -1559,6 +1559,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'collection.settings_get': async () => ({}),
   'collection.settings_set': async () => ({ fields: { warnAfterDays: 7 } }),
   'collection.queue': async () => ({}),
+  'money.receivables': async () => ({ after: null }),
+  'money.receivable_check': async () => ({ invoiceId: randomUUID(), revision: '0'.repeat(64) }),
+  'money.record_contact': async () => ({
+    invoiceId: randomUUID(), revision: '0'.repeat(64), channel: 'call', promiseOn: null, eventId: randomUUID(),
+  }),
   'collection.prepare': async () => ({ customerId: customer }),
   'collection.log_share': async () => ({ customerId: customer, channel: 'copy', invoiceIds: [randomUUID()] }),
   'collection.pause': async () => ({ scope: 'customer', refId: customer, reason: 'Probe' }),
