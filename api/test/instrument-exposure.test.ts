@@ -129,26 +129,59 @@ it('excludes earlier manual releases from a later bounce on the same business da
   expect((await ready(c)).items[0]).toMatchObject({ invoices: [{ id: b, openCentimes: '60000' }] });
 }, 90_000);
 
-it('hides the entire cheque if one of its invoices is on a restricted site, including after a bounce', async () => {
-  const c = await seedInvoicing(db, 'Restricted portfolio');
-  await enable(c);
+async function restrictDocument(c: InvoicingCo, id: string) {
   const site = await value(c, "SELECT app.create_chantier_once($1,NULL,'Site',NULL,'{}'::jsonb,'direct',NULL) AS v", [randomUUID()]);
   await admin("DELETE FROM role_permissions WHERE company_id=$1 AND role_id=$2 AND permission_code='sites.view_all'",
     [c.co.companyId, c.co.roleIds.finance]);
+  // Only in this disposable fixture, move one posted document to the restricted site.
+  await db.asAdmin(async q => {
+    await q('ALTER TABLE invoices DISABLE TRIGGER USER');
+    await q('UPDATE invoices SET project_id=$1 WHERE id=$2', [site, id]);
+    await q('ALTER TABLE invoices ENABLE TRIGGER USER');
+  });
+}
+
+it('hides the entire cheque if one of its invoices is on a restricted site, including after a bounce', async () => {
+  const c = await seedInvoicing(db, 'Restricted portfolio');
+  await enable(c);
   const a = await invoice(c, 60000);
   const b = await invoice(c, 50000);
   const paper = await pay(c, 'cheque', 45789, [[a, 30000], [b, 15789]]);
   expect(await read(c.as('finance'))).toMatchObject({ pendingCount: 1 });
-  // Only in this disposable fixture, move one posted invoice to the restricted site.
-  await db.asAdmin(async q => {
-    await q('ALTER TABLE invoices DISABLE TRIGGER USER');
-    await q('UPDATE invoices SET project_id=$1 WHERE id=$2', [site, b]);
-    await q('ALTER TABLE invoices ENABLE TRIGGER USER');
-  });
+  await restrictDocument(c, b);
   expect(await read(c.as('finance'))).toMatchObject({ state: 'empty' });
   await status(c, paper, 'bounced');
   expect(await read(c.as('finance'))).toMatchObject({ state: 'empty' });
   expect((await ready(c)).items[0]?.invoices).toHaveLength(2);
+}, 90_000);
+
+it.each(['invoice', 'credit note'])('keeps a replacement linked to a hidden %s private even after release', async hidden => {
+  const c = await seedInvoicing(db, 'Restricted replacement');
+  await enable(c);
+  const a = await invoice(c, 60000);
+  const b = await invoice(c, 10000, 50000);
+  const paper = await pay(c, 'cheque', 40000, [[a, 40000]]);
+  await status(c, paper, 'bounced');
+  let restricted = b;
+  if (hidden === 'credit note') {
+    const [line] = await db.asAdmin(q => q<{ id: string }>('SELECT id FROM invoice_lines WHERE invoice_id=$1 AND position=1', [b]));
+    restricted = await value(c, 'SELECT app.create_credit_note_once($1,$2,$3::jsonb,app.today()) AS v',
+      [randomUUID(), b, JSON.stringify([{ invoice_line_id: line!.id, qty: 1 }])]);
+    await value(c, 'SELECT app.post_credit_note_once($1,$2) AS v', [randomUUID(), restricted]);
+  }
+  await restrictDocument(c, restricted);
+  const history = () => read(c.as('finance'), { bucket: 'bounced' });
+  const before = await history();
+  expect(before).toMatchObject({ pendingCount: 0, bouncedCount: 1, items: [{ id: paper, hasReplacement: false }] });
+  const replacement = await pay(c, 'cheque', 40000, [[b, 40000]]);
+  await value(c, 'SELECT app.bounce_settle_once($1,$2,$3) AS v', [randomUUID(), paper, replacement]);
+  expect(await history()).toEqual(before);
+  const [link] = await db.asAdmin(q => q<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id=$1', [replacement]));
+  await value(c, "SELECT app.release_allocation_once($1,'in',$2) AS v", [randomUUID(), link!.id]);
+  expect(await history()).toEqual(before);
+  expect(await ready(c, { bucket: 'bounced' })).toMatchObject({
+    pendingCount: 1, pendingCentimes: '40000', items: [{ id: paper, hasReplacement: true }],
+  });
 }, 90_000);
 
 it('returns complete proof across pages even when 51 cheques have the same face value and no due date', async () => {

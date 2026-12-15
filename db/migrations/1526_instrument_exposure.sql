@@ -35,18 +35,9 @@ CREATE OR REPLACE FUNCTION app.money_instrument_exposure(p_bucket text DEFAULT N
         JOIN public.customers cu ON cu.company_id = c AND cu.id = p.customer_id
        WHERE p.company_id = c AND p.direction = 'in' AND p.method IN ('cheque','lcn')
          AND p.paid_on <= d AND p.status IN ('recorded','deposited','bounced')
-         -- Cover released allocations too. A bounce releases them before we read the proof.
-         AND NOT EXISTS (
-           SELECT 1 FROM public.payment_allocations a
-            WHERE a.company_id = c AND a.payment_id = p.id
-              AND (NOT app._weekly_document_visible(c, a.invoice_id, NULL, hidden)
-                OR EXISTS (
-                  SELECT 1 FROM public.invoices cr
-                   WHERE cr.company_id = c AND cr.corrects_invoice_id = a.invoice_id
-                     AND cr.kind = 'credit_note' AND cr.status = 'posted' AND cr.invoice_date <= d
-                     AND NOT app._weekly_document_visible(c, cr.id, NULL, hidden)
-                ))
-         )
+         -- Use the same rule for the portfolio and its replacements, including
+         -- released allocations and credits on a different site (Finance, 1528).
+         AND app._finance_payment_visible(c, d, p.id, hidden)
     ), totals AS (
       SELECT count(*) FILTER (WHERE bucket = 'pending') AS pending,
              count(*) FILTER (WHERE bucket = 'bounced') AS bounced,
@@ -109,7 +100,7 @@ CREATE OR REPLACE FUNCTION app.money_instrument_exposure(p_bucket text DEFAULT N
               SELECT 1 FROM public.bounced_settlements x
               JOIN public.payments r ON r.company_id = c AND r.id = x.settled_by_payment_id
                WHERE x.company_id = c AND x.bounced_payment_id = p.id
-                 AND r.status NOT IN ('bounced','cancelled') AND app._weekly_payment_visible(c,r.id,hidden)
+                 AND r.status NOT IN ('bounced','cancelled') AND app._finance_payment_visible(c, d, r.id, hidden)
             )
           ) ORDER BY CASE WHEN p.bucket = 'pending' THEN p.due_date END NULLS LAST, p.status_changed_on DESC, p.id)
           FROM selected p LEFT JOIN proof b ON b.payment_id = p.id
