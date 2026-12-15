@@ -49,6 +49,9 @@ import { SupplierCertificateNotice } from './supplier-certificate';
 import { billNumber, BillPaymentDialog, BillReleaseDialog, MoneyEvent, refusalOf } from './money';
 
 const b = (s: string) => `compta:bills.${s}` as LabelKey;
+/** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
+const OPENING_INPUT = { withOpening: true } as const;
+const withOpening = () => OPENING_INPUT;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 type BillRow = OpOutput<typeof billsList>['rows'][number];
 export type Bill = NonNullable<OpOutput<typeof billsGet>>;
@@ -86,6 +89,8 @@ function billsListDef(kind: 'invoices' | 'credit_notes') {
     banner: JournalFilters,
     op: billsList,
     key: `compta.bills.${kind}.list`,
+    // the summary bar shows the opening balances apart (totals.openingCentimes, sent only when asked)
+    useInput: withOpening,
     phoneCards: true,
     totalsOnly: 'confirmed',
     rowId: (r) => r.id,

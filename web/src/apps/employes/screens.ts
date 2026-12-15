@@ -2,7 +2,7 @@
 // (employees.view: the whole small set, cut in the page) and workers.save (employees.edit; the pay keys with
 // wages.edit). The face is the worker's own photo file (file route, the server's rules); the ID card photo is
 // never shown. Kanban (default) and list; Activité / Graphique / Pivot / Hiérarchie are not built (gaps E-00).
-// "Nouveau" opens the new-employee page (face first: the server needs one).
+// "Nouveau" opens the new-employee page (name required; the face is optional: the silhouette otherwise, 0198).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/employes';
 import '../../i18n/ns/views';
@@ -153,7 +153,7 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
   key: 'employes.form',
   wrapTitle: true,
   editNeeds: EDIT,
-  // a new employee starts on its own page (face first)
+  // a new employee starts on its own page (name, optional face)
   newPath: '/a/employes/nouveau',
   useRecord: useEmployee,
   recordId: (w) => w.id,

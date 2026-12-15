@@ -82,11 +82,17 @@ html[data-customer] [data-form="employes.form"] {
   .o-field__label { font-weight: var(--mo-weight-bold); }
 }
 
-.o-employee-new .o-field:has(input:required, input[type="file"]) .o-field__label::after {
+/* the face is optional (tester 2026-12-14): only the name carries the required mark */
+.o-employee-new .o-field:has(input:required) .o-field__label::after {
   content: "*";
   margin-inline-start: var(--mo-s-2);
   color: var(--o-color-danger);
 }
+.o-employee-new__remove-face {
+  align-self: start;
+  min-block-size: var(--mo-tap-min); /* 44 px on touch and phones (tokens.css) */
+}
+.o-employee-new__face-hint { margin-block-start: var(--mo-s-2); }
 
 @media (width < 48em) {
   html[data-customer] :is(.o-employees, [data-list^="employes."], [data-form="employes.form"]) .o-breadcrumbs__title {

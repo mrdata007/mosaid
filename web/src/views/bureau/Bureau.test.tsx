@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '../../i18n';
 import '../../i18n/ns/views';
-import { bureauView, DocumentFrame, ListSummary } from './Bureau';
+import { bureauView, DocumentFrame, ListSummary, summaryFigures } from './Bureau';
 
 describe('Bureau', () => {
   it('keeps gated modules, closing views and the shell out of the commercial document layout', () => {
@@ -30,6 +30,33 @@ describe('Bureau', () => {
     expect(block.getByText('0,00 DH')).toHaveAttribute('dir', 'ltr');
     expect(block.queryByText('Total HT')).toBeNull();
     expect(block.queryByText('Reste à payer')).toBeNull();
+  });
+
+  it('opening balances: HT and TTC cover the same invoices, the openings come apart (invoices.list / bills.list)', () => {
+    const totals = { htCentimes: 14_900, ttcCentimes: 31_120_380, openingCentimes: 31_102_500, openCentimes: 31_120_380 };
+    expect(summaryFigures(totals)).toEqual([
+      { key: 'htCentimes', amount: 14_900 },
+      { key: 'ttcCentimes', amount: 17_880 },
+      { key: 'openingCentimes', amount: 31_102_500 },
+      { key: 'openCentimes', amount: 31_120_380 },
+    ]);
+    // only openings: no HT, so no TTC beside it; the openings alone
+    expect(summaryFigures({ htCentimes: null, ttcCentimes: 7000, openingCentimes: 7000 }).map((f) => f.amount)).toEqual([null, null, 7000, undefined]);
+    // no opening (0 or absent: every other list): unchanged
+    expect(summaryFigures({ htCentimes: 1000, ttcCentimes: 1200, openingCentimes: 0 }).map((f) => f.amount)).toEqual([1000, 1200, null, undefined]);
+    expect(summaryFigures({ htCentimes: 1000, ttcCentimes: 1200 }).map((f) => f.amount)).toEqual([1000, 1200, null, undefined]);
+
+    const allowed = [{ groupSum: 'htCentimes' }, { groupSum: 'ttcCentimes' }, { groupSum: 'openCentimes' }] as const;
+    const { rerender } = render(<ListSummary count={3} totals={totals} allowed={allowed} only="posted" />);
+    const block = within(screen.getByRole('region', { name: 'Récapitulatif' }));
+    const dd = (name: string) => block.getByText(name).closest('div')!.querySelector('dd')!.textContent;
+    expect(dd('Total HT')).toMatch(/^149,00\sDH$/);
+    expect(dd('Total TTC')).toMatch(/^178,80\sDH$/);
+    expect(dd("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
+    expect(dd('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    // the openings follow the Total column: not shown without it
+    rerender(<ListSummary count={3} totals={totals} allowed={[{ groupSum: 'htCentimes' }]} />);
+    expect(screen.queryByText("Soldes d'ouverture")).toBeNull();
   });
 
   it('keeps the ordinary HT label when a column has no custom measure', () => {

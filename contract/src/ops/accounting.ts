@@ -112,7 +112,12 @@ export const BillsQuery = listQuery({
   searchFields: ['supplier', 'reference'],
   sortFields: ['date', 'due', 'total', 'supplier', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-}).extend({ ...GroupKey, supplierId: Id.optional() });
+}).extend({
+  ...GroupKey,
+  supplierId: Id.optional(),
+  /** As invoices.list withOpening: totals.openingCentimes only when asked (older tabs keep the old totals shape). */
+  withOpening: z.boolean().optional(),
+});
 export const billsList = defineOp({ name: 'bills.list', input: BillsQuery, output: listPage(BillRow) });
 
 /** purchases.view. One vendor bill with its lines; null if not visible. */

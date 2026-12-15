@@ -195,7 +195,14 @@ export const InvoicesQuery = listQuery({
   searchFields: ['customer', 'customerId', 'number'],
   sortFields: ['date', 'due', 'number', 'customer', 'total', 'status'],
   defaultSort: { field: 'date', dir: 'desc' },
-}).extend(GroupKey);
+}).extend({
+  ...GroupKey,
+  /**
+   * true: totals.openingCentimes is sent (the summary bar shows the openings apart). Absent: the totals keep their
+   * old shape, so a browser tab still on an older bundle (strict ListTotals) parses the answer.
+   */
+  withOpening: z.boolean().optional(),
+});
 export const invoicesList = defineOp({ name: 'invoices.list', input: InvoicesQuery, output: listPage(InvoiceRow) });
 
 /** sales.view. One invoice with its lines; null if not found. */
