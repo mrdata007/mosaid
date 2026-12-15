@@ -4,12 +4,12 @@ Appendix to [the agent specification](mosaid-ia-agent.md). Generated against `de
 
 | Group | Operations | Scope or reason |
 | --- | ---: | --- |
-| 1 | 77 | Sales, customer and product records, server pricing, document lifecycle and record context |
+| 1 | 75 | Sales, customer and product records, server pricing, document lifecycle and record context |
 | 2 | 118 | Purchases, payments and instruments, returns, inventory and accounts |
-| 3 | 341 | Other business workflows, including tasks, attendance, calculator and inbox triage |
+| 3 | 332 | Other business workflows, including tasks, attendance, calculator and inbox triage |
 | 4 | 22 | Finance analysis, collection and follow-up preparation |
 | P | 140 | Human only under PIN policy, including formerly gated operations |
-| H | 28 | Human decision, attestation, approval or rejection, including decisions on AI output |
+| H | 39 | All other deletions, human decision, attestation, approval or rejection, including decisions on AI output |
 | A | 47 | Human setup, administration, access control, legal choices and policy settings |
 | S | 65 | Private identity, payroll, biometric, credential or access-link data kept off model inputs |
 | E | 23 | External sharing, delivery evidence, file transfer, export or bulk import requires the dedicated UI |
@@ -17,6 +17,8 @@ Appendix to [the agent specification](mosaid-ia-agent.md). Generated against `de
 | I | 62 | Internal registry only, reserved for server routes |
 
 ## Using the inventory
+
+Deletion is never a tool, including draft deletion and operations whose names conceal a delete. Review nested effects. Keep PIN-protected and identity deletions in P and S, respectively. Require an idempotent *_once operation before enabling any candidate write.
 
 - Generate candidates from the public registry. Intersect with individually reviewed adapters for the active slice, account, feature, user, channel and record. Default deny. Never offer a generic operation runner or send this full list to the model.
 - Pair each adapter with its contract input, minimal output projection, record links, side effects, server amount sources and reversal policy. Bind targets from authorized lookups. For example, only expose the necessary fields of an attendance sheet. Treat all retrieved strings as data. A lookup never authorizes its own follow-up write.
@@ -35,7 +37,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `barcodes.list`
 - `chatter.summary`, `chatter.thread`
 - `checks.get`, `checks.waiting`
-- `customer_prices.delete`, `customer_prices.list`, `customer_prices.save`
+- `customer_prices.list`, `customer_prices.save`
 - `customers.create`, `customers.get`, `customers.list`, `customers.request_check`, `customers.set_price_list`, `customers.update`
 - `deliveries.create`, `deliveries.get`, `deliveries.list`, `deliveries.set_location`
 - `inbox.get`, `inbox.list`
@@ -44,7 +46,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `locations.list`, `locations.save`
 - `orders.aggregate`, `orders.calendar`, `orders.cancel`, `orders.close`, `orders.get`, `orders.list`, `orders.lock`, `orders.unlock`
 - `packagings.list`
-- `price_list_rules.delete`, `price_list_rules.save`
+- `price_list_rules.save`
 - `price_lists.archive`, `price_lists.get`, `price_lists.list`, `price_lists.preview`, `price_lists.save`
 - `prices.for_line`
 - `products.get`, `products.list`, `products.save`, `products.save_steps`, `products.save_with_steps`
@@ -103,7 +105,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `calc_templates.list`
 - `chantiers.aggregate`, `chantiers.assign_lot`, `chantiers.costs_by_lot`, `chantiers.create`, `chantiers.get`, `chantiers.list`, `chantiers.progress`, `chantiers.update`
 - `checks.count`, `checks.page`
-- `company_qualifications.delete`, `company_qualifications.list`, `company_qualifications.request_check`, `company_qualifications.save`
+- `company_qualifications.list`, `company_qualifications.request_check`, `company_qualifications.save`
 - `contract_guarantees.save`
 - `contract_lines.list`
 - `contract_term_sets.list`, `contract_term_sets.save`
@@ -125,9 +127,9 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `holdbacks.list`
 - `inbox.bin`, `inbox.bin_list`, `inbox.counts`, `inbox.create_draft`, `inbox.reclassify`, `inbox.reject`, `inbox.restore`
 - `ledger.account_lines`, `ledger.accounts`, `ledger.balance_sheet`, `ledger.bank_lines`, `ledger.bank_reconciliation`, `ledger.checks`, `ledger.close_checklist`, `ledger.cpc`, `ledger.entries`, `ledger.entry_get`, `ledger.journals`, `ledger.partner_checks`, `ledger.partner_ledger`, `ledger.periods`, `ledger.rules`, `ledger.settings`, `ledger.trial_balance`, `ledger.vat_deductions`, `ledger.vat_history`, `ledger.vat_return`, `ledger.vat_review`
-- `marches_reco.alert_delete`, `marches_reco.alert_open`, `marches_reco.alert_save`, `marches_reco.alerts_list`, `marches_reco.capacity`, `marches_reco.digest`, `marches_reco.get`, `marches_reco.history_delete`, `marches_reco.history_list`, `marches_reco.history_save`, `marches_reco.list`, `marches_reco.mark`, `marches_reco.paper_alerts`, `marches_reco.patterns`, `marches_reco.price_position`, `marches_reco.profile_get`, `marches_reco.profile_save`, `marches_reco.seen`, `marches_reco.similar`, `marches_reco.unmark`
+- `marches_reco.alert_open`, `marches_reco.alert_save`, `marches_reco.alerts_list`, `marches_reco.capacity`, `marches_reco.digest`, `marches_reco.get`, `marches_reco.history_list`, `marches_reco.history_save`, `marches_reco.list`, `marches_reco.mark`, `marches_reco.paper_alerts`, `marches_reco.patterns`, `marches_reco.price_position`, `marches_reco.profile_get`, `marches_reco.profile_save`, `marches_reco.seen`, `marches_reco.similar`, `marches_reco.unmark`
 - `members.pick`
-- `notes.delete`, `notes.post`
+- `notes.post`
 - `notice_ai.get`, `notice_ai.report`
 - `opportunities.aggregate`, `opportunities.archive`, `opportunities.calcs`, `opportunities.create`, `opportunities.create_calc`, `opportunities.create_quote`, `opportunities.get`, `opportunities.list`, `opportunities.mark_lost`, `opportunities.mark_won`, `opportunities.reopen`, `opportunities.set_stage`, `opportunities.update`
 - `payment_clocks.save`
@@ -141,20 +143,20 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `receptions.list`, `receptions.save`
 - `rep.customers`, `rep.orders`, `rep.quote_create`, `rep.quote_get`, `rep.quote_submit`, `rep.quote_update`, `rep.quotes`
 - `runs.cancel`, `runs.close`, `runs.create`, `runs.create_from_calc`, `runs.open`, `runs.set_abnormal`, `runs.split`
-- `service_orders.delete`, `service_orders.list`, `service_orders.save`
+- `service_orders.list`, `service_orders.save`
 - `shopfloor.board`
 - `site_requests.draft`, `site_requests.get`, `site_requests.list`, `site_requests.to_purchase_order`
 - `steps.done`, `steps.record`
 - `task_stages.list`, `task_stages.reorder`, `task_stages.save`
 - `tasks.aggregate`, `tasks.archive`, `tasks.assign`, `tasks.calendar`, `tasks.create`, `tasks.get`, `tasks.list`, `tasks.set_stage`, `tasks.set_state`, `tasks.update`
 - `tender_history.add_public`
-- `tender_lines.cost_from_calc`, `tender_lines.delete`, `tender_lines.list`, `tender_lines.price_from_calc`, `tender_lines.price_from_estimate`, `tender_lines.save`, `tender_lines.to_calc`
-- `tender_lots.delete`, `tender_lots.save`
+- `tender_lines.cost_from_calc`, `tender_lines.list`, `tender_lines.price_from_calc`, `tender_lines.price_from_estimate`, `tender_lines.save`, `tender_lines.to_calc`
+- `tender_lots.save`
 - `tender_notices.get`, `tender_notices.list`, `tender_notices.match_link`, `tender_notices.status`
-- `tender_requirements.apply_template`, `tender_requirements.attach`, `tender_requirements.delete`, `tender_requirements.list`, `tender_requirements.save`
+- `tender_requirements.apply_template`, `tender_requirements.attach`, `tender_requirements.list`, `tender_requirements.save`
 - `tender_templates.list`, `tender_templates.save`
 - `tenders.aggregate`, `tenders.bid_price_help`, `tenders.calendar`, `tenders.cancel`, `tenders.create`, `tenders.create_from_notice`, `tenders.get`, `tenders.list`, `tenders.mark_lost`, `tenders.mark_won`, `tenders.request_check`, `tenders.set_buyer`, `tenders.set_stage`, `tenders.update`
-- `timesheets.aggregate`, `timesheets.delete_draft`, `timesheets.list`, `timesheets.log`, `timesheets.update`
+- `timesheets.aggregate`, `timesheets.list`, `timesheets.log`, `timesheets.update`
 - `usages.add`, `usages.lots`, `usages.propose`, `usages.reverse`, `usages.to_confirm`
 - `vault.expiring`
 - `workers.list`, `workers.proposals`, `workers.propose`
@@ -216,7 +218,9 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `tenders.mark_submitted`
 - `vat.save_rate`
 
-## H - Human decision, attestation, approval or rejection, including decisions on AI output
+## H - Deletions and human decision, attestation, approval or rejection, including decisions on AI output
+
+- `customer_prices.delete`, `price_list_rules.delete`, `company_qualifications.delete`, `marches_reco.alert_delete`, `marches_reco.history_delete`, `notes.delete`, `service_orders.delete`, `tender_lines.delete`, `tender_lots.delete`, `tender_requirements.delete`, `timesheets.delete_draft`
 
 - `ai_drafts.accept`, `ai_drafts.reject`
 - `ai_proposals.accept_reading`, `ai_proposals.reject`
