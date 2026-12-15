@@ -138,7 +138,7 @@ async function loadArabicCore(): Promise<void> {
   await arCorePromise;
 }
 
-async function loadArabicNamespace(ns: LazyNamespace): Promise<void> {
+export async function loadArabicNamespace(ns: LazyNamespace): Promise<void> {
   if (loadedArNamespaces.has(ns)) return;
   const mod = await AR_LOADERS[ns]();
   loadedArNamespaces.add(ns);

@@ -119,7 +119,8 @@ for (const lang of ['fr', 'ar'] as const) {
     await page.screenshot({ path: testInfo.outputPath('cash.png'), scale: 'css', animations: 'disabled' });
     expect(seen.some(r => r.path === '/v1/op/' + moneyCashThirteenWeeks.name)).toBe(true);
     await activate(page.locator('a.design-back'));
-    await expect(page).toHaveURL(/\/a\/finance\/resume$/);
+    await expect(page).toHaveURL(url => url.pathname === '/a/finance/resume' && url.searchParams.get('detail') === 'late');
+    await expect(panel.locator('.o-weekly-proof')).toContainText(invoice.reference);
     await expect(panel.locator('.o-weekly-fact')).toHaveCount(4);
   });
 }

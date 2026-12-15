@@ -13,7 +13,7 @@ export const FINANCE: AppDef = {
     { id: 'resume', labelKey: 'accueil:finance.weekly', action: 'resume' },
     { id: 'tresorerie', labelKey: 'accueil:cashWeeks.title', action: 'tresorerie' },
   ],
-  loadScreens: () => import('./screens').then(x => x.SCREENS),
+  loadScreens: () => import('./screens').then(x => x.financeScreens()),
   actions: {
     resume: { titleKey: 'accueil:finance.weekly', needs: [], capability: 'finance:weekly', views: [] },
     tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', views: [] },
