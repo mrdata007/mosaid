@@ -81,13 +81,12 @@ test('Relevé client: balances, PDF, Excel', async () => {
   const cust = sums[0]!;
   const st = await op(owner, 'customers.statement', { customerId: cust.id, from: '2026-01-01', to: '2026-12-31' });
   console.log('STATEMENT keys', Object.keys(st.data ?? {}), JSON.stringify(st.data).slice(0, 300));
-  await owner.goto(`/a/comptabilite/releve-client?c=${cust.id}`);
-  await owner.waitForTimeout(1500);
+  await owner.goto(`/a/comptabilite/releve-client?customer=${cust.id}`);
+  await owner.getByRole('button', { name: 'PDF', exact: true }).first().waitFor();
   await shot(owner, 'comptabilite', 'releve');
   console.log('RELEVE TXT', (await owner.locator('main').innerText()).replace(/\s+/g, ' ').slice(0, 500));
   for (const label of ['PDF', 'Excel']) {
     const b = owner.getByRole('button', { name: label, exact: true }).first();
-    if (!(await b.count())) { console.log('NO', label); continue; }
     const dl = owner.waitForEvent('download', { timeout: 30_000 });
     await b.click();
     const f = await downloadText(await dl, `rel-${label}`);

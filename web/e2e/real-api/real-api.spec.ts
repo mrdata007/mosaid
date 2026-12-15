@@ -176,5 +176,5 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   }
   await expect(receive).toHaveCount(0);
   await expect.poll(async () => rows<{ receiptStatus: string; receipts: { status: string }[] }>(await op(page, 'purchase_orders.get', { purchaseOrderId: poId })).receiptStatus).toBe('full');
-  await expect(page.locator('.o-smart', { hasText: 'Reçu' })).toContainText('1');
+  await expect(page.getByRole('link', { name: 'Réceptions 1', exact: true })).toHaveAttribute('href', /\/achats\/receptions\/[0-9a-f-]{36}$/);
 });

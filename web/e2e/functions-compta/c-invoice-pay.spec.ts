@@ -13,8 +13,9 @@ test.describe.serial('invoice + payments', () => {
   test.beforeAll(async ({ browser }) => {
     owner = await login(browser, 'owner3');
     checker = await login(browser, 'checker1');
-    const l = await op(owner, 'customers.list', { search: { field: 'name', q: 'Atlas' }, limit: 5 });
-    custId = (l.data?.rows ?? (await op(owner, 'customers.list', { limit: 5 })).data.rows)[0].id;
+    const l = await op(owner, 'customers.list', { search: { field: 'name', text: 'Atlas' }, limit: 5 });
+    expect(l.status).toBe(200);
+    custId = l.data.rows[0].id;
   });
 
   async function newDraft(lines: object[]): Promise<string> {
@@ -45,7 +46,7 @@ test.describe.serial('invoice + payments', () => {
     rec('comptabilite', 'Draft fields', money ? '✅' : '❌', money ? 'HT/TVA/TTC = sum of lines (centimes)' : `totals differ from sum of lines ${g.data.htCentimes}/${g.data.vatCentimes}/${ttc}`);
     await owner.goto(`/a/comptabilite/factures/${invId}`);
     await expect(status(owner)).toContainText('Brouillon');
-    const sheetTxt = (await owner.locator('.o-sheet').innerText()).replace(/[\u00a0\u202f]/g, ' ');
+    const sheetTxt = (await owner.locator('.o-totals').innerText()).replace(/[\u00a0\u202f]/g, ' ');
     expect(sheetTxt).toContain(fmt(g.data.htCentimes));
     expect(sheetTxt).toContain(fmt(ttc));
     // Aperçu
@@ -76,12 +77,14 @@ test.describe.serial('invoice + payments', () => {
     const nextNo = /FA-\d{4}-\d{4}/.exec(t)?.[0];
     await dlg.getByRole('button', { name: 'Confirmer la facture' }).click();
     await pinIfAsked(owner);
+    const approveFirst = owner.getByTestId('self-approve');
+    if (await approveFirst.isVisible()) await approveFirst.click();
     await expect(status(owner)).toContainText('Comptabilisé', { timeout: 20_000 });
     const g = await op(owner, 'invoices.get', { invoiceId: invId });
     expect(g.data.displayNumber).toBe(nextNo);
     rec('comptabilite', 'Confirmer (primary)', nextNo === g.data.displayNumber ? '✅' : '❌', `number ${g.data.displayNumber} = number shown on the sheet`);
     await shot(owner, 'comptabilite', 'posted');
-    const sheet = (await owner.locator('.o-sheet').innerText()).replace(/[\u00a0\u202f]/g, ' ');
+    const sheet = (await owner.locator('.o-totals').innerText()).replace(/[\u00a0\u202f]/g, ' ');
     expect(sheet).toContain(fmt(ttc));
   });
 
@@ -113,9 +116,9 @@ test.describe.serial('invoice + payments', () => {
     const owed = ttc - 100000;
     const due = g.data.dueCentimes ?? g.data.owedCentimes ?? g.data.amountDueCentimes;
     console.log('AFTER PARTIAL keys', Object.keys(g.data).filter((k) => /due|owed|paid|pay/i.test(k)), due);
-    const sheet = (await owner.locator('.o-sheet').innerText()).replace(/[\u00a0\u202f]/g, ' ');
+    const sheet = (await owner.locator('.o-totals').innerText()).replace(/[\u00a0\u202f]/g, ' ');
     expect(sheet).toContain(fmt(owed));
-    expect(sheet).toMatch(/PARTIEL|Partiellement/);
+    await expect(owner.locator('main')).toContainText(/PARTIEL|Partiellement/);
     const pays = await sql('select method,status,amount_centimes from payments where company_id=$1 order by created_at desc limit 1', [STATE.companyId]);
     console.log('PAY ROW', JSON.stringify(pays));
     rec('comptabilite', 'Enregistrer un paiement (primary)', '✅', `partial transfer 1 000,00: due ${fmt(owed)}, pill Partiellement réglée`);
