@@ -349,6 +349,8 @@ export const READ_OPS = new Set([
   'instruments.rejection_reasons', // W4-7b (1185)
   'instruments.totals', // 1486
   'instruments.alerts', // W4-7b (1187)
+  'money.weekly',
+  'money.weekly_rows',
   'bank_deposits.list',
   'bank_deposits.get',
   'customers.statement',

@@ -1,6 +1,6 @@
 # Chaque lundi, Mosaid vous dit où est votre argent
 
-Draft for approval · Step 1 · One company switch `weekly_money_brief`, off by default.
+Approved pilot scope · Step 1 · One company switch `weekly_money_brief`, off by default.
 No ledger, document or total writes. No snapshot table, forecast, recommendation, reminder or model call.
 Works with Mosaid IA off. Leave the finance worker, stored letters (0708) and
 `nightly_summary` in api/src/ai/router/routes.ts off. Reuse the bilingual count and
@@ -40,12 +40,12 @@ Do not expose the rest of the alerts payload.
 
 ## Reads and visibility
 
-Add dedicated registry and contract reads `money.weekly` (no inputs) and
-`money.weeklyRows` (list key, cursor, expected revision) over one shared SQL row set.
+Use dedicated registry and contract reads `money.weekly` (no inputs) and
+`money.weekly_rows` (list key, cursor, expected revision) over one shared SQL row set.
 Use read-only transactions. Require switch, member_no_shop, app.is_owner(), no shop device
 or AI principal, existing source plan entitlements and permissions on both calls.
 Late requires sales.view + payments.view, bills purchases.view + supplier_payments.view,
-incoming payments.view, outgoing supplier_payments.view. Omit forbidden sections and
+incoming payments.view, outgoing supplier_payments.view. Both instrument lists and the payment gate require Pro or Marchés. Omit forbidden sections and
 deny their detail reads. No card or mail without an authorized source. Apply RLS and
 company_id = app.current_company_id() on every source and join, never a request company ID.
 Before counting, repeat project and location visibility checks as in Alertes financières
@@ -70,7 +70,7 @@ due date/source/id, 50 per page. Bind cursor to company, user, key and revision.
 On any change discard old pages and refresh card and proof together. On read error show
 retry, never zero. No amounts in URLs, logs or persistent browser cache.
 
-## Optional French email
+## Optional French email (separate follow-up, disabled)
 
 Monday 08:00 Casablanca, explicit recipient opt-in only. Send a sign-in link to Accueil,
 no amounts or party names. Recheck eligibility and active verified owner at enqueue and
