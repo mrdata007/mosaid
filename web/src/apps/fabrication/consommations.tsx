@@ -100,7 +100,7 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >
-      {usage.checkReason && <div role="alert" className="o-form-banner" data-tone="warning">
+      {usage.checkReason && <div role="note" className="o-form-banner" data-tone="warning">
         <strong>{reasonText(usage.checkReason)}</strong>
         <p>{tf('requestedQty', { qty: qtyInput(usage.proposedQtyBase), unit })}</p>
         {usage.checkReason === 'insufficient_stock' && <StoreQuantity usage={usage} />}

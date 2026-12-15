@@ -135,10 +135,8 @@ const lineList = (
     op: timesheetsList,
     key,
     rowId: (r: Line) => r.id,
-    columns: key === 'projet.toValidate' ? [
-      ...lineColumns(),
-      { id: 'review', labelKey: pk('reviewEntry'), widget: 'text', value: () => i18n.t('reviewEntry', { ns: 'projet' }), width: 106, strong: true },
-    ] : lineColumns(),
+    columns: lineColumns(),
+    ...(key === 'projet.toValidate' ? { openRowLabel: pk('reviewEntry') } : {}),
     selectionSummary: rows => formatMinutes(rows.reduce((total, r) => total + r.minutes, 0)),
     phoneOrder: ['employee', 'hours', 'project', 'task', 'date', 'overlap', 'cost', 'status'],
     search: { ...LINE_SEARCH, defaultFilters },

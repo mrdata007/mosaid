@@ -5,7 +5,7 @@ import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { sheetUntil } from '../../../auth/AccessSheetDialog';
@@ -48,6 +48,12 @@ function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOpt
   return { router, admin, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-20T10:00:00Z'));
+});
+afterEach(() => { vi.useRealTimers(); });
+
 describe('0193 access sheets', () => {
   const person = (id: string) => demoPeople().find((p) => p.userId === id)!;
 
@@ -59,6 +65,11 @@ describe('0193 access sheets', () => {
     expect(canIssueCredentials(person(PERSON.archived))).toBe(false);
     expect(personActions(person(PERSON.karim)).map((a) => a.id)).toContain('credentials');
     expect(personActions(person(PERSON.shop)).map((a) => a.id)).not.toContain('credentials');
+  });
+
+  it('marks an unused sheet as expired once its deadline has passed', () => {
+    vi.setSystemTime(new Date('2026-11-26T12:00:00Z'));
+    expect(accessBadge(person(PERSON.noPin))?.text).toMatch(/^Fiche expirée le 25\/11\/2026/);
   });
 
   it('badges: an unused sheet -> "Invité · expire le …"; his own password -> "Actif"; none -> nothing', () => {
@@ -232,6 +243,7 @@ describe('next step after adding a person, and the pending invites', () => {
   });
 
   it('the list has "Invitations en attente" with Renvoyer la fiche (same sheet dialog), and never a password', async () => {
+    vi.setSystemTime(new Date('2026-11-26T10:00:00Z'));
     const { user, admin, calls } = renderAt('/a/parametres/utilisateurs');
     const panel = await screen.findByRole('region', { name: 'Invitations en attente (1)' });
     expect(within(panel).getByText('Hind Nouvelle')).toBeInTheDocument();

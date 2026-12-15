@@ -671,14 +671,15 @@ describe('Comptabilité › Taxes (C-67)', () => {
     expect(calls(vatSaveRate.name)).toHaveLength(0);
     await user.click(within(ask).getByRole('button', { name: 'Désactiver' }));
     await waitFor(() => expect(saved(calls)).toEqual([{ rateBp: 700, label: 'TVA 7 %', active: false, create: false }]));
-    await waitFor(() => expect(within(rowOf('TVA 7 %')).getByRole('cell', { name: 'Non' })).toBeInTheDocument());
+    await waitFor(() => expect(within(rowOf('TVA 7 %')).getAllByRole('cell', { name: 'Non' })).toHaveLength(2));
   });
 
   it('Modifier: a name and reactivation are sent without confirmation', async () => {
     const { user, calls, taxes } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 1000, label: null, active: false }] });
     taxes.state.fresh = true;
-    await screen.findByRole('cell', { name: 'Non' });
-    await user.click(within(rowOf('Non')).getByRole('checkbox'));
+    const inactive = await screen.findAllByRole('cell', { name: 'Non' });
+    expect(inactive).toHaveLength(2);
+    await user.click(within(inactive[0]!.closest('tr')!).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Modifier' }));
     const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 10 %' });
     await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'TVA 10 %');

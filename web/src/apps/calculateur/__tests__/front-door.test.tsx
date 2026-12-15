@@ -113,8 +113,8 @@ describe('front door: layout', () => {
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
     expect(box()).toBeNull();
-    expect(primary(manual())).toBe(true);
-    expect(manual().classList.contains('o-calc-big')).toBe(true);
+    expect(primary(manual('Créer un devis'))).toBe(true);
+    expect(manual('Créer un devis').classList.contains('o-calc-big')).toBe(true);
     expect(screen.getByText("Mosaid IA n'est pas activée pour ce module.")).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -178,7 +178,7 @@ describe('front door: when Mosaid IA cannot help', () => {
     show();
     expect(box()).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(primary(manual())).toBe(true);
+    expect(primary(manual('Créer un devis'))).toBe(true);
   });
 
   it('calc_ai.state still loading: a skeleton the size of the box, the manual button already usable', async () => {
@@ -290,9 +290,9 @@ describe('front door: when Mosaid IA cannot help', () => {
 
 describe('front door: the empty list says only what is on the page', () => {
   const AI_FR = 'Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.';
-  const MANUAL_FR = 'Cliquez sur « Nouveau devis à la main » et choisissez un modèle.';
+  const MANUAL_FR = 'Cliquez sur « Créer un devis » et choisissez un modèle.';
   const AI_AR = 'صف العمل لـ Mosaid IA، أو اضغط على «عرض سعر جديد يدويا» واختر نموذجا.';
-  const MANUAL_AR = 'اضغط على «عرض سعر جديد يدويا» واختر نموذجا.';
+  const MANUAL_AR = 'اضغط على «إنشاء عرض سعر» واختر نموذجا.';
 
   it('French: the box shown -> the Mosaid IA sentence; off, role, state error or still loading -> the manual one only', () => {
     show();
@@ -360,7 +360,7 @@ describe('front door: French and Arabic', () => {
     await setLanguage('ar');
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
-    expect(primary(screen.getByRole('button', { name: 'عرض سعر جديد يدويا' }))).toBe(true);
+    expect(primary(screen.getByRole('button', { name: 'إنشاء عرض سعر' }))).toBe(true);
     expect(screen.getByText('Mosaid IA غير مفعّلة لهذه الوحدة.')).toBeTruthy();
   });
 });

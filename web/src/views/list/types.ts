@@ -115,6 +115,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   phoneCards?: boolean;
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
+  /** A visible link to the record alongside the first value, separate from exported data. */
+  openRowLabel?: LabelKey;
   /** Wide screen filter panel. Move the partner first and the amount last in the table only. */
   bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;

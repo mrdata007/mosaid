@@ -3,10 +3,11 @@ import { daysFromToday } from './calendarDay';
 
 describe('Moroccan calendar dates', () => {
   it('compares civil days including just after midnight in Casablanca', () => {
-    const now = new Date('2026-12-14T23:30:00Z');
-    expect(daysFromToday('2026-12-16T10:00', now)).toBe(1);
-    expect(daysFromToday('2026-12-15', now)).toBe(0);
-    expect(daysFromToday('2026-11-10', now)).toBe(-35);
+    // Use a historical Casablanca UTC+1 day so tzdata changes cannot move this boundary.
+    const now = new Date('2025-06-14T23:30:00Z');
+    expect(daysFromToday('2025-06-16T10:00', now)).toBe(1);
+    expect(daysFromToday('2025-06-15', now)).toBe(0);
+    expect(daysFromToday('2025-05-11', now)).toBe(-35);
   });
 
   it('keeps the server fallback for invalid or absent dates', () => {

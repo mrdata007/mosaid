@@ -52,6 +52,7 @@ export interface ListTableProps<Row> {
   onSelect: (id: string) => void;
   onSelectPage: () => void;
   onOpen: (id: string, row: Row) => void;
+  openRowLabel?: LabelKey | undefined;
   /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
   minRows?: number | undefined;
   /** Optional inline expandable detail below a row (e.g. W3-D Stock per store). */
@@ -259,6 +260,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const expand = !showStubs() ? p.rowExpand : undefined;
     const isExpanded = expand !== undefined && (p.expandedRows?.has(id) ?? false);
     const Detail = expand?.render;
+    const openButton = p.openRowLabel && (
+      <button type="button" className="o-btn o-btn--secondary" onClick={e => { e.stopPropagation(); p.onOpen(id, r); }}>
+        {label(p.openRowLabel)}
+      </button>
+    );
     const tr = (
       <tr key={id} className="o-list__row" data-labelled={priority ? true : undefined} aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
@@ -282,6 +288,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : <Cell col={c} row={r} />}
                 {withUnit && <> <Cell col={unit} row={r} /></>}
               </span>
+              {!ci && openButton}
               {c.phoneDetail && <c.phoneDetail row={r} />}
             </td>
           );
@@ -308,6 +315,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             ) : (
               <Cell col={c} row={r} />
             )}
+            {!ci && openButton}
             {partner && c === columns[0] && <small className="o-list__partner"><bdi>{String(partner.value(r) ?? '')}</bdi></small>}
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">

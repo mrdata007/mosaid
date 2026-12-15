@@ -513,7 +513,7 @@
       "chooseBankAccount": "Choisir un compte bancaire",
       "date": "Date du relevé",
       "amount": "Solde (DH)",
-      "save": "Enregistrer les seuils",
+      "save": "Enregistrer",
       "saved": "Solde bancaire enregistré."
     },
     "cashDepositDialog": {
@@ -1626,7 +1626,7 @@
       "title": "Seuils",
       "first": "Premier seuil (jours)",
       "second": "Second seuil (jours)",
-      "save": "Enregistrer",
+      "save": "Enregistrer les seuils",
       "saved": "Seuils enregistrés",
       "invalid": "Le premier seuil doit être inférieur au second (entre 1 et 3650 jours).",
       "readOnly": "Seuils : {{first}} et {{second}} jours."

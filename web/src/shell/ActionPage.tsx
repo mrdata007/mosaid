@@ -85,6 +85,7 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   // Where the record was opened from (the list with its filters and page); a deep link falls back to the action.
   const from = typeof (location.state as { from?: unknown } | null)?.from === 'string' ? (location.state as { from: string }).from : base;
 
+  const { apps } = useShellConfig();
   const viaCrm = app.id === 'ventes' && (actionId === 'devis' || actionId === 'clients') && location.state?.viaCrm === true;
   const setState = useCallback(
     (next: ViewState, opts: { replace?: boolean } = {}) => {
@@ -114,8 +115,9 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
     opened.current = true;
     if (action.initialQuery && !recordId && params.size === 0) setParams(new URLSearchParams(action.initialQuery), { replace: true });
   }, [action.initialQuery, recordId, params, setParams]);
-  const title = viaCrm && actionId === 'devis' && state.filters?.includes('mine') ? label('crm:menu.mes-devis') : label(action.titleKey);
-  const crmLabel = viaCrm ? label('crm:app') : '';
+  const source = viaCrm ? findAction(apps, 'crm', 'mes-devis') : null;
+  const title = label(source && actionId === 'devis' && state.filters?.includes('mine') ? source.action.titleKey : action.titleKey);
+  const crmLabel = source ? label(source.app.nameKey) : '';
   const value = useMemo<ActionValue>(() => {
     const crumbs: Crumb[] = recordId ? [{ label: title, to: from }, { label: recordId }] : crmLabel ? [{ label: crmLabel, to: '/a/crm/pipeline' }, { label: title }] : [{ label: title }];
     return { app, actionId, action, view, state, setState, openRecord, openRecordFrom, recordId, sub, crumbs };

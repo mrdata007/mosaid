@@ -167,7 +167,7 @@ describe('home grid and menus', () => {
     const menu = screen.getByRole('menu');
     // V8: the pilot build keeps only what the database backs (Paramètres, units); stub lists are replica-only
     expect(within(menu).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Unités de mesure']);
-    expect(within(menu).getByRole('menuitem', { name: "Catégories d'unités de mesure" })).toHaveClass('o-menu__item--indent');
+    expect(within(menu).getByRole('menuitem', { name: "Unités de mesure" })).toHaveClass('o-menu__item--indent');
     expect(within(menu).queryByRole('menuitem', { name: "Modes d'expédition" })).toBeNull();
   });
 

@@ -68,7 +68,7 @@
       "ht": "Montant hors taxes",
       "vat": "Taxes",
       "total": "Total",
-      "status": "Livraison",
+      "status": "Statut",
       "validUntil": "Expiration"
     },
     "tabs": {
@@ -672,7 +672,7 @@
         "number": "Numéro",
         "date": "Date de livraison",
         "customer": "Client",
-        "status": "Statut"
+        "status": "Livraison"
       },
       "status": {
         "draft": "Brouillon",

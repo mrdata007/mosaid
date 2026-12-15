@@ -145,13 +145,11 @@ describe('Analyse des ventes (V-13)', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('graph: a line chart by month (the reference default), values = the SQL sums; the facets stay when the view changes', async () => {
+  it('graph: a single month shows its SQL total directly; the facets stay when the view changes', async () => {
     const { user, calls, router } = renderAt('/a/ventes/analyse-ventes');
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
-    const last = charts.at(-1)!;
-    expect(last.type).toBe('line');
-    expect(last.labels).toEqual(['octobre 2026']);
-    expect(last.values).toEqual([sqlSum({ from: '2025-11-18', to: '2026-11-18' }).ht]);
+    const summary = (await screen.findByText(/octobre 2026/)).closest('.o-graph-summary')!;
+    expect(summary).toHaveTextContent(cell(sqlSum({ from: '2025-11-18', to: '2026-11-18' }).ht));
+    expect(charts).toHaveLength(0);
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18' });
     // the stub "Liste" button: drawn only in the replica build
     expect(screen.queryByRole('button', { name: 'Liste' })).toBeNull();
@@ -167,20 +165,19 @@ describe('Analyse des ventes (V-13)', () => {
 describe('Analyse des ventes par clients (V-16)', () => {
   it('opens with the Client group-by facet and the date facet; bars sorted descending = the SQL sums per customer', async () => {
     const { router } = renderAt('/a/ventes/analyse-clients');
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    const bars = await screen.findByRole('figure');
     expect(router.state.location.search).toBe('?g=customer');
     expect(await screen.findByText('Client', { selector: '.o-facet *' })).toBeInTheDocument();
     expect(screen.getByText('Date de la commande : 365 derniers jours')).toBeInTheDocument();
     const want = sqlSum({ from: '2025-11-18', to: '2026-11-18' }).byCustomer.sort((a, b) => b.ht - a.ht);
-    const last = charts.at(-1)!;
-    expect(last.type).toBe('bar');
-    expect(last.labels).toEqual(want.map((c) => c.name));
-    expect(last.values).toEqual(want.map((c) => c.ht));
+    const rows = within(bars).getAllByRole('listitem');
+    expect(rows.map(row => row.querySelector('bdi')?.textContent)).toEqual(want.map(c => c.name));
+    want.forEach((c, i) => expect(rows[i]).toHaveTextContent(cell(c.ht)));
   });
 
   it('removing the Client facet keeps it removed (the opening facet is applied once)', async () => {
     const { user, router } = renderAt('/a/ventes/analyse-clients');
-    await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+    await screen.findByRole('figure');
     await user.click(await screen.findByRole('button', { name: 'Supprimer Client' }));
     await waitFor(() => expect(router.state.location.search).not.toContain('g=customer'));
     expect(screen.queryByText('Client', { selector: '.o-facet *' })).toBeNull();

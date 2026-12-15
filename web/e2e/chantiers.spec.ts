@@ -203,7 +203,7 @@ test.describe('M-CW-22 / M-CW-30 the site chief on his phone', () => {
     await expect(page.getByRole('heading', { name: 'Villa Bouskoura' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('M-CW-30-terrain.png');
-    await page.getByRole('button', { name: 'Demander' }).click();
+    await page.getByRole('button', { name: 'Demander du matériel' }).click();
     await expect(page).toHaveURL(new RegExp(`/a/chantiers/demande\\?p=${siteId(1)}$`));
     await page.getByPlaceholder('par ex. ciment 50 kg').fill('Treillis soudé');
     await page.getByRole('button', { name: 'Plus' }).click();

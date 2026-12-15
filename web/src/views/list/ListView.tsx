@@ -174,9 +174,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
   const inventoryPrices = def.key === 'ventes.variantes.list' && ['inventaire', 'fabrication'].includes(a.app.id);
-  const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key + '.columns';
+  const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key;
   const defaultShown = optional.filter((c) => c.optional === 'show' && !(inventoryPrices && c.widget === 'money')).map((c) => c.id);
-  const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(columnPref, defaultShown, isStringArray)));
+  const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${columnPref}.columns`, defaultShown, isStringArray)));
   const bureau = bureauView(a.app.id, def.key);
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
@@ -211,7 +211,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setShownOptional(next);
-    writePref(columnPref, [...next]);
+    writePref(`${columnPref}.columns`, [...next]);
   };
 
   const onSort = (field: string) => {
@@ -351,6 +351,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
           phoneOrder={def.phoneOrder}
+          openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}
@@ -415,6 +416,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
           phoneOrder={def.phoneOrder}
+          openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}

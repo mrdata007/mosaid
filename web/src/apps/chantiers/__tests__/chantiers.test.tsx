@@ -734,8 +734,8 @@ describe('Sur le chantier (the chief’s phone page)', () => {
   it('his only site opens by itself; Demander leads to the request page; Stock shows the store', async () => {
     const { user, router } = renderAt('/a/chantiers/terrain', { role: 'chef' });
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
-    await user.click(screen.getByRole('button', { name: 'Demandes' }));
-    expect(await within(await screen.findByRole('region', { name: 'Demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Suivre mes demandes' }));
+    expect(await within(await screen.findByRole('region', { name: 'Suivre mes demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Stock' }));
     const stock = await screen.findByRole('region', { name: 'Stock' });
     expect(await within(stock).findByText('Ciment CPJ45 50 kg')).toBeInTheDocument();

@@ -17,6 +17,11 @@ import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Role = keyof typeof ROLE_CODES;
 
+// Deadlines and relative labels refer to the same day as the fixture data.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T10:00:00Z'));
+});
+
 function reco(page: Page, o: { role?: Role; reco?: Omit<RecoOptions, 'codes' | 'ns'> } = {}): Promise<SeenRequest[]> {
   const codes = ROLE_CODES[o.role ?? 'owner'];
   const mp = marchesServer({ codes });

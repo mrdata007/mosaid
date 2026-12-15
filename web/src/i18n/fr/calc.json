@@ -46,7 +46,7 @@
     "recent": "Calculs récents",
     "emptyTitle": "Aucun calcul pour l'instant",
     "emptyHelp": "Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
-    "emptyHelpManual": "Cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
+    "emptyHelpManual": "Cliquez sur « Créer un devis » et choisissez un modèle.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}",
     "manual": "Nouveau devis à la main"
