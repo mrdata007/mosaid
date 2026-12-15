@@ -56,4 +56,17 @@ export const moneyWeeklyRows = defineOp({
 });
 export type WeeklyMoneyPage = z.infer<typeof moneyWeeklyRows.output>;
 
-export const WEEKLY_MONEY_OPS = [moneyWeekly, moneyWeeklyRows] as const;
+// Personal preference. Separate ops leave strict, cached weekly brief responses unchanged.
+const EmailPreference = z.strictObject({ state: z.enum(['unavailable', 'unverified', 'off', 'on']) });
+export const moneyWeeklyEmail = defineOp({
+  name: 'money.weekly_email',
+  input: z.strictObject({}),
+  output: EmailPreference,
+});
+export const moneySetWeeklyEmail = defineOp({
+  name: 'money.set_weekly_email',
+  input: z.strictObject({ enabled: z.boolean() }),
+  output: EmailPreference,
+});
+
+export const WEEKLY_MONEY_OPS = [moneyWeekly, moneyWeeklyRows, moneyWeeklyEmail, moneySetWeeklyEmail] as const;

@@ -814,6 +814,20 @@ html[data-customer] .o-accueil .o-bureau-home .o-weekly {
     &:dir(rtl)[aria-expanded="true"] strong::after { transform: rotate(-225deg); }
     &:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--home-wash); }
   }
+  .o-weekly-email {
+    border-block-start: var(--o-hairline) solid var(--home-rule);
+    padding-block-start: var(--mo-s-3);
+    label {
+      display: flex;
+      align-items: center;
+      gap: var(--mo-s-4);
+      min-block-size: calc(var(--mo-s-10) + var(--mo-s-3));
+      font-size: var(--mo-touch-text-sm);
+      cursor: pointer;
+    }
+    input { flex-shrink: 0; }
+    [role="alert"] { color: var(--mo-danger-ink); }
+  }
   .o-weekly-proof { padding-inline: var(--mo-s-3); }
   ul { list-style: none; margin: 0; padding: 0; }
   bdi[dir="ltr"] { font-variant-numeric: tabular-nums; }

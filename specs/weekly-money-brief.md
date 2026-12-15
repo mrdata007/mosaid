@@ -70,15 +70,26 @@ due date/source/id, 50 per page. Bind cursor to company, user, key and revision.
 On any change discard old pages and refresh card and proof together. On read error show
 retry, never zero. No amounts in URLs, logs or persistent browser cache.
 
-## Optional French email (separate follow-up, disabled)
+## Optional French email (off by default)
 
-Monday 08:00 Casablanca, explicit recipient opt-in only. Send a sign-in link to Accueil,
-no amounts or party names. Recheck eligibility and active verified owner at enqueue and
-claim, skip stale weeks. Reuse lifecycle owner resolution and outbox (1457, 1480), new
-allowlisted event and parameters, dedupe by event/company/owner/M. Force fr on the company
-event rather than inheriting user language. Add to api/src/mail/lifecycle-send.ts claim
-list and French delivery template. Keep disabled until template is available. Retry via
-existing lifecycle sender. Opening the link always reauthorizes and recomputes.
+The owner can opt in and out on Accueil. Separate operations `money.weekly_email` and
+`money.set_weekly_email` accept no recipient, tenant or rollout input. The consent belongs
+to the current verified address and owner. A change of owner or verified address needs
+fresh consent. Only preferences and lifecycle delivery state are written.
+
+The lifecycle timer checks up to 25 subscriptions per minute from Monday 08:00
+Africa/Casablanca. A quiet or insufficient history gets no message. The outbox key covers
+the event, company, owner and Monday. On claim, including retries, recheck current facts,
+week, owner, company switch, plan access, verified address and consent. A transient failure
+for one company is retried separately. Existing at-least-once delivery and expiry apply.
+
+Before enabling, the lead must map `weekly_money_brief` in the lifecycle workflow to the
+[French template](../docs/weekly-money-email-fr.html) with subject “Votre point de la semaine
+est prêt”. Its only business link opens Accueil and requires the normal session. The webhook
+receives the event, verified recipient, blank name, `fr` and empty params. Keep
+`WEEKLY_MONEY_EMAIL` unset on both API and sender until the template is available. Only
+`on` opts each service in. The sender also requires the existing lifecycle webhook config.
+No live delivery is part of this change.
 
 ## Acceptance fixtures for implementation (integer centimes)
 

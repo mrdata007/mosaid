@@ -1,4 +1,4 @@
--- 1524. Owner's live weekly money brief. Pilot rollout by company, no new end-user writes.
+-- 1524. Owner's live weekly money brief. Pilot rollout by company. Only email preferences and delivery state are writable.
 ALTER TABLE public.companies ADD COLUMN weekly_money_brief boolean NOT NULL DEFAULT false;
 
 -- Like 1450, exclude the whole subject when any line is hidden. Also check the
@@ -227,3 +227,201 @@ REVOKE ALL ON FUNCTION app._weekly_document_visible(uuid, uuid, uuid, uuid[]),
   app._weekly_payment_visible(uuid, uuid, uuid[]), app._money_weekly(text, text, text),
   app.money_weekly(), app.money_weekly_rows(text, text, text) FROM PUBLIC, app_user;
 GRANT EXECUTE ON FUNCTION app.money_weekly(), app.money_weekly_rows(text, text, text) TO app_user;
+
+-- Optional Monday notification. No amounts, names or sign-in tokens leave the application.
+-- The private subscription is tied to one verified mailbox and is never copied with business data.
+CREATE TABLE app.weekly_money_subscriptions (
+  company_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  address_hash bytea NOT NULL,
+  verified_at timestamptz NOT NULL,
+  opted_in_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  next_check timestamp,
+  PRIMARY KEY (company_id, user_id),
+  FOREIGN KEY (company_id, user_id) REFERENCES public.memberships(company_id, user_id) ON DELETE CASCADE
+);
+ALTER TABLE app.weekly_money_subscriptions OWNER TO app_owner;
+REVOKE ALL ON app.weekly_money_subscriptions FROM PUBLIC, app_user, app_auth, app_staff, app_mailer;
+ALTER TABLE app.weekly_money_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.weekly_money_subscriptions FORCE ROW LEVEL SECURITY;
+CREATE POLICY weekly_money_subscriptions_owner ON app.weekly_money_subscriptions FOR ALL TO app_owner USING (true) WITH CHECK (true);
+
+-- Only the API supplies availability. The sender independently checks its deployment switch.
+CREATE FUNCTION app.money_weekly_email(p_available boolean) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.require_owner();
+    u uuid := app.current_user_id();
+  BEGIN
+    IF app._payroll_ai_channel()
+       OR EXISTS (SELECT 1 FROM public.enrolled_devices WHERE id = app.current_device_id() AND kind = 'shop')
+       OR EXISTS (SELECT 1 FROM public.users WHERE id = u AND is_shop_account) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF p_available IS NOT TRUE
+       OR NOT EXISTS (SELECT 1 FROM public.companies WHERE id = c AND weekly_money_brief)
+       OR EXISTS (SELECT 1 FROM app.test_companies WHERE company_id = c)
+       OR NOT app._job_access_ok(c) THEN
+      RETURN '{"state":"unavailable"}'::jsonb;
+    END IF;
+    IF app._lifecycle_owner(c) IS DISTINCT FROM u THEN
+      RETURN '{"state":"unverified"}'::jsonb;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM app.weekly_money_subscriptions s
+      JOIN auth.credentials cr ON cr.user_id = s.user_id
+       WHERE s.company_id = c AND s.user_id = u
+         AND s.verified_at = cr.email_verified_at AND s.address_hash = sha256(convert_to(cr.email, 'UTF8'))
+    ) THEN RETURN '{"state":"on"}'::jsonb; END IF;
+    RETURN '{"state":"off"}'::jsonb;
+  END
+  $$;
+
+CREATE FUNCTION app.money_set_weekly_email(p_enabled boolean, p_available boolean) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    u uuid := app.current_user_id();
+    preference jsonb := app.money_weekly_email(p_available);
+  BEGIN
+    IF p_enabled IS NULL THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    IF p_enabled THEN
+      IF preference->>'state' NOT IN ('off', 'on') THEN RAISE EXCEPTION 'invalid_event'; END IF;
+      INSERT INTO app.weekly_money_subscriptions AS s (company_id, user_id, address_hash, verified_at)
+        SELECT c, u, sha256(convert_to(cr.email, 'UTF8')), cr.email_verified_at
+          FROM auth.credentials cr WHERE cr.user_id = u AND cr.email_verified_at IS NOT NULL AND cr.email IS NOT NULL
+      ON CONFLICT (company_id, user_id) DO UPDATE
+         SET address_hash = excluded.address_hash, verified_at = excluded.verified_at,
+             opted_in_at = excluded.opted_in_at, next_check = NULL
+       WHERE s.address_hash <> excluded.address_hash OR s.verified_at <> excluded.verified_at;
+    ELSE
+      DELETE FROM app.weekly_money_subscriptions WHERE company_id = c AND user_id = u;
+    END IF;
+    RETURN app.money_weekly_email(p_available);
+  END
+  $$;
+
+ALTER FUNCTION app.money_weekly_email(boolean) OWNER TO app_owner;
+ALTER FUNCTION app.money_set_weekly_email(boolean, boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.money_weekly_email(boolean), app.money_set_weekly_email(boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.money_weekly_email(boolean), app.money_set_weekly_email(boolean, boolean) TO app_user;
+
+-- Extend only the event check from 1480. The existing empty parameter allowlist is intentional.
+ALTER TABLE app.lifecycle_event_outbox DROP CONSTRAINT lifecycle_event_outbox_event_check;
+ALTER TABLE app.lifecycle_event_outbox ADD CONSTRAINT lifecycle_event_outbox_event_check
+  CHECK (event IN ('welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed',
+                   'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d', 'demo_lead',
+                   'signup_verify', 'self_signup', 'weekly_money_brief'));
+
+CREATE FUNCTION app._weekly_money_now() RETURNS timestamp
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT now() AT TIME ZONE 'Africa/Casablanca'
+  $$;
+
+-- Scope the acting owner to this function. PostgreSQL restores all three settings on exit,
+-- including after the transaction-local changes in _mail_act_as_member (0204).
+CREATE FUNCTION app._weekly_money_recipient(c uuid, u uuid) RETURNS text
+  LANGUAGE plpgsql VOLATILE
+  SET search_path = pg_catalog, app, public, pg_temp
+  SET app.user_id = ''
+  SET app.company_id = ''
+  SET app.device_id = ''
+  AS $$
+  BEGIN
+    IF app._mail_act_as_member(c, u) IS NOT TRUE THEN RETURN NULL; END IF;
+    IF app.is_owner() IS NOT TRUE THEN RETURN NULL; END IF;
+    IF app.money_weekly_email(true)->>'state' IS DISTINCT FROM 'on' THEN RETURN NULL; END IF;
+    IF app.money_weekly()->>'state' IS DISTINCT FROM 'ready' THEN RETURN NULL; END IF;
+    RETURN (SELECT cr.email FROM auth.credentials cr WHERE cr.user_id = u);
+  END
+  $$;
+
+-- Called by the existing lifecycle timer. Bounded work even for quiet companies.
+CREATE FUNCTION app.lifecycle_enqueue_weekly_money() RETURNS integer
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    local_now timestamp := app._weekly_money_now();
+    subscriber record;
+    dedupe text;
+    queued integer := 0;
+  BEGIN
+    IF extract(isodow FROM local_now) <> 1 OR local_now::time < time '08:00' THEN RETURN 0; END IF;
+    FOR subscriber IN
+      SELECT s.company_id, s.user_id
+        FROM app.weekly_money_subscriptions s
+        JOIN public.companies c ON c.id = s.company_id AND c.weekly_money_brief
+       WHERE s.next_check IS NULL OR s.next_check <= local_now
+       ORDER BY s.next_check NULLS FIRST, s.company_id, s.user_id LIMIT 25 FOR UPDATE OF s SKIP LOCKED
+    LOOP
+      BEGIN
+        UPDATE app.weekly_money_subscriptions SET next_check = local_now::date + 7
+         WHERE company_id = subscriber.company_id AND user_id = subscriber.user_id;
+        IF app._weekly_money_recipient(subscriber.company_id, subscriber.user_id) IS NULL THEN CONTINUE; END IF;
+        dedupe := concat_ws(':', 'weekly_money_brief', subscriber.company_id, subscriber.user_id, local_now::date);
+        IF app._lifecycle_enqueue(subscriber.company_id, subscriber.user_id, 'weekly_money_brief', dedupe, '{}') THEN
+          UPDATE app.lifecycle_event_outbox SET lang = 'fr', recipient_name = ''
+           WHERE dedupe_key = dedupe;
+          queued := queued + 1;
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        -- One failed brief must not starve the rest of the queue. Never log the exception body.
+        UPDATE app.weekly_money_subscriptions SET next_check = local_now + interval '10 minutes'
+         WHERE company_id = subscriber.company_id AND user_id = subscriber.user_id;
+        RAISE WARNING 'weekly_money_enqueue_failed %', SQLSTATE;
+      END;
+    END LOOP;
+    RETURN queued;
+  END
+  $$;
+
+ALTER FUNCTION app._weekly_money_now() OWNER TO app_owner;
+ALTER FUNCTION app._weekly_money_recipient(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app.lifecycle_enqueue_weekly_money() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._weekly_money_now(), app._weekly_money_recipient(uuid, uuid), app.lifecycle_enqueue_weekly_money() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.lifecycle_enqueue_weekly_money() TO app_mailer;
+
+-- Keep 1457's expiry, retry and SKIP LOCKED implementation private. Before a claimed row
+-- can reach the mailer, re-evaluate the current brief and consent, including on retries.
+ALTER FUNCTION app.lifecycle_claim(integer, text[]) RENAME TO _lifecycle_claim_batch;
+REVOKE ALL ON FUNCTION app._lifecycle_claim_batch(integer, text[]) FROM PUBLIC, app_mailer;
+
+CREATE FUNCTION app.lifecycle_claim(p_limit integer DEFAULT 20, p_events text[] DEFAULT NULL) RETURNS TABLE (
+    id uuid, event text, recipient text, recipient_name text, lang text, params jsonb, attempts integer)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    item record;
+    target record;
+    local_now timestamp := app._weekly_money_now();
+    monday date := date_trunc('week', local_now)::date;
+  BEGIN
+    FOR item IN SELECT * FROM app._lifecycle_claim_batch(p_limit, p_events) LOOP
+      IF item.event = 'weekly_money_brief' THEN
+        BEGIN
+          SELECT o.company_id, o.user_id, o.dedupe_key INTO target FROM app.lifecycle_event_outbox o WHERE o.id = item.id;
+          IF target.dedupe_key IS DISTINCT FROM concat_ws(':', item.event, target.company_id, target.user_id, monday)
+             OR app._weekly_money_recipient(target.company_id, target.user_id) IS DISTINCT FROM item.recipient THEN
+            UPDATE app.lifecycle_event_outbox o SET status = 'expired', updated_at = clock_timestamp() WHERE o.id = item.id;
+            CONTINUE;
+          END IF;
+        EXCEPTION WHEN OTHERS THEN
+          PERFORM app.lifecycle_finish(item.id, false, 'weekly_check_failed', true);
+          CONTINUE;
+        END;
+        RETURN QUERY SELECT item.id, item.event, item.recipient, ''::text, 'fr'::text, '{}'::jsonb, item.attempts;
+        CONTINUE;
+      END IF;
+      RETURN QUERY SELECT item.id, item.event, item.recipient, item.recipient_name, item.lang, item.params, item.attempts;
+    END LOOP;
+  END
+  $$;
+ALTER FUNCTION app.lifecycle_claim(integer, text[]) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.lifecycle_claim(integer, text[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.lifecycle_claim(integer, text[]) TO app_mailer;

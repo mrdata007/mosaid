@@ -1,4 +1,4 @@
-import { moneyWeekly, moneyWeeklyRows, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,7 +29,9 @@ const other = { ...invoice, id: '10000000-0000-4000-8000-000000000002', referenc
 const page = (rows: WeeklyMoneyRow[], nextCursor: string | null = null) => fixture(moneyWeeklyRows, { rows, nextCursor, stale: false });
 
 function show(...entries: FixtureEntry[]) {
-  const transport = fixtureTransport(entries);
+  const transport = fixtureTransport(entries.some(e => e.op === moneyWeeklyEmail)
+    ? entries
+    : [...entries, fixture(moneyWeeklyEmail, { state: 'unavailable' })]);
   const client = createQueryClient();
   render(
     <QueryClientProvider client={client}>
@@ -48,17 +50,19 @@ afterEach(async () => {
 
 describe('WeeklyMoneyBrief', () => {
   it('stays silent when disabled', async () => {
-    const { client } = show(fixture(moneyWeekly, { ...week, state: 'off', facts: [] }));
+    const { client, transport } = show(fixture(moneyWeekly, { ...week, state: 'off', facts: [] }));
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole('region')).toBeNull();
+    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name]);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it.each([['learning', /Vos factures ouvertes/], ['quiet', /Aucune ligne à afficher/]] as const)('shows a short note without amounts for %s', async (state, note) => {
-    const { transport } = show(fixture(moneyWeekly, { ...week, state, facts: [] }));
+    const { transport } = show(fixture(moneyWeekly, { ...week, state, facts: [] }), fixture(moneyWeeklyEmail, { state: 'off' }));
     expect(await screen.findByText(note)).toBeVisible();
     expect(screen.getByRole('region')).not.toHaveTextContent('DH');
-    expect(transport.calls).toHaveLength(1);
+    expect(await screen.findByRole('checkbox', { name: /Recevoir le lien/ })).not.toBeChecked();
+    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
   });
 
   it('keeps the four server totals separate and opens only the selected proof', async () => {
@@ -76,7 +80,7 @@ describe('WeeklyMoneyBrief', () => {
     expect(list).toHaveTextContent('FA-1 Client A');
     expect(list).toHaveTextContent('29/10/2026 · Validée');
     expect(list).toHaveTextContent('599,96 DH');
-    expect(transport.calls.map(c => c.input)).toEqual([{}, { key: 'late', revision: 'a', cursor: null }]);
+    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{}, { key: 'late', revision: 'a', cursor: null }]);
     await user.click(facts[0]!);
     expect(screen.queryByRole('list')).toBeNull();
   });
@@ -94,7 +98,7 @@ describe('WeeklyMoneyBrief', () => {
     expect(await screen.findByText('FA-1')).toBeVisible();
     expect(screen.queryByText('FA-2')).toBeNull();
     expect(screen.getByRole('button', { expanded: true })).toHaveTextContent('599,96 DH');
-    expect(transport.calls.map(c => c.input)).toEqual([{}, { key: 'late', revision: 'a', cursor: null },
+    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{}, { key: 'late', revision: 'a', cursor: null },
       { key: 'late', revision: 'a', cursor: 'cursor' }, {}, { key: 'late', revision: 'new', cursor: null }]);
   });
 
@@ -121,5 +125,65 @@ describe('WeeklyMoneyBrief', () => {
     const amounts = within(card).getAllByText('90 071 992 547 409,93 DH');
     expect(amounts).toHaveLength(2);
     amounts.forEach(el => expect(el).toHaveAttribute('dir', 'ltr'));
+  });
+});
+
+describe('WeeklyMoneyBrief email consent', () => {
+  it('waits for explicit consent, then reads back each change from the server', async () => {
+    const { user, transport } = show(
+      fixture(moneyWeekly, ready),
+      fixture(moneyWeeklyEmail, { state: 'off' }),
+      fixture(moneySetWeeklyEmail, { state: 'on' }),
+      fixture(moneyWeeklyEmail, { state: 'on' }),
+      fixture(moneySetWeeklyEmail, { state: 'off' }),
+      fixture(moneyWeeklyEmail, { state: 'off' }),
+    );
+    const box = await screen.findByRole('checkbox', { name: /lundi.*en français, sans montant/ });
+    expect(box).not.toBeChecked();
+    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
+    await user.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    await user.click(box);
+    await waitFor(() => expect(box).not.toBeChecked());
+    expect(transport.calls.slice(2).map(({ name, input }) => [name, input])).toEqual([
+      [moneySetWeeklyEmail.name, { enabled: true }], [moneyWeeklyEmail.name, {}],
+      [moneySetWeeklyEmail.name, { enabled: false }], [moneyWeeklyEmail.name, {}],
+    ]);
+  });
+
+  it('shows only a verification note for an unverified address', async () => {
+    const { transport } = show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'unverified' }));
+    expect(await screen.findByText(/Confirmez votre adresse e-mail/)).toBeVisible();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(transport.calls.some(c => c.name === moneySetWeeklyEmail.name)).toBe(false);
+  });
+
+  it.each([
+    ['unavailable', fixture(moneyWeeklyEmail, { state: 'unavailable' })],
+    ['read error', failure(moneyWeeklyEmail, 500, 'internal')],
+  ] as const)('leaves the brief intact without an email control on %s', async (_, response) => {
+    const { client, transport } = show(fixture(moneyWeekly, ready), response);
+    expect(await screen.findByRole('region')).toHaveTextContent('799,95 DH');
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['on', 'off'] as const)('checks the server after a lost response and displays the actual %s state', async (state) => {
+    const { user } = show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'off' }),
+      failure(moneySetWeeklyEmail, 500, 'internal'), fixture(moneyWeeklyEmail, { state }));
+    const box = await screen.findByRole('checkbox');
+    await user.click(box);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enregistrement non confirmé');
+    expect(box).toHaveProperty('checked', state === 'on');
+    expect(box).toBeEnabled();
+  });
+
+  it('explains French link-only delivery in Arabic', async () => {
+    await setLanguage('ar');
+    show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'on' }));
+    expect(await screen.findByRole('checkbox', { name: /رابط الملخص.*الاثنين.*بالفرنسية دون مبالغ/ })).toBeChecked();
+    expect(document.documentElement.dir).toBe('rtl');
   });
 });

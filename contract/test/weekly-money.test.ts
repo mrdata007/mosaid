@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_OPS, moneyWeekly, moneyWeeklyRows } from '../src/index.js';
+import { ALL_OPS, moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows } from '../src/index.js';
 
 const id = '7d1b2c3e-0000-4000-8000-000000000001';
 const fact = { key: 'late', count: 1, centimes: '79995', revision: 'rev1' };
@@ -51,4 +51,19 @@ describe('weekly money brief', () => {
     expect(moneyWeeklyRows.output.safeParse({ ...stale, rows: [row] }).success).toBe(false);
     expect(moneyWeeklyRows.output.safeParse({ ...stale, nextCursor: 'old' }).success).toBe(false);
   });
+});
+
+it('exposes only the owner’s preference and accepts explicit email consent without a target address', () => {
+  for (const op of [moneyWeeklyEmail, moneySetWeeklyEmail]) {
+    expect(ALL_OPS.filter(o => o.name === op.name)).toEqual([op]);
+    expect(op.shop).toBe(false);
+    for (const state of ['unavailable', 'unverified', 'on', 'off']) expect(op.output.parse({ state })).toEqual({ state });
+    expect(op.output.safeParse({ state: 'on', email: 'a@example.test' }).success).toBe(false);
+  }
+  expect(moneyWeeklyEmail.input.parse({})).toEqual({});
+  expect(moneyWeeklyEmail.input.safeParse({ available: true }).success).toBe(false);
+  for (const enabled of [true, false]) expect(moneySetWeeklyEmail.input.parse({ enabled })).toEqual({ enabled });
+  for (const input of [{}, { enabled: 1 }, { enabled: 'false' }, { enabled: true, companyId: id }, { enabled: true, email: 'a@example.test' }]) {
+    expect(moneySetWeeklyEmail.input.safeParse(input).success).toBe(false);
+  }
 });

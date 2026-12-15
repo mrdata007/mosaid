@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { moneyWeekly, moneyWeeklyRows, type WeeklyMoneyFact } from '@erp/contract';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { moneyWeekly, moneyWeeklyRows, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyFact } from '@erp/contract';
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { instrumentAccount } from '../../db/test/fixtures/issued-instruments.js';
+import { runLifecycleSend } from '../src/mail/lifecycle-send.js';
 import { REGISTRY } from '../src/registry/index.js';
 
 let db: TestDb;
@@ -150,4 +151,39 @@ it('scopes page tokens to one company, rejects stale pages and rechecks the port
   await admin("UPDATE companies SET plan_tier='atelier' WHERE id=$1", [c.co.companyId]);
   expect((await summary(c)).state).toBe('learning');
   await expect(proof(c, fact)).rejects.toThrow(/forbidden_role/);
+}, 90_000);
+
+it('takes owner consent through the registry and sends a single empty French envelope through lifecycle', async () => {
+  const c = await seedInvoicing(db, 'Weekly lifecycle');
+  const owner = c.as('owner');
+  const email = 'weekly-owner@mosaid.test';
+  await enable(c);
+  await admin('INSERT INTO auth.credentials(user_id,email,email_verified_at) VALUES ($1,$2,now())', [owner.userId, email]);
+  await admin("CREATE OR REPLACE FUNCTION app._weekly_money_now() RETURNS timestamp LANGUAGE sql STABLE AS $$ SELECT timestamp '2026-12-14 08:00' $$", []);
+  await payment(c, 'cheque', 12345, monday);
+  await payment(c, 'lcn', 67890, sunday);
+  const sent: unknown[] = [];
+  const run = (dryRun: boolean) => runLifecycleSend({
+    db: db.db, config: { weeklyMoney: true, url: 'https://lifecycle.invalid/', key: 'fixture', demoUrl: null },
+    fetcher: async (_url, options) => {
+      sent.push(JSON.parse(options.body));
+      return { ok: true, status: 200 };
+    },
+  }, { dryRun });
+  try {
+    vi.stubEnv('WEEKLY_MONEY_EMAIL', 'off');
+    expect(await read(owner, moneyWeeklyEmail.name, {})).toEqual({ state: 'unavailable' });
+    await expect(read(owner, moneySetWeeklyEmail.name, { enabled: true })).rejects.toThrow('invalid_event');
+    vi.stubEnv('WEEKLY_MONEY_EMAIL', 'on');
+    expect(await read(owner, moneyWeeklyEmail.name, {})).toEqual({ state: 'off' });
+    expect(await read(owner, moneySetWeeklyEmail.name, { enabled: true })).toEqual({ state: 'on' });
+    await run(true);
+    expect(sent).toEqual([]);
+    expect(await run(false)).toMatchObject({ claimed: 1, done: 1 });
+    expect(await run(false)).toMatchObject({ claimed: 0, done: 0 });
+    expect(sent).toEqual([{ event: 'weekly_money_brief', email, name: '', lang: 'fr', params: {} }]);
+    expect(await read(owner, moneySetWeeklyEmail.name, { enabled: false })).toEqual({ state: 'off' });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 }, 90_000);

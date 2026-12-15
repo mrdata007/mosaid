@@ -1,12 +1,15 @@
-import { moneyWeekly, moneyWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOp } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { formatBigIntMoney, formatNumber0 } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
 import { addDays } from '../pointage/logic';
 
+const SP = ' ';
+const DOT = ' · ';
+const DASH = ' – ';
 const units = { late: 'clients', bills: 'documents', incoming: 'instruments', outgoing: 'issued' } as const;
 const statuses = ['posted', 'confirmed', 'recorded', 'deposited', 'given'] as const;
 
@@ -41,8 +44,8 @@ function Proof({ fact, changed }: { fact: WeeklyMoneyFact; changed: (revision: s
           return (
             <li key={row.source + row.id}>
               <div>
-                <strong><bdi>{row.reference}</bdi></strong>{' '}<bdi>{row.party}</bdi>
-                <small>{t('weekly.due')} <bdi dir="ltr">{formatDateValue(row.dueDate)}</bdi>{' · '}{status ? t(`weekly.status.${status}`) : <bdi>{row.status}</bdi>}</small>
+                <strong><bdi>{row.reference}</bdi></strong>{SP}<bdi>{row.party}</bdi>
+                <small>{t('weekly.due')} <bdi dir="ltr">{formatDateValue(row.dueDate)}</bdi>{DOT}{status ? t(`weekly.status.${status}`) : <bdi>{row.status}</bdi>}</small>
               </div>
               <bdi dir="ltr">{formatBigIntMoney(row.centimes)}</bdi>
             </li>
@@ -51,6 +54,43 @@ function Proof({ fact, changed }: { fact: WeeklyMoneyFact; changed: (revision: s
       </ul>
       {pages.length > 1 && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages(pages.slice(0, -1))}>{t('weekly.previous')}</button>}
       {nextCursor && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages([...pages, nextCursor])}>{t('weekly.next')}</button>}
+    </div>
+  );
+}
+
+function WeeklyEmail() {
+  const { t } = useTranslation('accueil');
+  const client = useApiClient();
+  const preference = useOp(moneyWeeklyEmail, {}, { retry: false });
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const state = preference.data?.state;
+  if (!state || state === 'unavailable' || preference.isError || preference.isPaused) return null;
+  if (state === 'unverified') return <p className="o-weekly-email">{t('weekly.email.unverified')}</p>;
+
+  async function save(enabled: boolean) {
+    setSaving(true);
+    setFailed(false);
+    try {
+      await client.callOp(moneySetWeeklyEmail, { enabled });
+    } catch {
+      setFailed(true);
+    } finally {
+      // A lost response can still mean the server saved the preference. Always read it back.
+      await preference.refetch();
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="o-weekly-email" aria-busy={saving}>
+      <label>
+        <input type="checkbox" className="o-check" checked={state === 'on'} disabled={saving || preference.isFetching}
+          onChange={e => void save(e.currentTarget.checked)} />
+        <span>{t('weekly.email.label')}<small>{t('weekly.email.hint')}</small></span>
+      </label>
+      {saving && <span role="status">{t('weekly.email.saving')}</span>}
+      {!saving && failed && <span role="alert">{t('weekly.email.error')}</span>}
     </div>
   );
 }
@@ -79,7 +119,7 @@ export function WeeklyMoneyBrief() {
       <header>
         <div>
           <h2>{t('weekly.title')}</h2>
-          <bdi dir="ltr">{formatDateValue(data.monday)} – {formatDateValue(addDays(data.monday, 6))}</bdi>
+          <bdi dir="ltr">{formatDateValue(data.monday)}{DASH}{formatDateValue(addDays(data.monday, 6))}</bdi>
           <small>{t('weekly.updated', { date: formatDateValue(data.today) })}</small>
         </div>
         <button type="button" className="o-btn o-btn--secondary" onClick={refresh}>{t('weekly.refresh')}</button>
@@ -87,12 +127,13 @@ export function WeeklyMoneyBrief() {
       {data.state === 'learning' || data.state === 'quiet' ? <p>{t(`weekly.${data.state}`)}</p> : data.facts.map(fact => (
         <div key={fact.key}>
           <button className="o-weekly-fact" type="button" aria-expanded={open === fact.key} onClick={() => setOpen(open === fact.key ? null : fact.key)}>
-            <span>{t(`weekly.${fact.key}`)}<small>{t(`weekly.${units[fact.key]}`)}{' · '}{formatNumber0(fact.count)}</small></span>
+            <span>{t(`weekly.${fact.key}`)}<small>{t(`weekly.${units[fact.key]}`)}{DOT}{formatNumber0(fact.count)}</small></span>
             <strong><bdi dir="ltr">{formatBigIntMoney(fact.centimes)}</bdi></strong>
           </button>
           {open === fact.key && <Proof key={fact.revision} fact={fact} changed={changed} />}
         </div>
       ))}
+      <WeeklyEmail />
     </section>
   );
 }

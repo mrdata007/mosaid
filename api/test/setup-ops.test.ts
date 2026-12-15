@@ -1158,6 +1158,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'instruments.totals': async () => ({}),
   'instruments.alerts': async () => ({}),
   'money.weekly': async () => ({}),
+  'money.weekly_email': async () => ({}),
+  'money.set_weekly_email': async () => ({ enabled: false }),
   'money.weekly_rows': async () => ({ key: 'late', revision: '0'.repeat(64), cursor: null }),
   'bank_deposits.list': async () => ({}),
   'bank_deposits.get': async () => ({ id: await newSlip() }),

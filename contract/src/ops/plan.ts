@@ -533,6 +533,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'instruments.alerts',
   'money.weekly',
   'money.weekly_rows',
+  'money.weekly_email',
   'invoices.aggregate',
   'invoices.get',
   'invoices.list',
