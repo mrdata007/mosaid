@@ -18,10 +18,21 @@
 //   tender_scan    no model today (procurement intelligence is rules only): off
 //   notice_parse   notice-reader: Claude, model from the platform switch (CLI default claude-haiku-5-5), 1 500 tokens
 //   nightly_summary finance agent V1 is template only, zero model calls: off
+//   agent_route / agent_plan / agent_summary  the agent (docs/AGENTIC_AI_ARCHITECTURE.md): the text chat's model and
+//                  options, so the agent costs what the chat costs (agent_plan may write a longer plan: 2048)
+//   doc_extract    vision extraction: exactly the inbox reader's route (Gemini 4 Neon, Claude Opus backup)
 import { z } from '@erp/contract';
-import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
+import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type EndpointTable, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
 
 const OFF: ModelTarget = { provider: 'off', model: null, options: {} };
+const INBOX_READER: Route = {
+  provider: 'google_interactions',
+  model: 'gemini-4-neon',
+  modelSource: 'fixed',
+  options: { thinkingLevel: 'high', maxOutputTokens: 16_000 },
+  fallback: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium', maxOutputTokens: 4_000 } },
+  envSwitch: 'INBOX_READER',
+};
 
 export const DEFAULT_ROUTES: RouteTable = {
   voice_chat: { provider: 'google_live', model: 'gemini-3.8-live', modelSource: 'fixed', options: {}, fallback: null, envSwitch: 'VOICE_CHAT' },
@@ -34,19 +45,16 @@ export const DEFAULT_ROUTES: RouteTable = {
     fallback: null,
     escalation: { strong: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium' } }, onToolFailure: true, maxModules: 1 },
   },
-  inbox_read: {
-    provider: 'google_interactions',
-    model: 'gemini-4-neon',
-    modelSource: 'fixed',
-    options: { thinkingLevel: 'high', maxOutputTokens: 16_000 },
-    fallback: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium', maxOutputTokens: 4_000 } },
-    envSwitch: 'INBOX_READER',
-  },
+  inbox_read: structuredClone(INBOX_READER),
   tender_read: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 16_000 }, fallback: null },
   tender_scan: { ...OFF, modelSource: 'fixed', fallback: null },
   tender_advice: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 2_000 }, fallback: null },
   notice_parse: { provider: 'anthropic', model: null, modelSource: 'platform_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 1_500 }, fallback: null },
   nightly_summary: { ...OFF, modelSource: 'fixed', fallback: null },
+  agent_route: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null },
+  agent_plan: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 2048, thinkingLevel: 'low' }, fallback: null },
+  agent_summary: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null },
+  doc_extract: structuredClone(INBOX_READER),
 };
 
 /**
@@ -68,6 +76,11 @@ export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze(
   tender_advice: true,
   notice_parse: true,
   nightly_summary: false,
+  // The agent reads and words what the text chat reads and words today; doc_extract = the inbox reader.
+  agent_route: true,
+  agent_plan: true,
+  agent_summary: true,
+  doc_extract: true,
 });
 
 /**
@@ -89,7 +102,43 @@ export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> =
   tender_advice: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
   notice_parse: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
   nightly_summary: Object.freeze([] as ProviderName[]),
+  // Only the providers already used for the same data: the chat's Gemini, the inbox reader's three.
+  agent_route: Object.freeze(['google'] as ProviderName[]),
+  agent_plan: Object.freeze(['google'] as ProviderName[]),
+  agent_summary: Object.freeze(['google'] as ProviderName[]),
+  doc_extract: Object.freeze(['google_interactions', 'anthropic', 'bedrock'] as ProviderName[]),
 });
+
+/**
+ * The AI_ENDPOINTS names (openai_compat) each workflow may use. EMPTY for every workflow: an endpoint, even
+ * one on our own server (kind self_hosted), receives company data and so needs its own reviewed entry here,
+ * made once Ali has said yes. Declaring an endpoint in AI_ENDPOINTS approves nothing.
+ */
+export const APPROVED_ENDPOINTS: Readonly<Record<WorkflowName, readonly string[]>> = Object.freeze(
+  Object.fromEntries(WORKFLOWS.map((w) => [w, Object.freeze([] as string[])])) as Record<WorkflowName, readonly string[]>,
+);
+
+/** A target this workflow may call: a local provider, an approved provider, or an approved endpoint. */
+export function targetApproved(w: WorkflowName, t: Pick<ModelTarget, 'provider' | 'endpoint'>): boolean {
+  if (LOCAL_PROVIDERS.includes(t.provider)) return true;
+  if (t.provider === 'openai_compat') return t.endpoint !== undefined && APPROVED_ENDPOINTS[w].includes(t.endpoint);
+  return APPROVED[w].includes(t.provider);
+}
+
+/**
+ * Whether a target keeps nothing: local providers do; a named endpoint says so in AI_ENDPOINTS; the vendors'
+ * own APIs are counted as retaining (their terms allow abuse-monitoring retention).
+ */
+export function zeroRetention(t: Pick<ModelTarget, 'provider' | 'endpoint'>, endpoints: EndpointTable): boolean {
+  if (LOCAL_PROVIDERS.includes(t.provider)) return true;
+  if (t.provider === 'openai_compat') return t.endpoint !== undefined && endpoints.get(t.endpoint)?.zeroRetention === true;
+  return false;
+}
+
+/** A fallback never weakens the data terms: from a zero-retention primary, only to a zero-retention target. */
+export function fallbackKeepsTerms(primary: Pick<ModelTarget, 'provider' | 'endpoint'>, fallback: Pick<ModelTarget, 'provider' | 'endpoint'>, endpoints: EndpointTable): boolean {
+  return !zeroRetention(primary, endpoints) || zeroRetention(fallback, endpoints);
+}
 
 /** The only AWS regions Bedrock may be called in: Paris, Frankfurt (Ali 2026-12-03). Refused otherwise, at load and at call. */
 export const BEDROCK_REGIONS: readonly string[] = Object.freeze(['eu-west-3', 'eu-central-1']);
@@ -112,6 +161,7 @@ export const PROVIDER_TIERS: Record<ProviderName, readonly Tier[]> = {
   google: ['standard'],
   google_live: ['standard'],
   bedrock: ['standard', 'flex', 'priority'],
+  openai_compat: ['standard'],
   fake: TIERS,
 };
 
@@ -165,13 +215,17 @@ const Options = z
 /** A model name: letters, digits, '.', '_', ':', '-' only (it ends up in a URL path for some providers). */
 const ModelName = z.string().regex(/^[A-Za-z0-9._:-]{1,100}$/);
 
-const Target = z.object({ provider: z.enum(PROVIDERS), model: ModelName.nullable(), options: Options.default({}) }).strict();
+/** An AI_ENDPOINTS name (same rule as endpoints.ts ENDPOINT_NAME_RE). */
+const EndpointName = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
+
+const Target = z.object({ provider: z.enum(PROVIDERS), model: ModelName.nullable(), options: Options.default({}), endpoint: EndpointName.optional() }).strict();
 
 const RouteOverride = z
   .object({
     provider: z.enum(PROVIDERS).optional(),
     model: ModelName.nullable().optional(),
     options: Options.optional(),
+    endpoint: EndpointName.nullable().optional(),
     fallback: Target.nullable().optional(),
     escalation: z
       .object({ strong: Target, onToolFailure: z.boolean(), maxModules: z.number().int().min(0).max(50) })
@@ -191,10 +245,27 @@ export class RouteConfigError extends Error {
   }
 }
 
+export interface ValidateOptions {
+  production?: boolean;
+  /** The AI_ENDPOINTS table (absent = none declared: every openai_compat target is refused). */
+  endpoints?: EndpointTable;
+  /** The price table: when given, every fixed model on an outside provider must have a price. */
+  prices?: Record<string, Price>;
+}
+
 /** Checks one target; pushes "<where>" onto bad when wrong. */
-function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullModel: boolean): void {
+function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullModel: boolean, opts: ValidateOptions): void {
   if (t.provider !== 'off' && t.model === null && !allowNullModel) bad.push(where);
   if (!PROVIDER_TIERS[t.provider].includes(t.options.tier ?? 'standard')) bad.push(`${where}.tier`);
+  // A named endpoint: only on openai_compat, and only one declared in AI_ENDPOINTS.
+  if (t.provider === 'openai_compat') {
+    if (t.endpoint === undefined || !(opts.endpoints ?? new Map()).has(t.endpoint)) bad.push(`${where}.endpoint`);
+    // Chat Completions has no Gemini thinking level.
+    if (t.options.thinkingLevel !== undefined) bad.push(`${where}.thinkingLevel`);
+  } else if (t.endpoint !== undefined) {
+    bad.push(`${where}.endpoint`);
+  }
+  if (opts.prices && t.model !== null && !LOCAL_PROVIDERS.includes(t.provider) && t.provider !== 'off' && opts.prices[t.model] === undefined) bad.push(`${where}.price`);
   if (t.provider === 'bedrock') {
     // Company routes: Claude on Bedrock only.
     if (t.model !== null && !BEDROCK_COMPANY_MODEL_RE.test(t.model)) bad.push(`${where}.model`);
@@ -205,21 +276,23 @@ function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullMode
 }
 
 /** Every rule a route table must keep (the defaults pass it; a test says so). */
-export function validateRoutes(table: RouteTable, opts: { production?: boolean } = {}): void {
+export function validateRoutes(table: RouteTable, opts: ValidateOptions = {}): void {
   const bad: string[] = [];
   for (const w of WORKFLOWS) {
     const r = table[w];
     const targets: [ModelTarget, string][] = [[r, w], ...(r.fallback ? [[r.fallback, `${w}.fallback`] as [ModelTarget, string]] : []), ...(r.escalation ? [[r.escalation.strong, `${w}.escalation`] as [ModelTarget, string]] : [])];
     // A workflow off never calls its fallback / escalation; once on, none of its targets may leave unless allowed.
     if (r.provider !== 'off' && !MAY_LEAVE[w] && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider))) bad.push(`${w}.leave`);
-    // Once on, every outside target must be a provider approved for this workflow.
-    if (r.provider !== 'off' && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider) && !APPROVED[w].includes(t.provider))) bad.push(`${w}.provider`);
+    // Once on, every outside target must be a provider (or a named endpoint) approved for this workflow.
+    if (r.provider !== 'off' && targets.some(([t]) => !targetApproved(w, t))) bad.push(`${w}.provider`);
+    // The fallback never weakens the data terms of the primary.
+    if (r.fallback && !fallbackKeepsTerms(r, r.fallback, opts.endpoints ?? new Map())) bad.push(`${w}.fallback.retention`);
     // The fake adapter answers scripted text: never on a production server.
     if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
     // A null model is only allowed where a switch names it at run time.
-    checkTarget(r, w, bad, r.modelSource !== 'fixed');
-    if (r.fallback) checkTarget(r.fallback, `${w}.fallback`, bad, false);
-    if (r.escalation) checkTarget(r.escalation.strong, `${w}.escalation`, bad, false);
+    checkTarget(r, w, bad, r.modelSource !== 'fixed', opts);
+    if (r.fallback) checkTarget(r.fallback, `${w}.fallback`, bad, false, opts);
+    if (r.escalation) checkTarget(r.escalation.strong, `${w}.escalation`, bad, false, opts);
     if (w === 'voice_chat' && r.provider !== 'google_live' && r.provider !== 'off' && r.provider !== 'fake') bad.push(`${w}.provider`);
     if (w !== 'voice_chat' && r.provider === 'google_live') bad.push(`${w}.provider`);
     if (r.escalation && w !== 'actions_commit') bad.push(`${w}.escalation`);
@@ -231,7 +304,7 @@ export function validateRoutes(table: RouteTable, opts: { production?: boolean }
  * The route table from AI_ROUTES (absent or empty = the defaults, unchanged). An override changes only
  * the fields it names; options merge over the default options.
  */
-export function loadRoutes(raw: string | undefined, opts: { production?: boolean } = {}): RouteTable {
+export function loadRoutes(raw: string | undefined, opts: ValidateOptions = {}): RouteTable {
   const table: RouteTable = structuredClone(DEFAULT_ROUTES);
   if (raw === undefined || raw.trim() === '') return table;
   let json: unknown;
@@ -258,6 +331,11 @@ export function loadRoutes(raw: string | undefined, opts: { production?: boolean
       ...(o.fallback !== undefined ? { fallback: o.fallback } : {}),
       ...(o.escalation !== undefined ? { escalation: o.escalation } : {}),
     };
+    // A new provider does not inherit the old provider's endpoint; an override names one, or null removes it.
+    const endpoint = o.endpoint !== undefined ? o.endpoint : providerChanged ? null : (r.endpoint ?? null);
+    const next = table[name];
+    if (endpoint === null) delete next.endpoint;
+    else next.endpoint = endpoint;
   }
   validateRoutes(table, opts);
   return table;
