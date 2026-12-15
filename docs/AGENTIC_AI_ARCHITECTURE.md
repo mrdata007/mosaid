@@ -190,6 +190,21 @@ Build on `api/src/ai/router/*`; do not create a second router.
 7. Self-hosted endpoint not in `AI_ENDPOINTS`: refused at start. Unpriced model: refused.
 8. Strict old clients: no existing response changes shape without the opt-in flag.
 
+Added after the independent review of the approval store (2026-12-15). The database cannot enforce
+these; the API layer (packages B3 and B4) must, and each has a test:
+
+9. A tool's `ops`, `requiredPermission` and `needsPin` are static fields of the tool on the server.
+   Nothing the model outputs can set or change them. `needsPin` is derived from the ops' contract flags.
+10. The preview shown to the approver is built by server code from the stored input, never from model
+    text, so what is approved is what is committed.
+11. Commit runs every op through the normal executor in the approver's own session, so the step-up PIN
+    and the SQL PIN gates apply. The commit route never calls an `app.*` function directly.
+12. One derived `clientEventId` per op (`deriveOpEventId(actionEventId, index)`), and only `*_once` ops
+    may be committed, so a resumed commit cannot run an op twice.
+13. Pay and HR are refused twice: by name in the database at propose time and by the server tool
+    allow-list. No tool wraps a wage, payslip or pay-run op.
+14. `agent._*` internal ops are never reachable over `/v1/op/:name`.
+
 ## 8. Work packages
 
 Waves run in order; packages inside a wave run side by side and own different files.
