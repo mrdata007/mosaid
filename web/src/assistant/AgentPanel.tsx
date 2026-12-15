@@ -58,7 +58,9 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(false);
-  const [resolved, setResolved] = useState(false);
+  const [deciding, setDeciding] = useState(false);
+  const [resolvedId, setResolvedId] = useState<string>();
+  const resolved = proposal && proposal.id === resolvedId;
   const pending = threads.filter(row => row.waitingActions > 0);
 
   useEffect(() => {
@@ -70,7 +72,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
     setMessage(undefined);
     setThreadId(undefined);
     setProposal(undefined);
-    setResolved(false);
+    setResolvedId(undefined);
     setRefs([]);
     setStatus('');
     setRetry(false);
@@ -145,8 +147,8 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
         })}
         {proposal && (
           <Suspense fallback={<span>{t('thinking')}</span>}>
-            <AgentProposal key={proposal.id} id={proposal.id} preview={proposal.preview} onResolved={() => {
-              setResolved(true);
+            <AgentProposal key={proposal.id} id={proposal.id} preview={proposal.preview} onPending={setDeciding} onResolved={() => {
+              setResolvedId(proposal.id);
               void cache.invalidateQueries({ queryKey: [agentThreadsList.name] });
             }} />
           </Suspense>
@@ -178,9 +180,9 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
               disabled={busy} onChange={e => setDraft(e.target.value)} />
           )}
           <div className="mo-asst-composer__bar" style={{ flexWrap: 'wrap' }}>
-            <button type="button" className="mo-asst-suggestion" onClick={onBack}>{t('agent.back')}</button>
+            <button type="button" className="mo-asst-suggestion" disabled={deciding} onClick={onBack}>{t('agent.back')}</button>
             {proposal ? (
-              <button type="button" className="mo-asst-suggestion" disabled={busy} onClick={() => {
+              <button type="button" className="mo-asst-suggestion" disabled={busy || deciding} onClick={() => {
                 clear();
                 requestAnimationFrame(() => input.current?.focus());
               }}>{t('agent.new')}</button>

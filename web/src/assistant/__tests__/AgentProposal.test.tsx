@@ -7,6 +7,7 @@ import { fixture, fixtureTransport, type RouteFixtures } from '../../api/transpo
 import { SessionGate } from '../../auth/SessionGate';
 import { setLanguage } from '../../i18n';
 import { PermissionsProvider } from '../../shell/context';
+import AgentPanel from '../AgentPanel';
 import AgentProposal from '../AgentProposal';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -40,7 +41,7 @@ function show(routes: RouteFixtures, canRead = true) {
   return { onResolved, attempts: () => transport.calls.filter(c => c.name === approve || c.name === reject) };
 }
 
-afterEach(async () => { await setLanguage('fr', document, ''); });
+afterEach(async () => { vi.unstubAllGlobals(); await setLanguage('fr', document, ''); });
 
 it('shows a non-executable preview, ignores double clicks and links only the returned record', async () => {
   const { attempts, onResolved } = show({ [approve]: done });
@@ -105,4 +106,63 @@ it('renders Arabic actions, isolated Western digits and a terminal expiry', asyn
   fireEvent.click(button);
   expect(await screen.findByText('انتهت صلاحية هذا الاقتراح.')).toBeInTheDocument();
   expect(onResolved).toHaveBeenCalledExactlyOnceWith('expired');
+});
+
+it('keeps the originating turn visible until the approval returns, then shows the next request independently', async () => {
+  const transport = fixtureTransport([fixture(mePermissions, ['sales.view'])], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    [approve]: done,
+  });
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const post = transport.post;
+  transport.post = async (...args) => {
+    const response = await post(...args);
+    if ('POST ' + args[0] === approve) await waiting;
+    return response;
+  };
+  const threadId = crypto.randomUUID();
+  const frame = (kind: string, body: object) => 'event: ' + kind + '\ndata: ' + JSON.stringify(body) + '\n\n';
+  const stream = (body: string) => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+  const preview = {
+    title: 'Devis', summary: ['Atlas'], diff: [], amounts: [{ label: 'TTC', centimes: 2400, currency: 'MAD' }],
+    records: [], needsPin: false, reversible: true,
+  };
+  const send = vi.fn().mockResolvedValueOnce(stream(
+    frame('proposal', { id, preview }) + frame('result', { threadId, state: 'awaiting_approval', code: 'approval_required' }),
+  )).mockResolvedValueOnce(stream(frame('result', { threadId: crypto.randomUUID(), state: 'blocked', code: 'customer_not_found' })));
+  vi.stubGlobal('fetch', send);
+  const back = vi.fn();
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <MemoryRouter>
+        <PermissionsProvider>
+          <AgentPanel threads={[]} onBack={back} onLink={vi.fn()} />
+        </PermissionsProvider>
+      </MemoryRouter>
+    </SessionGate>,
+  );
+  async function request(message: string) {
+    fireEvent.change(await screen.findByTestId('agent-message'), { target: { value: message } });
+    fireEvent.click(screen.getByTestId('agent-send'));
+  }
+  await request('Prépare un devis pour Atlas avec 2 S1');
+  fireEvent.click(await screen.findByTestId('agent-approve'));
+  const next = screen.getByRole('button', { name: 'Autre demande' });
+  const chat = screen.getByRole('button', { name: 'Retour au chat' });
+  expect(next).toBeDisabled();
+  expect(chat).toBeDisabled();
+  fireEvent.click(next);
+  fireEvent.click(chat);
+  expect(back).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('agent-message')).toBeNull();
+  release();
+  expect(await screen.findByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/a/ventes/devis/' + quoteId);
+  expect(next).toBeEnabled();
+  expect(chat).toBeEnabled();
+  fireEvent.click(next);
+  await request('Cherche le client ZZZ');
+  expect(await screen.findByText('Vérifiez le nom exact du client.')).toBeVisible();
+  expect(transport.calls.filter(c => c.name === approve)).toHaveLength(1);
+  expect(send).toHaveBeenCalledTimes(2);
 });

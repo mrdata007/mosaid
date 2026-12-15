@@ -13,7 +13,7 @@ import { withStepUp } from '../auth/step-up';
 import { formatBigIntMoney } from '../i18n/format';
 import { usePermissions, useShellConfig } from '../shell/context';
 
-type Props = { id: string; preview: z.infer<typeof AgentPreview>; onResolved: (state: string) => void };
+type Props = { id: string; preview: z.infer<typeof AgentPreview>; onResolved: (state: string) => void; onPending?: (pending: boolean) => void };
 type Decision = 'approve' | 'reject';
 const answer = z.strictObject({
   state: z.enum(['committing', 'executed', 'rejected', 'expired', 'failed', 'stale']),
@@ -29,7 +29,7 @@ export default function AgentProposal(props: Props) {
   return <Proposal key={props.id} {...props} />;
 }
 
-function Proposal({ id, preview, onResolved }: Props) {
+function Proposal({ id, preview, onResolved, onPending }: Props) {
   const { t } = useTranslation('assistant', { keyPrefix: 'agentCard' });
   const session = useSession();
   const query = useQueryClient();
@@ -47,6 +47,7 @@ function Proposal({ id, preview, onResolved }: Props) {
     if (busy.current || result || (retry && retry !== decision)) return;
     busy.current = true;
     setPending(true);
+    onPending?.(true);
     setError(undefined);
     let response: Result;
     try {
@@ -73,6 +74,7 @@ function Proposal({ id, preview, onResolved }: Props) {
     } finally {
       busy.current = false;
       setPending(false);
+      onPending?.(false);
     }
     if (response.state === 'committing') {
       setRetry(decision);
