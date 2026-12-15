@@ -130,6 +130,59 @@ it('keeps known movements but suppresses balances for missing and stale bank ent
   expect(f.weeks.flatMap(w => w.days.flatMap(x => x.rows))).toEqual([]);
 });
 
+it.each(['in', 'out'] as const)('keeps restricted payments (%s) out of forecast rows and sums after release', async direction => {
+  const c = await fixture();
+  await bank(c, 0);
+  const site = await owner(c, "SELECT app.create_chantier_once($1,NULL,'Private',NULL,'{}'::jsonb,'suivi',ARRAY['Work']) AS id", [randomUUID()]);
+  await db.asAdmin(async q => {
+    await q("DELETE FROM role_permissions WHERE company_id=$1 AND role_id=$2 AND permission_code='sites.view_all'",
+      [c.co.companyId, c.co.roleIds.finance]);
+    await q("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [c.p.supplier]);
+  });
+  let doc: string;
+  if (direction === 'in') {
+    doc = await invoice(c, 120000, 3);
+    // Move only the fixture's posted invoice to the hidden site.
+    await db.asAdmin(async q => {
+      await q('ALTER TABLE invoices DISABLE TRIGGER USER');
+      await q('UPDATE invoices SET project_id=$1 WHERE id=$2', [site, doc]);
+      await q('ALTER TABLE invoices ENABLE TRIGGER USER');
+    });
+  } else {
+    // The supplier bill is visible by itself, but its credit is on the restricted site.
+    const supplierDoc = async (total: number, corrects?: string) => {
+      const header = { supplier_id: c.p.supplier, supplier_ref: randomUUID(), invoice_date: day(-10),
+        total_centimes: total, vat_centimes: total / 6, ...(corrects ? { corrects_id: corrects } : { due_date: day(3) }) };
+      const lines = [{ description: 'Service', line_total_centimes: total, vat_centimes: total / 6, vat_rate_bp: 2000 }];
+      const id = (await owner(c, "SELECT app.propose_supplier_invoice($1,'scan/f.jpg',NULL,$2::jsonb,$3::jsonb,$4::app.payable_kind) AS id",
+        [randomUUID(), JSON.stringify(header), JSON.stringify(lines), corrects ? 'credit_note' : 'invoice']))!;
+      if (!corrects) await owner(c, "SELECT app.set_cgi_operation('out',$1,'GOODS')", [id]);
+      await owner(c, 'SELECT app.confirm_supplier_invoice($1)', [id]);
+      return id;
+    };
+    doc = await supplierDoc(120000);
+    const credit = await supplierDoc(12000, doc);
+    const [line] = await db.asAdmin(q => q<{ id: string }>('SELECT id FROM supplier_invoice_lines WHERE supplier_invoice_id=$1', [credit]));
+    await owner(c, "SELECT app.assign_cost_to_project('supplier_invoice_line',$1,$2)", [line!.id, site]);
+  }
+  const out = direction === 'out';
+  const visible = await paper(c, 113, 1, out);
+  const finance = () => read(c.as('finance'));
+  const before = await finance();
+  if (before.state !== 'ready') throw new Error(before.state);
+  expect(before.basis).toBe('partial');
+  expect(before.weeks[0]?.[direction]).toBe('113');
+  expect(before.weeks[0]?.days.flatMap(d => d.rows.map(r => r.id))).toEqual([visible]);
+  const payment = await paper(c, 30003, 1, out, doc);
+  expect(await finance()).toEqual(before);
+  const [link] = await db.asAdmin(q => q<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id=$1', [payment]));
+  await owner(c, 'SELECT app.release_allocation_once($1,$2,$3)', [randomUUID(), direction, link!.id]);
+  expect(await finance()).toEqual(before);
+  expect((await project(c)).weeks[0]?.days.flatMap(d => d.rows)).toContainEqual(
+    expect.objectContaining({ id: payment, centimes: '30003' }),
+  );
+}, 90_000);
+
 it('does not count pending allocations twice and reopens the invoice after a bounced cheque', async () => {
   const c = await fixture();
   await bank(c, 0);

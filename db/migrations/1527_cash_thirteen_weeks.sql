@@ -61,25 +61,19 @@ CREATE OR REPLACE FUNCTION app.money_cash_thirteen_weeks() RETURNS jsonb
                ELSE r.ref END AS reference,
              CASE r.src
                WHEN 'invoice' THEN app.has_permission('sales.view')
-                 AND app._weekly_document_visible(c, i.id, NULL, hidden)
-                 AND NOT EXISTS (
-                   SELECT 1 FROM public.invoices cr WHERE cr.company_id = c AND cr.corrects_invoice_id = i.id
-                     AND cr.kind = 'credit_note' AND cr.status = 'posted' AND cr.invoice_date <= d
-                     AND NOT app._weekly_document_visible(c, cr.id, NULL, hidden))
+                 AND i.id IS NOT NULL AND app._finance_document_visible(c, d, i.id, NULL, hidden)
                WHEN 'supplier_invoice' THEN app.has_permission('purchases.view')
-                 AND app._weekly_document_visible(c, NULL, b.id, hidden)
-                 AND NOT EXISTS (
-                   SELECT 1 FROM public.supplier_invoices cr WHERE cr.company_id = c AND cr.corrects_id = b.id
-                     AND cr.kind = 'credit_note' AND cr.status = 'confirmed' AND cr.invoice_date <= d
-                     AND NOT app._weekly_document_visible(c, NULL, cr.id, hidden))
-               WHEN 'payment_in' THEN portfolio AND p.id IS NOT NULL AND app._weekly_payment_visible(c, p.id, hidden)
-               WHEN 'payment_out' THEN portfolio AND p.id IS NOT NULL AND app._weekly_payment_visible(c, p.id, hidden)
+                 AND b.id IS NOT NULL AND app._finance_document_visible(c, d, NULL, b.id, hidden)
+               -- Like the Finance summary, check released allocations and linked
+               -- credits before any payment reaches either proofs or totals.
+               WHEN 'payment_in' THEN portfolio AND p.id IS NOT NULL AND app._finance_payment_visible(c, d, p.id, hidden)
+               WHEN 'payment_out' THEN portfolio AND p.id IS NOT NULL AND app._finance_payment_visible(c, d, p.id, hidden)
                WHEN 'issued_instrument' THEN portfolio AND ins.id IS NOT NULL
                  AND (e.project_id IS NULL OR app.can_see_project(e.project_id))
                  AND NOT EXISTS (
                    SELECT 1 FROM public.issued_instrument_allocations a
                     WHERE a.company_id = c AND a.issued_instrument_id = ins.id AND NOT a.released
-                      AND NOT app._weekly_document_visible(c, NULL, a.document_id, hidden))
+                      AND NOT app._finance_document_visible(c, d, NULL, a.document_id, hidden))
                WHEN 'pay_run' THEN wages AND (portfolio OR r.kind <> 'payroll_other')
                WHEN 'vat' THEN tax
                WHEN 'cash_recurring_item' THEN true
