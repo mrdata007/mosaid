@@ -43,6 +43,30 @@ function cents(text: string) {
 }
 
 for (const lang of ['fr', 'ar'] as const) {
+  test(`Weekly activation counts and next action · ${lang}`, async ({ page, isMobile }) => {
+    const seen = await mockApi(page, {
+      permissions: OWNER,
+      first: [
+        fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: false, exposure: false, cash: false, owner: false }),
+        fixture(moneyFinanceWeekly, { state: 'learning', today: '2026-12-15', monday: '2026-12-14', facts: [],
+          progress: { invoices: 4, instruments: 1 } }),
+      ],
+    });
+    await page.goto(`/a/finance/resume?lang=${lang}`);
+    const card = page.locator('.o-weekly');
+    await expect(card).toContainText(lang === 'ar' ? 'يكفي استيفاء أحد الشرطين' : 'Un seul de ces deux seuils suffit');
+    await expect(card.locator('dd')).toHaveText(lang === 'ar' ? ['4 من 5', '1 من 2'] : ['4 sur 5', '1 sur 2']);
+    await expect(card).toContainText(lang === 'ar' ? 'الأرصدة الافتتاحية' : 'soldes d’ouverture');
+    expect(seen.find(r => r.path === `/v1/op/${moneyFinanceWeekly.name}`)?.body).toEqual({ includeProgress: true });
+    await fits(card);
+    const action = card.getByRole('link');
+    await expect(action).toHaveCount(1);
+    await expect(action).toHaveAccessibleName(lang === 'ar' ? 'عرض الفواتير بانتظار الاعتماد' : 'Voir les factures à valider');
+    if (isMobile) await action.tap();
+    else await action.click();
+    await expect(page).toHaveURL(/\/a\/comptabilite\/factures\?f=draft/);
+  });
+
   test(`Weekly brief, proof totals and personal email consent · ${lang}`, async ({ page, isMobile }, testInfo) => {
     await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
     let subscribed = false;

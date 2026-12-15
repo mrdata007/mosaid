@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { moneyReceivableCheck, moneyReceivables, moneyRecordContact, type ReceivableRow } from '@erp/contract';
+import { accountingDashboard, moneyFinanceWeekly, moneyReceivableCheck, moneyReceivables, moneyRecordContact, type ReceivableRow } from '@erp/contract';
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { REGISTRY } from '../src/registry/index.js';
@@ -42,6 +42,28 @@ async function company() {
 const opening = (c: InvoicingCo, due: string | null, amount = 10001) =>
   ownerValue(c, "SELECT app.add_customer_open_item($1,$2,$3,'2026-09-01',$4::date) AS v",
     [c.p.customer, randomUUID().slice(0, 12), amount, due]);
+
+it('distinguishes seven unpaid items in accounting from four posted invoices in Finance', async () => {
+  const c = await company();
+  const owner = c.as('owner');
+  const progress = (who: UserCtx) => call(who, moneyFinanceWeekly.name, { includeProgress: true });
+  for (let i = 0; i < 3; i++) await opening(c, '2026-11-01');
+  const post = async () => {
+    const id = await ownerValue(c, 'SELECT app.create_invoice_once($1,$2,$3::jsonb,app.today(),app.today(),NULL) AS v',
+      [randomUUID(), c.p.customer, JSON.stringify([serviceLine(12000)])]);
+    await approveInvoiceText(db, c, id);
+    await postInvoice(db, owner, id);
+  };
+  for (let i = 0; i < 4; i++) await post();
+  for (const who of [owner, c.as('finance')]) {
+    expect(await call(who, accountingDashboard.name, {})).toMatchObject({ sales: { unpaid: { count: 7 } } });
+    expect(await progress(who)).toMatchObject({ state: 'learning', progress: { invoices: 4, instruments: 0 } });
+    expect(await call(who, moneyFinanceWeekly.name, {})).not.toHaveProperty('progress');
+  }
+  await post();
+  expect(await progress(owner)).toMatchObject({ state: 'quiet', facts: [] });
+  expect(await progress(c.as('finance'))).not.toHaveProperty('progress');
+}, 90_000);
 
 it('shows exact outstanding balances after credits, partial payment, bounce and cancellation', async () => {
   const c = await company();

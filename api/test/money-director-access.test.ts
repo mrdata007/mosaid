@@ -35,6 +35,8 @@ async function run(who: UserCtx, name: string, body: unknown = {}, ai = false) {
 }
 const read = async (who: UserCtx, ai = false) => op.output.parse(await run(who, op.name, {}, ai));
 const summary = async (who: UserCtx) => moneyFinanceWeekly.output.parse(await run(who, moneyFinanceWeekly.name));
+const progress = async (who: UserCtx) => moneyFinanceWeekly.output.parse(
+  await run(who, moneyFinanceWeekly.name, { includeProgress: true }));
 const proof = async (who: UserCtx, revision: string) => moneyFinanceWeeklyRows.output.parse(
   await run(who, moneyFinanceWeeklyRows.name, { key: 'incoming', revision, cursor: null }));
 
@@ -50,6 +52,7 @@ it('registers a strict non-shop read on every tier and never accepts a requested
   expect(isPlanReadOp(op.name)).toBe(true);
   expect(requiredPlanForOp(op.name, {})).toBeNull();
   expect(op.input.safeParse({ companyId: 'other' }).success).toBe(false);
+  expect(moneyFinanceWeekly.input.safeParse({ includeProgress: true, companyId: 'other' }).success).toBe(false);
   expect(op.output.safeParse({ ...denied, tier: 'pro' }).success).toBe(false);
   expect(op.output.safeParse({ ...denied, enabled: true }).success).toBe(false);
 });
@@ -65,6 +68,7 @@ it('uses only this company and makes a switched-off rollout indistinguishable fr
   expect(await read(as(b, 'owner'))).toEqual(denied);
   await expect(read({ ...as(a, 'owner'), companyId: b.companyId })).rejects.toThrow('not_member');
   await enable(a, 'atelier');
+  expect((await progress(as(a, 'owner'))).progress).toEqual({ invoices: 0, instruments: null });
   expect(await read(as(a, 'owner'))).toEqual({ ...full, exposure: false });
   expect(await read(as(a, 'finance'))).toEqual({ ...finance, exposure: false });
   await enable(a, 'marches');
@@ -83,6 +87,7 @@ it('requires the three finance rights, with collection.view for receivables and 
   await revoke('collection.view');
   expect(await read(who)).toEqual({ ...finance, receivables: false });
   await revoke('sales.view');
+  expect((await progress(who)).progress).toEqual({ invoices: null, instruments: 0 });
   expect(await read(who)).toEqual({ ...denied, enabled: true, cash: true, weekly: true });
   await revoke('purchases.view');
   await enable(c, 'atelier');
@@ -99,6 +104,7 @@ it('blocks AI and shared devices even when the user is the owner', async () => {
   await db.asAdmin(q => q("UPDATE enrolled_devices SET kind='shop' WHERE id=$1", [c.deviceId]));
   await expect(read(as(c, 'owner'))).rejects.toThrow('forbidden_role');
   await expect(summary(as(c, 'finance'))).rejects.toThrow('forbidden_role');
+  await expect(progress(as(c, 'finance'))).rejects.toThrow('forbidden_role');
   await expect(proof(as(c, 'finance'), 'x')).rejects.toThrow('forbidden_role');
 });
 
@@ -109,6 +115,7 @@ it('gives finance its own live proofs without granting the owner reads or email'
   const who = as(c, 'finance');
   const stale = { stale: true, nextCursor: null, rows: [] };
   expect(await summary(who)).toMatchObject({ state: 'off', facts: [] });
+  expect(await progress(who)).toEqual(await summary(who));
   expect(await proof(who, 'x')).toEqual(stale);
   await enable(c, 'pro');
   await expect(summary(as(c, 'office'))).rejects.toThrow('forbidden_role');
@@ -119,8 +126,12 @@ it('gives finance its own live proofs without granting the owner reads or email'
     [randomUUID(), customer, amount, randomUUID().slice(0, 10)]))[0]!.id);
   const a = await cheque(10101);
   expect(await summary(who)).toMatchObject({ state: 'learning', facts: [] });
+  expect((await progress(who)).progress).toEqual({ invoices: 0, instruments: 1 });
+  expect(await run(owner, moneyWeekly.name)).toEqual(await summary(owner));
+  expect((await progress(owner)).progress).toEqual({ invoices: 0, instruments: 1 });
   const b = await cheque(20202);
   const brief = await summary(who);
+  expect(await progress(who)).toEqual(brief);
   expect(brief.facts).toMatchObject([{ key: 'incoming', count: 2, centimes: '30303' }]);
   const revision = brief.facts[0]!.revision;
   const page = await proof(who, revision);
@@ -214,8 +225,10 @@ it('excludes hidden credit notes from both balances, old proofs and the five-inv
     await q('ALTER TABLE invoices ENABLE TRIGGER USER');
   });
   expect(await summary(who)).toMatchObject({ state: 'learning', facts: [] });
+  expect((await progress(who)).progress).toEqual({ invoices: 4, instruments: 0 });
   await currentInvoice();
   expect(await summary(who)).toMatchObject({ state: 'quiet', facts: [] });
+  expect(await progress(who)).toEqual(await summary(who));
   for (const { key, revision } of before.facts) {
     expect(await run(who, moneyFinanceWeeklyRows.name, { key, revision, cursor: null }))
       .toEqual({ stale: true, rows: [], nextCursor: null });

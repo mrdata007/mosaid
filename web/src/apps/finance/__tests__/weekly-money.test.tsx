@@ -61,12 +61,40 @@ describe('WeeklyMoneyBrief', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it.each([['learning', /Vos factures ouvertes/], ['quiet', /Aucune échéance à signaler/]] as const)('shows a short note without amounts for %s', async (state, note) => {
+  it.each([['learning', /Décompte indisponible/], ['quiet', /Aucune échéance à signaler/]] as const)('shows a short note without invented counts or amounts for %s', async (state, note) => {
     const { transport } = show(fixture(moneyFinanceWeekly, { ...week, state, facts: [] }), fixture(moneyWeeklyEmail, { state: 'off' }));
     expect(await screen.findByText(note)).toBeVisible();
     expect(screen.getByRole('region')).not.toHaveTextContent('DH');
+    expect(screen.getByRole('region')).not.toHaveTextContent(/sur [25]/);
     expect(await screen.findByRole('checkbox', { name: /Recevoir le lien/ })).not.toBeChecked();
     expect(transport.calls.map(c => c.name)).toEqual([moneyFinanceWeekly.name, moneyWeeklyEmail.name]);
+  });
+
+  it('shows a real zero for an eligible route and omits unavailable routes', async () => {
+    show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: 0, instruments: null } }));
+    const card = await screen.findByRole('region');
+    expect(card).toHaveTextContent('0 sur 5');
+    expect(card).toHaveTextContent('Les soldes d’ouverture sont exclus');
+    expect(card).not.toHaveTextContent('LCN');
+    expect(card).not.toHaveTextContent('deux seuils');
+    expect(within(card).queryByRole('link')).toBeNull();
+  });
+
+  it('omits invoice history when only cheques or LCN are visible', async () => {
+    await setLanguage('ar');
+    show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: null, instruments: 1 } }));
+    const card = await screen.findByRole('region');
+    expect(card).toHaveTextContent('1 من 2');
+    expect(card).not.toHaveTextContent('فواتير');
+    expect(card).not.toHaveTextContent(/[٠-٩]/);
+  });
+
+  it('explains an access restriction without suggesting an inaccessible link', async () => {
+    show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: null, instruments: null } }));
+    const card = await screen.findByRole('region');
+    expect(card).toHaveTextContent('Demandez au responsable');
+    expect(card).not.toHaveTextContent(/sur [25]/);
+    expect(within(card).queryByRole('link')).toBeNull();
   });
 
   it('keeps the four server totals separate and opens only the selected proof', async () => {
@@ -92,7 +120,7 @@ describe('WeeklyMoneyBrief', () => {
     expect(list).toHaveTextContent('49 jours de retard');
     expect(within(list).queryByRole('link')).toBeNull();
     expect(within(list).queryByRole('button')).toBeNull();
-    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{},
+    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{ includeProgress: true },
       ...ready.facts.map(({ key, revision }) => ({ key, revision, cursor: null }))]);
     await user.click(facts[0]!);
     expect(screen.queryByRole('list')).toBeNull();
@@ -112,8 +140,8 @@ describe('WeeklyMoneyBrief', () => {
     await waitFor(() => expect(screen.getByRole('list')).toHaveTextContent('FA-1'));
     expect(screen.queryByText('FA-2')).toBeNull();
     expect(screen.getByRole('button', { expanded: true })).toHaveTextContent('599,96 DH');
-    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{}, { key: 'late', revision: 'a', cursor: null },
-      { key: 'late', revision: 'a', cursor: 'cursor' }, {}, { key: 'late', revision: 'new', cursor: null }]);
+    expect(transport.calls.filter(c => c.name !== moneyWeeklyEmail.name).map(c => c.input)).toEqual([{ includeProgress: true }, { key: 'late', revision: 'a', cursor: null },
+      { key: 'late', revision: 'a', cursor: 'cursor' }, { includeProgress: true }, { key: 'late', revision: 'new', cursor: null }]);
   });
 
   it('offers retry after a read failure, then hides all figures when access is revoked', async () => {

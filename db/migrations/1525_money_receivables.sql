@@ -210,3 +210,61 @@ REVOKE ALL ON FUNCTION app._money_receivables_enabled(), app._money_receivable_r
   app.money_record_contact(uuid,text,text,date,uuid) FROM PUBLIC, app_user;
 GRANT EXECUTE ON FUNCTION app.money_receivables(text), app.money_receivable_check(uuid,text),
   app.money_record_contact(uuid,text,text,date,uuid) TO app_user;
+
+-- Preserve the strict weekly response for existing clients. Read the brief first so its
+-- access, rollout and channel checks run in the same snapshot as the optional counts.
+CREATE OR REPLACE FUNCTION app.money_finance_weekly_status(p_include_progress boolean) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    brief jsonb := app.money_finance_weekly();
+    c uuid;
+    d date;
+    hidden uuid[];
+    owner_access boolean;
+    can_in boolean;
+    can_out boolean;
+    invoices_seen int;
+    instruments_seen int;
+  BEGIN
+    IF p_include_progress IS NOT TRUE OR brief->>'state' IS DISTINCT FROM 'learning' THEN
+      RETURN brief;
+    END IF;
+    c := app.current_company_id();
+    d := app.today();
+    hidden := app.hidden_stock_locations();
+    owner_access := app.is_owner();
+    can_in := app.has_permission('payments.view');
+    can_out := app.has_permission('supplier_payments.view');
+
+    -- Mirror the bounded history gates in 1524 (owner) and 1528 (finance).
+    -- A null count means this route is unavailable. An opening balance is not an invoice.
+    IF can_in AND app.has_permission('sales.view') THEN
+      SELECT count(*)::int INTO invoices_seen FROM (
+        SELECT 1 FROM public.invoices i
+         WHERE i.company_id = c AND i.kind = 'invoice' AND i.status = 'posted' AND i.invoice_date <= d
+           AND CASE WHEN owner_access THEN app._weekly_document_visible(c, i.id, NULL, hidden)
+                    ELSE app._finance_document_visible(c, d, i.id, NULL, hidden) END
+         LIMIT 5
+      ) eligible;
+    END IF;
+    IF (can_in OR can_out) AND EXISTS (
+      SELECT 1 FROM public.companies co WHERE co.id = c AND co.plan_tier IN ('pro','marches')
+    ) THEN
+      SELECT count(*)::int INTO instruments_seen FROM (
+        SELECT 1 FROM public.payments p
+         WHERE p.company_id = c AND p.method IN ('cheque','lcn') AND p.status <> 'cancelled' AND p.paid_on <= d
+           AND ((p.direction = 'in' AND can_in) OR (p.direction = 'out' AND can_out))
+           AND CASE WHEN owner_access THEN app._weekly_payment_visible(c, p.id, hidden)
+                    ELSE app._finance_payment_visible(c, d, p.id, hidden) END
+         LIMIT 2
+      ) eligible;
+    END IF;
+    RETURN brief || jsonb_build_object('progress', jsonb_build_object(
+      'invoices', invoices_seen, 'instruments', instruments_seen));
+  END
+  $$;
+ALTER FUNCTION app.money_finance_weekly_status(boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.money_finance_weekly_status(boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.money_finance_weekly_status(boolean) TO app_user;

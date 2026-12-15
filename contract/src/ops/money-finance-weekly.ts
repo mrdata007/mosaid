@@ -1,10 +1,16 @@
+import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { moneyWeekly, moneyWeeklyRows } from './weekly-money.js';
 
 export const moneyFinanceWeekly = defineOp({
   name: 'money.finance_weekly',
-  input: moneyWeekly.input,
-  output: moneyWeekly.output,
+  input: z.strictObject({ includeProgress: z.boolean().optional() }),
+  output: moneyWeekly.output.safeExtend({
+    progress: z.strictObject({
+      invoices: z.int().min(0).max(4).nullable(),
+      instruments: z.int().min(0).max(1).nullable(),
+    }).optional(),
+  }).refine(({ state, progress }) => !progress || state === 'learning'),
 });
 
 export const moneyFinanceWeeklyRows = defineOp({

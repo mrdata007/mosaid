@@ -9,8 +9,8 @@ export const directorAccessEntry = registerOp(moneyDirectorAccess, {
 });
 
 export const financeWeeklyEntry = registerOp(moneyFinanceWeekly, {
-  sql: 'SELECT app.money_finance_weekly() AS v',
-  params: () => [],
+  sql: 'SELECT app.money_finance_weekly_status($1::boolean) AS v',
+  params: i => [i.includeProgress === true],
   guard: { allOf: ['cash.view', 'payments.view', 'supplier_payments.view'] },
   map: rows => rows[0]?.v as never,
 });
