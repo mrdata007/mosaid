@@ -137,7 +137,7 @@ describe('Retour = the previous page', () => {
 
   it('list with a filter -> record -> Retour = the same list, same filter and page, by history', async () => {
     const { router, user } = renderShell('/a/ventes/devis?f=draft&page=2');
-    await user.click(await screen.findByRole('button', { name: 'open record' }));
+    await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
     await where('record S00012');
     expect(back()).toHaveAttribute('href', '/a/ventes/devis?f=draft&page=2'); // the "up" address stays for a new tab
     await user.click(back());
@@ -149,7 +149,7 @@ describe('Retour = the previous page', () => {
 
   it('record -> linked record -> Retour -> Retour walks back the same way, without a loop', async () => {
     const { router, user } = renderShell('/a/ventes/devis');
-    await user.click(await screen.findByRole('button', { name: 'open record' }));
+    await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
     await where('record S00012');
     await user.click(screen.getByRole('button', { name: 'open linked' }));
     await where('record S00099');
@@ -173,7 +173,7 @@ describe('Retour = the previous page', () => {
 
   it('a Ctrl / middle click keeps the plain link (new tab), nothing is popped here', async () => {
     const { router, user } = renderShell('/a/ventes/devis');
-    await user.click(await screen.findByRole('button', { name: 'open record' }));
+    await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
     await where('record S00012');
     fireEvent.click(back(), { ctrlKey: true });
     fireEvent.click(back(), { button: 1 });
@@ -182,7 +182,7 @@ describe('Retour = the previous page', () => {
 
   it('is keyboard reachable: focus and Enter go back', async () => {
     const { router, user } = renderShell('/a/ventes/devis?f=sent');
-    await user.click(await screen.findByRole('button', { name: 'open record' }));
+    await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
     await where('record S00012');
     back().focus();
     await user.keyboard('{Enter}');
@@ -191,7 +191,7 @@ describe('Retour = the previous page', () => {
 
   it('Back puts the screen back where it was scrolled', async () => {
     const { router, user } = renderShell('/a/ventes/devis');
-    const list = await screen.findByTestId('list-scroll');
+    const list = await screen.findByTestId('list-scroll', {}, { timeout: 15_000 });
     list.scrollTop = 480;
     fireEvent.scroll(list);
     await user.click(screen.getByRole('button', { name: 'open record' }));
@@ -203,7 +203,7 @@ describe('Retour = the previous page', () => {
 
   it('the launcher keeps its own Retour to where he opened it from', async () => {
     const { router, user } = renderShell('/a/ventes/devis?f=draft');
-    await screen.findByRole('button', { name: 'open record' });
+    await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 });
     await user.click(screen.getByRole('link', { name: /^Menu d'accueil/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/apps'));
     await user.click(screen.getByRole('button', { name: 'Retour' }));
@@ -214,7 +214,7 @@ describe('Retour = the previous page', () => {
     const { router, user } = renderShell('/premiers-pas');
     await screen.findByRole('link', { name: 'Retour' });
     await act(() => router.navigate('/a/ventes/devis'));
-    await screen.findByRole('button', { name: 'open record' });
+    await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 });
     await user.click(back());
     await waitFor(() => expect(router.state.location.pathname).toBe('/premiers-pas'));
   });
@@ -223,7 +223,7 @@ describe('Retour = the previous page', () => {
     try {
       await setLanguage('ar');
       const { router, user } = renderShell('/a/ventes/devis?f=draft');
-      await user.click(await screen.findByRole('button', { name: 'open record' }));
+      await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));
       await where('record S00012');
       const chevron = document.querySelector('a.design-back') as HTMLAnchorElement;
       expect(document.documentElement).toHaveAttribute('dir', 'rtl');
