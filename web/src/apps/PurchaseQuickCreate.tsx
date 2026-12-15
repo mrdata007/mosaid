@@ -7,7 +7,6 @@ import { useApiClient, useOp } from '../api/query';
 import { Dialog } from '../views/dialog/Dialog';
 import type { Many2OneSource, Option } from '../views/form/types';
 import { ErrorState } from '../views/states/states';
-import './purchase-quick-create.css';
 
 type Kind = 'supplier' | 'item' | 'unit';
 
@@ -62,18 +61,34 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
     setError(null);
   }
   const dialog = name !== null && createPortal(
-    <Dialog title={t(`creation.${kind}`)} onClose={() => { if (!busy) setName(null); }}
-      buttons={[{ label: t('form.save'), primary: true, disabled: busy || !ready, onClick: () => void save() }]}>
-      <label data-quick-create={kind}>{t(kind === 'unit' ? 'creation.unitCode' : 'creation.name')}
-        <input className="o-field__input" value={name} maxLength={kind === 'unit' ? 40 : 120} onChange={(e) => setName(e.target.value)} />
+    <Dialog
+      title={t(`creation.${kind}`)}
+      centered
+      compact
+      busy={busy}
+      onClose={() => setName(null)}
+      buttons={[
+        { label: t('form.save'), primary: true, disabled: !ready, onClick: () => void save() },
+        { label: t('dialog.cancel'), onClick: () => setName(null) },
+      ]}
+    >
+      <label className="o-dialog__field" data-quick-create={kind}>
+        {t(kind === 'unit' ? 'creation.unitCode' : 'creation.name')}
+        <input className="o-field__input" value={name} required disabled={busy} maxLength={kind === 'unit' ? 40 : 120} onChange={(e) => setName(e.target.value)} />
       </label>
       {kind === 'item' && (firstUnit ? (
-        <label>{t('creation.unitCode')}<input className="o-field__input" value={unitCode} maxLength={40} onChange={(e) => setUnitCode(e.target.value)} /></label>
+        <label className="o-dialog__field">
+          {t('creation.unitCode')}
+          <input className="o-field__input" value={unitCode} required disabled={busy} maxLength={40} onChange={(e) => setUnitCode(e.target.value)} />
+        </label>
       ) : (
-        <label>{t('creation.selectUnit')}<select value={unitId} onChange={(e) => setUnit(e.target.value)}>
-          <option value="">{t('creation.selectUnit')}</option>
-          {units.data?.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-        </select></label>
+        <label className="o-dialog__field">
+          {t('creation.selectUnit')}
+          <select className="o-field__input" value={unitId} required disabled={busy || !units.data} onChange={(e) => setUnit(e.target.value)}>
+            {units.data?.length !== 1 && <option value="">{t('creation.selectUnit')}</option>}
+            {units.data?.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
+          </select>
+        </label>
       ))}
       {kind === 'item' && units.isError && <ErrorState error={units.error} onRetry={() => void units.refetch()} />}
       {error != null && <ErrorState error={error} />}

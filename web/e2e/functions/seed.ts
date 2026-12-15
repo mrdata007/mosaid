@@ -30,7 +30,7 @@ async function tryOp<T = any>(s: Session, name: string, input: object): Promise<
 
 // ---- units ---------------------------------------------------------------------------------------
 const unitId: Record<string, string> = { piece: st.catalog.piece, box: st.catalog.box };
-for (const code of ['m2', 'kg', 'h', 'ml', 'litre']) unitId[code] = (await owner.op<{ id: string }>('units.save', { code })).id;
+for (const code of ['m2', 'kg', 'h', 'ml', 'litre', 'carton']) unitId[code] = (await owner.op<{ id: string }>('units.save', { code })).id;
 const piece = unitId.piece!;
 const stockableIds = new Set<string>();
 
@@ -146,7 +146,7 @@ for (const it of allItems) {
 }
 // packaging + barcode on a few
 for (const [code, label, factor] of [['VIS45', 'Carton de 12', 12], ['CHEV8', 'Carton de 50', 50], ['PLINT', 'Botte de 10', 10]] as const) {
-  await tryOp(owner, 'items.save', { id: itemId[code], packagings: [{ unitId: st.catalog.box, factorToBase: factor, label, forSale: true, forPurchase: true }], barcodes: [{ code: `611${between(1000000000, 9999999999)}`, unitId: null }] });
+  await tryOp(owner, 'items.save', { id: itemId[code], packagings: [{ unitId: code === 'VIS45' ? unitId.carton! : st.catalog.box, factorToBase: factor, label, forSale: true, forPurchase: true }], barcodes: [{ code: `611${between(1000000000, 9999999999)}`, unitId: null }] });
 }
 log('items', Object.keys(itemId).length);
 

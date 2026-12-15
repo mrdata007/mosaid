@@ -29,7 +29,8 @@ test('crm: every function', async ({ browser }) => {
     const o = (await openMine()).find((r) => r.stageId === stages[0].id)!;
     const card = page!.getByRole('link', { name: o.name }).first();
     await card.scrollIntoViewIfNeeded();
-    const target = page!.getByText(stages[1].name, { exact: true }).first();
+    const target = page!.locator('.o-crm-col__title').getByText(stages[1].name, { exact: true });
+    await expect(target).toBeVisible();
     const cb = (await card.boundingBox())!;
     const tb = (await target.boundingBox())!;
     await page!.mouse.move(cb.x + 20, cb.y + 10);
@@ -74,7 +75,7 @@ test('crm: every function', async ({ browser }) => {
     await ready(page!);
     const st = await api.op<any[]>('crm_stages.list', {});
     expect(st.some((s) => s.name === 'Négociation')).toBe(true);
-    await expect(page!.getByText('Négociation').first()).toBeVisible();
+    await expect(page!.locator('.o-crm-col__title').getByText('Négociation', { exact: true })).toBeVisible();
   });
 
   await m.row(K, 'Card title', async () => {
@@ -90,7 +91,7 @@ test('crm: every function', async ({ browser }) => {
     await page!.goto('/a/crm/pipeline');
     await ready(page!);
     await page!.waitForTimeout(1500);
-    await page!.getByRole('button', { name: 'Nouveau' }).first().click();
+    await page!.getByRole('link', { name: 'Nouveau', exact: true }).click();
     await ready(page!);
     await expect(page!).toHaveURL(/\/a\/crm\/pipeline\/new/);
     await page!.getByLabel('Opportunité').fill('Test fonction — Nouveau');

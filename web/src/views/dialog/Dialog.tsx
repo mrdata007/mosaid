@@ -34,7 +34,16 @@ export interface DialogButton {
 }
 
 /** centered: the box sits in the middle of the frame (V-03-dialog-planifier-activite.jpg: (575 - 405) / 2 = 85). */
-export function Dialog({ title, children, buttons, onClose, centered }: { title: string; children: ReactNode; buttons: DialogButton[]; onClose: () => void; centered?: boolean }) {
+export function Dialog({ title, children, buttons, onClose, centered, compact, busy }: {
+  title: string;
+  children: ReactNode;
+  buttons: DialogButton[];
+  onClose: () => void;
+  centered?: boolean;
+  /** A short, single-column form, including forms portalled outside the current view. */
+  compact?: boolean;
+  busy?: boolean;
+}) {
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -75,7 +84,7 @@ export function Dialog({ title, children, buttons, onClose, centered }: { title:
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      onClose();
+      if (!busy) onClose();
       return;
     }
     if (e.defaultPrevented || e.key !== 'Tab') return;
@@ -89,12 +98,22 @@ export function Dialog({ title, children, buttons, onClose, centered }: { title:
 
   return (
     <div className="o-dialog-backdrop" data-centered={centered || undefined}>
-      <div ref={box} tabIndex={-1} className="o-dialog" role="dialog" aria-modal="true" aria-labelledby={id} onKeyDown={onKey}>
+      <div
+        ref={box}
+        tabIndex={-1}
+        className="o-dialog"
+        data-bureau={compact && !showStubs() ? 'dialog' : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-busy={busy || undefined}
+        aria-labelledby={id}
+        onKeyDown={onKey}
+      >
         <header className="o-dialog__header">
           <h2 id={id} className="o-dialog__title">
             {title}
           </h2>
-          <button type="button" className="o-dialog__close" aria-label={t('dialog.close')} onClick={onClose}>
+          <button type="button" className="o-dialog__close" aria-label={t('dialog.close')} disabled={busy} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>
@@ -108,7 +127,7 @@ export function Dialog({ title, children, buttons, onClose, centered }: { title:
                 type="button"
                 className={b.primary ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
                 data-destructive={b.destructive || undefined}
-                disabled={b.disabled}
+                disabled={busy || b.disabled}
                 aria-disabled={b.stub || undefined}
                 onClick={b.stub ? undefined : b.onClick}
               >
