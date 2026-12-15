@@ -13,11 +13,14 @@ import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { FilePicker } from '../../views/form/FilePicker';
 import { useToast } from '../../views/states/states';
+import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
+import type { FormAction } from '../../views/form/types';
+import { BillCheckWaitingDetail, checkIsWaiting } from './bill-check-wait';
 import type { Bill } from './fournisseurs';
 import { MoneyEvent, RefusalLine, useMoneyWrite } from './money';
 import { DuplicateBillDetail } from './bill-duplicate';
@@ -126,10 +129,17 @@ function confirmEventOf(billId: string): MoneyEvent {
 }
 
 /** FW2: the bill's supplier, number and kind (a Bill) let a duplicate_document refusal name the bill already posted. */
-type ConfirmRec = { id: string; lines?: Bill['lines']; kind?: Bill['kind']; supplierId?: string | null; supplierRef?: string | null };
+type ConfirmRec = { id: string; lines?: Bill['lines']; kind?: Bill['kind']; supplierId?: string | null; supplierRef?: string | null; fileCheck?: Bill['fileCheck'] };
 
-export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: () => void }) {
+/**
+ * Live test 2026-12-14: a bill entered without a file answered check_required here with only Confirmer / Annuler (a dead
+ * end), while the Confirmer without a store offers « Demander la vérification » (confirmBillAction.errorDialogs). The
+ * same follow-up is offered here: `requestCheck` is that same action (bills.request_check, purchases.manage), pressed
+ * through the form (`onFollow`). A request already waiting gets its « Ouvrir la demande » link instead.
+ */
+export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { rec: ConfirmRec; onClose: () => void; onFollow?: (next: FormAction<Bill>) => void; requestCheck?: FormAction<Bill> }) {
   const label = useLabel();
+  const granted = usePermissions();
   const client = useApiClient();
   const [event] = useState(() => confirmEventOf(rec.id));
   const w = useMoneyWrite(event);
@@ -151,13 +161,18 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: 
       },
       'compta:bills.confirmed' as LabelKey,
     );
+  const needsCheck = w.refusal === 'check_required';
+  const waiting = needsCheck && rec.fileCheck !== undefined && checkIsWaiting({ fileCheck: rec.fileCheck });
+  const follow = needsCheck && !waiting && onFollow && requestCheck && grants(granted, requestCheck.needs ?? []) ? requestCheck : null;
   return (
     <Dialog
       title={label(c('title'))}
       onClose={onClose}
       centered
       buttons={[
-        { label: label(w.retryable ? ('compta:money.retry' as LabelKey) : c('confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
+        follow
+          ? { label: label(follow.labelKey), primary: true, onClick: () => onFollow!(follow) }
+          : { label: label(w.retryable ? ('compta:money.retry' as LabelKey) : c('confirm')), primary: true, disabled: w.busy || w.blocked || needsCheck, onClick: submit },
         { label: label('compta:money.cancel' as LabelKey), onClick: onClose },
       ]}
     >
@@ -195,9 +210,10 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: 
         <p className="o-money__refusal" role="alert">
           {label(c('changed'))}
         </p>
-      ) : (
+      ) : waiting ? null : (
         <RefusalLine refusal={w.refusal} />
       )}
+      {waiting && rec.fileCheck && <BillCheckWaitingDetail rec={{ fileCheck: rec.fileCheck }} onClose={onClose} />}
       {/* FW2 (MOS-UX-007): the bill already posted with this number, and a link to it */}
       {w.refusal === 'duplicate_document' && rec.supplierId !== undefined && (
         <DuplicateBillDetail rec={{ id: rec.id, kind: rec.kind ?? 'invoice', supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? null }} onClose={onClose} />

@@ -17,7 +17,8 @@
     "count": "النتائج",
     "htCentimes": "المجموع دون ضريبة",
     "ttcCentimes": "المجموع مع الضريبة",
-    "openCentimes": "المبلغ المتبقي"
+    "openCentimes": "المبلغ المتبقي",
+    "toFix": "للتصحيح"
   },
   "exportFile": {
     "format": "الصيغة",

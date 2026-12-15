@@ -9,6 +9,7 @@ import { fixture, fixtureTransport } from '../../../api/transport';
 import { chatterServer } from '../../../apps/chatter-fixtures';
 import { companyServer } from '../../../apps/fixtures';
 import { draftFromSale } from '../../../apps/ventes/order-copy';
+import { lineToFix } from '../../../apps/ventes/devis.form';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
@@ -148,6 +149,53 @@ describe('form: editing', () => {
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((a) => a.textContent?.includes('La quantité doit être supérieure à zéro'))).toBe(true);
     expect(calls('quotes.update')).toHaveLength(0);
+  });
+
+  // Live test 2026-12-14: a negative quantity made the totals vanish and its message sat under the table, cut off by
+  // the sideways scroll. The message is now under the quantity itself and the totals area stays, « à corriger ».
+  it('negative quantity: the message under the quantity field, the totals stay and say « à corriger »; fixed -> amounts again', async () => {
+    const { user, calls } = renderForm(path());
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '-3');
+    expect(qty).toHaveAttribute('aria-invalid', 'true');
+    const cell = qty.closest('td')!;
+    expect(within(cell).getByRole('alert')).toHaveTextContent('La quantité doit être supérieure à zéro.');
+    expect(qty).toHaveAttribute('aria-describedby', within(cell).getByRole('alert').id);
+    const toFix = screen.getAllByText('à corriger');
+    expect(toFix).toHaveLength(3);
+    for (const dd of toFix) expect(dd.closest('.o-totals__row')).toHaveAttribute('data-pending');
+    // fixed: the amounts come back, the mark goes
+    await user.clear(qty);
+    await user.type(qty, '3');
+    expect(screen.queryByText('à corriger')).toBeNull();
+    expect(within(cell).queryByRole('alert')).toBeNull();
+    expect(document.querySelectorAll('.o-totals__row').length).toBeGreaterThan(0);
+    expect(calls('quotes.update')).toHaveLength(0);
+  });
+
+  it('after Enregistrer with a negative quantity, the lines message sits at the start of the lines box (sticky, never scrolled away)', async () => {
+    const { user } = renderForm(path());
+    const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '-1');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    // the cell says it under the field; the lines say it once more after Enregistrer
+    const msgs = await screen.findAllByText('La quantité doit être supérieure à zéro.');
+    expect(msgs.some((m) => m.closest('td[data-col="qty"]') !== null)).toBe(true);
+    // form.css: .o-lines > .o-field__error is sticky at the inline start of the scrolling lines box
+    expect(msgs.some((m) => m.matches('.o-lines > .o-field__error'))).toBe(true);
+  });
+
+  it('lineToFix: zero / negative / unreadable quantity or a negative price; empty and saved lines are fine', () => {
+    const l = (qty: string, price = '10,00', saved: { ht: number } | null = null) => ({ qty, price, saved });
+    expect(lineToFix(l('-3'))).toBe(true);
+    expect(lineToFix(l('0'))).toBe(true);
+    expect(lineToFix(l('abc'))).toBe(true);
+    expect(lineToFix(l('2', '-5,00'))).toBe(true);
+    expect(lineToFix(l('2'))).toBe(false);
+    expect(lineToFix(l('', ''))).toBe(false);
+    expect(lineToFix(l('-3', '10,00', { ht: 100 }))).toBe(false);
   });
 
   it('invalid amount and empty lines are refused before sending', async () => {
