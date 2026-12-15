@@ -50,7 +50,7 @@ import { InvoiceDueStrip } from './factures.due';
 import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
 import { InvoiceScan } from './InvoiceScan';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
-import { netOf, percentText } from './wholesale/pricing';
+import { lineAmountOf, netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -120,7 +120,27 @@ const typedOf = (l: InvoiceLine): TypedLine => ({ itemId: l.item?.value ?? null,
 // keeps Prix catalogue / Rem.% shown; another price hides them (a plain price).
 const discounted = (l: InvoiceLine) =>
   !!l.discountBp && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined && parseMoney(l.price) === netOf(l.listPriceCentimes, l.discountBp);
-/** Prix catalogue and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
+/**
+ * Live test 2026-12-14 (« 3 × 30,00 ≠ 89,99 »): a discounted line's HT is the database's one rule, qty × price before
+ * discount − Rem.%, rounded once (lineAmountOf); the net Prix shown is itself rounded to the centime, so qty × Prix may
+ * be a centime off. Then the HT cell says the real sum, in figures a person can redo. Display only: nothing is computed
+ * for saving here, the HT shown stays the database's.
+ */
+export function discountSum(l: InvoiceLine): string | null {
+  if (!discounted(l) || l.ht === null) return null;
+  const qty = parseQty(l.qty);
+  const net = parseMoney(l.price);
+  if (qty === null || net === null || lineAmountOf(qty, net) === l.ht) return null;
+  return i18n.t('factureForm.line.discountSum', {
+    ns: 'ventes',
+    qty: formatNumber2(qty).replace(/,00$/, ''),
+    list: formatNumber2(l.listPriceCentimes! / 100),
+    rate: percentText(l.discountBp!).replace(/,00$/, ''),
+    ht: formatNumber2(l.ht / 100),
+    net: formatNumber2(net / 100),
+  });
+}
+/** Prix avant remise and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
 const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
 const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
@@ -606,12 +626,14 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       },
       { id: 'qty', labelKey: k('line.qty'), widget: 'number', width: 93, get: (l) => l.qty, set: (l, v) => edited(l, { qty: String(v) }), useDisplay: shownQty },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 84, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
-      // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount)
+      // GA-09 (0717): read-only, from the saved line (drawn only when a line has a discount). Live test 2026-12-14: this
+      // column holds the price BEFORE the discount (typed on the quote, or the price list's), never the item's catalogue
+      // price, and it comes before Rem.% and the net Prix so the line reads left to right: 33,33 − 10 % = 30,00.
       { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
-      { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 128, get: (l) => l.ht },
+      { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 128, get: (l) => l.ht, useMark: discountSum },
     ],
   },
   preview: {

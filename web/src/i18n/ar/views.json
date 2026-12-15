@@ -18,7 +18,8 @@
     "htCentimes": "المجموع دون ضريبة",
     "ttcCentimes": "المجموع مع الضريبة",
     "openingCentimes": "الأرصدة الافتتاحية",
-    "openCentimes": "المبلغ المتبقي"
+    "openCentimes": "المبلغ المتبقي",
+    "toFix": "للتصحيح"
   },
   "exportFile": {
     "format": "الصيغة",

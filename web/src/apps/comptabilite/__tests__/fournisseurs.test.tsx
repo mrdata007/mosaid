@@ -530,6 +530,54 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
   });
 
+  // Live test 2026-12-14: the dialog said the bill must first be checked, with only Confirmer / Annuler (a dead end).
+  // It now offers the same « Demander la vérification » as the Confirmer without a store (same op, same right).
+  const sansPieceItems = (() => {
+    const b0 = demoBills().find((b) => b.id === FORM_BILLS.sansPiece)!;
+    return { ...b0, lines: b0.lines.map((l, i) => (i === 0 ? { ...l, itemId: '00000000-0000-4000-8000-0000000fe002' } : l)) };
+  })();
+  const askCheck = async (perms?: string[], rec: object = sansPieceItems, waiting = false) => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, rec as never));
+    const r = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`, {
+      permissions: perms,
+      first: [failure(billsConfirm, 409, 'check_required'), ...first, fixture(locationsList, places), fixture(locationsList, places)],
+    });
+    await r.user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await r.user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    if (waiting) await within(dialog).findByText(/La vérification est déjà demandée/);
+    else await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
+    return { ...r, dialog };
+  };
+
+  it('check_required in the store dialog: « Demander la vérification » replaces the dead Confirmer and sends bills.request_check', async () => {
+    const { user, calls, dialog } = await askCheck();
+    expect(within(dialog).queryByRole('button', { name: 'Confirmer' })).toBeNull();
+    const ask = within(dialog).getByRole('button', { name: 'Demander la vérification' });
+    expect(ask).toHaveClass('o-btn--primary');
+    await user.click(ask);
+    await waitFor(() => expect(calls('bills.request_check')).toHaveLength(1));
+    expect(calls('bills.request_check')[0]!.input).toEqual({ billId: FORM_BILLS.sansPiece });
+    expect(calls(billsConfirm.name)).toHaveLength(1);
+    expect(screen.queryByRole('dialog', { name: 'Confirmer la facture' })).toBeNull();
+    expect(await screen.findByText('Vérification demandée.')).toBeInTheDocument();
+  });
+
+  it('without purchases.manage (the right of « Demander la vérification »): no request button, Confirmer stays off', async () => {
+    const { calls, dialog } = await askCheck(BUYER.filter((p) => p !== 'purchases.manage'));
+    expect(within(dialog).queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+    expect(calls('bills.request_check')).toHaveLength(0);
+  });
+
+  it('a request already waiting: no second request, the link to open it in Vérification', async () => {
+    const waiting = demoBills().find((b) => b.id === FORM_BILLS.waiting)!;
+    const { dialog } = await askCheck(undefined, { ...sansPieceItems, fileCheck: waiting.fileCheck }, true);
+    expect(within(dialog).queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
+    expect(within(dialog).getByRole('link', { name: 'Ouvrir la demande de vérification' })).toHaveAttribute('href', expect.stringContaining('/a/verification/attente?c='));
+    expect(within(dialog).queryByText(/doit d'abord être vérifiée par le Vérificateur/)).toBeNull();
+  });
+
   it('one link per source, including two partial receipts of the same order', async () => {
     const po = '00000000-0000-4000-8099-000000000042';
     const lines = [1, 1, 2].map((n, i) => ({

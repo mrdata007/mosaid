@@ -20,6 +20,7 @@ import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { pageInput } from '../QueueFilters';
 import { VERIFICATION } from '../app';
+import { nextStepOf } from '../review';
 import { CheckerBadge } from '../CheckerBadge';
 import { CK, FACE_FILE, PEOPLE, VERIF_NOW, verificationServer, type VerificationOptions } from '../fixtures';
 import {
@@ -412,6 +413,50 @@ describe('review and decide', () => {
     cleanup();
     renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
     expect(await screen.findByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', expect.stringMatching(/^\/a\/comptabilite\/factures-fournisseurs\/.+/));
+  });
+
+  // Live test 2026-12-14: after approving there was no way back to the document. Once decided, the next step is said
+  // and a clear button opens the record (same rule as the link: only when the person may open it).
+  it('after Approuver on a bill: the next step in words and a button back to the bill', async () => {
+    const { user } = renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Vérification faite. Étape suivante : ouvrez la facture et appuyez sur « Confirmer ».')).toBeInTheDocument();
+    const back = screen.getByRole('link', { name: 'Ouvrir la facture' });
+    expect(back).toHaveAttribute('href', expect.stringMatching(/^\/a\/comptabilite\/factures-fournisseurs\/.+/));
+    expect(back).toHaveClass('o-btn', 'o-btn--primary');
+    // one way back, not two links
+    expect(screen.queryByRole('link', { name: 'Ouvrir la fiche' })).toBeNull();
+  });
+
+  it('after Refuser: says who must act and keeps the button back to the record', async () => {
+    const { user } = renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
+    await user.click(await screen.findByRole('button', { name: 'Refuser' }));
+    const dialog = screen.getByRole('dialog', { name: 'Refuser la vérification' });
+    await user.type(within(dialog).getByLabelText('Motif'), 'Référence fausse');
+    await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
+    expect(await screen.findByText('Demande refusée. La personne qui a demandé doit corriger la fiche, puis redemander.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir la facture' })).toBeInTheDocument();
+  });
+
+  it('a decided customer check opens the card with a button; no button for a Checker who may not open the bill', async () => {
+    renderAt(at(CK.decided));
+    expect(await screen.findByText('Vérification faite. Vous pouvez revenir à la fiche.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche' })).toHaveClass('o-btn');
+    cleanup();
+    const { user } = renderAt(at(CK.bill));
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    expect(await screen.findByText('Approuvée')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ouvrir la facture' })).toBeNull();
+    expect(screen.queryByText(/Étape suivante/)).toBeNull();
+  });
+
+  it('nextStepOf: invoices say Confirmer next; nothing while waiting or replaced', () => {
+    expect(nextStepOf('invoice', 'approved')).toEqual({ text: 'review.next.approvedInvoice', open: 'review.next.openInvoice' });
+    expect(nextStepOf('supplier_invoice', 'approved')).toEqual({ text: 'review.next.approvedInvoice', open: 'review.next.openInvoice' });
+    expect(nextStepOf('customer', 'approved')).toEqual({ text: 'review.next.approved', open: 'review.openRecord' });
+    expect(nextStepOf('invoice', 'rejected')).toEqual({ text: 'review.next.rejected', open: 'review.next.openInvoice' });
+    expect(nextStepOf('invoice', 'waiting')).toBeNull();
+    expect(nextStepOf('invoice', 'superseded')).toBeNull();
   });
 
   it('supplier with a 14-digit ICE: the warning', async () => {

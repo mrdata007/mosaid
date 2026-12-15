@@ -70,17 +70,18 @@ export function ListSummary({ count, totals, allowed, only }: {
   </section>;
 }
 
-export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean };
+/** `pending`: no amount yet, a line must be fixed first (« à corriger », muted): the totals area keeps its place. */
+export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean };
 
 export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: boolean; editor?: boolean }) {
   const { t } = useTranslation('views');
   const [expanded, setExpanded] = useState(false);
   const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
   const list = <dl className="o-totals">
-    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
+    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined} data-pending={x.pending || undefined}>
       <dt>{x.name}</dt>
-      <dd style={card && x.big ? { ['--bureau-chars' as string]: formatMoney(x.centimes).length } : undefined}>
-        <Money centimes={x.centimes} />
+      <dd style={card && x.big ? { ['--bureau-chars' as string]: (x.pending ? t('bureau.toFix') : formatMoney(x.centimes)).length } : undefined}>
+        {x.pending ? t('bureau.toFix') : <Money centimes={x.centimes} />}
       </dd>
     </div>)}
   </dl>;

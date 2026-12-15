@@ -432,7 +432,7 @@ describe('V5 screens', () => {
     line.unitPriceCentimes = 395;
     line.listPriceCentimes = 420;
     line.discountBp = 600;
-    expect(await screen.findByRole('columnheader', { name: 'Prix catalogue' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
     expect(screen.getByText('6,00')).toBeInTheDocument();
     const price = screen.getByRole('textbox', { name: 'Prix 1' });
@@ -444,9 +444,49 @@ describe('V5 screens', () => {
     expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
   });
 
-  it('GA-09: no discounted line -> no Prix catalogue / Rem.% column', async () => {
+  // Live test 2026-12-14: « Prix 30,00 | Prix catalogue 33,33 | Rem 10 | 89,99 » — 33,33 was the price typed before the
+  // discount (the item's catalogue price was 64,00) and 3 × 30,00 is not 89,99. The columns now read left to right
+  // (price before discount, Rem.%, net Prix) and the HT cell says the real sum. Stored figures untouched.
+  it('a discounted line reads: Prix avant remise 33,33, Rem.% 10, Prix 30,00, HT 89,99 = 3 × 33,33 − 10 %', async () => {
+    const { inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+    const line = inv.invoices.get(FORM_INVOICES.draft)!.lines[0]!;
+    line.qty = '3.000';
+    line.unitPriceCentimes = 3000;
+    line.listPriceCentimes = 3333;
+    line.discountBp = 1000;
+    line.htCentimes = 8999;
+    expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
+    expect(heads.indexOf('Prix avant remise')).toBeLessThan(heads.indexOf('Rem.%'));
+    expect(heads.indexOf('Rem.%')).toBeLessThan(heads.indexOf('Prix'));
+    const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
+    expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
+    expect(within(row).getByText('33,33')).toBeInTheDocument();
+    expect(within(row).getByText('10,00')).toBeInTheDocument();
+    const ht = row.querySelector('td[data-col="ht"]')!;
+    expect(ht.textContent).toMatch(/89,99/);
+    expect(ht).toHaveAttribute('data-mark', 'warning');
+    expect(ht).toHaveAttribute('title', 'Calcul de la ligne : 3 × 33,33 − 10 % = 89,99. Le prix 30,00 est arrondi au centime.');
+  });
+
+  it('a discounted line whose net price times the quantity is exact: no sum note on the HT', async () => {
+    const { inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
+    const line = inv.invoices.get(FORM_INVOICES.draft)!.lines[0]!;
+    line.qty = '2.000';
+    line.unitPriceCentimes = 9000;
+    line.listPriceCentimes = 10000;
+    line.discountBp = 1000;
+    line.htCentimes = 18000;
+    expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
+    const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
+    expect(row.querySelector('td[data-col="ht"]')).not.toHaveAttribute('data-mark');
+  });
+
+  it('GA-09: no discounted line -> no Prix avant remise / Rem.% column', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     expect(await screen.findByRole('columnheader', { name: 'Hors taxes' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Prix avant remise' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
   });

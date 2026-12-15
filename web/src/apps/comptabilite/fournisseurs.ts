@@ -500,7 +500,8 @@ const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.re
  * N7: a bill that brings items asks where the stock goes (the dialog); one without items confirms at once, as before.
  * The PIN is asked either way.
  */
-export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillDialog });
+const ConfirmBillWithCheck = (p: { rec: Bill; onClose: () => void; onFollow?: (next: FormAction<Bill>) => void }) => createElement(ConfirmBillDialog, { ...p, requestCheck: requestCheckAction });
+export const confirmBillWithStoreAction = a('confirm', { primary: true, needs: ['purchases.post'], dialog: ConfirmBillWithCheck });
 
 /** The buttons of a bill by its state (C-21: Confirmer · Annuler on a draft). */
 export function billActions(r: Bill | null): FormAction<Bill>[] {

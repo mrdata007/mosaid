@@ -18,7 +18,8 @@
     "htCentimes": "Total HT",
     "ttcCentimes": "Total TTC",
     "openingCentimes": "Soldes d'ouverture",
-    "openCentimes": "Reste à payer"
+    "openCentimes": "Reste à payer",
+    "toFix": "à corriger"
   },
   "exportFile": {
     "format": "Format",

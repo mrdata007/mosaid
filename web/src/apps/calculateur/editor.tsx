@@ -50,6 +50,7 @@ import {
 import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
+import { lineWithPending, queueSave } from './save-queue';
 import { cat, money, NO, OK, PartError, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, useStockValuedTtc, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -191,20 +192,35 @@ export function CalcEditor({ id }: { id: string }) {
   );
 }
 
-/** The save runner of one calculation (changed rows only; a big change is cut in chunks under the request limit). */
+/** The save runner of one calculation (changed rows only; a big change is cut in chunks under the request limit). The
+ * saves of one calculation wait for each other (save-queue.ts): quick edits of one person never refuse each other. */
 function useSave(e: CalcEstimate) {
   const client = useApiClient();
   const write = useCalcWrite();
-  const save = (patch: CalcPatch) =>
-    write.run(async () => {
-      let revision = e.revision;
+  const send = (patch: CalcPatch) =>
+    queueSave(e.id, e.revision, async (from) => {
+      let revision = from;
       for (const part of chunkPatch(patch)) revision = (await client.callOp(calcSave, { id: e.id, revision, patch: part })).revision;
       return revision;
     });
-  const line = (l: CalcLine, change: Partial<CalcLinePatch>) => save({ lines: { upsert: [{ ...lineToPatch(l), ...change }], remove: [] } });
-  const costs = (lines: Parameters<typeof client.callOp<typeof calcCostsSet>>[1]['lines']) => write.run(() => client.callOp(calcCostsSet, { id: e.id, revision: e.revision, lines }));
+  const save = (patch: CalcPatch) => write.run(() => send(patch));
+  const line = (l: CalcLine, change: Partial<CalcLinePatch>) => {
+    const p = lineWithPending(e.id, e.revision, lineToPatch(l), change);
+    return write.run(async () => {
+      try {
+        const to = await send({ lines: { upsert: [p.patch], remove: [] } });
+        p.done(to);
+        return to;
+      } catch (err) {
+        p.done(null);
+        throw err;
+      }
+    });
+  };
+  const costs = (lines: Parameters<typeof client.callOp<typeof calcCostsSet>>[1]['lines']) =>
+    write.run(() => queueSave(e.id, e.revision, async (revision) => (await client.callOp(calcCostsSet, { id: e.id, revision, lines })).revision));
   const price = (input: Omit<Parameters<typeof client.callOp<typeof calcPriceSet>>[1], 'id' | 'revision' | 'convertRates' | 'sections' | 'lines'> & Partial<Pick<Parameters<typeof client.callOp<typeof calcPriceSet>>[1], 'sections' | 'lines' | 'convertRates'>>) =>
-    write.run(() => client.callOp(calcPriceSet, { convertRates: true, sections: [], lines: [], ...input, id: e.id, revision: e.revision }));
+    write.run(() => queueSave(e.id, e.revision, async (revision) => (await client.callOp(calcPriceSet, { convertRates: true, sections: [], lines: [], ...input, id: e.id, revision })).revision));
   return { ...write, save, line, costs, price };
 }
 
