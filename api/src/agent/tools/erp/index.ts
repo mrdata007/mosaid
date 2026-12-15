@@ -1,4 +1,5 @@
-import { customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
+import { AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
+import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
 import { isAiChannel } from '../../../ai/channel.js';
 import type { BatchTx } from '../../../executor.js';
 import { fingerprint } from '../../../mcp/audit.js';
@@ -10,19 +11,10 @@ import { ToolStop, type Command, type Lang, type Prepared, type ReadOp } from '.
 
 type WriteTool = { [K in SalesTool]: 'write' extends keyof typeof erpSales[K] ? K : never }[SalesTool];
 type ReadTool = Exclude<SalesTool, WriteTool>;
-type Context = { token: string; threadId: string; lang: Lang; signal: AbortSignal; aiChannel: boolean };
-type Ref = { type: string; id: string };
 type Input<K extends SalesTool> = z.output<(typeof erpSales)[K]['input']>;
 
-// Only the runtime can supply this binding. It must lock and consume the approved
-// action in the SAME caller transaction as work, or replay its recorded result.
-// There is deliberately no adapter from a browser or model payload.
 export interface SalesRuntime {
   read<T>(ctx: Context, work: (tx: Pick<BatchTx,'run'>) => Promise<T>): Promise<T>;
-  withApproval(ctx: Context, tool: string, clientEventId: string, work: (tx: BatchTx, approved: {
-    tool: string; input: unknown; clientEventId: string; preview: unknown;
-    lang: Lang; requiredPermission: string; ops: readonly string[]; sourceDigest: string;
-  }) => Promise<{resultRefs: Ref[]}>): Promise<{resultRefs: readonly Ref[]}>;
 }
 
 function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, snapshot?: string[]): ReadOp {
@@ -44,62 +36,62 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends WriteTool>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
-  const ops = [...spec.reads, spec.write];
-  return {
+  const ops = Object.freeze([...spec.reads, spec.write]);
+  const requiredPermission = 'sales.manage';
+  const needsPin = opsNeedPin(ops);
+  if (needsPin) throw new ToolStop('op_not_allowed');
+  const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
+    requiredPermission,
     name, agent: 'accounting_clerk' as const, kind: 'write' as const, input: spec.input, ops,
     async propose(ctx: Context, input: Input<K>) {
       return runtime.read(ctx, async tx => {
         const snapshot: string[] = [];
-        const {preview, requiredPermission, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang);
-        return {preview, requiredPermission, sourceDigest: fingerprint(name, {snapshot, payload})};
+        const {preview, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang);
+        return {preview:AgentPreview.parse({...preview, needsPin}), sourceDigest: fingerprint(name, {snapshot, payload})};
       });
     },
-    async commit(ctx: Context, input: Input<K>, clientEventId: string) {
+    async commit(ctx: CommitContext, input: Input<K>, clientEventId: string) {
       if (ctx.aiChannel !== false || isAiChannel()) throw new ToolStop('approval_required');
       ctx.signal.throwIfAborted();
       z.uuid().parse(clientEventId);
-      return runtime.withApproval(ctx, name, clientEventId, async (tx, approved) => {
-        if (approved.tool !== name || approved.clientEventId !== clientEventId ||
-            fingerprint(name, approved.ops) !== fingerprint(name, ops) ||
-            fingerprint(name, approved.input) !== fingerprint(name, input)) throw new ToolStop('approval_required');
-        const entry = REGISTRY.get(spec.write);
-        if (!entry || !permitsSalesOp(kind, 'commit', entry)) throw new ToolStop('op_not_allowed');
-        const snapshot: string[] = [];
-        let current: Prepared;
-        try {
-          current = await prepare(kind, approved.input, reader(kind, tx, ctx.signal, snapshot), approved.lang);
-        } catch (e) {
-          if (e instanceof ToolStop) throw new ToolStop('stale_proposal');
-          throw e;
-        }
-        if (fingerprint(name, {snapshot, payload:current.payload}) !== approved.sourceDigest ||
-            current.requiredPermission !== approved.requiredPermission ||
-            fingerprint(name, current.preview) !== fingerprint(name, approved.preview)) throw new ToolStop('stale_proposal');
-        ctx.signal.throwIfAborted();
-        const payload = kind === 'createQuote' || kind === 'draftInvoice'
-          ? {...current.payload, clientEventId} : current.payload;
-        const result = await tx.run(entry, payload);
-        const refs = current.preview.records.map(record => {
-          const id = record.id ?? (kind === 'acceptQuote'
-            ? z.object({orderId:z.uuid()}).parse(result).orderId
-            : z.object({id:z.uuid()}).parse(result).id);
-          return {type:record.type, id};
-        });
-        return {resultRefs:refs};
-      });
+      const binding = ctx.approved;
+      if (!binding || !z.uuid().safeParse(binding.actionId).success ||
+          binding.tool !== name || binding.clientEventId !== clientEventId ||
+          fingerprint(name, binding.stored.logicalInput) !== fingerprint(name, input))
+        throw new ToolStop('approval_required');
+      const {tx, stored, preview} = binding;
+      const event = deriveOpEventId(clientEventId, 0);
+      if (binding.eventIdFor(0) !== event) throw new ToolStop('approval_required');
+      const entry = REGISTRY.get(spec.write);
+      if (!entry || !permitsSalesOp(kind, 'commit', entry)) throw new ToolStop('op_not_allowed');
+      const snapshot: string[] = [];
+      let current: Prepared;
+      try {
+        current = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal, snapshot), stored.lang);
+      } catch (e) {
+        if (e instanceof ToolStop) throw new ToolStop('stale_proposal');
+        throw e;
+      }
+      if (fingerprint(name, {snapshot, payload:current.payload}) !== stored.sourceDigest ||
+          current.requiredPermission !== requiredPermission ||
+          fingerprint(name, {...current.preview, needsPin}) !== fingerprint(name, preview)) throw new ToolStop('stale_proposal');
+      ctx.signal.throwIfAborted();
+      const result = z.object({id:z.uuid()}).parse(await tx.run(entry, {...current.payload, clientEventId:event}));
+      return {resultRefs:[{type:kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
     },
   };
+  return defineTool(definition);
 }
 
 function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
-  return {
+  const definition: ReadToolDef<(typeof erpSales)[K]['input']> = {
     name: kind === 'resolveCustomer' ? 'erp.resolve_customer' : 'erp.inspect_invoice',
-    agent: 'accounting_clerk' as const, kind:'read' as const, input: spec.input, ops:spec.reads,
-    async read(ctx: Context, raw: Input<K>) {
+    agent: 'accounting_clerk' as const, kind:'read' as const, input: spec.input, ops:Object.freeze([...spec.reads]),
+    async run(ctx: Context, raw: Input<K>) {
       return runtime.read(ctx, async tx => {
         const run = reader(kind, tx, ctx.signal);
         if (kind === 'resolveCustomer') {
@@ -109,7 +101,7 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
           const customer = rows[0];
           if (!customer?.active || customer.name.normalize().toLowerCase() !== name.normalize().toLowerCase())
             throw new ToolStop('customer_not_found');
-          return {resultRefs:[{type:'customer',id:customer.id}],route:'/a/ventes/clients/'+customer.id};
+          return {resultRefs:[{type:'customer',id:customer.id}],rows:[{route:'/a/ventes/clients/'+customer.id,customerId:customer.id}]};
         }
         const {invoiceId} = erpSales.inspectInvoice.input.parse(raw);
         const invoice = await run(invoicesGet,{invoiceId});
@@ -118,20 +110,17 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
         if (!(await run(meCompany,{})).invoicingLive) throw new ToolStop('not_live');
         if ((await run(invoicesMissingMentions,{invoiceId})).missing.length) throw new ToolStop('missing_mentions');
         const checks = await run(invoicesMissingChecks,{invoiceId});
-        return {resultRefs:[{type:'invoice',id:invoiceId}],route:'/a/comptabilite/factures/'+invoiceId,
-          handoff:checks.companyLegal || checks.customer || checks.firstInvoice ? 'approval' : 'invoice_post'};
+        return {resultRefs:[{type:'invoice',id:invoiceId}],rows:[{invoiceId,route:'/a/comptabilite/factures/'+invoiceId,
+          handoff:checks.companyLegal || checks.customer || checks.firstInvoice ? 'approval' : 'invoice_post'}]};
       });
     },
   };
+  return defineTool(definition);
 }
 
 export const salesTools = (runtime: SalesRuntime) => ({
   resolveCustomer:readTool('resolveCustomer', runtime),
-  createCustomer:writeTool('createCustomer', runtime),
   createQuote:writeTool('createQuote', runtime),
-  acceptQuote:writeTool('acceptQuote', runtime),
   draftInvoice:writeTool('draftInvoice', runtime),
   inspectInvoice:readTool('inspectInvoice', runtime),
-  cancelQuote:writeTool('cancelQuote', runtime),
-  cancelDraft:writeTool('cancelDraft', runtime),
 });

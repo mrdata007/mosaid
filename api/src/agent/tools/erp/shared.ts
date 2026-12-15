@@ -1,4 +1,5 @@
 import type { OpDef, OpOutput, z } from '@erp/contract';
+import type { Preview } from '../../types.js';
 import type { erpSales, SalesTool } from './catalogue.js';
 
 export type Lang = 'fr' | 'ar';
@@ -16,13 +17,5 @@ export class ToolStop extends Error {
 export interface Prepared {
   requiredPermission: string;
   payload: Record<string, unknown>;
-  preview: {
-    title: string;
-    summary: string[];
-    diff: { field: string; label: string; before: string | null; after: string | null }[];
-    amounts: { label: string; centimes: number; currency: string }[];
-    records: { type: string; id: string | null; label: string; route: string; change: 'create' | 'update' }[];
-    needsPin: boolean;
-    reversible: boolean;
-  };
+  preview: Preview;
 }
