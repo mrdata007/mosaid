@@ -26,6 +26,7 @@ import { INBOX } from './inbox/app';
 import { POSTE } from './poste/app';
 import { PAIE } from './paie/app';
 import { CALCULATEUR } from './calculateur/app';
+import { FINANCE } from './finance/app';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -54,9 +55,13 @@ export interface MenuNode {
   badge?: ComponentType;
 }
 
+/** Shell-only capabilities from a company-scoped read, never assignable permission codes. */
+export type FinanceCapability = 'finance:enabled' | 'finance:weekly' | 'finance:receivables' | 'finance:exposure' | 'finance:cash';
+
 export interface ActionDef {
   titleKey: LabelKey;
   needs: PermissionCode[];
+  capability?: FinanceCapability;
   /** At least one of these too (e.g. the Comptabilité home: any of its sections), besides `needs`. */
   anyOf?: PermissionCode[];
   /**
@@ -123,6 +128,7 @@ export interface AppDef {
   icon: AppIcon;
   hue: AppHue;
   needs: PermissionCode[];
+  capability?: FinanceCapability;
   /** At least one of these too, besides `needs` (e.g. Ventes: the office's sales.view or a rep's sales.own). */
   anyOf?: PermissionCode[];
   menu: MenuNode[];
@@ -296,7 +302,8 @@ export const VENTES: AppDef = {
 };
 
 /** The app's `needs` and, when it has one, at least one of `anyOf`. */
-export function grantsApp(granted: ReadonlySet<string>, a: Pick<AppDef, 'needs' | 'anyOf'>): boolean {
+export function grantsApp(granted: ReadonlySet<string>, a: Pick<AppDef, 'needs' | 'anyOf' | 'capability'>): boolean {
+  if (a.capability && (showStubs() || !granted.has(a.capability))) return false;
   return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
 }
 
@@ -309,10 +316,10 @@ export function siteScoped(granted: ReadonlySet<string>): boolean {
 export const planLockedToken = (tier: 'pro' | 'marches'): string => `plan-locked:${tier}`;
 
 /** The action's `needs` and, when it has one, at least one of `anyOf`; not when its plan is locked. */
-export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'plan' | 'notSiteScoped'>): boolean {
+export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'capability' | 'plan' | 'notSiteScoped'>): boolean {
   if (a.plan && granted.has(planLockedToken(a.plan))) return false;
   if (a.notSiteScoped && siteScoped(granted)) return false;
-  return grants(granted, a.needs) && (!a.anyOf || a.anyOf.some((c) => granted.has(c)));
+  return grantsApp(granted, a);
 }
 
 // ---- Comptabilité (catalogue comptabilite.md C-00 … C-77; plan §7 W3) ---------------------------------------
@@ -541,10 +548,11 @@ export const DOCUMENTS: AppDef = {
 };
 
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [ACCUEIL, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE, PAIE, CALCULATEUR];
+export const APPS: readonly AppDef[] = [ACCUEIL, FINANCE, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE, PAIE, CALCULATEUR];
 
 /** The menu without the entries whose action is not granted (or named in `hidden`); empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false, hidden: ReadonlySet<string> = new Set()): MenuNode[] {
+  if (stubs && app.capability) return [];
   const walk = (nodes: MenuNode[]): MenuNode[] =>
     nodes.flatMap((n) => {
       if (n.drop) return stubs ? [n] : [];
@@ -581,6 +589,7 @@ export function visibleApps(apps: readonly AppDef[], granted: ReadonlySet<string
 /** The app and action of a route; null for an unknown one, and for a replica-only action outside the replica build. */
 export function findAction(apps: readonly AppDef[], appId: string, actionId: string, stubs = showStubs()): { app: AppDef; action: ActionDef } | null {
   const app = apps.find((a) => a.id === appId);
+  if (stubs && app?.capability) return null;
   const action = app && Object.hasOwn(app.actions, actionId) ? app.actions[actionId] : undefined;
   if (action?.replicaOnly && !stubs) return null;
   return app && action ? { app, action } : null;

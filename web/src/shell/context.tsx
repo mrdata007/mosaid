@@ -1,6 +1,6 @@
 // What the shell needs from outside: the apps (registry), who may see what (me.permissions) and the
 // renderers of each view type (list in W7, kanban / calendar / … later). Tests inject their own.
-import { checksPage, mePermissions, planLegacy, type OpOutput } from '@erp/contract';
+import { checksPage, mePermissions, moneyDirectorAccess, planLegacy, type OpOutput } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
+import { showStubs } from '../views/replica';
 
 export interface ViewProps {
   app: AppDef;
@@ -53,7 +54,7 @@ function planTokens(tier: string | undefined): string[] {
 /** The permission codes of a granted set (without the shell's plan tokens). */
 export function codeCount(granted: ReadonlySet<string>): number {
   let n = 0;
-  for (const c of granted) if (!c.startsWith('plan-locked:')) n++;
+  for (const c of granted) if (!c.startsWith('plan-locked:') && !c.startsWith('finance:')) n++;
   return n;
 }
 
@@ -136,14 +137,25 @@ export function legacyCodesFor(legacy: LegacyModules, appId: string): string[] {
 
 /** Inside the frame (router): loads plan.legacy when the plan is below Marchés; adds back the codes on a legacy app's route. */
 export function LegacyPermissions({ children }: { children: ReactNode }) {
-  const tier = usePlan()?.tier;
+  const plan = usePlan();
+  const tier = plan?.tier;
   const q = useOp(planLegacy, {}, { enabled: tier === 'atelier' || tier === 'pro' });
   const legacy = useMemo(() => (q.data ?? []).filter((m) => m.codes.length > 0), [q.data]);
   const granted = usePermissions();
   const appId = /^\/a\/([^/]+)/.exec(useLocation().pathname)?.[1] ?? null;
   const extra = appId ? legacyCodesFor(legacy, appId) : [];
+  // The server grants individual Finance pages, including the company rollout.
+  // Only a direct link to Finance waits for this read. Other apps stay usable.
+  const eligible = !showStubs() && (plan?.isOwner || (
+    granted.has('cash.view') && granted.has('payments.view') && granted.has('supplier_payments.view')
+  ));
+  const access = useOp(moneyDirectorAccess, {}, { enabled: eligible, retry: false });
+  if (eligible && !access.isPaused && !access.isError && access.data?.enabled) {
+    for (const [name, on] of Object.entries(access.data)) if (on) extra.push('finance:' + name);
+  }
   const key = extra.join(',');
   const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
+  if (appId === 'finance' && eligible && access.isPending && !access.isPaused) return <Loading />;
   return (
     <LegacyContext.Provider value={legacy}>
       <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>

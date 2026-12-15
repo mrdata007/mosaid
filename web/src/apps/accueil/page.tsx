@@ -33,7 +33,6 @@ import { CashForecastTile } from './CashForecastTile';
 import { CalcTiles } from './CalcTiles';
 import { FitMoney, FitText, fitStyle } from './Fit';
 import { NextReceipts } from './NextReceipts';
-import { WeeklyMoneyBrief } from './WeeklyMoneyBrief';
 import { showStubs } from '../../views/replica';
 import { useApiClient, useOp } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,6 +40,7 @@ import { formatMoney, formatNumber0 } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
+import { FinanceName } from '../../shell/FinanceName';
 import { ControlPanel } from '../../views/ControlPanel';
 import {
   BuildingIcon,
@@ -482,6 +482,7 @@ export function AccueilPage() {
   // The strip opens collections when available, otherwise just overdue invoices.
   const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
   const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
+  const finance = targetUrl(apps, granted, { app: 'finance', action: 'resume' });
   const today = (
     <>
       <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
@@ -489,11 +490,7 @@ export function AccueilPage() {
         <ProfilePanel canSeeActivities={w.activities} />
         <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
       </aside>
-      {(tiles.length > 0 || !asked.some(q => q.isPending)) && company.data?.isOwner && (granted.has('payments.view') || granted.has('supplier_payments.view')) && (
-        <ErrorBoundary fallback={() => null}>
-          <WeeklyMoneyBrief />
-        </ErrorBoundary>
-      )}
+      {finance && <Link className="o-btn o-btn--secondary" to={finance}><FinanceName /></Link>}
     </>
   );
   const body = () => {
