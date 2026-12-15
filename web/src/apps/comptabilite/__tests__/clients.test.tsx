@@ -288,7 +288,7 @@ describe('payments (C-15)', () => {
       expect([...input.filters].sort()).toEqual(expected);
     });
     expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(expected);
-    expect(await screen.findByRole('button', { name: 'Comptabilisé' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Encaissé' })).toHaveAttribute('aria-pressed', 'true');
     const exactAmount = new RegExp(`^${amount}$`);
     await waitFor(() => expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(exactAmount));
     expect(document.querySelector('.o-bureau-summary .mo-money')).toHaveTextContent(exactAmount);
