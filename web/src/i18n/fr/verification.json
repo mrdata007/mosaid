@@ -107,7 +107,13 @@
     "current": "Maintenant",
     "differs": "Modifié depuis la demande",
     "changedApprove": "Approbation impossible : refusez cette demande ; une nouvelle demande sera créée pour le nouveau contenu.",
-    "openRecord": "Ouvrir la fiche"
+    "openRecord": "Ouvrir la fiche",
+    "next": {
+      "approvedInvoice": "Vérification faite. Étape suivante : ouvrez la facture et appuyez sur « Confirmer ».",
+      "approved": "Vérification faite. Vous pouvez revenir à la fiche.",
+      "rejected": "Demande refusée. La personne qui a demandé doit corriger la fiche, puis redemander.",
+      "openInvoice": "Ouvrir la facture"
+    }
   },
   "refusal": {
     "self": "Refusé par le serveur : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit la décider.",

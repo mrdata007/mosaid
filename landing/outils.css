@@ -5,8 +5,8 @@
 .calc {
   --ok-ink: #075E39;
   --ok-bg: #DFF3E9;
-  --warn-ink: #7A4700;
-  --warn-bg: #FDEBD8;
+  --warn-ink: #8A2B06; /* = app --mo-warn-ink / --mo-warn-bg (2026-12-14, orange braise): 7.34:1 */
+  --warn-bg: #FFE8DD;
   --danger-ink: #9E1029;
   --danger-bg: #FDE6EA;
   --line-strong: #85879C;

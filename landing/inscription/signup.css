@@ -26,6 +26,6 @@
 .signup-ia__body li { margin-block-end: 4px; }
 .signup-ia__body blockquote { margin: 0 0 12px; padding-block: 6px; padding-inline: 10px; border-inline-start: 4px solid #DADBE6; background: #F6F6FA; }
 .signup-ia__body strong { font-weight: 700; }
-.signup-ia__draft { display: inline-block; padding: 2px 8px; border-radius: 8px; background: #FFF3D6; color: #6B4A00; font-size: 13px; }
+.signup-ia__draft { display: inline-block; padding: 2px 8px; border-radius: 8px; background: #E7E5FE; color: #2217A3; border: 1px dashed #2217A3; font-size: 13px; }
 html[dir="rtl"] .signup-cgu { line-height: 1.5; }
 html[dir="rtl"] .signup-status { line-height: 1.6; }

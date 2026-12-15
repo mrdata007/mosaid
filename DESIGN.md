@@ -8,7 +8,7 @@ Deeper references (do not duplicate them here): `design/DESIGN-SYSTEM.md` (v0.3,
 
 1. **Picture first, text second.** An icon or big number, then a short label. One question per screen on a phone.
 2. **Phone first.** Design at 390 px, then check 1440 px. Tap targets 44 px or more.
-3. **Colour never works alone.** Every status has a colour AND a shape. Green / amber / red mean status only.
+3. **Colour never works alone.** Every status has a colour AND a shape. Green / orange / red mean status only.
 4. **Money follows rights.** No right = no figure (hide it, do not grey it). TTC is the amount to pay.
 5. **Both languages, always.** Every string in `fr` AND `ar`. Logical CSS only (no `left` / `right`). Western digits only.
 
@@ -97,15 +97,16 @@ Copies: `design/tokens.css` and `preview/tokens.css` are copies for design and t
 | Meaning | Shape | Fill | Ink (text) | Background |
 |---|---|---|---|---|
 | done, paid, OK | circle | `--mo-ok` #0B7A4B | `--mo-ok-ink` #075E39 | `--mo-ok-bg` #DFF3E9 |
-| watch, due soon | triangle | `--mo-warn` #C46A00 | `--mo-warn-ink` #7A4700 | `--mo-warn-bg` #FDEBD8 |
+| watch, due soon | triangle | `--mo-warn` #D9480F (orange braise) | `--mo-warn-ink` #8A2B06 | `--mo-warn-bg` #FFE8DD |
 | late, blocked, wrong | square | `--mo-danger` #C81E3A | `--mo-danger-ink` #9E1029 | `--mo-danger-bg` #FDE6EA |
 | in progress, sent | loop | `--mo-info` = indigo | `--mo-info-ink` #2217A3 | `--mo-info-bg` #E7E5FE |
-| draft | two-tone document | `--mo-draft` #FFC21F | `--mo-draft-ink` #6B4400 | `--mo-draft-bg` #FFF4BF + `--mo-draft-border` (1px dashed) |
+| draft | two-tone document | `--mo-draft` #B8B2FC | `--mo-draft-ink` = indigo-press #2217A3 | `--mo-draft-bg` = indigo-100 #E7E5FE + `--mo-draft-border` (1px dashed) |
 | neutral tag | none | `--mo-neutral` #5A5C70 | `--mo-neutral-ink` #3E4052 | `--mo-neutral-bg` #ECECF2 |
 
 - Component: `web/src/mosaid/Shape.tsx` (`<Shape s="ok|warn|danger|info|draft" />`, decorative, `aria-hidden`; the word beside it carries the meaning).
-- Worst status wins when several apply: red, amber, indigo loop, draft, green.
-- Amber text is always `--mo-warn-ink` (the fill fails as text).
+- 2026-12-14: owner replaced amber/yellow with orange braise + indigo draft. A draft shares the info tint: its dashed border and document shape tell it apart.
+- Worst status wins when several apply: red, orange, indigo loop, draft, green.
+- Orange text is always `--mo-warn-ink` (the fill is for shapes).
 - A grey ring (`.mo-dot`) is **not** a status: it means "empty slot" (step to come, PIN try left).
 - App tile hues (`tokens.css:62-68`): indigo, violet #7C3AED, blue #1D4ED8, teal #0E7490, pink #BE185D, slate #475569. None is a status colour.
 
@@ -125,7 +126,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | `--design-accent` | #3b2bf5 | #a49dfb |
 | `--design-on-accent` | #fff | #0e0e14 |
 | `--design-selected` / `-ink` | #e7e5fe / #2217a3 | #30295e / #d7d3ff |
-| status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffd28f / #42301e; danger #ffb4c0 / #482432; draft #ffdc85 / #41351c |
+| status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffb08a / #3a1a0d (fill #ff8a5b); danger #ffb4c0 / #482432; draft #a49dfb / #1b1846 (fill #2e2873) |
 
 - Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`.
 - Primary buttons are a vertical gradient: light `--btn-top` to `--btn-bottom` (`customer.css:1286-1296`), dark `#4a3bec` to `#2c1fb8` (`:1300-1311`). Danger uses `--btn-danger-*`. Secondary, outline and light-primary use `--btn2-*`.

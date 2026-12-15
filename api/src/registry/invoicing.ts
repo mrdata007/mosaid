@@ -240,13 +240,17 @@ export const INVOICING_ENTRIES = [
                  -- BTP-007 / FIN-04: the footer sums the POSTED documents shown (a draft or cancelled row is not
                  -- counted). An opening (kind 'opening', imported balance, posted) carries one amount (TTC, VAT not
                  -- split): in the TTC sum like its Total cell, out of the HT sum, where its cell is blank (null when
-                 -- every posted row is an opening). Revenue reports still leave openings out.
-                 (SELECT json_build_object('count', count(*)::int,
+                 -- every posted row is an opening). Revenue reports still leave openings out. With withOpening (new
+                 -- web only) openingCentimes = the openings' share of ttcCentimes, for the summary bar (TTC - openings
+                 -- next to HT, openings apart). Without it the totals are exactly the old shape (older tabs parse them).
+                 (SELECT CASE WHEN $11::boolean THEN (t.o::jsonb || jsonb_build_object('openingCentimes', t.op))::json ELSE t.o END
+                    FROM (SELECT json_build_object('count', count(*)::int,
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'posted') THEN NULL
                                                               ELSE coalesce(sum(ht_centimes) FILTER (WHERE status = 'posted' AND kind <> 'opening'), 0) END::bigint,
                                            'ttcCentimes', coalesce(sum(ttc_centimes) FILTER (WHERE status = 'posted'), 0)::bigint,
-                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
-                    FROM base) AS totals,
+                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END) AS o,
+                                 coalesce(sum(ttc_centimes) FILTER (WHERE status = 'posted' AND kind = 'opening'), 0)::bigint AS op
+                            FROM base) t) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year,
                            'displayNumber', r.display_number, 'openingRef', r.opening_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
@@ -268,7 +272,7 @@ export const INVOICING_ENTRIES = [
                             FROM base b WHERE $2::text IS NOT NULL
                            GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: (i) => [...listParams(i), i.groupKey !== null, i.groupKey?.value ?? null],
+    params: (i) => [...listParams(i), i.groupKey !== null, i.groupKey?.value ?? null, i.withOpening === true],
     guard: { permission: 'sales.view' },
     map: pageOf,
   }),

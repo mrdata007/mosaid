@@ -64,7 +64,7 @@
 }
 
 .o-credit-chip[data-colour='orange']::before {
-  background: #e99d00;
+  background: var(--o-color-warning);
 }
 
 .o-credit-chip[data-colour='red']::before {

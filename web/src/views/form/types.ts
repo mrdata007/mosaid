@@ -185,7 +185,11 @@ export interface FormAction<R> {
   /** Permissions the action needs (me.permissions); without them the action is not drawn. */
   needs?: PermissionNeeds;
   /** Opens this dialog instead of running (e.g. V5 "Créer une facture": the invoice type, then the op). */
-  dialog?: ComponentType<{ rec: R; onClose: () => void }>;
+  /**
+   * `onFollow` closes the dialog and presses another action of the form the usual way (its permission is checked by
+   * the form; e.g. "Demander la vérification" when Confirmer inside the dialog answers check_required).
+   */
+  dialog?: ComponentType<{ rec: R; onClose: () => void; onFollow?: (next: FormAction<R>) => void }>;
   /**
    * A known refusal answered by its own dialog (plain French, e.g. not_live / check_required on Confirmer),
    * with an optional follow-up button (`follow`) (e.g. "Demander la vérification").
@@ -435,7 +439,8 @@ export interface FormDef<R, D, L = unknown> {
   /** The lines table under the tabs; absent = a record without lines (e.g. a customer). */
   lines?: LinesDef<D, L>;
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
-  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[];
+  /** `pending`: a line has an error to fix; the row says « à corriger » instead of an amount (the area stays in place). */
+  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */

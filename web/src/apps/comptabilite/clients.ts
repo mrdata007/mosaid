@@ -25,6 +25,9 @@ const p = (s: string) => `compta:paiements.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
 /** Comptabilité › Factures clients (a payment's invoices; sales.view). */
 const FACTURES_PATH = '/a/comptabilite/factures';
+/** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
+const OPENING_INPUT = { withOpening: true } as const;
+const withOpening = () => OPENING_INPUT;
 const PAYMENT_PATH = '/a/comptabilite/paiements';
 const SUPPLIER_PAYMENT_PATH = '/a/comptabilite/paiements-fournisseurs';
 
@@ -112,6 +115,8 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     banner: JournalFilters,
     op: invoicesList,
     key: `compta.${kind}.list`,
+    // the summary bar shows the opening balances apart (totals.openingCentimes, sent only when asked)
+    useInput: withOpening,
     phoneCards: true,
     totalsOnly: 'posted',
     rowId: (r) => r.id,

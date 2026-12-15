@@ -365,13 +365,16 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT count(*)::int FROM base) AS total,
                  -- BTP-007 / FIN-04: the footer sums the CONFIRMED bills shown (a draft, rejected or cancelled row is
                  -- not counted). An opening bill (confirmed) carries one amount (TTC, no VAT split): in the TTC sum like
-                 -- its Total cell, out of the HT sum (null when every confirmed row is an opening).
-                 (SELECT json_build_object('count', count(*)::int,
+                 -- its Total cell, out of the HT sum (null when every confirmed row is an opening). With withOpening (new
+                 -- web only) openingCentimes = the openings' share of ttcCentimes. Without it the totals keep the old shape.
+                 (SELECT CASE WHEN $12::boolean THEN (t.o::jsonb || jsonb_build_object('openingCentimes', t.op))::json ELSE t.o END
+                    FROM (SELECT json_build_object('count', count(*)::int,
                                            'htCentimes', CASE WHEN bool_and(kind = 'opening') FILTER (WHERE status = 'confirmed') THEN NULL
                                                               ELSE coalesce(sum(total_centimes - vat_centimes) FILTER (WHERE status = 'confirmed' AND kind <> 'opening'), 0) END::bigint,
                                            'ttcCentimes', coalesce(sum(total_centimes) FILTER (WHERE status = 'confirmed'), 0)::bigint,
-                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END)
-                    FROM base) AS totals,
+                                           'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN coalesce(sum(open_c), 0)::bigint END) AS o,
+                                 coalesce(sum(total_centimes) FILTER (WHERE status = 'confirmed' AND kind = 'opening'), 0)::bigint AS op
+                            FROM base) t) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'kind', r.kind, 'status', r.status, 'number', r.number, 'year', r.year, 'supplierId', r.supplier_id,
                            'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref, 'invoiceDate', r.invoice_date, 'dueDate', r.due_date,
@@ -391,7 +394,7 @@ export const ACCOUNTING_ENTRIES = [
                                  coalesce(sum(b.open_c), 0)::bigint AS open
                             FROM base b WHERE $2::text IS NOT NULL GROUP BY 1, 2) x) AS groups
             FROM g`,
-    params: i => [...listParams(i), i.supplierId ?? null],
+    params: i => [...listParams(i), i.supplierId ?? null, i.withOpening === true],
     guard: { permission: 'purchases.view' },
     map: pageOf,
   }),

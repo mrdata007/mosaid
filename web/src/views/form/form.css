@@ -520,6 +520,26 @@
   overflow: visible;
 }
 
+/* Live test 2026-12-14: a line field's own message sits UNDER the field, in full (the cells do not wrap: it used to sit
+   beside the input, hidden), and the lines' own message stays at the visible start of the box when the table scrolls
+   sideways (it was cut at the left). */
+.o-lines__table td .o-field__error {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-lines__row:has([aria-invalid="true"]) > td {
+  vertical-align: top;
+}
+
+.o-lines > .o-field__error {
+  position: sticky;
+  inset-inline-start: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
 /* GA-13: product and description cells on quotes/orders wrap full variant names instead of clipping them */
 .o-lines__table td[data-wrap] {
   white-space: normal;

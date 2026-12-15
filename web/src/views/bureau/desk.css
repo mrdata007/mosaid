@@ -120,7 +120,7 @@ html[data-customer] [data-bureau] .o-desk-find input:focus-visible { outline: no
 .o-desk-queue i { inline-size: var(--mo-s-3); aspect-ratio: 1; border-radius: 50%; background: var(--mo-line-strong); }
 .o-desk-queue [data-status="sent"] { background: var(--mo-indigo-300); }
 .o-desk-queue :is([data-status="accepted"],[data-status="confirmed"]) { background: color-mix(in srgb,var(--design-positive-ink) 40%,var(--design-positive-bg)); }
-.o-desk-queue [data-status="expired"] { background: var(--design-draft-mark); }
+.o-desk-queue [data-status="expired"] { background: var(--o-color-warning); } /* 2026-12-14: was the yellow draft mark; expired = watch, not draft */
 .o-desk .o-desk-rail button:focus-visible { outline-color: var(--bureau-link); outline-offset: calc(-1 * var(--mo-s-2)); }
 .o-desk-body { min-inline-size: 0; min-block-size: 0; overflow: auto; display: flex; flex-direction: column; }
 .o-desk-bar {

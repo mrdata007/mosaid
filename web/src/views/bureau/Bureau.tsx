@@ -21,7 +21,27 @@ export function bureauView(app: string, key: string) {
   return modules.has(app);
 }
 
-type Sums = { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null };
+type Sums = { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null; openingCentimes?: number };
+type SumKey = 'htCentimes' | 'ttcCentimes' | 'openingCentimes' | 'openCentimes';
+
+/**
+ * The figures of the bar, side by side. invoices.list / bills.list put the imported opening balances (one amount, no
+ * HT / VAT split) inside ttcCentimes but not in htCentimes: shown as is, "Total HT 149,00" sat next to "Total TTC
+ * 311 203,80" over two different sets. When the server gives openingCentimes, the TTC shown is the invoices' own
+ * (ttc - openings, the same documents as the HT; none when there is no HT) and the openings come as their own figure,
+ * so TTC + openings = the Total column. Display only: the server's sums are not changed.
+ */
+export function summaryFigures(totals: Sums): { key: SumKey; amount: number | null | undefined }[] {
+  const opening = typeof totals.openingCentimes === 'number' && totals.openingCentimes !== 0 ? totals.openingCentimes : null;
+  const ttc = opening === null || typeof totals.ttcCentimes !== 'number' ? totals.ttcCentimes
+    : totals.htCentimes === null ? null : totals.ttcCentimes - opening;
+  return [
+    { key: 'htCentimes', amount: totals.htCentimes },
+    { key: 'ttcCentimes', amount: ttc },
+    { key: 'openingCentimes', amount: opening },
+    { key: 'openCentimes', amount: totals.openCentimes },
+  ];
+}
 
 export function ListSummary({ count, totals, allowed, only }: {
   count: number;
@@ -31,35 +51,37 @@ export function ListSummary({ count, totals, allowed, only }: {
 }) {
   const { t } = useTranslation('views');
   const label = useLabel();
-  const sums = (['htCentimes', 'ttcCentimes', 'openCentimes'] as const).flatMap(key => {
-    const column = allowed.find(c => c.groupSum === key);
-    const amount = totals[key];
+  const sums = summaryFigures(totals).flatMap(({ key, amount }) => {
+    // the openings are part of the Total column: shown when that column is
+    const column = allowed.find(c => c.groupSum === (key === 'openingCentimes' ? 'ttcCentimes' : key));
     if (!column || typeof amount !== 'number') return [];
-    return [{ key, amount, name: column.groupSumLabelKey ? label(column.groupSumLabelKey) : t(`bureau.${key}`) }];
+    const name = key === 'openingCentimes' ? t('bureau.openingCentimes') : column.groupSumLabelKey ? label(column.groupSumLabelKey) : t(`bureau.${key}`);
+    return [{ key, amount, name }];
   });
   if (sums.length === 0) return null;
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
       <div><dt>{t('bureau.count')}</dt><dd>{count}</dd></div>
-      {sums.map(({ key, amount, name }) => <div key={key}><dt>{name}</dt>
+      {sums.map(({ key, amount, name }) => <div key={key} data-sum={key}><dt>{name}</dt>
         <dd><Money centimes={amount} /></dd>
       </div>)}
     </dl>
   </section>;
 }
 
-export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean };
+/** `pending`: no amount yet, a line must be fixed first (« à corriger », muted): the totals area keeps its place. */
+export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean };
 
 export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: boolean; editor?: boolean }) {
   const { t } = useTranslation('views');
   const [expanded, setExpanded] = useState(false);
   const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
   const list = <dl className="o-totals">
-    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined}>
+    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined} data-pending={x.pending || undefined}>
       <dt>{x.name}</dt>
-      <dd style={card && x.big ? { ['--bureau-chars' as string]: formatMoney(x.centimes).length } : undefined}>
-        <Money centimes={x.centimes} />
+      <dd style={card && x.big ? { ['--bureau-chars' as string]: (x.pending ? t('bureau.toFix') : formatMoney(x.centimes)).length } : undefined}>
+        {x.pending ? t('bureau.toFix') : <Money centimes={x.centimes} />}
       </dd>
     </div>)}
   </dl>;
