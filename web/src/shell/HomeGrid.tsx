@@ -17,6 +17,7 @@ import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
 import { prefetchApp } from './app-screens';
 import { AppIcon } from './AppIcon';
+import { FinanceName } from './FinanceName';
 import { findPages } from './global-search-pages';
 import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';
@@ -83,7 +84,7 @@ export function HomeGrid() {
           <span className="o-app__icon">
             <AppIcon app={a} />
           </span>
-          <span className="o-app__caption">{label(a.nameKey)}</span>
+          <span className="o-app__caption">{a.id === 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
           {!showStubs() && <ChevronIcon className="mo-launch__arrow" />}
         </Link>
       </li>

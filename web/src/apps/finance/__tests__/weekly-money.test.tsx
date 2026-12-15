@@ -1,4 +1,4 @@
-import { moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -26,7 +26,7 @@ const invoice: WeeklyMoneyRow = {
   dueDate: '2026-10-29', status: 'posted', centimes: '59996',
 };
 const other = { ...invoice, id: '10000000-0000-4000-8000-000000000002', reference: 'FA-2', dueDate: '2026-10-28', centimes: '19999' };
-const page = (rows: WeeklyMoneyRow[], nextCursor: string | null = null) => fixture(moneyWeeklyRows, { rows, nextCursor, stale: false });
+const page = (rows: WeeklyMoneyRow[], nextCursor: string | null = null) => fixture(moneyFinanceWeeklyRows, { rows, nextCursor, stale: false });
 
 function show(...entries: FixtureEntry[]) {
   const transport = fixtureTransport(entries.some(e => e.op === moneyWeeklyEmail)
@@ -36,7 +36,7 @@ function show(...entries: FixtureEntry[]) {
   render(
     <QueryClientProvider client={client}>
       <ApiProvider client={createClient(transport)}>
-        <WeeklyMoneyBrief />
+        <WeeklyMoneyBrief owner />
       </ApiProvider>
     </QueryClientProvider>,
   );
@@ -49,24 +49,25 @@ afterEach(async () => {
 });
 
 describe('WeeklyMoneyBrief', () => {
-  it('stays silent when disabled', async () => {
-    const { client, transport } = show(fixture(moneyWeekly, { ...week, state: 'off', facts: [] }));
+  it('explains a switch disabled after navigation without exposing any figures', async () => {
+    const { client, transport } = show(fixture(moneyFinanceWeekly, { ...week, state: 'off', facts: [] }));
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole('region')).toBeNull();
-    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name]);
+    expect(await screen.findByText(/indisponible pour votre compte/)).toBeVisible();
+    expect(transport.calls.map(c => c.name)).toEqual([moneyFinanceWeekly.name]);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it.each([['learning', /Vos factures ouvertes/], ['quiet', /Aucune ligne à afficher/]] as const)('shows a short note without amounts for %s', async (state, note) => {
-    const { transport } = show(fixture(moneyWeekly, { ...week, state, facts: [] }), fixture(moneyWeeklyEmail, { state: 'off' }));
+    const { transport } = show(fixture(moneyFinanceWeekly, { ...week, state, facts: [] }), fixture(moneyWeeklyEmail, { state: 'off' }));
     expect(await screen.findByText(note)).toBeVisible();
     expect(screen.getByRole('region')).not.toHaveTextContent('DH');
     expect(await screen.findByRole('checkbox', { name: /Recevoir le lien/ })).not.toBeChecked();
-    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
+    expect(transport.calls.map(c => c.name)).toEqual([moneyFinanceWeekly.name, moneyWeeklyEmail.name]);
   });
 
   it('keeps the four server totals separate and opens only the selected proof', async () => {
-    const { user, transport } = show(fixture(moneyWeekly, ready), page([other, invoice]));
+    const { user, transport } = show(fixture(moneyFinanceWeekly, ready), page([other, invoice]));
     const card = await screen.findByRole('region');
     expect(card).toHaveTextContent('14/12/2026 – 20/12/2026');
     expect(card).toHaveTextContent('Mis à jour le 16/12/2026');
@@ -87,9 +88,9 @@ describe('WeeklyMoneyBrief', () => {
 
   it('restarts at page one with the new revision after a change and drops prior rows', async () => {
     const { user, transport } = show(
-      fixture(moneyWeekly, ready), page([other], 'cursor'),
-      fixture(moneyWeeklyRows, { stale: true, nextCursor: null, rows: [] }),
-      fixture(moneyWeekly, { ...ready, facts: [{ key: 'late', revision: 'new', count: 1, centimes: '59996' }] }),
+      fixture(moneyFinanceWeekly, ready), page([other], 'cursor'),
+      fixture(moneyFinanceWeeklyRows, { stale: true, nextCursor: null, rows: [] }),
+      fixture(moneyFinanceWeekly, { ...ready, facts: [{ key: 'late', revision: 'new', count: 1, centimes: '59996' }] }),
       page([invoice]),
     );
     await user.click(await screen.findByRole('button', { name: /Retard/ }));
@@ -103,8 +104,8 @@ describe('WeeklyMoneyBrief', () => {
   });
 
   it('offers retry after a read failure, then hides all figures when access is revoked', async () => {
-    const { user, client } = show(failure(moneyWeekly, 500, 'internal'), fixture(moneyWeekly, ready),
-      failure(moneyWeeklyRows, 403, 'forbidden_role'), fixture(moneyWeekly, { ...week, state: 'off', facts: [] }));
+    const { user, client } = show(failure(moneyFinanceWeekly, 500, 'internal'), fixture(moneyFinanceWeekly, ready),
+      failure(moneyFinanceWeeklyRows, 403, 'forbidden_role'), fixture(moneyFinanceWeekly, { ...week, state: 'off', facts: [] }));
     await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
     await user.click(await screen.findByRole('button', { name: /Retard/ }));
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
@@ -115,7 +116,7 @@ describe('WeeklyMoneyBrief', () => {
   it('isolates exact amounts beyond safe JS integers in Arabic and keeps Western digits', async () => {
     await setLanguage('ar');
     const centimes = '9007199254740993';
-    const { user } = show(fixture(moneyWeekly, { ...ready, facts: [{ key: 'late', revision: 'a', count: 1, centimes }] }), page([{ ...invoice, centimes }]));
+    const { user } = show(fixture(moneyFinanceWeekly, { ...ready, facts: [{ key: 'late', revision: 'a', count: 1, centimes }] }), page([{ ...invoice, centimes }]));
     const card = await screen.findByRole('region', { name: 'أموالك هذا الأسبوع' });
     expect(document.documentElement.dir).toBe('rtl');
     await user.click(screen.getByRole('button', { name: /تأخر/ }));
@@ -131,7 +132,7 @@ describe('WeeklyMoneyBrief', () => {
 describe('WeeklyMoneyBrief email consent', () => {
   it('waits for explicit consent, then reads back each change from the server', async () => {
     const { user, transport } = show(
-      fixture(moneyWeekly, ready),
+      fixture(moneyFinanceWeekly, ready),
       fixture(moneyWeeklyEmail, { state: 'off' }),
       fixture(moneySetWeeklyEmail, { state: 'on' }),
       fixture(moneyWeeklyEmail, { state: 'on' }),
@@ -140,7 +141,7 @@ describe('WeeklyMoneyBrief email consent', () => {
     );
     const box = await screen.findByRole('checkbox', { name: /lundi.*en français, sans montant/ });
     expect(box).not.toBeChecked();
-    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
+    expect(transport.calls.map(c => c.name)).toEqual([moneyFinanceWeekly.name, moneyWeeklyEmail.name]);
     await user.click(box);
     await waitFor(() => expect(box).toBeChecked());
     await user.click(box);
@@ -152,7 +153,7 @@ describe('WeeklyMoneyBrief email consent', () => {
   });
 
   it('shows only a verification note for an unverified address', async () => {
-    const { transport } = show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'unverified' }));
+    const { transport } = show(fixture(moneyFinanceWeekly, ready), fixture(moneyWeeklyEmail, { state: 'unverified' }));
     expect(await screen.findByText(/Confirmez votre adresse e-mail/)).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(transport.calls.some(c => c.name === moneySetWeeklyEmail.name)).toBe(false);
@@ -162,16 +163,16 @@ describe('WeeklyMoneyBrief email consent', () => {
     ['unavailable', fixture(moneyWeeklyEmail, { state: 'unavailable' })],
     ['read error', failure(moneyWeeklyEmail, 500, 'internal')],
   ] as const)('leaves the brief intact without an email control on %s', async (_, response) => {
-    const { client, transport } = show(fixture(moneyWeekly, ready), response);
+    const { client, transport } = show(fixture(moneyFinanceWeekly, ready), response);
     expect(await screen.findByRole('region')).toHaveTextContent('799,95 DH');
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(transport.calls.map(c => c.name)).toEqual([moneyWeekly.name, moneyWeeklyEmail.name]);
+    expect(transport.calls.map(c => c.name)).toEqual([moneyFinanceWeekly.name, moneyWeeklyEmail.name]);
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it.each(['on', 'off'] as const)('checks the server after a lost response and displays the actual %s state', async (state) => {
-    const { user } = show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'off' }),
+    const { user } = show(fixture(moneyFinanceWeekly, ready), fixture(moneyWeeklyEmail, { state: 'off' }),
       failure(moneySetWeeklyEmail, 500, 'internal'), fixture(moneyWeeklyEmail, { state }));
     const box = await screen.findByRole('checkbox');
     await user.click(box);
@@ -182,7 +183,7 @@ describe('WeeklyMoneyBrief email consent', () => {
 
   it('explains French link-only delivery in Arabic', async () => {
     await setLanguage('ar');
-    show(fixture(moneyWeekly, ready), fixture(moneyWeeklyEmail, { state: 'on' }));
+    show(fixture(moneyFinanceWeekly, ready), fixture(moneyWeeklyEmail, { state: 'on' }));
     expect(await screen.findByRole('checkbox', { name: /رابط الملخص.*الاثنين.*بالفرنسية دون مبالغ/ })).toBeChecked();
     expect(document.documentElement.dir).toBe('rtl');
   });
