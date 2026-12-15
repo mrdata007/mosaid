@@ -17,6 +17,7 @@ import sun from '../assets/theme/sun.svg';
 import moon from '../assets/theme/moon.svg';
 import signOut from '../assets/theme/log-out.svg';
 import { MosaidLogo } from './MosaidLogo';
+import { inAppBack } from './in-app-history';
 import type { ReactNode } from 'react';
 
 function Appearance() {
@@ -135,6 +136,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const origin = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : null;
   const preview = Boolean(record?.endsWith('/apercu'));
   const gridOrigin = permittedOrigin(loc.state?.gridOrigin) ? loc.state.gridOrigin : null;
+  // the "up" destination: used when there is no in-app page behind this one (see the Back link below)
   function backDestination() {
     if (preview) return loc.pathname.slice(0, -'/apercu'.length);
     if (record) return origin ?? base;
@@ -206,7 +208,22 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             <ChevronIcon />
           </button>
         ) : (
-          <Link className="design-back" aria-label={t('back')} title={t('back')} to={backDestination()} state={preview ? loc.state : undefined}>
+          <Link
+            className="design-back"
+            aria-label={t('back')}
+            title={t('back')}
+            to={backDestination()}
+            state={preview ? loc.state : undefined}
+            onClick={(event) => {
+              // owner 2026-12-15: the page he was on just before, like the browser's Back (filters, scroll, tab);
+              // the "up" address above only when this tab has no in-app page behind (fresh tab, deep link, reload
+              // of the first page) and for a new tab / middle click
+              if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (!inAppBack()) return;
+              event.preventDefault();
+              void navigate(-1);
+            }}
+          >
             <ChevronIcon />
           </Link>
         )}

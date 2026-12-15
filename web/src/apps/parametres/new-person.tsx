@@ -12,6 +12,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { AccessSheetDialog } from '../../auth/AccessSheetDialog';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
+import { leaveTo } from '../../shell/in-app-history';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
 import { normalizePhone, roleChoices, roleLabel, withoutPackRoles } from './logic';
@@ -112,7 +113,7 @@ export function NewPersonPage() {
             <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void save()}>
               {t('newPerson.save')}
             </button>
-            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => navigate('/a/parametres/utilisateurs')}>
+            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => leaveTo(navigate, '/a/parametres/utilisateurs')}>
               {t('newPerson.cancel')}
             </button>
             <Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} heading={false} />

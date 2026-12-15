@@ -17,6 +17,7 @@ import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import { OPS_COUNT } from './ops-count';
+import { HistoryTrail } from './HistoryTrail';
 import './shell.css';
 import './plan.css';
 
@@ -128,6 +129,7 @@ export function Shell() {
   return (
     <ToastProvider>
       <WarmPermissions />
+      <HistoryTrail />
       <PlanProvider>
         <PlanGate />
       </PlanProvider>

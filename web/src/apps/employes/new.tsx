@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
+import { leaveTo } from '../../shell/in-app-history';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
 import { FacePicker, Field, uploadFace } from '../parametres/ui';
@@ -67,7 +68,7 @@ export function NewEmployeePage() {
             <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void save()}>
               {t('new.save')}
             </button>
-            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => navigate('/a/employes/employes')}>
+            <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => leaveTo(navigate, '/a/employes/employes')}>
               {t('new.cancel')}
             </button>
             <Breadcrumbs crumbs={[{ label: t('menu.employes'), to: '/a/employes/employes' }, { label: t('new.title') }]} heading={false} />
