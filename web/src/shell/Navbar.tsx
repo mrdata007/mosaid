@@ -111,7 +111,7 @@ function AppSections({ app }: { app: AppDef }) {
   const menu = visibleMenu(app, granted, showStubs(), hidden);
   const sections = !showStubs() && app.id === 'marches' && menu.length > 7 ? procurementSections(menu) : menu;
   return (
-    <ul className="o-navbar__sections">
+    <ul className="o-navbar__sections" data-app={app.id}>
       {app.id === 'finance' && menu.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
       {sections.map((section) => (
         <li key={section.id} data-current={containsAction(section, current) || undefined}>

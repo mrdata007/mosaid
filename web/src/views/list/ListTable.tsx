@@ -261,7 +261,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const isExpanded = expand !== undefined && (p.expandedRows?.has(id) ?? false);
     const Detail = expand?.render;
     const openButton = p.openRowLabel && (
-      <button type="button" className="o-btn o-btn--secondary" onClick={e => { e.stopPropagation(); p.onOpen(id, r); }}>
+      <button type="button" className="o-list__open" onClick={e => { e.stopPropagation(); p.onOpen(id, r); }}>
         {label(p.openRowLabel)}
       </button>
     );

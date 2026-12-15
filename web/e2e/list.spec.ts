@@ -17,7 +17,7 @@ async function ready(page: Page, path: string) {
 test('Devis list: 80 rows, sort by Total, next page, open a row', async ({ page }) => {
   await ready(page, '/a/ventes/devis');
   await expect(page.locator('tr.o-list__row')).toHaveCount(80);
-  await page.getByRole('button', { name: 'Total' }).click();
+  await page.getByRole('button', { name: 'Total', exact: true }).click();
   await expect(page).toHaveURL(/sort=total/);
   await page.getByRole('button', { name: 'Suivant' }).click();
   await expectPager(page, '81-95', 95);

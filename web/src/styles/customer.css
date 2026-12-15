@@ -521,6 +521,12 @@ html[data-customer]:lang(ar) {
   font-weight: 600;
 }
 .design-path .o-navbar__sections:has(> li:nth-child(7)) .o-navbar__item { padding-inline: var(--mo-s-2); }
+@media (width < 84em) {
+  .design-path .o-navbar__sections[data-app="paie"]:has(> li:nth-child(6)) .o-navbar__item {
+    font-size: var(--mo-text-sm);
+    padding-inline: var(--mo-s-1);
+  }
+}
 .design-path .o-navbar__sections button.o-navbar__item::after {
   content: "";
   inline-size: .4em;
