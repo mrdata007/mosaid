@@ -166,22 +166,100 @@ it('rechecks consent before retrying the same event, even with the default claim
   expect(await mailer('SELECT * FROM app.lifecycle_claim() WHERE event=$1', [event])).toEqual([]);
 });
 
-it('does not transfer consent or a queued message to a new owner', async () => {
-  const { co, owner } = await ready();
-  expect(await enqueue()).toBe(1);
+async function successorFor({ co, owner }: Company) {
   const successor = { ...owner, userId: co.userIds.admin };
   await sql('INSERT INTO auth.credentials(user_id,email,email_verified_at) VALUES ($1,$2,now())',
     [successor.userId, `${successor.userId}@mosaid.test`]);
+  return successor;
+}
+
+async function transfer({ co }: Company, from: UserCtx, to: UserCtx) {
+  const [request] = await db.asUser(from, q => q<{ id: string }>(
+    'SELECT app.request_owner_transfer($1, $2) AS id', [to.userId, co.roleIds.admin],
+  ));
+  await db.asUser(to, q => q('SELECT app.confirm_owner_transfer($1)', [request!.id]));
+}
+
+it('does not transfer consent or a queued message to a new owner', async () => {
+  const c = await ready();
+  expect(await enqueue()).toBe(1);
+  const successor = await successorFor(c);
   // Atomic role swap, preserving the single-owner constraint (1085).
   await sql(`UPDATE public.memberships SET role_id = CASE WHEN user_id=$2 THEN $4::uuid ELSE $5::uuid END
              WHERE company_id=$1 AND user_id IN ($2,$3)`,
-    [co.companyId, owner.userId, successor.userId, co.roleIds.admin, co.roleIds.owner]);
+    [c.co.companyId, c.owner.userId, successor.userId, c.co.roleIds.admin, c.co.roleIds.owner]);
   expect(await preference(successor)).toEqual({ state: 'off' });
   expect(await claim()).toEqual([]);
   expect(await enqueue()).toBe(0);
   await preference(successor, true);
   expect(await enqueue()).toBe(1);
   expect(await claim()).toMatchObject([{ recipient: `${successor.userId}@mosaid.test` }]);
+});
+
+it.each(['ownership', 'verified address', 'verification timestamp'] as const)(
+  'requires fresh consent after the original %s returns, even with a pending event',
+  async change => {
+    const c = await ready();
+    expect(await enqueue()).toBe(1);
+    const queued = await sql<{ id: string }>(
+      "SELECT id FROM app.lifecycle_event_outbox WHERE company_id=$1 AND user_id=$2 AND event=$3 AND status='pending'",
+      [c.co.companyId, c.owner.userId, event],
+    );
+    expect(queued).toHaveLength(1);
+    if (change === 'ownership') {
+      const successor = await successorFor(c);
+      // Both nominees need a PIN and a verified recovery address (1086).
+      await sql("UPDATE auth.credentials SET pin_hash='scrypt$h', pin_salt='s', pin_set_at=now() WHERE user_id IN ($1,$2)",
+        [c.owner.userId, successor.userId]);
+      expect(await preference(c.owner)).toEqual({ state: 'on' });
+      await transfer(c, c.owner, successor);
+      expect(await preference(successor)).toEqual({ state: 'off' });
+      expect(await enqueue()).toBe(0); // B never opts in. Keep A's event unclaimed until A returns.
+      await transfer(c, successor, c.owner);
+    } else {
+      // Reuse the exact verification timestamp. A hash + verified_at comparison alone would match again.
+      const verifiedAt = async () => (await sql<{ stamp: string }>(
+        'SELECT email_verified_at::text AS stamp FROM auth.credentials WHERE user_id=$1', [c.owner.userId],
+      ))[0]!.stamp;
+      const stamp = await verifiedAt();
+      expect(stamp).toBeTruthy();
+      if (change === 'verified address') {
+        for (const address of [`other-${c.email}`, c.email]) {
+          await sql('UPDATE auth.credentials SET email=$2 WHERE user_id=$1', [c.owner.userId, address]);
+          expect(await verifiedAt()).toBe(stamp);
+        }
+      } else {
+        await sql('UPDATE auth.credentials SET email_verified_at=NULL WHERE user_id=$1', [c.owner.userId]);
+        expect(await preference(c.owner)).toEqual({ state: 'unverified' });
+        await sql('UPDATE auth.credentials SET email_verified_at=$2 WHERE user_id=$1', [c.owner.userId, stamp]);
+        expect(await verifiedAt()).toBe(stamp);
+      }
+    }
+    expect.soft(await preference(c.owner)).toEqual({ state: 'off' });
+    expect.soft(await claim()).toEqual([]);
+    // The old event's dedupe key and the first Monday's next_check must not mask a stale subscription.
+    await clock(7, '08:00');
+    expect(await enqueue()).toBe(0);
+    expect(await claim()).toEqual([]);
+    expect(await preference(c.owner, true)).toEqual({ state: 'on' });
+    expect(await enqueue()).toBe(1);
+    const fresh = await claim();
+    expect(fresh).toMatchObject([{ recipient: c.email }]);
+    expect(fresh[0]!.id).not.toBe(queued[0]!.id);
+  },
+);
+
+it('never delivers an event queued under earlier consent when the owner opts back in before claim', async () => {
+  const c = await ready();
+  expect(await enqueue()).toBe(1);
+  expect(await preference(c.owner, false)).toEqual({ state: 'off' });
+  expect(await preference(c.owner, true)).toEqual({ state: 'on' });
+  expect(await claim()).toEqual([]);
+  expect(await sql('SELECT status FROM app.lifecycle_event_outbox WHERE company_id=$1 AND event=$2',
+    [c.co.companyId, event])).toEqual([{ status: 'expired' }]);
+  await clock(7, '08:00');
+  expect(await enqueue()).toBe(1);
+  expect(await claim()).toMatchObject([{ recipient: c.email }]);
 });
 
 it.each(['opt-out', 'unverified', 'new address', 'rollout off', 'test company', 'quiet'])(

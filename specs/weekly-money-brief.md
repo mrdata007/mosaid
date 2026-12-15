@@ -73,14 +73,18 @@ retry, never zero. No amounts in URLs, logs or persistent browser cache.
 ## Optional French email (off by default)
 
 The owner can opt in and out on Accueil. Separate operations `money.weekly_email` and
-`money.set_weekly_email` accept no recipient, tenant or rollout input. The consent belongs
-to the current verified address and owner. A change of owner or verified address needs
-fresh consent. Only preferences and lifecycle delivery state are written.
+`money.set_weekly_email` accept no recipient, tenant or rollout input. Consent belongs to
+one continuous period of ownership and one verified address. A transfer revokes the
+departing owner's consent for that company immediately, even if the same owner returns.
+Changing the address or losing verification revokes consent across the person's companies.
+Restoring the original address or verification requires a fresh opt-in. Only preferences
+and lifecycle delivery state are written.
 
 The lifecycle timer checks up to 25 subscriptions per minute from Monday 08:00
 Africa/Casablanca. A quiet or insufficient history gets no message. The outbox key covers
-the event, company, owner and Monday. On claim, including retries, recheck current facts,
-week, owner, company switch, plan access, verified address and consent. A transient failure
+the event, company, owner and Monday. On claim, including retries, require the original
+subscription to still hold that event ID. A later opt-in cannot revive pending mail.
+Recheck current facts, week, owner, company switch, plan access and verified address. A transient failure
 for one company is retried separately. Existing at-least-once delivery and expiry apply.
 
 Before enabling, the lead must map `weekly_money_brief` in the lifecycle workflow to the
