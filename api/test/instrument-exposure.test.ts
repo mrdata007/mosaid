@@ -10,7 +10,7 @@ import { REGISTRY } from '../src/registry/index.js';
 let db: TestDb;
 beforeAll(async () => {
   db = await createTestDb();
-  await db.db.exec(await readFile(join(MIGRATIONS_DIR, '1526_instrument_exposure.sql'), 'utf8'));
+  await db.db.exec(await readFile(join(MIGRATIONS_DIR, '1538_instrument_exposure.sql'), 'utf8'));
 }, 300_000);
 afterAll(async () => { await db?.db.close(); });
 
@@ -209,7 +209,7 @@ it('restores the gross invoice effect of a cheque with withholding, while its fa
   await postInvoice(db, c.as('owner'), doc);
   const paper = await pay(c, 'cheque', 100000);
   await value(c, "SELECT app.allocate_payment_once($1,'in',$2,$3,100000,$4::jsonb) AS v",
-    [randomUUID(), paper, doc, JSON.stringify({ gross_centimes: 120000, certificate_ref: 'RAS-1526' })]);
+    [randomUUID(), paper, doc, JSON.stringify({ gross_centimes: 120000, certificate_ref: 'RAS-1538' })]);
   expect(await ready(c)).toMatchObject({
     pendingCentimes: '100000', items: [{ id: paper, unallocatedCentimes: '0', ifUnpaidCentimes: '120000',
       invoices: [{ id: doc, appliedCentimes: '100000', openCentimes: '0', ifUnpaidCentimes: '120000' }] }],
