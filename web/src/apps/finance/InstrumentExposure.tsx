@@ -63,7 +63,7 @@ export function InstrumentExposure() {
   const [input, setInput] = useState<OpInput<typeof moneyInstrumentExposure>>({});
   const query = useOp(moneyInstrumentExposure, input, { retry: false });
   const { data } = query;
-  if (query.error?.status === 403 || data?.state === 'off') return null;
+  if (query.error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
   if (query.isError || query.isPaused) {
     return (
       <div role="alert" className="o-exposure">

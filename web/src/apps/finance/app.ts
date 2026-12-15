@@ -8,10 +8,14 @@ export const FINANCE: AppDef = {
   icon: 'documents',
   hue: 'teal',
   needs: [],
-  capability: 'finance:weekly',
-  menu: [{ id: 'resume', labelKey: 'accueil:finance.weekly', action: 'resume' }],
+  capability: 'finance:enabled',
+  menu: [
+    { id: 'resume', labelKey: 'accueil:finance.weekly', action: 'resume' },
+    { id: 'instruments', labelKey: 'accueil:exposure.menu', action: 'instruments' },
+  ],
   loadScreens: () => import('./screens').then(x => x.SCREENS),
   actions: {
     resume: { titleKey: 'accueil:finance.weekly', needs: [], capability: 'finance:weekly', views: [] },
+    instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
   },
 };

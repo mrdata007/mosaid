@@ -4,7 +4,7 @@ import { APPS, findAction, firstAction, grantsAction, grantsApp, visibleApps, vi
 import { FINANCE } from '../app';
 
 describe('Mosaid Finance navigation', () => {
-  const allowed = new Set(['finance:weekly']);
+  const allowed = new Set(['finance:enabled', 'finance:weekly']);
   const resume = FINANCE.actions.resume!;
 
   it('requires the company capability even when every assignable permission is granted', () => {
@@ -20,6 +20,14 @@ describe('Mosaid Finance navigation', () => {
     expect(firstAction(FINANCE, allowed)).toBe('resume');
     expect(findAction(APPS, 'finance', 'resume')).toEqual({ app: FINANCE, action: resume });
     expect(visibleMenu(FINANCE, allowed).map(n => n.action)).toEqual(['resume']);
+  });
+
+  it('offers cheques and LCN only to users with portfolio access', () => {
+    const action = FINANCE.actions.instruments!;
+    expect(grantsAction(allowed, action)).toBe(false);
+    const portfolio = new Set([...allowed, 'finance:exposure']);
+    expect(findAction(APPS, 'finance', 'instruments')).toEqual({ app: FINANCE, action });
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'instruments']);
   });
 
   it('keeps the customer route and menu out of the replica', () => {

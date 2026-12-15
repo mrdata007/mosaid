@@ -38,6 +38,7 @@
   },
   "finance": {
     "app": "Mosaid Finance",
+    "pageUnavailable": "Cette page n’est pas disponible pour votre compte.",
     "beta": "Bêta",
     "weekly": "Résumé de la semaine",
     "description": "Votre directeur financier",
@@ -281,6 +282,7 @@
     "open": "Voir la prévision"
   },
   "exposure": {
+    "menu": "Chèques et LCN",
     "title": "Chèques et LCN clients",
     "today": "Situation au {{date}}",
     "refresh": "Actualiser",
