@@ -167,5 +167,9 @@
     "dismiss": "Fermer"
   },
   "sectionsMore": "Plus",
-  "sectionsMoreNamed": "Plus de menus"
+  "sectionsMoreNamed": "Plus de menus",
+  "guideReturn": {
+    "label": "Premiers pas",
+    "link": "Retour aux premiers pas"
+  }
 }

@@ -167,5 +167,9 @@
     "dismiss": "إغلاق"
   },
   "sectionsMore": "المزيد",
-  "sectionsMoreNamed": "المزيد من القوائم"
+  "sectionsMoreNamed": "المزيد من القوائم",
+  "guideReturn": {
+    "label": "الخطوات الأولى",
+    "link": "العودة إلى الخطوات الأولى"
+  }
 }
