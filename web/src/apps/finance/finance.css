@@ -55,8 +55,8 @@
     gap: 0 var(--mo-s-3);
     flex-wrap: wrap;
     padding-inline: var(--mo-s-4);
-    background: var(--mo-warn-bg);
-    color: var(--mo-warn-ink);
+    background: var(--o-color-badge-warning);
+    color: var(--o-color-badge-warning-text);
     border-radius: var(--mo-s-3);
     margin-block-end: var(--mo-s-3);
     h3 { margin-inline-end: var(--mo-s-2); }
@@ -77,7 +77,7 @@
     button:hover bdi { text-decoration-thickness: .13em; }
   }
   .o-weekly-when { font-size: var(--mo-text-sm); color: var(--mo-muted); }
-  .o-weekly-when[data-urgent] { color: var(--mo-warn-ink); font-weight: 600; }
+  .o-weekly-when[data-urgent] { color: var(--o-color-warning-text); font-weight: 600; }
   .o-weekly-fact, li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -179,7 +179,7 @@
   dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-4); padding-block: var(--mo-s-4); }
   dt { font-size: var(--mo-text-md); }
   dd > bdi { display: block; margin-block: var(--mo-s-1); font-size: var(--mo-text-lg); font-weight: 700; }
-  .o-finance-stale { color: var(--mo-warn-ink); font-size: var(--mo-text-sm); }
+  .o-finance-stale { color: var(--o-color-warning-text); font-size: var(--mo-text-sm); }
   .o-finance-outlook { border-block-start: var(--o-hairline) solid var(--mo-line); padding-block-start: var(--mo-s-4); }
   .o-finance-subhead {
     display: flex;
