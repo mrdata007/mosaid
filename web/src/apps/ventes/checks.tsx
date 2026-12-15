@@ -106,6 +106,7 @@ export function MissingChecksDetail({ rec, onClose, onRetry }: { rec: { id: stri
       }
     } catch (e) {
       const code = e instanceof ApiFailure ? e.code : 'network';
+      // vat_exemption_required comes from invoices.request_check (app.require_invoice_vat_evidence, 0543), called above
       setError(
         code === 'vat_exemption_required'
           ? t('factureExemption.body')

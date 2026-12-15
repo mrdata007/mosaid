@@ -142,6 +142,34 @@ describe('the owner approves his own first invoice on the spot', () => {
     expect(calls('invoices.post')).toHaveLength(1);
   });
 
+  it('the first approval passes, the second is refused: the message shows, the invoice check stays open, no second post', async () => {
+    const answers: { checkId: string; ok: boolean }[] = [];
+    const halfway: FixtureEntry = {
+      op: checksDecide,
+      answer: (i) => {
+        const ok = answers.length === 0;
+        answers.push({ checkId: (i as { checkId: string }).checkId, ok });
+        return ok ? { status: 200, body: { data: { ok: true } } } : { status: 403, body: { code: 'forbidden_role' } };
+      },
+    };
+    const { user, calls } = renderAt({ permissions: [...ALL, 'text.check'], invoicing: { live: true, unchecked: [CUSTOMER], missingChecks }, first: [halfway] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 15_000 }));
+    await confirmSheet(user);
+    const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
+    await user.click(await within(dlg).findByRole('button', { name: 'Valider et confirmer la facture' }));
+    expect(await within(dlg).findByText(/Votre rôle ne permet pas de valider vous-même/)).toBeInTheDocument();
+    // the customer check was approved, then the first-invoice check was refused
+    expect(answers).toEqual([
+      { checkId: '00000000-0000-4000-8005-000000000001', ok: true },
+      { checkId: '00000000-0000-4000-8004-000000000002', ok: false },
+    ]);
+    // the dialog stays, the first invoice is still listed as needing its check, and nothing is posted again
+    expect(within(dlg).getByTestId('missing-checks')).toHaveTextContent(/Première facture de ce client/);
+    expect(within(dlg).getByRole('button', { name: 'Valider et confirmer la facture' })).toBeEnabled();
+    expect(calls('checks.decide')).toHaveLength(2);
+    expect(calls('invoices.post')).toHaveLength(1);
+  });
+
   it('a non-owner keeps today\'s request button, and never decides a check', async () => {
     const { user, calls } = renderAt({ isOwner: false, permissions: [...ALL, 'text.check'], invoicing: { live: true, unchecked: [CUSTOMER], missingChecks } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 15_000 }));
