@@ -112,7 +112,8 @@ function textOf(content: unknown): string {
 }
 
 /** Parses a Chat Completions answer (exported for tests). */
-export function parseOpenAiCompatAnswer(model: string, data: CompletionResponse): ChatAnswer {
+export function parseOpenAiCompatAnswer(model: string, raw: unknown): ChatAnswer {
+  const data: CompletionResponse = raw && typeof raw === 'object' ? (raw as CompletionResponse) : {};
   const u = data.usage ?? {};
   // completion_tokens includes any reasoning tokens (billed as output).
   const usage: ChatUsage = { inputTokens: n(u.prompt_tokens), outputTokens: n(u.completion_tokens), cachedTokens: n(u.prompt_tokens_details?.cached_tokens), cacheWriteTokens: 0 };
@@ -178,9 +179,9 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
         throw failed();
       }
       if (!res.ok) throw new AdapterError('model_error');
-      let data: CompletionResponse;
+      let data: unknown;
       try {
-        data = (await res.json()) as CompletionResponse;
+        data = await res.json();
       } catch {
         throw failed();
       }
