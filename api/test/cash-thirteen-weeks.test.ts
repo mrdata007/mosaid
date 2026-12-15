@@ -57,7 +57,7 @@ async function invoice(c: InvoicingCo, amount: number, due: number) {
 }
 
 it('requires both switches, all three cash rights and a non-AI principal', async () => {
-  await db.db.exec(readFileSync(new URL('../../db/migrations/1527_cash_thirteen_weeks.sql', import.meta.url), 'utf8'));
+  await db.db.exec(readFileSync(new URL('../../db/migrations/1539_cash_thirteen_weeks.sql', import.meta.url), 'utf8'));
   const c = await seedInvoicing(db, 'Disabled forecast');
   expect(await read(c.as('owner'))).toEqual({ state: 'off' });
   await enable(c);

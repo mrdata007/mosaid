@@ -1,4 +1,4 @@
--- 1527. Thirteen rolling weeks. Read only; no forecast snapshots or ledger writes.
+-- 1539. Thirteen rolling weeks. Read only; no forecast snapshots or ledger writes.
 -- 1191 includes both endpoints. Ask for today + 90, then recompute balances
 -- from authorized lines only. Never expose its unfiltered totals or raw JSON numbers.
 CREATE OR REPLACE FUNCTION app.money_cash_thirteen_weeks() RETURNS jsonb
