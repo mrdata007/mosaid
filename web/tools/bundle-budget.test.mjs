@@ -38,7 +38,7 @@ describe('bundle budget (W10b-8)', () => {
     expect(main([d])).toBe(0);
   });
 
-  it('fails over 250 kB gzip of first-load JS; the same bytes behind a dynamic import do not count', () => {
+  it('fails over the budget (252 kB gzip) of first-load JS; the same bytes behind a dynamic import do not count', () => {
     const big = `export const b="${randomBytes(Math.ceil(BUDGET_GZIP * 1.2)).toString('base64')}";`;
     const d = dist({ 'index.html': HTML, 'assets/index.js': 'import"./big.js";', 'assets/big.js': big });
     expect(analyse(d).firstGzip).toBeGreaterThan(BUDGET_GZIP);

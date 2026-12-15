@@ -733,7 +733,8 @@ function RequestForm({ projectId }: { projectId: string }) {
       const { id } = await withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsDraft, { clientEventId, ...content }));
       await queryClient.invalidateQueries();
       toast.success(label(ck('request.sent')));
-      void navigate(requestPath(id));
+      // the filled-in request page must not stay behind: Back from the sent request goes where he came from
+      void navigate(requestPath(id), { replace: true });
     } catch (e) {
       setError(e);
     } finally {
