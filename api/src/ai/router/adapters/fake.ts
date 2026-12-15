@@ -6,6 +6,8 @@ export interface FakeCall {
   model: string;
   options: RouteOptions;
   req: ChatRequest;
+  /** The AI_ENDPOINTS name the router passed (openai_compat routes tested on the fake), when any. */
+  endpoint?: string;
 }
 
 export type FakeScript = (call: FakeCall) => Omit<ChatAnswer, 'model'> & { model?: string } | AdapterError;
@@ -18,8 +20,8 @@ export function fakeAdapter(script: FakeScript, provider: ProviderName = 'fake')
     tiers: TIERS,
     calls,
     // On the AI channel like every real adapter (the scan treats adapters as model entry points).
-    complete: aiChannel(async (model: string, options: RouteOptions, req: ChatRequest): Promise<ChatAnswer> => {
-      const call = { model, options, req };
+    complete: aiChannel(async (model: string, options: RouteOptions, req: ChatRequest, _signal?: AbortSignal, endpoint?: string): Promise<ChatAnswer> => {
+      const call: FakeCall = { model, options, req, ...(endpoint !== undefined ? { endpoint } : {}) };
       calls.push(call);
       const out = script(call);
       if (out instanceof AdapterError) throw out;

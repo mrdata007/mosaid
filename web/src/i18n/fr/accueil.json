@@ -82,6 +82,15 @@
     "overview": "Vue d’ensemble",
     "priority": "À traiter en priorité"
   },
+  "finance": {
+    "app": "Mosaid Finance",
+    "beta": "Bêta",
+    "weekly": "Résumé de la semaine",
+    "description": "Votre directeur financier",
+    "source": "Chiffres issus des pièces saisies.",
+    "report": "Signaler une erreur",
+    "unavailable": "Ce résumé est indisponible pour votre compte."
+  },
   "today": {
     "title": "Aujourd’hui",
     "quote": "Nouveau devis",

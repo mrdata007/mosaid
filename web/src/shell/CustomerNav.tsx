@@ -8,6 +8,7 @@ import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './AppIcon';
+import { FinanceName } from './FinanceName';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
@@ -17,6 +18,7 @@ import sun from '../assets/theme/sun.svg';
 import moon from '../assets/theme/moon.svg';
 import signOut from '../assets/theme/log-out.svg';
 import { MosaidLogo } from './MosaidLogo';
+import { inAppBack } from './in-app-history';
 import type { ReactNode } from 'react';
 
 function Appearance() {
@@ -135,6 +137,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const origin = permittedOrigin(from) && from !== loc.pathname + loc.search ? from : null;
   const preview = Boolean(record?.endsWith('/apercu'));
   const gridOrigin = permittedOrigin(loc.state?.gridOrigin) ? loc.state.gridOrigin : null;
+  // the "up" destination: used when there is no in-app page behind this one (see the Back link below)
   function backDestination() {
     if (preview) return loc.pathname.slice(0, -'/apercu'.length);
     if (record) return origin ?? base;
@@ -162,12 +165,12 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       aria-current={!grid && a.id === app?.id ? 'page' : undefined}
     >
       <AppIcon app={a} />
-      <span>{label(a.nameKey)}</span>
+      <span>{a.id === 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
     </Link>
   );
   const heading = (
     <>
-      <strong className="o-navbar__brand-text" title={title}>{title}</strong>
+      <strong className="o-navbar__brand-text" title={title}>{app?.id === 'finance' ? <FinanceName /> : title}</strong>
       {companyName && (
         <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
           <bdi>{companyName}</bdi>
@@ -201,12 +204,33 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             className="design-back"
             disabled={!gridOrigin}
             type="button"
-            onClick={() => gridOrigin && navigate(gridOrigin)}
+            onClick={() => {
+              if (!gridOrigin) return;
+              // the page the grid was opened from is the one behind: go back to it (no new entry, so its own
+              // Retour still leads where it led before); else take its place
+              if (inAppBack()?.path === gridOrigin) void navigate(-1);
+              else void navigate(gridOrigin, { replace: true });
+            }}
           >
             <ChevronIcon />
           </button>
         ) : (
-          <Link className="design-back" aria-label={t('back')} title={t('back')} to={backDestination()} state={preview ? loc.state : undefined}>
+          <Link
+            className="design-back"
+            aria-label={t('back')}
+            title={t('back')}
+            to={backDestination()}
+            state={preview ? loc.state : undefined}
+            onClick={(event) => {
+              // owner 2026-12-15: the page he was on just before, like the browser's Back (filters, scroll, tab);
+              // the "up" address above only when this tab has no in-app page behind (fresh tab, deep link, reload
+              // of the first page) and for a new tab / middle click
+              if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (!inAppBack()) return;
+              event.preventDefault();
+              void navigate(-1);
+            }}
+          >
             <ChevronIcon />
           </Link>
         )}

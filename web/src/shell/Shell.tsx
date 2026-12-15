@@ -5,6 +5,7 @@ import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
+import { useTrailRecorder } from './in-app-history';
 import { useTranslation } from 'react-i18next';
 import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states';
 import { showStubs } from '../views/replica';
@@ -19,6 +20,11 @@ import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/Pla
 import { OPS_COUNT } from './ops-count';
 import './shell.css';
 import './plan.css';
+
+// the way back to Premiers pas (onboarding/GuideReturnBar): lazy too, out of the first load
+const GuideReturnBar = lazy(() => import('../onboarding/GuideReturnBar').then((m) => ({ default: m.GuideReturnBar })));
+// the scroll keeper (HistoryTrail): its own small chunk, the first load stays in budget
+const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default: m.HistoryTrail })));
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
@@ -76,6 +82,12 @@ function Frame() {
             <ErrorBoundary fallback={() => null}>
               <OwnerNotices />
             </ErrorBoundary>
+            {/* a step opened from Premiers pas: the way back to the guide (onboarding/guide-return.ts) */}
+            <ErrorBoundary fallback={() => null}>
+              <Suspense fallback={null}>
+                <GuideReturnBar />
+              </Suspense>
+            </ErrorBoundary>
             <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
               {showStubs() ? <Outlet /> : <RoutedContent />}
             </ErrorBoundary>
@@ -124,10 +136,20 @@ function WarmPermissions() {
   return null;
 }
 
+/** The in-app trail, recorded from the first navigation (in the first load: Retour must know the page behind at once). */
+function TrailRecorder() {
+  useTrailRecorder();
+  return null;
+}
+
 export function Shell() {
   return (
     <ToastProvider>
       <WarmPermissions />
+      <TrailRecorder />
+      <Suspense fallback={null}>
+        <HistoryTrail />
+      </Suspense>
       <PlanProvider>
         <PlanGate />
       </PlanProvider>
