@@ -1,6 +1,7 @@
 import '../i18n/ns/onboarding';
-import { meCompany, peopleList, type OnboardingStatus, type OnboardingStep } from '@erp/contract';
+import { meCompany, peopleList, type OnboardingDestination, type OnboardingStatus, type OnboardingStep } from '@erp/contract';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
@@ -10,6 +11,7 @@ import { useShellConfig, usePermissions } from '../shell/context';
 import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlusIcon, StarIcon } from '../views/icons';
 import { Loading } from '../views/states/states';
 import { guideDestination } from './destinations';
+import { guideScopes, markGuideReturn, readGuideScroll, saveGuideScroll } from './guide-return';
 import { isStaleGuide } from './eligibility';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
@@ -26,11 +28,13 @@ const ICONS = {
   phone: CameraPlusIcon,
 };
 
-function StepList({ status, blocked, busy, setLater }: {
+function StepList({ status, blocked, busy, setLater, onOpen }: {
   status: OnboardingStatus;
   blocked: boolean;
   busy: boolean;
   setLater: (key: 'industry' | 'data' | 'team', later: boolean) => void;
+  /** A step's screen is being opened: remember the way back (and where the guide was scrolled). */
+  onOpen: (destination: OnboardingDestination, to: string) => void;
 }) {
   const { t } = useTranslation('onboarding');
   const { apps } = useShellConfig();
@@ -60,7 +64,7 @@ function StepList({ status, blocked, busy, setLater }: {
                 {!blocked && step.destinations.map((destination) => {
                   const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);
                   return to && (
-                    <Link key={destination} to={to} state={destination === 'quote' ? { onboarding: true } : undefined} className={'o-btn mo-onboarding__button ' + (step === nextStep && destination === step.destinations[0] ? 'o-btn--primary' : 'o-btn--secondary')}>
+                    <Link key={destination} to={to} state={destination === 'quote' ? { onboarding: true } : undefined} onClick={() => onOpen(destination, to)} className={'o-btn mo-onboarding__button ' + (step === nextStep && destination === step.destinations[0] ? 'o-btn--primary' : 'o-btn--secondary')}>
                       {t(`destination.${destination}`)}
                     </Link>
                   );
@@ -106,12 +110,21 @@ export function GuidePage() {
   });
 
   const status = !query.isError ? query.data : undefined;
+  // The guide scrolls inside its own .o-content: its position is kept for the browser's Back and the return bar.
+  const scroller = useRef<HTMLDivElement>(null);
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!status || restored.current || !scroller.current) return;
+    restored.current = true;
+    const top = readGuideScroll();
+    if (top > 0) scroller.current.scrollTop = top;
+  }, [status]);
   const forbidden = query.error instanceof ApiFailure && query.error.status === 403;
   // The shell's page box (main.o-action-manager) clips, it never scrolls: every screen scrolls inside its own
   // .o-content (as ProfilePage, the lists, the forms). Without it the steps under "Votre métier" were cut off at
   // 1280 x 631 with no way to reach them (live test 2026-12-14).
   return (
-    <div className="o-content mo-onboarding-page">
+    <div className="o-content mo-onboarding-page" ref={scroller} onScroll={(e) => { if (restored.current) saveGuideScroll(e.currentTarget.scrollTop); }}>
       <section className="mo-onboarding" aria-labelledby="onboarding-title">
         <div className="mo-onboarding__intro">
           <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
@@ -137,7 +150,10 @@ export function GuidePage() {
           <>
             {businessBlocked && <p className="mo-onboarding__locked">{t('businessLocked')}</p>}
             {status.total === 0 && <p>{t('empty')}</p>}
-            <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} />
+            <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} onOpen={(destination, to) => {
+              markGuideReturn({ scopes: guideScopes(destination, to) });
+              saveGuideScroll(scroller.current?.scrollTop ?? 0);
+            }} />
             {save.isError && <p role="alert">{t('saveError')}</p>}
             {status.isOwner && !status.hidden && sessionProof && (
               <button className="o-btn o-btn--outline mo-onboarding__button" type="button" disabled={save.isPending} onClick={() => save.mutate('hide')}>{t('hide')}</button>

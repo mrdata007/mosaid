@@ -21,6 +21,8 @@ import { OPS_COUNT } from './ops-count';
 import './shell.css';
 import './plan.css';
 
+// the way back to Premiers pas (onboarding/GuideReturnBar): lazy too, out of the first load
+const GuideReturnBar = lazy(() => import('../onboarding/GuideReturnBar').then((m) => ({ default: m.GuideReturnBar })));
 // the scroll keeper (HistoryTrail): its own small chunk, the first load stays in budget
 const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default: m.HistoryTrail })));
 
@@ -79,6 +81,12 @@ function Frame() {
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
               <OwnerNotices />
+            </ErrorBoundary>
+            {/* a step opened from Premiers pas: the way back to the guide (onboarding/guide-return.ts) */}
+            <ErrorBoundary fallback={() => null}>
+              <Suspense fallback={null}>
+                <GuideReturnBar />
+              </Suspense>
             </ErrorBoundary>
             <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
               {showStubs() ? <Outlet /> : <RoutedContent />}
