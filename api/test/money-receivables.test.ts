@@ -155,7 +155,7 @@ it('records an explicit conversation once, keeps a promise through its date and 
   expect(await log(who, row, today, event)).toEqual({ recorded: true });
   expect(await log(who, row, null, event)).toEqual({ recorded: false });
   expect(await log(who, row, null)).toEqual({ recorded: false });
-  await db.db.exec(await readFile(join(MIGRATIONS_DIR, '1525_money_receivables.sql'), 'utf8'));
+  await db.db.exec(await readFile(join(MIGRATIONS_DIR, '1537_money_receivables.sql'), 'utf8'));
   const [saved] = (await list(who)).rows;
   expect(saved).toMatchObject({ promiseOn: today, lastContact: { channel: 'call' }, action: 'promised', phone: null });
   expect(await check(who, saved!)).toEqual({ valid: false });
