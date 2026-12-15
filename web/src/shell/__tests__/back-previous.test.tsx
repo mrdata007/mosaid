@@ -171,6 +171,15 @@ describe('Retour = the previous page', () => {
     expect(router.state.historyAction).toBe('PUSH');
   });
 
+  it('a fresh page load never gets an earlier load\'s scroll (each load starts on the key "default")', async () => {
+    rememberScroll('default', 'o-content', 700);
+    renderShell('/a/ventes/devis');
+    const list = await screen.findByTestId('list-scroll', {}, { timeout: 15_000 });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(list.scrollTop).toBe(0);
+    expect(recallScroll('default')).toEqual({});
+  });
+
   it('a Ctrl / middle click keeps the plain link (new tab), nothing is popped here', async () => {
     const { router, user } = renderShell('/a/ventes/devis');
     await user.click(await screen.findByRole('button', { name: 'open record' }, { timeout: 15_000 }));

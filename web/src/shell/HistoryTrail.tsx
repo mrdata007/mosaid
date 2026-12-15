@@ -2,7 +2,7 @@
 // Back / Forward (POP) puts the screen back where it was scrolled, once its rows have arrived (max 3 s).
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
-import { readTrail, recallScroll, rememberScroll, SCROLL_AREAS, stepTrail, writeTrail } from './in-app-history';
+import { forgetScroll, readTrail, recallScroll, rememberScroll, SCROLL_AREAS, stepTrail, writeTrail } from './in-app-history';
 
 const RESTORE_MS = 3000;
 
@@ -16,9 +16,14 @@ export function HistoryTrail() {
   const loc = useLocation();
   const kind = useNavigationType();
   const current = useRef<string | null>(null);
+  // a Back / Forward inside this page load; never the first entry of a load (each load's first key is "default",
+  // so a stored scroll could belong to an earlier document)
+  const moved = useRef(false);
 
   useLayoutEffect(() => {
     writeTrail(stepTrail(readTrail(), { kind, key: loc.key, path: loc.pathname + loc.search }, current.current));
+    moved.current = current.current !== null;
+    if (!moved.current) forgetScroll(loc.key);
     current.current = loc.key;
     // one step per entry: the key changes on every navigation, the kind and path come with it
   }, [loc.key, loc.pathname, loc.search, kind]);
@@ -33,7 +38,7 @@ export function HistoryTrail() {
   }, []);
 
   useEffect(() => {
-    if (kind !== 'POP') return;
+    if (kind !== 'POP' || !moved.current) return;
     const wanted = recallScroll(loc.key);
     const areas = SCROLL_AREAS.filter((area) => wanted[area]);
     if (!areas.length) return;

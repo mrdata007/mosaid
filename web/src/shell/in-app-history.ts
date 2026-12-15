@@ -124,6 +124,18 @@ export function rememberScroll(key: string, area: string, top: number, s: Store 
   }
 }
 
+/** The first entry of a page load is always "default": what was stored under it belongs to an earlier load. */
+export function forgetScroll(key: string, s: Store | null = storage()) {
+  const map = readScrolls(s);
+  if (!(key in map)) return;
+  delete map[key];
+  try {
+    s?.setItem(SCROLL_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function recallScroll(key: string, s: Store | null = storage()): ScrollSpot {
   const spot = readScrolls(s)[key];
   if (!spot || typeof spot !== 'object') return {};
