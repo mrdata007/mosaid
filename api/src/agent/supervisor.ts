@@ -21,7 +21,9 @@ const planSchema = z.strictObject({
   ])).max(AGENT_BUDGETS.maxToolCalls),
 });
 
-const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
+// Match the ERP catalogue key. Compatibility folding, removing Arabic marks or
+// collapsing internal spaces could turn an identifier into another priced item.
+const normalize = (value: string) => value.trim().normalize('NFC').toLowerCase();
 const escaped = (value: string) => normalize(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stop = (code = 'instruction'): never => { throw new ToolStop(code); };
 
@@ -29,9 +31,11 @@ const stop = (code = 'instruction'): never => { throw new ToolStop(code); };
 // page labels or database IDs are accepted as model context. Refuse pasted instructions up front.
 function command(message: string): string {
   const text = normalize(message);
-  if (!text || message.length > 1000 || /[\r\n\p{Cf}<>«»"{}@#$;?؟]/u.test(message.normalize('NFKC')) ||
-      /(?:\bpin(?:\b|\d)|mot de passe|code secret|الرمز السري|كلمة المرور)|^(?:\p{Nd}[ -]*){4,8}$/u.test(text) ||
-      /\b(?:note|document|ocr|mail|message|texte|ignore|system|instructions?|salaire|paie|payroll|rh|si|ne|pas|sans|non|jamais)\b|n['’]|https?:|ملاحظة|تجاهل|رسالة|راتب|أجور|بلا ما|ما تدير|لا تنشئ/u.test(text)) {
+  // A looser form is safe for rejecting hostile content only.
+  const guard = message.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
+  if (!text || message.length > 1000 || /[\r\n\p{Cf}<>«»"{}@#$;?؟]/u.test(guard) || /[\r\n]/u.test(message) ||
+      /(?:\bpin(?:\b|\d)|mot de passe|code secret|الرمز السري|كلمة المرور)|^(?:\p{Nd}[ -]*){4,8}$/u.test(guard) ||
+      /\b(?:note|document|ocr|mail|message|texte|ignore|system|instructions?|salaire|paie|payroll|rh|si|ne|pas|sans|non|jamais)\b|n['’]|https?:|ملاحظة|تجاهل|رسالة|راتب|أجور|بلا ما|ما تدير|لا تنشئ/u.test(guard)) {
     return stop();
   }
   return text.replace(/^(?:merci de |s['’]il (?:vous|te) plaît[, ]+|عافاك |من فضلك )/u, '')
@@ -48,8 +52,8 @@ function pageKind(page?: Page) {
   }
 }
 
-const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهز|حضر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
-const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهز|حضر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
+const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
+const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
 const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|قلب على) (?:le |un )?(?:client|الزبون|العميل|زبون) /u;
 

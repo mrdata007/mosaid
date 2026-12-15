@@ -56,6 +56,20 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(transcript(steps).ask, text, undefined, tools)).resolves.toMatchObject({ steps });
   });
 
+  it.each([
+    ['S²', 'S2'], ['S2', 'S²'], ['Ａ1', 'A1'], ['عَلَم', 'علم'], ['A  B', 'A B'],
+  ])('preserves catalogue identity for %s against %s', async (requested, changed) => {
+    const text = 'Fais un devis de 2 ' + requested + ' pour ce client';
+    const plan = (item: string) => transcript([quote('$page', [{ item, quantity: 2 }])]).ask;
+    await expect(planTurn(plan(requested), text, customer, tools)).resolves.toMatchObject({ agent: 'accounting_clerk' });
+    await expect(planTurn(plan(changed), text, customer, tools)).rejects.toThrow();
+  });
+
+  it('keeps canonical equivalents and refuses compatibility substitutions in customer names', async () => {
+    await expect(planTurn(transcript([resolve('Café')]).ask, 'Cherche le client Cafe\u0301', undefined, tools)).resolves.toBeDefined();
+    await expect(planTurn(transcript([resolve('Atlas2')]).ask, 'Cherche le client Atlas²', undefined, tools)).rejects.toThrow('customer');
+  });
+
   it('accepts multiple explicit lines and literal punctuation in codes', async () => {
     const steps = [resolve(), quote('$customer', [line, { item: 'B.2+', quantity: 5 }])];
     await expect(planTurn(transcript(steps).ask, message + ' et 5 B.2+', undefined, tools)).resolves.toMatchObject({ steps });
