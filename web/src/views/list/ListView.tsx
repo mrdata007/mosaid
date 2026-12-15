@@ -387,7 +387,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     } : undefined;
     const startImport = withButtons && hasImport ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     const noPhoto = def.key === 'employes.photo' && !a.state.search.length && activeFilterIds.size === 1 && activeFilterIds.has('photo_missing');
-    body = noPhoto ? <Empty title={label('employes:noPhotoMissing')} action={{ label: label('employes:showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
+    body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
@@ -410,7 +410,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
         {def.key === 'ventes.aFacturer.list' && <button type="button" className="o-btn o-btn--secondary" aria-pressed={query.sort.field === 'date' && query.sort.dir === 'asc'} onClick={() => a.setState({ ...a.state, sort: { field: 'date', dir: 'asc' }, page: 1 })}>{t('oldest')}</button>}
         {def.key === 'compta.invoices.list' && !groupBy && page.totals && (
-          <p className="o-summary-controls">{def.search.filters.filter(f => activeFilterIds.has(f.id)).map(f => label(f.labelKey)).join(' · ') || label('compta:journal.allInvoices')}</p>
+          <p className="o-summary-controls">{def.search.filters.filter(f => activeFilterIds.has(f.id)).map(f => label(f.labelKey)).join(' · ') || t('allInvoices')}</p>
         )}
         {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
@@ -536,7 +536,7 @@ function HelpBox({ help }: { help: NonNullable<ListViewDef['emptyHelp']> }) {
           <HelpArt />
           {label(help.titleKey)}
         </p>
-        {help.bodyKeys.map((k) => k === 'ventes:aFacturer.incitatives.p2' ? (
+        {help.bodyKeys.map((k) => k === help.exampleKey ? (
           <details key={k}><summary>{label('views:exampleDetail')}</summary><p>{label(k)}</p></details>
         ) : (
           <p key={k} className="o-list-help__text">

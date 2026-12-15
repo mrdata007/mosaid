@@ -1,4 +1,7 @@
 {
+  "noPhotoMissing": "لا يوجد موظفون بلا صورة",
+  "showAllEmployees": "عرض جميع الموظفين",
+  "allInvoices": "الكل",
   "confirmedCount": "الوثائق المؤكدة",
   "numberedOption": "{{label}} ({{n}})",
   "remainingNames": "{{name}} +{{n}}",

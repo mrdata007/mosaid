@@ -1,10 +1,11 @@
 // Building the router's adapters from the environment. Real (paid) adapters exist only when their key
-// is present; nothing here is called by the server yet (groundwork after launch).
+// is present. The text chat calls the router (text-chat/client.ts); other workflows do not yet.
 //   anthropic, google_interactions  ANTHROPIC_API_KEY / GEMINI_API_KEY (the existing clients, unchanged)
 //   google                          GEMINI_API_KEY (generateContent, any Gemini model name)
 //   bedrock                         AWS_REGION + IAM keys AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY [/ AWS_SESSION_TOKEN]
 //                                   (SigV4, preferred), or a Bedrock API key AWS_BEARER_TOKEN_BEDROCK;
 //                                   BEDROCK_API=chat_completions switches from Converse (default) to Chat Completions
+//   openai_compat                   not built here yet: its global-fetch call site awaits review (adapters/openai-compat.ts)
 // Keys are read here and passed to the adapters; never logged, never in an error.
 import { aiChannel } from '../channel.js';
 import { realModelClient } from '../anthropic.js';
@@ -16,7 +17,13 @@ import type { ChatAdapter, ChatRequest, ProviderName, RouteOptions } from './typ
 
 /** A real adapter whose every call runs on the AI channel (belt over each adapter's own wrapping). */
 function onAiChannel(a: ChatAdapter): ChatAdapter {
-  return { provider: a.provider, tiers: a.tiers, complete: aiChannel((model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal) => a.complete(model, options, req, signal)) };
+  return {
+    provider: a.provider,
+    tiers: a.tiers,
+    complete: aiChannel((model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal, endpoint?: string) =>
+      endpoint !== undefined ? a.complete(model, options, req, signal, endpoint) : a.complete(model, options, req, signal),
+    ),
+  };
 }
 
 export function realAdaptersFromEnv(env: Record<string, string | undefined>): Partial<Record<ProviderName, ChatAdapter>> {
@@ -42,6 +49,8 @@ export function realAdaptersFromEnv(env: Record<string, string | undefined>): Pa
   return Object.fromEntries(Object.entries(out).map(([p, a]) => [p, onAiChannel(a)])) as Partial<Record<ProviderName, ChatAdapter>>;
 }
 
-export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt, type ReserveResult } from './router.js';
-export { DEFAULT_ROUTES, DEFAULT_PRICES, MAY_LEAVE, APPROVED, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
+export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt, type ReserveResult, type Metering, type AttemptMeter } from './router.js';
+export { DEFAULT_ROUTES, DEFAULT_PRICES, MAY_LEAVE, APPROVED, APPROVED_ENDPOINTS, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
+export { loadEndpoints } from './endpoints.js';
+export { completeStructured, parseStructured, jsonSchemaOf } from './structured.js';
 export { estimateCostUsd, pinoUsageLogger, type UsageRecord, type UsageLogger } from './cost.js';

@@ -1,11 +1,11 @@
 // The Comptabilité screens, loaded on first use of the app (its own chunk, plan W-D4b §5 bundle budget).
 // Customer invoices and customers are the Ventes records: the same form / list definitions.
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
-import { CustomerBalance } from './CustomerBalance';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { CustomerBalance } from './CustomerBalance';
 import { lazy } from 'react';
 import { reports } from './ledger/model';
 import type { AppScreens } from '../registry';

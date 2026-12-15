@@ -114,5 +114,5 @@ export const VENTES_INCITATIVES_LIST = defineEmptyList({
   defaultSort: { field: 'date', dir: 'desc' },
   selectionActions: [],
   noCreate: true,
-  emptyHelp: { titleKey: 'ventes:aFacturer.incitatives.title', bodyKeys: ['ventes:aFacturer.incitatives.p1', 'ventes:aFacturer.incitatives.p2'] },
+  emptyHelp: { titleKey: 'ventes:aFacturer.incitatives.title', bodyKeys: ['ventes:aFacturer.incitatives.p1', 'ventes:aFacturer.incitatives.p2'], exampleKey: 'ventes:aFacturer.incitatives.p2' },
 });

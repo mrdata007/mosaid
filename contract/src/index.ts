@@ -12,6 +12,8 @@ import { CONNECTORS_OPS } from './ops/connectors.js';
 import { CORE_OPS } from './ops/core.js';
 import { CRM_OPS } from './ops/crm.js';
 import { DRIVE_OPS } from './ops/drive.js';
+import { moneyDirectorAccess } from './ops/money-director-access.js';
+import { moneyFinanceWeekly, moneyFinanceWeeklyRows } from './ops/money-finance-weekly.js';
 import { MONEY_OPS } from './ops/money.js';
 import { OPENING_ITEMS_OPS } from './ops/opening-items.js';
 import { INBOX_OPS } from './ops/inbox.js';
@@ -72,6 +74,8 @@ export * from './ops/invoicing.js';
 export * from './ops/analysis.js';
 export * from './ops/chatter.js';
 export * from './ops/accounting.js';
+export * from './ops/money-director-access.js';
+export * from './ops/money-finance-weekly.js';
 export * from './ops/money.js';
 export * from './ops/opening-items.js';
 export * from './speech/index.js';
@@ -200,6 +204,9 @@ export * from './calc/instantiate.js';
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // Pre-wiring 2026-11-25 (L2, L3)
+  moneyDirectorAccess,
+  moneyFinanceWeekly,
+  moneyFinanceWeeklyRows,
   ...CHECKS_OPS, ...STOCK_COUNT_OPS, ...SUPPLIER_RETURNS_OPS,
   // sage-task-1
   ...BANK_ACCOUNTS_OPS,

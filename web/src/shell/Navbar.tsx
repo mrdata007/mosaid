@@ -15,15 +15,17 @@ import { useMediaQuery } from '../styles/useMediaQuery';
 import sun from '../assets/theme/sun.svg';
 import moon from '../assets/theme/moon.svg';
 import { ActivityMenu, useActivitySummary } from './ActivityMenu';
-import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './AppIcon';
+import { FinanceName } from './FinanceName';
 import { CustomerNav } from './CustomerNav';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
+// Notices already render only after their own read. Keep the menu out of the initial launcher bundle.
+const NoticeMenu = lazy(() => import('./NoticeMenu').then(m => ({ default: m.NoticeMenu })));
 // phone (< 480 px) Activités dialog loads only when opened from the Profile menu
 const ActivityDialog = lazy(() => import('./ActivityDialog'));
 
@@ -96,7 +98,7 @@ function procurementSections(menu: MenuNode[]): MenuNode[] {
     }
     const children = menu.filter(n => group.keys.includes(n.id));
     if (node !== children[0]) continue;
-    sections.push(children.length > 1 ? { id: group.id, labelKey: `marches:menu.${group.id}`, children } : node);
+    sections.push(children.length > 1 ? { id: group.id, labelKey: node.labelKey, children } : node);
   }
   return sections;
 }
@@ -110,6 +112,7 @@ function AppSections({ app }: { app: AppDef }) {
   const sections = !showStubs() && app.id === 'marches' && menu.length > 7 ? procurementSections(menu) : menu;
   return (
     <ul className="o-navbar__sections">
+      {app.id === 'finance' && menu.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
       {sections.map((section) => (
         <li key={section.id} data-current={containsAction(section, current) || undefined}>
           {section.action ? (
@@ -137,7 +140,10 @@ function PhoneMenu({ app }: { app: AppDef }) {
   return (
     <div className="o-navbar__burger">
       <Dropdown label={t('sectionsNamed')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
-        {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} icons />}
+        {(close) => <>
+          {app.id === 'finance' && menu.length > 0 && <div className="o-menu__header" aria-hidden="true"><FinanceName /></div>}
+          <MenuItems app={app} nodes={menu} close={close} depth={0} icons />
+        </>}
       </Dropdown>
     </div>
   );
@@ -293,7 +299,7 @@ export function Navbar({ assistantSlot }: { assistantSlot?: Ref<HTMLSpanElement>
         <>
           <span ref={assistantSlot} className="o-assistant-slot" />
           {!phone && <ActivityMenu />}
-          <NoticeMenu />
+          <Suspense fallback={null}><NoticeMenu /></Suspense>
           <UserMenu
             extended
             phone={phone}
@@ -331,7 +337,7 @@ export function Navbar({ assistantSlot }: { assistantSlot?: Ref<HTMLSpanElement>
         {/* live since W12: the person's own planned activities */}
         <ActivityMenu />
         {/* 0156: lock-outs and owner recoveries, for the owner and the admins */}
-        <NoticeMenu />
+        <Suspense fallback={null}><NoticeMenu /></Suspense>
         <UserMenu onSearch={() => setSearching(true)} />
       </div>
       {searching && (

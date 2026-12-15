@@ -154,7 +154,7 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * Guidance for an empty, unfiltered list. Permanently empty catalogue views use the illustrated help box.
    * An optional related screen is linked only if the user can open its action.
    */
-  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; link?: { labelKey: LabelKey; to: string } };
+  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; exampleKey?: LabelKey; link?: { labelKey: LabelKey; to: string } };
   /** No "Nouveau" at all, not even as a stub (catalogue V-08 Commandes à facturer has none). */
   noCreate?: boolean;
   /** A real "Imprimer" in the selection bar for exactly one selected row: the same PDF path as the form's print (openPdf). */
