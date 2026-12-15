@@ -87,7 +87,7 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
   await d.getByLabel('Date du résultat').fill('15/10/2026');
   await d.getByLabel('Résultat', { exact: true }).selectOption('perdu');
-  await d.getByLabel("Maître d'ouvrage").fill('Commune de Salé');
+  await d.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune de Salé');
   await d.getByLabel('Objet', { exact: true }).fill('Réfection de trottoirs E2E');
   await d.getByLabel('Votre montant').fill('1 180 000');
   await d.getByLabel('Montant de l’attributaire').fill('1 040 000');
