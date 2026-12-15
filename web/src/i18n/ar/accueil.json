@@ -38,6 +38,7 @@
   },
   "finance": {
     "app": "Mosaid Finance",
+    "pageUnavailable": "هذه الصفحة غير متاحة لحسابك.",
     "beta": "تجريبي",
     "weekly": "ملخص الأسبوع",
     "description": "المدير المالي لشركتك",

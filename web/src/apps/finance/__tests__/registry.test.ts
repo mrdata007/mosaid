@@ -4,7 +4,7 @@ import { APPS, findAction, firstAction, grantsAction, grantsApp, visibleApps, vi
 import { FINANCE } from '../app';
 
 describe('Mosaid Finance navigation', () => {
-  const allowed = new Set(['finance:weekly']);
+  const allowed = new Set(['finance:enabled', 'finance:weekly']);
   const resume = FINANCE.actions.resume!;
 
   it('requires the company capability even when every assignable permission is granted', () => {
@@ -22,8 +22,22 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, allowed).map(n => n.action)).toEqual(['resume']);
   });
 
-  it('keeps the customer route and menu out of the replica', () => {
-    expect(findAction(APPS, 'finance', 'resume', true)).toBeNull();
-    expect(visibleMenu(FINANCE, allowed, true)).toEqual([]);
+  it('opens the cash page directly when it is the only permitted page', () => {
+    const cash = new Set(['finance:enabled', 'finance:cash']);
+    expect(visibleApps(APPS, cash)).toContain(FINANCE);
+    expect(firstAction(FINANCE, cash)).toBe('tresorerie');
+    expect(visibleMenu(FINANCE, cash).map(n => n.action)).toEqual(['tresorerie']);
+    expect(grantsAction(allowed, FINANCE.actions.tresorerie!)).toBe(false);
+    expect(grantsAction(cash, resume)).toBe(false);
+    expect(visibleApps(APPS, new Set(['finance:enabled']))).not.toContain(FINANCE);
+  });
+
+  it('keeps permitted pages in order and outside the replica', () => {
+    const full = new Set([...allowed, 'finance:cash']);
+    const actions = ['resume', 'tresorerie'];
+    expect(visibleMenu(FINANCE, full).map(n => n.action)).toEqual(actions);
+    expect(firstAction(FINANCE, full)).toBe('resume');
+    for (const action of actions) expect(findAction(APPS, 'finance', action, true)).toBeNull();
+    expect(visibleMenu(FINANCE, full, true)).toEqual([]);
   });
 });

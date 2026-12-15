@@ -1,8 +1,10 @@
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
-import { FinanceHome } from './home';
+import { FinanceHome, financePage } from './home';
+import { CashThirteenWeeks } from './CashThirteenWeeks';
 
 export const SCREENS: AppScreens = {
-  resume: { page: FinanceHome },
+  resume: { page: financePage(FinanceHome) },
+  tresorerie: { page: financePage(CashThirteenWeeks) },
 };

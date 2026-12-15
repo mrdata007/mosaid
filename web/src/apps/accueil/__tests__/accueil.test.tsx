@@ -73,6 +73,17 @@ describe('Mosaid Finance access', () => {
     expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
   });
 
+  it('uses the same shortcut as the launcher for a cash-only finance user', async () => {
+    const cash = fixture(moneyDirectorAccess, {
+      owner: false, enabled: true, weekly: false, receivables: false, exposure: false, cash: true,
+    });
+    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash]);
+    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/tresorerie"]')).toHaveTextContent('Mosaid Finance'));
+    expect(document.querySelector('a[href="/a/finance/resume"]')).toBeNull();
+    expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
+    expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
+  });
+
   it('hides the link and the brief when the company has not enabled Finance', async () => {
     const { inputs, queryClient } = renderAt('/a/accueil/accueil', OWNER);
     await tileIds();

@@ -143,7 +143,7 @@ function Projection({ data }: { data: CashProjection }) {
 export function CashThirteenWeeks() {
   const { t } = useTranslation('accueil');
   const { data, error, isFetching, isPaused, refetch } = useOp(moneyCashThirteenWeeks, {}, { retry: false });
-  if (error?.status === 403 || data?.state === 'off') return null;
+  if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
   if (isFetching) return <Loading rows={2} />;
   if (error || isPaused) return <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('cashWeeks.retry')}</button>;
   if (!data) return null;
