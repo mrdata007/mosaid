@@ -202,12 +202,12 @@ describe('the customer address is asked on the draft, before Confirmer', () => {
     const { user, sales } = renderAt({ permissions: EDIT, invoicing: { live: true }, customers: withCustomer({ address: null, ice: null }) });
     const box = await screen.findByTestId('invoice-needs', {}, { timeout: 15_000 });
     expect(box).toHaveTextContent(/il manque : Adresse du client, ICE du client/);
-    await user.click(within(box).getByRole('button', { name: 'Enregistrer sur la fiche client' }));
+    await user.click(within(box).getByRole('button', { name: 'Ajouter à la fiche client' }));
     expect(within(box).getAllByText('Ce champ est nécessaire pour confirmer la facture.')).toHaveLength(2);
     expect(sales.customers.updates).toHaveLength(0);
     await user.type(within(box).getByLabelText('Adresse du client'), '12 rue Allal Ben Abdellah, Casablanca');
     await user.type(within(box).getByLabelText('ICE du client'), '001234567000089');
-    await user.click(within(box).getByRole('button', { name: 'Enregistrer sur la fiche client' }));
+    await user.click(within(box).getByRole('button', { name: 'Ajouter à la fiche client' }));
     await waitFor(() => expect(sales.customers.updates).toEqual([{ customerId: CUSTOMER, fields: { address: '12 rue Allal Ben Abdellah, Casablanca', ice: '001234567000089' } }]));
     await waitFor(() => expect(screen.queryByTestId('invoice-needs')).toBeNull());
   });
@@ -262,7 +262,7 @@ describe('the customer address is asked as soon as the customer is picked on a n
     expect(within(box).getByLabelText('ICE du client')).toBeInTheDocument();
     await user.type(within(box).getByLabelText('Adresse du client'), 'Route de l\'Ourika km 5');
     await user.type(within(box).getByLabelText('ICE du client'), '001234567000089');
-    await user.click(within(box).getByRole('button', { name: 'Enregistrer sur la fiche client' }));
+    await user.click(within(box).getByRole('button', { name: 'Ajouter à la fiche client' }));
     await waitFor(() => expect(server.customers.updates).toHaveLength(1));
     await waitFor(() => expect(screen.queryByTestId('invoice-needs')).toBeNull());
   });

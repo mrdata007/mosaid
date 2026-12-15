@@ -139,7 +139,8 @@ export function CustomerInvoiceNeeds({ customer }: { customer: Option | null }) 
         </p>
       )}
       <p className="o-invoice-needs__actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void save()} data-testid="invoice-needs-save">
+        {/* secondary, and never worded "Enregistrer": the form's own save stays the one primary button of the screen */}
+        <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void save()} data-testid="invoice-needs-save">
           {busy ? t('invoiceNeeds.saving') : t('invoiceNeeds.save')}
         </button>
       </p>

@@ -1771,8 +1771,8 @@
       "ice": "ICE du client"
     },
     "required": "Ce champ est nécessaire pour confirmer la facture.",
-    "save": "Enregistrer sur la fiche client",
-    "saving": "Enregistrement…",
+    "save": "Ajouter à la fiche client",
+    "saving": "Ajout en cours…",
     "saved": "Fiche client complétée.",
     "duplicate": "Un autre client a déjà cet ICE : vérifiez le numéro.",
     "forbidden": "Votre rôle ne permet pas de modifier la fiche client.",
