@@ -49,7 +49,8 @@ CREATE OR REPLACE FUNCTION app._money_receivable_rows(p_invoice uuid)
   AS $$
     WITH ctx AS MATERIALIZED (
       SELECT app.current_company_id() AS c, app.current_user_id() AS u, app.today() AS d,
-             app.hidden_stock_locations() AS hidden, app.has_permission('collection.send') AS can_send,
+             app.hidden_stock_locations() AS hidden,
+             app.has_permission('collection.send') AND app._job_access_ok(app.current_company_id()) AS can_send,
              app._collection_enabled_for(app.current_company_id()) AS enabled
     ), sources AS (
       SELECT ctx.*, i.id, i.kind, i.customer_id, i.due_date, o.open_centimes,
@@ -175,6 +176,10 @@ CREATE OR REPLACE FUNCTION app.money_record_contact(
     u uuid := app.current_user_id();
   BEGIN
     PERFORM app.require_permission('collection.send');
+    -- Refuse even a no-op or an idempotent retry before the switch and stale-row exits.
+    IF current_setting('transaction_read_only')::boolean OR NOT app._job_access_ok(c) THEN
+      RAISE EXCEPTION 'account_read_only';
+    END IF;
     IF NOT app._money_receivables_enabled() THEN RETURN '{"recorded":false}'::jsonb; END IF;
     IF p_event IS NULL OR p_invoice IS NULL OR p_revision IS NULL OR p_channel IS NULL
        OR p_channel NOT IN ('call','whatsapp') THEN RAISE EXCEPTION 'invalid_event'; END IF;

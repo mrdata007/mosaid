@@ -3,7 +3,7 @@
   padding: var(--mo-s-5);
   background: var(--mo-surface);
   border-radius: var(--mo-r-lg);
-  box-shadow: var(--mo-e-1);
+  border: var(--o-hairline) solid var(--mo-line);
   color: var(--mo-text);
   overflow-wrap: anywhere;
   line-height: var(--mo-leading);

@@ -6,6 +6,8 @@ import { moneyReceivableCheck, moneyReceivables, moneyRecordContact, type Receiv
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { REGISTRY } from '../src/registry/index.js';
+import { catalog } from '../src/cli/company-copy-data.js';
+import { copyTables, skippedTables } from '../src/cli/company-copy-policy.js';
 
 let db: TestDb;
 const today = '2026-12-15';
@@ -141,6 +143,24 @@ it('records an explicit conversation once, keeps a promise through its date and 
     (SELECT count(*)::int FROM public.mail_outbox WHERE company_id=$1) AS emails`, [c.co.companyId]))
     .toEqual([{ contacts: 1, reminders: 0, emails: 0 }]);
   await expect(db.asUser(who, q => q('SELECT * FROM app.money_contacts'))).rejects.toThrow(/permission denied/);
+});
+
+it('keeps conversations out of company copies and refuses every log on a read-only plan', async () => {
+  expect((await catalog(db.db)).has('app.money_contacts')).toBe(true);
+  expect(Object.values(skippedTables).flat()).toContain('app.money_contacts');
+  expect(copyTables).not.toContain('app.money_contacts');
+  const c = await company();
+  const owner = c.as('owner');
+  await opening(c, '2026-11-01');
+  const row = (await list(owner)).rows[0]!;
+  await db.asAdmin(q => q(`UPDATE companies SET plan_state='trial', trial_ends_on=app._casablanca_day(now()) - 5
+    WHERE id=$1`, [c.co.companyId]));
+  expect((await list(owner)).rows[0]).toMatchObject({ action: 'view', phone: null });
+  expect(await check(owner, row)).toEqual({ valid: false });
+  await expect(log(owner, row, null)).rejects.toThrow('account_read_only');
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]));
+  await expect(log(owner, row, null)).rejects.toThrow('account_read_only');
+  expect(await db.db.query('SELECT 1 FROM app.money_contacts WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 });
 
 it('protects company, roles, channel, write rights and rollout at the source', async () => {
