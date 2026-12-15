@@ -264,7 +264,9 @@ function QtyPrompt({ hit, onDone, onCancel }: { hit: ScanHit; onDone: (qty: numb
   const [bad, setBad] = useState(false);
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.select(), []);
+  useEffect(() => {
+    input.current?.select();
+  }, []);
   function ok() {
     const q = parseQty(text);
     if (q === null || q <= 0 || q > 1_000_000 || Math.round(q * 1000) / 1000 !== q) return setBad(true);

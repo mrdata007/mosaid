@@ -5,7 +5,7 @@ import {
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -31,7 +31,7 @@ const entry = {
   label: 'TEST facture', totalCentimes: '2366231245', sourceType: 'invoice', sourceId: id, sourceEvent: 'post',
   reversesId: null, crossedYear: false,
 };
-function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view'], plan = demoPlan({ state: 'active' })) {
+function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view'], plan = demoPlan({ state: 'active' }), strict?: boolean) {
   const transport = fixtureTransport([
     ...first, fixture(planStatus, plan), fixture(mePermissions, rights), ...companyServer(), fixture(ledgerSettings, settings),
     fixture(ledgerJournals, []), fixture(ledgerEntryGet, { ...entry, createdAt: start, cashCountId: null, lines: [] }),
@@ -42,10 +42,10 @@ function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/' + route] });
   const queryClient = createQueryClient();
-  render(<SessionGate transport={transport} queryClient={queryClient}>
+  const { unmount } = render(<SessionGate transport={transport} queryClient={queryClient}>
     <ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider>
-  </SessionGate>);
-  return { queryClient, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  </SessionGate>, { reactStrictMode: strict });
+  return { queryClient, unmount, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 afterEach(async () => { await setLanguage('fr'); });
 
@@ -258,4 +258,28 @@ it('uses the CGNC section and order for Arabic balance sheet lines with Western 
   expect(await screen.findByText('مجموع الأصول')).toBeInTheDocument();
   expect(screen.getByText('مجموع الخصوم')).toBeInTheDocument();
   expect(screen.getAllByText(/123,45/)).toHaveLength(2);
+});
+
+it('scrolls to the current report without treating a browser Promise as a StrictMode cleanup', async () => {
+  await import('../ledger/reports');
+  const proto = HTMLAnchorElement.prototype;
+  const previous = Object.getOwnPropertyDescriptor(proto, 'scrollIntoView');
+  const scroll = vi.fn(() => Promise.resolve());
+  Object.defineProperty(proto, 'scrollIntoView', { configurable: true, value: scroll });
+  try {
+    const { user, unmount } = mount('grand-livre-cgnc', [
+      fixture(ledgerAccounts, []), fixture(ledgerTrialBalance, []),
+    ], undefined, undefined, true);
+    expect(await screen.findByRole('searchbox')).toBeVisible();
+    const link = await screen.findByRole('link', { name: 'Grand livre', current: 'page' });
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' }));
+    expect(scroll.mock.contexts).toContain(link);
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Balance générale' }));
+    expect(await screen.findByRole('link', { name: 'Balance générale', current: 'page' })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(() => unmount()).not.toThrow();
+  } finally {
+    if (previous) Object.defineProperty(proto, 'scrollIntoView', previous);
+    else Reflect.deleteProperty(proto, 'scrollIntoView');
+  }
 });
