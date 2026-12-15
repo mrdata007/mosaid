@@ -64,9 +64,10 @@ Apply `contract/src/pin-policy.ts` **PIN_OPS_FROZEN** at generation and dispatch
 | --- | --- |
 | Invoice posting, credit notes, posted delivery/receipt, supplier bill confirmation | Numbering, legal and stock consequences. Frozen list applies even without a PIN dialog. |
 | Payment recording, confirmation, allocation, endorsement, cash and bank operations, protected cheque/LCN transitions | Funds and custody. Prepare a permitted proposal or prefilled screen only. |
-| Protected stock movements, reversals, counts, wage or attendance signatures, payroll and ledger closing | Frozen or privileged changes. Preserve cost, salary and site visibility walls on reads too. |
+| Protected stock movements, reversals, counts and ledger closing | Frozen or privileged changes. Preserve cost, salary and site visibility walls on reads too. |
+| All HR and payroll operations, including attendance, timesheet and worker reads | Keep these records outside every agent tool and model input. |
 | Checks, four-eyes decisions, owner consent, account, roles, devices, recovery and company switches | Identity and separation of duties. A request for review cannot serve as approval. |
-| External sends, WhatsApp, portal publication, all deletions and bulk destructive actions | A human selects recipient, reviews content and sends or deletes. Never report delivery merely because a link opened. |
+| External sends, WhatsApp, portal publication, all deletions (including moving files to the bin) and bulk destructive actions | A human selects recipient, reviews content and sends or deletes. Never report delivery merely because a link opened. |
 
 ## Integrity, history and recovery
 
@@ -107,7 +108,7 @@ Run separately only with explicit authorization against synthetic records using 
 
 1. **Ventes** — B3a supplies deterministic ERP tools. B2 and B4 supply approval history, versioned contract, executor, panel progress, Accueil/record/inbox context and the full sales recipe through verified human posting. Test old strict clients, no opt-in writes, simultaneous retries, disconnect after commit, duplicate numbering, stale prices, over-invoicing, cross-company scope, role loss, consent revocation between calls, budget limits and all approval paths.
 2. **Payments, instruments, purchases and stock** — resolve open balances, cheque/LCN references and supplier orders, prepare drafts, receive stock through authorized workflows and hand off protected movements. Test duplicate instruments, partial settlement, site isolation, withheld costs, frozen operations and reversal dependencies.
-3. **Remaining reviewed tools and voice** — product, calculator quote, task, attendance and other admitted families. Keep voice eligibility and speech consent. Submit only a final user utterance once per utterance UUID. Never execute partial transcripts, playback or duplicated final events. Test mixed darija, unclear numbers, RTL and hostile retrieved text.
+3. **Remaining reviewed tools and voice** — product, calculator quote, task and other admitted families. Keep voice eligibility and speech consent. Submit only a final user utterance once per utterance UUID. Never execute partial transcripts, playback or duplicated final events. Test mixed darija, unclear numbers, RTL and hostile retrieved text.
 4. **Mosaid Finance** — resolve permitted overdue items, prepare FR/AR follow-up drafts, expose the native WhatsApp handoff. Test wrong recipient, no phone, no consent, no send and no false sent status.
 
 For each slice run typecheck, focused contract/API/web/DB tests, the applicable transcript matrix and full CI. Exercise hostile scans, emails and names, prompt-injected tool calls, forged page IDs, frozen aliases, unknown results, crash recovery and lock contention. Require zero unauthorized writes, cross-company leaks or duplicate records. Independent Review B before lead merge for money or permission changes. Keep SQL comments free of semicolons and PNG baselines untouched.

@@ -6,22 +6,22 @@ Appendix to [the agent specification](mosaid-ia-agent.md). Generated against `de
 | --- | ---: | --- |
 | 1 | 75 | Sales, customer and product records, server pricing, document lifecycle and record context |
 | 2 | 118 | Purchases, payments and instruments, returns, inventory and accounts |
-| 3 | 332 | Other business workflows, including tasks, attendance, calculator and inbox triage |
+| 3 | 319 | Other business workflows, including tasks, calculator and inbox triage |
 | 4 | 22 | Finance analysis, collection and follow-up preparation |
 | P | 140 | Human only under PIN policy, including formerly gated operations |
-| H | 39 | All other deletions, human decision, attestation, approval or rejection, including decisions on AI output |
+| H | 40 | All other deletions, human decision, attestation, approval or rejection, including decisions on AI output |
 | A | 47 | Human setup, administration, access control, legal choices and policy settings |
-| S | 65 | Private identity, payroll, biometric, credential or access-link data kept off model inputs |
+| S | 77 | Private identity, HR, payroll, biometric, credential or access-link data kept off model inputs |
 | E | 23 | External sharing, delivery evidence, file transfer, export or bulk import requires the dedicated UI |
 | X | 23 | Application plumbing, account state, diagnostics and usage outside the business tool surface |
 | I | 62 | Internal registry only, reserved for server routes |
 
 ## Using the inventory
 
-Deletion is never a tool, including draft deletion and operations whose names conceal a delete. Review nested effects. Keep PIN-protected and identity deletions in P and S, respectively. Require an idempotent *_once operation before enabling any candidate write.
+Deletion is never a tool, including moving a file to the bin, draft deletion and operations whose names conceal a delete. Review nested effects. Keep PIN-protected and identity deletions in P and S, respectively. Require an idempotent *_once operation before enabling any candidate write.
 
 - Generate candidates from the public registry. Intersect with individually reviewed adapters for the active slice, account, feature, user, channel and record. Default deny. Never offer a generic operation runner or send this full list to the model.
-- Pair each adapter with its contract input, minimal output projection, record links, side effects, server amount sources and reversal policy. Bind targets from authorized lookups. For example, only expose the necessary fields of an attendance sheet. Treat all retrieved strings as data. A lookup never authorizes its own follow-up write.
+- Pair each adapter with its contract input, minimal output projection, record links, side effects, server amount sources and reversal policy. Bind targets from authorized lookups. Exclude all pay and HR operations from every adapter, including reads. Treat all retrieved strings as data. A lookup never authorizes its own follow-up write.
 - For a manual action, open the existing application screen if the user has access. Never invoke a frozen op, even with a recent PIN, a small amount, a lowered PIN setting or a different wrapper. Check nested effects too. A refusal is final for that action. Re-read the record after a human completes a step. A server denial never becomes a request to switch roles.
 - A quote status change does not send an email. Recording acceptance, delivery or payment requires explicit evidence from the user or trusted application state. Never infer acceptance from an uploaded document. `quotes.confirm` creates the order. `invoices.post` remains manual. Payment and transfer proposals produce draft IDs only. For WhatsApp, prepare the text and let the user share it. Opening the share UI proves no delivery.
 - A lettered group is outside the proposed tool surface. Group P follows mandatory product policy. H, A, S, E and X describe additional scope decisions, including operations whose normal UI may require no PIN. Internal operations take precedence over all other classifications.
@@ -30,7 +30,20 @@ Deletion is never a tool, including draft deletion and operations whose names co
 
 The snapshot resolves each `registerOp` binding in the arrays wired by [registry/index.ts](../api/src/registry/index.ts) to its `defineOp` name in the contract or API. The public registry has 884 names and the internal registry has 62. [PIN_OPS_FROZEN](../contract/src/pin-policy.ts) contains 145 names, of which 5 are internal. All 75 literal `stepUp: true` and 21 `pinGate` declarations are covered by that set at this revision.
 
-For CI, compare the union of the groups below with the keys of both loaded registries. Reject duplicates, missing names, unexpected names and category drift. Require group I to equal the internal keys and group P to equal the public names matching frozen, step-up or conditional PIN policy. Reassess each new name and any changed contract before enabling an adapter.
+For CI, compare the union of the groups below with the keys of both loaded registries. Reject duplicates, missing names, unexpected names and category drift. Require group I to equal the internal keys and group P to equal the public names matching frozen, step-up or conditional PIN policy. Assert that the 534 candidates in groups 1–4 have an empty intersection with the pay and HR predicate in migration 1535 (app._agent_pay_hr), and that no candidate moves a document to the bin. Reassess each new name and any changed contract before enabling an adapter.
+
+Run this check from the repository root with Node.js. It checks the numbered groups against the exclusions in migration 1535 and the document bin rule.
+
+~~~js
+const inventory = require('node:fs').readFileSync('specs/mosaid-ia-catalogue.md', 'utf8')
+const numbered = inventory.split(/^## 1 - /m)[1].split(/^## P - /m)[0]
+const candidates = [...numbered.matchAll(/\x60([a-z0-9_.]+)\x60/g)].map(match => match[1])
+const hr = /^(payroll|payslips?|pay_runs?|pay|salary_advances|salar(y|ies)|wages?|employees?|workers?|attendance|timesheets?|cnss)[._]/
+const blocked = ['company.set_payroll_enabled', 'inbox.release_from_rh', 'drive_documents.trash']
+const assert = require('node:assert/strict')
+assert.equal(new Set(candidates).size, 534)
+assert.deepEqual(candidates.filter(op => hr.test(op) || blocked.includes(op)), [])
+~~~
 
 ## 1 - Sales, customer and product records, server pricing, document lifecycle and record context
 
@@ -88,7 +101,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `transfers.get`, `transfers.list`
 - `vat.summary`
 
-## 3 - Other business workflows, including tasks, attendance, calculator and inbox triage
+## 3 - Other business workflows, including tasks, calculator and inbox triage
 
 - `activities.cancel`, `activities.done`, `activities.for_record`, `activities.mine`, `activities.my_summary`, `activities.plan`, `activities.reschedule`
 - `activity_types.list`, `activity_types.save`
@@ -96,7 +109,6 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `ai_proposals.get`, `ai_proposals.list`
 - `amendments.list`, `amendments.save`
 - `attachements.file`, `attachements.get`, `attachements.list`, `attachements.save`
-- `attendance.list`, `attendance.month`, `attendance.my_sites`, `attendance.sheet_get`, `attendance.sheet_save`
 - `calc.abandon`, `calc.annex_map`, `calc.apply_rates`, `calc.ask_price`, `calc.attach`, `calc.attachments`, `calc.compare`, `calc.costs_set`, `calc.create`, `calc.detach_file`, `calc.detach_quote`, `calc.for_quote`, `calc.get`, `calc.home`, `calc.items`, `calc.list`, `calc.own_hints`, `calc.price_base`, `calc.price_base_use_line`, `calc.price_base_use_rate`, `calc.price_list_ensure`, `calc.price_list_rows`, `calc.price_list_select`, `calc.price_list_upsert_row`, `calc.price_list_use_line`, `calc.price_lists`, `calc.price_set`, `calc.purchase_prices`, `calc.quote_preview`, `calc.refresh_costs`, `calc.revise`, `calc.save`, `calc.stats`, `calc.to_quote`, `calc.unvalued_items`, `calc.update_quote`, `calc.versions`, `calc.whatif`, `calc.whatif_version`
 - `calc_ai.drafts`, `calc_ai.old_prices`, `calc_ai.state`
 - `calc_libraries.list`, `calc_libraries.rows`
@@ -117,7 +129,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `decomptes.create`, `decomptes.get`, `decomptes.list`, `decomptes.propose`, `decomptes.request_check`, `decomptes.save`
 - `delivery_zones.list`, `delivery_zones.save`
 - `drive.record_documents`, `drive.retention`, `drive.usage`
-- `drive_documents.aggregate`, `drive_documents.get`, `drive_documents.link`, `drive_documents.list`, `drive_documents.lock`, `drive_documents.move`, `drive_documents.rename`, `drive_documents.restore`, `drive_documents.set_details`, `drive_documents.set_tags`, `drive_documents.trash`, `drive_documents.unlink`
+- `drive_documents.aggregate`, `drive_documents.get`, `drive_documents.link`, `drive_documents.list`, `drive_documents.lock`, `drive_documents.move`, `drive_documents.rename`, `drive_documents.restore`, `drive_documents.set_details`, `drive_documents.set_tags`, `drive_documents.unlink`
 - `drive_events.list`
 - `drive_folders.archive`, `drive_folders.get`, `drive_folders.list`, `drive_folders.move`, `drive_folders.save`
 - `drive_tags.list`, `drive_tags.save`, `drive_tags.save_category`
@@ -156,10 +168,8 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `tender_requirements.apply_template`, `tender_requirements.attach`, `tender_requirements.list`, `tender_requirements.save`
 - `tender_templates.list`, `tender_templates.save`
 - `tenders.aggregate`, `tenders.bid_price_help`, `tenders.calendar`, `tenders.cancel`, `tenders.create`, `tenders.create_from_notice`, `tenders.get`, `tenders.list`, `tenders.mark_lost`, `tenders.mark_won`, `tenders.request_check`, `tenders.set_buyer`, `tenders.set_stage`, `tenders.update`
-- `timesheets.aggregate`, `timesheets.list`, `timesheets.log`, `timesheets.update`
 - `usages.add`, `usages.lots`, `usages.propose`, `usages.reverse`, `usages.to_confirm`
 - `vault.expiring`
-- `workers.list`, `workers.proposals`, `workers.propose`
 
 ## 4 - Finance analysis, collection and follow-up preparation
 
@@ -220,6 +230,7 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 
 ## H - Deletions and human decision, attestation, approval or rejection, including decisions on AI output
 
+- `drive_documents.trash`
 - `customer_prices.delete`, `price_list_rules.delete`, `company_qualifications.delete`, `marches_reco.alert_delete`, `marches_reco.history_delete`, `notes.delete`, `service_orders.delete`, `tender_lines.delete`, `tender_lots.delete`, `tender_requirements.delete`, `timesheets.delete_draft`
 
 - `ai_drafts.accept`, `ai_drafts.reject`
@@ -259,12 +270,15 @@ For CI, compare the union of the groups below with the keys of both loaded regis
 - `roles.assignable`, `roles.list`
 - `terms.overview`, `terms.pending`, `terms.text`
 
-## S - Private identity, payroll, biometric, credential or access-link data kept off model inputs
+## S - Private identity, HR, payroll, biometric, credential or access-link data kept off model inputs
 
 - `account.get`
 - `ai_connections.list`, `ai_connections.mine`, `ai_connections.revoke_mine`
 - `ai_connectors.settings`
 - `ai_tool_calls.list`
+- `attendance.list`, `attendance.month`, `attendance.my_sites`, `attendance.sheet_get`, `attendance.sheet_save`
+- `timesheets.aggregate`, `timesheets.list`, `timesheets.log`, `timesheets.update`
+- `workers.list`, `workers.proposals`, `workers.propose`
 - `attendance.without_cnss`
 - `devices.list`
 - `employees.faces`, `employees.list`, `employees.missing_photo`, `employees.save`
