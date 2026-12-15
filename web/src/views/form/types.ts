@@ -207,8 +207,10 @@ export interface ErrorDialog<R> {
   /**
    * Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it.
    * `error` = the refusal itself (e.g. 0732: the receipt lines beyond their order it carries).
+   * `onRetry` = close the dialog and run the refused action again at once (no confirmation sheet: it was answered
+   * already), e.g. the owner approves his own first invoice in the dialog, then it is confirmed (ventes/checks.tsx).
    */
-  detail?: ComponentType<{ rec: R; error?: unknown; onClose?: () => void }>;
+  detail?: ComponentType<{ rec: R; error?: unknown; onClose?: () => void; onRetry?: () => void }>;
   /** The follow-up button (primary unless closePrimary), e.g. "Demander la vérification". */
   follow?: FormAction<R>;
   /** The close button's words instead of "Fermer" (e.g. 0732 "Corriger"). */

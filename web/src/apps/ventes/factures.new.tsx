@@ -56,6 +56,7 @@ import {
 } from './factures.draft';
 import { INVOICE_PATH } from './factures.logic';
 import { LatePayerBanner } from './wholesale/LatePayerBanner';
+import { CustomerInvoiceNeeds } from './customer-needs';
 import './factures.css';
 
 const SP = ' ';
@@ -400,6 +401,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
             </>
           )}
           <LatePayerBanner customerId={customer?.id} />
+          <CustomerInvoiceNeeds customer={customer ? { value: customer.id, label: customer.name } : null} />
           <div className="o-new-invoice__dates">
             <div className="o-field">
               <label className="o-field__label" htmlFor={`${ids}-d`}>

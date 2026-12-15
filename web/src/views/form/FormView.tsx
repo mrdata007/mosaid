@@ -119,9 +119,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const [refusal, setRefusal] = useState<ErrorDialog<unknown> | null>(null);
   // the refusal itself, for a dialog whose detail names what the refusal carries (e.g. 0732 over-receipt lines)
   const [refusalError, setRefusalError] = useState<unknown>(null);
+  // the action the refusal answered, for the detail's onRetry (run it again once the detail fixed the cause)
+  const [refusedAction, setRefusedAction] = useState<FormAction<unknown> | null>(null);
   const closeRefusal = () => {
     setRefusal(null);
     setRefusalError(null);
+    setRefusedAction(null);
   };
   // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
   const [emailing, setEmailing] = useState(false);
@@ -236,6 +239,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       const dlg = e instanceof ApiFailure ? action.errorDialogs?.[e.code] : undefined;
       if (dlg) {
         setRefusalError(e);
+        setRefusedAction(action);
         setRefusal(dlg);
         return;
       }
@@ -668,7 +672,18 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           ]}
         >
           <p className="o-dialog__text">{label(refusal.bodyKey)}</p>
-          {refusal.detail && rec !== null && <refusal.detail rec={rec} error={refusalError} onClose={closeRefusal} />}
+          {refusal.detail && rec !== null && (
+            <refusal.detail
+              rec={rec}
+              error={refusalError}
+              onClose={closeRefusal}
+              onRetry={() => {
+                const again = refusedAction;
+                closeRefusal();
+                if (again) void run(again);
+              }}
+            />
+          )}
         </Dialog>
       )}
       {asking && (

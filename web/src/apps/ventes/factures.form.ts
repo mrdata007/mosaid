@@ -50,6 +50,7 @@ import { InvoiceDueStrip } from './factures.due';
 import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';
 import { InvoiceScan } from './InvoiceScan';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
+import { InvoiceDraftNeeds } from './customer-needs';
 import { lineAmountOf, netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -472,8 +473,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),
   // + VAT 2026: a draft dated from 2026 still carrying 7 % / 14 % (refused when posted)
   // + W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks)
+  // + the customer's address / ICE asked here when missing, before Confirmer refuses for them (customer-needs.tsx)
   notice: withVatNotice<Invoice>(
-    ({ rec }) => createElement('div', null, createElement(InvoiceNextStep, { rec }), createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
+    ({ rec }) => createElement('div', null, createElement(InvoiceNextStep, { rec }), createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(InvoiceDraftNeeds, { rec }), createElement(LegacyVatReviewNotice, { rec })),
     salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
   ),
   ribbon: ribbonOf,

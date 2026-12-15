@@ -1,0 +1,10 @@
+/* First invoice in fewer steps: the customer's missing address / ICE asked above the quote or invoice (customer-needs.tsx). */
+.o-invoice-needs {
+  display: grid;
+  gap: var(--mo-s-3);
+}
+
+.o-invoice-needs__title,
+.o-invoice-needs__actions {
+  margin: 0;
+}
