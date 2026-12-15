@@ -275,7 +275,136 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
     expect(bdi).not.toBeNull();
     expect(bdi?.textContent).toContain('1 200,00 DH');
     expect(screen.getByRole('link', { name: 'Ouvrir la facture FA-2026-0012' })).toHaveAttribute('href', '/a/comptabilite/factures/123');
-    expect(transport.calls.some((c) => c.name === 'POST /v1/text-chat/message')).toBe(true);
+    const inputBody = transport.calls.find((c) => c.name === 'POST /v1/text-chat/message')?.input;
+    expect(inputBody).toMatchObject({ message: 'Solde ?' });
+    expect(inputBody).not.toHaveProperty('agentVersion');
+    expect(inputBody).not.toHaveProperty('requestId');
+  });
+
+  it('executes only on opt-in, links every record and hands invoice posting back to its normal screen', async () => {
+    const user = userEvent.setup();
+    const { transport, router } = renderInShell({
+      path: `/a/ventes/devis/${ITEM_ID}?secret=ignore`,
+      routes: {
+        'POST /v1/text-chat/message': {
+          status: 200,
+          body: {
+            state: 'handoff', code: 'invoice_post',
+            steps: [
+              { kind: 'acceptQuote', refs: { quoteId: ITEM_ID, orderId: FILE_ID } },
+              { kind: 'draftInvoice', refs: { orderId: FILE_ID, invoiceId: BILL_ID } },
+            ],
+          },
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const mode = await screen.findByRole('checkbox', { name: 'Exécuter des actions de vente' });
+    expect(mode).not.toBeChecked();
+    await user.click(mode);
+    await user.type(screen.getByLabelText('Message à Mosaid IA'), 'Confirme ce devis, crée et valide la facture{Enter}');
+    const open = await screen.findByRole('link', { name: 'Ouvrir la facture pour la valider' });
+    expect(open).toHaveAttribute('href', `/a/comptabilite/factures/${BILL_ID}`);
+    const log = within(screen.getByRole('log'));
+    expect(log.getByText('1/2')).toHaveAttribute('dir', 'ltr');
+    expect(log.getByText('2/2')).toBeInTheDocument();
+    expect(log.getByRole('link', { name: 'Devis' })).toHaveAttribute('href', `/a/ventes/devis/${ITEM_ID}`);
+    expect(log.getByRole('link', { name: 'Commande' })).toHaveAttribute('href', `/a/ventes/commandes/${FILE_ID}`);
+    expect(transport.calls.find(c => c.name === 'POST /v1/text-chat/message')?.input).toEqual({
+      agentVersion: 1, requestId: expect.stringMatching(/^[a-f0-9-]{36}$/), conversationId: expect.any(String),
+      language: 'fr', history: [], message: 'Confirme ce devis, crée et valide la facture',
+      page: { app: 'ventes', action: 'devis', recordId: ITEM_ID },
+    });
+    await user.click(open);
+    expect(router.state.location.pathname).toBe(`/a/comptabilite/factures/${BILL_ID}`);
+    expect(transport.calls.some(c => c.name === 'invoices.post')).toBe(false);
+  });
+
+  it('retries the original action after a lost response and keeps agent turns out of read history', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderInShell({
+      ops: baseOps({ permissions: ['sales.view', 'partners.view'] }),
+      path: '/',
+      routes: {
+        'POST /v1/text-chat/message': [
+          { status: 502, body: {} },
+          { status: 200, body: { state: 'done', code: 'ok', steps: [{ kind: 'createCustomer', refs: { customerId: ITEM_ID } }] } },
+          { status: 200, body: { reply: 'Solde nul', links: [], toolCount: 1 } },
+        ],
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    const mode = await screen.findByRole('checkbox', { name: 'Exécuter des actions de vente' });
+    await user.click(mode);
+    const input = screen.getByLabelText('Message à Mosaid IA');
+    await user.type(input, 'Crée le client Atlas{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Réessayer la même demande' }));
+    expect(await screen.findByText('Demande terminée.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Client' })).toHaveAttribute('href', `/a/ventes/clients/${ITEM_ID}`);
+    await user.click(mode);
+    await user.type(input, 'Solde ?{Enter}');
+    expect(await screen.findByText('Solde nul')).toBeInTheDocument();
+    const calls = transport.calls.filter(c => c.name === 'POST /v1/text-chat/message');
+    expect(calls).toHaveLength(3);
+    expect(calls[1]?.input).toEqual(calls[0]?.input);
+    expect(calls[2]?.input).toMatchObject({ history: [] });
+    expect(calls[2]?.input).not.toHaveProperty('agentVersion');
+  });
+
+  it('discards PIN-like action messages before display, history and transport', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderInShell();
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Exécuter des actions de vente' }));
+    const input = screen.getByLabelText('Message à Mosaid IA');
+    for (const raw of ['012345', 'Mon PIN est 1234', 'الرمز السري 1234']) {
+      await user.type(input, raw + '{Enter}');
+      expect(input).toHaveValue('');
+      expect(screen.queryByText(raw)).toBeNull();
+    }
+    expect(screen.getByText(/Ne partagez pas de code PIN/)).toBeInTheDocument();
+    expect(transport.calls.some(c => c.name === 'POST /v1/text-chat/message')).toBe(false);
+  });
+
+  it.each([
+    ['createQuote', 'quoteId', 'ventes', 'devis', 'Annuler le devis brouillon', 'Annule ce devis brouillon', 'cancelQuote', 'Devis brouillon annulé'],
+    ['draftInvoice', 'invoiceId', 'comptabilite', 'factures', 'Annuler la facture brouillon', 'Annule cette facture brouillon', 'cancelDraft', 'Facture brouillon annulée'],
+  ] as const)('undo for %s targets the receipt record with a new key', async (kind, ref, app, action, label, message, cancel, done) => {
+    const user = userEvent.setup();
+    const refs = { [ref]: BILL_ID };
+    const { transport } = renderInShell({
+      path: '/', ops: baseOps({ permissions: ['sales.view', 'sales.manage'] }),
+      routes: {
+        'POST /v1/text-chat/message': [
+          { status: 200, body: { state: 'done', code: 'ok', steps: [{ kind, refs }] } },
+          { status: 200, body: { state: 'done', code: 'ok', steps: [{ kind: cancel, refs }] } },
+        ],
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Exécuter des actions de vente' }));
+    await user.type(screen.getByLabelText('Message à Mosaid IA'), 'Crée le brouillon{Enter}');
+    await user.click(await screen.findByRole('button', { name: label }));
+    expect(await screen.findByText(done, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+    const calls = transport.calls.filter(c => c.name === 'POST /v1/text-chat/message');
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.input).toMatchObject({ agentVersion: 1, message, page: { app, action, recordId: BILL_ID } });
+    const ids = calls.map(c => (c.input as { requestId: string }).requestId);
+    expect(ids[0]).not.toEqual(ids[1]);
+  });
+
+  it('shows the Arabic clarification without presenting any uncommitted records', async () => {
+    await setLanguage('ar', document, '');
+    const user = userEvent.setup();
+    renderInShell({
+      routes: { 'POST /v1/text-chat/message': { status: 200, body: { state: 'clarify', code: 'customer', steps: [] } } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'تنفيذ إجراءات المبيعات' }));
+    await user.type(screen.getByLabelText('رسالة إلى Mosaid IA'), 'دير ديفي لأحمد{Enter}');
+    expect(await screen.findByText('أدرج اسم الزبون الكامل في طلبك.')).toBeInTheDocument();
+    expect(within(screen.getByRole('log')).queryByRole('link')).toBeNull();
   });
 
   it('uploads a file via inbox.upload and displays polled status from inbox.get (Lu with <bdi dir="ltr"> and Brouillon prêt)', async () => {

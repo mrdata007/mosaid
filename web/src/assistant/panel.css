@@ -567,6 +567,21 @@ html[data-theme="dark"] .mo-asst-panel {
   transform: scale(0.97);
 }
 
+.mo-asst-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--asst-target);
+  color: var(--asst-accent);
+  font-size: var(--mo-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mo-asst-actions input {
+  accent-color: var(--asst-accent);
+}
+
 .mo-asst-composer {
   position: relative;
   padding-block: 8px 6px;

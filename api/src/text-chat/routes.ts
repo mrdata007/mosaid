@@ -12,7 +12,8 @@ import {
   TEXT_CHAT_MODEL,
   TextChatMessageBody,
   WEB_HEADER,
-  type z,
+  z,
+  TextChatAgentBody,
 } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
@@ -35,6 +36,7 @@ import {
   type VoiceLimits,
 } from '../voice-chat/tools.js';
 import { textSystemPrompt, type TextLanguage } from './prompt.js';
+import { runSalesTurn } from './sales-run.js';
 import type { TextChatModelClient, TextChatTurnMessage } from './client.js';
 
 export const TEXT_CHAT_MESSAGE_PATH = '/v1/text-chat/message';
@@ -79,7 +81,10 @@ export interface TextToolAuditOptions {
  * Audit & DB-enforced limits for text chat tool calls (0850 auth.text_tool_begin / end),
  * mirroring voiceAudit in api/src/voice-chat/tools.ts.
  */
-export function textToolAudit(o: TextToolAuditOptions): NonNullable<ToolDeps['audit']> {
+type ChatAudit = NonNullable<ToolDeps['audit']>;
+export function textToolAudit(o: TextToolAuditOptions): Omit<ChatAudit, 'begin'> & {
+  begin: (pool: DbPool, config: unknown, token: string, name: string, ops: readonly string[], args: unknown, ip: string | null) => ReturnType<ChatAudit['begin']>;
+} {
   const limits = o.limits ?? VOICE_LIMITS;
   return {
     async begin(pool, _mcp, token, tool, ops, args) {
@@ -205,9 +210,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
     if (!token) return reply.code(401).send({ code: 'no_session' });
     if (deps.mode === 'off' || !deps.client) return reply.code(403).send({ code: 'text_chat_off' });
 
-    const parsed = TextChatMessageBody.safeParse(req.body ?? {});
+    const parsed = z.union([TextChatMessageBody, TextChatAgentBody]).safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
-    const input: z.output<typeof TextChatMessageBody> = parsed.data;
+    const input = parsed.data;
 
     // 1. Read company name & check role / plan / switch / turn limits / AI budget.
     const co = (await runOp(exec, companyEntry, token, {})) as { name: string };
@@ -250,6 +255,16 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), MODEL_TIMEOUT_MS);
     try {
+      if ('agentVersion' in input) {
+        const result = await runSalesTurn(exec, token, input, deps.client, ac.signal, audit, usage => {
+          totalIn += usage.inputTokens;
+          totalOut += usage.outputTokens;
+        });
+        toolCount = result.steps.length;
+        toolNames.push(...result.steps.map(step => step.kind));
+        if (result.state !== 'blocked') outcome = 'ok';
+        return reply.header('cache-control', 'no-store').send(result);
+      }
       let finalReply = '';
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         const answer = await deps.client.complete(

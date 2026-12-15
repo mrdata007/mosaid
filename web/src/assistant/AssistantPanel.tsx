@@ -7,7 +7,7 @@ import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
 import '../i18n/ns/views';
 
-import { TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
+import { TextChatAgentAnswer, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
-import { opKey, useApiClient } from '../api/query';
+import { opKey, refreshAfterWrite, useApiClient } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
@@ -38,8 +38,9 @@ import { ArrowRightIcon, BarChartIcon, ClockIcon, CloseIcon, InvoiceIcon, Layers
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
 import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import type { Phase } from '../voice-chat/session';
-import { pageContext } from './page-context';
-import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
+import { pageContext, type AssistantPage } from './page-context';
+import type { AgentTurn, AssistantInboxItem, FloatingSide, ThreadItem } from './types';
+import { AgentReceipt } from './AgentReceipt';
 import { useAiGate, useAiGateClosed } from '../terms/ai-gate';
 import { sectionHref } from '../apps/parametres/sections';
 import { UsageMeter } from './UsageMeter';
@@ -424,7 +425,9 @@ export default function AssistantPanel({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  const [sendingText, setSending] = useState(false);
+  const [actions, setActions] = useState(false);
+  const sending = sendingText || items.some((m) => m.kind === 'agent' && !m.error && !m.answer);
   const [disabledHint, setDisabledHint] = useState<string | null>(null);
   const [budgetHitAt, setBudgetHitAt] = useState<{ status: typeof textStatus } | null>(null);
 
@@ -544,7 +547,46 @@ export default function AssistantPanel({
   }
 
   function sendMessage(raw: string) {
+    // Reject credentials before the request or the user bubble can enter the session thread.
+    if (actions && /(?:\bpin\b|mot de passe|code secret|الرمز السري|كلمة المرور|القن السري|(?:code|كود)\s*[:=]?\s*\p{Nd}|^(?:\p{Nd}[\s-]*){4,8}$)/iu.test(raw.trim().normalize('NFKC'))) {
+      setDraft('');
+      setDisabledHint(t('agent.secret'));
+      return;
+    }
     aiGate(() => void sendNow(raw));
+  }
+
+  function startAgent(message: string, page?: AssistantPage) {
+    const requestId = crypto.randomUUID();
+    return runAgent({
+      id: requestId, kind: 'agent',
+      request: {
+        agentVersion: 1, requestId, conversationId, message, history: [], language: currentLanguage(),
+        ...(page ? { page } : {}),
+      },
+    });
+  }
+
+  async function runAgent(turn: AgentTurn) {
+    if (sending || !textEnabled || voiceActive || turn.request.conversationId !== conversationId) return;
+    onAddItem(turn);
+    try {
+      const answer = await request(
+        () => session.transport.post('/v1/text-chat/message', turn.request),
+        TextChatAgentAnswer,
+        false,
+      );
+      onAddItem({ ...turn, answer });
+    } catch (err) {
+      const code = textErrorKey(err);
+      if (code === 'ai_budget_exceeded') setBudgetHitAt({ status: textStatus });
+      onAddItem({ ...turn, error: code === 'generic' ? t('agent.uncertain') : t(`error.${code}`) });
+    } finally {
+      // A lost response may follow a committed write.
+      void refreshAfterWrite(queryClient, 'document');
+      void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, TEXT_STATUS_INPUT) });
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
   }
 
   async function sendNow(raw: string) {
@@ -553,6 +595,7 @@ export default function AssistantPanel({
     if (!textEnabled) return;
     setDisabledHint(null);
     setDraft('');
+    if (actions) return startAgent(message, pageContext(location.pathname));
     onAddItem({ id: `u-${crypto.randomUUID()}`, kind: 'text', role: 'user', text: message });
     setSending(true);
     try {
@@ -616,6 +659,7 @@ export default function AssistantPanel({
 
   function handleNewConversation() {
     if (sending) return;
+    setActions(false);
     setDraft('');
     setDisabledHint(null);
     onNewConversation();
@@ -628,6 +672,8 @@ export default function AssistantPanel({
   };
 
   const canSend = textEnabled && !sending && !voiceActive && draft.trim() !== '';
+  const canAct = actions && !sending && !voiceActive && textEnabled && !block;
+  const lastAction = items.findLast(item => item.kind === 'agent');
   const style = keyboard > 0 ? ({ '--mo-asst-kb': `${keyboard}px` } as CSSProperties) : undefined;
 
   return (
@@ -695,8 +741,8 @@ export default function AssistantPanel({
           <div className="mo-asst-empty">
             <Mascot s={voiceActive ? VOICE_MASCOT[voicePhase] : 'idle'} size={64} />
             <p className="mo-asst-empty__greeting">{t('greeting')}</p>
-            <p className="mo-asst-empty__hint">{t('welcome')}</p>
-            {textEnabled && (
+            <p className="mo-asst-empty__hint">{t(actions ? 'agent.example' : 'welcome')}</p>
+            {textEnabled && !actions && (
               <div className="mo-asst-suggestions" role="group" aria-label={t('suggestionsLabel')}>
                 {SUGGESTION_KEYS.map((k) => (
                   <button
@@ -714,6 +760,21 @@ export default function AssistantPanel({
           </div>
         )}
         {items.map((item) => {
+          if (item.kind === 'agent') {
+            return (
+              <AgentReceipt
+                key={item.id}
+                turn={item}
+                onNavigate={handleLinkClick}
+                undo={canAct && lastAction === item
+                  ? (message, page) => aiGate(() => void startAgent(message, page))
+                  : undefined}
+                retry={canAct
+                  ? () => aiGate(() => void runAgent({ ...item, error: undefined }))
+                  : undefined}
+              />
+            );
+          }
           if (item.kind === 'voice') {
             return (
               <div key={item.id} className="mo-asst-msg mo-asst-msg--voice">
@@ -761,7 +822,7 @@ export default function AssistantPanel({
             </div>
           );
         })}
-        {sending && (
+        {sendingText && (
           <div className="mo-asst-msg mo-asst-msg--assistant mo-asst-thinking" role="status">
             <span className="mo-asst-msg__mark">
               <Mascot s="working" size={26} />
@@ -834,6 +895,12 @@ export default function AssistantPanel({
             </p>
           )
         )}
+        {textEnabled && !voiceActive && !block && (
+          <label className="mo-asst-actions">
+            <input type="checkbox" checked={actions} disabled={sending} onChange={(e) => setActions(e.target.checked)} />
+            {t('agent.enable')}
+          </label>
+        )}
         <div className="mo-asst-composer" data-voice={voiceActive ? voicePhase : undefined}>
           {voiceActive && voice ? (
             <div className="mo-asst-voice" role="status" aria-live="polite">
@@ -861,7 +928,7 @@ export default function AssistantPanel({
               value={draft}
               maxLength={TEXT_CHAT_MAX_MESSAGE}
               disabled={!textEnabled || sending}
-              placeholder={textEnabled ? t('inputPlaceholder') : ''}
+              placeholder={textEnabled ? t(actions ? 'agent.placeholder' : 'inputPlaceholder') : ''}
               aria-label={t('inputLabel')}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onComposerKeyDown}
@@ -874,12 +941,12 @@ export default function AssistantPanel({
                 className="mo-asst-tool"
                 aria-label={t('file')}
                 title={t('file')}
-                disabled={!canUploadFile}
+                disabled={!canUploadFile || actions}
                 onClick={handleFileClick}
               >
                 <ClipIcon />
               </button>
-              {voiceShown && (
+              {voiceShown && !actions && (
                 <button
                   type="button"
                   className="mo-asst-tool"
@@ -899,8 +966,8 @@ export default function AssistantPanel({
                 <span>{tVoice('voice.stop')}</span>
               </button>
             ) : (
-              <button type="submit" className="mo-asst-send" aria-label={t('send')} title={t('send')} disabled={!canSend}>
-                <span>{t('send')}</span>
+              <button type="submit" className="mo-asst-send" aria-label={t(actions ? 'agent.run' : 'send')} title={t(actions ? 'agent.run' : 'send')} disabled={!canSend}>
+                <span>{t(actions ? 'agent.run' : 'send')}</span>
                 <SendIcon />
               </button>
             )}

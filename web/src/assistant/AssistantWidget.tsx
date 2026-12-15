@@ -95,7 +95,12 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   }, []);
 
   const addItem = useCallback((item: ThreadItem) => {
-    setItems((prev) => [...prev, item]);
+    setItems((prev) => {
+      if (item.kind === 'agent' && prev.some((turn) => turn.id === item.id)) {
+        return prev.map((turn) => turn.id === item.id ? item : turn);
+      }
+      return [...prev, item];
+    });
   }, []);
 
   const newConversation = useCallback(() => {

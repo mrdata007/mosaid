@@ -195,3 +195,24 @@ export const textChatFinish = defineOp({
   }),
   output: z.strictObject({ costMicroUsd: z.number().int().nonnegative() }),
 });
+
+// Explicit opt-in. Older tabs keep parsing the original strict answer.
+export const TextChatAgentBody = TextChatMessageBody.extend({
+  agentVersion: z.literal(1),
+  requestId: z.uuid(),
+  history: z.array(TextChatHistoryItem).max(0).default([]),
+});
+
+export const TextChatAgentAnswer = z.strictObject({
+  state: z.enum(['done', 'blocked', 'handoff', 'clarify']),
+  code: z.string().regex(/^[a-z_]{1,64}$/),
+  steps: z.array(z.strictObject({
+    kind: z.enum(['createCustomer', 'resolveCustomer', 'createQuote', 'acceptQuote', 'draftInvoice', 'inspectInvoice', 'cancelQuote', 'cancelDraft']),
+    refs: z.strictObject({
+      customerId: z.uuid().optional(),
+      quoteId: z.uuid().optional(),
+      orderId: z.uuid().optional(),
+      invoiceId: z.uuid().optional(),
+    }),
+  })).max(8),
+});

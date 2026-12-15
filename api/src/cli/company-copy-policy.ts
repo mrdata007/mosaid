@@ -68,6 +68,7 @@ export const skippedTables = {
     'ai_calls',
     'ai_corrections',
     'ai_tool_calls',
+    'agent_sale_receipts',
     'ai_usage',
   ],
   // 1391 (paid subscriptions): what a company owes and paid RISMA (plan choice, payments, their invoices) belongs to the live

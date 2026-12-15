@@ -1,6 +1,6 @@
 // Unified conversation thread types for the floating Mosaid assistant (voice + text + file).
 // Session-only in browser memory: never persisted to browser storage or sent to external hosts.
-import type { InboxItem, z } from '@erp/contract';
+import type { InboxItem, TextChatAgentAnswer, TextChatAgentBody, z } from '@erp/contract';
 
 export type AssistantInboxItem = z.infer<typeof InboxItem>;
 
@@ -9,7 +9,18 @@ export interface AssistantLink {
   to: string;
 }
 
+/** Keep the original request in the session thread for retries across panel close/reopen.
+ * No action input or receipt becomes legacy chat history. */
+export interface AgentTurn {
+  id: string;
+  kind: 'agent';
+  request: z.infer<typeof TextChatAgentBody>;
+  answer?: z.infer<typeof TextChatAgentAnswer>;
+  error?: string;
+}
+
 export type ThreadItem =
+  | AgentTurn
   | {
       id: string;
       kind: 'text';
