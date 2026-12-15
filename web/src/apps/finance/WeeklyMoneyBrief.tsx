@@ -1,62 +1,15 @@
-import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
-import { useCallback, useEffect, useState } from 'react';
+import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail } from '@erp/contract';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
-import { formatBigIntMoney, formatNumber0 } from '../../i18n/format';
+import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
-import { addDays } from '../pointage/logic';
-
-const SP = ' ';
-const DOT = ' · ';
-const DASH = ' – ';
-const units = { late: 'clients', bills: 'documents', incoming: 'instruments', outgoing: 'issued' } as const;
-const statuses = ['posted', 'confirmed', 'recorded', 'deposited', 'given'] as const;
-
-function Retry({ refresh }: { refresh: () => void }) {
-  const { t } = useTranslation('accueil');
-  return (
-    <div role="alert" className="o-finance-retry">
-      <span>{t('weekly.error')}</span>
-      <button className="o-btn o-btn--secondary" type="button" onClick={refresh}>{t('retry')}</button>
-    </div>
-  );
-}
-
-function Proof({ fact, changed }: { fact: WeeklyMoneyFact; changed: (revision: string) => void }) {
-  const { t } = useTranslation('accueil');
-  const [pages, setPages] = useState<(string | null)[]>([null]);
-  const query = useOp(moneyFinanceWeeklyRows, { key: fact.key, revision: fact.revision, cursor: pages.at(-1) ?? null }, { retry: false });
-  const stale = !query.isFetching && (query.data?.stale || query.error?.status === 403);
-  useEffect(() => {
-    if (stale) changed(fact.revision);
-  }, [stale, changed, fact.revision]);
-
-  if (stale || query.isFetching) return <Loading rows={2} />;
-  if (query.isError || query.isPaused) return <Retry refresh={() => void query.refetch()} />;
-  if (!query.data) return <Loading rows={2} />;
-  const { rows, nextCursor } = query.data;
-  return (
-    <div className="o-weekly-proof">
-      <ul aria-label={t(`weekly.${fact.key}`)}>
-        {rows.map(row => {
-          const status = statuses.find(s => s === row.status);
-          return (
-            <li key={row.source + row.id}>
-              <div>
-                <strong><bdi>{row.reference}</bdi></strong>{SP}<bdi>{row.party}</bdi>
-                <small>{t('weekly.due')} <bdi dir="ltr">{formatDateValue(row.dueDate)}</bdi>{DOT}{status ? t(`weekly.status.${status}`) : <bdi>{row.status}</bdi>}</small>
-              </div>
-              <bdi dir="ltr">{formatBigIntMoney(row.centimes)}</bdi>
-            </li>
-          );
-        })}
-      </ul>
-      {pages.length > 1 && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages(pages.slice(0, -1))}>{t('weekly.previous')}</button>}
-      {nextCursor && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages([...pages, nextCursor])}>{t('weekly.next')}</button>}
-    </div>
-  );
-}
+import { planLockedToken } from '../registry';
+import { DOT, weekRange } from './week';
+import { FinanceCash } from './FinanceCash';
+import { Retry, WeeklyFacts } from './WeeklyFacts';
 
 function WeeklyEmail() {
   const { t } = useTranslation('accueil');
@@ -64,12 +17,19 @@ function WeeklyEmail() {
   const preference = useOp(moneyWeeklyEmail, {}, { retry: false });
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [saved, setSaved] = useState(false);
   const state = preference.data?.state;
   if (!state || state === 'unavailable' || preference.isError || preference.isPaused) return null;
-  if (state === 'unverified') return <p className="o-weekly-email">{t('weekly.email.unverified')}</p>;
+  if (state === 'unverified') return (
+    <p className="o-weekly-email">
+      {t('weekly.email.unverified')} <Link to="/profil#email">{t('weekly.email.verify')}</Link>
+    </p>
+  );
 
   async function save(enabled: boolean) {
+    if (saving || preference.isFetching) return;
     setSaving(true);
+    setSaved(false);
     setFailed(false);
     try {
       await client.callOp(moneySetWeeklyEmail, { enabled });
@@ -77,7 +37,9 @@ function WeeklyEmail() {
       setFailed(true);
     } finally {
       // A lost response can still mean the server saved the preference. Always read it back.
-      await preference.refetch();
+      const latest = await preference.refetch();
+      if (latest.data?.state === (enabled ? 'on' : 'off')) setSaved(true);
+      else setFailed(true);
       setSaving(false);
     }
   }
@@ -85,56 +47,86 @@ function WeeklyEmail() {
   return (
     <div className="o-weekly-email" aria-busy={saving}>
       <label>
-        <input type="checkbox" className="o-check" checked={state === 'on'} disabled={saving || preference.isFetching}
+        <input type="checkbox" className="o-check" checked={state === 'on'} aria-disabled={saving || preference.isFetching}
           onChange={e => void save(e.currentTarget.checked)} />
         <span>{t('weekly.email.label')}<small>{t('weekly.email.hint')}</small></span>
       </label>
       {saving && <span role="status">{t('weekly.email.saving')}</span>}
+      {!saving && !failed && saved && <span role="status">{t('weekly.email.saved')}</span>}
       {!saving && failed && <span role="alert">{t('weekly.email.error')}</span>}
     </div>
   );
 }
 
+function QuietWeek() {
+  const { t, i18n } = useTranslation('accueil');
+  const granted = usePermissions();
+  const incoming = granted.has('payments.view');
+  const outgoing = granted.has('supplier_payments.view');
+  const portfolio = !granted.has(planLockedToken('pro'));
+  const late = incoming && granted.has('sales.view');
+  const groups: string[] = [];
+  if (outgoing && granted.has('purchases.view')) groups.push(t('weekly.dueBills'));
+  if (portfolio && incoming) groups.push(t('weekly.dueIncoming'));
+  if (portfolio && outgoing) groups.push(t('weekly.dueOutgoing'));
+  const list = new Intl.ListFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA').format(groups);
+  if (!late && !groups.length) return <>{t('weekly.quiet')}</>;
+  return <>{late && t('weekly.noLate')} {list && t('weekly.noDue', { groups: list })}</>;
+}
+
 export function WeeklyMoneyBrief({ owner }: { owner: boolean }) {
   const { t } = useTranslation('accueil');
+  const grants = usePermissions();
   const { data, error, isFetching, isPaused, refetch } = useOp(moneyFinanceWeekly, {}, { retry: false });
-  const [open, setOpen] = useState<WeeklyMoneyKey | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
-  // Re-fetch both reads from page one. Stop on a repeated rejected revision instead of looping.
+  const [refreshed, setRefreshed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const changed = useCallback((revision: string) => {
     setRejected(revision);
     void refetch();
   }, [refetch]);
-  const refresh = () => {
+  const refresh = async () => {
+    setRefreshed(false);
     setRejected(null);
-    void refetch();
+    const result = await refetch();
+    if (result.isSuccess) setRefreshed(true);
   };
-  // Never flash cached amounts during a permission check, including on re-entry to Finance.
+  useEffect(() => {
+    if (refreshed && !isFetching && document.activeElement === document.body) {
+      button.current?.focus({ preventScroll: true });
+    }
+  }, [isFetching, refreshed]);
+
+  // Hide cached amounts while the server rechecks access, including on Back.
   if (isFetching) return <Loading rows={2} />;
   if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.unavailable')}</p>;
   if (error || isPaused) return <Retry refresh={refresh} />;
   if (!data) return null;
-  if (data.facts.some(f => f.key === open && f.revision === rejected)) return <Retry refresh={refresh} />;
+  if (data.facts.some(f => f.revision === rejected)) return <Retry refresh={refresh} />;
+  const cash = grants.has('finance:cash') && grants.has('cash.view') && grants.has('payments.view') && grants.has('supplier_payments.view');
   return (
-    <section className="o-weekly" aria-label={t('weekly.title')}>
-      <header>
-        <div>
-          <h2>{t('weekly.title')}</h2>
-          <bdi dir="ltr">{formatDateValue(data.monday)}{DASH}{formatDateValue(addDays(data.monday, 6))}</bdi>
-          <small>{t('weekly.updated', { date: formatDateValue(data.today) })}</small>
-        </div>
-        <button type="button" className="o-btn o-btn--secondary" onClick={refresh}>{t('weekly.refresh')}</button>
-      </header>
-      {data.state === 'learning' || data.state === 'quiet' ? <p>{t(`weekly.${data.state}`)}</p> : data.facts.map(fact => (
-        <div key={fact.key}>
-          <button className="o-weekly-fact" type="button" aria-expanded={open === fact.key} onClick={() => setOpen(open === fact.key ? null : fact.key)}>
-            <span>{t(`weekly.${fact.key}`)}<small>{t(`weekly.${units[fact.key]}`)}{DOT}{formatNumber0(fact.count)}</small></span>
-            <strong><bdi dir="ltr">{formatBigIntMoney(fact.centimes)}</bdi></strong>
-          </button>
-          {open === fact.key && <Proof key={fact.revision} fact={fact} changed={changed} />}
-        </div>
-      ))}
-      {owner && <WeeklyEmail />}
-    </section>
+    <>
+      <section className="o-weekly" aria-label={t('weekly.title')}>
+        <header>
+          <div>
+            <h2>{t('weekly.title')}</h2>
+            <bdi dir="ltr">{weekRange(data.monday)}</bdi>
+            <small role="status">{refreshed && <>{t('weekly.refreshed')}{DOT}</>}{t('weekly.updated', { date: formatDateValue(data.today) })}</small>
+          </div>
+          <button ref={button} type="button" className="o-btn o-btn--secondary" onClick={refresh}>{t('weekly.refresh')}</button>
+        </header>
+        {data.state === 'learning' || data.state === 'quiet' ? (
+          <p className="o-weekly-empty">
+            {data.state === 'quiet' ? <QuietWeek /> : t('weekly.learning')}
+            {data.state === 'learning' && grants.has('sales.view') && <Link to="/a/comptabilite/factures">{t('weekly.seeInvoices')}</Link>}
+          </p>
+        ) : (
+          <WeeklyFacts facts={data.facts} today={data.today} changed={changed} />
+        )}
+        {data.state === 'ready' && <small className="o-weekly-source">{t('finance.source')}</small>}
+        {owner && <WeeklyEmail />}
+      </section>
+      {cash && <FinanceCash today={data.today} />}
+    </>
   );
 }

@@ -14,7 +14,6 @@ export function FinanceHome() {
         {i18n.language.startsWith('ar') && <p className="o-finance-descriptor">{t('finance.description')}</p>}
         <WeeklyMoneyBrief owner={granted.has('finance:owner')} />
         <p className="o-finance-support">
-          {t('finance.source')}
           <a href={support} target="_blank" rel="noopener noreferrer">{t('finance.report')}</a>
         </p>
       </div>

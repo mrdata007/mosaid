@@ -142,8 +142,6 @@ function AppSections({ app }: { app: AppDef }) {
   return (
     // until the row is measured (row-fit.ts may still be on its way) it shows only what fits: no spill past its end
     <ul className="o-navbar__sections" ref={list} data-app={app.id} data-fitting={kept ? undefined : ''}>
-      {/* Mosaid Finance: its Bêta name leads the row (not an entry: row-fit.ts takes its width off the room) */}
-      {app.id === 'finance' && sections.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
       {sections.map((section, i) => (
         <li key={section.id} data-section="" data-current={i === active || undefined} hidden={!shown.includes(i)}>
           {section.action ? (
