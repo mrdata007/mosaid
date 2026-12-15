@@ -6,7 +6,7 @@ import { purchaseOrdersKpis } from '@erp/contract';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
-import { formatNumber0 } from '../../i18n/format';
+import { formatNumber, formatNumber0 } from '../../i18n/format';
 import { showStubs } from '../../views/replica';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
@@ -80,7 +80,7 @@ export function PoKpis() {
       <div className="o-po-kpis__right" id="o-po-kpis-figures" data-open={open || undefined}>
         {stat('avg', d?.avgOrderCentimes === null || d?.avgOrderCentimes === undefined ? '—' : <Money centimes={d.avgOrderCentimes} />)}
         {stat('bought7d', d ? <Money centimes={d.bought7dCentimes} /> : null)}
-        {stat('lead', d?.leadDays === null || d?.leadDays === undefined ? '—' : t('kpis.days', { n: String(d.leadDays).replace('.', ',') }))}
+        {stat('lead', d?.leadDays === null || d?.leadDays === undefined ? '—' : t('kpis.days', { count: d.leadDays < 2 ? 1 : 2, n: formatNumber(d.leadDays, { maximumFractionDigits: 1 }) }))}
         {stat('sent7d', d ? <bdi dir="ltr">{formatNumber0(d.sent7d)}</bdi> : null)}
       </div>
     </section>

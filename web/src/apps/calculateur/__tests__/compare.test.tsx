@@ -140,12 +140,12 @@ describe('« Nouvelle version » with a reason', () => {
 describe('« Et si… »', () => {
   it('shows only the categories of the calculation; a typed % asks the server, shows the answer, says nothing is saved', async () => {
     mount(<WhatIfPanel e={est()} />);
-    expect(screen.getByLabelText('Changement de Matières en pourcent')).toBeInTheDocument();
-    expect(screen.getByLabelText("Changement de Main-d'œuvre en pourcent")).toBeInTheDocument();
-    expect(screen.queryByLabelText('Changement de Transport en pourcent')).toBeNull();
+    expect(screen.getByLabelText('Changement de Matières en pourcentage')).toBeInTheDocument();
+    expect(screen.getByLabelText("Changement de Main-d'œuvre en pourcentage")).toBeInTheDocument();
+    expect(screen.queryByLabelText('Changement de Transport en pourcentage')).toBeNull();
     expect(screen.getByText(/Tapez un pourcentage/)).toBeInTheDocument();
     expect(seen.whatif).toEqual([]);
-    const field = screen.getByLabelText('Changement de Matières en pourcent');
+    const field = screen.getByLabelText('Changement de Matières en pourcentage');
     await userEvent.type(field, '+10{Enter}');
     await waitFor(() => expect(seen.whatif).toEqual([{ id: E2, changes: [{ category: 'material', pctBp: 1000 }] }]));
     expect(await screen.findByText(/Rien n'est enregistré/)).toBeInTheDocument();
@@ -158,7 +158,7 @@ describe('« Et si… »', () => {
     mount(<WhatIfPanel e={est()} />);
     const chips = screen.getAllByRole('button', { name: '+10 %' });
     await userEvent.click(chips[0]!);
-    await userEvent.type(screen.getByLabelText("Changement de Main-d'œuvre en pourcent"), '5{Enter}');
+    await userEvent.type(screen.getByLabelText("Changement de Main-d'œuvre en pourcentage"), '5{Enter}');
     await waitFor(() => expect(seen.whatif.at(-1)).toEqual({ id: E2, changes: [{ category: 'material', pctBp: 1000 }, { category: 'labour', pctBp: 500 }] }));
     const reason = (await screen.findByLabelText('Raison de la version')) as HTMLInputElement;
     expect(reason.value).toBe("Et si… Matières +10 %, Main-d'œuvre +5 %");
@@ -169,8 +169,8 @@ describe('« Et si… »', () => {
 
   it('a bad percent is refused in words and asks nothing; reset clears', async () => {
     mount(<WhatIfPanel e={est()} />);
-    await userEvent.type(screen.getByLabelText('Changement de Matières en pourcent'), '2000{Enter}');
-    expect(await screen.findByText('Écrivez un pourcentage entre -100 et +1000.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Changement de Matières en pourcentage'), '2000{Enter}');
+    expect(await screen.findByText('Saisissez un pourcentage entre -100 et +1 000.')).toBeInTheDocument();
     expect(seen.whatif).toEqual([]);
   });
 

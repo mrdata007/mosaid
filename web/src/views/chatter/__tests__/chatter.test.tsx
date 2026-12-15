@@ -176,7 +176,7 @@ describe('chatter: writing', () => {
     expect(calls('activities.plan')[0]).toMatchObject({ summary: 'Relancer', dueDate: '2026-11-19', assignedUserId: DEMO_USER_ID });
     expect(await screen.findByText('Activités planifiées')).toBeInTheDocument();
     expect(screen.getByText('Appeler', { selector: 'strong' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Marquer comme fait' }));
+    await user.click(screen.getByRole('button', { name: 'Marquer comme terminée' }));
     await waitFor(() => expect(screen.queryByText('Activités planifiées')).toBeNull());
     expect(await screen.findByText('Activité terminée')).toBeInTheDocument();
   });
@@ -190,7 +190,7 @@ describe('chatter: writing', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Terminer et planifier la suivante' }));
     await waitFor(() => expect(calls('activities.done')).toHaveLength(1));
     dialog = screen.getByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme fait' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme terminée' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('activities.plan')).toHaveLength(2);
     // two different events: the second is a new activity, not a replay

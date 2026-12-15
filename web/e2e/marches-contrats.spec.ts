@@ -108,7 +108,7 @@ test.describe('MP3 run path', () => {
     const inv = page.getByRole('dialog', { name: 'Créer la facture du décompte' });
     await expect(inv).toContainText(/80\s000,00/);
     await inv.getByRole('button', { name: 'Créer la facture' }).click();
-    await expect(page.getByText('Facture brouillon créée.')).toBeVisible();
+    await expect(page.getByText('Facture en brouillon créée.')).toBeVisible();
     await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     const sent = ops(seen, 'decomptes.create_invoice').map((r) => r.body as { clientEventId: string });
     expect(sent).toHaveLength(1);

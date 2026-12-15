@@ -14,9 +14,9 @@
     "todo": "À faire",
     "call": "Appeler",
     "meeting": "Réunion",
-    "email": "Email",
+    "email": "E-mail",
     "reminder": "Rappel",
-    "upload": "Télécharger un document"
+    "upload": "Importer un document"
   },
   "app": {
     "name": "Mosaid"
@@ -72,5 +72,8 @@
     "unusual": "{{label}} inhabituel : {{n}} chiffres (d'habitude {{range}}). Vérifiez le numéro.",
     "rcCity": "RC sans ville du tribunal : ajoutez-la (ex. Casablanca).",
     "legacy": "Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible."
+  },
+  "voice": {
+    "unavailable": "Voix indisponible : les sons ne sont pas encore sur cet appareil. Réessayez une fois connecté."
   }
 }

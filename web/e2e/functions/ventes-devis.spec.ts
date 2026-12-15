@@ -101,7 +101,7 @@ test('ventes: devis record', async ({ browser }) => {
     await btn('Créer la facture').click();
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Créer les factures/);
-    await dlg.getByRole('button', { name: /Créer une facture brouillon/ }).click();
+    await dlg.getByRole('button', { name: /Créer une facture en brouillon/ }).click();
     await expect.poll(async () => (await api.op<any>('orders.get', { orderId: c.orderId })).invoices.length, { timeout: 10000 }).toBeGreaterThan(0);
     const ord = await api.op<any>('orders.get', { orderId: c.orderId });
     expect(ord.invoices[0].status).toBe('draft');

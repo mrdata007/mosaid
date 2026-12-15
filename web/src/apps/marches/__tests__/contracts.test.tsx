@@ -302,7 +302,7 @@ describe('M-MP-31 décompte', () => {
     expect(flat(d.textContent)).toContain(money(18_000_000));
     expect(within(d).queryByText(/code PIN/)).toBeNull();
     await user.click(within(d).getByRole('button', { name: 'Créer la facture' }));
-    await screen.findByText('Facture brouillon créée.');
+    await screen.findByText('Facture en brouillon créée.');
     expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
     const sent = calls(decomptesCreateInvoice.name).map((c) => c.input as OpInput<typeof decomptesCreateInvoice>);
     expect(sent).toHaveLength(1);

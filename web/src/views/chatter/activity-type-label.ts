@@ -4,18 +4,18 @@
 // typed. Where a row carries no key (the CRM next-activity column), the exact seeded name alone is matched.
 import { i18n } from '../../i18n';
 
-const SEEDED_NAMES = {
-  todo: 'À faire',
-  call: 'Appeler',
-  meeting: 'Réunion',
-  email: 'Email',
-  reminder: 'Rappel',
-  upload: 'Télécharger un document',
-} as const;
+const SEEDED_NAMES: Record<string, readonly string[]> = {
+  todo: ['À faire'],
+  call: ['Appeler'],
+  meeting: ['Réunion'],
+  email: ['Email', 'E-mail'],
+  reminder: ['Rappel'],
+  upload: ['Télécharger un document', 'Importer un document'],
+};
 
-type SeededKey = keyof typeof SEEDED_NAMES;
+type SeededKey = 'todo' | 'call' | 'meeting' | 'email' | 'reminder' | 'upload';
 
 export function activityTypeLabel(name: string, key?: string | null): string {
-  const found = (Object.keys(SEEDED_NAMES) as SeededKey[]).find((k) => SEEDED_NAMES[k] === name && (key == null || key === k));
+  const found = (Object.keys(SEEDED_NAMES) as SeededKey[]).find((k) => SEEDED_NAMES[k]!.includes(name) && (key == null || key === k));
   return found ? i18n.t(`activityTypes.${found}`, { ns: 'common' }) : name;
 }

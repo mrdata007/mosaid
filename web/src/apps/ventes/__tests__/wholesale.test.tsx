@@ -342,7 +342,7 @@ describe('screens', () => {
     await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
     expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: 10000, priceRuleId: RULE_ID }] } });
     const price = screen.getByRole('textbox', { name: 'Prix unitaire 1' });
-    const discount = screen.getByRole('textbox', { name: 'Rem.% 1' });
+    const discount = screen.getByRole('textbox', { name: 'Rem. % 1' });
     await user.type(price, '150');
     await user.type(discount, '20');
     expect(screen.getByText('Calcul du prix…')).toBeInTheDocument();
@@ -359,7 +359,7 @@ describe('screens', () => {
   it.each(['catalog', 'manual'] as const)('reopens a saved %s line and submits the correct price for ten units', async (source) => {
     const { user, calls, sales, router, transport } = renderAt('/a/ventes/devis/new');
     const price = () => screen.getByRole('textbox', { name: 'Prix unitaire 1' });
-    const discount = () => screen.getByRole('textbox', { name: 'Rem.% 1' });
+    const discount = () => screen.getByRole('textbox', { name: 'Rem. % 1' });
     const save = () => user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
     await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
@@ -478,7 +478,7 @@ describe('screens', () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
     delayed.release();
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('1000,00'));
-    expect(screen.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('10');
+    expect(screen.getByRole('textbox', { name: 'Rem. % 1' })).toHaveValue('10');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
   });
 
@@ -494,12 +494,12 @@ describe('screens', () => {
     expect(screen.getByText('Code-barres : scannez-le ou saisissez-le, puis appuyez sur Entrée')).toBeInTheDocument();
     await user.type(product, `${TABLE_CARTON_CODE}{Enter}`);
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue(TABLE.name));
-    expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(CARTON.id);
+    expect(screen.getByRole('combobox', { name: 'Unité 1' })).toHaveValue(CARTON.id);
     const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '3');
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('1000,00'), { timeout: 3000 });
-    expect(screen.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('10');
+    expect(screen.getByRole('textbox', { name: 'Rem. % 1' })).toHaveValue('10');
     expect(calls('prices.for_line').at(-1)!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[0]!.id, lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 3 }] });
     // an unknown code says so under the cell
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
@@ -516,7 +516,7 @@ describe('screens', () => {
     const price = () => screen.getByRole('textbox', { name: 'Prix unitaire 1' });
     await waitFor(() => expect(price()).toHaveValue('1000,00'), { timeout: 3000 });
     expect(await screen.findByText('Votre remise maximale sous le prix proposé : 5,00 %')).toBeInTheDocument();
-    const rem = () => screen.getByRole('textbox', { name: 'Rem.% 1' });
+    const rem = () => screen.getByRole('textbox', { name: 'Rem. % 1' });
     await user.clear(rem());
     await user.type(rem(), '20');
     expect(rem().closest('td')).toHaveAttribute('data-mark', 'warning');
@@ -534,12 +534,12 @@ describe('screens', () => {
 
   it('price list: rules tab with today\'s price; a fixed price rule saved from the dialog', async () => {
     const { user, calls } = renderAt(`/a/ventes/listes-prix/${LIST_ID}`, ADMIN);
-    expect(await screen.findByText('10 % de remise sur prix de vente')).toBeInTheDocument();
+    expect(await screen.findByText('10 % de remise sur le prix de vente')).toBeInTheDocument();
     expect(await screen.findByText(/90,00/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ajouter une ligne' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & fermer' }));
-    expect(within(dialog).getByText('Un prix fixe doit nommer un produit.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Un prix fixe doit indiquer un produit.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('combobox', { name: 'Produit' }), 'Table');
     await user.click(await within(dialog).findByRole('option', { name: TABLE.name }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Prix fixe' }), '80');
@@ -553,17 +553,17 @@ describe('screens', () => {
 
   it('H9: a rule\'s item is a button (Enter opens the edit dialog); delete asks first and only the confirm sends it', async () => {
     const { user, calls } = renderAt(`/a/ventes/listes-prix/${LIST_ID}`, ADMIN);
-    expect(await screen.findByText('10 % de remise sur prix de vente')).toBeInTheDocument();
+    expect(await screen.findByText('10 % de remise sur le prix de vente')).toBeInTheDocument();
     const edit = within(screen.getAllByRole('row')[1]!).getAllByRole('button')[0]!;
     edit.focus();
     await user.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Ignorer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);
     const confirm = await screen.findByRole('dialog');
     expect(calls('price_list_rules.delete')).toHaveLength(0);
-    await user.click(within(confirm).getByRole('button', { name: 'Ignorer' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('price_list_rules.delete')).toHaveLength(0);
     await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);
@@ -573,7 +573,7 @@ describe('screens', () => {
 
   it('price list: a seller (no pricelists.manage) reads the rules without write buttons', async () => {
     renderAt(`/a/ventes/listes-prix/${LIST_ID}`, SELLER);
-    expect(await screen.findByText('10 % de remise sur prix de vente')).toBeInTheDocument();
+    expect(await screen.findByText('10 % de remise sur le prix de vente')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();
   });
 

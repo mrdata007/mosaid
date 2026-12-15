@@ -128,7 +128,7 @@
     "period": "Période",
     "receivedOn": "Date du virement",
     "amount": "Montant reçu à confirmer (TTC)",
-    "amountHint": "Montant de l'offre : {{amount}} TTC. Il ne se modifie pas ici.",
+    "amountHint": "Montant de l'offre : {{amount}} TTC. Il ne peut pas être modifié ici.",
     "reference": "Référence du virement",
     "referenceHint": "Laissez vide pour utiliser {{ref}}",
     "referencePlaceholder": "Ex. VIR 4411",

@@ -68,7 +68,7 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await dialog.getByRole('button', { name: 'Marquer comme encaissé' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisé');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Encaissé');
     const sent = seen.filter((r) => r.path === '/v1/op/payments.set_status').map((r) => r.body as { clientEventId: string });
     expect(sent).toHaveLength(2);
     expect(new Set(sent.map((x) => x.clientEventId)).size).toBe(1);

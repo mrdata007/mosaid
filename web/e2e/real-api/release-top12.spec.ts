@@ -300,7 +300,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Créer une facture', 'إنشاء فاتورة') }).click();
     const invDialog = owner.getByRole('dialog', { name: words(/Créer/, /إنشاء/) });
     await expect(invDialog).toBeVisible();
-    await invDialog.getByRole('button', { name: words(/Créer une facture brouillon/, /إنشاء فاتورة مسودة/) }).click();
+    await invDialog.getByRole('button', { name: words(/Créer une facture en brouillon/, /إنشاء فاتورة مسودة/) }).click();
     await expect(owner).toHaveURL(/\/a\/(comptabilite|ventes)\/factures\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     createdInvoiceId = owner.url().split('/').pop()!;
     await amount(owner.locator('.o-sheet'), '6000,00');
