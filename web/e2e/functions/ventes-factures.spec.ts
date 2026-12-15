@@ -1,6 +1,7 @@
 // ventes.md — Factures clients record rows (draft invoice, posted invoice, credit note).
 import { test, type Page } from '@playwright/test';
 import { roleContext } from './ui.js';
+import { CONTROL } from './lib.js';
 import { apiFor, clickForPdf, expect, fmt, gearItems, module_, openMenu, pdfText, ready, cid, Skip, take, takeBy, watch } from './kit.js';
 
 let page: Page | undefined;
@@ -18,28 +19,20 @@ test('ventes: factures record', async ({ browser }) => {
   const draftInvoice = (usedKind = 'invoice_draft') => takeBy(usedKind, async (x) => x.invoiceIds.length > 0 && (await inv(x.invoiceIds[0])).status === 'draft');
   const postedInvoice = (kind = 'invoice_posted') => takeBy(kind, async (x) => x.invoiceIds.length > 0 && (await inv(x.invoiceIds[0])).status === 'posted');
 
-  const checkerCtx = await roleContext(browser, 'checker');
-  const checkerApi = apiFor(checkerCtx);
   await m.row(S, 'Confirmer', async () => {
     const c = await draftInvoice();
     await go(c.invoiceIds[0]);
     const before = await inv(c.invoiceIds[0]);
     await btn('Confirmer').click();
-    let dlg = page!.getByRole('dialog');
-    if (/Vérification requise/.test(await dlg.innerText())) {
-      await dlg.getByRole('button', { name: /Demander la vérification/ }).click();
-      await expect.poll(async () => (await checkerApi.op<any[]>('checks.waiting', {})).some((y) => y.subjectType === 'invoice'), { timeout: 10000 }).toBe(true);
-      for (const x of (await checkerApi.op<any[]>('checks.waiting', {})).filter((y) => y.subjectType === 'invoice')) await checkerApi.op('checks.decide', { checkId: x.id, approve: true, note: null });
-      await go(c.invoiceIds[0]);
-      await btn('Confirmer').click();
-      dlg = page!.getByRole('dialog');
-    }
+    const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Confirmer cette facture/);
     await expect(dlg).toContainText(fmt(before.ttcCentimes));
     await dlg.getByRole('button', { name: /^Confirmer/ }).last().click();
-    await ready(page!);
+    const approve = page!.getByTestId('self-approve');
+    await expect(approve.or(page!.locator('.o-statusbar__step[aria-current="step"]').filter({ hasText: 'Comptabilisé' }))).toBeVisible();
+    if (await approve.isVisible()) await approve.click();
+    await expect.poll(async () => (await inv(c.invoiceIds[0])).status).toBe('posted');
     const after = await inv(c.invoiceIds[0]);
-    expect(after.status).toBe('posted');
     expect(after.displayNumber).toBeTruthy();
     await expect(page!.getByText('Fait — et ensuite ?')).toBeVisible();
   });
@@ -96,7 +89,7 @@ test('ventes: factures record', async ({ browser }) => {
     await dlg.getByRole('button', { name: 'Envoyer', exact: true }).click();
     await ready(page!);
     const i = await inv(c.invoiceIds[0]);
-    const box = (await (await fetch('http://127.0.0.1:8411/outbox')).json()) as any[];
+    const box = (await (await fetch(CONTROL + '/outbox')).json()) as any[];
     const mail = box.find((x) => x.to === 'compta.client@exemple.ma' && x.subject.includes(i.displayNumber));
     expect(mail, `no outbox item; dialog: ${(await dlg.innerText().catch(() => '')).slice(0, 160)}`).toBeTruthy();
     expect(mail.attachments.length).toBe(1);
@@ -171,7 +164,15 @@ test('ventes: factures record', async ({ browser }) => {
     await btn('Enregistrer un paiement').click();
     const original = (await inv(id)).corrects.invoiceId;
     await expect(dlg.getByRole('link')).toHaveAttribute('href', new RegExp(original));
-    await expect(dlg.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);
+    // Payments apply to the remaining balance on the original invoice.
+    const { openCentimes } = await inv(original);
+    const collect = dlg.getByRole('button', { name: 'Enregistrer un paiement' });
+    if (openCentimes > 0) {
+      await collect.click();
+      await expect(dlg.getByLabel('Montant', { exact: true })).toHaveValue(fmt(openCentimes).replace(/\s/g, ''));
+    } else {
+      await expect(collect).toHaveCount(0);
+    }
     await page!.keyboard.press('Escape');
   });
 
@@ -180,7 +181,7 @@ test('ventes: factures record', async ({ browser }) => {
     if (!id) throw new Skip('no credit note');
     await go(id);
     const cnd = await inv(id);
-    const orig = (Object.entries(cnd).find(([k, v]) => /correct/i.test(k) && typeof v === 'string') ?? [])[1];
+    const orig = cnd.corrects.invoiceId;
     await page!.getByRole('link', { name: /Facture corrigée/ }).or(page!.getByRole('button', { name: /Facture corrigée/ })).first().click();
     await ready(page!);
     await expect(page!).toHaveURL(new RegExp(`/a/ventes/factures/${orig}`));
@@ -227,9 +228,7 @@ test('ventes: factures record', async ({ browser }) => {
     const cust = cid(7);
     const created = await api.op<{ id: string }>('invoices.create', { clientEventId: crypto.randomUUID(), customerId: cust, lines: [{ description: 'Export — vente exonérée', qty: 1, unitPriceCentimes: 100000, vatRateBp: 0 }] });
     await go(created.id);
-    const gi = await gearItems(page!);
-    if (!gi.some((x) => /Justifier la TVA à 0/.test(x))) throw new Error(`gear of a draft with a 0 % line has ${JSON.stringify(gi)}`);
-    await openMenu(page!, 'Justifier la TVA à 0 %');
+    await openMenu(page!, 'Renseigner les justificatifs');
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Art\. ?9[124]|article|Justif/i);
     await page!.keyboard.press('Escape');
@@ -262,9 +261,10 @@ test('ventes: factures record', async ({ browser }) => {
     expect(items).not.toContain('Supprimer');
     await openMenu(page!, 'Partager');
     await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
-    await page!.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
+    await page!.getByRole('dialog').getByText('Fermer', { exact: true }).click();
     await openMenu(page!, 'Dupliquer');
     await btn('Créer la facture en brouillon').click();
+    await expect(page!).not.toHaveURL(new RegExp(c.invoiceIds[0]));
     await expect(page!).toHaveURL(/\/factures\/[0-9a-f-]{36}$/);
     const id = page!.url().split('/').pop()!;
     expect(id).not.toBe(c.invoiceIds[0]);

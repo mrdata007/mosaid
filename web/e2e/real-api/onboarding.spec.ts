@@ -125,7 +125,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
 
   // Go through the normal Accueil, Settings and guide navigation with server-backed status.
   await page.goto('/a/accueil/accueil');
-  const card = page.getByRole('link', { name: /Premiers pas/ });
+  const card = page.getByRole('link', { name: /^Premiers pas/ });
   await expect(card).toBeVisible();
   await card.click();
   await expect(page.getByText('2 étapes terminées sur 6')).toBeVisible();
@@ -218,7 +218,7 @@ test('only the owner observing all five completed steps permanently dismisses th
   const hides: string[] = [];
   const hidePath = '/v1/op/onboarding.hide';
   page.on('request', (request) => { if (new URL(request.url()).pathname === hidePath) hides.push(request.method()); });
-  const card = page.getByRole('link', { name: /Premiers pas/ });
+  const card = page.getByRole('link', { name: /^Premiers pas/ });
   await page.goto('/a/accueil/accueil');
   await expect(card).toContainText('4 étapes terminées sur 6');
 

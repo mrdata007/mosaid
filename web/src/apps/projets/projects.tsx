@@ -14,6 +14,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Many2One } from '../../views/form/Many2One';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
@@ -144,18 +145,21 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState('');
-  const [customer, setCustomer] = useState('');
+  const [customer, setCustomer] = useState<Option | null>(null);
+  const customerId = useId();
+  const granted = usePermissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [missing, setMissing] = useState(false);
   const sending = useRef(false);
   // one event per dialog (money.tsx rule): kept on a network failure, renewed only after a refusal that wrote nothing
   const [eventKey] = useState(() => `project.new:${crypto.randomUUID()}`);
-  const nameId = useId();
-  const customers = useOp(customersList, { filters: ['active'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const errorId = useId();
+  const nameInput = useRef<HTMLInputElement>(null);
   const create = async () => {
     if (!name.trim()) {
       setMissing(true);
+      nameInput.current?.focus();
       return;
     }
     if (sending.current) return;
@@ -163,7 +167,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const content = { name: name.trim(), customerId: customer || null };
+      const content = { name: name.trim(), customerId: customer?.value ?? null };
       const { id } = await withProjectEvent(eventKey, (clientEventId) => client.callOp(projectsCreate, { clientEventId, ...content }));
       await queryClient.invalidateQueries();
       onClose();
@@ -179,69 +183,73 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     <Dialog
       title={label(pk('create.title'))}
       centered
+      compact
+      busy={busy}
       onClose={onClose}
       buttons={[
-        { label: label(pk('create.submit')), primary: true, onClick: () => void create(), disabled: busy },
+        { label: label(pk('create.submit')), primary: true, onClick: () => void create() },
         { label: label(pk('create.discard')), onClick: onClose },
       ]}
     >
-      <div className="o-pj-create">
-        <label className="o-pj-create__label" htmlFor={nameId}>
-          {label(pk('fields.name'))}
-        </label>
+      <label className="o-dialog__field">
+        {label(pk('fields.name'))}
         <input
-          id={nameId}
-          className="o-field__input o-pj-create__name"
+          ref={nameInput}
+          className="o-field__input"
           value={name}
+          maxLength={120}
+          required
+          disabled={busy}
           placeholder={label(pk('create.placeholder'))}
           aria-invalid={missing || undefined}
+          aria-describedby={missing ? errorId : undefined}
           onChange={(e) => {
             setName(e.target.value);
             setMissing(false);
           }}
         />
-        {showStubs() && (
-          // PR-11: the reference's Feuilles de temps / Facturable boxes and the e-mail alias (no such setting here)
-          <div className="o-pj-create__stubs" aria-disabled="true">
-            <label className="o-pj-create__check">
-              <input type="checkbox" className="o-check" checked disabled readOnly />
-              <span>
-                <strong>{label(pk('create.timesheets'))}</strong>
-                <span className="o-pj-muted">{label(pk('create.timesheetsHelp'))}</span>
-              </span>
-            </label>
-            <label className="o-pj-create__check">
-              <input type="checkbox" className="o-check" disabled />
-              <span>
-                <strong>{label(pk('create.billable'))}</strong>
-                <span className="o-pj-muted">{label(pk('create.billableHelp'))}</span>
-              </span>
-            </label>
-            <p className="o-pj-create__alias">
-              <strong>{label(pk('create.alias'))}</strong>
-              <span className="o-pj-muted">{label(pk('create.aliasPlaceholder'))}</span>
-            </p>
-          </div>
-        )}
-        <Row labelKey={pk('fields.customer')}>
-          {(id) => (
-            <select id={id} className="o-field__input" value={customer} onChange={(e) => setCustomer(e.target.value)}>
-              <option value="" />
-              {(customers.data?.rows ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Row>
-        {missing && (
-          <p className="o-field__error" role="alert">
-            {label('views:form.required')}
+      </label>
+      {missing && (
+        <span id={errorId} className="o-field__error" role="alert">
+          {label('views:form.required')}
+        </span>
+      )}
+      {showStubs() && (
+        // PR-11: the reference's Feuilles de temps / Facturable boxes and the e-mail alias (no such setting here)
+        <div className="o-pj-create__stubs" aria-disabled="true">
+          <label className="o-pj-create__check">
+            <input type="checkbox" className="o-check" checked disabled readOnly />
+            <span>
+              <strong>{label(pk('create.timesheets'))}</strong>
+              <span className="o-pj-muted">{label(pk('create.timesheetsHelp'))}</span>
+            </span>
+          </label>
+          <label className="o-pj-create__check">
+            <input type="checkbox" className="o-check" disabled />
+            <span>
+              <strong>{label(pk('create.billable'))}</strong>
+              <span className="o-pj-muted">{label(pk('create.billableHelp'))}</span>
+            </span>
+          </label>
+          <p className="o-pj-create__alias">
+            <strong>{label(pk('create.alias'))}</strong>
+            <span className="o-pj-muted">{label(pk('create.aliasPlaceholder'))}</span>
           </p>
-        )}
-        <Refusal error={error} />
-      </div>
+        </div>
+      )}
+      {granted.has('partners.view') && (
+        <div className="o-dialog__field" inert={busy}>
+          <label htmlFor={customerId}>{label(pk('fields.customer'))}</label>
+          <Many2One
+            id={customerId}
+            value={customer}
+            onChange={setCustomer}
+            source={customerSource}
+            placeholder={label('views:search.placeholder')}
+          />
+        </div>
+      )}
+      <Refusal error={error} />
     </Dialog>
   );
 }
@@ -334,9 +342,9 @@ export async function saveProject(client: ReturnType<typeof useApiClient>, d: Pr
 }
 
 const customerSource: Many2OneSource = {
-  useOptions(text) {
+  useOptions(text, _pick, open = true) {
     const t = text.trim();
-    const q = useOp(customersList, { filters: ['active'], groupBy: null, search: t ? { field: 'name', text: t } : null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 8, groupKey: null });
+    const q = useOp(customersList, { filters: ['active'], groupBy: null, search: t ? { field: 'name', text: t } : null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null }, { enabled: open });
     return { options: (q.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name })), loading: q.isPending };
   },
 };
