@@ -20,7 +20,7 @@ import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './AppIcon';
 import { CustomerNav } from './CustomerNav';
-import { activeSection, fitSections } from './section-fit';
+import { activeSection } from './active-section';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
@@ -75,23 +75,8 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
   );
 }
 
-/** The row's fit from the drawn entries (null: nothing to do; 'measure': draw them all once to measure). */
-function rowFit(ul: HTMLUListElement | null, more: HTMLLIElement | null, widths: { current: { signature: string; values: number[]; fonts?: boolean } | null }, signature: string, active: number): number[] | 'measure' | null {
-  if (!ul || ul.clientWidth === 0) return null; // under 64rem the row is the burger menu
-  if (widths.current?.signature !== signature) {
-    const items = [...ul.querySelectorAll<HTMLElement>(':scope > li[data-section]')];
-    if (items.some((li) => li.hidden)) return 'measure';
-    widths.current = { signature, values: items.map((li) => li.getBoundingClientRect().width), fonts: document.fonts?.status === 'loaded' };
-  } else {
-    // an entry in the row can grow after the first measure (a badge arriving): take the drawn ones afresh
-    const values = widths.current.values;
-    ul.querySelectorAll<HTMLElement>(':scope > li[data-section]').forEach((li, i) => {
-      if (!li.hidden) values[i] = li.getBoundingClientRect().width;
-    });
-  }
-  const gap = parseFloat(getComputedStyle(ul).columnGap) || 0;
-  return fitSections(widths.current.values, ul.clientWidth, more?.getBoundingClientRect().width ?? 0, gap, active);
-}
+// the row's measuring (row-fit.ts) is its own small chunk; once loaded it runs in the layout effect, before paint
+let rowFitModule: typeof import('./row-fit') | null = null;
 
 function AppSections({ app }: { app: AppDef }) {
   const { t, i18n } = useTranslation('shell');
@@ -108,27 +93,21 @@ function AppSections({ app }: { app: AppDef }) {
   const widths = useRef<{ signature: string; values: number[]; fonts?: boolean } | null>(null);
   const [kept, setKept] = useState<number[] | null>(null);
   useLayoutEffect(() => {
-    const run = () => {
-      const next = rowFit(list.current, more.current, widths, signature, active);
-      if (next === 'measure') setKept(null);
-      else if (next) setKept((prev) => (prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next));
-    };
-    run();
-    // widths taken before the web font arrived are too narrow: measure again once it is there
     let live = true;
-    void document.fonts?.ready.then(() => {
-      if (!live || widths.current?.signature !== signature || widths.current.fonts) return;
-      widths.current = null;
-      run();
+    let stop: (() => void) | undefined;
+    const start = (m: typeof import('./row-fit')) => {
+      if (!live) return;
+      stop = m.watchRow(list.current, more.current, widths, signature, active, (next) =>
+        setKept((prev) => (next && prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next)));
+    };
+    if (rowFitModule) start(rowFitModule);
+    else void import('./row-fit').then((m) => {
+      rowFitModule = m;
+      start(m);
     });
-    const row = list.current?.parentElement;
-    const ro = row && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
-    if (row) ro?.observe(row);
-    // and each entry: a badge that arrives late widens its entry
-    list.current?.querySelectorAll(':scope > li[data-section]').forEach((li) => ro?.observe(li));
     return () => {
       live = false;
-      ro?.disconnect();
+      stop?.();
     };
   }, [signature, active, kept]);
   const shown = kept ?? sections.map((_, i) => i);

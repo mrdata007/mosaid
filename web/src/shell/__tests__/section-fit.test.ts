@@ -1,6 +1,7 @@
 // The app's menu row keeps one line: what does not fit goes into « Plus », the current screen's entry stays in the row.
 import { describe, expect, it } from 'vitest';
-import { activeSection, fitSections } from '../section-fit';
+import { activeSection } from '../active-section';
+import { fitSections } from '../section-fit';
 
 const W = [100, 120, 90, 110, 80]; // 500 + 4 gaps of 10 = 540
 
