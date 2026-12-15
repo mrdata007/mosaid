@@ -105,6 +105,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // an alert: created, its count shown
     await tab(page, 'Pour vous').click();
+    await page.locator('.o-mp-reco-options > summary').click();
     const alerts = page.getByRole('region', { name: 'Mes alertes' });
     await alerts.getByRole('button', { name: 'Créer une alerte' }).click();
     const ad = page.getByRole('dialog', { name: 'Nouvelle alerte' });
@@ -137,6 +138,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     await expect(page).toHaveScreenshot(`mp-08-why-${size()}.png`);
     // Mes alertes: the dialog of an alert
     await page.goto('/a/marches/recommandes');
+    await page.locator('.o-mp-reco-options > summary').click();
     await page.getByRole('region', { name: 'Mes alertes' }).getByRole('button', { name: 'Modifier l’alerte Voirie Rabat-Salé' }).click();
     await expect(page.getByRole('dialog', { name: 'Modifier l’alerte' }).getByLabel('Nom de l’alerte')).toHaveValue('Voirie Rabat-Salé');
     await settle(page);
