@@ -205,7 +205,7 @@ function QueuePage({ history }: { history: boolean }) {
         <div className="o-verif__actions">
           {canReset && <button type="button" className="o-btn" disabled={busy} onClick={clearFilters}>{t('filters.clear')}</button>}
           {!history && eligible > selected.size && <button type="button" className="o-btn o-btn--secondary"
-            disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible })}</button>}
+            disabled={busy || selecting} onClick={() => void selectAll()}>{t('bulk.matching', { n: eligible, total: data?.total ?? 0 })}</button>}
         </div>
       </div>
       {error && <p role="alert">{t('bulk.selectionError')}</p>}

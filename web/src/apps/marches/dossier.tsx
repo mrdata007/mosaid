@@ -130,7 +130,8 @@ function DossierBody({ d }: { d: Dossier }) {
       <div className="o-mp-dossier__cards">
         <Card id="amount" title={label(mk('dossier.cards.amount'))} value={<Money centimes={d.amount.currentTtcCentimes} />} sub={mt('dossier.cards.amountSub')} />
         <Card id="billed" title={label(mk('dossier.cards.billed'))} value={<Money centimes={d.billing.billedTtcCentimes} />} sub={d.billing.billedBp === null ? undefined : mt('dossier.cards.billedSub', { pct: bpText(d.billing.billedBp) })} />
-        <Card id="paid" title={label(mk('dossier.cards.paid'))} value={<Money centimes={d.billing.paidCentimes} />} sub={<>{label(mk('dossier.cards.outstanding'))} <Money centimes={d.billing.outstandingCentimes} /></>} />
+        <Card id="paid" title={label(mk('dossier.cards.paid'))} value={<Money centimes={d.billing.paidCentimes} />} />
+        <Card id="balance" title={label(mk('dossier.cards.outstanding'))} value={<Money centimes={d.billing.outstandingCentimes} />} />
         <Card id="blocked" title={label(mk('dossier.cards.blocked'))} value={<Money centimes={d.blocked.totalCentimes} />} />
         {d.costs && (
           <Card id="margin" title={label(mk(mw!.marginKey))} value={<Money centimes={d.costs.marginTodayCentimes} />} sub={d.costs.marginTodayBp === null ? undefined : bpText(d.costs.marginTodayBp)} />

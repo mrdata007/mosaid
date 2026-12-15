@@ -336,3 +336,7 @@
 .mo-rel-next {
   display: flex;
 }
+
+.mo-rel-other { grid-column: 1 / -1; }
+.mo-rel-other summary { cursor: pointer; color: var(--o-color-primary); padding-block: var(--mo-s-3); }
+.mo-rel-other .mo-rel-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--mo-s-2); }

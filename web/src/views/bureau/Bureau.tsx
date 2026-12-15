@@ -43,14 +43,16 @@ export function summaryFigures(totals: Sums): { key: SumKey; amount: number | nu
   ];
 }
 
-export function ListSummary({ count, totals, allowed, only }: {
-  count: number;
+export function ListSummary({ count, totals, allowed, only, collapseNet }: {
+  collapseNet?: boolean;
+  count: ReactNode;
   totals: Sums;
   allowed: readonly Pick<ColumnDef<unknown>, 'groupSum' | 'groupSumLabelKey'>[];
   only?: 'confirmed' | 'posted';
 }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const [expanded, setExpanded] = useState(false);
   const sums = summaryFigures(totals).flatMap(({ key, amount }) => {
     // the openings are part of the Total column: shown when that column is
     const column = allowed.find(c => c.groupSum === (key === 'openingCentimes' ? 'ttcCentimes' : key));
@@ -62,11 +64,12 @@ export function ListSummary({ count, totals, allowed, only }: {
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
-      <div><dt>{t('bureau.count')}</dt><dd>{count}</dd></div>
-      {sums.map(({ key, amount, name }) => <div key={key} data-sum={key}><dt>{name}</dt>
+      <div><dt>{only === 'confirmed' ? t('confirmedCount') : t('bureau.count')}</dt><dd>{count}</dd></div>
+      {sums.filter(r => !collapseNet || expanded || r.key !== 'htCentimes').map(({ key, amount, name }) => <div key={key} data-sum={key}><dt>{name}</dt>
         <dd><Money centimes={amount} /></dd>
       </div>)}
     </dl>
+    {collapseNet && sums.some(r => r.key === 'htCentimes') && <button type="button" className="o-btn o-btn--secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t('bureau.htCentimes')}</button>}
   </section>;
 }
 

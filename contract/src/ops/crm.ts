@@ -83,7 +83,7 @@ export const OpportunitiesQuery = listQuery({
   filters: FILTERS,
   groupBys: ['stage', 'salesperson', 'state', 'close_month', 'source', 'customer', 'lost_reason', 'priority'],
   searchFields: SEARCH_FIELDS,
-  sortFields: ['position', 'created', 'expected_revenue', 'expected_close', 'priority', 'name'],
+  sortFields: ['position', 'created', 'expected_revenue', 'expected_close', 'next_activity', 'priority', 'name'],
   defaultSort: { field: 'position', dir: 'asc' },
 }).extend({ tagId: Id.nullable().default(null), stageId: Id.nullable().default(null), ...GroupKey });
 export const opportunitiesList = defineOp({ name: 'opportunities.list', input: OpportunitiesQuery, output: listPage(OpportunityRow) });

@@ -101,6 +101,7 @@ export function DiscountLimitsPage() {
               <tr key={r.roleId}>
                 <td>{roleLabel(r.roleName)}</td>
                 <td>
+                  <small>{label('ventes:emptyRole')}</small>
                   <LimitCell id={`${label(k('columns.max'))} ${roleLabel(r.roleName)}`} current={r.maxDiscountBp} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(bp) => set({ roleId: r.roleId, userId: null, maxDiscountBp: bp })} />
                 </td>
               </tr>
@@ -108,7 +109,7 @@ export function DiscountLimitsPage() {
           </tbody>
         </table>
         <div className="o-wholesale-section">{label(k('people'))}</div>
-        <table className="o-wholesale-table" aria-label={label(k('people'))}>
+        <table data-mobile-rows="roles" className="o-wholesale-table" aria-label={label(k('people'))}>
           <thead>
             <tr>
               <th>{label(k('columns.person'))}</th>
@@ -127,15 +128,16 @@ export function DiscountLimitsPage() {
             )}
             {people.map((p) => (
               <tr key={p.userId}>
-                <td>
+                <td data-rank="1" data-caption={label(k('columns.person'))}>
                   {p.name}
                   {p === mine && <span className="o-wholesale-muted">{label(k('youSuffix'))}</span>}
                 </td>
-                <td>{roleName(p.roleId)}</td>
-                <td>
+                <td data-rank="2" data-caption={label(k('columns.role'))}>{roleName(p.roleId)}</td>
+                <td data-rank="3" data-caption={label(k('columns.own'))}>
+                  <small>{label('ventes:emptyPerson')}</small>
                   <LimitCell id={`${label(k('columns.own'))} ${p.name}`} current={p.maxDiscountBp} readOnly={p === mine} busy={busy} onSave={(bp) => set({ roleId: null, userId: p.userId, maxDiscountBp: bp })} />
                 </td>
-                <td data-num>{i18n.t('wholesale.pct', { ns: 'ventes', pct: percentText(p.effectiveBp) })}</td>
+                <td data-rank="4" data-caption={label(k('columns.effective'))} data-num>{i18n.t('wholesale.pct', { ns: 'ventes', pct: percentText(p.effectiveBp) })}</td>
               </tr>
             ))}
           </tbody>

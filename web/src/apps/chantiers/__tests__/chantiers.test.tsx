@@ -739,7 +739,7 @@ describe('Sur le chantier (the chief’s phone page)', () => {
     await user.click(screen.getByRole('button', { name: 'Stock' }));
     const stock = await screen.findByRole('region', { name: 'Stock' });
     expect(await within(stock).findByText('Ciment CPJ45 50 kg')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Demander' }));
+    await user.click(screen.getByRole('button', { name: 'Demander du matériel' }));
     await waitFor(() => expect(router.state.location.search).toBe(`?p=${siteId(1)}`));
     expect(router.state.location.pathname).toBe('/a/chantiers/demande');
   });

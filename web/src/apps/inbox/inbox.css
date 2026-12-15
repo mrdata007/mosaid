@@ -416,3 +416,16 @@
 @media (width < 48em) {
   .o-inbox .o-statusbar__buttons .o-btn { min-block-size: var(--mo-s-10); }
 }
+
+.o-inbox__choose { display: none; }
+@media (width < 48em) {
+  .o-inbox .o-inbox__panel-title, .o-inbox .o-inbox__filters { display: none; }
+  .o-inbox .o-inbox__choose {
+    display: block;
+    inline-size: 100%;
+    min-block-size: var(--mo-s-10);
+    padding-inline: var(--mo-s-3);
+  }
+  .o-inbox .o-inbox__body { grid-template-rows: auto minmax(0, 1fr); }
+  .o-inbox__main { padding-block-end: calc(5rem + env(safe-area-inset-bottom)); }
+}

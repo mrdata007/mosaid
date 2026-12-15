@@ -293,7 +293,14 @@ export function ProjectBoard() {
         {cols.length === 0 ? (
           <Empty help={label(pk('board.noStage'))} />
         ) : (
-          <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TaskCard t={t} />} columnLabel={(id) => stages.data?.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canWrite ? <NewStage projectId={projectId} /> : undefined} />
+          <>
+            <select aria-label={label(pk('jumpStage'))} className="o-field__input o-stage-jump" value=""
+              onChange={e => document.getElementById('stage-' + e.target.value)?.scrollIntoView({ inline: 'start', block: 'nearest' })}>
+              <option disabled value="">{label(pk('jumpStage'))}</option>
+              {stages.data?.map(stage => <option key={stage.id} value={stage.id}>{i18n.t('numberedOption', { ns: 'views', label: stage.name, n: stage.taskCount })}</option>)}
+            </select>
+            <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TaskCard t={t} />} columnLabel={(id) => stages.data?.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canWrite ? <NewStage projectId={projectId} /> : undefined} />
+          </>
         )}
         {editing && <StageDialog projectId={projectId} stage={editing} onClose={() => setEditing(null)} />}
       </>

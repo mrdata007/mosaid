@@ -73,7 +73,7 @@ export function validityText(from: string | null, to: string | null): string {
   if (from && to) return i18n.t('wholesale.validity.between', { ns: 'ventes', from: day(from), to: day(to) });
   if (from) return i18n.t('wholesale.validity.from', { ns: 'ventes', from: day(from) });
   if (to) return i18n.t('wholesale.validity.to', { ns: 'ventes', to: day(to) });
-  return '';
+  return i18n.t('noValidity', { ns: 'ventes' });
 }
 
 // ---- the form -------------------------------------------------------------------------------------

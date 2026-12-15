@@ -168,25 +168,11 @@ export function CalcPage() {
   const [params] = useSearchParams();
   const id = params.get('id');
   const { t } = useTranslation('calc');
-  const [openSignal, setOpenSignal] = useState(0);
   const crumbs = <Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />;
   return (
     <div className="o-list-view o-calc">
-      <ControlPanel
-        start={
-          id ? (
-            crumbs
-          ) : (
-            <>
-              <button type="button" className="o-btn o-btn--primary" onClick={() => setOpenSignal((n) => n + 1)}>
-                {t('home.newShort')}
-              </button>
-              {crumbs}
-            </>
-          )
-        }
-      />
-      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home openSignal={openSignal} />}</div>
+      <ControlPanel start={crumbs} />
+      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home />}</div>
     </div>
   );
 }

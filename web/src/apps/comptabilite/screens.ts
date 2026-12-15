@@ -1,6 +1,7 @@
 // The Comptabilité screens, loaded on first use of the app (its own chunk, plan W-D4b §5 bundle budget).
 // Customer invoices and customers are the Ventes records: the same form / list definitions.
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import { CustomerBalance } from './CustomerBalance';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
@@ -41,6 +42,8 @@ import { ClosePeriod } from './ledger/ClosePeriod';
 const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 const VatReturn = lazy(() => import('./ledger/VatReturn').then((m) => ({ default: m.VatReturn })));
 
+const CLIENTS_WITH_DETAILS: typeof CLIENTS_KANBAN = { ...CLIENTS_KANBAN, cardAction: CustomerBalance };
+
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },
   'declaration-tva': { page: VatReturn },
@@ -58,7 +61,7 @@ export const SCREENS: AppScreens = {
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
   'paiements-proposes': { page: PaiementsProposes },
   'lettres-banque': { page: LettresBanque },
-  clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
+  clients: { list: CLIENTS_LIST, kanban: CLIENTS_WITH_DETAILS, form: CLIENT_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
   'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },
   remboursements: { list: REMBOURSEMENTS_LIST, form: REFUND_FORM },

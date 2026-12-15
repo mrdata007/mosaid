@@ -493,11 +493,15 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
             ))}
           </div>
         </div>
-        {text('estMin', 'estMin', 'decimal', 'sizeHint')}
-        {text('estMax', 'estMax', 'decimal')}
+        <fieldset className="o-mp-range"><legend>{mt('sizeGroup')}</legend>
+          {text('estMin', 'estMin', 'decimal', 'sizeHint')}
+          {text('estMax', 'estMax', 'decimal')}
+        </fieldset>
         {text('ceiling', 'ceiling', 'decimal')}
-        {text('minDays', 'minDays', 'numeric')}
-        {text('maxSameWeek', 'maxSameWeek', 'numeric')}
+        <fieldset className="o-mp-range"><legend>{mt('timeGroup')}</legend>
+          {text('minDays', 'minDays', 'numeric')}
+          {text('maxSameWeek', 'maxSameWeek', 'numeric')}
+        </fieldset>
       </div>
 
       <section className="o-mp-profile__group" aria-label={label(pk('domaines'))}>

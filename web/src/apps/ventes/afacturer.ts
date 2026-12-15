@@ -9,6 +9,8 @@
 //   Inventaire delivery form, screens.ts).
 // - Commandes faisant l'objet d'une vente incitative (V-09): no upsell rule in the database, so the list is
 //   always empty: the header and the reference's help box (verdict A3 V5-15).
+import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import { deliveriesList } from '@erp/contract';
 import type { AggregateViewDef, CalendarViewDef } from '../../views/analysis/types';
 import { defineKanban } from '../../views/kanban/types';
@@ -33,6 +35,11 @@ export const A_FACTURER_LIST = defineList({
   ...COMMANDES_LIST,
   key: 'ventes.aFacturer.list',
   search: A_FACTURER_SEARCH,
+  selectionSummary: rows => {
+    if (rows.some(r => r.toInvoiceHtCentimes == null)) return '';
+    const subtotal = rows.reduce((sum, r) => sum + (r.toInvoiceHtCentimes ?? 0), 0);
+    return Number.isSafeInteger(subtotal) ? i18n.t('selectedNet', { ns: 'ventes', amount: formatMoney(subtotal) }) : '';
+  },
   noCreate: true,
   newPath: undefined,
   // nothing to invoice is good news: say what lands here
@@ -64,6 +71,7 @@ export const LIVRAISONS_A_FACTURER_LIST = defineList({
     { id: 'date', labelKey: d('columns.date'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 160 },
     { id: 'customer', labelKey: d('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'status', labelKey: d('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => DELIVERY_STATUS[r.status], width: 131 },
+    { id: 'toInvoice', labelKey: d('actions.createInvoice'), widget: 'text', value: r => r.toInvoice ? i18n.t('deliveryTodo', { ns: 'ventes' }) : '—', width: 138 },
   ],
   search: {
     filters: [{ id: 'mine', labelKey: d('filters.mine'), group: 1 }],

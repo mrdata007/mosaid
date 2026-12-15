@@ -8,6 +8,7 @@
 // MP1b: list rows / cards carry the activity clock (activityState), the late-filing mark and the site visit (server
 // text); the form prints the bordereau (the server's PDF, kind tender) and tells "vérification à refaire" (checkRedo).
 // Marchés AI: the IA tab (ai.tsx) holds "Lire le dossier (IA)", "Avis IA (go / no-go)" and the tender's proposals.
+import { daysFromToday } from '../../lib/calendarDay';
 import { membersPick, PortalUrl, tendersAggregate, tendersCancel, tendersCreate, tendersDecideGo, tendersGet, tendersList, tendersRequestCheck, tendersSetBuyer, tendersSetStage, tendersUpdate, type OpInput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -33,14 +34,14 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import { grants } from '../permissions';
 import { AiPanel } from './ai';
 import { withTenderEvent } from './events';
-import { BOARD_STAGES, dropRefusal, isReadOnly, localText, parseLocalText, tenderButtons, variantText, variantValue, type Stage, type Tender } from './logic';
+import { BOARD_STAGES, dropRefusal, deadlineTone, isReadOnly, localText, parseLocalText, tenderButtons, variantText, variantValue, type Stage, type Tender } from './logic';
 import { importActions } from '../../views/import/ImportGear';
 import { FileDialog, LostDialog, WonDialog } from './dialogs';
 import { NewContractDialog } from './contracts';
 import { CreateProjectDialog, CreateQuoteDialog } from './next';
 import { BordereauPanel, LotsPanel, PapersPanel, ResultPanel, SummaryPanel } from './panels';
 import { ProgressBar } from '../../views/ProgressBar';
-import { DeadlineChip,LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
+import { DeadlineChip, LocalInput, mk, mt, PapersRing, Refusal, Row, useWrite } from './ui';
 
 type TenderRow = RowOf<typeof tendersList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -83,7 +84,7 @@ export const TENDERS_LIST = defineList({
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: TenderRow) => r.buyerName, width: 180 },
     { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: TenderRow) => r.object, grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: TenderRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
-    { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => r.deadlineChip === 'red', width: 90 },
+    { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => deadlineTone(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip) === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
     { id: 'caution', labelKey: mk('columns.caution'), widget: 'text', value: cautionCell, width: 190, optional: 'show' },
     { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
@@ -167,7 +168,7 @@ function TenderRowDetail({ row }: { row: TenderRow }) {
 
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {
   if (chip === null) return '';
-  if (chip === 'grey') return mt('chip.closed');
+  if (chip === 'grey' || (daysLeft != null && daysLeft < 0)) return mt('chip.closed');
   return daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: daysLeft ?? 0 });
 }
 
@@ -212,7 +213,7 @@ function TenderCard({ t }: { t: TenderRow }) {
             <dd>{t.qualificationText}</dd>
           </div>
         )}
-        {t.submissionDeadlineLocal && (
+        {t.submissionDeadlineLocal && !t.deadlineChip && (
           <div>
             <dt>{label(mk('card.deadline'))}</dt>
             <dd dir="ltr">{localText(t.submissionDeadlineLocal)}</dd>

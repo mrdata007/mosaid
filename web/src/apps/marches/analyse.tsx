@@ -115,7 +115,7 @@ function ResultsTab() {
       <section className="o-mp-analyse__summary" aria-label={label(ak('tabs.resultats'))}>
         <p className="o-mp-analyse__total">{mt('analyse.rate.total', { count: p.won, total: p.total })}</p>
         <ul className="o-mp-analyse__sentences">
-          {topSentences(p).map((s) => (
+          {topSentences(p, 1).map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ul>

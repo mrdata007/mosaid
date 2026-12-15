@@ -27,6 +27,19 @@ import { employeeSource, pk, Refusal, Row, useEmployeeOptions } from './ui';
 
 export type Line = RowOf<typeof timesheetsList>;
 type Agg = OpOutput<typeof timesheetsAggregate>[number];
+type EmployeeSummary = Agg & { entries: Agg[] };
+
+export function byEmployee(lines: readonly Agg[]): EmployeeSummary[] {
+  const grouped = new Map<string, EmployeeSummary>();
+  for (const line of lines) {
+    const summary = grouped.get(line.employeeId) ?? { ...line, minutes: 0, validatedMinutes: 0, entries: [] as Agg[] };
+    summary.minutes += line.minutes;
+    summary.validatedMinutes += line.validatedMinutes;
+    summary.entries.push(line);
+    grouped.set(line.employeeId, summary);
+  }
+  return [...grouped.values()].map(r => ({ ...r, projectName: r.entries.map(e => e.projectName).join(', ') }));
+}
 const LIST_LIMIT = 80;
 
 export const LINE_SEARCH = {
@@ -122,7 +135,12 @@ const lineList = (
     op: timesheetsList,
     key,
     rowId: (r: Line) => r.id,
-    columns: lineColumns(),
+    columns: key === 'projet.toValidate' ? [
+      ...lineColumns(),
+      { id: 'review', labelKey: pk('reviewEntry'), widget: 'text', value: () => i18n.t('reviewEntry', { ns: 'projet' }), width: 106, strong: true },
+    ] : lineColumns(),
+    selectionSummary: rows => formatMinutes(rows.reduce((total, r) => total + r.minutes, 0)),
+    phoneOrder: ['employee', 'hours', 'project', 'task', 'date', 'overlap', 'cost', 'status'],
     search: { ...LINE_SEARCH, defaultFilters },
     sortFields: ['work_date', 'employee', 'minutes', 'created'],
     defaultSort: { field: 'work_date', dir: 'desc' },
@@ -146,21 +164,35 @@ export const TO_VALIDATE_LIST = lineList('projet.toValidate', ['draft'], {
 });
 
 /** FT-20 Par employé: minutes per employee and project (timesheets.aggregate), read only. */
-export const PER_EMPLOYEE_LIST = defineLocalList<typeof timesheetsAggregate, Agg>({
+export const PER_EMPLOYEE_LIST = defineLocalList<typeof timesheetsAggregate, EmployeeSummary>({
   op: timesheetsAggregate,
   key: 'projet.perEmployee',
-  rowId: (r) => `${r.employeeId}|${r.projectId}`,
+  rowId: (r) => r.employeeId,
+  phoneOrder: ['employee', 'hours', 'pending', 'validated', 'project'],
+  rowExpand: {
+    labelKey: pk('detailByProject'),
+    render: ({ row }) => <dl>{row.entries.map(entry => (
+      <div className="o-summary-controls" key={entry.projectId}>
+        <dt>{entry.projectName}</dt>
+        <dd>{formatMinutes(entry.minutes)} {i18n.t('pendingHours', { ns: 'projet' })} {formatMinutes(entry.minutes - entry.validatedMinutes)}</dd>
+      </div>
+    ))}</dl>,
+  },
   columns: [
     { id: 'employee', labelKey: pk('columns.employee'), widget: 'avatar', value: (r) => r.employeeName, sort: 'employee', width: 220 },
-    { id: 'project', labelKey: pk('columns.project'), widget: 'text', value: (r) => r.projectName, sort: 'project', grow: true },
+    { id: 'project', labelKey: pk('columns.project'), widget: 'text', value: (r) => r.entries.length > 1 ? `${r.entries[0]?.projectName} +${r.entries.length - 1}` : r.projectName, sort: 'project', grow: true },
     { id: 'hours', labelKey: pk('columns.hours'), widget: 'text', value: (r) => formatMinutes(r.minutes), sort: 'minutes', width: 120 },
+    { id: 'pending', labelKey: pk('pendingHours'), widget: 'text', value: r => formatMinutes(r.minutes - r.validatedMinutes), width: 128 },
     { id: 'validated', labelKey: pk('columns.validatedHours'), widget: 'text', value: (r) => formatMinutes(r.validatedMinutes), width: 140 },
   ],
-  page: (all, q) =>
-    localPage(all, q, {
+  page: (all, q) => {
+    const needle = q.search?.field === 'project' ? q.search.text.trim().toLocaleLowerCase('fr') : '';
+    const source = needle ? all.filter(line => line.projectName.toLocaleLowerCase('fr').includes(needle)) : all;
+    return localPage(byEmployee(source), q, {
       search: { employee: (r) => r.employeeName, project: (r) => r.projectName },
       sort: { employee: (r) => r.employeeName, project: (r) => r.projectName, minutes: (r) => r.minutes },
-    }),
+    });
+  },
   search: { filters: [], groupBys: [], searchFields: [{ id: 'employee', labelKey: pk('search.employee') }, { id: 'project', labelKey: pk('search.project') }], defaultFilters: [], maxGroupBys: 1 },
   sortFields: ['employee', 'project', 'minutes'],
   defaultSort: { field: 'employee', dir: 'asc' },

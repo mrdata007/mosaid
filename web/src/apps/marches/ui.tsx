@@ -1,5 +1,6 @@
 // Small shared pieces of the Marchés screens: the J-n chip (number and colour from the server), the papers ring,
 // a refusal sentence, the labelled row of a dialog, the Casablanca wall-clock text field.
+import { daysFromToday } from '../../lib/calendarDay';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
@@ -8,19 +9,22 @@ import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import type { LabelKey } from '../registry';
 import { tenderCode } from './events';
-import { chipWords, localText, type Chip as ChipTone } from './logic';
+import { chipWords, deadlineTone, localText, type Chip as ChipTone } from './logic';
 
 export const mk = (s: string) => `marches:${s}` as LabelKey;
 export const mt = (key: string, values: Record<string, unknown> = {}) => i18n.t(key as never, { ns: 'marches', ...values }) as string;
 
 /** "J-12" in the server's colour (rule 2); "Clos" grey once passed or no longer open. Nothing without a deadline. */
 export function DeadlineChip({ daysLeft, chip, local }: { daysLeft: number | null; chip: ChipTone | null; local?: string | null }) {
-  const w = chipWords(daysLeft, chip);
+  const days = daysFromToday(local) ?? daysLeft;
+  const tone = deadlineTone(days, chip);
+  const w = chipWords(days, tone);
   if (!w) return null;
   const words = w.key === 'days' ? mt('chip.days', { count: w.n }) : mt(`chip.${w.key}`);
   return (
-    <span className="o-mp-chip" data-tone={chip ?? undefined} title={local ? localText(local) : undefined}>
-      {words}
+    <span className="o-mp-deadline">
+      <span className="o-mp-chip" data-tone={tone ?? undefined}>{words}</span>
+      {local && <bdi dir="ltr">{localText(local)}</bdi>}
     </span>
   );
 }

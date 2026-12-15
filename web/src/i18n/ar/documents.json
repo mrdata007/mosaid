@@ -1,4 +1,6 @@
 {
+  "chooseArea": "اختيار مساحة",
+  "noCategories": "لا توجد فئات",
   "library": {
     "all": "كل الملفات",
     "filter": "تصفية سريعة",

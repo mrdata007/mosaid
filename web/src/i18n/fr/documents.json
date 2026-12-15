@@ -1,4 +1,6 @@
 {
+  "chooseArea": "Choisir un espace",
+  "noCategories": "Aucune",
   "library": {
     "all": "Tous les fichiers",
     "filter": "Filtres rapides",

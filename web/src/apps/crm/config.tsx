@@ -19,11 +19,11 @@ import { Refusal, Row } from './ui';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
 export function MesDevisRedirect() {
-  return <Navigate to="/a/ventes/devis?f=mine" replace />;
+  return <Navigate to="/a/ventes/devis?f=mine" state={{ viaCrm: true }} replace />;
 }
 /** Clients: the Ventes customers. */
 export function ClientsRedirect() {
-  return <Navigate to="/a/ventes/clients" replace />;
+  return <Navigate to="/a/ventes/clients" state={{ viaCrm: true }} replace />;
 }
 
 /** A save in a dialog: busy guard, refusal kept, the list read again, closed after a success. */
@@ -132,7 +132,7 @@ export function StagesPage() {
   else if (q.data.length === 0) body = <Empty title={label(ck('stages.emptyTitle'))} help={label(ck('stages.emptyHelp'))} />;
   else
     body = (
-      <table className="o-list o-crm-table">
+      <table data-mobile-rows="stages" className="o-list o-crm-table">
         <thead>
           <tr>
             {canWrite && <th aria-hidden="true" />}
@@ -145,7 +145,7 @@ export function StagesPage() {
           {q.data.map((s, i) => (
             <tr key={s.id} className="o-list__row">
               {canWrite && (
-                <td className="o-crm-table__move">
+                <td data-rank="2" className="o-crm-table__move">
                   <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.up', { ns: 'crm', name: stageLabel(s.name) })} disabled={busy || i === 0} onClick={() => void shift(i, -1)}>
                     {label(ck('stages.upGlyph'))}
                   </button>
@@ -154,7 +154,7 @@ export function StagesPage() {
                   </button>
                 </td>
               )}
-              <td onClick={canWrite ? () => setEditing(s) : undefined}>
+              <td data-rank="1" data-caption={label(ck('stages.name'))} onClick={canWrite ? () => setEditing(s) : undefined}>
                 {canWrite ? (
                   <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(s); }}>
                     {stageLabel(s.name)}
@@ -163,8 +163,8 @@ export function StagesPage() {
                   stageLabel(s.name)
                 )}
               </td>
-              <td>{s.folded ? label(ck('stages.yes')) : null}</td>
-              <td>{s.isWon ? label(ck('stages.yes')) : null}</td>
+              <td data-rank="3" data-caption={label(ck('stages.folded'))}>{s.folded ? label(ck('stages.yes')) : null}</td>
+              <td data-rank="4" data-caption={label(ck('stages.isWon'))}>{s.isWon ? label(ck('stages.yes')) : null}</td>
             </tr>
           ))}
         </tbody>
@@ -304,7 +304,7 @@ export function ReasonsPage() {
   else if (q.data.length === 0) body = <Empty title={label(ck('reasons.emptyTitle'))} help={label(ck('reasons.emptyHelp'))} />;
   else
     body = (
-      <table className="o-list o-crm-table">
+      <table data-mobile-rows="reasons" className="o-list o-crm-table">
         <thead>
           <tr>
             <th>{label(ck('reasons.name'))}</th>
@@ -315,7 +315,7 @@ export function ReasonsPage() {
         <tbody>
           {q.data.map((r) => (
             <tr key={r.id} className="o-list__row" data-inactive={!r.active || undefined} onClick={canWrite ? () => setEditing(r) : undefined}>
-              <td>
+              <td data-rank="1" data-caption={label(ck('reasons.name'))}>
                 {canWrite ? (
                   <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(r); }}>
                     {r.name}
@@ -324,8 +324,8 @@ export function ReasonsPage() {
                   r.name
                 )}
               </td>
-              <td>{label(ck(r.active ? 'reasons.yes' : 'reasons.no'))}</td>
-              <td className="o-crm-num">{r.useCount}</td>
+              <td data-rank="2" data-caption={label(ck('reasons.active'))}>{label(ck(r.active ? 'reasons.yes' : 'reasons.no'))}</td>
+              <td data-rank="3" data-caption={label(ck('reasons.useCount'))} className="o-crm-num">{r.useCount}</td>
             </tr>
           ))}
         </tbody>

@@ -1,4 +1,6 @@
 {
+  "noPhotoMissing": "لا يوجد موظفون بلا صورة",
+  "showAllEmployees": "عرض جميع الموظفين",
   "app": "الموظفون",
   "menu": {
     "employes-menu": "الموظفون",

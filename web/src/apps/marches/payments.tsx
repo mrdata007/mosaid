@@ -4,6 +4,7 @@
 // moratory rate yet. A private contract has no legal clock: its row shows no clock columns. The holdbacks (retenues
 // withheld on the invoices, holdbacks.list) are listed apart. Every figure, date and day count is the server's.
 import { contractsHoldbackRelease, holdbacksList, publicPaymentsList, type OpOutput } from '@erp/contract';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
@@ -39,10 +40,39 @@ function InterestCell({ r }: { r: PaymentRow }) {
 /** The payment clock rows of one contract (or all). Private rows keep their place without the clock cells. */
 export function PaymentsTable({ contractId, state }: { contractId: string | null; state: State }) {
   const label = useLabel();
+  const phone = useMediaQuery('(width < 48em)');
   const q = useOp(publicPaymentsList, { contractId, state, offset: 0, limit: 80 });
   if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (q.data.rows.length === 0) return <Empty title={label(mk('pay.emptyTitle'))} help={label(mk('pay.emptyHelp'))} />;
+  if (phone) return (
+    <div className="o-list__scroll">
+      {q.data.rows.map(r => {
+        const st = paymentState(r);
+        const clock = hasPaymentClock(r.clientKind);
+        return (
+          <article key={r.decompteId} className="o-mp-payment">
+            <header>
+              <Link to={`/a/marches/contrats/${r.contractId}`}>{r.contractNumber}</Link>
+              {clock && <Money centimes={r.baseCentimes} />}
+            </header>
+            <p><span className="o-mp-chip" data-tone={STATE_TONE[st]}>{mt(`pay.states.${st}`)}</span></p>
+            <p>{mt('pay.dueOn')} <bdi dir="ltr">{dateText(r.dueOn) || '—'}</bdi></p>
+            <Link to={`/a/marches/decomptes/${r.decompteId}`}>{mt(clock ? 'decompte.noPublic' : 'decompte.noPrivate', { no: r.decompteNumber })}</Link>
+            <details>
+              <summary>{mt('paymentDetail')}</summary>
+              {r.invoiceId && <p>{mt('pay.invoice')} <bdi>{r.invoiceNumber ?? mt('pay.draftInvoice')}</bdi></p>}
+              {clock && <p>{mt('pay.filedOn')} <bdi dir="ltr">{dateText(r.filedOn) || '—'}</bdi></p>}
+              {clock && <p>{mt('pay.serviceFaitOn')} <bdi dir="ltr">{dateText(r.serviceFaitOn) || '—'}</bdi></p>}
+              <p>{mt('pay.paidOn')} <bdi dir="ltr">{dateText(r.paidOn) || '—'}</bdi></p>
+              {clock && <p>{mt('pay.daysLate')} <bdi>{r.daysLate}</bdi></p>}
+              {clock ? <div>{mt('pay.interest')} <InterestCell r={r} /></div> : mt('pay.private')}
+            </details>
+          </article>
+        );
+      })}
+    </div>
+  );
   return (
     <div className="o-list__scroll">
       <table className="o-list o-mp-pay" aria-label={label(mk('pay.title'))}>
@@ -188,7 +218,7 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
         {label(mk('hb.open'))} <Money centimes={q.data.openCentimes} />
       </p>
       <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={label(mk('hb.title'))}>
-        <table className="o-mp-table" aria-label={label(mk('hb.title'))}>
+        <table data-mobile-rows="holdback" className="o-mp-table" aria-label={label(mk('hb.title'))}>
           <thead>
             <tr>
               <th>{label(mk('pay.contract'))}</th>
@@ -203,17 +233,17 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
           <tbody>
             {q.data.rows.map((h) => (
               <tr key={h.id}>
-                <td>{h.contractNumber}</td>
-                <td>
+                <td data-rank="1" data-caption={label(mk('pay.contract'))}>{h.contractNumber}</td>
+                <td data-rank="4" data-caption={label(mk('pay.decompte'))}>
                   <Link to={`/a/marches/decomptes/${h.decompteId}`}>{h.decompteNumber}</Link>
                 </td>
-                <td>{h.invoiceNumber ?? label(mk('pay.draftInvoice'))}</td>
-                <td>{mt(`adjustment.${h.kind}`)}</td>
-                <td className="o-mp-num">
+                <td data-rank="5" data-caption={label(mk('pay.invoice'))}>{h.invoiceNumber ?? label(mk('pay.draftInvoice'))}</td>
+                <td data-rank="3" data-caption={label(mk('hb.kind'))}>{mt(`adjustment.${h.kind}`)}</td>
+                <td data-rank="2" data-caption={label(mk('hb.amount'))} className="o-mp-num">
                   <Money centimes={h.amountCentimes} />
                 </td>
-                <td dir="ltr">{h.expectedReleaseOn ? dateText(h.expectedReleaseOn) : label(mk('hb.atDefinitive'))}</td>
-                <td>
+                <td data-rank="6" data-caption={label(mk('hb.expected'))} dir="ltr">{h.expectedReleaseOn ? dateText(h.expectedReleaseOn) : label(mk('hb.atDefinitive'))}</td>
+                <td data-rank="7" data-caption={label(mk('hb.released'))}>
                   {canPost && isReleasable(h) ? (
                     <button type="button" className="o-btn o-btn--secondary" onClick={() => setSelected(h)}>
                       {label(mk('hb.release'))}

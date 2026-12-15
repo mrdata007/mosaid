@@ -4,7 +4,8 @@ import {
   ledgerAccountLines, ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals,
   ledgerSettings, ledgerTrialBalance, type OpOutput,
 } from '@erp/contract';
-import { useState, type ReactNode } from 'react';
+import { SetupPanel } from './SetupPanel';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../../api/query';
 import '../../../views/form/form.css';
@@ -259,7 +260,7 @@ function Body({ report, range, entry, manual }: { report: string; range: Range; 
     <p role="status">{label(key(q.data.paused ? 'paused' : 'inactive'))}</p>
     <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
   </>;
-  if (!q.data.live && !q.data.paused) return <Empty help={label(key('inactive'))} />;
+  if (!q.data.live && !q.data.paused) return <SetupPanel />;
   if (manual) return <ManualEntry start={q.data.booksStart} range={range} />;
   return (
     <>
@@ -283,6 +284,9 @@ export function LedgerReports() {
   const to = get('to', today);
   const from = get('from', (to || today).slice(0, 7) + '-01');
   const report = action.actionId;
+  const settings = useOp(ledgerSettings, {});
+  const current = useRef<HTMLAnchorElement>(null);
+  useEffect(() => current.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [report]);
   const asOf = report === 'bilan-cgnc';
   const valid = !!to && (asOf || (!!from && from <= to));
   const range = { from: asOf && (!from || from > to) ? to.slice(0, 7) + '-01' : from, to };
@@ -301,12 +305,12 @@ export function LedgerReports() {
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
         <nav className="o-pf-bar" aria-label={label(key('navigation'))}>
-          {reports.map((id) => <Link key={id} className="o-link" aria-current={id === report && !entry ? 'page' : undefined}
-            to={reportUrl(id, range)}>{label(menu(id))}</Link>)}
+          {reports.map((id) => <Link key={id} ref={id === report ? current : undefined} className="o-link" aria-current={id === report && !entry ? 'page' : undefined}
+            to={reportUrl(id, range)}>{id === 'cpc-cgnc' ? label('compta:cpcShort') : label(menu(id))}</Link>)}
           <Link className="o-link" to="/a/comptabilite/cloture-periode">{label('compta:menu.cloture-periode')}</Link>
           <Link className="o-link" to={'/a/comptabilite/declaration-tva?asOf=' + range.to}>{label('compta:menu.declaration-tva')}</Link>
         </nav>
-        {!entry && !manual && <div className="o-pf-bar mo-book-range">
+        {(settings.data?.live || settings.data?.paused) && !entry && !manual && <div className="o-pf-bar mo-book-range">
           {!asOf && <div className="o-field">
             <label htmlFor="books-start">{label(key('from'))}</label>
             <DateInput id="books-start" value={from || null} onChange={(v) => change('from', v)} required />
@@ -316,7 +320,7 @@ export function LedgerReports() {
             <DateInput id="books-end" value={to || null} onChange={(v) => change('to', v)} required />
           </div>
         </div>}
-        {valid ? <Body key={report + from + to} report={report} range={range} entry={entry} manual={manual} />
+        {settings.data && !settings.data.live && !settings.data.paused ? <SetupPanel /> : valid ? <Body key={report + from + to} report={report} range={range} entry={entry} manual={manual} />
           : <p role="alert">{label(key('invalid'))}</p>}
       </div>
     </div>

@@ -79,7 +79,7 @@ export function PartnerCard({ row, initials, onOpen }: {
           <span className="o-kanban__title" title={row.name}><bdi>{row.name}</bdi></span>
           <span>{row.city ? t('directory.location', { kind, city: '\u2068' + row.city + '\u2069' }) : kind}</span>
         </span>
-        {customer && <ActivityClock state={row.activityState} />}
+        {customer && <span><ActivityClock written state={row.activityState} /></span>}
       </button>
       {dial && /^\+?\d{6,15}$/.test(dial) ? (
         <a className="o-kanban__subline" href={'tel:' + dial} aria-label={t('directory.call', { name: row.name, phone: row.phone })}>

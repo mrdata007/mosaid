@@ -1,4 +1,6 @@
 {
+  "chooseSite": "Choisir ce chantier",
+  "switchSite": "Changer de chantier",
   "app": "Chantiers",
   "menu": {
     "chantiers": "Chantiers",
@@ -13,7 +15,7 @@
     "city": "Ville",
     "chief": "Chef de chantier",
     "progress": "Avancement",
-    "requests": "Demandes",
+    "requests": "Suivre mes demandes",
     "start": "Début",
     "status": "Statut"
   },
@@ -341,7 +343,7 @@
     "createSite": "Créer un chantier",
     "notFoundTitle": "Chantier introuvable",
     "notFoundHelp": "Ce chantier n'existe pas ou vous n'êtes pas dans son équipe.",
-    "ask": "Demander",
+    "ask": "Demander du matériel",
     "requests": "Demandes",
     "stock": "Stock"
   },

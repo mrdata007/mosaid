@@ -110,7 +110,7 @@ function Column({ id, head, top, emptyState, folded, label, children }: { id: st
   const fallback = emptyState !== undefined ? emptyState : !showStubs() && <p className="o-dragboard__empty">{t('kanban.emptyStage')}</p>;
   const { setNodeRef, isOver } = useDroppable({ id: `col:${id}`, data: { column: id, itemId: null } });
   return (
-    <section ref={setNodeRef} className="o-dragboard__column" data-folded={folded || undefined} data-over={isOver || undefined} aria-label={label}>
+    <section ref={setNodeRef} id={`stage-${id}`} className="o-dragboard__column" data-folded={folded || undefined} data-over={isOver || undefined} aria-label={label}>
       {head}
       {top}
       {!folded && <div className="o-dragboard__cards">{Array.isArray(children) && !children.length ? fallback : children}</div>}

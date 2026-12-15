@@ -41,7 +41,7 @@ export interface ColumnDef<Row> {
   /** Reserve the width of the longest complete badge label when fitting the table. */
   singleLineBadge?: boolean;
   /** `text` (already translated, e.g. with a date) replaces the label of `labelKey` when given. */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null;
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string; to?: string } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
@@ -113,6 +113,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   key: string;
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
+  /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
+  phoneOrder?: readonly string[];
   /** Wide screen filter panel. Move the partner first and the amount last in the table only. */
   bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;
@@ -124,6 +126,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   defaultSort: { field: string; dir: 'asc' | 'desc' };
   pageSize: number;
   selectionActions: SelectionAction[];
+  selectionSummary?: (rows: RowOf<T>[]) => string;
+  createLabel?: LabelKey;
   /** Screen-specific entries of the Actions menu (after the common Exporter / Dupliquer / Supprimer). */
   actionMenu: SelectionAction[];
   /** "Nouveau" opens the form (W11); until then a stub. */
@@ -236,7 +240,7 @@ export function localPage<Row>(
  * Stored as ListViewDef<any> like every other definition (the registry does not know row types).
  */
 export function defineLocalList<T extends OpDef, Row = OpOutput<T> extends readonly (infer R)[] ? R : never>(
-  def: Omit<ListViewDef<T>, 'columns' | 'rowId' | 'source'> & { columns: ColumnDef<Row>[]; rowId: (row: Row) => string; page: (all: OpOutput<T>, query: ListQueryLike) => LocalPage<Row> },
+  def: Omit<ListViewDef<T>, 'columns' | 'rowId' | 'source' | 'rowExpand' | 'selectionSummary'> & { rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: Row }> }; columns: ColumnDef<Row>[]; rowId: (row: Row) => string; page: (all: OpOutput<T>, query: ListQueryLike) => LocalPage<Row> },
 ): ListViewDef<T> {
   const { page, ...rest } = def;
   return { ...rest, source: { kind: 'local', page: page as (all: unknown, q: ListQueryLike) => LocalPage<unknown> } } as unknown as ListViewDef<T>;

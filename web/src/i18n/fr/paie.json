@@ -1,4 +1,14 @@
 {
+  "occWho": "Qui est concerné ?",
+  "occExceptions": "Vérifiez les exclusions pour les professionnels inscrits (patente, ICE), auto-entrepreneurs, médecins, enseignants et artistes rémunérés au cachet.",
+  "cnssFirst": "Téléchargez le préétabli AFFEBDS sur Damancom.",
+  "cnssSecond": "Importez le fichier de {{month}}.",
+  "cnssThird": "Vérifiez les salariés et les montants du fichier BDS avant son dépôt.",
+  "noSlips": "Aucun bulletin validé",
+  "slipCount": "Bulletins validés · {{n}}",
+  "emptyFile": "Un export peut être vide. Vérifiez la période et le contenu du fichier avant de le déposer.",
+  "reviewFile": "Fichier disponible · vérifications en attente",
+  "singleMissing": "À saisir avant la première paie · {{name}}",
   "app": "Paie",
   "menu": {
     "mois": "Paies du mois",
@@ -493,7 +503,7 @@
     "simtBad": "Le code émetteur SIMT doit contenir exactement 6 chiffres ou lettres."
   },
   "occ": {
-    "intro": "Pour un particulier qui ne fait pas partie du personnel, payé pour un travail ponctuel. Mosaid retient l’IR à la source et l’inscrit à payer à la DGI. Pas pour : un professionnel inscrit (patente, ICE), un auto-entrepreneur, un médecin ou un enseignant (autre taux), un artiste (cachets).",
+    "intro": "Pour un particulier extérieur au personnel rémunéré pour un travail ponctuel. Mosaid retient l’IR à la source et l’inscrit à payer à la DGI.",
     "new": "Nouveau paiement",
     "year": "Année",
     "yearPrev": "Année précédente",
@@ -1076,10 +1086,10 @@
       "network": "Connexion impossible. Réessayez.",
       "other": "La reprise n'a pas pu être enregistrée."
     },
-    "noneAll": "Aucune paie avant Mosaid pour toutes les personnes listées",
+    "noneAll": "Confirmer l’absence de paie",
     "noneAllHelp": "Mosaid fait toute la paie de l'année (personne n'a été payé ailleurs avant) ? Une seule action pour tous ceux qui restent à saisir.",
-    "noneAllConfirm": "Je confirme : ces {{n}} personne(s) n'ont reçu aucune paie cette année avant Mosaid.",
-    "noneAllSaved": "Noté pour {{n}} personne(s) : aucune paie avant Mosaid."
+    "noneAllConfirm": "Je confirme qu’aucune paie n’a été versée avant Mosaid en {{year}} pour {{names}}.",
+    "noneAllSaved": "Absence de paie enregistrée ({{n}})."
   },
   "post": {
     "title": "Valider la paie de {{month}} ?",

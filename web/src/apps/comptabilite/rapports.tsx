@@ -25,6 +25,7 @@ import { useStackWhenNarrow } from '../../views/list/useStackWhenNarrow';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
+import { formatDateValue } from '../../views/list/widgets';
 import { todayIso } from './money';
 import '../../views/form/form.css';
 import '../../views/form/formbar.css';
@@ -167,11 +168,11 @@ function AsOfBar({ asOf, onChange, side }: { side: AgingSide; asOf: string | nul
           {label(k('asOf'))}
         </label>
         <div className="o-field__value">
-          <DateInput id={`${ids}-d`} value={asOf} onChange={onChange} invalid={false} />
+          <DateInput id={`${ids}-d`} value={asOf ?? todayIso()} onChange={onChange} invalid={false} />
         </div>
       </div>
       <ReportButtons report={side === 'customers' ? 'aged_customers' : 'aged_suppliers'} params={{ asOf }} />
-      {asOf === null && <p className="o-pf-note">{label(k('asOfToday'))}</p>}
+      {asOf && asOf !== todayIso() && <button type="button" className="o-btn o-btn--secondary" onClick={() => onChange(null)}>{label('compta:asToday')}</button>}
     </div>
   );
 }
@@ -413,6 +414,7 @@ function Aging({ side }: { side: AgingSide }) {
           {label(k('aging.note'))}
         </p>
         <AsOfBar side={side} asOf={asOf} onChange={setAsOf} />
+        {!q.isPlaceholderData && q.data && <p className="o-pf-note">{label(k('asOf'))} <bdi dir="ltr">{formatDateValue(asOf ?? todayIso())}</bdi></p>}
         {q.data && q.data.length > 0 && (
           <AgingControls side={side} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} />
         )}
@@ -660,7 +662,7 @@ export function RapportTaxes() {
             <ReportButtons report="tax_report" params={period} />
           </div>
         </div>
-        <Refreshing on={q.isFetching && !q.isPending} />
+        <Refreshing on={q.isFetching && !q.isPending} /><h2>{label(k(`vat.months.${period.month}`))} {period.year}</h2>
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
         </div>

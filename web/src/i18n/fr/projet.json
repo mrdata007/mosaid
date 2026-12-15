@@ -1,4 +1,8 @@
 {
+  "jumpStage": "Aller à une étape",
+  "pendingHours": "En attente",
+  "reviewEntry": "Examiner",
+  "detailByProject": "Heures par projet",
   "app": "Projet",
   "menu": {
     "projets": "Projets",
@@ -63,8 +67,8 @@
   },
   "groupBy": {
     "manager": "Chef de projet",
-    "status": "Statut",
-    "health": "Avancement",
+    "status": "Statut du dossier",
+    "health": "Santé du projet",
     "customer": "Client",
     "tags": "Étiquettes",
     "assignees": "Assignés",

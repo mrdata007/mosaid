@@ -1,4 +1,8 @@
 {
+  "jumpStage": "انتقل إلى مرحلة",
+  "pendingHours": "بانتظار الاعتماد",
+  "reviewEntry": "مراجعة",
+  "detailByProject": "الساعات حسب المشروع",
   "app": "المشروع",
   "menu": {
     "projets": "المشاريع",
@@ -63,8 +67,8 @@
   },
   "groupBy": {
     "manager": "مدير المشروع",
-    "status": "الحالة",
-    "health": "التقدّم",
+    "status": "حالة الملف",
+    "health": "صحة المشروع",
     "customer": "الزبون",
     "tags": "الوسوم",
     "assignees": "المُسنَد إليهم",

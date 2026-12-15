@@ -555,9 +555,9 @@ html[data-customer] .o-accueil .o-bureau-home {
 
   .design-strip[data-urgent] {
     display: grid;
-    grid-template-columns: minmax(0,1fr) minmax(0,.82fr) auto;
-    align-items: center;
-    gap: var(--home-pad);
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    align-items: baseline;
+    gap: var(--mo-s-2) var(--mo-s-4);
     padding: var(--home-pad);
     border: none;
     border-radius: var(--mo-s-5);
@@ -565,7 +565,9 @@ html[data-customer] .o-accueil .o-bureau-home {
     color: var(--mo-text);
     box-shadow: var(--home-shadow);
   }
+  .o-bureau-priority { display: contents; }
   .o-bureau-priority span {
+    grid-column: 1 / -1;
     display: inline-flex;
     align-items: center;
     gap: var(--mo-s-3);
@@ -582,7 +584,7 @@ html[data-customer] .o-accueil .o-bureau-home {
     box-shadow: inset 0 0 0 1.5px var(--design-draft-edge); /* two-tone like the draft document: visible on dark sheets too */
   }
   .o-bureau-priority h2 {
-    margin-block-start: var(--mo-s-3);
+    margin-block-start: 0;
     color: inherit;
     font-size: var(--mo-text-2xl);
     line-height: 1.14;
@@ -592,8 +594,8 @@ html[data-customer] .o-accueil .o-bureau-home {
     display: block;
     container-type: inline-size;
     text-align: end;
-    align-self: center;
-    font: var(--mo-weight-display) var(--mo-s-8)/1.2 var(--mo-font-ui);
+    align-self: baseline;
+    font: var(--mo-weight-display) var(--mo-text-2xl)/1.2 var(--mo-font-ui);
     font-variant-numeric: tabular-nums;
   }
   .o-bureau-due > .mo-money {
@@ -601,6 +603,8 @@ html[data-customer] .o-accueil .o-bureau-home {
     white-space: nowrap;
   }
   .design-strip[data-urgent] .o-btn {
+    grid-column: 1 / -1;
+    margin-block-start: var(--mo-s-2);
     align-self: center;
     justify-self: end;
     max-inline-size: 100%;
@@ -729,7 +733,6 @@ html[data-customer] .o-accueil .o-bureau-home {
   @media (width < 61em) {
     .design-strip[data-urgent] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--mo-s-4); }
 
-    .o-bureau-due { align-self: center; }
     .design-strip[data-urgent] .o-btn { grid-column: 1 / -1; inline-size: 100%; max-inline-size: 100%; justify-content: center; }
     .design-work-main .design-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .design-work-main:not(:has(.design-said)) { grid-template-columns: minmax(0,1fr); }

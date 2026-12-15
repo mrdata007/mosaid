@@ -40,6 +40,17 @@ interface Page<Row> {
   totals: { count: number; htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null } | null;
 }
 
+/** bills.list counts every status in totals.count. For a partial page ask for the
+ * filtered status groups so the count always covers the same records as the amount. */
+function ConfirmedCount({ def, query, page }: { def: ListViewDef; query: object; page: Page<{ status: string }> }) {
+  const partial = page.total > page.rows.length;
+  const groups = useOp(def.op, { ...query, groupBy: 'status', groupKey: null, offset: 0 } as OpInput<typeof def.op>, { enabled: partial });
+  if (!partial) return page.rows.filter(r => r.status === 'confirmed').length;
+  const result = groups.data as Page<never> | undefined;
+  if (!result) return '—';
+  return result.groups.find(g => g.key === 'confirmed')?.count ?? 0;
+}
+
 /** Rows of one open group: the same query with groupKey (the server filters; nothing is matched here). */
 // oxlint-disable-next-line typescript/no-explicit-any -- rows are typed by each definition (defineList)
 function GroupRowsLoader({ def, query, groupKey, render }: { def: ListViewDef<any>; query: object; groupKey: string | null; render: (rows: never[]) => ReactNode }) {
@@ -162,8 +173,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
   const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
   const optional = allowed.filter((c) => c.optional);
-  const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
-  const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
+  const inventoryPrices = def.key === 'ventes.variantes.list' && ['inventaire', 'fabrication'].includes(a.app.id);
+  const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key + '.columns';
+  const defaultShown = optional.filter((c) => c.optional === 'show' && !(inventoryPrices && c.widget === 'money')).map((c) => c.id);
+  const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(columnPref, defaultShown, isStringArray)));
   const bureau = bureauView(a.app.id, def.key);
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
@@ -198,7 +211,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setShownOptional(next);
-    writePref(`${def.key}.columns`, [...next]);
+    writePref(columnPref, [...next]);
   };
 
   const onSort = (field: string) => {
@@ -214,7 +227,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     </button>
   );
   const hasImport = canImport(granted, def.importTarget);
-  const newLabel = <>{!showStubs() && <PlusIcon className="o-list-create-icon" />}{t('new')}</>;
+  const createText = def.createLabel ? label(def.createLabel) : t('new');
+  const newLabel = <>{!showStubs() && <PlusIcon className="o-list-create-icon" />}{createText}</>;
   const phone = useMediaQuery('(width < 48em)');
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = def.createNeeds ?? formNeeds ?? [];
@@ -258,6 +272,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           <CloseIcon />
         </button>
       </span>
+      {def.selectionSummary && <strong>{def.selectionSummary(rows.filter(r => selected.has(def.rowId(r))))}</strong>}
       {showStubs() && page && selected.size === rows.length && page.total > rows.length && (
         <button type="button" className="o-btn o-btn--secondary" aria-disabled="true">
           {t('list.selectAllTotal', { total: page.total })}
@@ -334,7 +349,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     body = (
       <div className="o-list__scroll o-list--help">
         <ListTable
-          phoneCards={def.phoneCards === true}
+          phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneOrder={def.phoneOrder}
           documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}
@@ -365,11 +381,12 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     const withButtons = def.emptyActions === true && !filtered;
     const offerCreate = filtered ? hasCreate : withButtons && canCreate;
     const newAction = offerCreate ? {
-      label: t('new'),
+      label: createText,
       onClick: def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`),
     } : undefined;
     const startImport = withButtons && hasImport ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
-    body = showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
+    const noPhoto = def.key === 'employes.photo' && !a.state.search.length && activeFilterIds.size === 1 && activeFilterIds.has('photo_missing');
+    body = noPhoto ? <Empty title={label('employes:noPhotoMissing')} action={{ label: label('employes:showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
@@ -390,9 +407,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   else
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
-        {bureau && !groupBy && page.totals && <ListSummary count={page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
+        {def.key === 'ventes.aFacturer.list' && <button type="button" className="o-btn o-btn--secondary" aria-pressed={query.sort.field === 'date' && query.sort.dir === 'asc'} onClick={() => a.setState({ ...a.state, sort: { field: 'date', dir: 'asc' }, page: 1 })}>{t('oldest')}</button>}
+        {def.key === 'compta.invoices.list' && !groupBy && page.totals && (
+          <p className="o-summary-controls">{def.search.filters.filter(f => activeFilterIds.has(f.id)).map(f => label(f.labelKey)).join(' · ') || label('compta:journal.allInvoices')}</p>
+        )}
+        {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
-          phoneCards={def.phoneCards === true}
+          phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneOrder={def.phoneOrder}
           documentPanel={Boolean(panel)}
           columns={listColumns}
           optional={optional}
@@ -489,7 +511,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-content">
         {body}
         {phone && page && !groupBy && !q.isError && (
-          <Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} />
+          <div className="o-mobile-pager"><Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} /></div>
         )}
         {!showStubs() && page && !q.isError && !q.isPlaceholderData && !groupBy && page.total <= 6 && <RelatedListActions />}
       </div>
@@ -512,7 +534,9 @@ function HelpBox({ help }: { help: NonNullable<ListViewDef['emptyHelp']> }) {
           <HelpArt />
           {label(help.titleKey)}
         </p>
-        {help.bodyKeys.map((k) => (
+        {help.bodyKeys.map((k) => k === 'ventes:aFacturer.incitatives.p2' ? (
+          <details key={k}><summary>{label('views:exampleDetail')}</summary><p>{label(k)}</p></details>
+        ) : (
           <p key={k} className="o-list-help__text">
             {label(k)}
           </p>

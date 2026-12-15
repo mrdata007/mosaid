@@ -1,4 +1,12 @@
 {
+  "enrolStatus": "État du code",
+  "codeActive": "Actif",
+  "codeExpired": "Expiré",
+  "emptyDocs": "Les documents seront consultables ici dès leur publication dans votre langue.",
+  "sheetHelp": "La fiche remplace les identifiants temporaires. Le code sert à inscrire un appareil.",
+  "languageScope": "Langue de l’interface Mosaid",
+  "connectHow": "Comment connecter un assistant ?",
+  "connectDetails": "Démarrez la connexion depuis votre assistant, puis vérifiez les droits demandés sur la page de consentement Mosaid.",
   "aiEmpty": {
     "mine": "Aucun assistant connecté",
     "team": "Aucune connexion à un assistant",
@@ -46,7 +54,7 @@
     "inscriptions": "Codes d'inscription",
     "assistants-ia": "Assistants IA",
     "mes-connexions-ia": "Mes connexions IA",
-    "connexions-ia": "Connexions IA",
+    "connexions-ia": "Connexions IA de la société",
     "journal-ia": "Journal IA"
   },
   "recovery": {
@@ -927,8 +935,8 @@
   },
   "terms": {
     "aiOn": "Voix et IA : autorisées. Le propriétaire a accepté l'envoi de données hors du Maroc.",
-    "aiOff": "Voix et IA : coupées pour toute l'entreprise. Le propriétaire n'a pas accepté l'envoi de données hors du Maroc.",
-    "aiOffOwner": "Voix et IA : coupées pour toute l'entreprise tant que vous n'acceptez pas l'envoi de données hors du Maroc.",
+    "aiOff": "Voix et IA désactivées. Le propriétaire peut consulter les conditions de traitement des données.",
+    "aiOffOwner": "Voix et IA désactivées. Consultez les conditions de transfert de données hors du Maroc avant toute activation.",
     "readAiData": "Lire et accepter",
     "documents": "Les documents",
     "documentsHelp": "Chaque nouvelle version est présentée à la prochaine connexion. Un texte publié n'est jamais modifié.",

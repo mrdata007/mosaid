@@ -17,10 +17,14 @@ const MANAGE = ['users.manage'] as const;
 const kindText = (e: Enrolment) => i18n.t(e.isShop ? 'users.kind.shop' : 'users.kind.person', { ns: 'parametres' });
 
 export function enrolmentsPage(all: readonly Enrolment[], query: ListQueryLike): LocalPage<Enrolment> {
-  return localPage([...all], query, {
+  const page = localPage([...all], { ...query, offset: 0, limit: all.length }, {
     search: { person: (e) => e.forName, label: (e) => e.label },
     sort: { person: (e) => e.forName, createdAt: (e) => e.createdAt, expiresAt: (e) => e.expiresAt },
   });
+  const now = Date.now();
+  const expired = (e: Enrolment) => Number(Date.parse(e.expiresAt) <= now);
+  page.rows.sort((a, b) => expired(a) - expired(b));
+  return { ...page, rows: page.rows.slice(query.offset, query.offset + query.limit) };
 }
 
 export const ENROLMENTS_LIST = defineLocalList({
@@ -32,6 +36,7 @@ export const ENROLMENTS_LIST = defineLocalList({
     { id: 'label', labelKey: k('columns.label'), widget: 'text', value: (e: Enrolment) => e.label, grow: true },
     { id: 'createdBy', labelKey: k('columns.createdBy'), widget: 'text', value: (e: Enrolment) => e.createdByName, optional: 'show', width: 200 },
     { id: 'createdAt', labelKey: k('columns.createdAt'), widget: 'date', value: (e: Enrolment) => e.createdAt, sort: 'createdAt', optional: 'show', width: 170 },
+    { id: 'state', labelKey: 'parametres:enrolStatus', widget: 'text', value: (e: Enrolment) => i18n.t(Date.parse(e.expiresAt) <= Date.now() ? 'codeExpired' : 'codeActive', { ns: 'parametres' }), width: 120 },
     { id: 'expiresAt', labelKey: k('columns.expiresAt'), widget: 'date', value: (e: Enrolment) => e.expiresAt, sort: 'expiresAt', width: 170 },
   ],
   page: (all, query) => enrolmentsPage(all, query),

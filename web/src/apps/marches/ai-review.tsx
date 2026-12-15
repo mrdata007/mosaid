@@ -63,7 +63,7 @@ export function AiFlags({ flags, dropped }: { flags: readonly string[]; dropped:
     <div className="o-mp-ai__flags">
       {list.map((f) => (
         <p key={f} className="o-mp-ai__flag" data-flag={f} role="alert">
-          {mt(`ai.flags.${f}`, { list: dropped.join(', ') })}
+          {mt(`ai.flags.${f}`, { list: dropped.map(key => Object.hasOwn(HEADER_KIND, key) ? mt(`ai.field.${key}`) : mt('unreadable')).join(', ') })}
         </p>
       ))}
     </div>
@@ -97,11 +97,16 @@ function ProposalBody({ p, tender }: { p: Proposal; tender: Tender }) {
     <div className="o-mp-ai__page">
       <Meta p={p} />
       <AiFlags flags={p.flags} dropped={p.reading?.dropped ?? []} />
+      {p.task === 'tender_read' && p.reading?.dropped.filter(key => Object.hasOwn(HEADER_KIND, key)).map(key => (
+        Object.hasOwn(p.reading!.header, key)
+          ? <a key={key} href={`#proposal-${key}`}>{mt(`ai.field.${key}`)}</a>
+          : <a key={key} href="#proposal-documents">{[mt(`ai.field.${key}`), mt('reviewDropped')].join(' · ')}</a>
+      ))}
       <Outcome status={p.status} errorCode={p.errorCode} />
       {p.task === 'tender_go' && p.advice && <AdviceCard p={p} />}
       {p.task === 'tender_read' && p.reading && (
         <div className="o-mp-ai__split">
-          <aside className="o-mp-ai__docs" aria-label={label(mk('ai.review.documents'))}>
+          <aside id="proposal-documents" tabIndex={-1} className="o-mp-ai__docs" aria-label={label(mk('ai.review.documents'))}>
             <h3 className="o-mp-ai__h">{label(mk('ai.review.documents'))}</h3>
             {p.documents.length === 0 ? (
               <p className="o-mp-muted">{label(mk('ai.review.noDocuments'))}</p>
@@ -148,7 +153,7 @@ export function ReadingReview({ p, reading, tender, editable }: { p: Proposal; r
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  const [s, setS] = useState<ReviewState>(() => initialReview(reading));
+  const [s, setS] = useState<ReviewState>(() => initialReview(reading, p.flags));
   const [bad, setBad] = useState<HeaderKey[]>([]);
   const [empty, setEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -205,10 +210,11 @@ export function ReadingReview({ p, reading, tender, editable }: { p: Proposal; r
             const h = s.header[k]!;
             const printed = reading.printed[k];
             return (
-              <div key={k} className="o-mp-ai__hrow" data-off={!h.on || undefined}>
+              <div key={k} id={`proposal-${k}`} className="o-mp-ai__hrow" data-off={!h.on || undefined}>
                 <input type="checkbox" className="o-mp-ai__keep" checked={h.on} disabled={ro} aria-label={`${label(mk('ai.review.keep'))} ${label(mk(`ai.field.${k}`))}`} onChange={() => setHeader(k, { on: !h.on })} />
                 <div className="o-mp-ai__hfield">
                   <Row labelKey={mk(`ai.field.${k}`)}>{(id) => <HeaderInput id={id} k={k} value={h.text} disabled={ro || !h.on} invalid={bad.includes(k)} onChange={(text) => setHeader(k, { text })} />}</Row>
+                  {reading.dropped.includes(k) && <p className="o-field__error">{mt('reviewDropped')}</p>}
                   {bad.includes(k) && (
                     <p className="o-field__error" role="alert">
                       {label(mk('ai.review.invalid'))}
