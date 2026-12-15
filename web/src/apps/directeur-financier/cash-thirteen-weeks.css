@@ -35,7 +35,7 @@
     button { display: flex; inline-size: 100%; gap: var(--mo-s-2); margin-block-start: var(--mo-s-2); }
   }
   .cash-weeks-amount { font-variant-numeric: tabular-nums; color: var(--mo-text); font-weight: 600; }
-  .cash-weeks-amount[data-negative="true"] { color: var(--mo-danger-ink); }
+  .cash-weeks-amount[data-negative="true"] { color: var(--o-color-text-danger); }
   ul { list-style: none; padding: 0; margin: 0; }
   li { padding-block: var(--mo-s-3); }
 }
