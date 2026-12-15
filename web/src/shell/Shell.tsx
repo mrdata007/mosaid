@@ -17,9 +17,11 @@ import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import { OPS_COUNT } from './ops-count';
-import { HistoryTrail } from './HistoryTrail';
 import './shell.css';
 import './plan.css';
+
+// the trail and scroll keeper (in-app-history.ts): its own small chunk, the first load stays in budget
+const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default: m.HistoryTrail })));
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
@@ -129,7 +131,9 @@ export function Shell() {
   return (
     <ToastProvider>
       <WarmPermissions />
-      <HistoryTrail />
+      <Suspense fallback={null}>
+        <HistoryTrail />
+      </Suspense>
       <PlanProvider>
         <PlanGate />
       </PlanProvider>

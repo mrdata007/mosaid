@@ -12,7 +12,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { AccessSheetDialog } from '../../auth/AccessSheetDialog';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs } from '../../shell/ActionPage';
-import { leaveTo } from '../../shell/in-app-history';
+import { leaveTo } from '../../shell/trail-steps';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
 import { normalizePhone, roleChoices, roleLabel, withoutPackRoles } from './logic';

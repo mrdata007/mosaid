@@ -12,19 +12,8 @@ import { setLanguage } from '../../i18n';
 import { appRoutes } from '../../router';
 import { useAction } from '../ActionPage';
 import { ShellConfigProvider, type ViewRenderers } from '../context';
-import { inAppBack, leaveTo, previousEntry, readTrail, recallScroll, rememberScroll, stepTrail, type Trail } from '../in-app-history';
-
-function memory(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() { return m.size; },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
+import { inAppBack, previousEntry, readTrail, writeTrail, type Trail } from '../in-app-history';
+import { forgetScroll, leaveTo, recallScroll, rememberScroll, resetTrail, stepTrail } from '../trail-steps';
 
 describe('the in-app trail (pure)', () => {
   const at = (trail: Trail) => trail.entries[trail.index]!.path;
@@ -63,31 +52,29 @@ describe('the in-app trail (pure)', () => {
     expect(at(t)).toBe('/259');
     expect(previousEntry(t)?.path).toBe('/258');
   });
-  it('reads only a well-formed trail from the session, and keeps the scroll per entry', () => {
-    const s = memory();
-    s.setItem('mosaid.trail', '{bad');
-    expect(readTrail(s)).toBeNull();
-    s.setItem('mosaid.trail', JSON.stringify({ entries: [{ key: 'a', path: 'https://evil.example' }], index: 0 }));
-    expect(readTrail(s)).toBeNull();
-    s.setItem('mosaid.trail', JSON.stringify({ entries: [{ key: 'a', path: '/a' }, { key: 'b', path: '/b' }], index: 1 }));
-    expect(inAppBack(s)).toEqual({ key: 'a', path: '/a' });
-    rememberScroll('a', 'o-content', 412.4, s);
-    rememberScroll('a', 'o-list__scroll', 0, s);
-    expect(recallScroll('a', s)).toEqual({ 'o-content': 412 });
-    expect(recallScroll('nope', s)).toEqual({});
-    for (let i = 0; i < 70; i++) rememberScroll(`k${i}`, 'o-content', 10, s);
-    expect(recallScroll('a', s)).toEqual({}); // the oldest are dropped
-    expect(recallScroll('k69', s)).toEqual({ 'o-content': 10 });
+  it('keeps the trail of this page load and the scroll per entry, the oldest scrolls dropped first', () => {
+    resetTrail();
+    expect(readTrail()).toBeNull();
+    writeTrail({ entries: [{ key: 'a', path: '/a' }, { key: 'b', path: '/b' }], index: 1 });
+    expect(inAppBack()).toEqual({ key: 'a', path: '/a' });
+    rememberScroll('a', 'o-content', 412.4);
+    rememberScroll('a', 'o-list__scroll', 0);
+    expect(recallScroll('a')).toEqual({ 'o-content': 412 });
+    expect(recallScroll('nope')).toEqual({});
+    for (let i = 0; i < 70; i++) rememberScroll(`k${i}`, 'o-content', 10);
+    expect(recallScroll('a')).toEqual({});
+    expect(recallScroll('k69')).toEqual({ 'o-content': 10 });
+    forgetScroll('k69');
+    expect(recallScroll('k69')).toEqual({});
+    resetTrail();
   });
   it('leaving a discarded new record: straight back to the list behind it, else replace', () => {
-    const s = memory();
     const calls: unknown[][] = [];
     const navigate = ((...args: unknown[]) => void calls.push(args)) as never;
-    s.setItem('mosaid.trail', JSON.stringify({ entries: [{ key: 'a', path: '/a/ventes/devis?f=draft' }, { key: 'b', path: '/a/ventes/devis/new' }], index: 1 }));
-    leaveTo(navigate, '/a/ventes/devis', s);
-    s.setItem('mosaid.trail', JSON.stringify({ entries: [{ key: 'b', path: '/a/ventes/devis/new' }], index: 0 }));
-    leaveTo(navigate, '/a/ventes/devis', s);
-    expect(calls).toEqual([[-1], ['/a/ventes/devis', { replace: true }]]);
+    leaveTo(navigate, '/a/ventes/devis', { key: 'a', path: '/a/ventes/devis?f=draft' });
+    leaveTo(navigate, '/a/ventes/devis', null);
+    leaveTo(navigate, '/a/ventes/devis', { key: 'x', path: '/premiers-pas' });
+    expect(calls).toEqual([[-1], ['/a/ventes/devis', { replace: true }], ['/a/ventes/devis', { replace: true }]]);
   });
 });
 
@@ -133,7 +120,7 @@ const back = () => screen.getByRole('link', { name: 'Retour' });
 const where = async (text: string) => waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(text));
 
 describe('Retour = the previous page', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => resetTrail());
 
   it('list with a filter -> record -> Retour = the same list, same filter and page, by history', async () => {
     const { router, user } = renderShell('/a/ventes/devis?f=draft&page=2');
