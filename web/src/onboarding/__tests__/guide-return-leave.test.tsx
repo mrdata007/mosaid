@@ -1,11 +1,11 @@
 // Live 2026-12-15 (owner): a step opened from Premiers pas left no way back. Going elsewhere on his own drops the way back.
 import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readGuideReturn } from '../guide-return';
+import { readGuideReturn, resetGuideReturn } from '../guide-return';
 import { bar, renderAt, settled, stepLink } from './guide-return.harness';
 
 describe('Retour aux premiers pas', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => resetGuideReturn());
 
   it('disappears when the person goes elsewhere on his own, and stays gone when he comes back to that screen', async () => {
     const { router, user } = renderAt('/premiers-pas');

@@ -1,11 +1,12 @@
 // Live 2026-12-15 (owner): a step opened from Premiers pas left no way back. Arabic, right to left.
 import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { resetGuideReturn } from '../guide-return';
 import { setLanguage } from '../../i18n';
 import { renderAt, settled } from './guide-return.harness';
 
 describe('Retour aux premiers pas', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => resetGuideReturn());
 
   it('reads in Arabic, right to left, with the arrow mirrored by the shared class', async () => {
     try {

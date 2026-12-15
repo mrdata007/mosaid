@@ -1,11 +1,11 @@
 // Live 2026-12-15 (owner): a step opened from Premiers pas left no way back. The browser Back keeps the guide's scroll.
 import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readGuideScroll } from '../guide-return';
+import { readGuideScroll, resetGuideReturn } from '../guide-return';
 import { bar, renderAt, settled, stepLink } from './guide-return.harness';
 
 describe('Retour aux premiers pas', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => resetGuideReturn());
 
   it('the browser Back returns to the guide where it was scrolled', async () => {
     const { router, user } = renderAt('/premiers-pas');

@@ -1,10 +1,11 @@
 // Live 2026-12-15 (owner): a step opened from Premiers pas left no way back. The bar is a real link: keyboard reachable, Enter goes back.
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { resetGuideReturn } from '../guide-return';
 import { renderAt, settled, stepLink } from './guide-return.harness';
 
 describe('Retour aux premiers pas', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => resetGuideReturn());
 
   it('is keyboard reachable: Tab lands on it, Enter goes back', async () => {
     const { router, user } = renderAt('/premiers-pas');

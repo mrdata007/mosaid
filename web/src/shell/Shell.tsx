@@ -12,7 +12,6 @@ import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
-import { GuideReturnBar } from '../onboarding/GuideReturnBar';
 import { AssistantWidget } from '../assistant/AssistantWidget';
 import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
@@ -22,6 +21,8 @@ import './shell.css';
 import './plan.css';
 
 // the trail and scroll keeper (in-app-history.ts): its own small chunk, the first load stays in budget
+// the way back to Premiers pas (onboarding/GuideReturnBar): lazy too, out of the first load
+const GuideReturnBar = lazy(() => import('../onboarding/GuideReturnBar').then((m) => ({ default: m.GuideReturnBar })));
 const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default: m.HistoryTrail })));
 
 function RoutedContent() {
@@ -82,7 +83,9 @@ function Frame() {
             </ErrorBoundary>
             {/* a step opened from Premiers pas: the way back to the guide (onboarding/guide-return.ts) */}
             <ErrorBoundary fallback={() => null}>
-              <GuideReturnBar />
+              <Suspense fallback={null}>
+                <GuideReturnBar />
+              </Suspense>
             </ErrorBoundary>
             <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
               {showStubs() ? <Outlet /> : <RoutedContent />}

@@ -2,20 +2,8 @@
 // real routes is in guide-return-*.test.tsx (one render per file) and e2e/guide-return.spec.ts (every step link).
 import { describe, expect, it } from 'vitest';
 import {
-  clearGuideReturn, guideReturnState, guideScopes, inGuideScope, markGuideReturn, readGuideReturn, readGuideScroll, saveGuideScroll,
+  clearGuideReturn, guideReturnState, guideScopes, inGuideScope, markGuideReturn, readGuideReturn, readGuideScroll, resetGuideReturn, saveGuideScroll,
 } from '../guide-return';
-
-function memory(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() { return m.size; },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
 
 describe('guide return marker (pure)', () => {
   it('scopes a step to its /a/<app>/<action>, without query, plus its extras', () => {
@@ -40,26 +28,23 @@ describe('guide return marker (pure)', () => {
     expect(guideReturnState('/premiers-pas', mark)).toBe('clear');
     expect(guideReturnState('/a/parametres/societes/x', null)).toBe('none');
   });
-  it('stores in the session only, reads back, ignores a malformed or foreign value, clears', () => {
-    const s = memory();
-    expect(readGuideReturn(s)).toBeNull();
-    markGuideReturn({ scopes: ['/a/ventes/devis'] }, s);
-    expect(readGuideReturn(s)).toEqual({ scopes: ['/a/ventes/devis'] });
-    s.setItem('mosaid.guide.return', '{oops');
-    expect(readGuideReturn(s)).toBeNull();
-    s.setItem('mosaid.guide.return', JSON.stringify({ scopes: ['https://evil.example/', 3] }));
-    expect(readGuideReturn(s)).toBeNull();
-    markGuideReturn({ scopes: ['/a/ventes/devis'] }, s);
-    clearGuideReturn(s);
-    expect(readGuideReturn(s)).toBeNull();
+  it('keeps the marker for this page load only, never a foreign scope, and clears', () => {
+    resetGuideReturn();
+    expect(readGuideReturn()).toBeNull();
+    markGuideReturn({ scopes: ['/a/ventes/devis'] });
+    expect(readGuideReturn()).toEqual({ scopes: ['/a/ventes/devis'] });
+    markGuideReturn({ scopes: ['https://evil.example/'] });
+    expect(readGuideReturn()).toBeNull();
+    markGuideReturn({ scopes: ['/a/ventes/devis'] });
+    clearGuideReturn();
+    expect(readGuideReturn()).toBeNull();
   });
   it('keeps the guide scroll as a whole positive number', () => {
-    const s = memory();
-    expect(readGuideScroll(s)).toBe(0);
-    saveGuideScroll(240.6, s);
-    expect(readGuideScroll(s)).toBe(241);
-    saveGuideScroll(-5, s);
-    expect(readGuideScroll(s)).toBe(0);
-    expect(readGuideScroll(null)).toBe(0);
+    resetGuideReturn();
+    expect(readGuideScroll()).toBe(0);
+    saveGuideScroll(240.6);
+    expect(readGuideScroll()).toBe(241);
+    saveGuideScroll(-5);
+    expect(readGuideScroll()).toBe(0);
   });
 });

@@ -1,13 +1,12 @@
 // Live 2026-12-15 (owner): from Premiers pas he opened a step (the company's details), landed on that screen and found
-// no way back to the guide. A step link now leaves a session-scoped marker (sessionStorage, never in the URL): while the
+// no way back to the guide. A step link now leaves a marker for this page load (in memory, never in the URL; browser
+// storage is for screen preferences alone, api/__tests__/no-token-storage.test.ts): while the
 // person stays on that step's screens (the record, its save, its own sub-pages) the shell draws "Retour aux premiers
 // pas" (GuideReturnBar). Going back to the guide, or anywhere else on his own, drops the marker.
 // The guide's own scroll position is kept apart (guideScroll), so the browser's Back also lands where he left it.
 import type { OnboardingDestination } from '@erp/contract';
 
 export const GUIDE_PATH = '/premiers-pas';
-const RETURN_KEY = 'mosaid.guide.return';
-const SCROLL_KEY = 'mosaid.guide.scroll';
 
 /** Where the person may go while working on one step: path prefixes (no query, no data). */
 export interface GuideReturn {
@@ -33,43 +32,19 @@ export function inGuideScope(pathname: string, scopes: readonly string[]): boole
   return scopes.some((s) => pathname === s || pathname.startsWith(s.endsWith('/') ? s : `${s}/`));
 }
 
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-const store = (): Store | null => {
-  try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
-  } catch {
-    return null;
-  }
-};
+let marked: GuideReturn | null = null;
+let guideTop = 0;
 
-export function markGuideReturn(mark: GuideReturn, s: Store | null = store()): void {
-  try {
-    s?.setItem(RETURN_KEY, JSON.stringify(mark));
-  } catch {
-    // storage full or blocked: no bar, nothing else breaks
-  }
+export function markGuideReturn(mark: GuideReturn): void {
+  const scopes = mark.scopes.filter((x) => x.startsWith('/a/'));
+  marked = scopes.length ? { scopes } : null;
 }
 
-/** The marker, or null when absent or not ours (a hand-edited value is ignored). */
-export function readGuideReturn(s: Store | null = store()): GuideReturn | null {
-  try {
-    const raw = s?.getItem(RETURN_KEY);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as unknown;
-    if (!v || typeof v !== 'object' || !Array.isArray((v as GuideReturn).scopes)) return null;
-    const scopes = (v as GuideReturn).scopes.filter((x): x is string => typeof x === 'string' && x.startsWith('/a/'));
-    return scopes.length ? { scopes } : null;
-  } catch {
-    return null;
-  }
-}
+/** The marker, or null. */
+export const readGuideReturn = (): GuideReturn | null => marked;
 
-export function clearGuideReturn(s: Store | null = store()): void {
-  try {
-    s?.removeItem(RETURN_KEY);
-  } catch {
-    // nothing to do
-  }
+export function clearGuideReturn(): void {
+  marked = null;
 }
 
 /**
@@ -81,19 +56,14 @@ export function guideReturnState(pathname: string, mark: GuideReturn | null): 's
   return inGuideScope(pathname, mark.scopes) ? 'show' : 'clear';
 }
 
-export function saveGuideScroll(top: number, s: Store | null = store()): void {
-  try {
-    s?.setItem(SCROLL_KEY, String(Math.max(0, Math.round(top))));
-  } catch {
-    // nothing to do
-  }
+export function saveGuideScroll(top: number): void {
+  guideTop = Math.max(0, Math.round(top) || 0);
 }
 
-export function readGuideScroll(s: Store | null = store()): number {
-  try {
-    const n = Number(s?.getItem(SCROLL_KEY) ?? '0');
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  } catch {
-    return 0;
-  }
+export const readGuideScroll = (): number => guideTop;
+
+/** Tests: no marker, no scroll kept. */
+export function resetGuideReturn(): void {
+  marked = null;
+  guideTop = 0;
 }
