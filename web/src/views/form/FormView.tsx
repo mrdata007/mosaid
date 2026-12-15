@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
+import { leaveTo } from '../../shell/trail-steps';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -183,7 +184,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setDraft(null);
     setErrors({});
     setFailure(null);
-    if (isNew) navigate(listPath);
+    // a discarded new record must not stay behind in the history
+    if (isNew) leaveTo(navigate, listPath);
   }
 
   async function run(action: FormAction<unknown>) {
