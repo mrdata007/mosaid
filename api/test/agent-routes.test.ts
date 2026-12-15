@@ -21,13 +21,14 @@ describe('authenticated agent messages and decisions', () => {
   const request=()=>({agentVersion:1, messageId:randomUUID(),language:'fr',
     message:'Fais un devis de 2 Chaise pour ce client',
     page:{app:'ventes',action:'clients',recordId:company.p.customer}});
-  const transcript=[
+  let item='Chaise';
+  const transcript=()=>[
     {agent:'accounting_clerk'},
-    {steps:[{tool:'erp.create_quote',input:{customerId:'$page',lines:[{item:'Chaise',quantity:2}]}}]},
+    {steps:[{tool:'erp.create_quote',input:{customerId:'$page',lines:[{item,quantity:2}]}}]},
     {outcome:'approval_required'},
   ];
   let calls=0;
-  const fake=fakeAdapter(()=>textAnswer(JSON.stringify(transcript[calls++ % 3])));
+  const fake=fakeAdapter(()=>textAnswer(JSON.stringify(transcript()[calls++ % 3])));
   const target={provider:'fake' as const,model:TEXT_CHAT_MODEL,modelSource:'fixed' as const,options:{},fallback:null};
   const headers=()=>({[WEB_HEADER]:'1',origin:ORIGIN,cookie:[...browser.jar].map(([k,v])=>k+'='+v).join('; ')});
   const count=()=>db.asAdmin(q=>q('SELECT count(*)::int AS n FROM quotes WHERE customer_id=$1',[company.p.customer]));
@@ -116,6 +117,27 @@ describe('authenticated agent messages and decisions', () => {
     const proposal=(await stream(request())).find(e=>e.preview);
     const result=await browser.post('/v1/agent/actions/'+proposal.id+'/reject',{agentVersion:1,clientEventId:randomUUID()});
     expect(result.body).toMatchObject({state:'rejected'});
+    expect(await count()).toEqual(before);
+  });
+  it('publishes only the requested S² panel, never the more expensive S2 pack',async()=>{
+    await db.asUser(company.as('owner'),async q=>{
+      for(const [code,name,price] of [['S²','Panneau',1000],['S2','Pack',9900]] as const){
+        await q('SELECT app.save_item($1::jsonb)',[JSON.stringify({
+          code,name,base_unit_id:company.cat.piece,sale_price_centimes:price,sale_vat_rate_bp:2000,
+        })]);
+      }
+    });
+    const before=await count();
+    const message='Fais un devis de 2 S² pour ce client';
+    item='S²';
+    const exact=await stream({...request(),message});
+    const preview=exact.find(e=>e.preview)?.preview;
+    expect(preview?.amounts.at(-1).centimes).toBe(2400);
+    expect(preview.diff[0].after).toContain('S² · Panneau');
+    item='S2';
+    const changed=await stream({...request(),message});
+    expect(changed.some(e=>e.preview)).toBe(false);
+    expect(changed.at(-1)).toMatchObject({state:'blocked'});
     expect(await count()).toEqual(before);
   });
 });
