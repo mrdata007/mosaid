@@ -12,6 +12,7 @@ import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
+import { GuideReturnBar } from '../onboarding/GuideReturnBar';
 import { AssistantWidget } from '../assistant/AssistantWidget';
 import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
@@ -76,6 +77,10 @@ function Frame() {
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
               <OwnerNotices />
+            </ErrorBoundary>
+            {/* a step opened from Premiers pas: the way back to the guide (onboarding/guide-return.ts) */}
+            <ErrorBoundary fallback={() => null}>
+              <GuideReturnBar />
             </ErrorBoundary>
             <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
               {showStubs() ? <Outlet /> : <RoutedContent />}
