@@ -45,7 +45,7 @@ export default [
         id: 'tarifs', h2: '5. Appliquer le calcul à la gestion des tarifs de gros', toc: 'Tarifs et suivi',
         body: `<p>Réunissez dans une grille la référence, le coût daté, le conditionnement, les paliers et le prix plancher. Fixez une date de revue. À chaque changement important de coût, contrôlez les commandes en cours et les devis encore ouverts avant d’appliquer le nouveau tarif. Pour un client régulier, vérifiez aussi les frais qui accompagnent la vente, comme les livraisons spécifiques et les reprises convenues.</p>
 <p>En fin de mois, additionnez les marges en dirhams de vos lignes de vente, après prise en compte des retours qui affectent vos chiffres. Pour mesurer la marge moyenne sur le chiffre d’affaires, divisez la somme des marges par la somme des ventes nettes. Ainsi une petite vente et une grosse commande pèsent chacune selon leur montant. Repérez les références qui demandent une nouvelle négociation fournisseur ou un nouveau palier de prix.</p>
-<p>Dans Mosaid, vous pouvez gérer des prix par quantité, des tarifs par client et des limites de remise. Explorez la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale pour le négoce</a> ou <a href="demo.html">demandez une démo</a> avec une grille que vous utilisez déjà.</p>`,
+<p>Dans Mosaid, vous pouvez gérer des prix par quantité, des tarifs par client et des limites de remise. Explorez la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale pour le négoce</a> ou <a href="inscription/">créez votre compte</a> avec une grille que vous utilisez déjà.</p>`,
       },
     ],
     faq: [

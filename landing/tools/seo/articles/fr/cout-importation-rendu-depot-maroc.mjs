@@ -41,7 +41,7 @@ export default [
         id: 'rapprochement', h2: '5. Rapprocher l’estimation des pièces à l’arrivée', toc: 'Revue à la réception',
         body: `<p>Rassemblez la facture fournisseur, les justificatifs de dédouanement, les factures de transport et le document de réception au dépôt. Comparez poste par poste les montants, la référence d’expédition et les quantités. Un frais supplémentaire peut s’expliquer par un stockage plus long, une livraison fractionnée ou un ajustement de prix. Notez ce motif à côté du montant pour que la prochaine commande bénéficie du retour d’expérience.</p>
 <p>Communiquez le coût confirmé aux personnes qui ajustent les prix et aux équipes qui suivent les paiements. Quand une facture de frais reste en attente, gardez son estimation visible avec un responsable et une date de revue. Vous pourrez actualiser la marge anticipée dès que la pièce définitive arrivera.</p>
-<p>Si vous cherchez un logiciel de suivi des achats et du stock, Mosaid permet de retrouver commandes, réceptions et pièces fournisseurs pour préparer ce calcul. Consultez la <a href="logiciel-gestion-stock-achats.html">page Achats et stock</a> ou <a href="demo.html">demandez une démo</a> à partir d’un exemple de réception.</p>`,
+<p>Si vous cherchez un logiciel de suivi des achats et du stock, Mosaid permet de retrouver commandes, réceptions et pièces fournisseurs pour préparer ce calcul. Consultez la <a href="logiciel-gestion-stock-achats.html">page Achats et stock</a> ou <a href="inscription/">créez votre compte</a> à partir d’un exemple de réception.</p>`,
       },
     ],
     faq: [

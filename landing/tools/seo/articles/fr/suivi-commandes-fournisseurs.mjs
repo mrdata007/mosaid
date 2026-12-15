@@ -41,7 +41,7 @@ export default [
         id: 'revue', h2: '5. Passer en revue les commandes ouvertes chaque semaine', toc: 'Revue des achats',
         body: `<p>Triez d’abord par date promise et par impact sur votre activité. Cherchez les commandes dont le retard bloque un assemblage, une intervention ou une vente. Vérifiez toutes les dates que le fournisseur a modifiées depuis la dernière revue. Prévenez le responsable concerné au moment où vous apprenez le changement pour lui laisser le temps de revoir le planning.</p>
 <p>Mesurez ensuite les écarts récurrents par fournisseur, comme les quantités manquantes, les retards ou les différences de prix. Conservez le détail par commande pour discuter de causes concrètes. Si trois commandes ont été retardées pour des raisons différentes, traitez séparément une date mal transmise, un stock indisponible et un transport reporté. Choisissez une réponse adaptée à chaque cas lors du prochain achat.</p>
-<p>Un logiciel de suivi des achats peut aider à retrouver ces pièces. Voyez comment Mosaid relie commandes, réceptions et factures sur la <a href="logiciel-gestion-stock-achats.html">page achats et stock</a>, ou <a href="demo.html">demandez une démo</a> avec un cas de livraison en plusieurs fois.</p>`,
+<p>Un logiciel de suivi des achats peut aider à retrouver ces pièces. Voyez comment Mosaid relie commandes, réceptions et factures sur la <a href="logiciel-gestion-stock-achats.html">page achats et stock</a>, ou <a href="inscription/">créez votre compte</a> avec un cas de livraison en plusieurs fois.</p>`,
       },
     ],
     faq: [

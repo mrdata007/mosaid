@@ -41,7 +41,7 @@ export default [
         id: 'versions', h2: '5. Garder la version acceptée et les hypothèses de départ', toc: 'Versions',
         body: `<p>Relisez le devis avec le conducteur ou le chef d’équipe et vérifiez que le prix couvre ce qu’il devra organiser sur place. Contrôlez les unités, le total, les arrondis et la cohérence entre les lignes et le délai. Demandez une confirmation écrite qui reprend la version et les options retenues. Lors d’un changement de surface, d’accès ou de finition, envoyez une nouvelle version et conservez l’historique du prix et de la décision.</p>
 <p>Après le chantier, comparez consommation, temps et frais aux hypothèses du chiffrage. Si la protection prend systématiquement plus de temps que prévu, ajustez votre grille de prix à partir de ces relevés. Archivez aussi la cause des écarts ponctuels, comme un accès bloqué, pour distinguer un chantier atypique d’un prix unitaire mal estimé.</p>
-<p>Pour passer du chiffrage à l’offre, vous pouvez essayer le Calculateur de devis de travaux dans Mosaid. Découvrez la <a href="logiciel-btp-suivi-chantier.html">page Mosaid pour le BTP</a> ou <a href="demo.html">demandez une démo</a> avec un poste que vous chiffrez souvent.</p>`,
+<p>Pour passer du chiffrage à l’offre, vous pouvez essayer le Calculateur de devis de travaux dans Mosaid. Découvrez la <a href="logiciel-btp-suivi-chantier.html">page Mosaid pour le BTP</a> ou <a href="inscription/">créez votre compte</a> avec un poste que vous chiffrez souvent.</p>`,
       },
     ],
     faq: [

@@ -41,7 +41,7 @@ export default [
         id: 'facturer', h2: '5. Rapprocher la remise, le stock et la facture', toc: 'Contrôle au bureau',
         body: `<p>À la fin de la journée, listez les bons revenus et ceux encore en attente de confirmation. Comparez les lignes acceptées aux quantités prévues sur la commande. Vérifiez que le dépôt a une trace du départ, du retour éventuel et de l’emplacement de tout article endommagé. Si l’écart vient d’une erreur de saisie, rattachez la correction au document d’origine pour éviter de compter une deuxième sortie.</p>
 <p>Avant la facturation, relisez la règle de facturation convenue avec le client. Vérifiez les quantités déjà facturées et rattachez la nouvelle facture au bon ou aux bons concernés. Lorsqu’un service client demande où en est une commande, le registre doit lui permettre de donner trois chiffres précis. Il pourra indiquer la quantité confirmée pour la prochaine tournée, celle déjà acceptée et celle en attente d’une décision de remplacement.</p>
-<p>Si vous cherchez un logiciel de gestion des bons de livraison, Mosaid permet de relier ses commandes, livraisons et factures. Consultez la <a href="logiciel-gestion-commerciale-negoce.html">page ventes et négoce</a> ou <a href="demo.html">demandez une démo</a> sur un exemple de remise partielle.</p>`,
+<p>Si vous cherchez un logiciel de gestion des bons de livraison, Mosaid permet de relier ses commandes, livraisons et factures. Consultez la <a href="logiciel-gestion-commerciale-negoce.html">page ventes et négoce</a> ou <a href="inscription/">créez votre compte</a> sur un exemple de remise partielle.</p>`,
       },
     ],
     faq: [

@@ -43,7 +43,7 @@ export default [
         id: 'suivi', h2: '5. Reprendre le planning à partir de ce que l’atelier a exécuté', toc: 'Suivi atelier',
         body: `<p>Enregistrez le démarrage et la fin des étapes, les consommations et les anomalies. Si la découpe a consommé plus que prévu, vérifiez ce qui reste disponible pour les autres ordres du même composant. Le responsable qui suit le stock peut alors revoir les réservations pendant que l’atelier décide si la série peut continuer.</p>
 <p>À la fin d’un ordre, rapprochez le prévu et le consommé. Notez si l’écart est dû au produit, à la version, à la matière livrée ou à une erreur d’unité. Pour un écart qui se répète, corrigez la nomenclature avant de relancer une série comparable. Pour un incident ponctuel, gardez le motif et mesurez ses effets sur les dates promises. Suivez aussi les quantités réservées qui peuvent être libérées après la clôture de l’ordre.</p>
-<p>Dans Mosaid, vous pouvez suivre les étapes et les matières consommées dans l’atelier. Découvrez la <a href="logiciel-gestion-production-atelier.html">page Gestion de production</a> ou <a href="demo.html">demandez une démo</a> pour voir comment suivre une fabrication entre le dépôt et le poste de travail.</p>`,
+<p>Dans Mosaid, vous pouvez suivre les étapes et les matières consommées dans l’atelier. Découvrez la <a href="logiciel-gestion-production-atelier.html">page Gestion de production</a> ou <a href="inscription/">créez votre compte</a> pour voir comment suivre une fabrication entre le dépôt et le poste de travail.</p>`,
       },
     ],
     faq: [

@@ -43,7 +43,7 @@ export default [
       {
         id: 'revue', h2: '6. Revoir le calcul après la livraison', toc: 'Contrôle après trajet',
         body: `<p>Rapprochez la distance, les frais justifiés et la durée réelle de ce que vous aviez chiffré. Signalez le poste qui explique l’écart, par exemple un détour suivi lors de plusieurs livraisons au même site. Si une hypothèse se vérifie plusieurs fois, adaptez le calcul utilisé pour les devis suivants. Lorsque vous obtenez un chargement de retour récurrent, recalculez la répartition entre l’aller et le retour avant de revoir votre prix commercial.</p>
-<p>Pour présenter vos postes et conserver le devis client, voyez la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale de Mosaid</a> ou <a href="demo.html">demandez une démo</a> avec votre prochain chiffrage de prestation.</p>`,
+<p>Pour présenter vos postes et conserver le devis client, voyez la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale de Mosaid</a> ou <a href="inscription/">créez votre compte</a> avec votre prochain chiffrage de prestation.</p>`,
       },
     ],
     faq: [

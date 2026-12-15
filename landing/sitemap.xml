@@ -2,45 +2,31 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://mosaid.ma/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/tarifs.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/tarifs.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar-tarifs.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/tarifs.html"/>
-  </url>
-  <url>
-    <loc>https://mosaid.ma/demo.html</loc>
-    <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-demo.html"/>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/demo.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/demo.html"/>
-  </url>
-  <url>
-    <loc>https://mosaid.ma/ar-demo.html</loc>
-    <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-demo.html"/>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/demo.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/demo.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/bot/</loc>

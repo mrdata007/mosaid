@@ -41,7 +41,7 @@ export default [
         id: 'routine', h2: '5. Fermer la journée et préparer la suivante', toc: 'Relève et revue',
         body: `<p>Gardez sur une fiche datée le fonds de départ, les entrées, les sorties, le solde attendu, le comptage, les pièces de remise et les écarts expliqués ou à revoir. Identifiez la personne qui a compté et celle qui a contrôlé. Notez séparément le montant laissé pour la prochaine ouverture et celui retiré après le comptage. Ce retrait est un mouvement supplémentaire à intégrer au passage d’une équipe à l’autre.</p>
 <p>Choisissez des motifs stables pour vos écarts. À intervalles réguliers, vérifiez s’ils se concentrent sur les changements d’équipe, les remboursements ou un mode de règlement. Vous pourrez modifier une consigne précise, par exemple indiquer à quel moment enregistrer un retrait pour la banque puis vérifier deux journées plus tard si le problème revient.</p>
-<p>Mosaid permet de retrouver les règlements enregistrés et les dépenses pour préparer ce rapprochement. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements</a> ou <a href="demo.html">demandez une démo</a> à partir d’une journée de vente type.</p>`,
+<p>Mosaid permet de retrouver les règlements enregistrés et les dépenses pour préparer ce rapprochement. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements</a> ou <a href="inscription/">créez votre compte</a> à partir d’une journée de vente type.</p>`,
       },
     ],
     faq: [

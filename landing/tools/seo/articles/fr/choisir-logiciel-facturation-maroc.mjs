@@ -42,7 +42,7 @@ export default [
         id: 'tester', h2: '5. Réussir votre test logiciel facturation et devis avant de décider', toc: 'Méthode de test',
         body: `<p>Pour faire un test logiciel facturation et devis utile, ne vous contentez pas d’une démonstration commerciale sur des données idéales. Prenez cinq cas réels de votre dernier mois d’activité : un devis avec remise, une vente livrée en deux fois, une facture avec acompte, un retour client avec avoir et un règlement partiel par chèque.</p>
 <p>Mesurez le temps nécessaire à une personne de votre équipe pour saisir ces cinq opérations, vérifier le PDF généré et consulter le solde client. Vérifiez aussi le coût total sur douze mois : nombre d’utilisateurs inclus, support en français ou en arabe, mises à jour et frais éventuels de mise en route.</p>
-<p>Vous pouvez découvrir comment Mosaid traite ce cycle sur notre <a href="comptabilite-facturation-maroc.html">page dédiée au logiciel de facturation au Maroc</a> ou <a href="demo.html">demander une démonstration</a> avec vos propres documents.</p>`,
+<p>Vous pouvez découvrir comment Mosaid traite ce cycle sur notre <a href="comptabilite-facturation-maroc.html">page dédiée au logiciel de facturation au Maroc</a> ou <a href="inscription/">créer votre compte</a> avec vos propres documents.</p>`,
       },
     ],
     faq: [

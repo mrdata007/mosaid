@@ -41,7 +41,7 @@ export default [
         id: 'suivi', h2: '5. Relier gestion des avoirs clients et mouvements de stock', toc: 'Contrôle final',
         body: `<p>Revenez au document de retour et confirmez la destination de chaque unité. Une unité réintégrée est comptée dans le dépôt qui la reçoit. Une unité à contrôler reste repérable en attendant la décision. Lorsque le mouvement de retour a déjà été enregistré, vérifiez sa référence avant d’enregistrer une autre entrée. Un geste commercial sur une marchandise conservée par le client peut conduire à enregistrer seulement un ajustement de montant.</p>
 <p>En fin de semaine, vérifiez les retours sans décision et les avoirs qui attendent un traitement dans le solde client. Pour chaque ligne, relevez le responsable, la date promise et la pièce manquante. Vous pouvez ainsi terminer le dossier lorsque les quantités, les montants et l’accord avec le client sont tous documentés.</p>
-<p>Mosaid permet de rattacher un avoir à la facture d’origine et de suivre les documents de vente. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation de Mosaid</a> ou <a href="demo.html">demandez une démo</a> avec une situation de retour partiel.</p>`,
+<p>Mosaid permet de rattacher un avoir à la facture d’origine et de suivre les documents de vente. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation de Mosaid</a> ou <a href="inscription/">créez votre compte</a> avec une situation de retour partiel.</p>`,
       },
     ],
     faq: [
