@@ -1682,6 +1682,24 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
   }
 }
 
+.o-mp-payment { padding: var(--mo-s-4); border-block-end: var(--o-hairline) solid var(--o-color-border); }
+.o-mp-payment header, .o-mp-payment p { display: flex; gap: var(--mo-s-2); justify-content: space-between; flex-wrap: wrap; margin-block: var(--mo-s-2); }
+.o-mp-payment header { font-weight: 650; }
+.o-mp-payment bdi { white-space: nowrap; }
+.o-mp-payment summary { cursor: pointer; padding-block: var(--mo-s-3); }
+
+.o-mp-range { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); grid-column: 1 / -1; gap: var(--mo-s-3); min-inline-size: 0; padding: var(--mo-s-3); border: var(--o-hairline) solid var(--o-color-border); }
+.o-mp-deadline { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--mo-s-2); }
+.o-mp-deadline bdi { font-variant-numeric: tabular-nums; font-size: var(--mo-text-sm); }
+.o-mp-reco-options summary { cursor: pointer; padding: var(--mo-s-3); }
+.o-mp-notices__status strong { display: block; }
+@media (width < 48em) {
+  .o-mp-dossier .o-mp-dossier__cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .o-mp-dossier__cards [data-card="amount"], .o-mp-dossier__cards [data-card="margin"] { grid-column: 1 / -1; }
+  .o-mp-dossier__cards .o-mp-dossier__card-value { font-size: clamp(.875rem,3.5vw,1rem); }
+  .o-mp-dossier__cards .o-mp-dossier__card { padding: var(--mo-s-2); min-inline-size: 0; }
+}
+
 /* Harmonize Marchés list views with Bureau when TenderOverview is present. */
 html[data-customer] .o-list-view[data-bureau]:has(.tender-overview) .o-list__scroll {
   margin: var(--mo-s-4) var(--bureau-pad) var(--bureau-pad);

@@ -1,4 +1,5 @@
 {
+  "moveToStage": "Changer d’étape",
   "standardStages": {
     "new": "Nouveau",
     "qualified": "Qualifié",

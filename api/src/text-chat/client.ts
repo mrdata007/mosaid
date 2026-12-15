@@ -1,10 +1,21 @@
-// Gemini text chat client (Google Generative Language generateContent REST API, plain fetch:
-// no SDK, no new package) + deterministic fake client for TEXT_CHAT=fake and tests.
+// Gemini text chat client, through the inference gateway (ai/router): the text chat asks the router for
+// the workflow text_chat (or actions_read once the model is reading tool results), and the router's google
+// adapter sends the request. With no AI_ROUTES / AI_ENDPOINTS the request is byte-identical to the one this
+// client built itself before the gateway (test/ai-gateway-parity.test.ts, golden fixture), and the parsed
+// answer is the same. Plain fetch: no SDK, no new package. Deterministic fake client below for
+// TEXT_CHAT=fake and tests.
 //
-// Fixed host: no environment variable can redirect the key. The key goes ONLY in x-goog-api-key,
-// never in a URL, log or error. No retry (a retry could bill twice).
+// Fixed host: no environment variable can redirect the Gemini key. The key goes ONLY in x-goog-api-key,
+// never in a URL, log or error. No retry (a retry could bill twice); the route's one fallback, when an
+// operator configures one, is the only second call.
 import type { FunctionDeclaration } from '../voice-chat/live.js';
 import { aiChannel } from '../ai/channel.js';
+import { googleAdapter } from '../ai/router/adapters/google.js';
+import type { UsageLogger } from '../ai/router/cost.js';
+import { loadEndpoints } from '../ai/router/endpoints.js';
+import { createRouter, RouterError, type CallPolicy, type RoutedAnswer } from '../ai/router/router.js';
+import { DEFAULT_PRICES, DEFAULT_ROUTES, loadPrices, loadRoutes, type Price } from '../ai/router/routes.js';
+import type { ChatAdapter, ChatMessage, ChatRequest, EndpointTable, ProviderName, RouteTable, WorkflowName } from '../ai/router/types.js';
 import type { TextLanguage } from './prompt.js';
 
 export const GEMINI_GENERATE_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -64,102 +75,99 @@ export type TextChatFetch = (
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
+/**
+ * generationConfig of every text chat call (the text_chat / actions_read route options build it: routes.ts).
+ * Gemini 4 Hydrogen (TEXT_CHAT_MODEL since 2026-12-14) thinks at level 'high' by default and its thinking counts
+ * inside maxOutputTokens, so a default-level call could spend the 1024 tokens thinking and come back cut short or
+ * empty. Level 'low' is what the 2026-12-14 test set measured (95 % pass, 128 output tokens per call on average,
+ * thinking included). 1024 stays: 4 rounds x 1024 = the 4 096 output tokens the database reserves per question
+ * (app._ai_worst_case 'text_chat'). No temperature: Gemini 4 ignores it.
+ */
+export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
 
-function toGeminiContents(messages: TextChatTurnMessage[]): Record<string, unknown>[] {
+/**
+ * The text chat's budget: text_chat.begin (routes.ts, before the client is called) checks the company's
+ * switch and reserves the WHOLE turn's worst case through app._ai_budget_reserve (where the 1131 ai_data
+ * terms wall lives), and text_chat_finish settles it. A second reservation per round would count the turn
+ * twice, so the router is told the reservation is already made.
+ */
+const TURN_RESERVED_BY_BEGIN: CallPolicy = { aiOn: true, reserve: async () => 'ok' };
+
+/** The router's view of the conversation (same parts, the thought signature kept on its call). */
+function toChatMessages(messages: TextChatTurnMessage[]): ChatMessage[] {
   return messages.map((m) => ({
     role: m.role,
-    parts: m.parts.map((p) => {
-      if (p.kind === 'text') return { text: p.text };
-      if (p.kind === 'functionCall') {
-        return {
-          functionCall: { name: p.call.name, args: p.call.args },
-          ...(p.call.signature !== undefined ? { thoughtSignature: p.call.signature } : {}),
-        };
-      }
-      return { functionResponse: { name: p.result.name, response: p.result.response } };
+    parts: m.parts.map((p): ChatMessage['parts'][number] => {
+      if (p.kind === 'text') return { kind: 'text', text: p.text };
+      if (p.kind === 'functionCall') return { kind: 'toolCall', call: { id: p.call.id, name: p.call.name, args: p.call.args, ...(p.call.signature !== undefined ? { signature: p.call.signature } : {}) } };
+      return { kind: 'toolResult', id: p.result.id, name: p.result.name, result: p.result.response };
     }),
   }));
 }
 
-interface GenerateContentResponse {
-  candidates?: {
-    content?: {
-      parts?: { text?: unknown; thought?: unknown; thoughtSignature?: unknown; functionCall?: { name?: unknown; args?: unknown } }[];
-    };
-  }[];
-  usageMetadata?: {
-    promptTokenCount?: unknown;
-    candidatesTokenCount?: unknown;
-    thoughtsTokenCount?: unknown;
+/** text_chat for the question; actions_read once the model is reading what the read tools returned. */
+export function textChatWorkflow(messages: TextChatTurnMessage[]): Extract<WorkflowName, 'text_chat' | 'actions_read'> {
+  return messages.some((m) => m.parts.some((p) => p.kind === 'functionResponse')) ? 'actions_read' : 'text_chat';
+}
+
+/** The answer as the text chat has always read it: non-empty visible text parts joined by a line break, calls numbered. */
+function toTextChatAnswer(a: RoutedAnswer): TextChatModelAnswer {
+  const texts = (a.textParts ?? [a.text]).filter((t) => t.trim() !== '');
+  return {
+    text: texts.join('\n').trim(),
+    toolCalls: a.toolCalls.map((c, i) => ({ id: `call-${i + 1}`, name: c.name, args: c.args, ...(c.signature !== undefined ? { signature: c.signature } : {}) })),
+    // Every attempt together (a configured fallback included): what the turn cost.
+    usage: { inputTokens: a.metering.inputTokens, outputTokens: a.metering.outputTokens },
   };
 }
 
-/**
- * generationConfig of every text chat call. Gemini 4 Hydrogen (TEXT_CHAT_MODEL since 2026-12-14) thinks at level
- * 'high' by default and its thinking counts inside maxOutputTokens, so a default-level call could spend the 1024
- * tokens thinking and come back cut short or empty. Level 'low' is what the 2026-12-14 test set measured (95 % pass,
- * 128 output tokens per call on average, thinking included). 1024 stays: 4 rounds x 1024 = the 4 096 output tokens the
- * database reserves per question (app._ai_worst_case 'text_chat'). No temperature: Gemini 4 ignores it.
- */
-export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
+export interface TextChatGatewayOptions {
+  /** Route table (default: DEFAULT_ROUTES = Gemini 4 Hydrogen, thinking low, 1024 tokens, no fallback). */
+  routes?: RouteTable;
+  endpoints?: EndpointTable;
+  prices?: Record<string, Price>;
+  /** Other adapters a route override may name (openai_compat, fake in tests). The google adapter is always this client's own. */
+  adapters?: Partial<Record<Exclude<ProviderName, 'google'>, ChatAdapter>>;
+  /** The router's usage line per attempt (counts, names and codes only). Default: none (the turn is logged by routes.ts). */
+  log?: UsageLogger;
+}
 
-export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): TextChatModelClient {
+export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string, gw: TextChatGatewayOptions = {}): TextChatModelClient {
+  const router = createRouter({
+    routes: gw.routes ?? DEFAULT_ROUTES,
+    ...(gw.endpoints ? { endpoints: gw.endpoints } : {}),
+    adapters: { ...gw.adapters, google: googleAdapter(fetchFn, apiKey) },
+    prices: gw.prices ?? DEFAULT_PRICES,
+    log: gw.log ?? (() => {}),
+  });
   return {
     complete: aiChannel(async (req: TextChatModelRequest, signal: AbortSignal): Promise<TextChatModelAnswer> => {
-      const model = req.model.replace(/[^a-zA-Z0-9._-]/g, '');
-      const url = `${GEMINI_GENERATE_BASE}${model}:generateContent`;
-      const body = {
-        systemInstruction: { parts: [{ text: req.systemText }] },
-        contents: toGeminiContents(req.messages),
-        ...(req.tools.length > 0 ? { tools: [{ functionDeclarations: req.tools }] } : {}),
-        generationConfig: TEXT_CHAT_GENERATION_CONFIG,
-      };
-      let res: Awaited<ReturnType<TextChatFetch>>;
+      const chat: ChatRequest = { system: req.systemText, cacheable: '', messages: toChatMessages(req.messages), tools: req.tools };
+      let answer: RoutedAnswer;
       try {
-        res = await fetchFn(url, {
-          method: 'POST',
-          headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(body),
-          signal,
-        });
-      } catch {
-        throw new Error(signal.aborted ? 'text_chat_timeout' : 'text_chat_upstream');
+        answer = await router.complete(textChatWorkflow(req.messages), chat, signal, { policy: TURN_RESERVED_BY_BEGIN });
+      } catch (e) {
+        // The same two codes as before the gateway: a timeout, or anything else from upstream.
+        throw new Error((e instanceof RouterError && e.code === 'model_timeout') || signal.aborted ? 'text_chat_timeout' : 'text_chat_upstream');
       }
-      if (!res.ok) throw new Error('text_chat_upstream');
-      let data: GenerateContentResponse;
-      try {
-        data = (await res.json()) as GenerateContentResponse;
-      } catch {
-        throw new Error(signal.aborted ? 'text_chat_timeout' : 'text_chat_upstream');
-      }
-      const parts = data.candidates?.[0]?.content?.parts ?? [];
-      const texts: string[] = [];
-      const toolCalls: TextChatToolCall[] = [];
-      let callIndex = 0;
-      for (const p of parts) {
-        // Thought summaries (thought: true) are never shown to the user.
-        if (typeof p.text === 'string' && p.text.trim() !== '' && p.thought !== true) texts.push(p.text);
-        if (p.functionCall && typeof p.functionCall.name === 'string') {
-          const args = p.functionCall.args && typeof p.functionCall.args === 'object' && !Array.isArray(p.functionCall.args)
-            ? (p.functionCall.args as Record<string, unknown>)
-            : {};
-          const signature = typeof p.thoughtSignature === 'string' && p.thoughtSignature !== '' ? p.thoughtSignature : undefined;
-          toolCalls.push({ id: `call-${++callIndex}`, name: p.functionCall.name, args, ...(signature !== undefined ? { signature } : {}) });
-        }
-      }
-      const usage: TextChatModelUsage = {
-        inputTokens: n(data.usageMetadata?.promptTokenCount),
-        outputTokens: n(data.usageMetadata?.candidatesTokenCount) + n(data.usageMetadata?.thoughtsTokenCount),
-      };
-      return { text: texts.join('\n').trim(), toolCalls, usage };
+      return toTextChatAnswer(answer);
     }),
   };
 }
 
-/** The real Gemini client (global fetch). The key is passed explicitly, never read here. */
-export function realGeminiTextChatClient(apiKey: string): TextChatModelClient {
-  return geminiTextChatClient((url, init) => fetch(url, init), apiKey);
+/**
+ * The real client (global fetch). The Gemini key is passed explicitly, never read here. AI_ROUTES,
+ * AI_ENDPOINTS and AI_PRICES are read and validated once, when the server starts: a bad value stops the
+ * start (the error names the field, never a value). None set = today's request, byte for byte.
+ */
+export function realGeminiTextChatClient(apiKey: string, env: Record<string, string | undefined> = process.env): TextChatModelClient {
+  const production = env.NODE_ENV === 'production';
+  const endpoints = loadEndpoints(env.AI_ENDPOINTS, { production });
+  const prices = loadPrices(env.AI_PRICES);
+  const routes = loadRoutes(env.AI_ROUTES, { production, endpoints, prices });
+  // No openai_compat adapter is built yet (its global-fetch site awaits review): a route naming an endpoint
+  // would fail at load anyway, since no endpoint is approved for text_chat / actions_read.
+  return geminiTextChatClient((url, init) => fetch(url, init), apiKey, { routes, endpoints, prices });
 }
 
 // ---- deterministic fake client (TEXT_CHAT=fake and tests): no network, no cost -------------------

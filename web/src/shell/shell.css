@@ -712,6 +712,17 @@
   line-height: 1;
 }
 
+.o-menu__badge.o-finance-beta {
+  display: inline-block;
+  margin-inline-start: var(--mo-s-2);
+  font: var(--mo-weight-bold) var(--mo-text-xs)/var(--mo-leading) var(--mo-font-ui);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.design-heading .o-navbar__brand-text:has(.o-finance-beta),
+.o-navbar__sections .o-menu__header:has(.o-finance-beta) { white-space: normal; }
+.design-destinations a:has(.o-finance-beta) { flex-shrink: 0; }
+
 [data-theme="dark"] .o-menu__theme-icon {
   filter: invert(1);
 }

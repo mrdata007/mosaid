@@ -35,6 +35,7 @@ export const PIECES_LIST = defineList({
   banner: PaperFilters,
   op: driveDocumentsList,
   key: 'documents.pieces',
+  phoneOrder: ['name', 'expiresOn', 'expiry', 'folder', 'docType', 'issuedOn'],
   rowId: (r: Doc) => r.id,
   columns: [
     { id: 'name', labelKey: k('pieces.columns.name'), widget: 'text', value: (r: Doc) => r.name, sort: 'name', grow: true, strong: true },
@@ -105,7 +106,7 @@ export const DOCS_PARAMETRES: SettingsDef = {
       id: 'centralisation',
       labelKey: k('parametres.section'),
       boxes: [
-        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), checkbox: false, input: 'binDays', ownerOnly: true },
+        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), checkbox: false, input: 'binDays', validateText: value => binDaysOf(value) === null ? k('parametres.errors.range') : null, ownerOnly: true },
         { id: 'sheets', labelKey: k('parametres.sheets'), descKey: k('parametres.sheetsDesc'), checkbox: false },
         { id: 'sign', labelKey: k('parametres.sign'), descKey: k('parametres.signDesc'), checkbox: false, linkKey: k('parametres.signLink') },
         { id: 'hr', labelKey: k('parametres.hr'), descKey: k('parametres.hrDesc') },

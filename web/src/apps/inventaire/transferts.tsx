@@ -36,6 +36,7 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
   return defineList({
     op: transfersList,
     key: o.key,
+    phoneOrder: ['product', 'qty', 'reason', 'from', 'to', 'date', 'status'],
     rowId: (r: Transfer) => r.id,
     columns: [
       { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 150 },

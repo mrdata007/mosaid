@@ -1,5 +1,6 @@
 import { ledgerPeriods, ledgerSettings, ledgerVatDeclare, ledgerVatDeductions, ledgerVatDeductionsCsv, ledgerVatHistory, ledgerVatReview, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
+import { SetupPanel } from './SetupPanel';
 import { Link, useSearchParams } from 'react-router';
 import { ApiFailure } from '../../../api/errors';
 import { useOp, useOpMutation } from '../../../api/query';
@@ -180,7 +181,7 @@ export function VatReturn() {
         {q.isPending ? <Loading /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> :
           q.data.paused ? <p role="note">{label('compta:books.paused')}</p> :
           q.data.live ? <Returns settings={q.data} /> :
-            <Link className="o-link" to={base + 'cloture-periode'}>{label(k('activate'))}</Link>}
+            <SetupPanel />}
       </div>
     </div>
   );

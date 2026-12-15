@@ -10,10 +10,10 @@
 // whether the item keeps lots, and loads beside the lines.
 // W2-E (FAB-01): a lot-tracked item's line offers its lot (usages.lots, the run's lots first): automatic by default
 // (used: FEFO; returned: the lot the run took it from), required when the server asked for it (batch_required).
-import { itemsList, usagesConfirm, usagesReject, usagesToConfirm, type OpOutput } from '@erp/contract';
+import { itemsList, stockByLocation, usagesConfirm, usagesReject, usagesToConfirm, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { ClockIcon, EyeIcon } from '../../views/icons-shell';
 import { formatDateValue } from '../../views/list/widgets';
@@ -49,6 +49,13 @@ export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: st
   const q = parseQty(typed);
   const changed = q !== null && q !== Number(u.proposedQtyBase);
   return { usageId: u.id, qtyBase: changed ? q : null, ...(lot === undefined ? {} : { batchId: lot || null }) };
+}
+
+/** The server only returns visible stores with stock. A missing row is ambiguous. */
+function StoreQuantity({ usage }: { usage: Usage }) {
+  const stock = useOp(stockByLocation, { itemIds: [usage.itemId] });
+  const row = stock.data?.find(r => r.itemId === usage.itemId && r.locationId === usage.locationId);
+  return <p>{row ? tf('storeStock', { location: row.locationName, qty: qtyInput(row.qtyBase), unit: usage.unitCode }) : tf('verifyAvailable')}</p>;
 }
 
 function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usage; item: string; unit: string; tracksLots: boolean; onClose: () => void }) {
@@ -93,6 +100,11 @@ function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usag
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >
+      {usage.checkReason && <div role="note" className="o-form-banner" data-tone="warning">
+        <strong>{reasonText(usage.checkReason)}</strong>
+        <p>{tf('requestedQty', { qty: qtyInput(usage.proposedQtyBase), unit })}</p>
+        {usage.checkReason === 'insufficient_stock' && <StoreQuantity usage={usage} />}
+      </div>}
       <p className="o-fab-dialog__text">{tf('usages.confirmBody', { item })}</p>
       <div className="o-fab-dialog__fields">
         <label className="o-fab-dialog__label o-fab-required" htmlFor={fid}>
@@ -158,6 +170,8 @@ type QueueFilter = 'all' | 'needs_check' | 'ready';
 export function ConsommationsPage() {
   const a = useAction();
   const label = useLabel();
+  const [params] = useSearchParams();
+  const run = params.get('run');
   const usages = useOp(usagesToConfirm, {});
   // only for "does this item keep lots" in the Valider dialog: never holds the lines back (G8)
   const items = useOp(itemsList, {}, { enabled: (usages.data?.length ?? 0) > 0 });
@@ -177,7 +191,7 @@ export function ConsommationsPage() {
         </>
       );
     if (usages.error) return <ErrorState error={usages.error} onRetry={() => void usages.refetch()} />;
-    const rows = usages.data ?? [];
+    const rows = (usages.data ?? []).filter(u => !run || u.runId === run);
     if (rows.length === 0) return <Empty help={label(k('empty'))} />;
     const checkCount = rows.filter((u) => u.status === 'needs_check').length;
     const readyCount = rows.length - checkCount;
@@ -270,8 +284,8 @@ export function ConsommationsPage() {
                         {u.checkReason && <span className="o-fab-reason">{reasonText(u.checkReason)}</span>}
                       </td>
                       <td className="o-fab-actions">
-                        <button type="button" className="o-btn o-btn--primary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'confirm' })}>
-                          {label(k('confirm'))}
+                        <button type="button" className={u.checkReason ? "o-btn o-btn--secondary o-fab-rowbtn" : "o-btn o-btn--primary o-fab-rowbtn"} onClick={() => setDeciding({ usage: u, kind: 'confirm' })}>
+                          {u.checkReason === 'insufficient_stock' ? tf('checkStock') : label(k('confirm'))}
                         </button>
                         <button type="button" className="o-btn o-btn--secondary o-fab-rowbtn" onClick={() => setDeciding({ usage: u, kind: 'reject' })}>
                           {label(k('reject'))}
@@ -291,7 +305,10 @@ export function ConsommationsPage() {
   return (
     <div className="o-fab-page" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content o-fab-content">{body()}</div>
+      <div className="o-content o-fab-content">
+        {run && <Link className="o-btn o-btn--secondary" to="/a/fabrication/consommations" onClick={() => setFilter('all')}>{tf('allRuns')}</Link>}
+        {body()}
+      </div>
       {deciding?.kind === 'confirm' && (
         <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage)} unit={deciding.usage.unitCode} tracksLots={lots.has(deciding.usage.itemId)} onClose={() => setDeciding(null)} />
       )}

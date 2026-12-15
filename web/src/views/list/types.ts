@@ -41,7 +41,7 @@ export interface ColumnDef<Row> {
   /** Reserve the width of the longest complete badge label when fitting the table. */
   singleLineBadge?: boolean;
   /** `text` (already translated, e.g. with a date) replaces the label of `labelKey` when given. */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null;
+  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string; to?: string } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
@@ -113,6 +113,10 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   key: string;
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
+  /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
+  phoneOrder?: readonly string[];
+  /** A visible link to the record alongside the first value, separate from exported data. */
+  openRowLabel?: LabelKey;
   /** Wide screen filter panel. Move the partner first and the amount last in the table only. */
   bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;
@@ -124,6 +128,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   defaultSort: { field: string; dir: 'asc' | 'desc' };
   pageSize: number;
   selectionActions: SelectionAction[];
+  selectionSummary?: (rows: RowOf<T>[]) => string;
+  createLabel?: LabelKey;
   /** Screen-specific entries of the Actions menu (after the common Exporter / Dupliquer / Supprimer). */
   actionMenu: SelectionAction[];
   /** "Nouveau" opens the form (W11); until then a stub. */
@@ -148,7 +154,7 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * Guidance for an empty, unfiltered list. Permanently empty catalogue views use the illustrated help box.
    * An optional related screen is linked only if the user can open its action.
    */
-  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; link?: { labelKey: LabelKey; to: string } };
+  emptyHelp?: { titleKey: LabelKey; bodyKeys: LabelKey[]; exampleKey?: LabelKey; link?: { labelKey: LabelKey; to: string } };
   /** No "Nouveau" at all, not even as a stub (catalogue V-08 Commandes à facturer has none). */
   noCreate?: boolean;
   /** A real "Imprimer" in the selection bar for exactly one selected row: the same PDF path as the form's print (openPdf). */
@@ -236,7 +242,7 @@ export function localPage<Row>(
  * Stored as ListViewDef<any> like every other definition (the registry does not know row types).
  */
 export function defineLocalList<T extends OpDef, Row = OpOutput<T> extends readonly (infer R)[] ? R : never>(
-  def: Omit<ListViewDef<T>, 'columns' | 'rowId' | 'source'> & { columns: ColumnDef<Row>[]; rowId: (row: Row) => string; page: (all: OpOutput<T>, query: ListQueryLike) => LocalPage<Row> },
+  def: Omit<ListViewDef<T>, 'columns' | 'rowId' | 'source' | 'rowExpand' | 'selectionSummary'> & { rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: Row }> }; columns: ColumnDef<Row>[]; rowId: (row: Row) => string; page: (all: OpOutput<T>, query: ListQueryLike) => LocalPage<Row> },
 ): ListViewDef<T> {
   const { page, ...rest } = def;
   return { ...rest, source: { kind: 'local', page: page as (all: unknown, q: ListQueryLike) => LocalPage<unknown> } } as unknown as ListViewDef<T>;

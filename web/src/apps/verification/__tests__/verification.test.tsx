@@ -683,7 +683,7 @@ describe('L2 selection', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Sélectionner cette page' }));
     await user.click(screen.getByRole('button', { name: 'Suivant' }));
     expect(await screen.findByText('50 fiches sélectionnées')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Sélectionner les 103 fiches correspondantes' }));
+    await user.click(screen.getByRole('button', { name: 'Sélectionner les 103 fiches éligibles sur 103' }));
     expect(calls('checks.bulk_ids').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Refuser la sélection' }));
     const confirm = screen.getByRole('dialog');

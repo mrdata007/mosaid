@@ -1,4 +1,13 @@
 {
+  "storeStock": "المخزون في {{location}} (جميع الدفعات) · {{qty}} {{unit}}",
+  "allRuns": "عرض استهلاك جميع أوامر الإنتاج",
+  "itemLinked": "صنف مرتبط",
+  "itemUnlinked": "بحاجة إلى ربط",
+  "lastRefresh": "آخر تحديث",
+  "staleRefresh": "تعذّر التحديث",
+  "checkStock": "التحقق من المخزون",
+  "requestedQty": "الكمية المطلوبة · {{qty}} {{unit}}",
+  "verifyAvailable": "تحقق من الكمية المتاحة في هذا الموقع قبل الاعتماد.",
   "app": "التصنيع",
   "menu": {
     "operations": "العمليات",

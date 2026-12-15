@@ -208,7 +208,7 @@ test.describe('Fournisseurs, Produits, Analyse', () => {
     await page.clock.setFixedTime(new Date('2026-11-29T12:00:00Z'));
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/analyse');
-    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.locator('.o-graph-summary strong')).toBeVisible();
     await expect(page.locator('.o-facet').getByText('Bons de commande').first()).toBeVisible();
   });
 });
@@ -221,7 +221,7 @@ test('#121: Achats Analyse renders the selected month in Arabic', async ({ page 
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'ar');
   await expect(html).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('.o-graph-summary strong')).toBeVisible();
   await expect(page.locator('.o-facet').getByText('أوامر الشراء', { exact: true })).toBeVisible();
   await page.locator('.o-searchview__toggle').click();
   await page.getByRole('menuitem', { name: 'تاريخ الطلبية', exact: true }).click();

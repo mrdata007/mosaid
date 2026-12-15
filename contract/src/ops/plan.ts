@@ -372,6 +372,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'accounting.dashboard',
   'accounting.invoice_gaps',
   'activities.for_record',
+  'money.director_access',
+  'money.finance_weekly',
+  'money.finance_weekly_rows',
   'activities.mine',
   'activities.my_summary',
   'activity_types.list',
@@ -380,6 +383,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // 1310: Mosaid IA drafts
   'ai_drafts.get',
   'ai_drafts.list',
+  // 1535: Mosaid IA agent runtime
+  'agent.action_get',
+  'agent.thread_get',
+  'agent.threads_list',
   'ai_connections.list',
   'ai_connections.mine',
   'ai_connectors.settings',

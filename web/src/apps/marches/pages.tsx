@@ -1,8 +1,9 @@
 // Marchés pages of W10b (Verdict MP1): M-MP-03 Échéances (tenders.calendar for one month, grouped by the server's
 // Casablanca day; the hour is the server's wall-clock text) and "Pièces à renouveler" (vault.expiring: the company's
-// papers expired or expiring, green / orange / red from the server's daysLeft, each opening Documents M-DO-31). The
+// papers expired or expiring, relative to the Casablanca calendar day, each opening Documents M-DO-31). The
 // month shown is ?m=YYYY-MM, else today's Casablanca month: it only picks the range asked, no time is converted.
 // G9: the same month also as a calendar (List / Calendrier, kept in this browser; the list stays the default).
+import { daysFromToday } from '../../lib/calendarDay';
 import { tendersCalendar, vaultExpiring } from '@erp/contract';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -125,7 +126,7 @@ export function PiecesPage() {
   else
     body = (
       <div className="o-list__scroll">
-        <table className="o-list o-mp-vault" aria-label={title}>
+        <table data-mobile-rows="vault" className="o-list o-mp-vault" aria-label={title}>
           <thead>
             <tr>
               <th className="o-list__head">{label(mk('vault.name'))}</th>
@@ -136,19 +137,20 @@ export function PiecesPage() {
           </thead>
           <tbody>
             {q.data.map((p) => {
-              const tone = vaultTone(p);
+              const days = daysFromToday(p.expiresOn) ?? p.daysLeft;
+              const tone = vaultTone({ daysLeft: days, expired: days < 0 });
               return (
                 <tr key={p.documentId} className="o-list__row" data-tone={tone}>
-                  <td className="o-list__cell">
+                  <td data-rank="1" data-caption={label(mk('vault.name'))} className="o-list__cell">
                     <Link to={`/a/documents/documents?ws=${p.folderId}&doc=${p.documentId}`}>{p.name}</Link>
                   </td>
-                  <td className="o-list__cell">{mt(`docType.${p.docType}`, { defaultValue: p.docType })}</td>
-                  <td className="o-list__cell" dir="ltr">
+                  <td data-rank="4" data-caption={label(mk('vault.docType'))} className="o-list__cell">{mt(`docType.${p.docType}`, { defaultValue: p.docType })}</td>
+                  <td data-rank="2" data-caption={label(mk('vault.expiresOn'))} className="o-list__cell" dir="ltr">
                     {dateText(p.expiresOn)}
                   </td>
-                  <td className="o-list__cell">
+                  <td data-rank="3" data-caption={label(mk('vault.state'))} className="o-list__cell">
                     <span className="o-mp-chip" data-tone={tone}>
-                      {p.expired ? mt('vault.expired', { count: Math.abs(p.daysLeft) }) : p.daysLeft === 0 ? mt('vault.today') : mt('vault.left', { count: p.daysLeft })}
+                      {days < 0 ? mt('vault.expired', { count: Math.abs(days) }) : days === 0 ? mt('vault.today') : mt('vault.left', { count: days })}
                     </span>
                   </td>
                 </tr>

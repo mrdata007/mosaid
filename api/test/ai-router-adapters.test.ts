@@ -64,6 +64,8 @@ describe('google (generateContent, any Gemini model)', () => {
     expect(first[1]).toEqual({ inlineData: { mimeType: 'image/png', data: Buffer.from('png').toString('base64') } });
     expect(a).toEqual({
       text: '',
+      // The visible text parts as received (none here: the only text part is a thought).
+      textParts: [],
       toolCalls: [{ id: 'g1', name: 'stock', args: { recherche: 'ciment' } }],
       stopReason: 'tool_use',
       model: 'gemini-4-hydrogen',

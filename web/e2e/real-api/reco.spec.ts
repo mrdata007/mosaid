@@ -46,8 +46,8 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await words.press('Enter');
   await profile.getByLabel('Région').selectOption('rabat_sale_kenitra');
   await profile.getByRole('button', { name: 'Ajouter la région' }).click();
-  await profile.getByLabel('Taille habituelle : minimum').fill('500 000');
-  await profile.getByLabel('Taille habituelle : maximum').fill('3 000 000');
+  await profile.getByLabel('Minimum (DH)').fill('500 000');
+  await profile.getByLabel('Maximum (DH)').fill('3 000 000');
   await profile.getByRole('button', { name: 'Enregistrer le profil' }).click();
   await expect(page.getByText('Profil enregistré.')).toBeVisible();
 

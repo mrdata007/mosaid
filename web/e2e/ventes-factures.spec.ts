@@ -201,7 +201,7 @@ test.describe('gate 3: V5 screens', () => {
   test('Ventes incitatives (V-09)', async ({ page }) => {
     await mockApi(page);
     await page.goto('/a/ventes/ventes-incitatives');
-    await expect(page.getByText('Aucune vente incitative à réaliser.')).toBeVisible();
+    await expect(page.getByText('Aucune vente complémentaire')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('ventes-incitatives.png');
   });

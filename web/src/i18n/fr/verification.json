@@ -1,4 +1,6 @@
 {
+  "priorityDate": "Priorité puis date de demande",
+  "priorityDecision": "Priorité puis date de décision",
   "app": "Vérification",
   "quick": {
     "all": "Toutes",
@@ -280,7 +282,7 @@
     "thisPage": "Sélectionner cette page",
     "individual": "À vérifier individuellement",
     "pick": "Sélectionner {{name}}",
-    "matching": "Sélectionner les {{n}} fiches correspondantes",
+    "matching": "Sélectionner les {{n}} fiches éligibles sur {{total}}",
     "selected_one": "{{count}} fiche sélectionnée",
     "selected_other": "{{count}} fiches sélectionnées",
     "clear": "Désélectionner",

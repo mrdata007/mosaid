@@ -89,6 +89,12 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
       toast.success(t('form.saved'));
       return;
     }
+    for (const box of sections.flatMap(s => s.boxes)) {
+      if (box.input && box.input in changedText && box.validateText?.(changedText[box.input]!)) {
+        document.getElementById('setting-' + box.id)?.focus();
+        return;
+      }
+    }
     if (askFirst && !confirmed) {
       setAsking(askFirst);
       return;
@@ -120,6 +126,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         </h2>
         <div className="o-settings__boxes">
           {s.boxes.map((b) => {
+            const typed = b.input ? draftText[b.input] ?? values.strings?.[b.input] ?? '' : '';
+            const problem = b.input && mayEdit && !ownerLocked(b) && !b.readOnly ? b.validateText?.(typed) : null;
             const live = b.live !== undefined || b.text !== undefined || b.input !== undefined;
             const key = b.live ?? b.input;
             const block = key !== undefined ? values.blocked?.[key] : undefined;
@@ -160,6 +168,9 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                     b.options === undefined &&
                     (writable ? (
                       <input
+                        id={'setting-' + b.id}
+                        aria-invalid={!!problem || undefined}
+                        aria-describedby={problem ? 'error-' + b.id : undefined}
                         className="o-field__input o-settings__input"
                         dir="ltr"
                         aria-label={label(b.labelKey)}
@@ -172,6 +183,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                         <bdi dir="ltr">{values.strings?.[b.input] ?? ''}</bdi>
                       </div>
                     ))}
+                  {problem && <p className="o-field__error" role="alert" id={'error-' + b.id}>{label(problem)}</p>}
+                  {writable && b.previewText && <output htmlFor={'setting-' + b.id} className="o-settings__value"><bdi dir="ltr">{b.previewText(typed)}</bdi></output>}
                   {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}
                   {!b.readOnly && block && (

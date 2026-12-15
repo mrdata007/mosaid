@@ -51,6 +51,7 @@ export const sales: Record<string, Column[]> = {
     column('origin', 'Commande', 'الطلب', 'code', 'salesOrderDisplayNumber'),
     column('invoice', 'Factures', 'الفواتير', 'text', value.invoices),
     choice('status', 'Statut', 'الحالة', 'delivery'),
+    choice('toInvoice', 'À facturer', 'للفوترة', 'yesNo'),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),
   ],
   'invoices.list': [

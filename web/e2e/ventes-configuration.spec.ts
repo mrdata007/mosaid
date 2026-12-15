@@ -1,4 +1,4 @@
-// V8 in the built app (invented fixtures): Configuration › Catégories d'unités de mesure opens our units list
+// V8 in the built app (invented fixtures): Configuration › Unités de mesure opens our units list
 // (units.list, page cut in the web), Nouveau / rename through units.save; Paramètres shows its sections, the
 // Facturation boxes read-only; the stub lists (no table in the database) are absent from the pilot build.
 import { expect, test } from './settled';
@@ -21,7 +21,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
     await expect(menu.getByRole('menuitem', { name: 'Étiquettes' })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: 'Attributs' })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: 'Catégories de produits' })).toHaveCount(0);
-    await menu.getByRole('menuitem', { name: "Catégories d'unités de mesure" }).click();
+    await menu.getByRole('menuitem', { name: "Unités de mesure" }).click();
   }
   await expect(page).toHaveURL(/\/a\/ventes\/categories-udm$/);
   await expect(codes(page)).toHaveText(['m²', 'Unité']);

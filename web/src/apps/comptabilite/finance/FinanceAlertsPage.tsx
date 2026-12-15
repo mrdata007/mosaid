@@ -222,7 +222,7 @@ export function FinanceAlertsPage() {
           {list.isError ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : rows.length === 0 ? (
-            <Empty title={t('financeAgent.noAlerts')} />
+            <Empty title={t('financeAgent.noAlerts')} action={ruleFilter || statusFilter ? { label: t('financeClear'), onClick: () => { setRuleFilter(''); setStatusFilter(''); } } : undefined} />
           ) : (
             <ul className="mo-fin-alert-list">
               {rows.map((r) => (
@@ -257,7 +257,7 @@ export function FinanceAlertsPage() {
           )}
         </div>
 
-        <aside>
+        {(rows.length > 0 || paramId) && <aside>
           {detail.isError ? (
             <section className="mo-fin-card" data-alert-not-found="" role="alert">
               <p>{t('financeAgent.alertNotFound')}</p>
@@ -391,7 +391,7 @@ export function FinanceAlertsPage() {
               </div>
             </section>
           )}
-        </aside>
+        </aside>}
       </div>
     </div>
   );

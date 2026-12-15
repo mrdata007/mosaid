@@ -96,6 +96,7 @@ export function minutesText(minutes: number): string {
 export const ORDRES_LIST = defineList({
   op: runsList,
   key: 'fabrication.ordres.list',
+  phoneOrder: ['product', 'reference', 'check', 'qty', 'status'],
   rowId: (r: RunRow) => r.id,
   columns: [
     { id: 'priority', labelKey: k('columns.priority'), widget: 'star', value: () => null, width: 28, stub: true },
@@ -105,7 +106,7 @@ export const ORDRES_LIST = defineList({
     { id: 'activity', labelKey: k('columns.activity'), widget: 'text', value: () => null, width: 121, stub: true },
     // the run's project (runs.list projectName; null = none, or a project the caller may not read)
     { id: 'source', labelKey: k('columns.source'), widget: 'text', value: (r) => r.projectName, width: 118 },
-    { id: 'check', labelKey: k('columns.check'), widget: 'text', value: (r) => (r.needsCheck ? i18n.t('runs.toCheck', { ns: 'fabrication' }) : null), width: 164 },
+    { id: 'check', labelKey: k('columns.check'), widget: 'badge', badge: r => r.needsCheck ? { tone: 'warning', s: 'warn', labelKey: k('toCheck'), to: `/a/fabrication/consommations?run=${encodeURIComponent(r.id)}` } : null, value: (r) => (r.needsCheck ? i18n.t('runs.toCheck', { ns: 'fabrication' }) : null), width: 164 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.quantity, width: 97 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: () => null, width: 56, stub: true },
     { id: 'abnormal', labelKey: k('columns.abnormal'), widget: 'text', value: (r) => (r.isAbnormal ? i18n.t('runs.abnormalFlag', { ns: 'fabrication' }) : null), optional: 'hide', width: 90 },

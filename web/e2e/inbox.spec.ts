@@ -82,7 +82,7 @@ test('a sender sees "Mes envois", no amount, no action button', async ({ page })
   await expect(page.getByRole('button', { name: 'Rejeter' })).toHaveCount(0);
 });
 
-test('Supprimer puts an item in the Corbeille, Restaurer brings it back', async ({ page }) => {
+test('Supprimer puts an item in the Corbeille, Restaurer brings it back', async ({ page, isMobile }) => {
   const seen = await open(page, `/a/inbox/boite?item=${IB.rejected}`);
   await page.getByRole('button', { name: 'Supprimer' }).click();
   const dialog = page.getByRole('dialog');
@@ -94,7 +94,8 @@ test('Supprimer puts an item in the Corbeille, Restaurer brings it back', async 
   await expect(rows).toHaveCount(9);
   await expect(page.locator(`tr[data-item="${IB.rejected}"]`)).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Corbeille' }).click();
+  if (isMobile) await page.getByRole('combobox', { name: 'Classement' }).selectOption({ label: 'Corbeille' });
+  else await page.getByRole('button', { name: 'Corbeille' }).click();
   const row = page.locator(`tr[data-item="${IB.rejected}"]`);
   await expect(row).toContainText('13/11/2026 09:00');
   await expect(row).toContainText('18/11/2026 10:45');
@@ -102,7 +103,8 @@ test('Supprimer puts an item in the Corbeille, Restaurer brings it back', async 
   await row.getByRole('button', { name: 'Restaurer' }).click();
   await expect(page.getByText('La corbeille est vide.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Tous' }).click();
+  if (isMobile) await page.getByRole('combobox', { name: 'Classement' }).selectOption('all');
+  else await page.getByRole('button', { name: 'Tous' }).click();
   await expect(rows).toHaveCount(10);
   expect(opBodies(seen, 'inbox.bin')).toMatchObject([{ id: IB.rejected }]);
   expect(opBodies(seen, 'inbox.restore')).toMatchObject([{ id: IB.rejected }]);

@@ -325,7 +325,7 @@ export function Carnets() {
         }
       />
       <div className="o-content o-pf-content">
-        <div className="o-pf-bar o-carnets-bar">
+        {books.data && books.data.length > 0 && <div className="o-pf-bar o-carnets-bar">
           <div className="o-field">
             <label className="o-field__label" htmlFor="carnets-f-kind">
               {label(ck('kind'))}
@@ -366,7 +366,7 @@ export function Carnets() {
             </label>
             <input id="carnets-f-number" className="o-field__input" dir="ltr" inputMode="numeric" value={filters.number} onChange={(e) => set({ number: e.target.value })} />
           </div>
-        </div>
+        </div>}
         {books.isPending ? (
           <Loading rows={3} />
         ) : books.error ? (

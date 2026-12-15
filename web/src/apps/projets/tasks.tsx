@@ -80,6 +80,7 @@ const taskList = (key: string, defaultFilters: string[]) =>
     key,
     rowId: (r: TaskRow) => r.id,
     columns: taskColumns,
+    phoneOrder: ['title', 'deadline', 'project', 'assignees', 'spent', 'planned', 'stage'],
     search: { ...TASK_SEARCH, defaultFilters },
     sortFields: ['position', 'deadline', 'priority', 'created', 'title'],
     defaultSort: { field: 'position', dir: 'asc' },

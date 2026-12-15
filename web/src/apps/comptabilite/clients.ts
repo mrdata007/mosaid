@@ -118,9 +118,12 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     // the summary bar shows the opening balances apart (totals.openingCentimes, sent only when asked)
     useInput: withOpening,
     phoneCards: true,
+    phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'status', 'open'],
     totalsOnly: 'posted',
     rowId: (r) => r.id,
-    columns,
+    // Credit notes are applied to the original invoice. The API only supplies
+    // a remaining balance for invoices and opening entries.
+    columns: kind === 'credit_notes' ? columns.filter(c => c.id !== 'open') : columns,
     search: {
       // C-10: Mes factures — Brouillon · Comptabilisé · Annulé — À vérifier — Impayé · Payé · Retard
       filters: [

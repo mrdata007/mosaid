@@ -134,6 +134,15 @@ export function ArrowRightIcon({ className }: P) {
   );
 }
 
+/** Arrow to the inline start (a way back, e.g. "Retour aux premiers pas"); mirrored in Arabic. */
+export function ArrowStartIcon({ className }: P) {
+  return (
+    <svg {...base} className={`mo-mirror ${className ?? ''}`}>
+      <path {...stroke} d="M13.5 8h-11M6.5 4l-4 4 4 4" />
+    </svg>
+  );
+}
+
 export function MoreIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

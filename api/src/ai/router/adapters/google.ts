@@ -23,7 +23,7 @@ export const GEMINI_MODEL_RE = /^gemini-[a-z0-9][a-z0-9.-]{0,60}$/;
 
 interface GenerateResponse {
   modelVersion?: unknown;
-  candidates?: { finishReason?: unknown; content?: { parts?: { text?: unknown; thought?: unknown; functionCall?: { id?: unknown; name?: unknown; args?: unknown } }[] } }[];
+  candidates?: { finishReason?: unknown; content?: { parts?: { text?: unknown; thought?: unknown; thoughtSignature?: unknown; functionCall?: { id?: unknown; name?: unknown; args?: unknown } }[] } }[];
   promptFeedback?: { blockReason?: unknown };
   usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown; thoughtsTokenCount?: unknown; cachedContentTokenCount?: unknown };
 }
@@ -35,7 +35,8 @@ function contents(messages: ChatMessage[], req: ChatRequest): Record<string, unk
     role: m.role,
     parts: m.parts.map((p) => {
       if (p.kind === 'text') return { text: p.text };
-      if (p.kind === 'toolCall') return { functionCall: { name: p.call.name, args: p.call.args } };
+      // The thought signature goes back unchanged, next to its functionCall (Gemini 3 / 4 refuse a round without it).
+      if (p.kind === 'toolCall') return { functionCall: { name: p.call.name, args: p.call.args }, ...(p.call.signature !== undefined ? { thoughtSignature: p.call.signature } : {}) };
       return { functionResponse: { name: p.name, response: p.result } };
     }),
   }));
@@ -113,16 +114,19 @@ export function googleAdapter(fetchFn: HttpFetch, apiKey: string): ChatAdapter {
         if (typeof p.text === 'string' && p.thought !== true) texts.push(p.text);
         if (p.functionCall && typeof p.functionCall.name === 'string') {
           const a = p.functionCall.args;
+          const signature = typeof p.thoughtSignature === 'string' && p.thoughtSignature !== '' ? p.thoughtSignature : undefined;
           toolCalls.push({
             id: typeof p.functionCall.id === 'string' ? p.functionCall.id : `call-${toolCalls.length + 1}`,
             name: p.functionCall.name,
             args: a && typeof a === 'object' && !Array.isArray(a) ? (a as Record<string, unknown>) : {},
+            ...(signature !== undefined ? { signature } : {}),
           });
         }
       }
       const blocked = data.promptFeedback?.blockReason !== undefined && cand === undefined;
       return {
         text: texts.join(''),
+        textParts: texts,
         toolCalls,
         stopReason: stopOf(cand?.finishReason, blocked, toolCalls.length > 0),
         // The asked name (a dated modelVersion would miss the price table).

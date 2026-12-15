@@ -1,0 +1,510 @@
+[
+  {
+    "name": "error_http_500",
+    "error": "text_chat_upstream"
+  },
+  {
+    "name": "error_aborted",
+    "error": "text_chat_timeout"
+  },
+  {
+    "name": "first_round_tools_history",
+    "input": {
+      "model": "gemini-4-hydrogen",
+      "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
+      "language": "fr",
+      "tools": [
+        {
+          "name": "caisses",
+          "description": "Soldes des caisses et banques (lecture).",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "rechercher",
+          "description": "Recherche « factures », devis…",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "factures",
+                  "devis",
+                  "clients"
+                ]
+              },
+              "texte": {
+                "type": "string",
+                "description": "Référence ou nom"
+              }
+            },
+            "required": [
+              "type",
+              "texte"
+            ]
+          }
+        },
+        {
+          "name": "stock",
+          "description": "Stock",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "vue": {
+                "type": "string",
+                "enum": [
+                  "en_stock",
+                  "rupture"
+                ]
+              },
+              "limite": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            }
+          }
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "Bonjour"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "Bonjour ! Que puis-je faire ?"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "Quel est le solde de la caisse ? \"€\" \\ /   ✓"
+            }
+          ]
+        }
+      ]
+    },
+    "reply": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "pensée",
+                "thought": true
+              },
+              {
+                "text": "  "
+              },
+              {
+                "text": "Je regarde."
+              },
+              {
+                "functionCall": {
+                  "id": "g-1",
+                  "name": "caisses",
+                  "args": {}
+                },
+                "thoughtSignature": "c2lnLUE="
+              },
+              {
+                "functionCall": {
+                  "name": "stock",
+                  "args": {
+                    "vue": "en_stock",
+                    "limite": 5
+                  }
+                },
+                "thoughtSignature": ""
+              },
+              {
+                "functionCall": {
+                  "name": "rechercher",
+                  "args": [
+                    "bad"
+                  ]
+                }
+              }
+            ]
+          },
+          "finishReason": "STOP"
+        }
+      ],
+      "usageMetadata": {
+        "promptTokenCount": 812,
+        "candidatesTokenCount": 31,
+        "thoughtsTokenCount": 64.2,
+        "cachedContentTokenCount": 100
+      }
+    },
+    "request": {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "method": "POST",
+      "headers": {
+        "x-goog-api-key": "<KEY>",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"Tu es Mosaid IA. Société : Atlas SARL.\\nRéponds en français. أجب بالعربية إذا سُئلت.\\nDate : 2026-12-15.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Bonjour\"}]},{\"role\":\"model\",\"parts\":[{\"text\":\"Bonjour ! Que puis-je faire ?\"}]},{\"role\":\"user\",\"parts\":[{\"text\":\"Quel est le solde de la caisse ? \\\"€\\\" \\\\ /   ✓\"}]}],\"tools\":[{\"functionDeclarations\":[{\"name\":\"caisses\",\"description\":\"Soldes des caisses et banques (lecture).\",\"parameters\":{\"type\":\"object\",\"properties\":{}}},{\"name\":\"rechercher\",\"description\":\"Recherche « factures », devis…\",\"parameters\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"factures\",\"devis\",\"clients\"]},\"texte\":{\"type\":\"string\",\"description\":\"Référence ou nom\"}},\"required\":[\"type\",\"texte\"]}},{\"name\":\"stock\",\"description\":\"Stock\",\"parameters\":{\"type\":\"object\",\"properties\":{\"vue\":{\"type\":\"string\",\"enum\":[\"en_stock\",\"rupture\"]},\"limite\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":50}}}}]}],\"generationConfig\":{\"maxOutputTokens\":1024,\"thinkingConfig\":{\"thinkingLevel\":\"low\"}}}"
+    },
+    "answer": {
+      "text": "Je regarde.",
+      "toolCalls": [
+        {
+          "id": "call-1",
+          "name": "caisses",
+          "args": {},
+          "signature": "c2lnLUE="
+        },
+        {
+          "id": "call-2",
+          "name": "stock",
+          "args": {
+            "vue": "en_stock",
+            "limite": 5
+          }
+        },
+        {
+          "id": "call-3",
+          "name": "rechercher",
+          "args": {}
+        }
+      ],
+      "usage": {
+        "inputTokens": 812,
+        "outputTokens": 96
+      }
+    }
+  },
+  {
+    "name": "second_round_signature_and_results",
+    "input": {
+      "model": "gemini-4-hydrogen",
+      "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
+      "language": "fr",
+      "tools": [
+        {
+          "name": "caisses",
+          "description": "Soldes des caisses et banques (lecture).",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "rechercher",
+          "description": "Recherche « factures », devis…",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "factures",
+                  "devis",
+                  "clients"
+                ]
+              },
+              "texte": {
+                "type": "string",
+                "description": "Référence ou nom"
+              }
+            },
+            "required": [
+              "type",
+              "texte"
+            ]
+          }
+        },
+        {
+          "name": "stock",
+          "description": "Stock",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "vue": {
+                "type": "string",
+                "enum": [
+                  "en_stock",
+                  "rupture"
+                ]
+              },
+              "limite": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            }
+          }
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "Solde et stock ?"
+            }
+          ]
+        },
+        {
+          "role": "model",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "Je regarde."
+            },
+            {
+              "kind": "functionCall",
+              "call": {
+                "id": "call-1",
+                "name": "caisses",
+                "args": {},
+                "signature": "c2lnLUE="
+              }
+            },
+            {
+              "kind": "functionCall",
+              "call": {
+                "id": "call-2",
+                "name": "stock",
+                "args": {
+                  "vue": "en_stock",
+                  "limite": 5
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "functionResponse",
+              "result": {
+                "id": "call-1",
+                "name": "caisses",
+                "response": {
+                  "reponse": "Caisse principale : 1 200,00 DH"
+                }
+              }
+            },
+            {
+              "kind": "functionResponse",
+              "result": {
+                "id": "call-2",
+                "name": "stock",
+                "response": {
+                  "erreur": "Droit manquant : stock.view"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "reply": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "Caisse : 1 200 DH."
+              },
+              {
+                "text": "Stock : accès refusé."
+              }
+            ]
+          }
+        }
+      ],
+      "usageMetadata": {
+        "promptTokenCount": 950,
+        "candidatesTokenCount": 22
+      }
+    },
+    "request": {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "method": "POST",
+      "headers": {
+        "x-goog-api-key": "<KEY>",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"Tu es Mosaid IA. Société : Atlas SARL.\\nRéponds en français. أجب بالعربية إذا سُئلت.\\nDate : 2026-12-15.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Solde et stock ?\"}]},{\"role\":\"model\",\"parts\":[{\"text\":\"Je regarde.\"},{\"functionCall\":{\"name\":\"caisses\",\"args\":{}},\"thoughtSignature\":\"c2lnLUE=\"},{\"functionCall\":{\"name\":\"stock\",\"args\":{\"vue\":\"en_stock\",\"limite\":5}}}]},{\"role\":\"user\",\"parts\":[{\"functionResponse\":{\"name\":\"caisses\",\"response\":{\"reponse\":\"Caisse principale : 1 200,00 DH\"}}},{\"functionResponse\":{\"name\":\"stock\",\"response\":{\"erreur\":\"Droit manquant : stock.view\"}}}]}],\"tools\":[{\"functionDeclarations\":[{\"name\":\"caisses\",\"description\":\"Soldes des caisses et banques (lecture).\",\"parameters\":{\"type\":\"object\",\"properties\":{}}},{\"name\":\"rechercher\",\"description\":\"Recherche « factures », devis…\",\"parameters\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"factures\",\"devis\",\"clients\"]},\"texte\":{\"type\":\"string\",\"description\":\"Référence ou nom\"}},\"required\":[\"type\",\"texte\"]}},{\"name\":\"stock\",\"description\":\"Stock\",\"parameters\":{\"type\":\"object\",\"properties\":{\"vue\":{\"type\":\"string\",\"enum\":[\"en_stock\",\"rupture\"]},\"limite\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":50}}}}]}],\"generationConfig\":{\"maxOutputTokens\":1024,\"thinkingConfig\":{\"thinkingLevel\":\"low\"}}}"
+    },
+    "answer": {
+      "text": "Caisse : 1 200 DH.\nStock : accès refusé.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 950,
+        "outputTokens": 22
+      }
+    }
+  },
+  {
+    "name": "arabic_no_tools",
+    "input": {
+      "model": "gemini-4-hydrogen",
+      "systemText": "أنت مساعد.",
+      "language": "ar",
+      "tools": [],
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "ما هو رصيد الصندوق؟"
+            }
+          ]
+        }
+      ]
+    },
+    "reply": {
+      "candidates": [
+        {
+          "content": {
+            "parts": [
+              {
+                "text": "  الرصيد 500 درهم.  "
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "request": {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "method": "POST",
+      "headers": {
+        "x-goog-api-key": "<KEY>",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"أنت مساعد.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"ما هو رصيد الصندوق؟\"}]}],\"generationConfig\":{\"maxOutputTokens\":1024,\"thinkingConfig\":{\"thinkingLevel\":\"low\"}}}"
+    },
+    "answer": {
+      "text": "الرصيد 500 درهم.",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0
+      }
+    }
+  },
+  {
+    "name": "empty_candidates",
+    "input": {
+      "model": "gemini-4-hydrogen",
+      "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
+      "language": "fr",
+      "tools": [
+        {
+          "name": "caisses",
+          "description": "Soldes des caisses et banques (lecture).",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "rechercher",
+          "description": "Recherche « factures », devis…",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "factures",
+                  "devis",
+                  "clients"
+                ]
+              },
+              "texte": {
+                "type": "string",
+                "description": "Référence ou nom"
+              }
+            },
+            "required": [
+              "type",
+              "texte"
+            ]
+          }
+        },
+        {
+          "name": "stock",
+          "description": "Stock",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "vue": {
+                "type": "string",
+                "enum": [
+                  "en_stock",
+                  "rupture"
+                ]
+              },
+              "limite": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              }
+            }
+          }
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "kind": "text",
+              "text": "x"
+            }
+          ]
+        }
+      ]
+    },
+    "reply": {
+      "promptFeedback": {
+        "blockReason": "SAFETY"
+      }
+    },
+    "request": {
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "method": "POST",
+      "headers": {
+        "x-goog-api-key": "<KEY>",
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"Tu es Mosaid IA. Société : Atlas SARL.\\nRéponds en français. أجب بالعربية إذا سُئلت.\\nDate : 2026-12-15.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"x\"}]}],\"tools\":[{\"functionDeclarations\":[{\"name\":\"caisses\",\"description\":\"Soldes des caisses et banques (lecture).\",\"parameters\":{\"type\":\"object\",\"properties\":{}}},{\"name\":\"rechercher\",\"description\":\"Recherche « factures », devis…\",\"parameters\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"factures\",\"devis\",\"clients\"]},\"texte\":{\"type\":\"string\",\"description\":\"Référence ou nom\"}},\"required\":[\"type\",\"texte\"]}},{\"name\":\"stock\",\"description\":\"Stock\",\"parameters\":{\"type\":\"object\",\"properties\":{\"vue\":{\"type\":\"string\",\"enum\":[\"en_stock\",\"rupture\"]},\"limite\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":50}}}}]}],\"generationConfig\":{\"maxOutputTokens\":1024,\"thinkingConfig\":{\"thinkingLevel\":\"low\"}}}"
+    },
+    "answer": {
+      "text": "",
+      "toolCalls": [],
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0
+      }
+    }
+  }
+]

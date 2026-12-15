@@ -1,4 +1,10 @@
 {
+  "chooseReceipt": "Choisir une réception",
+  "postedDeliveries": "Bons de livraison validés",
+  "countProgress": "{{n}} sur {{total}} comptées",
+  "pendingCount": "En attente du comptage",
+  "resumeCount": "Reprendre",
+  "needSupplier": "Fournisseur à préciser",
   "app": "Inventaire",
   "menu": {
     "apercu": "Vue d'ensemble",
@@ -36,7 +42,7 @@
     "conditionnements": "Conditionnements de produits",
     "regles-reassort": "Règles de réassort",
     "h-udm": "Unités de mesure",
-    "categories-udm": "Catégories d'unités de mesure",
+    "categories-udm": "Unités de mesure",
     "h-livraison": "Livraison",
     "modes-expedition": "Modes d'expédition",
     "retours-fournisseurs": "Retours fournisseurs",
@@ -354,7 +360,7 @@
     "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
   "scrap": {
-    "title": "Ordres de mise au rebut",
+    "title": "Mise au rebut",
     "subtitle": "Mise au rebut",
     "done": "Mis au rebut : le produit est sorti du stock utilisable",
     "columns": {

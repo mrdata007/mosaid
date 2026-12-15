@@ -9,6 +9,7 @@ import {
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Availability } from './Availability';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiFailure } from '../../../api/errors';
@@ -91,9 +92,7 @@ export function FinanceLettersPage() {
 
   if (!status.data?.available) {
     return (
-      <div className="mo-fin-page" data-bureau="journal">
-        <Empty title={t('financeAgent.unavailableTitle')} />
-      </div>
+      <Availability title={t('financeAgent.lettersTitle')} reason={t('financeAgent.unavailableTitle')} />
     );
   }
 
@@ -114,9 +113,7 @@ export function FinanceLettersPage() {
 
   if (!status.data.isOwner) {
     return (
-      <div className="mo-fin-page" data-bureau="journal">
-        <Empty title={t('financeAgent.ownerOnly')} />
-      </div>
+      <Availability title={t('financeAgent.lettersTitle')} reason={t('financeAgent.ownerOnly')} />
     );
   }
 

@@ -634,6 +634,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'activities.done': async () => ({ activityId: await ownerActivity() }),
   'activities.cancel': async () => ({ activityId: await ownerActivity() }),
   'activities.reschedule': async () => ({ activityId: await ownerActivity(), dueDate: '2030-02-01' }),
+  'money.director_access': async () => ({}),
+  'money.finance_weekly': async () => ({}),
+  'money.finance_weekly_rows': async () => ({ key: 'late', revision: '0'.repeat(64), cursor: null }),
   'activities.mine': async () => ({ groupBy: 'due_state' }),
   'activities.my_summary': async () => ({}),
   'activity_types.list': async () => ({}),
@@ -1285,6 +1288,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_drafts.accept_transfer': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'ai_drafts.accept': async () => ({ id: randomUUID() }),
   'ai_drafts.reject': async () => ({ id: randomUUID() }),
+  // 1535: Mosaid IA agent (off on every company by default: 409 ai_disabled past the guard)
+  'agent.threads_list': async () => ({}),
+  'agent.thread_get': async () => ({ id: randomUUID() }),
+  'agent.action_get': async () => ({ id: randomUUID() }),
+  'agent.action_decide': async () => ({ clientEventId: randomUUID(), id: randomUUID(), decision: 'approve' }),
   // 1400-1407 Calculateur de devis: an empty calculation made by the owner (revision 1); the money and quote ops answer
   // their business code (nothing to show, not_found) past the guard.
   'projects.budget_from_calc': async () => ({ id: randomUUID() }),

@@ -1,4 +1,13 @@
 {
+  "storeStock": "Stock à {{location}} (tous lots) · {{qty}} {{unit}}",
+  "allRuns": "Voir les consommations de tous les ordres",
+  "itemLinked": "Article lié",
+  "itemUnlinked": "À associer",
+  "lastRefresh": "Dernière mise à jour",
+  "staleRefresh": "Échec de l’actualisation",
+  "checkStock": "Vérifier le stock",
+  "requestedQty": "Quantité demandée · {{qty}} {{unit}}",
+  "verifyAvailable": "Vérifiez la quantité disponible dans cet emplacement avant de valider.",
   "app": "Fabrication",
   "menu": {
     "operations": "Opérations",

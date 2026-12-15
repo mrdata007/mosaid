@@ -551,7 +551,8 @@ export function CashForecastPage() {
   if (!enabled) {
     return (
       <div className="mo-cf-page" data-bureau="journal">
-        <Empty title={t('cashForecast.offTitle')} help={t('cashForecast.offHelp')} />
+        <section className="mo-cf-card">
+        <h2>{t('cashForecast.offTitle')}</h2><p>{t('cashForecast.offHelp')}</p>
         {company.data.isOwner && (
           <p>
             <button
@@ -569,6 +570,7 @@ export function CashForecastPage() {
             </button>
           </p>
         )}
+        </section>
       </div>
     );
   }

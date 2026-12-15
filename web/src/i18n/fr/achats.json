@@ -1,4 +1,6 @@
 {
+  "openOrders": "Bons de commande en cours",
+  "orderCount": "Commandes ouvertes · {{n}}",
   "app": "Achats",
   "draftNumber": "Brouillon",
   "calendarLabel": "{{supplier}} · {{number}}",
@@ -23,7 +25,7 @@
     "attributs": "Attributs de produits",
     "categoriesProduits": "Catégories de produits",
     "unitesMesure": "Unités de mesure",
-    "categoriesUdm": "Catégories d'unités de mesure"
+    "categoriesUdm": "Unités de mesure"
   },
   "status": {
     "draft": "Demande de prix",

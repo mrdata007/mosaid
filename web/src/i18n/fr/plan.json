@@ -1,4 +1,5 @@
 {
+  "retryOffers": "Réessayer",
   "trial": {
     "days_one": "Essai gratuit : il vous reste {{count}} jour.",
     "days_other": "Essai gratuit : il vous reste {{count}} jours.",
@@ -53,7 +54,7 @@
   },
   "links": {
     "offers": "Voir les offres",
-    "contact": "Nous contacter",
+    "contact": "Contacter Mosaid",
     "logout": "Se déconnecter"
   },
   "offers": {
@@ -72,7 +73,7 @@
     "logins_other": "Jusqu'à {{count}} utilisateurs",
     "aiDocs_one": "{{count}} document lu par Mosaid IA par mois",
     "aiDocs_other": "{{count}} documents lus par Mosaid IA par mois",
-    "unavailable": "Les prix ne sont pas disponibles pour le moment. Écrivez-nous et nous vous répondons.",
+    "unavailable": "Les prix sont indisponibles pour le moment.",
     "setupLine": "Mise en service : {{ht}} HT ({{ttc}} TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.",
     "setupDone": "Mise en service déjà réglée ou offerte : rien de plus à payer.",
     "terms": {

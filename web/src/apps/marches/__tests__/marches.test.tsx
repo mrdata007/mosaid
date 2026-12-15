@@ -8,7 +8,9 @@ import { mePermissions, tendersCreate, tendersList, tendersMarkLost, tendersMark
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+afterEach(() => { vi.useRealTimers(); });
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -236,6 +238,9 @@ describe('event id of tenders.create (rule of money.tsx)', () => {
 
 describe('M-MP-01 board', () => {
   it('one column per stage (tenders.list with its groupKey), cards with the J-n chip, papers ring and estimate', async () => {
+    // The fixture's reference day for tender and document countdowns.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T11:00:00Z'));
     const { calls } = renderAt('/a/marches/appels-offres');
     const repere = await screen.findByRole('region', { name: 'Repéré' });
     const card = await within(repere).findByRole('article', { name: 'AO 21/2026' });
@@ -706,6 +711,9 @@ describe('M-MP-03 Échéances and Pièces à renouveler', () => {
   });
 
   it('papers expired or expiring: red / orange / green, each opens Documents', async () => {
+    // The fixture's reference day for tender and document countdowns.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T11:00:00Z'));
     renderAt('/a/marches/pieces');
     const link = await screen.findByRole('link', { name: 'Attestation CNSS octobre.pdf' });
     expect(link.getAttribute('href')).toMatch(/^\/a\/documents\/documents\?ws=.+&doc=.+/);

@@ -411,7 +411,8 @@ describe('M-PT-11 Nouveaux journaliers', () => {
   it('accept: CIN from the server (employees.view), no day rate without wages.edit; my own proposal refused in words', async () => {
     const { user, calls } = renderAt('/a/pointage/journaliers', { permissions: OFFICE });
     const omar = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
-    expect(within(omar).getByText('CIN : BB334455')).toBeInTheDocument();
+    expect(omar).not.toHaveTextContent('BB334455');
+    expect(within(omar).getByText('CIN : •••• 4455')).toBeInTheDocument();
     expect(within(omar).getByText('Venu avec Brahim.')).toBeInTheDocument();
     await user.click(within(omar).getByRole('button', { name: 'Accepter' }));
     const dialog = screen.getByRole('dialog', { name: 'Accepter Omar Nouri' });
@@ -474,7 +475,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     // kept: the refused list offers to delete it later, with the same warning
     await user.selectOptions(screen.getByRole('combobox', { name: 'Afficher' }), 'refuse');
     const refused = (await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement;
-    expect(within(refused).getByText('CIN : BB334455')).toBeInTheDocument();
+    expect(within(refused).getByText('CIN : •••• 4455')).toBeInTheDocument();
     await user.click(within(refused).getByRole('button', { name: 'Supprimer la CIN' }));
     const confirm = screen.getByRole('dialog', { name: 'Supprimer la CIN de Omar Nouri' });
     expect(confirm).toHaveTextContent('ne pourra pas être récupérée');

@@ -816,7 +816,9 @@ describe('V5 screens', () => {
 
   it('V-09 Ventes incitatives: header and help box, no call', async () => {
     const { calls } = renderAt('/a/ventes/ventes-incitatives');
-    expect(await screen.findByText('Aucune vente incitative à réaliser.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucune vente complémentaire')).toBeInTheDocument();
+    expect(screen.getByText(/Vérifiez ici les quantités livrées/)).toBeInTheDocument();
+    expect(screen.getByText(/Mosaid vous recommande/).closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
     expect(calls('orders.list')).toHaveLength(0);
   });

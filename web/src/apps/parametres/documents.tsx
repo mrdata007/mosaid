@@ -58,7 +58,7 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
   const docs = data.documents.filter((d) => d.lang === uiLang);
   return (
     <>
-      <div className="o-form-banner mo-docs__ai" role="status" data-tone={data.aiDataOn ? 'success' : 'warning'}>
+      <div className="o-form-banner mo-docs__ai" role="status" data-tone={data.aiDataOn ? 'success' : 'info'}>
         <p className="mo-docs__ai-text">{data.aiDataOn ? t('terms.aiOn') : data.isOwner ? t('terms.aiOffOwner') : t('terms.aiOff')}</p>
         {!data.aiDataOn && data.isOwner && latestAi && (
           <button
@@ -103,6 +103,7 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
 
       <h2 className="mo-docs__h">{t('terms.documents')}</h2>
       <p className="mo-docs__help">{t('terms.documentsHelp')}</p>
+      {docs.length === 0 && <p role="status">{t('emptyDocs')}</p>}
       <ul className="mo-docs__list">
         {docs.map((d) => (
           <li key={d.kind + String(d.version)} className="mo-docs__item">

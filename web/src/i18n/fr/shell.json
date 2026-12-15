@@ -165,5 +165,9 @@
     "note": "Plus pratique sur le téléphone",
     "how": "Voir comment",
     "dismiss": "Fermer"
+  },
+  "guideReturn": {
+    "label": "Premiers pas",
+    "link": "Retour aux premiers pas"
   }
 }

@@ -203,11 +203,13 @@ function YearState({ year }: { year: number }) {
   return (
     <>
       <Card id="dts-state" title={t('dts.state')}>
-        {ready ? (
-          <p className="o-pa-note" data-tone="success" role="status">
-            {t('dts.ready')}
+        <p className="o-pa-card__title">{y.check.payslips ? t('slipCount', { n: y.check.payslips }) : t('noSlips')}</p>
+        {!y.check.payslips && <p className="o-pa-note" data-tone="warning">{t('emptyFile')}</p>}
+        {ready ? (y.check.payslips > 0 && (
+          <p className="o-pa-note" data-tone={y.warnings.length ? 'warning' : 'success'} role="status">
+            {y.warnings.length ? t('reviewFile') : t('dts.ready')}
           </p>
-        ) : (
+        )) : (
           <>
             <p className="o-pa-note" data-tone="danger" role="status">
               {t('dts.missingTitle', { n: y.missing.length })}

@@ -16,7 +16,7 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { photoUrl } from '../ventes/produits.values';
 import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
-import { accessState, canIssueCredentials, maskedPhone, roleLabel, peoplePage, personState, type Person } from './logic';
+import { inviteState, accessState, canIssueCredentials, maskedPhone, roleLabel, peoplePage, personState, type Person } from './logic';
 import { EnrolDialog, PersonDevices, ResetPinDialog, UnlockDialog } from './people-dialogs';
 import { FaceDialog, RenameDialog } from './person-edit';
 import { PendingInvites } from './pending-invites';
@@ -35,6 +35,7 @@ export const PERSON_STATE: Record<ReturnType<typeof personState>, { tone: BadgeT
 /** 0193 badge: "Invité · expire le …" (an access sheet not used yet) / "Actif" (his own password). */
 export function accessBadge(p: Person): { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string } | null {
   const a = accessState(p);
+  if (a === 'invited' && inviteState(p, new Date()) === 'expired') return { tone: 'warning', s: 'warn', labelKey: 'parametres:pending.expired', text: i18n.t('pending.expired', { ns: 'parametres', date: sheetUntil(p.invitedUntil ?? '') }) };
   if (a === 'invited') return { tone: 'info', s: 'info', labelKey: k('access.invited'), text: i18n.t('users.access.invited', { ns: 'parametres', date: sheetUntil(p.invitedUntil ?? '') }) };
   if (a === 'active') return { tone: 'success', s: 'ok', labelKey: k('access.active') };
   return null;

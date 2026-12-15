@@ -153,6 +153,9 @@ export const READ_OPS = new Set([
   'chatter.summary',
   'chatter.thread',
   'activities.for_record',
+  'money.director_access',
+  'money.finance_weekly',
+  'money.finance_weekly_rows',
   'activities.mine',
   'activities.my_summary',
   'activity_types.list',
@@ -445,6 +448,10 @@ export const READ_OPS = new Set([
   // 1310: Mosaid IA drafts (STABLE reads)
   'ai_drafts.list',
   'ai_drafts.get',
+  // 1535: Mosaid IA agent runtime (STABLE reads; the internal writes are not reads)
+  'agent.threads_list',
+  'agent.thread_get',
+  'agent.action_get',
   // 1400-1407 Calculateur de devis (calc.quote_preview: a dry run rolled back inside the function; on a read-only
   // transaction it answers the line maths without the writer)
   'calc.home',
