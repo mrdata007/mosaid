@@ -83,7 +83,8 @@ describe('one quiet retry after a dropped request', () => {
   it('when the retry fails too, the network failure reaches the screen (its "Pas de connexion" card)', async () => {
     const t = scripted(['drop', 'drop', ok(['sales.view'])]);
     const f = await failureOf(createClient(t, {}, { retryDelayMs: 0 }).callOp(mePermissions, {}));
-    expect(f).toMatchObject({ status: 0, code: 'network' });
+    // marked 'retried': the query layer shows it now instead of asking again (query.ts shouldRetry)
+    expect(f).toMatchObject({ status: 0, code: 'network', detail: 'retried' });
     expect(t.calls).toHaveLength(2);
   });
 

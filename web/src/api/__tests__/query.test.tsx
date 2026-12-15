@@ -82,3 +82,31 @@ describe('shouldRetry', () => {
     expect(shouldRetry(2, new ApiFailure(0, 'network'))).toBe(false);
   });
 });
+
+// R2 catalogue.spec (CI 2026-12-15): callOp's quiet retry stacked under the query's two retries made a read with a
+// dropped connection try 6 times with pauses, and its « Réessayer » card came after more than 5 s.
+describe('a dropped read: two tries in all, then the error', () => {
+  it('shouldRetry stops on a failure callOp already retried', () => {
+    expect(shouldRetry(0, new ApiFailure(0, 'network', undefined, 'retried'))).toBe(false);
+  });
+
+  it('useOp: the read is sent twice (callOp quiet retry), then the error shows; the query does not ask again', async () => {
+    let sent = 0;
+    const dropping = {
+      post: () => { sent += 1; return Promise.reject(new TypeError('net::ERR_CONNECTION_RESET')); },
+      get: () => Promise.reject(new TypeError('net::ERR_CONNECTION_RESET')),
+    };
+    const client = createClient(dropping, {}, { retryDelayMs: 0 });
+    const queryClient = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <ApiProvider client={client}><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></ApiProvider>
+    );
+    const started = Date.now();
+    const { result } = renderHook(() => useOp(mePermissions, {}), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toMatchObject({ status: 0, code: 'network', detail: 'retried' });
+    expect(sent).toBe(2);
+    // no query-level backoff (1 s + 2 s) on top
+    expect(Date.now() - started).toBeLessThan(900);
+  });
+});

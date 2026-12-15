@@ -45,6 +45,12 @@ function hasEventId(body: unknown): boolean {
   return typeof id === 'string' && id !== '';
 }
 
+/**
+ * Detail of a network failure that callOp already asked a second time (the quiet retry failed too): nothing above it
+ * asks again (query.ts shouldRetry), so the screen's card comes after two tries, not six.
+ */
+export const RETRIED = 'retried';
+
 /** No HTTP answer came back (not: the caller cancelled). */
 function droppedRequest(e: unknown): boolean {
   return e instanceof ApiFailure && e.code === 'network' && e.status === 0 && e.detail !== 'cancelled';
@@ -138,7 +144,14 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}, opti
       if (isPlanReadOp(op.name) && !hasEventId(body) && e instanceof ApiFailure && e.detail === 'timeout') throw e;
       await pause(delay, signal);
       if (!online()) throw e;
-      return send(op, body, signal);
+      try {
+        return await send(op, body, signal);
+      } catch (e2) {
+        // Already asked twice: marked 'retried' so the query layer (shouldRetry) does not stack its own retries
+        // on top (2 x 3 tries with pauses pushed the "Réessayer" card past 5 s). A timeout keeps its detail.
+        if (droppedRequest(e2) && (e2 as ApiFailure).detail === undefined) throw new ApiFailure(0, 'network', undefined, RETRIED);
+        throw e2;
+      }
     }
   }
 
