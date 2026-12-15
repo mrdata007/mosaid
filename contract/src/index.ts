@@ -147,6 +147,10 @@ export * from './ops/company-onboarding.js';
 import { companyIndustryGet, companySetIndustry } from './ops/company-industry.js';
 export * from './ops/company-industry.js';
 
+// Weekly money brief (1524)
+import { WEEKLY_MONEY_OPS } from './ops/weekly-money.js';
+export * from './ops/weekly-money.js';
+
 // Finance agent V1 (0706-0710)
 import { FINANCE_OPS } from './ops/finance.js';
 export * from './ops/finance.js';
@@ -226,6 +230,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   companyIndustryGet, companySetIndustry,
   // Finance agent V1
   ...FINANCE_OPS,
+  ...WEEKLY_MONEY_OPS,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_OPS,
   // Mosaid IA text chat (0850)

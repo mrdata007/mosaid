@@ -2,6 +2,7 @@
 // 10 s timeout signal), retry / failure rules, feature off, the demo lead through the public form, and trial_lock_7d in the billing job.
 // No outside network: the only server is the one this file starts on 127.0.0.1. Invented people and addresses only.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
@@ -10,7 +11,7 @@ import { seedCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { parseLifecycleArgs } from '../src/cli/send-lifecycle-events.js';
 import { addDays, billingParams, runBillingMails, type DueRow } from '../src/mail/billing-mails.js';
-import { bodyFor, lifecycleConfigFromEnv, postRow, runLifecycleSend, type LifecycleConfig, type OutboxRow } from '../src/mail/lifecycle-send.js';
+import { bodyFor, lifecycleConfigFromEnv, postRow, runLifecycleSend, weeklyMoneyMailEnabled, type LifecycleConfig, type OutboxRow } from '../src/mail/lifecycle-send.js';
 import { recordingTemplateMailer } from '../src/mail/template-send.js';
 import { DEMO_ROUTE } from '../src/public/demo-request.js';
 import { buildServer } from '../src/server.js';
@@ -145,6 +146,77 @@ describe('the HTTP call', () => {
       throw new Error(`connect failed ${KEY} a@exemple.ma`);
     };
     expect(await postRow(cfg(), row(), boom)).toEqual({ ok: false, retry: true, error: 'network' });
+  });
+});
+
+describe('weekly money notification', () => {
+  const event = 'weekly_money_brief';
+  const row: OutboxRow = {
+    id: randomUUID(), event, recipient: 'owner@mosaid.test', recipient_name: 'Amina', lang: 'ar',
+    params: { NOM: 'Amina', amount: '79995', company_id: randomUUID() }, attempts: 1,
+  };
+  const expected = { event, email: row.recipient, name: '', lang: 'fr', params: {} };
+
+  // Exercise only the mailer's orchestration here. The DB owns the Monday clock and eligibility checks.
+  function senderDb(failEnqueue = false) {
+    const calls: string[] = [];
+    let claimed: string[] = [];
+    const db = {
+      async exec(sql: string) { calls.push(sql); },
+      async query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+        calls.push(sql);
+        if (sql.includes('lifecycle_enqueue_weekly_money') && failEnqueue) throw new Error('enqueue failed');
+        if (sql.includes('lifecycle_claim')) {
+          claimed = params[1] as string[];
+          if (failEnqueue) return [{ ...row, event: 'pin_locked', params: {} }] as T[];
+          if (claimed.includes(event)) return [row] as T[];
+        }
+        return [];
+      },
+      async close() {},
+    };
+    return { db, calls, events: () => claimed };
+  }
+
+  it('requires explicit activation, a configured lifecycle webhook and a real run', async () => {
+    for (const value of [undefined, '', 'off', 'true', 'ON', '1']) expect(weeklyMoneyMailEnabled({ WEEKLY_MONEY_EMAIL: value })).toBe(false);
+    for (const config of [null, cfg(), cfg({ weeklyMoney: true, url: null }), cfg({ weeklyMoney: true, key: '' }), cfg({ weeklyMoney: true })]) {
+      const fake = senderDb();
+      const dryRun = !!(config?.weeklyMoney && config.url && config.key);
+      await runLifecycleSend({ db: fake.db, config }, { dryRun });
+      expect(fake.calls.join(' ')).not.toContain('lifecycle_enqueue_weekly_money');
+      expect(fake.events()).not.toContain(event);
+      if (config && !dryRun) expect(await postRow(config, row)).toEqual({ ok: false, retry: true, error: 'off' });
+    }
+    expect(hits).toHaveLength(0);
+  });
+
+  it('enqueues once before claiming and posts only the address and fixed French envelope', async () => {
+    const config = lifecycleConfigFromEnv({ N8N_LIFECYCLE_URL: cfg().url!, N8N_LIFECYCLE_KEY: KEY, WEEKLY_MONEY_EMAIL: 'on' });
+    const fake = senderDb();
+    expect(await runLifecycleSend({ db: fake.db, config }, { dryRun: false })).toMatchObject({ claimed: 1, done: 1 });
+    const enqueue = 'SELECT app.lifecycle_enqueue_weekly_money() AS n';
+    expect(fake.calls.filter(q => q === enqueue)).toHaveLength(1);
+    expect(fake.calls.indexOf(enqueue)).toBeLessThan(fake.calls.findIndex(q => q.includes('lifecycle_claim')));
+    expect(fake.events()).toContain(event);
+    expect(hits.map(h => [h.path, h.body])).toEqual([['/webhook/mosaid-lifecycle', expected]]);
+  });
+
+  it('rolls back a failed enqueue and still sends unrelated events', async () => {
+    const fake = senderDb(true);
+    const result = await runLifecycleSend({ db: fake.db, config: cfg({ weeklyMoney: true }) }, { dryRun: false });
+    expect(result).toMatchObject({ weeklyEnqueueFailed: true, done: 1 });
+    expect(fake.calls).toContain('ROLLBACK');
+    expect(fake.events()).not.toContain(event);
+    expect(hits.map(h => h.body.event)).toEqual(['pin_locked']);
+  });
+
+  it('uses a static French template with a single Accueil action and opt-out guidance', () => {
+    const html = readFileSync(new URL('../../docs/weekly-money-email-fr.html', import.meta.url), 'utf8');
+    expect(html).toContain('lang="fr"');
+    expect(html.match(/href="https:\/\/app\.mosaid\.ma[^"]*"/g)).toEqual(['href="https://app.mosaid.ma/a/accueil/accueil"']);
+    expect(html).toContain('désactivez');
+    expect(html).not.toMatch(/\{\{|\b(DH|MAD|centimes)\b|<script/i);
   });
 });
 

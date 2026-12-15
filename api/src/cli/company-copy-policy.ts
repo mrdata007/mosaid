@@ -37,6 +37,7 @@ export const skippedTables = {
     'chantier_members',
     'record_followers',
     'mail_member_prefs',
+    'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.
     'tender_reco_alerts',
     'tender_reco_visits',
     // tender agent V1 (0697): one person's reports on an AI tag of the source company (reason codes); not copied
