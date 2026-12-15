@@ -2,7 +2,7 @@
 // 1) If URL has #v=<token>, shows the explicit "Confirmer mon e-mail" button; clicking it sends a
 //    simple CORS POST (application/x-www-form-urlencoded) to /v1/public/signup/verify.
 // 2) Otherwise checks GET /v1/public/signup/status: 200 { enabled: true } reveals the form;
-//    404 (SELF_SIGNUP_ENABLED=false) keeps the demo-form fallback visible.
+//    404 (SELF_SIGNUP_ENABLED=false) keeps the OFF box visible (contact the team on WhatsApp).
 // 3) 1522: when the status carries aiData (the published "Données et IA" text), the box is shown in the PAGE's
 //    language, unticked; 1523: it is OPTIONAL (unticked -> the sign-up goes through, nothing about it is sent).
 //    "Lire le texte complet" opens every part of that text on the page (the stored sha256 covers all of it).
@@ -38,7 +38,7 @@
       sending: 'Envoi en cours…',
       pending: 'Si ces coordonnées sont éligibles, vous allez recevoir un e-mail de confirmation valable 24 heures (vérifiez aussi vos courriers indésirables). Vous avez déjà un compte ? Connectez-vous sur app.mosaid.ma.',
       rate: 'Trop de tentatives depuis votre connexion. Réessayez dans une heure.',
-      daily: 'Les inscriptions du jour sont complètes. Réessayez demain ou demandez une démo.',
+      daily: 'Les inscriptions du jour sont complètes. Réessayez demain ou contactez notre équipe.',
       down: 'Impossible de joindre le serveur pour le moment. Réessayez dans un instant.',
       retry: 'La confirmation n’a pas abouti. Votre lien reste valable : cliquez de nouveau sur « Confirmer mon e-mail ».',
       readyToVerify: 'Cliquez sur « Confirmer mon e-mail » pour finaliser votre inscription.',
@@ -61,7 +61,7 @@
       sending: 'جارٍ الإرسال…',
       pending: 'إذا كانت المعطيات مؤهلة، ستتوصّل ببريد إلكتروني للتأكيد صالح لمدة 24 ساعة (تفقد أيضاً مجلد الرسائل غير المرغوب فيها). لديك حساب بالفعل؟ سجّل الدخول عبر app.mosaid.ma.',
       rate: 'عدد كبير من المحاولات. حاول مجدداً بعد ساعة.',
-      daily: 'بلغت التسجيلات اليومية حدها الأقصى. حاول غداً أو اطلب عرضاً تجريبياً.',
+      daily: 'بلغت التسجيلات اليومية حدها الأقصى. حاول غداً أو تواصل مع فريقنا.',
       down: 'تعذّر الاتصال بالخادم حالياً. حاول بعد لحظات.',
       retry: 'لم يكتمل التأكيد. رابطك ما زال صالحاً: اضغط من جديد على « تأكيد بريدي الإلكتروني ».',
       readyToVerify: 'اضغط على « تأكيد بريدي الإلكتروني » لإتمام تسجيلك.',
