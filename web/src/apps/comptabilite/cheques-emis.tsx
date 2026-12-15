@@ -4,7 +4,8 @@
 // circulation, to be debited within 3 days, cashed this month, integer centimes, the server's). It changes nothing.
 // The status is named by the contract's issuedFollowStatus (the same words as the Excel/CSV export).
 import { instrumentsAlerts, issuedFollowStatus, issuedList, ISSUED_FOLLOW_STATUSES, type IssuedFollowStatus, type OpOutput } from '@erp/contract';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -77,6 +78,15 @@ export function ChequesEmis() {
   const q = useOp(issuedList, {}, { keepPrevious: true });
   const [status, setStatus] = useState<IssuedFollowStatus | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [params] = useSearchParams();
+  const selected = params.get('instrument');
+  const selectedRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (selected && q.data) {
+      selectedRow.current?.scrollIntoView?.({ block: 'center' });
+      selectedRow.current?.focus({ preventScroll: true });
+    }
+  }, [selected, q.data]);
 
   let body;
   if (q.isPending) body = <Loading rows={5} />;
@@ -121,7 +131,8 @@ export function ChequesEmis() {
                   const st = issuedFollowStatus(r);
                   const badge = ISSUED_STATUS[st];
                   return (
-                    <tr key={r.id} data-status={st}>
+                    <tr key={r.id} data-status={st} ref={selected === r.id ? selectedRow : undefined}
+                      tabIndex={selected === r.id ? -1 : undefined} aria-current={selected === r.id ? 'true' : undefined}>
                       <td data-label={label(k('columns.kind'))}>{label(k(`kind.${r.kind}`))}</td>
                       <td data-label={label(k('columns.number'))}>
                         <bdi>{r.leafNumber ?? ''}</bdi>

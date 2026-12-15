@@ -165,7 +165,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       aria-current={!grid && a.id === app?.id ? 'page' : undefined}
     >
       <AppIcon app={a} />
-      <span>{a.id === 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
+      <span>{a.id === 'finance' && app?.id !== 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
     </Link>
   );
   const heading = (
