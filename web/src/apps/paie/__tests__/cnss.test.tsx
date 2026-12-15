@@ -178,7 +178,7 @@ describe('Déclaration CNSS', { timeout: 60_000 }, () => {
     await user.upload(input, fileOf(preetabliText({ badRecap: true })));
     expect(await screen.findByText(/Ligne 5 : le récapitulatif \(A03\)/, {}, T)).toBeInTheDocument();
     await user.upload(input, new File([new Uint8Array(CNSS_PREETABLI_MAX_BYTES + 1)], 'gros.txt'));
-    expect(await screen.findByText('Le fichier est trop gros pour un préétabli (1 Mo au plus).', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('Le fichier est trop volumineux pour un préétabli (1 Mo au plus).', {}, T)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
     const file = fileOf(preetabliText({ eol: '\r\n' }));
     await user.upload(input, file);

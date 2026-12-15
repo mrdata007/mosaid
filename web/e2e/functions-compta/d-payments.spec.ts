@@ -42,7 +42,7 @@ test('cheque: Marquer comme déposé -> Déposé; Marquer comme encaissé -> Com
   verdict('Marquer comme déposé', d1 === 'deposited', `cheque -> ${d1}`);
   await shot(c.owner, 'comptabilite', 'pay-deposited');
   await dlgGo('Marquer comme encaissé', 'Marquer comme encaissé');
-  await expect(status(c.owner)).toContainText('Comptabilisé');
+  await expect(status(c.owner)).toContainText('Encaissé');
   const st = await payState(c.owner, inv.id);
   verdict('Marquer comme encaissé', st === 'paid', `cleared; invoice ${st}`, `invoice is ${st} after cheque cleared`);
 });

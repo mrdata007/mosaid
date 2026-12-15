@@ -1,8 +1,10 @@
 // Money is integer centimes (PROJECT.md). Shown French-style whatever the browser: 90 720,00 DH —
 // narrow no-break space between thousands, comma before centimes, no-break space before the currency.
 // fr-MA in ICU groups with a dot, so the group separator is set here, not left to the locale.
-import { LOCALE } from './index';
+// Pure module (no import from ./index): Node/Playwright e2e fixtures import helpers that use this file.
 import { normalizeDigits } from '../views/form/parse';
+
+const LOCALE = 'fr-MA';
 
 const GROUP = ' ';
 const BEFORE_CURRENCY = ' ';
@@ -31,6 +33,21 @@ export function formatNumber2(value: number): string {
 /** A whole number the same way as money: narrow no-break space between thousands (chart axes, counts). */
 export function formatNumber0(value: number): string {
   return spaced(number0, value, false);
+}
+
+const customFormats = new Map<string, Intl.NumberFormat>();
+
+/** Any number formatted French-style: narrow no-break space for thousands, comma for decimals (never fr-MA's dot). */
+export function formatNumber(value: number, opts?: { minimumFractionDigits?: number; maximumFractionDigits?: number }): string {
+  const min = opts?.minimumFractionDigits ?? 0;
+  const max = opts?.maximumFractionDigits ?? Math.max(min, 3);
+  const key = `${min}:${max}`;
+  let fmt = customFormats.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: false, numberingSystem: 'latn' });
+    customFormats.set(key, fmt);
+  }
+  return spaced(fmt, value, max > 0);
 }
 
 /** The long date of the header in the active language: ar-MA in Arabic, fr-MA otherwise (Casablanca day). */

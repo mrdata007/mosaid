@@ -22,6 +22,7 @@ import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent as Rea
 import { useBlocker, useLocation, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { formatNumber } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -63,8 +64,7 @@ const SP = ' ';
 const k = (s: string) => `ventes:newInvoice.${s}` as LabelKey;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 /** Western digits (0-9) rate formatter for mixed-VAT breakdown (2000 -> "20", 1250 -> "12,5"). */
-const rateFmt = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 2 });
-const formatRate = (bp: number) => rateFmt.format(bp / 100);
+const formatRate = (bp: number) => formatNumber(bp / 100, { maximumFractionDigits: 2 });
 
 interface Row extends TypedLine {
   key: string;

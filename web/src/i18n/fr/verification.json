@@ -30,7 +30,7 @@
   "filters": {
     "label": "Filtres",
     "type": "Type",
-    "age": "Âge",
+    "age": "Ancienneté",
     "requester": "Demandé par",
     "allTypes": "Tous les types",
     "allRequesters": "Tout le monde",
@@ -118,7 +118,7 @@
     }
   },
   "refusal": {
-    "self": "Refusé par le serveur : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit la décider.",
+    "self": "Action refusée : vous avez vous-même demandé cette vérification (ou saisi la facture). Une autre personne doit statuer.",
     "already_decided": "Cette demande a déjà été traitée. Voici son état actuel.",
     "not_found": "Cette demande n'existe plus.",
     "forbidden": "Vous n'avez pas l'autorisation de traiter cette vérification.",
@@ -225,7 +225,7 @@
     "batch": "Décidé dans un lot de {{n}}"
   },
   "marches": {
-    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite (prix hors taxes ; TVA calculée par le serveur sur le total de chaque lot). Aucun coût n'est montré.",
+    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite (prix hors taxes ; TVA calculée automatiquement sur le total de chaque lot). Aucun coût n'est montré.",
     "file": "Dossier",
     "papers": "Pièces prêtes : {{ready}} sur {{total}}",
     "lotNo": " · lot {{no}}",
@@ -235,7 +235,7 @@
     "changed": "Le contenu a été modifié depuis la demande de vérification.",
     "guaranteeHelp": "Comparez le montant, la banque et la référence avec le document original de la banque.",
     "tender": "Appel d'offres",
-    "ruleDiffers": "L'avis demande ",
+    "ruleDiffers": "L'avis demande <amount/>",
     "bankPaper": "Document de la banque",
     "certificate": "Certificat",
     "openPaper": "Ouvrir dans Documents",

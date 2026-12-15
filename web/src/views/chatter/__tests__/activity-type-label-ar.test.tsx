@@ -30,9 +30,9 @@ const FR: Record<string, string> = {
   todo: 'À faire',
   call: 'Appeler',
   meeting: 'Réunion',
-  email: 'Email',
+  email: 'E-mail',
   reminder: 'Rappel',
-  upload: 'Télécharger un document',
+  upload: 'Importer un document',
 };
 const SESSION = { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } };
 // the company renamed « Appeler » and added its own type

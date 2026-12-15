@@ -18,7 +18,11 @@ export function formatBytes(n: number): string {
     v /= 1024;
     u++;
   }
-  return `${new Intl.NumberFormat(ADMIN_LOCALE, { maximumFractionDigits: 1 }).format(v)} ${UNITS[u]}`;
+  const num = new Intl.NumberFormat(ADMIN_LOCALE, { maximumFractionDigits: 1 })
+    .formatToParts(v)
+    .map((p) => (p.type === 'group' ? '\u202f' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
+    .join('');
+  return `${num} ${UNITS[u]}`;
 }
 
 /** Share of the quota used, 0-100 (rounded); 0 when the quota is 0. */

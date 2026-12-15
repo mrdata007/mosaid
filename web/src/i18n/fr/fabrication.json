@@ -240,7 +240,7 @@
     "reverseBody": "Les quantités retournent en stock et la ligne est annulée. Le motif reste dans l'historique.",
     "reverseReason": "Motif",
     "reverseReasonRequired": "Indiquez le motif.",
-    "reversed": "Consommation annulée : le stock est remis à jour"
+    "reversed": "Consommation annulée : le stock est mis à jour"
   },
   "atelier": {
     "empty": "Aucun ordre de fabrication en cours.",

@@ -69,7 +69,7 @@ describe('radar', () => {
     expect(within(tabs).getByRole('tab', { name: /Dormantes/ })).toHaveTextContent('1');
     expect(within(tabs).getByRole('tab', { name: /Toutes/ })).toHaveTextContent('3');
     const dormantRow = screen.getByText('Atelier Dormant').closest('tr') as HTMLElement;
-    expect(dormantRow).toHaveTextContent('Dormant > 7 j');
+    expect(dormantRow).toHaveTextContent('Dormante > 7 j');
     expect(dormantRow).toHaveTextContent('Jamais');
     expect(screen.getByText('Atelier Fragile').closest('tr')).toHaveTextContent('À risque');
     await user.click(within(tabs).getByRole('tab', { name: /Dormantes/ }));

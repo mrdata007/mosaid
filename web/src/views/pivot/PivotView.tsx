@@ -8,7 +8,7 @@ import type { OpInput } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
-import { formatNumber2 } from '../../i18n/format';
+import { formatNumber0, formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { NotApplied } from '../analysis/NotApplied';
@@ -48,7 +48,7 @@ export function PivotView({ action }: ViewProps) {
 }
 
 export function formatMeasure(m: MeasureId, v: number): string {
-  return m === 'count' ? new Intl.NumberFormat('fr-MA').format(v).replace(/ |\./g, ' ') : formatNumber2(v / 100);
+  return m === 'count' ? formatNumber0(v) : formatNumber2(v / 100);
 }
 
 type Input = Omit<ReturnType<typeof aggregateQuery>, 'unapplied'>;

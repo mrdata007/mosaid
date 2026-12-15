@@ -109,9 +109,10 @@
     "bought7d": "Achats des 7 derniers jours",
     "lead": "Délai d'approvisionnement",
     "sent7d": "Demandes envoyées en 7 jours",
-    "days": "{{n}} jours",
     "showFigures": "Mes demandes et les chiffres clés",
-    "hideFigures": "Masquer les détails"
+    "hideFigures": "Masquer les détails",
+    "days_one": "{{n}} jour",
+    "days_other": "{{n}} jours"
   },
   "form": {
     "none": "—",
@@ -235,7 +236,7 @@
     "refErrors": {
       "tooLong": "100 caractères maximum.",
       "empty_document": "Rien à enregistrer.",
-      "invalid_transition": "La commande est verrouillée ou annulée : sa référence ne change plus. Rechargez la page.",
+      "invalid_transition": "La commande est verrouillée ou annulée : sa référence ne peut plus être modifiée. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "not_found": "Commande introuvable. Rechargez la page."
     }
