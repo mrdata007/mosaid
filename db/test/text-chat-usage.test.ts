@@ -139,4 +139,33 @@ describe('1521 text chat usage percent', () => {
     await setLimit(C, 0);
     expect(await status(ownerOf(C))).toMatchObject({ budget_blocked: true, used_percent: 100, usage_level: 'exhausted' });
   });
+  // Live 2026-12-14: on a company whose « Écrire à Mosaid IA » switch was off, the panel said « Budget Mosaid IA du
+  // mois atteint ». The figures never read the switch or the role: off reads the real share, so the panel (not
+  // this function) must rank the reasons. A staff test copy (app.test_companies) without an ai_budgets row has a
+  // 0 limit, which is what reads blocked / 100 % there, switch on or off.
+  it('the company switch and the reader\'s role never change the figures (off with room left reads ok, not exhausted)', async () => {
+    const D = await seedCompany(t, 'Doukkala Usage');
+    await setLimit(D, LIMIT);
+    await spend(D, 12_000_000);
+    const switchTo = (on: boolean) => t.asAdmin((q) => q(`UPDATE public.companies SET text_chat = $2, text_chat_notice = CASE WHEN $2 THEN '2026-11-28' END WHERE id = $1`, [D.companyId, on]));
+    await switchTo(false);
+    const off = await status(ownerOf(D));
+    expect(off).toMatchObject({ enabled: false, allowed: true, budget_blocked: false, used_percent: 12, usage_level: 'ok' });
+    await switchTo(true);
+    const on = await status(ownerOf(D));
+    expect(on).toMatchObject({ enabled: true, allowed: true, budget_blocked: false, used_percent: 12, usage_level: 'ok' });
+    // a member who may not write reads the same share
+    const member = await status({ companyId: D.companyId, userId: D.userIds.finance });
+    expect(member).toMatchObject({ enabled: true, allowed: false, budget_blocked: false, used_percent: 12, usage_level: 'ok' });
+  });
+
+  it('a staff test copy without a budget row reads blocked / 100 %, whatever the switch', async () => {
+    const E = await seedCompany(t, 'Essaouira Usage');
+    await t.asAdmin((q) => q(`DELETE FROM public.ai_budgets WHERE company_id = $1`, [E.companyId]));
+    await t.asAdmin((q) => q(`INSERT INTO app.test_companies (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [E.companyId]));
+    for (const on of [false, true]) {
+      await t.asAdmin((q) => q(`UPDATE public.companies SET text_chat = $2, text_chat_notice = CASE WHEN $2 THEN '2026-11-28' END WHERE id = $1`, [E.companyId, on]));
+      expect(await status(ownerOf(E))).toMatchObject({ enabled: on, budget_blocked: true, used_percent: 100, usage_level: 'exhausted' });
+    }
+  });
 });

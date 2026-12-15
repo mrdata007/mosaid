@@ -4,7 +4,7 @@
 //   - open / close / Escape / focus trap
 //   - file sent -> POST /v1/files?kind=inbox + inbox.upload -> status polled from inbox.get ("Reçu", "Lu : ...", "Brouillon prêt — Ouvrir")
 //   - reader-off message ("Reçu dans la Boîte de réception. Un membre de l'équipe le traitera." + link)
-//   - off-switch message ("Bientôt disponible pour votre société") while Fichier still works
+//   - one true reason when writing is off (AI text, switch, role, month used up, unavailable) while Fichier still works
 //   - Parler uses the EXISTING shared voice session (mock) with Accueil's TalkToSaid (never two at once)
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -23,6 +23,7 @@ import { ShellConfigProvider } from '../../shell/context';
 import { Shell } from '../../shell/Shell';
 import { TalkToSaid } from '../../voice-chat/TalkToSaid';
 import { markNoticeSeen, VoiceChatProvider, type AudioDeps } from '../../voice-chat/context';
+import { AiGateProvider } from '../../terms/ai-gate';
 import { AssistantWidget } from '../AssistantWidget';
 
 const ITEM_ID = '00000000-0000-4000-8000-000000000555';
@@ -116,6 +117,8 @@ function renderInShell(opts: {
   ops?: FixtureEntry[];
   routes?: RouteFixtures;
   pageElement?: React.ReactNode;
+  /** terms.pending as the AI gate holds it (aiDataOn false = the « Données et IA » text not accepted yet). */
+  aiAnswer?: { isOwner: boolean; aiDataOn: boolean };
 } = {}) {
   const routes: RouteFixtures = {
     'GET /v1/web/session': { status: 200, body: opts.session ?? { state: 'signed_in', displayName: 'Samir' } },
@@ -141,7 +144,13 @@ function renderInShell(opts: {
   const view = render(
     <SessionGate transport={transport} queryClient={queryClient}>
       <ShellConfigProvider views={{}}>
-        <RouterProvider router={router} />
+        {opts.aiAnswer ? (
+          <AiGateProvider answer={{ company: 'Atlas Négoce', docs: [], ...opts.aiAnswer }} onAnswer={() => undefined}>
+            <RouterProvider router={router} />
+          </AiGateProvider>
+        ) : (
+          <RouterProvider router={router} />
+        )}
       </ShellConfigProvider>
     </SessionGate>,
   );
@@ -228,7 +237,7 @@ describe('AssistantWidget visibility and positioning', () => {
 });
 
 describe('AssistantPanel text, file upload and off-switch flows', () => {
-  it('shows "Bientôt disponible pour votre société" when voice/text flags are off while Fichier still works', async () => {
+  it('says Mosaid IA is not available when the server has text chat off, while Fichier still works', async () => {
     const user = userEvent.setup();
     renderInShell({
       ops: baseOps({
@@ -239,7 +248,7 @@ describe('AssistantPanel text, file upload and off-switch flows', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' });
-    expect(within(dialog).getByText('Bientôt disponible pour votre société')).toBeInTheDocument();
+    expect(within(dialog).getByText("Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.")).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Fichier' })).toBeEnabled();
   });
 
@@ -726,5 +735,106 @@ describe('UX-04: Phone FAB collision guard & bottom clearance CSS', () => {
     expect(fabCss).toMatch(/display:\s*none;/);
     // Scrollable phone containers keep 84px + safe-area bottom clearance
     expect(fabCss).toContain('padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px))');
+  });
+});
+
+// Live 2026-12-14: switch off, yet the panel said « Budget Mosaid IA du mois atteint » (the status also read
+// budgetBlocked / 100 % there). One true reason, in this order: AI text, switch, role, month used up, unavailable.
+describe('one true reason when writing to Mosaid IA is not possible', () => {
+  const FULL = { usedPercent: 100, level: 'exhausted' as const, resetsOn: '2027-01-01' };
+  const REASONS = {
+    consent: "Pour écrire à Mosaid IA, le texte « Données et IA » doit d'abord être accepté.",
+    off: "Écrire à Mosaid IA n'est pas activé. Le propriétaire peut l'activer dans Paramètres.",
+    role: 'Écrire à Mosaid IA est réservé au propriétaire et aux administrateurs de la société.',
+    budget: 'Budget Mosaid IA du mois atteint.',
+    unavailable: "Mosaid IA n'est pas disponible pour le moment. Réessayez plus tard.",
+  };
+
+  async function openPanel(opts: Parameters<typeof renderInShell>[0], name = 'Ouvrir Mosaid IA') {
+    const user = userEvent.setup();
+    renderInShell(opts);
+    await user.click(await screen.findByRole('button', { name }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    return { user, dialog };
+  }
+
+  /** Exactly the one reason given, none of the others, and never the bar unless the month is really used up. */
+  function onlyReason(dialog: HTMLElement, reason: keyof typeof REASONS) {
+    for (const [key, text] of Object.entries(REASONS)) {
+      if (key === reason) expect(within(dialog).getAllByText(text)).toHaveLength(1);
+      else expect(within(dialog).queryByText(text)).toBeNull();
+    }
+    expect(dialog.querySelectorAll('.mo-asst-budget')).toHaveLength(1);
+    expect(dialog.querySelector('.mo-asst-budget')).toHaveAttribute('data-reason', reason);
+    if (reason !== 'budget') {
+      expect(within(dialog).queryByRole('progressbar')).toBeNull();
+      expect(within(dialog).queryByRole('link', { name: 'Choisir une formule' })).toBeNull();
+    }
+  }
+
+  it('1. AI text not accepted: the accept prompt first, even when the switch is off and the budget reads full', async () => {
+    const { user, dialog } = await openPanel({
+      ops: baseOps({ text: { on: false, budgetBlocked: true }, usage: FULL }),
+      aiAnswer: { isOwner: true, aiDataOn: false },
+    });
+    onlyReason(dialog, 'consent');
+    await user.click(within(dialog).getByRole('button', { name: 'Voir le texte' }));
+    expect(await screen.findByRole('dialog', { name: "Activer l'assistant IA ?" })).toBeInTheDocument();
+  });
+
+  it('2. switch off (live case: budgetBlocked + 100 % in the status): the switch message, a way to it, no bar', async () => {
+    const { dialog } = await openPanel({
+      ops: baseOps({ text: { on: false, budgetBlocked: true }, usage: FULL }),
+      aiAnswer: { isOwner: true, aiDataOn: true },
+    });
+    onlyReason(dialog, 'off');
+    expect(within(dialog).getByRole('link', { name: 'Activer dans Paramètres' })).toHaveAttribute('href', '/a/parametres/general?section=voix');
+    expect(within(dialog).getByLabelText('Message à Mosaid IA')).toBeDisabled();
+  });
+
+  it('2. switch off for a member who may not turn it on: the same message, no link to the switch', async () => {
+    const { dialog } = await openPanel({ ops: baseOps({ text: { on: false, allowed: false, budgetBlocked: true }, usage: FULL }) });
+    onlyReason(dialog, 'off');
+    expect(within(dialog).queryByRole('link', { name: 'Activer dans Paramètres' })).toBeNull();
+  });
+
+  it('3. role not allowed (switch on, budget full): the role message, no bar', async () => {
+    const { dialog } = await openPanel({ ops: baseOps({ text: { allowed: false, budgetBlocked: true }, usage: FULL }) });
+    onlyReason(dialog, 'role');
+  });
+
+  it('4. month really used up: the budget message, the 100 % bar and the reset day', async () => {
+    const { dialog } = await openPanel({ ops: baseOps({ text: { budgetBlocked: true }, usage: FULL }) });
+    onlyReason(dialog, 'budget');
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect(within(dialog).getByText('Remise à zéro le 01/01/2027.')).toBeInTheDocument();
+  });
+
+  it('4. used up with no share from the server: the reset day is still told, once', async () => {
+    const { dialog } = await openPanel({ ops: baseOps({ text: { budgetBlocked: true } }) });
+    onlyReason(dialog, 'budget');
+    expect(within(dialog).getAllByText(/^Remise à zéro le \d{2}\/\d{2}\/\d{4}\.$/)).toHaveLength(1);
+  });
+
+  it('5. blocked while the share is not used up, or the status cannot be read: temporarily unavailable, no bar', async () => {
+    const { dialog } = await openPanel({ ops: baseOps({ text: { budgetBlocked: true }, usage: { usedPercent: 0, level: 'ok', resetsOn: '2027-01-01' } }) });
+    onlyReason(dialog, 'unavailable');
+  });
+
+  it('5. text_chat.status fails: temporarily unavailable', async () => {
+    const ops = baseOps().filter((e) => e.op !== textChatStatus);
+    const { dialog } = await openPanel({
+      ops: [...ops, { op: textChatStatus, answer: () => ({ status: 500, body: { code: 'internal' } }) } as FixtureEntry],
+    });
+    await waitFor(() => onlyReason(dialog, 'unavailable'));
+  });
+
+  it('AR: the switch message in Arabic, no bar', async () => {
+    await setLanguage('ar', document, '');
+    const { dialog } = await openPanel({ ops: baseOps({ text: { on: false, budgetBlocked: true }, usage: FULL }) }, 'فتح Mosaid IA');
+    expect(within(dialog).getByText('الكتابة إلى Mosaid IA غير مفعّلة. يمكن للمالك تفعيلها في الإعدادات.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'التفعيل في الإعدادات' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('progressbar')).toBeNull();
+    expect(within(dialog).queryByText('بلغت ميزانية Mosaid IA لهذا الشهر حدها.')).toBeNull();
   });
 });

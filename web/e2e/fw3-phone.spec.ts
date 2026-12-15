@@ -121,7 +121,10 @@ for (const { lang, q } of LANGS) {
       await expect(page.locator('.o-pt-bar .o-pt-refusal')).toBeVisible();
       await expect(page.locator('.o-pt-bar .o-pt-refusal')).not.toContainText(lang === 'fr' ? "Rien n'est perdu" : 'لم يضع');
       await expect(page.locator('.o-pt-outbox')).toBeVisible();
-      expect(attempts).toHaveLength(1);
+      // a dropped request carrying a clientEventId is sent once more, quietly, with the same id (api/client.ts
+      // replaySafe); when that fails too the outbox keeps the tap
+      expect(attempts).toHaveLength(2);
+      expect(attempts[1]!.clientEventId).toBe(attempts[0]!.clientEventId);
       const firstId = attempts[0]!.clientEventId;
       // reload: the tap is still there (kept on the phone), still waiting
       await page.reload();

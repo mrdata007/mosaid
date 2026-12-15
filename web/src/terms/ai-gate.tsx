@@ -20,12 +20,20 @@ export interface AiGateOptions {
 }
 type Guard = (run: () => void, opts?: AiGateOptions) => void;
 
-const AiGateContext = createContext<{ guard: Guard; markOn: () => void } | null>(null);
+const AiGateContext = createContext<{ guard: Guard; markOn: () => void; closed: boolean } | null>(null);
 
 /** Wrap an AI feature's click: runs at once when AI is on, else the pop-up first. */
 export function useAiGate(): Guard {
   const ctx = useContext(AiGateContext);
   return ctx?.guard ?? ((run) => run());
+}
+
+/**
+ * The AI wall is closed now: the owner has not accepted the latest 'ai_data' text (the click would open the pop-up).
+ * False outside the provider or when the gate could not ask the server (as the guard, which then runs the feature).
+ */
+export function useAiGateClosed(): boolean {
+  return useContext(AiGateContext)?.closed ?? false;
 }
 
 /** After the owner accepted 'ai_data' elsewhere (Paramètres › Documents acceptés): no more pop-up. */
@@ -62,7 +70,8 @@ export function AiGateProvider({
   const markOn = useCallback(() => {
     if (answer && !answer.aiDataOn) onAnswer({ ...answer, aiDataOn: true, docs: answer.docs.filter((d) => d.kind !== 'ai_data') });
   }, [answer, onAnswer]);
-  const value = useMemo(() => ({ guard, markOn }), [guard, markOn]);
+  const closed = answer !== null && !answer.aiDataOn;
+  const value = useMemo(() => ({ guard, markOn, closed }), [guard, markOn, closed]);
   return (
     <AiGateContext.Provider value={value}>
       {children}

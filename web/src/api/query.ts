@@ -1,5 +1,6 @@
 // TanStack Query on top of callOp: query key = [op name, input]. 4xx answers are never retried
-// (asking again will not change them); offline and 5xx are retried twice.
+// (asking again will not change them); offline and 5xx are retried twice; a dropped request that callOp
+// already asked twice (detail 'retried') is not asked again here.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
 import { keepPreviousData, QueryClient, useMutation, useQuery, type Query, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
@@ -24,6 +25,8 @@ export function opKey<T extends OpDef>(op: T, input: OpInput<T>): readonly [stri
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (error instanceof ApiFailure && error.detail === 'cancelled') return false;
+  // callOp already asked this read a second time after a dropped request (client.ts RETRIED): show the failure now
+  if (error instanceof ApiFailure && error.detail === 'retried') return false;
   if (error instanceof ApiFailure && error.status >= 400 && error.status < 500) return false;
   if (error instanceof ApiFailure && (error.code === 'bad_answer' || error.code === 'invalid_input')) return false;
   return failureCount < 2;

@@ -107,39 +107,44 @@ export function GuidePage() {
 
   const status = !query.isError ? query.data : undefined;
   const forbidden = query.error instanceof ApiFailure && query.error.status === 403;
+  // The shell's page box (main.o-action-manager) clips, it never scrolls: every screen scrolls inside its own
+  // .o-content (as ProfilePage, the lists, the forms). Without it the steps under "Votre métier" were cut off at
+  // 1280 x 631 with no way to reach them (live test 2026-12-14).
   return (
-    <section className="mo-onboarding" aria-labelledby="onboarding-title">
-      <div className="mo-onboarding__intro">
-        <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
-        <LanguageButtons />
-        <h1 id="onboarding-title">{t('title')}</h1>
-        {!forbidden && <p>{t('description')}</p>}
-        {status && status.total > 0 && (
-          <div className="mo-onboarding__overview">
-            <span>{t('progress', { done: status.done, total: status.total })}</span>
-            <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { done: status.done, total: status.total })} />
+    <div className="o-content mo-onboarding-page">
+      <section className="mo-onboarding" aria-labelledby="onboarding-title">
+        <div className="mo-onboarding__intro">
+          <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
+          <LanguageButtons />
+          <h1 id="onboarding-title">{t('title')}</h1>
+          {!forbidden && <p>{t('description')}</p>}
+          {status && status.total > 0 && (
+            <div className="mo-onboarding__overview">
+              <span>{t('progress', { done: status.done, total: status.total })}</span>
+              <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { done: status.done, total: status.total })} />
+            </div>
+          )}
+        </div>
+        {query.isPending && <Loading rows={3} />}
+        {forbidden && <p role="alert">{t('forbidden')}</p>}
+        {query.isError && !forbidden && (
+          <div className="mo-onboarding__actions" role="alert">
+            <p>{t('error')}</p>
+            <button type="button" className="o-btn o-btn--secondary mo-onboarding__button" onClick={() => void (isStaleGuide(query.error) ? refresh() : query.refetch())}>{t('retry')}</button>
           </div>
         )}
-      </div>
-      {query.isPending && <Loading rows={3} />}
-      {forbidden && <p role="alert">{t('forbidden')}</p>}
-      {query.isError && !forbidden && (
-        <div className="mo-onboarding__actions" role="alert">
-          <p>{t('error')}</p>
-          <button type="button" className="o-btn o-btn--secondary mo-onboarding__button" onClick={() => void (isStaleGuide(query.error) ? refresh() : query.refetch())}>{t('retry')}</button>
-        </div>
-      )}
-      {status && (
-        <>
-          {businessBlocked && <p className="mo-onboarding__locked">{t('businessLocked')}</p>}
-          {status.total === 0 && <p>{t('empty')}</p>}
-          <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} />
-          {save.isError && <p role="alert">{t('saveError')}</p>}
-          {status.isOwner && !status.hidden && sessionProof && (
-            <button className="o-btn o-btn--outline mo-onboarding__button" type="button" disabled={save.isPending} onClick={() => save.mutate('hide')}>{t('hide')}</button>
-          )}
-        </>
-      )}
-    </section>
+        {status && (
+          <>
+            {businessBlocked && <p className="mo-onboarding__locked">{t('businessLocked')}</p>}
+            {status.total === 0 && <p>{t('empty')}</p>}
+            <StepList status={status} blocked={businessBlocked} busy={save.isPending || !sessionProof} setLater={(key, later) => save.mutate({ key, later })} />
+            {save.isError && <p role="alert">{t('saveError')}</p>}
+            {status.isOwner && !status.hidden && sessionProof && (
+              <button className="o-btn o-btn--outline mo-onboarding__button" type="button" disabled={save.isPending} onClick={() => save.mutate('hide')}>{t('hide')}</button>
+            )}
+          </>
+        )}
+      </section>
+    </div>
   );
 }
