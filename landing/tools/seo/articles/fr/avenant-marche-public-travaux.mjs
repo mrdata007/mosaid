@@ -40,7 +40,7 @@ export default [
         id: 'suivi', h2: '5. Assurer le suivi des avenants après approbation', toc: 'Approbation et suivi',
         body: `<p>L’article 12 rattache le caractère définitif de l’avenant à son approbation par l’autorité compétente. Le maître d’ouvrage en notifie une copie à l’entrepreneur par ordre de service. Enregistrez la date, l’ordre et la version reçue. Vérifiez le prix, les références et le délai qui figurent sur la pièce. Reportez les modifications au responsable du planning et à l’équipe qui suit les dépenses.</p>
 <p>Lors des relevés, conservez la référence de chaque prestation modifiée et rapprochez ce qui est exécuté de la pièce correspondante. Cela permet de suivre les quantités constatées, le montant valorisé et l’état des pièces avant les opérations de fin de chantier. Pour les étapes suivantes, voyez le <a href="articles/attachements-decomptes-travaux.html">guide sur les attachements et décomptes</a>.</p>
-<p>Dans la formule Marchés de Mosaid, vous pouvez suivre les avenants avec les ordres de service et le dossier du marché. Découvrez la <a href="logiciel-marches-publics-maroc.html">page Mosaid Marchés publics</a> ou <a href="demo.html">demandez une démo</a> autour d’un exemple de changement en cours de chantier.</p>`,
+<p>Dans la formule Marchés de Mosaid, vous pouvez suivre les avenants avec les ordres de service et le dossier du marché. Découvrez la <a href="logiciel-marches-publics-maroc.html">page Mosaid Marchés publics</a> ou <a href="inscription/">créez votre compte</a> autour d’un exemple de changement en cours de chantier.</p>`,
       },
     ],
     faq: [

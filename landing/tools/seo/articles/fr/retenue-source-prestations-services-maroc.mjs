@@ -44,7 +44,7 @@ export default [
       {
         id: 'suivi', h2: '6. Organiser le suivi des règlements de prestations', toc: 'Suivre les encaissements',
         body: `<p>Pour chaque facture attendue, gardez un montant brut, un net estimé et la date prévue du virement. À réception, remplacez l’estimation par les montants confirmés et attribuez une action au solde à expliquer. Faites circuler la même situation entre l’administration des ventes et la personne chargée de la trésorerie. Si une retenue est attendue sur plusieurs factures d’un même client, conservez le détail pour chacune.</p>
-<p>Mosaid vous aide à retrouver vos factures et les règlements enregistrés au moment de préparer ce dossier. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements de Mosaid</a> ou <a href="demo.html">demandez une démo</a> pour parcourir le suivi d’une facture de prestation.</p>`,
+<p>Mosaid vous aide à retrouver vos factures et les règlements enregistrés au moment de préparer ce dossier. Consultez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements de Mosaid</a> ou <a href="inscription/">créez votre compte</a> pour parcourir le suivi d’une facture de prestation.</p>`,
       },
     ],
     faq: [

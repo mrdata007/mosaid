@@ -47,7 +47,7 @@ export default [
         id: 'suivi', h2: '5. Préparer le suivi de la révision des prix', toc: 'Suivi au décompte',
         body: `<p>Joignez au dossier une feuille qui reprend le mois de réalisation, la référence des attachements, la formule, les valeurs d’index et le calcul hors taxes. Marquez les montants estimés, ceux présentés au maître d’ouvrage et ceux repris sur un décompte. Lorsque le calcul s’appuie sur un index provisoire autorisé, indiquez la prochaine vérification prévue. Avant de reporter une révision sur le décompte suivant, vérifiez ce qui a déjà été porté sur les précédents.</p>
 <p>Si les chiffres divergent, comparez d’abord le mois de réalisation, le montant de base et le code de série. Vérifiez ensuite la pondération et les arrondis. Pour une prestation ajoutée en cours de chantier, regardez la base de prix et les documents propres à cette prestation. Le <a href="articles/avenant-marche-public-travaux.html">guide sur les avenants de travaux</a> explique comment retrouver ces pièces.</p>
-<p>Dans la formule Marchés de Mosaid, vous pouvez saisir le montant de la révision préparé pour le décompte. Consultez la <a href="logiciel-marches-publics-maroc.html">page Marchés publics</a> ou <a href="demo.html">demandez une démo</a> avec un exemple de décompte de travaux.</p>`,
+<p>Dans la formule Marchés de Mosaid, vous pouvez saisir le montant de la révision préparé pour le décompte. Consultez la <a href="logiciel-marches-publics-maroc.html">page Marchés publics</a> ou <a href="inscription/">créez votre compte</a> avec un exemple de décompte de travaux.</p>`,
       },
     ],
     faq: [

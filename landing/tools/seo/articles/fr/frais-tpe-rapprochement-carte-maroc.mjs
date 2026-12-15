@@ -42,7 +42,7 @@ export default [
         id: 'routine', h2: '5. Choisir une routine pour le comptoir et la banque', toc: 'Revue périodique',
         body: `<p>À la fermeture, rapprochez les ventes enregistrées par carte du rapport du terminal. Lors de la revue bancaire, repartez des remises et des versements. Cela donne deux points de contrôle sur les mêmes transactions. Une vente que le magasin a saisie avec le mauvais mode de paiement apparaît au premier contrôle. Une remise encaissée en deux temps se résout à la lecture du relevé bancaire et des pièces correspondantes.</p>
 <p>Pour comparer les frais d’un mois à l’autre, gardez le même périmètre de terminaux et de canaux et distinguez commissions variables et frais fixes. Si le coût évolue, vérifiez si les volumes, la répartition des paiements ou la grille ont changé. Archivez les explications avec le contrat pour que le dirigeant sache quoi regarder au prochain renouvellement.</p>
-<p>Si vous cherchez un logiciel de rapprochement bancaire, Mosaid permet d’importer un relevé en CSV ou Excel et de le rapprocher des règlements enregistrés. Retrouvez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements</a> ou <a href="demo.html">demandez une démo</a> à partir d’un exemple de versement.</p>`,
+<p>Si vous cherchez un logiciel de rapprochement bancaire, Mosaid permet d’importer un relevé en CSV ou Excel et de le rapprocher des règlements enregistrés. Retrouvez la <a href="comptabilite-facturation-maroc.html">page facturation et règlements</a> ou <a href="inscription/">créez votre compte</a> à partir d’un exemple de versement.</p>`,
       },
     ],
     faq: [

@@ -40,7 +40,7 @@ export default [
       {
         id: 'automatiser', h2: '5. Sécuriser la numérotation avec un logiciel dédié', toc: 'Automatisation',
         body: `<p>Dès que plusieurs personnes préparent des devis ou des factures, la numérotation manuelle devient une source permanente d’erreurs. Un <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a> attribue automatiquement le numéro suivant lors de la validation, verrouille la facture contre toute suppression et gère une série dédiée pour les avoirs.</p>
-<p>Avant de changer d’exercice comptable, vérifiez simplement que votre compteur annuel est prêt pour la nouvelle année et que toutes les factures brouillons de décembre ont été soit validées, soit supprimées tant qu’elles n’avaient pas de numéro. Pour tester ce fonctionnement sur vos documents, vous pouvez <a href="demo.html">demander une démo de Mosaid</a>.</p>`,
+<p>Avant de changer d’exercice comptable, vérifiez simplement que votre compteur annuel est prêt pour la nouvelle année et que toutes les factures brouillons de décembre ont été soit validées, soit supprimées tant qu’elles n’avaient pas de numéro. Pour tester ce fonctionnement sur vos documents, vous pouvez <a href="inscription/">créer votre compte Mosaid</a>.</p>`,
       },
     ],
     faq: [

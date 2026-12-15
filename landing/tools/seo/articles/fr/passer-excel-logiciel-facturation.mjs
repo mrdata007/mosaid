@@ -39,7 +39,7 @@ export default [
       {
         id: 'premier-mois', h2: '5. Contrôler le premier mois avec votre comptable', toc: 'Contrôle mensuel',
         body: `<p>À la fin du premier mois, exportez la liste des factures émises, des avoirs et le résumé de TVA pour les comparer avec vos encaissements bancaires et les transmettre à votre comptable. Vérifiez avec lui que la continuité de numérotation entre l’ancien fichier Excel et le nouveau logiciel est parfaitement claire.</p>
-<p>Mosaid permet d’importer vos clients et articles depuis Excel et de démarrer rapidement. Découvrez notre <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a>, consultez la page <a href="connecteurs.html">import Excel</a> ou <a href="demo.html">demandez une démo</a>.</p>`,
+<p>Mosaid permet d’importer vos clients et articles depuis Excel et de démarrer rapidement. Découvrez notre <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a>, consultez la page <a href="connecteurs.html">import Excel</a> ou <a href="inscription/">créez votre compte</a>.</p>`,
       },
     ],
     faq: [

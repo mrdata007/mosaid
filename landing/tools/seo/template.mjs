@@ -32,10 +32,10 @@ const waBtn = (c, cls = '') => `<a class="btn btn--wa${cls} btn--lg" href="https
 // Words and links of the header and footer, per language.
 const CHROME = {
   fr: {
-    dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil', demoHref: 'demo.html',
+    dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil', signupHref: 'inscription/',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
     wa: ['Demander une démo sur WhatsApp', 'Bonjour, je souhaite une démo de Mosaid.'],
-    cta: 'Demander une démo', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    cta: 'Créer mon compte', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
     articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
@@ -77,16 +77,16 @@ const CHROME = {
         ['connecteurs.html', 'Imports et connecteurs'],
       ]],
       ['Ressources et guides', [['outils/index.html', 'Outils et calculateurs gratuits'], ['modeles/index.html', 'Modèles Excel gratuits'], ['guides/index.html', 'Guides PME Maroc 2026'], ['comparatifs/index.html', 'Comparatifs ERP Maroc'], ['maroc/index.html', 'PME par région au Maroc'], ['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
-      ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Accès', [['inscription/', 'Créer mon compte'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
     langTitle: 'Langue', liLabel: 'Mosaid sur LinkedIn', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure uniquement avec votre accord.',
   },
   ar: {
-    dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
+    dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', signupHref: 'inscription/ar.html',
     skip: 'الانتقال إلى المحتوى', navLabel: 'التصفح الرئيسي', openMenu: 'فتح القائمة', login: 'تسجيل الدخول',
     wa: ['اطلب عرضاً على واتساب', 'السلام عليكم، أريد عرضاً تجريبياً لـ Mosaid.'],
-    cta: 'اطلب عرضاً تجريبياً', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
+    cta: 'أنشئ حسابي', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
     articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
@@ -124,16 +124,16 @@ const CHROME = {
         ['ar-tasnii-warcha.html', 'التصنيع والورشة'],
         ['ar-rabt.html', 'الاستيراد والربط'],
       ]],
-      ['الولوج', [['ar-demo.html', 'اطلب عرضاً تجريبياً'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
+      ['الولوج', [['inscription/ar.html', 'أنشئ حسابي'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
     langTitle: 'اللغة', liLabel: 'Mosaid على LinkedIn', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس إلا بموافقتك.',
   },
   en: {
-    dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
+    dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', signupHref: 'inscription/',
     skip: 'Skip to content', navLabel: 'Main navigation', openMenu: 'Open the menu', login: 'Sign in',
     wa: ['Request a demo on WhatsApp', 'Hello, I would like a demo of Mosaid.'],
-    cta: 'Request a demo', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
+    cta: 'Create my account', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
     crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
     endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
     articles: ['articles/index.html', 'Articles (French)'], actus: ['actualites/index.html', 'News (French)'],
@@ -144,7 +144,7 @@ const CHROME = {
     ],
     footer: [
       ['In French', [['logiciel-erp-maroc.html', 'ERP software'], ['logiciel-marches-publics-maroc.html', 'Public tenders'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-paie-maroc.html', 'Payroll'], ['logiciel-cheques-lcn-maroc.html', 'Cheques and LCN']]],
-      ['Access', [['demo.html', 'Request a demo (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
+      ['Access', [['inscription/', 'Create my account (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
       ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
     ],
     langTitle: 'Language', liLabel: 'Mosaid on LinkedIn', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies are used only with your consent.',
@@ -210,14 +210,14 @@ function header(c, page) {
     return `${home.extra}${home.head.replace(/\r\n/g, '\n')}\n\n${panel.replace(/\r\n/g, '\n')}`;
   }
   return `<header class="nav" id="nav">
-  <div class="announce"><div><a href="demo.html" data-demo data-cta="trial"><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="announce"><div><a href="${c.signupHref}" data-cta="signup"><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
     <a class="nav__box nav__logo" href="${c.home}" aria-label="${esc(c.homeLabel)}"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="${esc(c.navLabel)}">
       <ul class="nav__menu">${menus}<li class="nav__item"><a href="${priceHref}">${esc(priceLabel)}</a></li><li class="nav__item"><a href="${c.articles[0]}">${esc(c.articles[1])}</a></li></ul>
       <a class="nav__login" href="https://app.mosaid.ma/">${esc(c.login)}</a>
     </nav>
-    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo data-cta="trial">${esc(c.cta)}</a></div>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a></div>
     <noscript><a href="#navigation">Menu</a></noscript>
     <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="${esc(c.openMenu)}">${icon('menu')}</button>
   </div>
@@ -229,7 +229,7 @@ function header(c, page) {
   <a href="${c.articles[0]}">${esc(c.articles[1])}</a>
   ${LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, home, label]) => `<a href="${page.alternates?.[l] ?? home}" lang="${l}" hreflang="${l}">${label}</a>`).join('\n  ')}
   <a href="https://app.mosaid.ma/">${esc(c.login)}</a>
-  <a class="btn btn--primary btn--lg" href="demo.html" data-demo data-cta="trial">${esc(c.cta)}</a>
+  <a class="btn btn--primary btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a>
 </div>`;
 }
 
@@ -345,7 +345,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
       ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.updated)))}</time></p>` : ''}
-      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.demoHref}" data-demo data-cta="trial">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>
   <div class="wrap doc__wrap">
@@ -355,7 +355,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.demoHref}" data-demo data-cta="trial">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
+    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
   </div>
 </main>`;
   const html = `<!doctype html>

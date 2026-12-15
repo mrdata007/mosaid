@@ -39,7 +39,7 @@ export default [
       {
         id: 'outil', h2: '5. Gérer devis, proformas et factures dans un seul outil', toc: 'Organisation',
         body: `<p>Lorsqu’on prépare ses proformas dans Word ou Excel, le risque classique est d’oublier de changer le titre ou le numéro lors du passage en facture, ce qui crée des pièces invalides ou des doublons.</p>
-<p>Avec un <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a> comme Mosaid, vos devis et proformas restent séparés de vos factures validées. Dès que le client confirme, vous convertissez le document en commande, en bon de livraison puis en facture numérotée en un clic. Vous pouvez <a href="demo.html">demander une démo</a> pour tester ce flux sur vos propres modèles.</p>`,
+<p>Avec un <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a> comme Mosaid, vos devis et proformas restent séparés de vos factures validées. Dès que le client confirme, vous convertissez le document en commande, en bon de livraison puis en facture numérotée en un clic. Vous pouvez <a href="inscription/">créer votre compte</a> pour tester ce flux sur vos propres modèles.</p>`,
       },
     ],
     faq: [
