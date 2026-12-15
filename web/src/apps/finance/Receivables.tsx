@@ -124,7 +124,7 @@ export function Receivables() {
     setNotice(message);
     if (!after) void refetch();
   }
-  if (error?.status === 403 || data?.state === 'off') return null;
+  if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
   if (isFetching) return <Loading rows={1} />;
   if (after && data?.state === 'stale' && !error && !isPaused) {
     setPages([null]);

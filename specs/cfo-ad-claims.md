@@ -1,4 +1,4 @@
-1. Dans les entreprises où le résumé est activé, le dirigeant retrouve sa semaine sur l’accueil de Mosaid.
+1. Dans les entreprises où le résumé est activé, le dirigeant retrouve sa semaine dans Mosaid Finance (Bêta).
 2. La semaine commence le lundi et se termine le dimanche.
 3. Le résumé se met à jour à l’ouverture et à chaque actualisation.
 4. Le dirigeant voit les clients dont une facture reste impayée plus de 45 jours après l’échéance.
