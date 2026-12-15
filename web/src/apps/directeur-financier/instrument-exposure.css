@@ -1,0 +1,66 @@
+.o-exposure {
+  min-inline-size: 0;
+  padding: var(--mo-s-5);
+  border: var(--o-hairline) solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background: var(--mo-surface);
+  color: var(--mo-text);
+  font-size: var(--mo-touch-text-sm);
+  overflow-wrap: anywhere;
+
+  h2, p { margin: 0; }
+  h2 { font-size: var(--mo-touch-text-md); }
+  header, .o-exposure-pages, .o-exposure-proof li > span, .o-exposure-scenario {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-2) var(--mo-s-4);
+    flex-wrap: wrap;
+  }
+  header span, summary span > span, > p { color: var(--mo-muted); }
+  > p { margin-block: var(--mo-s-4); }
+  button, summary {
+    cursor: pointer;
+    min-block-size: calc(var(--mo-s-10) + var(--mo-s-3));
+  }
+  :is(button,summary):focus-visible { outline: var(--mo-s-1) solid var(--mo-indigo); outline-offset: var(--mo-s-1); }
+  bdi[dir="ltr"] { font-variant-numeric: tabular-nums; }
+  .o-exposure-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%, 14em),1fr));
+    gap: var(--mo-s-3);
+    margin-block-start: var(--mo-s-4);
+
+    button {
+      background: var(--mo-surface);
+      border: var(--o-hairline) solid var(--mo-line-strong);
+      border-radius: var(--mo-r-md);
+      padding: var(--mo-s-4);
+      text-align: start;
+      color: inherit;
+      font: inherit;
+    }
+    button[aria-pressed="true"] {
+      background: var(--design-selected);
+      color: var(--design-selected-ink);
+      box-shadow: inset 0 0 0 var(--mo-s-1) currentcolor;
+    }
+    strong { display: block; font-size: var(--mo-text-xl); }
+  }
+  summary {
+    padding-block: var(--mo-s-4);
+    border-block-start: var(--o-hairline) solid var(--mo-line);
+    span > span { display: block; }
+    > strong { display: block; margin-block-start: var(--mo-s-2); }
+  }
+  .o-exposure-proof {
+    background: var(--mo-surface-2);
+    border-radius: var(--mo-r-md);
+    padding: var(--mo-s-4);
+    margin-block-end: var(--mo-s-4);
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { border-block-start: var(--o-hairline) solid var(--mo-line); padding-block-start: var(--mo-s-3); }
+    li, p + p { margin-block-start: var(--mo-s-3); }
+  }
+  .o-exposure-pages:not(:empty) { margin-block-start: var(--mo-s-4); }
+}
