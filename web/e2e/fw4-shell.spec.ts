@@ -52,8 +52,14 @@ for (const { lang, q } of LANGS) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(url('/a/marches/appels-offres', q));
         await settle(page);
-        const items = page.locator('.design-path .o-navbar__sections > li');
+        // the entries drawn in the row (owner 2026-12-15: one row, the rest in « Plus », which is not an entry)
+        const items = page.locator('.design-path .o-navbar__sections > li[data-section]:not([hidden])');
         await expect(items.first()).toBeVisible();
+        await expect(page.locator('.design-path .o-navbar__sections')).not.toHaveAttribute('data-fitting');
+        // every entry is there: in the row, or in « Plus » when the row is full
+        const all = page.locator('.design-path .o-navbar__sections > li[data-section]');
+        expect(await all.count()).toBeGreaterThan(6);
+        if (await all.count() > await items.count()) await expect(page.locator('.design-path .o-navbar__more:not([data-idle]) button')).toBeVisible();
         // the words themselves (a box can be narrower than its text), as a person sees them
         const boxes = await items.evaluateAll((els) => els.map((el) => {
           const range = document.createRange();
@@ -61,12 +67,11 @@ for (const { lang, q } of LANGS) {
           const r = range.getBoundingClientRect();
           return { name: el.textContent ?? '', left: r.left, right: r.right };
         }));
-        expect(boxes.length).toBeGreaterThan(6);
         for (const b of boxes) {
           expect(b.left, `${width}: ${b.name}`).toBeGreaterThanOrEqual(0);
           expect(b.right, `${width}: ${b.name}`).toBeLessThanOrEqual(width);
         }
-        // the last entry (Analyse) can be reached with the mouse
+        // the last entry in the row can be reached with the mouse
         await items.last().locator('a, button').first().click({ trial: true });
         if (width === 1280) await expect(page).toHaveScreenshot(`marches-menu-${lang}.png`);
       }
