@@ -1,15 +1,16 @@
-import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, moneyReceivableCheck, type WeeklyMoneyRow, type WeeklyMoneyBrief as Brief } from '@erp/contract';
 import { MemoryRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../api/client';
 import { ApiProvider, createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { setLanguage } from '../../../i18n';
 import '../../../i18n/ns/accueil';
 import { WeeklyMoneyBrief } from '../WeeklyMoneyBrief';
+import { ReminderDraft } from '../ReminderDraft';
 
 const week = { today: '2026-12-16', monday: '2026-12-14' };
 const ready: Brief = {
@@ -48,7 +49,53 @@ function show(...entries: FixtureEntry[]) {
 
 afterEach(async () => {
   cleanup();
+  vi.restoreAllMocks();
   await setLanguage('fr');
+});
+
+describe('Weekly reminder', () => {
+  const revision = 'b'.repeat(64);
+  const valid = fixture(moneyReceivableCheck, { valid: true });
+  function draft(...entries: FixtureEntry[]) {
+    const transport = fixtureTransport(entries);
+    const user = userEvent.setup();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText');
+    render(<ApiProvider client={createClient(transport)}>
+      <ReminderDraft row={invoice} revision={revision} />
+    </ApiProvider>);
+    const click = (name: string) => user.click(screen.getByRole('button', { name }));
+    return { click, copy, transport };
+  }
+
+  it('checks the contact revision before opening and again before copying the edited text', async () => {
+    const { click, copy, transport } = draft(valid, valid);
+    await click('Préparer une relance pour FA-1');
+    const text = await screen.findByRole('textbox');
+    expect((text as HTMLTextAreaElement).value).toContain('599,96');
+    fireEvent.change(text, { target: { value: 'Texte adapté' } });
+    await click('Copier le texte');
+    await waitFor(() => expect(copy).toHaveBeenCalledWith('Texte adapté'));
+    expect(transport.calls.map(c => [c.name, c.input])).toEqual(
+      Array.from({ length: 2 }, () => [moneyReceivableCheck.name, { invoiceId: invoice.id, revision }]));
+  });
+
+  it('removes the draft if a promise intervenes and never copies the stale text', async () => {
+    const { click, copy } = draft(valid, fixture(moneyReceivableCheck, { valid: false }));
+    await click('Préparer une relance pour FA-1');
+    await screen.findByRole('textbox');
+    await click('Copier le texte');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Relance indisponible');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(copy).not.toHaveBeenCalled();
+  });
+
+  it('withholds the draft when opening cannot be authorized', async () => {
+    const { click, copy } = draft(failure(moneyReceivableCheck, 403, 'forbidden_role'));
+    await click('Préparer une relance pour FA-1');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(copy).not.toHaveBeenCalled();
+  });
 });
 
 describe('WeeklyMoneyBrief', () => {

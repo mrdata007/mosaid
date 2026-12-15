@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { accountingDashboard, moneyFinanceWeekly, moneyReceivableCheck, moneyReceivables, moneyRecordContact, type ReceivableRow } from '@erp/contract';
+import { accountingDashboard, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivableCheck, moneyReceivables,
+  moneyRecordContact, type ReceivableRow } from '@erp/contract';
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { REGISTRY } from '../src/registry/index.js';
@@ -63,6 +64,40 @@ it('distinguishes seven unpaid items in accounting from four posted invoices in 
   await post();
   expect(await progress(owner)).toMatchObject({ state: 'quiet', facts: [] });
   expect(await progress(c.as('finance'))).not.toHaveProperty('progress');
+}, 90_000);
+
+it('keeps the weekly balance but removes the reminder during a pause or a payment promise', async () => {
+  const c = await company();
+  const owner = c.as('owner');
+  for (let i = 0; i < 5; i++) {
+    const id = await ownerValue(c, 'SELECT app.create_invoice_once($1,$2,$3::jsonb,$4::date,$4::date,NULL) AS v',
+      [randomUUID(), c.p.customer, JSON.stringify([serviceLine(i ? 12000 : 59996)]), i ? today : '2026-10-29']);
+    await approveInvoiceText(db, c, id);
+    await postInvoice(db, owner, id);
+  }
+  const row = (await list(owner)).rows[0]!;
+  const brief = async (who: UserCtx) => moneyFinanceWeekly.output.parse(await call(who, moneyFinanceWeekly.name, {}));
+  const before = await brief(owner);
+  const page = async (who: UserCtx, revision: string, include = true) => moneyFinanceWeeklyRows.output.parse(
+    await call(who, moneyFinanceWeeklyRows.name, { key: 'late', revision, cursor: null, ...(include && { includeReminders: true }) }));
+  const rev = before.facts[0]!.revision;
+  const legacy = await page(owner, rev, false);
+  expect(legacy.rows).toMatchObject([{ id: row.invoiceId, centimes: '59996' }]);
+  expect(legacy.rows[0]).not.toHaveProperty('reminderRevision');
+  expect((await page(owner, rev)).rows[0]?.reminderRevision).toBe(row.revision);
+  const finance = c.as('finance');
+  const financeRev = (await brief(finance)).facts[0]!.revision;
+  await db.db.query("DELETE FROM role_permissions WHERE role_id=$1 AND permission_code='collection.send'", [c.co.roleIds.finance]);
+  expect(await page(finance, financeRev)).toEqual(legacy);
+  const pause = await ownerValue(c, "SELECT app.collection_pause('customer',$1,'Litige',NULL) AS v", [c.p.customer]);
+  expect(await page(owner, rev)).toEqual(legacy);
+  await ownerValue(c, 'SELECT app.collection_resume($1) AS v', [pause]);
+  const fresh = (await list(owner)).rows[0]!;
+  expect((await page(owner, rev)).rows[0]?.reminderRevision).toBe(fresh.revision);
+  expect(await log(owner, fresh, '2026-12-20')).toEqual({ recorded: true });
+  expect(await check(owner, fresh)).toEqual({ valid: false });
+  expect(await brief(owner)).toEqual(before);
+  expect(await page(owner, rev)).toEqual(legacy);
 }, 90_000);
 
 it('shows exact outstanding balances after credits, partial payment, bounce and cancellation', async () => {

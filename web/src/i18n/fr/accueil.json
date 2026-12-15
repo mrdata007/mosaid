@@ -109,6 +109,7 @@
     "draft": {
       "title": "Préparer une relance",
       "forInvoice": "Préparer une relance pour {{reference}}",
+      "blocked": "Relance indisponible. Actualisez le résumé pour vérifier la situation.",
       "body": "Bonjour {{party}},\n\nSauf erreur, il reste {{amount}} à régler sur la pièce {{reference}}, échue le {{date}}. Pourriez-vous nous confirmer la date de règlement prévue ?\n\nMerci.",
       "hint": "Vous pouvez modifier et copier ce brouillon. Aucun message ne sera envoyé.",
       "copy": "Copier le texte",

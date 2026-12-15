@@ -15,6 +15,10 @@ export const moneyFinanceWeekly = defineOp({
 
 export const moneyFinanceWeeklyRows = defineOp({
   name: 'money.finance_weekly_rows',
-  input: moneyWeeklyRows.input,
-  output: moneyWeeklyRows.output,
+  input: moneyWeeklyRows.input.extend({ includeReminders: z.boolean().optional() }),
+  output: moneyWeeklyRows.output.safeExtend({
+    rows: z.array(moneyWeeklyRows.output.shape.rows.element.extend({
+      reminderRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    })).max(50),
+  }),
 });

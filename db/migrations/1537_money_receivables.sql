@@ -42,7 +42,7 @@ CREATE OR REPLACE FUNCTION app._money_receivables_enabled() RETURNS boolean
 
 -- Same proof powers the list, the pre-contact check and the explicit log. document_open
 -- already deducts credits and current allocations, including pending instruments.
-CREATE OR REPLACE FUNCTION app._money_receivable_rows(p_invoice uuid)
+CREATE OR REPLACE FUNCTION app._money_receivable_rows(p_invoices uuid[])
   RETURNS TABLE (invoice uuid, due date, amount bigint, proof jsonb, revision text)
   LANGUAGE sql STABLE
   SET search_path = pg_catalog, app, public, pg_temp
@@ -61,7 +61,7 @@ CREATE OR REPLACE FUNCTION app._money_receivable_rows(p_invoice uuid)
                   THEN manual.channel ELSE reminder.channel END AS last_channel,
              greatest(manual.recorded_at, reminder.sent_at) AS last_at
         FROM ctx
-        CROSS JOIN LATERAL app.document_open('in', CASE WHEN p_invoice IS NOT NULL THEN ARRAY[p_invoice] END, ctx.d) o
+        CROSS JOIN LATERAL app.document_open('in', p_invoices, ctx.d) o
         JOIN public.invoices i ON i.company_id = ctx.c AND i.id = o.document_id
         JOIN public.customers cu ON cu.company_id = ctx.c AND cu.id = i.customer_id
         LEFT JOIN LATERAL (
@@ -160,7 +160,7 @@ CREATE OR REPLACE FUNCTION app.money_receivable_check(p_invoice uuid, p_revision
     PERFORM app.require_permission('collection.send');
     IF NOT app._money_receivables_enabled() THEN RETURN '{"valid":false}'::jsonb; END IF;
     RETURN jsonb_build_object('valid', EXISTS (
-      SELECT 1 FROM app._money_receivable_rows(p_invoice)
+      SELECT 1 FROM app._money_receivable_rows(ARRAY[p_invoice])
        WHERE invoice = p_invoice AND revision = p_revision AND proof->>'action' = 'allowed'));
   END
   $$;
@@ -201,11 +201,11 @@ CREATE OR REPLACE FUNCTION app.money_record_contact(
   $$;
 
 ALTER FUNCTION app._money_receivables_enabled() OWNER TO app_owner;
-ALTER FUNCTION app._money_receivable_rows(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._money_receivable_rows(uuid[]) OWNER TO app_owner;
 ALTER FUNCTION app.money_receivables(text) OWNER TO app_owner;
 ALTER FUNCTION app.money_receivable_check(uuid,text) OWNER TO app_owner;
 ALTER FUNCTION app.money_record_contact(uuid,text,text,date,uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._money_receivables_enabled(), app._money_receivable_rows(uuid),
+REVOKE ALL ON FUNCTION app._money_receivables_enabled(), app._money_receivable_rows(uuid[]),
   app.money_receivables(text), app.money_receivable_check(uuid,text),
   app.money_record_contact(uuid,text,text,date,uuid) FROM PUBLIC, app_user;
 GRANT EXECUTE ON FUNCTION app.money_receivables(text), app.money_receivable_check(uuid,text),
@@ -268,3 +268,38 @@ CREATE OR REPLACE FUNCTION app.money_finance_weekly_status(p_include_progress bo
 ALTER FUNCTION app.money_finance_weekly_status(boolean) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.money_finance_weekly_status(boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.money_finance_weekly_status(boolean) TO app_user;
+
+-- Weekly balances survive a promise or a pause. Only attach a separate contact
+-- revision for eligible invoices on this authorized page, in one bounded read.
+CREATE OR REPLACE FUNCTION app.money_finance_weekly_actions(
+  p_key text, p_revision text, p_cursor text, p_include_reminders boolean
+) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = pg_catalog, app, public, pg_temp
+  AS $$
+  DECLARE
+    page jsonb := app.money_finance_weekly_rows(p_key, p_revision, p_cursor);
+    ids uuid[];
+    items jsonb;
+  BEGIN
+    IF p_include_reminders IS NOT TRUE OR p_key <> 'late' OR (page->>'stale')::boolean
+       OR NOT app.has_permission('collection.view') OR NOT app.has_permission('collection.send') THEN
+      RETURN page;
+    END IF;
+    IF NOT app._money_receivables_enabled() THEN RETURN page; END IF;
+    SELECT array_agg((item->>'id')::uuid) INTO ids
+      FROM jsonb_array_elements(page->'rows') item WHERE item->>'source' = 'invoice';
+    IF ids IS NULL THEN RETURN page; END IF;
+    SELECT jsonb_agg(CASE WHEN r.revision IS NULL THEN item
+                          ELSE item || jsonb_build_object('reminderRevision', r.revision) END ORDER BY pos)
+      INTO items
+      FROM jsonb_array_elements(page->'rows') WITH ORDINALITY AS entries(item, pos)
+      LEFT JOIN app._money_receivable_rows(ids) r
+        ON r.invoice = (item->>'id')::uuid AND r.proof->>'action' = 'allowed'
+       AND r.amount::text = item->>'centimes' AND r.due = (item->>'dueDate')::date;
+    RETURN page || jsonb_build_object('rows', items);
+  END
+  $$;
+ALTER FUNCTION app.money_finance_weekly_actions(text,text,text,boolean) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.money_finance_weekly_actions(text,text,text,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.money_finance_weekly_actions(text,text,text,boolean) TO app_user;

@@ -16,8 +16,8 @@ export const financeWeeklyEntry = registerOp(moneyFinanceWeekly, {
 });
 
 export const financeWeeklyRowsEntry = registerOp(moneyFinanceWeeklyRows, {
-  sql: 'SELECT app.money_finance_weekly_rows($1::text,$2::text,$3::text) AS v',
-  params: i => [i.key, i.revision, i.cursor],
+  sql: 'SELECT app.money_finance_weekly_actions($1::text,$2::text,$3::text,$4::boolean) AS v',
+  params: i => [i.key, i.revision, i.cursor, i.includeReminders === true],
   guard: { allOf: ['cash.view', 'payments.view', 'supplier_payments.view'] },
   map: rows => rows[0]?.v as never,
 });

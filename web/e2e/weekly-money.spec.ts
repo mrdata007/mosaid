@@ -1,4 +1,4 @@
-import { accountGet, cashForecastGet, meCompany, moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { accountGet, cashForecastGet, meCompany, moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivableCheck, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 import { ledgerInvoiceId } from '../src/apps/comptabilite/fixtures';
@@ -87,7 +87,9 @@ for (const lang of ['fr', 'ar'] as const) {
         ...accueilServer(OWNER).filter(({ op }) => op !== moneyDirectorAccess && op !== moneyFinanceWeekly && op !== moneyWeeklyEmail),
         fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
         fixture(moneyFinanceWeekly, { state: 'ready', today: '2026-12-15', monday: '2026-12-14', facts: [...facts] }),
-        fixture(moneyFinanceWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: proof[key] })),
+        fixture(moneyFinanceWeeklyRows, ({ key, includeReminders }) => ({ stale: false, nextCursor: null,
+          rows: proof[key].map((r, i) => key === 'late' && includeReminders && i === 0 ? { ...r, reminderRevision: 'a'.repeat(64) } : r) })),
+        fixture(moneyReceivableCheck, { valid: true }),
         fixture(moneyReceivables, { state: 'empty', today: '2026-12-15', totalCentimes: null, count: 0, rows: [], next: null }),
         fixture(moneyWeeklyEmail, preference),
         fixture(moneySetWeeklyEmail, ({ enabled }) => { subscribed = enabled; return preference(); }),
@@ -157,6 +159,7 @@ for (const lang of ['fr', 'ar'] as const) {
       if (index === 0) {
         await card.locator('div:has(> button[aria-expanded="true"])').screenshot({ path: testInfo.outputPath('proof.png'), scale: 'css' });
         const draft = items.first().getByRole('button');
+        await expect(items.last().getByRole('button')).toHaveCount(0);
         await activate(draft);
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('textbox')).toHaveValue(/FA-21/);
@@ -187,7 +190,9 @@ for (const lang of ['fr', 'ar'] as const) {
     await cash.screenshot({ path: testInfo.outputPath('cash.png'), scale: 'css' });
     const calls = (op: string) => seen.filter(r => r.path === `/v1/op/${op}`).map(r => r.body);
     expect(calls(moneyFinanceWeeklyRows.name)).toHaveLength(4);
-    expect(calls(moneyFinanceWeeklyRows.name)).toEqual(expect.arrayContaining(facts.map(({ key, revision }) => ({ key, revision, cursor: null }))));
+    expect(calls(moneyFinanceWeeklyRows.name)).toEqual(expect.arrayContaining(facts.map(({ key, revision }) =>
+      ({ key, revision, cursor: null, ...(key === 'late' && { includeReminders: true }) }))));
+    expect(calls(moneyReceivableCheck.name)).toEqual([{ invoiceId: proof.late[0]!.id, revision: 'a'.repeat(64) }]);
     expect(calls(cashForecastGet.name)).toContainEqual({ days: 7 });
     expect(calls(moneySetWeeklyEmail.name)).toEqual([{ enabled: true }, { enabled: false }]);
     expect(calls(moneyWeeklyEmail.name).length).toBeGreaterThanOrEqual(3);
