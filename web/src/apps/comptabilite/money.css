@@ -57,7 +57,7 @@
 .o-money__warning {
   margin: 8px 0 0;
   padding: 8px 10px;
-  border: 1px solid var(--o-color-badge-warning, #f59e0b);
+  border: 1px solid var(--o-color-badge-warning);
   border-radius: 6px;
 }
 

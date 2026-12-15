@@ -135,8 +135,8 @@
 }
 
 .mo-onboarding__state[data-state='later'] {
-  background: #fff2d5;
-  color: #654310;
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
 }
 
 .mo-onboarding__hint {
@@ -158,8 +158,8 @@
   margin: 0;
   padding: 0.85rem 1rem;
   border-radius: 0.6rem;
-  background: #fff2d5;
-  color: #654310;
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
 }
 
 .mo-onboarding__button {
@@ -363,8 +363,8 @@ html[data-theme='dark'] .mo-onboarding__state[data-state='done'] {
 
 html[data-theme='dark'] .mo-onboarding__state[data-state='later'],
 html[data-theme='dark'] .mo-onboarding__locked {
-  background: var(--mo-warn-bg, #42301e);
-  color: var(--mo-warn-ink, #ffd28f);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
 }
 
 html[data-theme='dark'] .mo-onboarding__hint {

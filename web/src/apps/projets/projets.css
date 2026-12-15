@@ -176,7 +176,7 @@
 
 .o-pj-dot[data-tone="warning"],
 .o-pj-state[data-state="changes_requested"] {
-  background: #e39c50;
+  background: var(--o-color-warning);
 }
 
 .o-pj-dot[data-tone="danger"],

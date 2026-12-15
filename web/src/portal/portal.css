@@ -10,8 +10,8 @@
   --pt-brand-soft: #e6f3f6;
   --pt-ok: #157347;
   --pt-ok-bg: #e7f6ee;
-  --pt-warn: #9a5b00;
-  --pt-warn-bg: #fff5e0;
+  --pt-warn: #8a2b06; /* = --mo-warn-ink (2026-12-14, no yellow): 7.34:1 on its tint */
+  --pt-warn-bg: #ffe8dd; /* = --mo-warn-bg */
   --pt-danger: #b42318;
   --pt-danger-bg: #fdecec;
   --pt-radius: 12px;

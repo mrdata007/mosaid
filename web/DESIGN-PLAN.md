@@ -69,10 +69,10 @@ Every pill has a short translated word. Reuse Mosaid’s existing status shapes.
 
 | Meaning and cue | Light text / fill | Dark text / fill |
 |---|---|---|
-| Draft · outlined document, dashed edge | `#6B4400 / #FFF4BF` | `#FFDC85 / #41351C` |
+| Draft · outlined document, dashed edge | `#2217A3 / #E7E5FE` | `#A49DFB / #1B1846` |
 | In progress · loop | `#2217A3 / #E7E5FE` | `#D7D3FF / #30295E` |
 | Complete · circle | `#075E39 / #DFF3E9` | `#9DE7BA / #17382D` |
-| Attention · triangle | `#7A4700 / #FDEBD8` | `#FFD28F / #42301E` |
+| Attention · triangle | `#8A2B06 / #FFE8DD` | `#FFB08A / #3A1A0D` |
 | Late or blocked · square | `#9E1029 / #FDE6EA` | `#FFB4C0 / #482432` |
 | Neutral · word and outline | `#3E4052 / #ECECF2` | `#DDDCE7 / #323141` |
 

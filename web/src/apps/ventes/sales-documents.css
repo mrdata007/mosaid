@@ -331,7 +331,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
       border-radius: 50%;
       background: var(--mo-line-strong);
     }
-    [data-tab="draft"]::before { background: var(--design-draft-mark); }
+    [data-tab="draft"]::before { background: var(--design-draft-mark); box-shadow: inset 0 0 0 1.5px var(--design-draft-edge); } /* outlined: not the solid "sent" dot */
     [data-tab="sent"]::before { background: var(--mo-indigo-300); }
     [data-tab="accepted"]::before { background: var(--design-positive-ink); }
     [data-tab="closed"]::before { background: var(--mo-line-strong); }

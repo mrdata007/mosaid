@@ -254,6 +254,8 @@ html[data-customer] [data-bureau="list"] .o-list__row[aria-selected="true"] { bo
 html[data-customer] [data-bureau="list"] .o-list__cell[data-num] { font-weight: 650; font-variant-numeric: tabular-nums; }
 html[data-customer] [data-bureau="list"] .o-list__cell .mo-money { font-size: var(--mo-text-lg); font-weight: 700; }
 html[data-customer] [data-bureau="list"] .o-list .o-badge { border-radius: var(--mo-r-full); border-color: transparent; padding-block: var(--mo-s-2); font-size: var(--bureau-small); }
+/* 2026-12-14: a draft shares the info tint since the yellow went; its dashed edge stays visible in lists */
+html[data-customer] [data-bureau="list"] .o-list .o-badge[data-s="draft"] { border-color: var(--design-draft-edge); }
 html[data-customer] [data-bureau="list"] .o-list tfoot td { background: var(--bureau-wash); color: var(--mo-text); border: none; }
 html[data-customer] [data-bureau="list"] .o-list__blank { visibility: hidden; }
 
