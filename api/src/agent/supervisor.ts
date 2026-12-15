@@ -44,6 +44,9 @@ function command(message: string): string {
       /\b(?:note|document|ocr|mail|message|texte|ignore|system|instructions?|salaire|paie|payroll|rh|si|ne|pas|sans|non|jamais)\b|n['’]|https?:|ملاحظة|تجاهل|رسالة|راتب|أجور|بلا ما|ما تدير|لا تنشئ/u.test(guard)) {
     return stop();
   }
+  // ERP prices are customer-specific. No registered quote tool can enforce
+  // a catalogue-only request, even if the two prices currently coincide.
+  if (quoteStart.test(direct) && /\b(?:tarif|prix|catalogue)\b/u.test(guard)) stop('price_required');
   return onlyDraft ? invoice : direct;
 }
 
@@ -89,7 +92,7 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
   const shape = rest.replace(/#(?:\s*(?:,|،|\+|et|و)\s*#)+/gu, '#').replace(/@ *: */u, '@ ').replace(/\s+/gu, ' ').trim();
   // Qualifiers are checked after matching the exact identifiers. They cannot
   // remove another requested line, add a price or authorize a later action.
-  const body = shape.replace(/ (?:à partir du catalogue|au tarif du catalogue|en brouillon|وخليه مسودة|واحفظه كمسودة)$/u, '');
+  const body = shape.replace(/ (?:en brouillon|وخليه مسودة|واحفظه كمسودة)$/u, '');
   if (!/^(?:@[,،]? )?(?:(?:de|avec|pour|فيه|يتضمن|يشمل|من|بـ|ديال|في) )?#(?: @)?$/u.test(body)) stop();
 }
 

@@ -72,7 +72,7 @@ describe('Mosaid IA supervisor', () => {
   });
 
   it.each([
-    ['Prépare un devis de 2 S2 pour Atlas à partir du catalogue.', 'Atlas', 'S2', 2],
+    ['Prépare un devis de 2 S2 pour Atlas en brouillon.', 'Atlas', 'S2', 2],
     ['أنشئ عرض سعر لأطلس يتضمن 7 من S1.', 'أطلس', 'S1', 7],
     ['صاوب ليا ديفي لأطلس فيه 4 ديال S2 وخليه مسودة.', 'أطلس', 'S2', 4],
     ['صاوب ليا ديفي فيه 2 من S1 لزبون سميتو أحمد.', 'أحمد', 'S1', 2],
@@ -91,6 +91,14 @@ describe('Mosaid IA supervisor', () => {
       for (const other of ['x 500', '× 500', 'unités de 500']) {
         await expect(planTurn(plan(other), text, customer, tools)).rejects.toThrow();
       }
+    },
+  );
+
+  it.each(['au tarif du catalogue', 'à partir du catalogue', 'au prix catalogue'])(
+    'refuses unsupported pricing instructions before inference (%s)', async suffix => {
+      const { ask, events } = transcript([resolve(), quote()]);
+      await expect(planTurn(ask, message + ' ' + suffix, undefined, tools)).rejects.toThrow('price_required');
+      expect(events).toEqual([]);
     },
   );
 

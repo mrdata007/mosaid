@@ -149,4 +149,28 @@ describe('authenticated agent messages and decisions', () => {
     expect(calls).toBe(5);
     expect(await count()).toEqual(before);
   });
+  it('never substitutes customer-specific pricing for an explicit catalogue price',async()=>{
+    const before=await count();
+    calls=0;
+    item='Chaise';
+    const explicit=async()=>{
+      const n=calls;
+      const events=await stream({...request(),message:request().message+' au tarif du catalogue.'});
+      expect(events.some(e=>e.preview)).toBe(false);
+      expect(events.at(-1)).toMatchObject({state:'blocked',code:'price_required'});
+      expect(calls).toBe(n);
+    };
+    await explicit();
+    await db.asUser(company.as('owner'),async q=>{
+      const [list]=await q<{id:string}>('SELECT app.save_price_list($1::jsonb)::text AS id',[JSON.stringify({name:'Gros'})]);
+      await q('SELECT app.save_price_list_rule($1::jsonb)',[JSON.stringify({
+        price_list_id:list!.id,item_id:company.chair,fixed_price_centimes:125000,
+      })]);
+      await q('SELECT app.set_customer_price_list($1,$2)',[company.p.customer,list!.id]);
+    });
+    const ordinary=await stream(request());
+    expect(ordinary.find(e=>e.preview)?.preview.amounts.at(-1).centimes).toBe(300000);
+    await explicit();
+    expect(await count()).toEqual(before);
+  });
 });
