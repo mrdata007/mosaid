@@ -79,7 +79,7 @@ const COL = {
   stage: { id: 'stage', labelKey: ck('columns.stage'), widget: 'text', value: (r: OppRow) => stageLabel(r.stageName), width: 130 },
   revenue: { id: 'revenue', labelKey: ck('columns.revenue'), widget: 'money', value: (r: OppRow) => r.expectedRevenueCentimes, sort: 'expected_revenue', groupSum: 'htCentimes', groupSumLabelKey: ck('columns.totalEstimated'), width: 150, emphasis: true },
   close: { id: 'close', labelKey: ck('columns.close'), widget: 'date', value: (r: OppRow) => r.expectedClose, sort: 'expected_close', width: 120, optional: 'show' },
-  activity: { id: 'activity', labelKey: ck('columns.activity'), widget: 'activity', value: (r: OppRow) => r.activityState, width: 90, optional: 'show' },
+  activity: { id: 'activity', phoneLabel: true, labelKey: ck('columns.activity'), widget: 'activity', value: (r: OppRow) => r.activityState, width: 90, optional: 'show' },
   state: {
     id: 'state',
     labelKey: ck('columns.state'),
@@ -90,7 +90,7 @@ const COL = {
     optional: 'hide',
   },
   nextActivity: { id: 'nextActivity', labelKey: ck('columns.nextActivity'), widget: 'text', value: (r: OppRow) => (r.nextActivity ? r.nextActivity.summary || activityTypeLabel(r.nextActivity.typeName) : null), width: 200 },
-  nextDate: { id: 'nextDate', labelKey: ck('columns.nextDate'), widget: 'date', value: (r: OppRow) => r.nextActivity?.dueDate ?? null, width: 120, danger: (r: OppRow) => r.activityState === 'overdue' },
+  nextDate: { id: 'nextDate', sort: 'next_activity', labelKey: ck('columns.nextDate'), widget: 'date', value: (r: OppRow) => r.nextActivity?.dueDate ?? null, width: 120, danger: (r: OppRow) => r.activityState === 'overdue' },
 } satisfies Record<string, ColumnDef<OppRow>>;
 
 const listBase = {
@@ -122,6 +122,9 @@ export const PIPELINE_LIST = defineList({
 export const ACTIVITES_LIST = defineList({
   ...listBase,
   key: 'crm.mesActivites',
+  sortFields: [...listBase.sortFields, 'next_activity'],
+  defaultSort: { field: 'next_activity', dir: 'asc' },
+  phoneOrder: ['name', 'nextActivity', 'nextDate', 'activity', 'contact', 'stage', 'salesperson', 'revenue'],
   emptyHelp: { titleKey: 'crm:listEmpty.activitiesTitle', bodyKeys: ['crm:listEmpty.activitiesHelp'] },
   columns: [COL.name, COL.nextActivity, COL.nextDate, COL.activity, COL.contact, COL.salesperson, COL.stage, COL.revenue] as ColumnDef<OppRow>[],
   search: { ...OPP_SEARCH, defaultFilters: ['my_activities'] },

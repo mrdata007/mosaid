@@ -177,7 +177,8 @@ it('live menu and direct routes require ledger.view, no report calls without it'
 
 it('reports no books before activation instead of showing zero balances', async () => {
   const { calls } = mount('balance-cgnc', [fixture(ledgerSettings, { ...settings, live: false, liveAt: null, booksStart: null })]);
-  expect(await screen.findByText(/pas encore activée/)).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Activer la comptabilité' })).toBeInTheDocument();
+  expect(screen.getByText('Choisissez le mois de démarrage.')).toBeInTheDocument();
   expect(calls(ledgerTrialBalance.name)).toHaveLength(0);
 });
 

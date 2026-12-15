@@ -1,4 +1,6 @@
 {
+  "seePending": "Voir les feuilles à valider",
+  "emptyExport": "Le CSV ne contient aucun pointage validé pour ce mois.",
   "app": "Pointage",
   "menu": {
     "appel": "Appel du jour",

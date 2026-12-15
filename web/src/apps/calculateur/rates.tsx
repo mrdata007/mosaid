@@ -73,7 +73,7 @@ export function RatesPage() {
           )}
           <form className="o-calc-pricing" onSubmit={(e) => { e.preventDefault(); void add(); }}>
             <h3>{t('rates.add')}</h3>
-            <label className="o-field__label">{t('rates.labelFr')}<input className="o-field__input" value={draft.labelFr} onChange={(e) => setDraft({ ...draft, labelFr: e.target.value })} /></label>
+            <label className="o-field__label">{t('rates.labelFr')}<input className="o-field__input" required value={draft.labelFr} onChange={(e) => setDraft({ ...draft, labelFr: e.target.value })} /></label>
             <label className="o-field__label">{t('rates.labelAr')}<input className="o-field__input" dir="rtl" value={draft.labelAr} onChange={(e) => setDraft({ ...draft, labelAr: e.target.value })} /></label>
             <label className="o-field__label">{t('rates.kind')}
               <select className="o-field__input" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as typeof draft.kind })}>
@@ -81,7 +81,7 @@ export function RatesPage() {
               </select>
             </label>
             <label className="o-field__label">{t('rates.unit')}<input className="o-field__input" dir="ltr" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} /></label>
-            <label className="o-field__label">{t('rates.amount')}<input className="o-field__input" dir="ltr" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
+            <label className="o-field__label">{t('rateUnit', { unit: draft.unit.trim() || 'u' })}<input required className="o-field__input" dir="ltr" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
             {bad && <p className="o-calc-note" data-tone="danger">{t('rates.bad')}</p>}
             <button type="submit" className="o-btn o-btn--primary" disabled={write.busy}>{t('rates.save')}</button>
           </form>

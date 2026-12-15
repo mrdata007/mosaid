@@ -31,6 +31,8 @@ export interface SettingBox {
   text?: string;
   /** A live text value the person types (SettingsDef.live strings[key], e.g. the invoice number format). */
   input?: string;
+  validateText?: (value: string) => LabelKey | null;
+  previewText?: (value: string) => string;
   /**
    * With `input`: the value is one of these choices, drawn as radio buttons instead of a text field (e.g. 0727
    * "Votre société récupère-t-elle la TVA sur ses achats ?" Oui = 'ht' / Non = 'ttc'). Read only: the chosen label.

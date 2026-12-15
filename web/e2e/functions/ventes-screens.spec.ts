@@ -220,7 +220,7 @@ test('ventes: screens', async ({ browser }) => {
   });
   await m.row('Ventes incitatives', 'Liste vide + aide', async () => {
     await go('/a/ventes/ventes-incitatives');
-    await expect(page!.getByText(/Aucune vente incitative Ã  rÃ©aliser/)).toBeVisible();
+    await expect(page!.getByText(/Aucune vente complémentaire/)).toBeVisible();
   });
 
   // ---- Produits ----

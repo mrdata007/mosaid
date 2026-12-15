@@ -174,7 +174,7 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
       onClick={manual.onToggle}
     >
       <PencilIcon className="o-calc-door__icon" />
-      <span>{t('home.manual')}</span>
+      <span>{t(box === 'none' ? 'createQuote' : 'home.manual')}</span>
     </button>
   );
   const entries = more.length > 0 && (

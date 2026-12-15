@@ -53,6 +53,8 @@ function Totals() {
   const label = useLabel();
   const q = useOp(instrumentsAlerts, { asOf: null }, { retry: false });
   const f = q.data?.issuedFollowup ?? null;
+  if (f && [f.inCirculation, f.dueSoon, f.cashedThisMonth].every(g => g.count === 0 && g.totalCentimes === 0))
+    return <p className="o-pf-note">{label('compta:noIssued')} <Money centimes={0} /></p>;
   const card = (id: string, name: string, g: { count: number; totalCentimes: number } | null) => (
     <div className="o-pf-card" data-testid={`issued-total-${id}`}>
       <span className="o-pf-card__name">{name}</span>
@@ -84,7 +86,7 @@ export function ChequesEmis() {
     const rows = issuedRowsFor(q.data, status);
     body = (
       <>
-        <div className="o-pf-chips" role="group" aria-label={label(k('columns.status'))}>
+        {q.data.length > 0 && <div className="o-pf-chips" role="group" aria-label={label(k('columns.status'))}>
           <button type="button" aria-pressed={status === null} onClick={() => setStatus(null)}>
             {chipText(label(k('all')), q.data.length)}
           </button>
@@ -93,7 +95,7 @@ export function ChequesEmis() {
               {chipText(label(k(`status.${s}`)), counts[s])}
             </button>
           ))}
-        </div>
+        </div>}
         {rows.length === 0 ? (
           <Empty help={label(k('empty'))} />
         ) : (
@@ -157,6 +159,7 @@ export function ChequesEmis() {
         <p className="o-pf-note" role="note">
           {label(k('note'))}
         </p>
+        {q.data?.length === 0 && body}
         <Totals />
         <ChequeAlertsBanner />
         <div className="o-pf-header__actions">
@@ -164,7 +167,7 @@ export function ChequesEmis() {
             {label('compta:portefeuille.export' as LabelKey)}
           </button>
         </div>
-        {body}
+        {q.data?.length !== 0 && body}
       </div>
     </div>
   );

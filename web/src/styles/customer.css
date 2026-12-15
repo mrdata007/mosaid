@@ -511,6 +511,39 @@ html[data-customer]:lang(ar) {
   flex: 1 1 0;
   flex-wrap: nowrap;
   min-inline-size: 0;
+  column-gap: var(--mo-s-1);
+}
+.design-path .o-navbar__sections .o-navbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--mo-tap-min);
+  padding-inline: var(--mo-s-3);
+  border-radius: var(--mo-s-2);
+  font-weight: 600;
+}
+.design-path .o-navbar__sections:has(> :nth-child(7 of [data-section])) .o-navbar__item { padding-inline: var(--mo-s-2); }
+@media (width < 84em) {
+  .design-path .o-navbar__sections[data-app="paie"]:has(> :nth-child(6 of [data-section])) .o-navbar__item {
+    font-size: var(--mo-text-sm);
+    padding-inline: var(--mo-s-1);
+  }
+}
+.design-path .o-navbar__sections button.o-navbar__item::after {
+  content: "";
+  inline-size: .4em;
+  block-size: .4em;
+  border-block-end: .12em solid;
+  border-inline-end: .12em solid;
+  transform: translateY(-.1em) rotate(45deg);
+}
+.design-path .o-navbar__sections button.o-navbar__item:dir(rtl)::after { transform: translateY(-.1em) rotate(-45deg); }
+.design-path .o-navbar__sections [data-current] .o-navbar__item,
+.design-path .o-menu__item[aria-current="page"] {
+  color: var(--design-selected-ink);
+  background: var(--design-selected);
+  box-shadow: inset 0 -.18em var(--design-accent);
+  font-weight: 700;
 }
 .design-path .o-navbar__sections > li { flex: none; }
 /* before the first fit (Navbar AppSections): one row, nothing drawn past its end */
@@ -1699,3 +1732,15 @@ html[data-customer] .o-app[data-hue="teal"] .o-app__icon { background: var(--mo-
 html[data-customer] .o-app[data-hue="pink"] .o-app__icon { background: var(--mo-app-pink); }
 html[data-customer] .o-app[data-hue="slate"] .o-app__icon { background: var(--mo-app-slate); }
 html[data-customer] .o-app__icon .design-app-icon { color: var(--design-sheet); }
+
+.o-btn.o-pa-none { max-inline-size: 100%; white-space: normal; block-size: auto; overflow-wrap: anywhere; padding-block: var(--mo-s-2); }
+
+.o-activity-text { font-size: .875em; margin-inline-start: var(--mo-s-1); }
+.o-kanban__card--image:not(:has(.o-kanban__image)) { grid-template-columns: minmax(0,1fr); }
+.o-kanban__card--picture .o-kanban__picture { inline-size: 2.75rem; block-size: 2.75rem; flex: none; }
+.o-kanban__card--picture .o-kanban__picture svg { max-inline-size: 100%; max-block-size: 100%; }
+.o-kanban__card--picture .o-kanban__line, .o-kanban__card--picture .o-kanban__counters { flex-wrap: wrap; gap: var(--mo-s-2); }
+.o-summary-controls { display: flex; flex-wrap: wrap; padding: var(--mo-s-3); gap: var(--mo-s-3); align-items: center; }
+.o-field__input.o-stage-jump { inline-size: auto; max-inline-size: 100%; min-block-size: var(--mo-tap-min); }
+.o-pj-board-content:has(.o-stage-jump) { display: flex; flex-direction: column; align-items: stretch; }
+.o-pj-board-content .o-stage-jump { align-self: start; }

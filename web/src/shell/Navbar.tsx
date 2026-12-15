@@ -43,6 +43,7 @@ const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
 
 function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number; icons?: boolean }) {
   const label = useLabel();
+  const current = useMatch('/a/:app/:action/*')?.params.action;
   return (
     <>
       {nodes.map((n) => {
@@ -57,6 +58,7 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
             key={n.id}
             role="menuitem"
             className={depth > 0 ? 'o-menu__item o-menu__item--indent' : 'o-menu__item'}
+            aria-current={current === n.action ? "page" : undefined}
             to={`/a/${app.id}/${n.action}`}
             onClick={close}
           >
@@ -80,12 +82,35 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
 // the row's measuring (row-fit.ts) is its own small chunk; once loaded it runs in the layout effect, before paint
 let rowFitModule: typeof import('./row-fit') | null = null;
 
+/** Condense the long public procurement menu after filtering permissions.
+ * Alerts and the tender board stay one click away. The phone menu already stacks. */
+function procurementSections(menu: MenuNode[]): MenuNode[] {
+  const sections: MenuNode[] = [];
+  const groups = [
+    { id: 'contrats', keys: ['contrats', 'cautions', 'decomptes', 'paiements'] },
+    { id: 'echeances', keys: ['echeances', 'pieces'] },
+  ];
+  for (const node of menu) {
+    const group = groups.find(g => g.keys.includes(node.id));
+    if (!group) {
+      sections.push(node);
+      continue;
+    }
+    const children = menu.filter(n => group.keys.includes(n.id));
+    if (node !== children[0]) continue;
+    sections.push(children.length > 1 ? { id: group.id, labelKey: node.labelKey, children } : node);
+  }
+  return sections;
+}
+
 function AppSections({ app }: { app: AppDef }) {
   const { t, i18n } = useTranslation('shell');
   const granted = usePermissions();
   const hidden = useHiddenActions(app.id);
   const label = useLabel();
-  const sections = visibleMenu(app, granted, showStubs(), hidden);
+  const menu = visibleMenu(app, granted, showStubs(), hidden);
+  // screen audit (#688): Marchés publics groups its contract and deadline entries; the rest of a long row goes to « Plus »
+  const sections = !showStubs() && app.id === 'marches' && menu.length > 7 ? procurementSections(menu) : menu;
   const current = useMatch('/a/:app/:action/*')?.params.action;
   const active = activeSection(sections, current);
   const list = useRef<HTMLUListElement>(null);
@@ -116,11 +141,11 @@ function AppSections({ app }: { app: AppDef }) {
   const overflow = sections.filter((_, i) => !shown.includes(i));
   return (
     // until the row is measured (row-fit.ts may still be on its way) it shows only what fits: no spill past its end
-    <ul className="o-navbar__sections" ref={list} data-fitting={kept ? undefined : ''}>
+    <ul className="o-navbar__sections" ref={list} data-app={app.id} data-fitting={kept ? undefined : ''}>
       {/* Mosaid Finance: its Bêta name leads the row (not an entry: row-fit.ts takes its width off the room) */}
       {app.id === 'finance' && sections.length > 0 && <li className="o-menu__header"><FinanceName /></li>}
       {sections.map((section, i) => (
-        <li key={section.id} data-section="" hidden={!shown.includes(i)}>
+        <li key={section.id} data-section="" data-current={i === active || undefined} hidden={!shown.includes(i)}>
           {section.action ? (
             <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`} aria-current={i === active ? 'page' : undefined}>
               {label(section.labelKey)}

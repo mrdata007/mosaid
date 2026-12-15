@@ -178,6 +178,9 @@ export * from './ops/terms.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals a person decides)
 import { AI_DRAFTS_OPS } from './ops/ai-drafts.js';
 export * from './ops/ai-drafts.js';
+// 1535: Mosaid IA agent runtime (threads, steps, the approval queue; internal loop ops in AGENT_INTERNAL_OPS)
+import { AGENT_OPS } from './ops/agent.js';
+export * from './ops/agent.js';
 // Calculateur de devis (1400-1414)
 import { CALC_OPS } from './ops/calc.js';
 import { CALC_ANNEX_OPS } from './ops/calc-annex.js';
@@ -250,6 +253,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...TERMS_OPS,
   // 1310: Mosaid IA drafts (ai_drafts.*)
   ...AI_DRAFTS_OPS,
+  // 1535: Mosaid IA agent runtime (agent.*)
+  ...AGENT_OPS,
   // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
   ...CALC_OPS,
   ...CALC_CONNECTION_OPS,

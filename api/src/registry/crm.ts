@@ -90,6 +90,8 @@ export const CRM_ENTRIES = [
                      CASE WHEN $5::text = 'expected_revenue' AND $6::text = 'desc' THEN b.expected_revenue_centimes END DESC,
                      CASE WHEN $5::text = 'expected_close' AND $6::text = 'asc' THEN b.expected_close END ASC NULLS LAST,
                      CASE WHEN $5::text = 'expected_close' AND $6::text = 'desc' THEN b.expected_close END DESC NULLS LAST,
+                     CASE WHEN $5::text = 'next_activity' AND $6::text = 'asc' THEN b.next_due END ASC NULLS LAST,
+                     CASE WHEN $5::text = 'next_activity' AND $6::text = 'desc' THEN b.next_due END DESC NULLS LAST,
                      CASE WHEN $5::text = 'priority' AND $6::text = 'asc' THEN b.priority END ASC,
                      CASE WHEN $5::text = 'priority' AND $6::text = 'desc' THEN b.priority END DESC,
                      CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN lower(b.name) END ASC,

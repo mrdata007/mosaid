@@ -495,6 +495,24 @@
   text-overflow: clip;
 }
 
+.o-list__open {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: var(--mo-tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-primary);
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.o-list__open:hover { text-decoration: underline; }
+.o-list__field > .o-list__open { margin-inline-start: auto; }
+
 /* a date with its time: the time may go under the date, each part whole */
 .o-list .o-list__cell[data-whole] .o-cell__date {
   white-space: normal;

@@ -11,11 +11,12 @@ import {
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Availability } from './Availability';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { formatDateValue } from '../../../views/list/widgets';
-import { Empty, Loading, useToast } from '../../../views/states/states';
+import { Loading, useToast } from '../../../views/states/states';
 import './finance.css';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -42,8 +43,8 @@ export function FinanceSettingsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   if (status.isPending) return <Loading rows={4} />;
-  if (!status.data?.available) return <Empty title={t('financeAgent.unavailableTitle')} />;
-  if (!status.data.isOwner) return <Empty title={t('financeAgent.ownerOnly')} />;
+  if (!status.data?.available) return <Availability title={t('financeAgent.settingsTitle')} reason={t('financeAgent.unavailableTitle')} />;
+  if (!status.data.isOwner) return <Availability title={t('financeAgent.settingsTitle')} reason={t('financeAgent.ownerOnly')} />;
 
   const d = status.data;
   const weekday = weekdayDraft ?? d.letterWeekday;

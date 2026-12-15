@@ -119,6 +119,8 @@ test('graph: Chart.js draws under the app CSP (no style or script refused)', asy
   });
   await page.goto('/a/ventes/devis?view=graph');
   await settle(page);
+  await expect(page.locator('.o-graph-bars li').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Graphique linéaire' }).click();
   await expect(page.locator('.o-graph canvas')).toBeVisible();
   expect(refused).toEqual([]);
 });
@@ -143,7 +145,7 @@ for (const view of ['calendar', 'pivot', 'graph', 'activity'] as const) {
       const loaded = {
         calendar: '.o-cal__event',
         pivot: '.o-pivot__cell',
-        graph: '.o-graph canvas',
+        graph: '.o-graph-bars li',
         activity: '.o-activity-content .o-state--empty',
       };
       await expect(page.locator(loaded[view]).first()).toBeVisible();

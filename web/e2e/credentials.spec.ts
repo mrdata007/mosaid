@@ -180,6 +180,7 @@ test('wrong sheet: one plain sentence, the password field emptied, still on the 
 });
 
 test('admin: Générer des identifiants (PIN) -> the access sheet shown once, gone after close', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-20T10:00:00Z'));
   const s = adminServer({});
   const OWNER = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage', 'partners.view'];
   const demo = demoFixtures().filter((f) => f.op !== mePermissions && f.op !== devicesList && f.op !== meCompany);

@@ -27,6 +27,8 @@ export interface ListGroupData {
 
 export interface ListTableProps<Row> {
   phoneCards?: boolean;
+  /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
+  phoneOrder?: readonly string[];
   /** Preserve the metadata of a document when the panel reduces the space for columns. */
   documentPanel?: boolean;
   columns: ColumnDef<Row>[];
@@ -50,6 +52,7 @@ export interface ListTableProps<Row> {
   onSelect: (id: string) => void;
   onSelectPage: () => void;
   onOpen: (id: string, row: Row) => void;
+  openRowLabel?: LabelKey | undefined;
   /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
   minRows?: number | undefined;
   /** Optional inline expandable detail below a row (e.g. W3-D Stock per store). */
@@ -90,7 +93,12 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const phone = useMediaQuery('(width < 48em)');
   const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
-  const ordered = phone && !showStubs() && p.columns.length
+  const priority = phone && !showStubs() && !p.groups ? p.phoneOrder : undefined;
+  const rank = (c: ColumnDef<Row>) => {
+    const index = priority?.indexOf(c.id) ?? -1;
+    return index < 0 ? p.columns.length + (priority?.length ?? 0) : index;
+  };
+  const ordered = priority ? [...p.columns].sort((a, b) => rank(a) - rank(b)) : phone && !showStubs() && p.columns.length
     ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
@@ -245,18 +253,46 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
   };
 
+  const unit = priority && columns.some(c => c.widget === 'number') ? columns.find(c => c.id === 'unit') : undefined;
   const renderRow = (r: Row) => {
     const id = p.rowId(r);
     const sel = p.selected.has(id);
     const expand = !showStubs() ? p.rowExpand : undefined;
     const isExpanded = expand !== undefined && (p.expandedRows?.has(id) ?? false);
     const Detail = expand?.render;
+    const openButton = p.openRowLabel && (
+      <button type="button" className="o-list__open" onClick={e => { e.stopPropagation(); p.onOpen(id, r); }}>
+        {label(p.openRowLabel)}
+      </button>
+    );
     const tr = (
-      <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
+      <tr key={id} className="o-list__row" data-labelled={priority ? true : undefined} aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
-        {columns.map((c, ci) => (
+        {priority ? columns.map((c, ci) => {
+          const value = c.value(r);
+          if (c === unit || (ci && c.widget !== 'money' && (value == null || value === '' || (c.widget === 'activity' && value === 'none')))) return null;
+          const withUnit = unit && c.widget === 'number' && value != null;
+          const names = c.id === 'assignees' && typeof value === 'string' ? value.split(', ') : [];
+          return (
+            <td className="o-list__field" key={c.id} data-col={c.id} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
+              {!ci && expand && (
+                <button type="button" className="o-list__expand" aria-expanded={isExpanded} aria-label={label(expand.labelKey)}
+                  onClick={e => { e.stopPropagation(); p.onToggleRow?.(id); }}>
+                  <ChevronIcon className={isExpanded ? 'o-list__caret o-list__caret--open' : 'o-list__caret'} />
+                </button>
+              )}
+              {ci > 0 && <span className="o-list__term">{label(c.labelKey)}</span>}
+              <span className="o-list__value" dir={c.id === 'code' || withUnit ? 'ltr' : undefined}>
+                {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : <Cell col={c} row={r} />}
+                {withUnit && <> <Cell col={unit} row={r} /></>}
+              </span>
+              {!ci && openButton}
+              {c.phoneDetail && <c.phoneDetail row={r} />}
+            </td>
+          );
+        }) : columns.map((c, ci) => (
           <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
@@ -279,6 +315,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             ) : (
               <Cell col={c} row={r} />
             )}
+            {!ci && openButton}
             {partner && c === columns[0] && <small className="o-list__partner"><bdi>{String(partner.value(r) ?? '')}</bdi></small>}
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">
