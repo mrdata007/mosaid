@@ -25,6 +25,11 @@
   color: var(--o-color-link);
 }
 
+.o-m2o__open svg {
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+}
+
 a.o-field__text--link {
   text-decoration: none;
 }

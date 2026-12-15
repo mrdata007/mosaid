@@ -508,7 +508,6 @@ html[data-customer] [data-bureau="list"] .o-facet {
   background: var(--bureau-tint);
   color: var(--bureau-link);
 }
-html[data-customer] [data-bureau="list"] .o-facet__kind { align-self: stretch; block-size: auto; flex: none; }
 html[data-customer] [data-bureau="list"] .o-facet__values { white-space: normal; overflow-wrap: anywhere; }
 html[data-customer] [data-bureau="list"] .o-facet__remove {
   flex: none;
@@ -516,10 +515,7 @@ html[data-customer] [data-bureau="list"] .o-facet__remove {
   min-block-size: var(--bureau-hit);
   color: inherit;
 }
-html[data-customer] [data-bureau="list"] .o-facet__remove:focus-visible {
-  outline: var(--mo-s-1) solid currentColor;
-  outline-offset: calc(-1 * var(--mo-s-2));
-}
+html[data-customer] [data-bureau="list"] .o-facet__remove:focus-visible { outline: var(--mo-s-1) solid currentColor; }
 
 /* Keep the natural width of a column, including narrow viewports and long names. */
 html[data-customer] [data-bureau="list"] .o-list :is(.o-list__label,td[data-wrap] > :first-child,.o-list__expand-cell) {

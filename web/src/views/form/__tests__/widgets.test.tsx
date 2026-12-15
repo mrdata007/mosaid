@@ -137,8 +137,20 @@ describe('widgets: edit', () => {
     render(<Harness field={def('tags')} initial={['a']} />);
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ajouter' }), 'b');
     expect(value()).toEqual(['a', 'b']);
-    await userEvent.click(screen.getByRole('button', { name: 'Retirer a' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer Alpha' }));
     expect(value()).toEqual(['b']);
+  });
+
+  it('names tag buttons from their visible text and keeps the original ids when a label is missing', async () => {
+    const id = '00000000-0000-4000-8075-000000000001';
+    render(<Harness field={def('tags')} initial={['b', id]} />);
+    expect(screen.getByText('Bêta')).toBeVisible();
+    expect(screen.getByText('Étiquette 2')).toBeVisible();
+    expect(screen.queryByRole('button', { name: new RegExp(id) })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer Étiquette 2' }));
+    expect(value()).toEqual(['b']);
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer Bêta' }));
+    expect(value()).toEqual([]);
   });
 
   it('many2one: type, arrows, Enter', async () => {

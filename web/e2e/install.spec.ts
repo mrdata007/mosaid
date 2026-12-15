@@ -101,6 +101,16 @@ test.describe('Accueil install card, phone', () => {
   test.beforeEach(() => test.skip(!phoneOnly(), 'phone frame only'));
   test.use({ userAgent: ANDROID_CHROME });
 
+  test('install targets leave room for a thumb on both the guide link and dismiss button', async ({ page }) => {
+    await open(page, '/a/accueil/accueil?lang=ar');
+    const card = page.locator('[data-install-card]');
+    await expect(card).toBeVisible();
+    for (const control of [card.getByRole('link'), card.getByRole('button')]) {
+      const box = (await control.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
+    }
+  });
+
   test('shown on a phone, closed once and gone after a reload', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, '/a/accueil/accueil');
@@ -135,6 +145,13 @@ test.describe('phone hint on a computer', () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: () => Promise.reject(new Error('none')), enumerateDevices: () => Promise.resolve([]) }, configurable: true });
     });
+  });
+
+  test('install targets give the desktop guide link a full control height', async ({ page }) => {
+    await open(page, '/a/inventaire/stock', STOREKEEPER);
+    const link = page.locator('[data-phone-hint="unavailable"]').first().getByRole('link');
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 
   test('French: the scan spot says to use the phone app, and links to the guide', async ({ page }) => {

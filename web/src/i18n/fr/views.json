@@ -193,6 +193,7 @@
     "tabs": "Onglets",
     "more": "Plus",
     "removeTag": "Retirer {{tag}}",
+    "unnamedTag": "Étiquette {{position}}",
     "addTag": "Ajouter",
     "datePlaceholder": "jj/mm/aaaa",
     "chooseFile": "Choisir un fichier",

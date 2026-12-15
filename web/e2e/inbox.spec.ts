@@ -24,6 +24,21 @@ async function open(page: Page, path: string, permissions: string[] = OFFICE): P
 
 const opBodies = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`).map((r) => r.body);
 
+test('Inbox categories are touch sized with a visible current choice', async ({ page, isMobile }) => {
+  await open(page, '/a/inbox/boite');
+  const choices = page.locator(isMobile ? '.o-inbox__choose' : '.o-inbox__filter');
+  await expect(choices.first()).toBeVisible();
+  for (const choice of await choices.all()) {
+    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+  }
+  if (!isMobile) {
+    const current = page.locator('.o-inbox__filter[aria-current]');
+    await expect(current).toHaveCount(1);
+    const idle = await page.locator('.o-inbox__filter:not([aria-current])').first().evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(current).not.toHaveCSS('background-color', idle);
+  }
+});
+
 test('the tile opens the inbox; upload a page; the new item opens with its page', async ({ page }) => {
   const seen = await open(page, '/');
   await page.getByRole('link', { name: 'Boîte de réception', exact: true }).click();

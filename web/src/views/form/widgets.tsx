@@ -164,16 +164,22 @@ function Widget<D, R>({
       const v = Array.isArray(value) ? (value as string[]) : [];
       return (
         <div className="o-tags" id={id}>
-          {v.map((tag) => (
-            <span key={tag} className="o-tag">
-              {options.find((o) => o.value === tag)?.label ?? tag}
-              {!readOnly && (
-                <button type="button" className="o-tag__remove" aria-label={t('form.removeTag', { tag })} onClick={() => onChange(v.filter((x) => x !== tag))}>
-                  <CloseIcon />
-                </button>
-              )}
-            </span>
-          ))}
+          {v.map((tag, index) => {
+            const name = options.find((o) => o.value === tag)?.label ?? tag;
+            const text = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(name)
+              ? t('form.unnamedTag', { position: index + 1 })
+              : name;
+            return (
+              <span key={tag} className="o-tag">
+                <bdi>{text}</bdi>
+                {!readOnly && (
+                  <button type="button" className="o-tag__remove" aria-label={t('form.removeTag', { tag: text })} onClick={() => onChange(v.filter((x) => x !== tag))}>
+                    <CloseIcon />
+                  </button>
+                )}
+              </span>
+            );
+          })}
           {!readOnly && (
             <select className="o-field__input o-tags__add" aria-label={t('form.addTag')} value="" onChange={(e) => e.target.value && onChange([...v, e.target.value])}>
               <option value="" />
