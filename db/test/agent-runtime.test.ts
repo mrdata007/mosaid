@@ -207,8 +207,16 @@ describe('the loop writes (allowed under app.ai_channel)', () => {
     const th = await openThread(ctx(A, outsider));
     await expect(propose(ctx(A, outsider), th)).rejects.toThrow('forbidden_role');
     const t2 = await openThread(owner);
-    await expect(propose(owner, t2, { perm: 'payroll.post' })).rejects.toThrow('forbidden_role');
-    await expect(propose(owner, t2, { ops: ['payroll.run_post'] })).rejects.toThrow('forbidden_role');
+    // the pay / HR wall (app._agent_pay_hr), for the permission and for every op, before anything else
+    for (const perm of ['payroll.post', 'payroll.view', 'wages.edit', 'wages.view', 'employees.edit', 'employees.view', 'attendance.approve', 'attendance.draft', 'timesheets.approve', 'timesheets.log']) {
+      await expect(propose(owner, t2, { perm }), perm).rejects.toThrow('forbidden_role');
+    }
+    for (const op of ['payroll.run_post', 'payroll_transfer', 'employees.set_wage', 'employees.save', 'workers.save', 'payslips.generate', 'pay_runs.post',
+      'salary_advances.give', 'attendance.day_correct', 'timesheets.validate', 'company.set_payroll_enabled', 'inbox.release_from_rh']) {
+      await expect(propose(owner, t2, { ops: ['invoices.create_from_order', op] }), op).rejects.toThrow('forbidden_role');
+    }
+    // the reviewer's case: employees.set_wage under wages.edit
+    await expect(propose(owner, t2, { perm: 'wages.edit', ops: ['employees.set_wage'] })).rejects.toThrow('forbidden_role');
     await expect(propose(owner, t2, { perm: 'no.such_code' })).rejects.toThrow('invalid_input');
     for (let i = 0; i < 8; i++) await propose(owner, t2);
     await expect(propose(owner, t2)).rejects.toThrow('too_many');
@@ -404,6 +412,12 @@ describe('commit exactly once', () => {
     await begin(owner, p.action);
     await expect(finish(ctx(A, seller), p.action, 'executed')).rejects.toThrow('forbidden_role');
     await expect(finish(owner, p.action, 'retry')).rejects.toThrow('invalid_input');
+    // result refs are shape-checked as step refs are: exactly {type, id}, a uuid id, a short code type
+    for (const bad of [[{ type: 'invoice' }], [{ type: 'invoice', id: 'x' }], [{ type: 'Facture Alami', id: randomUUID() }],
+      [{ type: 'invoice', id: randomUUID(), label: 'F-2026-001' }], ['invoice']]) {
+      await expect(finish(owner, p.action, 'executed', bad as never[]), JSON.stringify(bad)).rejects.toThrow('invalid_input');
+    }
+    await expect(one(owner, `SELECT app.agent_action_commit_finish($1, 'executed', '{"type":"invoice"}'::jsonb, NULL) AS v`, [p.action])).rejects.toThrow('invalid_input');
     expect(await finish(owner, p.action, 'retry', [], 'pin_required')).toBe('approved');
     expect((await begin(owner, p.action)).outcome).toBe('run');
     expect(await finish(owner, p.action, 'failed', [], 'insufficient_stock')).toBe('failed');

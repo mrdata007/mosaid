@@ -46,7 +46,7 @@
 --    never approve or commit. The ERP write itself is NOT done here: the API runs the registry ops between commit_begin
 --    and commit_finish with the stored client_event_id (the *_once functions make a second run return the first result).
 --    Rights: the thread's user opens, appends, proposes, publishes. A proposal needs the proposer to hold its required
---    permission (never a payroll code or op: the payroll wall). Approve needs the required permission (the thread's user
+--    permission (never a pay / HR permission or op: app._agent_pay_hr). Approve needs the required permission (the thread's user
 --    normally, or another user holding it). Reject: the thread's user or a holder of the permission. PIN: when needs_pin,
 --    approve runs app.pin_gate() (the person types it, never the agent). Commit: only the user who approved.
 --    Each decision writes an audit row through audit_row (input and preview masked), user = the person who decided.
@@ -152,6 +152,22 @@ CREATE FUNCTION app._agent_training_clean(p jsonb) RETURNS boolean
     END LOOP;
     RETURN true;
   END
+  $$;
+
+-- The pay / HR wall of a proposal (true = refused), for a permission code or an op name. Derived from the permission
+-- catalogue and the registry guards: every pay permission (payroll.*, wages.*), the employee record (employees.*: the
+-- record carries the day rate and hourly cost, 0080 / 0952), attendance (attendance.*, the day pay and the CIN) and
+-- time (timesheets.*, the hourly cost of a line), the payroll op families of contract/src/ops/payroll.ts
+-- (payroll., payslips., pay_runs., salary_advances.), the worker proposals (workers.*), and the two pay / HR
+-- switches outside those families. api/test/agent-state.test.ts walks the registry so a new op guarded by one of these
+-- permissions fails until it is covered here.
+CREATE FUNCTION app._agent_pay_hr(p text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT p IS NOT NULL AND (
+      p ~ '^(payroll|payslips?|pay_runs?|pay|salary_advances|salar(y|ies)|wages?|employees?|workers?|attendance|timesheets?|cnss)[._]'
+      OR p IN ('company.set_payroll_enabled', 'inbox.release_from_rh'))
   $$;
 
 -- The commit event of a proposal: (proposal event) -> a version-8 UUID (RFC 9562, as auth._draft_event_id 0160), so the
@@ -550,6 +566,17 @@ CREATE FUNCTION app.agent_step_append_once(p_event uuid, p_thread uuid, p_kind t
 
 -- A proposal of the thread's user (the model loop runs as that user). The commit is bound to a client_event_id derived
 -- from the proposal's own event: a retried proposal is the same action with the same commit event.
+--
+-- API-LAYER OBLIGATIONS (the database cannot check them, the next builder must keep them, see AGENT_API_OBLIGATIONS in
+-- api/src/agent/types.ts)
+--   1. p_ops, p_required_permission and p_needs_pin are fixed per tool on the SERVER (the tool's static definition),
+--      never taken from model output. Here they are only shape-checked and walled (pay / HR, the proposer's right).
+--   2. p_preview is built by server code from the stored typed input (and SQL reads), never written by the model.
+--   3. The commit runs each op through the normal executor in the approving person's own session (never a model path),
+--      so the executor's step-up PIN and the SQL PIN gates apply as for a person.
+--   4. One clientEventId per op, derived from the action's stored client_event_id and the op's index
+--      (deriveOpEventId), so a resumed commit replays every op instead of running it again.
+--   5. Only replay-safe (*_once) ops may be committed.
 CREATE FUNCTION app.agent_action_propose_once(p_event uuid, p_thread uuid, p_step uuid, p_tool text, p_input jsonb,
                                               p_preview jsonb, p_ops text[], p_required_permission text, p_needs_pin boolean)
   RETURNS uuid
@@ -576,12 +603,12 @@ CREATE FUNCTION app.agent_action_propose_once(p_event uuid, p_thread uuid, p_ste
        OR p_required_permission IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
+    -- the pay / HR wall first (app._agent_pay_hr): never an agent proposal on pay, wages, employees, attendance or time
+    IF app._agent_pay_hr(p_required_permission) OR EXISTS (SELECT 1 FROM unnest(p_ops) o WHERE app._agent_pay_hr(o)) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM public.permissions p WHERE p.code = p_required_permission) THEN
       RAISE EXCEPTION 'invalid_input';
-    END IF;
-    -- the payroll wall: never an agent proposal on pay
-    IF p_required_permission LIKE 'payroll.%' OR EXISTS (SELECT 1 FROM unnest(p_ops) o WHERE o LIKE 'payroll.%' OR o LIKE 'payroll\_%') THEN
-      RAISE EXCEPTION 'forbidden_role';
     END IF;
     PERFORM app.require_permission(p_required_permission);
     IF p_step IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.agent_steps s WHERE s.company_id = c AND s.id = p_step AND s.thread_id = t.id) THEN
@@ -979,6 +1006,7 @@ CREATE FUNCTION app.agent_actions_expire(p_limit integer) RETURNS integer
 ALTER FUNCTION app._agent_token_ok(text, integer) OWNER TO app_owner;
 ALTER FUNCTION app._agent_refs_ok(jsonb) OWNER TO app_owner;
 ALTER FUNCTION app._agent_commit_event(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._agent_pay_hr(text) OWNER TO app_owner;
 ALTER FUNCTION app._agent_training_clean(jsonb) OWNER TO app_owner;
 ALTER FUNCTION app._agent_action_terminal(text) OWNER TO app_owner;
 ALTER FUNCTION app._agent_action_move_ok(text, text) OWNER TO app_owner;
@@ -1006,7 +1034,7 @@ ALTER FUNCTION app.agent_training_capture(text, text, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app.agent_actions_expire(integer) OWNER TO app_owner;
 
 REVOKE ALL ON FUNCTION
-  app._agent_token_ok(text, integer), app._agent_refs_ok(jsonb), app._agent_commit_event(uuid), app._agent_training_clean(jsonb),
+  app._agent_token_ok(text, integer), app._agent_refs_ok(jsonb), app._agent_commit_event(uuid), app._agent_pay_hr(text), app._agent_training_clean(jsonb),
   app._agent_action_terminal(text), app._agent_action_move_ok(text, text), app.tg_agent_action_transition(),
   app._agent_gate(), app._agent_human_only(), app._terms_ai_training_ok(uuid), app._agent_own_thread(uuid, uuid),
   app._agent_action_visible(public.agent_pending_actions),
