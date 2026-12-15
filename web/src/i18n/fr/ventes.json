@@ -1063,7 +1063,13 @@
       "invoiceRejected": "Première facture de ce client : refusée par le Vérificateur, modifiez le brouillon puis demandez une nouvelle vérification.",
       "requestCustomer": "Demander la vérification de la fiche client",
       "requestBoth": "Demander les deux vérifications",
-      "requestError": "La demande de vérification n'a pas pu être envoyée. Réessayez."
+      "requestError": "La demande de vérification n'a pas pu être envoyée. Réessayez.",
+      "selfIntro": "Vous êtes le gérant : vous pouvez valider vous-même et confirmer la facture tout de suite.",
+      "selfApprove": "Valider et confirmer la facture",
+      "selfBusy": "Validation…",
+      "selfApproved": "Validé. Vous pouvez confirmer la facture.",
+      "selfForbidden": "Votre rôle ne permet pas de valider vous-même : demandez la vérification.",
+      "selfError": "La validation n'a pas pu être enregistrée. Réessayez."
     },
     "ribbon": {
       "partial": "PARTIEL",
@@ -1756,5 +1762,20 @@
     "pricelistsHelp": "Créez une liste de prix pour appliquer des tarifs dédiés à certains clients ou périodes.",
     "packagingsTitle": "Aucun conditionnement défini",
     "packagingsHelp": "Les conditionnements (carton, palette, boîte) se configurent sur chaque fiche produit."
+  },
+  "invoiceNeeds": {
+    "intro": "Pour facturer « {{name}} », il manque : {{fields}}. Complétez ici, la fiche client est mise à jour.",
+    "askManager": "Pour facturer « {{name}} », il manque : {{fields}}. Demandez au responsable de compléter la fiche client.",
+    "field": {
+      "address": "Adresse du client",
+      "ice": "ICE du client"
+    },
+    "required": "Ce champ est nécessaire pour confirmer la facture.",
+    "save": "Enregistrer sur la fiche client",
+    "saving": "Enregistrement…",
+    "saved": "Fiche client complétée.",
+    "duplicate": "Un autre client a déjà cet ICE : vérifiez le numéro.",
+    "forbidden": "Votre rôle ne permet pas de modifier la fiche client.",
+    "failed": "La fiche client n'a pas été mise à jour. Vérifiez les champs puis réessayez."
   }
 }
