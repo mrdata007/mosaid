@@ -322,21 +322,30 @@ CREATE FUNCTION app._weekly_money_now() RETURNS timestamp
     SELECT now() AT TIME ZONE 'Africa/Casablanca'
   $$;
 
--- Scope the acting owner to this function. PostgreSQL restores all three settings on exit,
--- including after the transaction-local changes in _mail_act_as_member (0204).
+-- Restore the caller's context after _mail_act_as_member (0204). Keep these transaction-local
+-- settings out of the function attributes, which the restricted migration role cannot set.
 CREATE FUNCTION app._weekly_money_recipient(c uuid, u uuid) RETURNS text
   LANGUAGE plpgsql VOLATILE
   SET search_path = pg_catalog, app, public, pg_temp
-  SET app.user_id = ''
-  SET app.company_id = ''
-  SET app.device_id = ''
   AS $$
+  DECLARE
+    prior_user text := coalesce(current_setting('app.user_id', true), '');
+    prior_company text := coalesce(current_setting('app.company_id', true), '');
+    prior_device text := coalesce(current_setting('app.device_id', true), '');
+    address text;
   BEGIN
-    IF app._mail_act_as_member(c, u) IS NOT TRUE THEN RETURN NULL; END IF;
-    IF app.is_owner() IS NOT TRUE THEN RETURN NULL; END IF;
-    IF app.money_weekly_email(true)->>'state' IS DISTINCT FROM 'on' THEN RETURN NULL; END IF;
-    IF app.money_weekly()->>'state' IS DISTINCT FROM 'ready' THEN RETURN NULL; END IF;
-    RETURN (SELECT cr.email FROM auth.credentials cr WHERE cr.user_id = u);
+    IF app._mail_act_as_member(c, u) THEN
+      IF app.is_owner() AND app.money_weekly_email(true)->>'state' = 'on' THEN
+        IF app.money_weekly()->>'state' = 'ready' THEN
+          SELECT cr.email INTO address FROM auth.credentials cr WHERE cr.user_id = u;
+        END IF;
+      END IF;
+    END IF;
+    -- An exception rolls the settings back with the caller's per-recipient exception block.
+    PERFORM set_config('app.user_id', prior_user, true),
+            set_config('app.company_id', prior_company, true),
+            set_config('app.device_id', prior_device, true);
+    RETURN address;
   END
   $$;
 

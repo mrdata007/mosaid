@@ -225,7 +225,9 @@ it('keeps the internal batch and subscriptions private and restores the mailer c
   await expect(db.asUser(c.owner, q => q('SELECT * FROM app.weekly_money_subscriptions'))).rejects.toThrow(/permission denied/);
   await db.asAdmin(async q => {
     await q('SET LOCAL ROLE app_mailer');
-    const context = async () => q("SELECT nullif(current_setting('app.user_id',true),'') AS u, nullif(current_setting('app.company_id',true),'') AS c");
+    await q("SELECT set_config('app.user_id',$1,true), set_config('app.company_id',$2,true), set_config('app.device_id',$3,true)",
+      [randomUUID(), randomUUID(), randomUUID()]);
+    const context = async () => q("SELECT current_setting('app.user_id') AS u, current_setting('app.company_id') AS c, current_setting('app.device_id') AS d");
     const before = await context();
     expect(await q(enqueueSql)).toEqual([{ n: 1 }]);
     expect(await context()).toEqual(before);
