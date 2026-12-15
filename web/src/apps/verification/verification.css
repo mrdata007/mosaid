@@ -63,9 +63,9 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 .o-verif__actions .o-btn { white-space: normal; }
 
 @media (width >= 48em) {
-  .o-verif .o-verif__tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .o-verif .o-verif__tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .o-verif__tools .o-verif__filters { display: contents; }
-  .o-verif__tools[data-history] .o-verif__search { grid-column: span 2; }
+  .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .o-verif__waiting.o-list__scroll { overflow: visible; }
   .o-verif__list .o-list__head {
     position: sticky;
@@ -79,8 +79,7 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 }
 
 @media (width >= 74em) {
-  .o-verif .o-verif__tools { grid-template-columns: 1.4fr 1.35fr 1fr 1fr 1fr; }
-  .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .o-verif .o-verif__tools { grid-template-columns: 1.4fr 1.35fr 1fr 1fr; }
 }
 
 .o-verif__waiting td:nth-child(2) {

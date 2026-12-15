@@ -67,6 +67,8 @@
   "columns": {
     "number": "المرجع",
     "confirmDate": "تاريخ التأكيد",
+    "phoneConfirmation": "التأكيد",
+    "phoneDeadline": "أجل الطلبية",
     "supplier": "المورّد",
     "buyer": "المشتري",
     "orderDate": "أجل الطلبية",

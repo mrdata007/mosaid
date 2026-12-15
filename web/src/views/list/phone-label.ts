@@ -21,7 +21,7 @@ export function phoneLine<Row>(c: ColumnDef<Row>, index: number, columns: readon
  * A column can also opt in with `phoneLabel: true`.
  */
 export function keepsPhoneLabel<Row>(c: ColumnDef<Row>, index: number, columns: readonly ColumnDef<Row>[] = []): boolean {
-  if (c.phoneLabel) return true;
+  if (c.phoneLabel || c.phoneLabelKey) return true;
   if (index === 0 || c.emphasis || c.strong) return false;
   if (NEEDS_LABEL_IF_MANY.has(c.widget)) {
     const same = columns.filter((o, i) => o.widget === c.widget && i !== 0 && !o.emphasis && !o.strong).length;

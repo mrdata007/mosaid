@@ -71,6 +71,8 @@ export interface ColumnDef<Row> {
   phoneDetail?: ComponentType<{ row: Row }>;
   /** Phone cards: keep this column's label even if its value explains itself (default: no label for dates, amounts, chips, activity, title). */
   phoneLabel?: boolean;
+  /** Short label for a phone card and its compact sort button. */
+  phoneLabelKey?: LabelKey;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
   /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */
@@ -113,6 +115,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   key: string;
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
+  /** Replace the row of sortable headings with a single menu on phone cards. */
+  phoneSortMenu?: boolean;
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
   /** A visible link to the record alongside the first value, separate from exported data. */

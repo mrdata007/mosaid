@@ -67,6 +67,8 @@
   "columns": {
     "number": "Référence",
     "confirmDate": "Date de confirmation",
+    "phoneConfirmation": "Confirmation",
+    "phoneDeadline": "Échéance",
     "supplier": "Fournisseur",
     "buyer": "Acheteur",
     "orderDate": "Échéance de commande",

@@ -388,9 +388,19 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"][data-
   .o-po-kpis__right { gap: var(--mo-s-3); padding-inline-end: var(--mo-s-7); }
   .o-po-kpis__stat { min-block-size: 0; }
 }
-html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] .o-list[data-phone-cards] thead tr {
-  gap: 0;
-  .o-list__head:has(.o-list__sort) { flex: 1 1 0; min-inline-size: min-content; }
-  .o-list__sort { padding-inline: 0; inline-size: 100%; justify-content: center; }
-  .o-list__label { overflow-wrap: normal; white-space: nowrap; }
+html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: visible;
+  .o-dropdown, .o-btn { inline-size: 100%; }
+  .o-btn, .o-menu__item {
+    min-block-size: var(--mo-tap-min);
+    padding-inline: var(--mo-s-3);
+    justify-content: space-between;
+    white-space: normal;
+    font-size: var(--mo-text-sm);
+  }
+  svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  .o-menu { min-inline-size: 100%; }
+  [aria-checked="true"] { background: var(--bureau-selection); color: var(--bureau-link); }
 }

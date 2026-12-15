@@ -41,6 +41,23 @@ test.describe('C-01 Tableau de bord', () => {
 });
 
 test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
+  test('one payment status picker includes the extra states and retains the selected one', async ({ page }) => {
+    await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
+    await page.goto('/a/comptabilite/paiements?lang=fr');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const statuses = page.locator('main .o-status-tabs');
+    const picker = statuses.getByRole('combobox');
+    await expect(picker.locator('option')).toHaveCount(7);
+    await expect(statuses.getByRole('button')).toHaveCount(0);
+    await picker.selectOption('cleared');
+    await expect(picker).toHaveValue('cleared');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(statuses.locator('[data-tab="cleared"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statuses.locator('.o-tab-more')).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(picker).toHaveValue('cleared');
+  });
+
   test('Factures clients: Paiement pills, "il y a N jours", the Retard filter', async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
     await page.goto('/a/comptabilite/factures');

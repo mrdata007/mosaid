@@ -60,13 +60,14 @@ export function QueueFilters({ params, facets, history, change }: {
         onChange={e => change(key, e.target.value)}>{items.map(o => <option key={o.value} value={o.value} dir="auto">{o.label}</option>)}</select></div>;
   const filters = <div className="o-verif__filters o-formbar" role="group" aria-label={t('filters.label')}>
     {select('type', t('filters.type'), [{ value: 'all', label: t('filters.allTypes') }, ...[...types].map(type => ({ value: type, label: t(`subject.${subjectOf(type)}`) }))])}
-    {!history && select('age', t('filters.age'), AGE_FILTERS.map(value => ({ value, label: t(`filters.ages.${value}`) })))}
+    {/* On desktop the status strip already controls age or decision. */}
+    {phone && !history && select('age', t('filters.age'), AGE_FILTERS.map(value => ({ value, label: t(`filters.ages.${value}`) })))}
     {select(who, t(history ? 'col.decidedBy' : 'filters.requester'), [
       { value: 'all', label: t('filters.allRequesters') },
       ...(people ?? []).map(p => ({ value: p.id, label: personName(p.name, t('deletedUser')) })),
       ...(val(who) !== 'all' && !people?.some(p => p.id === val(who)) ? [{ value: val(who), label: t('filters.selectedPerson') }] : []),
     ])}
-    {history && select('decision', t('col.status'), [{ value: 'all', label: t('filters.allDecisions') },
+    {phone && history && select('decision', t('col.status'), [{ value: 'all', label: t('filters.allDecisions') },
       ...(['approved','rejected'] as const).map(value => ({ value, label: t(`status.${value}`) }))])}
     {history && (['from','to'] as const).map(key => <div key={key} className="o-field" data-size="date">
       <label className="o-field__label" htmlFor={`${ids}-${key}`}>{t(`filters.${key}`)}</label>

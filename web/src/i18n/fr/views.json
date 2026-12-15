@@ -117,6 +117,7 @@
     "groupRow": "{{label}} ({{count}})",
     "noGroup": "Aucun",
     "activity": "Activités",
+    "sortBy": "Trier par",
     "sortAsc": "Trier par ordre croissant",
     "sortDesc": "Trier par ordre décroissant",
     "emptyStart": "Ajoutez le premier enregistrement.",
