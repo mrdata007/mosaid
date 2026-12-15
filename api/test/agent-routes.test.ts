@@ -119,25 +119,34 @@ describe('authenticated agent messages and decisions', () => {
     expect(result.body).toMatchObject({state:'rejected'});
     expect(await count()).toEqual(before);
   });
-  it('publishes only the requested S² panel, never the more expensive S2 pack',async()=>{
+
+  it.each([
+    ['S²','Panneau','S2','Pack'],
+    ['X500','Câble','500','Boîtier'],
+  ])('publishes only the requested %s (%s), never the more expensive %s (%s)',async(requested,label,other,otherLabel)=>{
     await db.asUser(company.as('owner'),async q=>{
-      for(const [code,name,price] of [['S²','Panneau',1000],['S2','Pack',9900]] as const){
+      for(const [code,name,price] of [[requested,label,1000],[other,otherLabel,9900]] as const){
         await q('SELECT app.save_item($1::jsonb)',[JSON.stringify({
           code,name,base_unit_id:company.cat.piece,sale_price_centimes:price,sale_vat_rate_bp:2000,
         })]);
       }
     });
+    // Independent cases share a disposable company. Move prior scripted calls
+    // outside the one-minute window so both plans reach identity validation.
+    await db.asAdmin(q=>q("UPDATE ai_usage SET created_at=created_at-interval '2 minutes' WHERE company_id=$1 AND task='text_chat'",[company.co.companyId]));
     const before=await count();
-    const message='Fais un devis de 2 S² pour ce client';
-    item='S²';
+    const message='Fais un devis de 2 '+requested+' pour ce client';
+    calls=0;
+    item=requested;
     const exact=await stream({...request(),message});
     const preview=exact.find(e=>e.preview)?.preview;
-    expect(preview?.amounts.at(-1).centimes).toBe(2400);
-    expect(preview.diff[0].after).toContain('S² · Panneau');
-    item='S2';
+    expect(preview?.amounts.at(-1).centimes,JSON.stringify(exact)).toBe(2400);
+    expect(preview.diff[0].after).toContain(requested+' · '+label);
+    item=other;
     const changed=await stream({...request(),message});
     expect(changed.some(e=>e.preview)).toBe(false);
-    expect(changed.at(-1)).toMatchObject({state:'blocked'});
+    expect(changed.at(-1)).toMatchObject({state:'blocked',code:'quantity'});
+    expect(calls).toBe(5);
     expect(await count()).toEqual(before);
   });
 });

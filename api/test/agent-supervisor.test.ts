@@ -57,6 +57,7 @@ describe('Mosaid IA supervisor', () => {
   });
 
   it.each([
+    ['X500', '500'], ['x500', '500'], ['×500', '500'], ['XX500', 'X500'],
     ['S²', 'S2'], ['S2', 'S²'], ['Ａ1', 'A1'], ['عَلَم', 'علم'], ['A  B', 'A B'],
   ])('preserves catalogue identity for %s against %s', async (requested, changed) => {
     const text = 'Fais un devis de 2 ' + requested + ' pour ce client';
@@ -81,6 +82,17 @@ describe('Mosaid IA supervisor', () => {
     const altered = [resolve(name), quote('$customer', [{ item, quantity: quantity + 1 }])];
     await expect(planTurn(transcript(altered).ask, text, undefined, tools)).rejects.toThrow();
   });
+
+  it.each(['2x500', '2×500', '2 x 500', '2 × 500', '2 unités de 500'])(
+    'uses a single separator interpretation for %s', async expression => {
+      const text = 'Fais un devis de ' + expression + ' pour ce client';
+      const plan = (item: string) => transcript([quote('$page', [{ item, quantity: 2 }])]).ask;
+      await expect(planTurn(plan('500'), text, customer, tools)).resolves.toBeDefined();
+      for (const other of ['x 500', '× 500', 'unités de 500']) {
+        await expect(planTurn(plan(other), text, customer, tools)).rejects.toThrow();
+      }
+    },
+  );
 
   it('accepts multiple explicit lines and literal punctuation in codes', async () => {
     const steps = [resolve(), quote('$customer', [line, { item: 'B.2+', quantity: 5 }])];
