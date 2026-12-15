@@ -161,6 +161,8 @@ export * from './ops/portal.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
 export * from './ops/cash-forecast.js';
+import { moneyCashThirteenWeeks } from './ops/cash-thirteen-weeks.js';
+export * from './ops/cash-thirteen-weeks.js';
 
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_OPS } from './ops/collection.js';
@@ -233,6 +235,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...WEEKLY_MONEY_OPS,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_OPS,
+  moneyCashThirteenWeeks,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,
   // W5-7 Customer portal company-side ops (1250-1255)
