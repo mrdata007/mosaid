@@ -1,5 +1,5 @@
 // Bundle budget (plan W-D4b §5, W10b-8): the JavaScript of the FIRST LOAD (the entry script of
-// dist/index.html and every chunk it imports statically, transitively) must stay <= 250 kB gzip.
+// dist/index.html and every chunk it imports statically, transitively) must stay <= 252 kB gzip.
 // Apps and heavy views are lazy chunks (dynamic import), so they do not count. Runs after `vite build`
 // (npm run build) and fails the build over budget. chunkSizeWarningLimit is never raised to hide it.
 //
@@ -9,7 +9,8 @@ import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-export const BUDGET_GZIP = 250 * 1024;
+// raised 2026-12-15 by the lead for the shell navigation fixes
+export const BUDGET_GZIP = 252 * 1024;
 
 /** Static imports of an ES module chunk (import x from "./a.js", import "./a.js", export * from "./a.js"); not import("./a.js"). */
 export function staticImports(code) {

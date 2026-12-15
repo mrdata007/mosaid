@@ -1,4 +1,4 @@
-import { moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
@@ -16,7 +16,7 @@ const statuses = ['posted', 'confirmed', 'recorded', 'deposited', 'given'] as co
 function Retry({ refresh }: { refresh: () => void }) {
   const { t } = useTranslation('accueil');
   return (
-    <div role="alert" className="o-accueil__partial">
+    <div role="alert" className="o-finance-retry">
       <span>{t('weekly.error')}</span>
       <button className="o-btn o-btn--secondary" type="button" onClick={refresh}>{t('retry')}</button>
     </div>
@@ -26,7 +26,7 @@ function Retry({ refresh }: { refresh: () => void }) {
 function Proof({ fact, changed }: { fact: WeeklyMoneyFact; changed: (revision: string) => void }) {
   const { t } = useTranslation('accueil');
   const [pages, setPages] = useState<(string | null)[]>([null]);
-  const query = useOp(moneyWeeklyRows, { key: fact.key, revision: fact.revision, cursor: pages.at(-1) ?? null }, { retry: false });
+  const query = useOp(moneyFinanceWeeklyRows, { key: fact.key, revision: fact.revision, cursor: pages.at(-1) ?? null }, { retry: false });
   const stale = !query.isFetching && (query.data?.stale || query.error?.status === 403);
   useEffect(() => {
     if (stale) changed(fact.revision);
@@ -95,9 +95,9 @@ function WeeklyEmail() {
   );
 }
 
-export function WeeklyMoneyBrief() {
+export function WeeklyMoneyBrief({ owner }: { owner: boolean }) {
   const { t } = useTranslation('accueil');
-  const { data, error, isFetching, isPaused, refetch } = useOp(moneyWeekly, {}, { retry: false });
+  const { data, error, isFetching, isPaused, refetch } = useOp(moneyFinanceWeekly, {}, { retry: false });
   const [open, setOpen] = useState<WeeklyMoneyKey | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
   // Re-fetch both reads from page one. Stop on a repeated rejected revision instead of looping.
@@ -109,8 +109,9 @@ export function WeeklyMoneyBrief() {
     setRejected(null);
     void refetch();
   };
-  // Never flash cached amounts during a permission check, including on re-entry to Accueil.
-  if (isFetching || error?.status === 403 || data?.state === 'off') return null;
+  // Never flash cached amounts during a permission check, including on re-entry to Finance.
+  if (isFetching) return <Loading rows={2} />;
+  if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.unavailable')}</p>;
   if (error || isPaused) return <Retry refresh={refresh} />;
   if (!data) return null;
   if (data.facts.some(f => f.key === open && f.revision === rejected)) return <Retry refresh={refresh} />;
@@ -133,7 +134,7 @@ export function WeeklyMoneyBrief() {
           {open === fact.key && <Proof key={fact.revision} fact={fact} changed={changed} />}
         </div>
       ))}
-      <WeeklyEmail />
+      {owner && <WeeklyEmail />}
     </section>
   );
 }

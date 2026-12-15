@@ -1,7 +1,10 @@
-// The model router: one call = one workflow name + a provider-neutral request. It picks the route
-// (routes.ts), calls the adapter, tries the fallback once on a provider error or a timeout, and for
+// The model router (the inference gateway): one call = one workflow name + a provider-neutral request. It
+// picks the route (routes.ts), calls the adapter, tries the fallback once on a provider error or a timeout
+// (or, for a structured call, an answer still invalid after its one repair: structured.ts), and for
 // actions_commit escalates to the strong model (tool-call failure, or a plan over several modules).
-// Every call is logged as one usage line (counts and codes only, cost.ts).
+// Every call is logged as one usage line (counts and codes only, cost.ts), and the answer carries its
+// metering (provider, model, endpoint, tokens, time, fell back or not) for the caller to settle the budget.
+// A model with no price is refused before any call (unpriced_model): its cost could not be settled.
 //
 // Privacy: the router never touches the database and never adds data to a request. The whole call runs
 // inside aiChannel, so any transaction opened meanwhile (a tool the caller runs) is marked as an AI
@@ -15,10 +18,24 @@
 // cap, no call). A target outside the workflow's leave allow-list (routes.ts MAY_LEAVE) is never called.
 import { aiChannel } from '../channel.js';
 import { estimateCostUsd, type Attempt, type UsageLogger } from './cost.js';
-import { APPROVED, BEDROCK_COMPANY_MODEL_RE, LOCAL_PROVIDERS, MAY_LEAVE, type Price } from './routes.js';
-import { AdapterError, NO_CHAT_USAGE, type AdapterErrorCode, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type ModelTarget, type ProviderName, type Route, type RouteTable, type ToolCall, type WorkflowName } from './types.js';
+import { BEDROCK_COMPANY_MODEL_RE, fallbackKeepsTerms, LOCAL_PROVIDERS, MAY_LEAVE, targetApproved, type Price } from './routes.js';
+import { AdapterError, NO_CHAT_USAGE, type AdapterErrorCode, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type EndpointTable, type ModelTarget, type ProviderName, type Route, type RouteTable, type ToolCall, type WorkflowName } from './types.js';
 
-export type RouterErrorCode = AdapterErrorCode | 'workflow_off' | 'not_a_completion' | 'model_unset' | 'no_adapter' | 'forbidden_tool' | 'ai_off' | 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved';
+export type RouterErrorCode =
+  | AdapterErrorCode
+  | 'workflow_off'
+  | 'not_a_completion'
+  | 'model_unset'
+  | 'no_adapter'
+  | 'forbidden_tool'
+  | 'ai_off'
+  | 'budget_exceeded'
+  | 'ai_data_not_accepted'
+  | 'reserve_failed'
+  | 'not_allowed_to_leave'
+  | 'provider_not_approved'
+  | 'unpriced_model'
+  | 'invalid_model_output';
 
 export class RouterError extends Error {
   constructor(
@@ -90,6 +107,41 @@ export interface CompleteOptions {
   checkToolCall?: (call: ToolCall) => boolean;
   /** The module of a tool name; default = the part before the first '_' or '.'. */
   moduleOf?: (toolName: string) => string;
+  /**
+   * Structured calls (structured.ts): checks an answer; null = valid, else the validation errors (sent back to
+   * the model by `repair`, never logged). An answer still invalid after everything = invalid_model_output.
+   */
+  validate?: (answer: ChatAnswer) => string[] | null;
+  /** The one repair request built from the invalid answer and its errors (at most one repair per call). */
+  repair?: (req: ChatRequest, answer: ChatAnswer, errors: string[]) => ChatRequest;
+}
+
+/** One attempt as metered (failed ones included: they may have been billed). */
+export interface AttemptMeter {
+  provider: ProviderName;
+  model: string;
+  endpoint: string | null;
+  attempt: Attempt;
+  /** 'ok' or an error code. */
+  outcome: string;
+  inputTokens: number;
+  outputTokens: number;
+  ms: number;
+}
+
+/** What the caller settles against the company's budget. Tokens = every attempt together. */
+export interface Metering {
+  /** The target that answered. */
+  provider: ProviderName;
+  model: string;
+  endpoint: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  /** Wall time of the whole call, every attempt included. */
+  ms: number;
+  /** The answer came from the route's fallback target. */
+  fellBack: boolean;
+  attempts: AttemptMeter[];
 }
 
 export interface RoutedAnswer extends ChatAnswer {
@@ -100,6 +152,7 @@ export interface RoutedAnswer extends ChatAnswer {
   reason: string | null;
   /** Usage of every attempt together (what the workflow cost). */
   totalUsage: ChatUsage;
+  metering: Metering;
 }
 
 export interface RouterDeps {
@@ -110,6 +163,8 @@ export interface RouterDeps {
   prices: Record<string, Price>;
   log: UsageLogger;
   now?: () => number;
+  /** The AI_ENDPOINTS table (openai_compat targets name one). Absent = none. */
+  endpoints?: EndpointTable;
 }
 
 export interface ModelRouter {
@@ -133,11 +188,13 @@ export function modulesOf(names: readonly string[], moduleOf: (n: string) => str
 
 export function createRouter(deps: RouterDeps): ModelRouter {
   const now = deps.now ?? (() => Date.now());
+  const endpoints: EndpointTable = deps.endpoints ?? new Map();
   const mayLeave = (w: WorkflowName): boolean => MAY_LEAVE[w] === true && deps.mayLeave?.[w] !== false;
 
+  type BlockedCode = 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved' | 'unpriced_model';
   /** Thrown before an attempt that must not be made (nothing billed by this attempt). */
   class Blocked extends Error {
-    constructor(readonly code: 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved') {
+    constructor(readonly code: BlockedCode) {
       super(code);
     }
   }
@@ -158,22 +215,32 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     if (a.toolCalls.some((c) => FORBIDDEN_TOOL.test(c.name))) throw new RouterError('forbidden_tool', spent);
   };
 
-  async function callOnce(workflow: WorkflowName, target: ModelTarget & { model: string }, attempt: Attempt, reason: string | null, req: ChatRequest, signal: AbortSignal, policy: CallPolicy): Promise<ChatAnswer> {
+  type Target = ModelTarget & { model: string };
+
+  async function callOnce(workflow: WorkflowName, target: Target, attempt: Attempt, reason: string | null, req: ChatRequest, signal: AbortSignal, policy: CallPolicy, meters: AttemptMeter[]): Promise<ChatAnswer> {
     const adapter = deps.adapters[target.provider];
     if (!adapter) throw new AdapterError('unsupported');
     if (!LOCAL_PROVIDERS.includes(target.provider)) {
       if (!mayLeave(workflow)) throw new Blocked('not_allowed_to_leave');
-      if (!APPROVED[workflow].includes(target.provider)) throw new Blocked('provider_not_approved');
+      if (!targetApproved(workflow, target)) throw new Blocked('provider_not_approved');
       // Bedrock for company data: Claude only (a switch-named model is checked here too).
       if (target.provider === 'bedrock' && !BEDROCK_COMPANY_MODEL_RE.test(target.model)) throw new Blocked('provider_not_approved');
+      // A named endpoint must be declared (a hand-built route table is checked here too).
+      if (target.provider === 'openai_compat' && (target.endpoint === undefined || !endpoints.has(target.endpoint))) throw new Blocked('provider_not_approved');
+      // No price, no call: the cost could not be settled (the database refuses an unpriced model too).
+      if (deps.prices[target.model] === undefined) throw new Blocked('unpriced_model');
     }
     await reserveOnce(policy, { workflow, provider: target.provider, model: target.model, attempt });
     const started = now();
-    const record = (outcome: string, u: ChatUsage, model: string) =>
+    const endpoint = target.provider === 'openai_compat' ? (target.endpoint ?? null) : null;
+    const record = (outcome: string, u: ChatUsage, model: string) => {
+      const ms = Math.max(0, now() - started);
+      meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms });
       deps.log({
         workflow,
         provider: target.provider,
         model,
+        ...(endpoint !== null ? { endpoint } : {}),
         attempt,
         outcome,
         reason,
@@ -181,11 +248,12 @@ export function createRouter(deps: RouterDeps): ModelRouter {
         outputTokens: u.outputTokens,
         cachedTokens: u.cachedTokens,
         cacheWriteTokens: u.cacheWriteTokens,
-        latencyMs: Math.max(0, now() - started),
+        latencyMs: ms,
         costUsd: estimateCostUsd(deps.prices, model, u),
       });
+    };
     try {
-      const answer = await adapter.complete(target.model, target.options, req, signal);
+      const answer = await (endpoint !== null ? adapter.complete(target.model, target.options, req, signal, endpoint) : adapter.complete(target.model, target.options, req, signal));
       record('ok', answer.usage, answer.model);
       return answer;
     } catch (e) {
@@ -207,20 +275,43 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     if (model === null) throw new RouterError('model_unset');
     if (!deps.adapters[route.provider]) throw new RouterError('no_adapter');
 
-    const primary = { provider: route.provider, model, options: route.options };
+    const started = now();
+    const meters: AttemptMeter[] = [];
+    const primary: Target = { provider: route.provider, model, options: route.options, ...(route.endpoint !== undefined ? { endpoint: route.endpoint } : {}) };
     const esc = route.escalation ?? null;
+    const fallback = route.fallback;
     const moduleOf = opts.moduleOf ?? defaultModuleOf;
     let spent: ChatUsage = NO_CHAT_USAGE;
-    const done = (a: ChatAnswer, provider: ProviderName, attempt: Attempt, reason: string | null): RoutedAnswer => ({ ...a, workflow, provider, attempt, reason, totalUsage: spent });
+    let repairsLeft = opts.validate && opts.repair ? 1 : 0;
 
-    const runTarget = async (t: ModelTarget, attempt: Attempt, reason: string): Promise<RoutedAnswer> => {
+    const done = (a: ChatAnswer, t: ModelTarget, attempt: Attempt, reason: string | null): RoutedAnswer => ({
+      ...a,
+      workflow,
+      provider: t.provider,
+      attempt,
+      reason,
+      totalUsage: spent,
+      metering: {
+        provider: t.provider,
+        model: a.model,
+        endpoint: t.provider === 'openai_compat' ? (t.endpoint ?? null) : null,
+        inputTokens: spent.inputTokens,
+        outputTokens: spent.outputTokens,
+        ms: Math.max(0, now() - started),
+        fellBack: attempt === 'fallback' || (attempt === 'repair' && t === fallback),
+        attempts: meters,
+      },
+    });
+
+    /** One call on a target; every failure becomes a RouterError carrying everything spent so far. */
+    const callTarget = async (t: ModelTarget, attempt: Attempt, reason: string, request: ChatRequest): Promise<ChatAnswer> => {
       if (t.model === null) throw new RouterError('model_unset', spent);
       if (!deps.adapters[t.provider]) throw new RouterError('no_adapter', spent);
       try {
-        const a = await callOnce(workflow, { ...t, model: t.model }, attempt, reason, req, signal, policy);
+        const a = await callOnce(workflow, { ...t, model: t.model }, attempt, reason, request, signal, policy, meters);
         spent = addUsage(spent, a.usage);
         guardAnswer(a, spent);
-        return done(a, t.provider, attempt, reason);
+        return a;
       } catch (e) {
         if (e instanceof RouterError) throw e;
         if (e instanceof Blocked) throw new RouterError(e.code, spent);
@@ -230,17 +321,47 @@ export function createRouter(deps: RouterDeps): ModelRouter {
       }
     };
 
+    /** The fallback may be taken: one exists, the caller has not given up, and the data terms do not weaken. */
+    const canFallBack = (): boolean => fallback !== null && !signal.aborted && fallbackKeepsTerms(primary, fallback, endpoints);
+
+    /**
+     * The answer of target t, checked when the call is structured: valid -> done; invalid -> the one repair on
+     * the same target; still invalid (or the repair failed) -> the fallback once when allowed; else
+     * invalid_model_output.
+     */
+    const settle = async (a: ChatAnswer, t: ModelTarget, attempt: Attempt, reason: string | null, mayFallBack: boolean): Promise<RoutedAnswer> => {
+      const validate = opts.validate;
+      if (!validate) return done(a, t, attempt, reason);
+      const errors = validate(a);
+      if (errors === null) return done(a, t, attempt, reason);
+      if (repairsLeft > 0 && opts.repair && !signal.aborted) {
+        repairsLeft--;
+        try {
+          const fixed = await callTarget(t, 'repair', 'invalid_output', opts.repair(req, a, errors));
+          if (validate(fixed) === null) return done(fixed, t, 'repair', 'invalid_output');
+        } catch (e) {
+          // A refusal before the call (budget, approval, pay tool) is final; a provider error is one more failure.
+          if (!(e instanceof RouterError) || !(['model_error', 'model_timeout', 'model_refused', 'unsupported'] as string[]).includes(e.code)) throw e;
+        }
+      }
+      if (mayFallBack && fallback !== null && canFallBack()) {
+        const fb = await callTarget(fallback, 'fallback', 'invalid_output', req);
+        return settle(fb, fallback, 'fallback', 'invalid_output', false);
+      }
+      throw new RouterError('invalid_model_output', spent);
+    };
+
     // A plan known to span several modules goes straight to the strong model.
     if (esc && esc.maxModules > 0 && opts.plannedModules && modulesOf(opts.plannedModules, (x) => x).length > esc.maxModules) {
-      return runTarget(esc.strong, 'escalation', 'multi_module');
+      return settle(await callTarget(esc.strong, 'escalation', 'multi_module', req), esc.strong, 'escalation', 'multi_module', false);
     }
 
     let answer: ChatAnswer;
     try {
-      answer = await callOnce(workflow, primary, 'primary', null, req, signal, policy);
+      answer = await callOnce(workflow, primary, 'primary', null, req, signal, policy, meters);
       spent = addUsage(spent, answer.usage);
     } catch (e) {
-      // A refused primary (budget, leave rule) is final: no fallback to get around it.
+      // A refused primary (budget, leave rule, no price) is final: no fallback to get around it.
       if (e instanceof Blocked) throw new RouterError(e.code, spent);
       // An unknown error never reaches the fallback / escalation branch.
       if (!(e instanceof AdapterError)) throw new RouterError('model_error', spent);
@@ -249,8 +370,12 @@ export function createRouter(deps: RouterDeps): ModelRouter {
       const retryable = err.code === 'model_error' || err.code === 'model_timeout';
       // A caller that gave up (its own abort) gets no second paid call.
       if (retryable && !signal.aborted) {
-        if (esc && esc.onToolFailure && (req.tools ?? []).length > 0) return runTarget(esc.strong, 'escalation', 'tool_failure');
-        if (route.fallback) return runTarget(route.fallback, 'fallback', 'provider_error');
+        if (esc && esc.onToolFailure && (req.tools ?? []).length > 0) {
+          return settle(await callTarget(esc.strong, 'escalation', 'tool_failure', req), esc.strong, 'escalation', 'tool_failure', false);
+        }
+        if (fallback !== null && canFallBack()) {
+          return settle(await callTarget(fallback, 'fallback', 'provider_error', req), fallback, 'fallback', 'provider_error', false);
+        }
       }
       throw new RouterError(err.code, spent);
     }
@@ -262,12 +387,14 @@ export function createRouter(deps: RouterDeps): ModelRouter {
         answer.stopReason === 'tool_args_invalid' ||
         (opts.requireToolCall === true && answer.toolCalls.length === 0) ||
         answer.toolCalls.some((c) => !declared.has(c.name) || FORBIDDEN_TOOL.test(c.name) || (opts.checkToolCall ? !opts.checkToolCall(c) : false));
-      if (esc.onToolFailure && toolFailure && !signal.aborted) return runTarget(esc.strong, 'escalation', 'tool_failure');
+      if (esc.onToolFailure && toolFailure && !signal.aborted) {
+        return settle(await callTarget(esc.strong, 'escalation', 'tool_failure', req), esc.strong, 'escalation', 'tool_failure', false);
+      }
       if (esc.maxModules > 0 && modulesOf(answer.toolCalls.map((c) => c.name), moduleOf).length > esc.maxModules && !signal.aborted) {
-        return runTarget(esc.strong, 'escalation', 'multi_module');
+        return settle(await callTarget(esc.strong, 'escalation', 'multi_module', req), esc.strong, 'escalation', 'multi_module', false);
       }
     }
-    return done(answer, route.provider, 'primary', null);
+    return settle(answer, primary, 'primary', null, true);
   });
 
   return {

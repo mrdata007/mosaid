@@ -1,4 +1,4 @@
-import { moneySetWeeklyEmail, moneyWeekly, moneyWeeklyEmail, moneyWeeklyRows, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 import { mockApi } from './mock-api';
@@ -26,6 +26,7 @@ async function fits(card: Locator) {
   expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44);
   const overflow = await card.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
+    ...Array.from(document.querySelectorAll('.o-finance, .o-finance-page, .o-finance-support'), node => node.scrollWidth - node.clientWidth),
     ...Array.from(el.querySelectorAll('button, label, li, li > div'), node => node.scrollWidth - node.clientWidth),
   ));
   expect(overflow).toBeLessThanOrEqual(1);
@@ -51,15 +52,42 @@ for (const lang of ['fr', 'ar'] as const) {
     const seen = await mockApi(page, {
       permissions: OWNER,
       first: [
-        ...accueilServer(OWNER).filter(({ op }) => op !== moneyWeekly && op !== moneyWeeklyEmail),
-        fixture(moneyWeekly, { state: 'ready', today: '2026-12-16', monday: '2026-12-14', facts: [...facts] }),
-        fixture(moneyWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: proof[key] })),
+        ...accueilServer(OWNER).filter(({ op }) => op !== moneyDirectorAccess && op !== moneyFinanceWeekly && op !== moneyWeeklyEmail),
+        fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
+        fixture(moneyFinanceWeekly, { state: 'ready', today: '2026-12-16', monday: '2026-12-14', facts: [...facts] }),
+        fixture(moneyFinanceWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: proof[key] })),
         fixture(moneyWeeklyEmail, preference),
         fixture(moneySetWeeklyEmail, ({ enabled }) => { subscribed = enabled; return preference(); }),
       ],
     });
-    await page.goto(`/a/accueil/accueil?lang=${lang}`);
+    const activate = (el: Locator) => isMobile ? el.tap() : el.click();
+    const beta = lang === 'ar' ? 'تجريبي' : 'Bêta';
+    async function checkName(container: Locator) {
+      await expect(container).toContainText('Mosaid Finance');
+      const badge = container.locator('.o-finance-beta');
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveText(beta);
+    }
+    await page.goto(`/apps?lang=${lang}`);
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    const tile = page.locator('.o-app[href="/a/finance/resume"]');
+    await checkName(tile.locator('.o-app__caption'));
+    await activate(tile);
+    await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
+    await checkName(page.locator('.design-heading'));
+    if (isMobile) {
+      const menu = page.locator('.o-navbar__burger');
+      const toggle = menu.locator('button[aria-expanded]');
+      await activate(toggle);
+      await checkName(menu.locator('.o-menu__header'));
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } else {
+      await checkName(page.locator('.o-navbar__sections .o-menu__header'));
+    }
+    const support = page.locator('.o-finance-support a');
+    await expect(support).toBeVisible();
+    await expect(support).toHaveAttribute('href', /^(?:https:\/\/wa\.me\/\d{8,15}|mailto:contact@mosaid\.ma\?subject=Mosaid%20Finance)$/);
     const card = page.getByRole('region', { name: lang === 'ar' ? 'أموالك هذا الأسبوع' : 'Votre argent cette semaine' });
     await expect(card).toContainText('14/12/2026 – 20/12/2026');
     const consent = card.getByRole('checkbox', { name: lang === 'ar' ? /تلقي رابط/ : /Recevoir le lien/ });
@@ -69,7 +97,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const buttons = card.locator('button[aria-expanded]');
     await expect(buttons).toHaveCount(4);
     await fits(card);
-    const activate = (el: Locator) => isMobile ? el.tap() : el.click();
+    await page.screenshot({ path: testInfo.outputPath(`overview-${lang}.png`), scale: 'css', animations: 'disabled' });
     for (const [index, fact] of facts.entries()) {
       const button = buttons.nth(index);
       await activate(button);
@@ -95,7 +123,7 @@ for (const lang of ['fr', 'ar'] as const) {
       if (enabled) await card.screenshot({ path: testInfo.outputPath('consent.png'), scale: 'css' });
     }
     const calls = (op: string) => seen.filter(r => r.path === `/v1/op/${op}`).map(r => r.body);
-    expect(calls(moneyWeeklyRows.name)).toEqual(facts.map(({ key, revision }) => ({ key, revision, cursor: null })));
+    expect(calls(moneyFinanceWeeklyRows.name)).toEqual(facts.map(({ key, revision }) => ({ key, revision, cursor: null })));
     expect(calls(moneySetWeeklyEmail.name)).toEqual([{ enabled: true }, { enabled: false }]);
     expect(calls(moneyWeeklyEmail.name).length).toBeGreaterThanOrEqual(3);
   });
