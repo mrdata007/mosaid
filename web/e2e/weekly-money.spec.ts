@@ -1,13 +1,16 @@
-import { moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { accountGet, cashForecastGet, meCompany, moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
+import { ledgerInvoiceId } from '../src/apps/comptabilite/fixtures';
+import { weekForecast } from '../src/apps/finance/fixtures';
+import { companyServer } from '../src/apps/fixtures';
 import { mockApi } from './mock-api';
 import { openFinancePage } from './finance-menu';
 import { expect, test, type Locator } from './settled';
 
 function row(n: number, source: WeeklyMoneyRow['source'], reference: string, status: string, centimes: string, dueDate: string): WeeklyMoneyRow {
   return {
-    id: `00000000-0000-4000-8000-00000000000${n}`, source, reference, status, centimes, dueDate,
+    id: n === 1 ? ledgerInvoiceId(4) : `00000000-0000-4000-8000-00000000000${n}`, source, reference, status, centimes, dueDate,
     party: source === 'invoice' ? 'Résidences Atlas et Aménagement du Littoral SARL' : 'شركة الأطلس',
   };
 }
@@ -41,9 +44,10 @@ function cents(text: string) {
 
 for (const lang of ['fr', 'ar'] as const) {
   test(`Weekly brief, proof totals and personal email consent · ${lang}`, async ({ page, isMobile }, testInfo) => {
-    await page.clock.setFixedTime(new Date('2026-12-16T10:00:00Z'));
+    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
     let subscribed = false;
-    const preference = () => ({ state: subscribed ? 'on' as const : 'off' as const });
+    let verified = true;
+    const preference = () => ({ state: !verified ? 'unverified' as const : subscribed ? 'on' as const : 'off' as const });
     const facts = [
       { key: 'late', count: 1, centimes: '79995', revision: 'r1' },
       { key: 'bills', count: 2, centimes: '100010', revision: 'r2' },
@@ -51,13 +55,16 @@ for (const lang of ['fr', 'ar'] as const) {
       { key: 'outgoing', count: 2, centimes: '100001', revision: 'r4' },
     ] as const;
     const seen = await mockApi(page, {
-      permissions: OWNER,
+      permissions: [...OWNER, 'collection.view', 'collection.send'],
       first: [
+        fixture(accountGet, { email: 'samir@exemple.test', emailVerified: false, emailClaim: null, hasPassword: true }),
+        ...companyServer({ cashForecast: true }).filter(e => e.op === meCompany),
+        fixture(cashForecastGet, weekForecast('2026-12-15')),
         ...accueilServer(OWNER).filter(({ op }) => op !== moneyDirectorAccess && op !== moneyFinanceWeekly && op !== moneyWeeklyEmail),
         fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
-        fixture(moneyFinanceWeekly, { state: 'ready', today: '2026-12-16', monday: '2026-12-14', facts: [...facts] }),
+        fixture(moneyFinanceWeekly, { state: 'ready', today: '2026-12-15', monday: '2026-12-14', facts: [...facts] }),
         fixture(moneyFinanceWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: proof[key] })),
-        fixture(moneyReceivables, { state: 'empty', today: '2026-12-16', totalCentimes: null, count: 0, rows: [], next: null }),
+        fixture(moneyReceivables, { state: 'empty', today: '2026-12-15', totalCentimes: null, count: 0, rows: [], next: null }),
         fixture(moneyWeeklyEmail, preference),
         fixture(moneySetWeeklyEmail, ({ enabled }) => { subscribed = enabled; return preference(); }),
       ],
@@ -85,16 +92,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     } else {
-      const title = page.locator('.design-path .o-menu__header:visible');
-      await checkName(title);
-      await page.evaluate(() => document.fonts.ready);
-      const textTop = (item: Locator) => item.evaluate(el => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect().top;
-      });
-      const link = page.locator('.design-path .o-navbar__sections a[aria-current="page"]:visible');
-      expect(Math.abs(await textTop(title.locator('bdi')) - await textTop(link))).toBeLessThanOrEqual(1);
+      await expect(page.locator('.o-finance-beta:visible')).toHaveCount(1);
     }
     const support = page.locator('.o-finance-support a');
     await expect(support).toBeVisible();
@@ -106,24 +104,48 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(consent).not.toBeChecked();
     await page.evaluate(() => document.fonts.ready);
     const buttons = card.locator('button[aria-expanded]');
+    const priorities = card.locator('.o-weekly-priorities button');
+    await expect(priorities).toHaveCount(2);
+    await expect(priorities.first()).toContainText('FA-21');
+    await expect(priorities.last()).toContainText('FR-25');
+    await expect(buttons.first()).toContainText('28/10/2026');
+    if (lang === 'fr') await expect(buttons.first()).toContainText('1 client · 2 factures');
     await expect(buttons).toHaveCount(4);
     await fits(card);
     await page.screenshot({ path: testInfo.outputPath(`overview-${lang}.png`), scale: 'css', animations: 'disabled' });
     for (const [index, fact] of facts.entries()) {
       const button = buttons.nth(index);
-      await activate(button);
+      await activate(index === 0 ? priorities.first() : button);
+      if (index === 0) await expect(button).toBeFocused();
       await expect(button).toHaveAttribute('aria-expanded', 'true');
       const items = card.getByRole('listitem');
       await expect(items).toHaveCount(2);
       await expect(items.locator('strong')).toHaveText(proof[fact.key].map(r => r.reference));
       const amounts = (await items.locator(':scope > bdi[dir=ltr]').allTextContents()).map(cents);
       expect(amounts).toEqual(proof[fact.key].map(r => BigInt(r.centimes)));
-      const total = cents(await button.locator('bdi[dir=ltr]').innerText());
+      const total = cents(await button.locator('strong bdi[dir=ltr]').innerText());
       expect(total).toEqual(BigInt(fact.centimes));
       expect(amounts.reduce((a, b) => a + b, 0n)).toEqual(total);
       await expect(card).not.toContainText(/[٠-٩۰-۹]/);
       await fits(card);
-      if (index === 0) await card.locator('div:has(> button[aria-expanded="true"])').screenshot({ path: testInfo.outputPath('proof.png'), scale: 'css' });
+      const action = ['factures', 'factures-fournisseurs', 'paiements', 'paiements-fournisseurs'][index];
+      await expect(items.first().getByRole('link')).toHaveAttribute('href', '/a/comptabilite/' + action + '/' + proof[fact.key][0]!.id);
+      if (index === 0) {
+        await card.locator('div:has(> button[aria-expanded="true"])').screenshot({ path: testInfo.outputPath('proof.png'), scale: 'css' });
+        const draft = items.first().getByRole('button');
+        await activate(draft);
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('textbox')).toHaveValue(/FA-21/);
+        await expect(dialog.getByRole('textbox')).toHaveValue(/199,99/);
+        await dialog.getByRole('textbox').fill('Atlas');
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(draft).toBeFocused();
+      }
+      if (index === 1 && lang === 'fr') {
+        await expect(items.first()).toContainText('1 jour de retard');
+        await expect(items.last()).toContainText('Dans 5 jours');
+      }
     }
     await activate(buttons.last());
     await expect(card.getByRole('list')).toHaveCount(0);
@@ -133,10 +155,42 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(consent).toBeEnabled();
       if (enabled) await card.screenshot({ path: testInfo.outputPath('consent.png'), scale: 'css' });
     }
+    const cash = page.locator('.o-finance-cash');
+    await expect(cash).toContainText('15/12/2026 – 21/12/2026');
+    await activate(cash.locator('summary'));
+    await expect(cash.locator('tbody tr')).toHaveCount(7);
+    await fits(cash);
+    await cash.screenshot({ path: testInfo.outputPath('cash.png'), scale: 'css' });
     const calls = (op: string) => seen.filter(r => r.path === `/v1/op/${op}`).map(r => r.body);
-    expect(calls(moneyFinanceWeeklyRows.name)).toEqual(facts.map(({ key, revision }) => ({ key, revision, cursor: null })));
+    expect(calls(moneyFinanceWeeklyRows.name)).toHaveLength(4);
+    expect(calls(moneyFinanceWeeklyRows.name)).toEqual(expect.arrayContaining(facts.map(({ key, revision }) => ({ key, revision, cursor: null }))));
+    expect(calls(cashForecastGet.name)).toContainEqual({ days: 7 });
     expect(calls(moneySetWeeklyEmail.name)).toEqual([{ enabled: true }, { enabled: false }]);
     expect(calls(moneyWeeklyEmail.name).length).toBeGreaterThanOrEqual(3);
+    const refresh = card.locator('header button');
+    await refresh.focus();
+    await page.keyboard.press('Enter');
+    await expect(card.locator('header [role=status]')).toContainText(lang === 'ar' ? 'تم تحديث الملخص' : 'Résumé actualisé');
+    await expect(refresh).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-history', 'ready');
+    await activate(priorities.first());
+    await expect(buttons.first()).toBeFocused();
+    const invoice = card.getByRole('listitem').first().getByRole('link');
+    await expect(invoice).toBeInViewport();
+    const scroll = () => page.locator('.o-finance').evaluate(el => el.scrollTop);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const before = await scroll();
+    await activate(invoice);
+    await expect(page).toHaveURL(new RegExp('/a/comptabilite/factures/' + ledgerInvoiceId(4)));
+    await expect(page.locator('.o-finance')).toHaveCount(0);
+    verified = false;
+    await page.goBack();
+    await expect(buttons.first()).toHaveAttribute('aria-expanded', 'true');
+    await expect(invoice).toBeVisible();
+    await expect.poll(scroll).toBeCloseTo(before, 0);
+    const verification = card.locator('.o-weekly-email a');
+    await expect(verification).toHaveAttribute('href', '/profil#email');
+    expect(calls(moneySetWeeklyEmail.name)).toHaveLength(2);
 
     expect(calls(moneyReceivables.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'creances');
@@ -146,6 +200,8 @@ for (const lang of ['fr', 'ar'] as const) {
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);
     await activate(page.locator('a.design-back'));
     await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
-    await expect(card).toBeVisible();
+    await expect(buttons.first()).toHaveAttribute('aria-expanded', 'true');
+    await activate(verification);
+    await expect(page.locator('h2#email')).toBeFocused();
   });
 }
