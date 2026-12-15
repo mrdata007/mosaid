@@ -205,8 +205,8 @@ test('ventes: screens', async ({ browser }) => {
     await page!.getByRole('button', { name: /CrÃ©er des factures/ }).first().click();
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/commandes choisies/);
-    await dlg.getByRole('button', { name: /CrÃ©er une facture brouillon/ }).click();
-    await expect(dlg).toContainText(/Facture brouillon crÃ©Ã©e|DÃ©jÃ  facturÃ©/, { timeout: 12000 });
+    await dlg.getByRole('button', { name: /CrÃ©er une facture en brouillon/ }).click();
+    await expect(dlg).toContainText(/Facture en brouillon crÃ©Ã©e|DÃ©jÃ  facturÃ©/, { timeout: 12000 });
   });
   await m.row('Bons de livraison Ã  facturer', 'CrÃ©er une facture (sÃ©lection)', async () => {
     await go('/a/ventes/livraisons-a-facturer');
@@ -215,12 +215,12 @@ test('ventes: screens', async ({ browser }) => {
     await rows.first().getByRole('checkbox').check();
     await page!.getByRole('button', { name: /CrÃ©er une facture/ }).first().click();
     const dlg = page!.getByRole('dialog');
-    await dlg.getByRole('button', { name: /CrÃ©er une facture brouillon/ }).click();
+    await dlg.getByRole('button', { name: /CrÃ©er une facture en brouillon/ }).click();
     await expect(dlg).toContainText(/crÃ©Ã©e|Ces bons de livraison|Ouvrir|facture/i, { timeout: 12000 });
   });
   await m.row('Ventes incitatives', 'Liste vide + aide', async () => {
     await go('/a/ventes/ventes-incitatives');
-    await expect(page!.getByText(/Aucune vente incitative Ã  rÃ©aliser/)).toBeVisible();
+    await expect(page!.getByText(/Aucune vente complémentaire/)).toBeVisible();
   });
 
   // ---- Produits ----

@@ -260,7 +260,7 @@ describe('chantiers kanban, list and create', () => {
     expect(sent.lots).not.toContain('VRD');
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     // the dialog now says what to do next; "Ouvrir le chantier" opens the form
-    const next = await screen.findByRole('dialog', { name: 'Fait — et ensuite ?' });
+    const next = await screen.findByRole('dialog', { name: 'Enregistré — et ensuite ?' });
     await user.click(within(next).getByRole('button', { name: 'Ouvrir le chantier' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
   });
@@ -270,7 +270,7 @@ describe('chantiers kanban, list and create', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
     await user.type(within(dialog).getByLabelText('Nom du chantier'), 'Villa Dar Bouazza');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
-    const next = await screen.findByRole('dialog', { name: 'Fait — et ensuite ?' });
+    const next = await screen.findByRole('dialog', { name: 'Enregistré — et ensuite ?' });
     expect(within(next).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['1. Fixer le budget', "2. Ajouter l'équipe", '3. Démarrer le pointage', 'Ouvrir le chantier']);
     await user.click(within(next).getByRole('button', { name: '3. Démarrer le pointage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/pointage/appel'));
@@ -516,7 +516,7 @@ describe('Annuler la réception (direct mode)', () => {
   it('confirm dialog, reason required, one op with the row receiptId and a clientEventId; the row goes away', async () => {
     const { user, calls, direct } = await open();
     await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Sable de rivière' }));
-    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Sable/ });
+    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception : Sable/ });
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
     expect(await within(dialog).findByText('Indiquez le motif.')).toBeInTheDocument();
     expect(calls(siteStockCancelDirectReceipt.name)).toHaveLength(0);
@@ -533,7 +533,7 @@ describe('Annuler la réception (direct mode)', () => {
   it('stock_moved_after: the sentence in plain words, the dialog stays', async () => {
     const { user, direct } = await open();
     await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Ciment CPJ45 50 kg' }));
-    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Ciment/ });
+    const dialog = await screen.findByRole('dialog', { name: /Annuler la réception : Ciment/ });
     await user.type(within(dialog).getByLabelText("Motif de l'annulation"), 'erreur');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
     expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception : annulation impossible.')).toBeInTheDocument();
@@ -734,12 +734,12 @@ describe('Sur le chantier (the chief’s phone page)', () => {
   it('his only site opens by itself; Demander leads to the request page; Stock shows the store', async () => {
     const { user, router } = renderAt('/a/chantiers/terrain', { role: 'chef' });
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });
-    await user.click(screen.getByRole('button', { name: 'Demandes' }));
-    expect(await within(await screen.findByRole('region', { name: 'Demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Suivre mes demandes' }));
+    expect(await within(await screen.findByRole('region', { name: 'Suivre mes demandes' })).findByText('DM-2026-0001')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Stock' }));
     const stock = await screen.findByRole('region', { name: 'Stock' });
     expect(await within(stock).findByText('Ciment CPJ45 50 kg')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Demander' }));
+    await user.click(screen.getByRole('button', { name: 'Demander du matériel' }));
     await waitFor(() => expect(router.state.location.search).toBe(`?p=${siteId(1)}`));
     expect(router.state.location.pathname).toBe('/a/chantiers/demande');
   });

@@ -103,7 +103,7 @@ export function RepScopesPage() {
           </tbody>
         </table>
         <div className="o-wholesale-section">{label(k('people'))}</div>
-        <table className="o-wholesale-table" aria-label={label(k('people'))}>
+        <table data-mobile-rows="roles" className="o-wholesale-table" aria-label={label(k('people'))}>
           <thead>
             <tr>
               <th>{label(k('columns.person'))}</th>
@@ -122,15 +122,15 @@ export function RepScopesPage() {
             )}
             {people.map((p) => (
               <tr key={p.userId}>
-                <td>
+                <td data-rank="1" data-caption={label(k('columns.person'))}>
                   {p.name}
                   {p === mine && <span className="o-wholesale-muted">{label('ventes:wholesale.limits.youSuffix')}</span>}
                 </td>
-                <td>{roleName(p.roleId)}</td>
-                <td>
+                <td data-rank="2" data-caption={label(k('columns.role'))}>{roleName(p.roleId)}</td>
+                <td data-rank="3" data-caption={label(k('columns.own'))}>
                   <ScopeCell id={`${label(k('columns.own'))} ${p.name}`} current={p.scope} inheritKey={k('fromRole')} readOnly={p === mine} busy={busy} onSave={(scope) => set({ roleId: null, userId: p.userId, scope })} />
                 </td>
-                <td>{label(k(`scope.${p.effective}`))}</td>
+                <td data-rank="4" data-caption={label(k('columns.effective'))}>{label(k(`scope.${p.effective}`))}</td>
               </tr>
             ))}
           </tbody>

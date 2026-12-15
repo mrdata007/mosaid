@@ -133,10 +133,10 @@ describe('quote confirmation', () => {
   it('after « Faire le devis » shows the confirmation and « Ouvrir le devis » to the created quote', async () => {
     callOp.mockResolvedValue({ quoteId: 'q-123', revision: 5 });
     show(estimate({ costsMissing: 0, costCentimes: 100_000, priceCentimes: 125_000 }));
-    expect(screen.queryByText('Le devis est fait.')).toBeNull();
+    expect(screen.queryByText('Le devis est créé.')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Faire le devis' }));
     expect(callOp).toHaveBeenCalledWith(calcToQuote, expect.objectContaining({ id: 'e1' }));
-    const done = await screen.findByText('Le devis est fait.');
+    const done = await screen.findByText('Le devis est créé.');
     const open = done.closest('.o-calc-done')!.querySelector('a')!;
     expect(open.textContent).toBe('Ouvrir le devis');
     expect(open.getAttribute('href')).toMatch(/\/q-123$/);
@@ -146,7 +146,7 @@ describe('quote confirmation', () => {
     show(estimate({ costsMissing: 0, costCentimes: 100_000, priceCentimes: 125_000 }));
     await userEvent.click(screen.getByRole('button', { name: 'Faire le devis' }));
     await waitFor(() => expect(callOp).toHaveBeenCalled());
-    expect(screen.queryByText('Le devis est fait.')).toBeNull();
+    expect(screen.queryByText('Le devis est créé.')).toBeNull();
   });
 });
 

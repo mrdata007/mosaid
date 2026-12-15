@@ -150,7 +150,7 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     expect(within(list).getAllByText('À saisir')).toHaveLength(2);
     expect(within(list).getByText('Saisi')).toBeInTheDocument();
     expect(within(list).getByText(/Saisi par Samir Démo/)).toBeInTheDocument();
-    expect(within(list).getByText('Une paie de cette année est validée : la reprise ne peut plus changer.')).toBeInTheDocument();
+    expect(within(list).getByText('Une paie de cette année est validée : la reprise ne peut plus être modifiée.')).toBeInTheDocument();
     // Two people can be entered; the locked one has no button.
     expect(within(list).getAllByRole('button', { name: 'Saisir les cumuls' })).toHaveLength(2);
     expect(within(list).queryByRole('button', { name: 'Corriger' })).toBeNull();
@@ -185,9 +185,9 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     const { user, calls } = renderAt('/a/paie/reprise?y=2026', { people: [...PEOPLE, leaver] });
     expect(await screen.findByText('3 à saisir avant la première paie : Salma Démo, Karim Démo, Omar Démo', {}, T)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Saisir les cumuls' })).toHaveLength(3);
-    const button = await screen.findByRole('button', { name: 'Aucune paie avant Mosaid pour toutes les personnes listées' }, T);
+    const button = await screen.findByRole('button', { name: 'Confirmer l’absence de paie' }, T);
     expect(button).toBeDisabled();
-    await user.click(screen.getByLabelText(/Je confirme : ces 2 personne\(s\)/));
+    await user.click(screen.getByLabelText('Je confirme qu’aucune paie n’a été versée avant Mosaid en 2026 pour Salma Démo, Karim Démo.'));
     await user.click(button);
     await waitFor(() => expect(calls('payroll.opening_ytd_none_all')).toHaveLength(1), T);
     expect(calls('payroll.opening_ytd_none_all')[0]!.input).toMatchObject({ year: 2026, employeeIds: [E1, E2], note: null });
@@ -197,7 +197,7 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     renderAt('/a/paie/reprise?y=2026', { permissions: ['employees.view', 'wages.view', 'payroll.view'] });
     await screen.findByText('2 à saisir avant la première paie : Salma Démo, Karim Démo', {}, T);
     expect(screen.queryByRole('button', { name: 'Saisir les cumuls' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Aucune paie avant Mosaid pour toutes les personnes listées' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmer l’absence de paie' })).toBeNull();
     expect(screen.queryByText('Import pour plusieurs salariés')).toBeNull();
   });
 

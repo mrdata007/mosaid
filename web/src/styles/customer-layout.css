@@ -200,30 +200,30 @@ html[data-customer] .o-lines__table th.o-list__opt {
 /* On a phone each sales record keeps its customer, total and full status together.
    Sorting, selection and every chosen extra column remain available. */
 .o-list[data-phone-cards] { display: block; min-inline-size: 0; }
-.o-list[data-phone-cards] colgroup { display: none; }
-.o-list[data-phone-cards] :is(thead, tbody, tfoot) { display: block; }
-.o-list[data-phone-cards] thead tr {
+.o-list[data-phone-cards] > colgroup { display: none; }
+.o-list[data-phone-cards] > :is(thead, tbody, tfoot) { display: block; }
+.o-list[data-phone-cards] > thead tr {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--mo-s-2);
 }
-.o-list[data-phone-cards] thead th { padding: 0; block-size: auto; border: 0; }
-.o-list[data-phone-cards] thead th:not(:has(button, input)) { display: none; }
+.o-list[data-phone-cards] > thead th { padding: 0; block-size: auto; border: 0; }
+.o-list[data-phone-cards] > thead th:not(:has(button, input)) { display: none; }
 /* UI sweep round 2: on a phone the column names are a compact sort strip above the cards (small chips, tap to sort),
    not a table header row; the select-all box and the optional-columns button stay in it. */
-.o-list[data-phone-cards] thead th .o-list__sort {
+.o-list[data-phone-cards] > thead th .o-list__sort {
   border: var(--o-hairline) solid var(--design-rule, var(--o-color-border));
   border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 400;
 }
-.o-list[data-phone-cards] thead th[aria-sort]:not([aria-sort='none']) .o-list__sort {
+.o-list[data-phone-cards] > thead th[aria-sort]:not([aria-sort='none']) .o-list__sort {
   border-color: var(--design-accent, var(--o-color-primary));
   font-weight: 600;
 }
 .o-list[data-phone-cards] .o-list__sort { min-block-size: var(--mo-tap-min); min-inline-size: var(--mo-tap-min); padding-inline: var(--mo-s-2); }
-.o-list[data-phone-cards] thead .o-list__opt { margin-inline-start: auto; }
+.o-list[data-phone-cards] > thead .o-list__opt { margin-inline-start: auto; }
 .o-list[data-phone-cards] .o-list__row {
   display: grid;
   grid-template-columns: var(--mo-tap-min) minmax(0, 1fr) minmax(0, .95fr);
@@ -291,3 +291,114 @@ html[data-customer] .o-lines__table th.o-list__opt {
 .o-stock-first__value strong { font-size: var(--mo-text-xl); font-variant-numeric: tabular-nums; }
 .o-stock-first__damaged { display: flex; gap: var(--mo-s-1); align-items: baseline; font-size: var(--mo-text-sm); color: var(--design-muted); font-variant-numeric: tabular-nums; }
 .o-stock-first progress { flex: 1 1 10rem; }
+
+.o-list[data-phone-cards] .o-list__row[data-labelled] {
+  grid-template-columns: var(--mo-tap-min) minmax(0, 1fr);
+  gap: var(--mo-s-2) var(--mo-s-1);
+  padding-block: var(--mo-s-3);
+}
+.o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__check { grid-area: 1 / 1; align-self: start; }
+.o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__field[data-col] {
+  grid-area: auto / 2;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  text-align: start;
+  line-height: 1.4;
+  font-size: var(--mo-text-sm);
+}
+.o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__field:nth-child(2) {
+  align-items: center;
+  font-size: var(--mo-text-base);
+  font-weight: 650;
+}
+.o-list__term { color: var(--design-muted); font-weight: 400; }
+.o-list__value { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
+.o-list__term + .o-list__value { margin-inline-start: auto; text-align: end; }
+.o-list__field[data-col="code"] .o-list__value { white-space: nowrap; overflow-x: auto; font-variant-numeric: tabular-nums; }
+.o-list__field .o-cell__avatar { white-space: normal; }
+
+/* Bespoke tables keep their original headers and actions. Mobile order follows
+   the decision in each row. Labels come from those same translated headers. */
+@media (width < 48em) {
+  table[data-mobile-rows], table[data-mobile-rows] tbody {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  table[data-mobile-rows] thead { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; }
+  table[data-mobile-rows] tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-3);
+    block-size: auto;
+    border-block-end: var(--o-hairline) solid var(--o-color-border);
+  }
+  table[data-mobile-rows] tbody tr > td[data-rank] {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--mo-s-1) var(--mo-s-3);
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    padding: 0;
+    border: 0;
+    line-height: 1.5;
+    direction: inherit;
+    text-align: start;
+    font-variant-numeric: tabular-nums;
+  }
+  table[data-mobile-rows] tbody tr > td[data-rank]:empty { display: none; }
+  table[data-mobile-rows] [data-caption]:not([data-rank="1"])::before {
+    content: attr(data-caption);
+    font-size: .875em;
+    font-weight: 400;
+    color: var(--design-muted);
+  }
+  table[data-mobile-rows] tbody [data-rank="1"] { font-weight: 650; }
+  table[data-mobile-rows] [data-rank="0"] { order: 0; }
+  table[data-mobile-rows] [data-rank="1"] { order: 1; }
+  table[data-mobile-rows] [data-rank="2"] { order: 2; }
+  table[data-mobile-rows] [data-rank="3"] { order: 3; }
+  table[data-mobile-rows] [data-rank="4"] { order: 4; }
+  table[data-mobile-rows] [data-rank="5"] { order: 5; }
+  table[data-mobile-rows] [data-rank="6"] { order: 6; }
+  table[data-mobile-rows] [data-rank="7"] { order: 7; }
+  table[data-mobile-rows="bank"] tbody > tr { grid-template-columns: auto minmax(0,1fr); }
+  table[data-mobile-rows="bank"] [data-rank]:not([data-rank="0"]) { grid-column: 2; }
+  table[data-mobile-rows="bank"] [data-rank="0"] { grid-area: 1 / 1 / 3; }
+  table[data-mobile-rows="stages"] tbody > tr { grid-template-columns: minmax(0,1fr) auto; }
+  table[data-mobile-rows="stages"] tbody tr > td.o-crm-table__move { flex-wrap: nowrap; }
+  table[data-mobile-rows="stages"] [data-rank="2"] { grid-area: 1 / 2; }
+  table[data-mobile-rows="roles"] select { max-inline-size: 100%; }
+  table[data-mobile-rows] td .o-mp-chip { white-space: normal; }
+}
+
+[data-list="projet.toValidate"] td[data-col="review"] { color: var(--o-color-primary); text-decoration: underline; font-weight: 650; }
+
+@media (width < 48em) {
+  .o-list__term + .o-list__value { margin: 0; }
+  .o-list[data-phone-cards] .o-list__row[data-labelled] .o-list__field:has(.o-list__term) { justify-content: space-between; }
+  .o-webclient:has(.mo-asst-root) .o-mobile-pager { padding-inline-end: 4.75rem; }
+  .o-webclient:has(.mo-asst-root[data-side="start"]) .o-mobile-pager { padding-inline: 4.75rem 0; }
+  .o-list-view > .o-content > .o-mobile-pager { flex: none; }
+  [data-mobile-rows="bank"] tbody tr > td[data-rank] { min-block-size: auto; }
+}
+
+.o-zone-toggle { display: flex; align-items: center; justify-content: center; gap: var(--mo-s-2); min-block-size: var(--mo-tap-min); inline-size: 100%; cursor: pointer; }
+.o-partner-extra { margin-block-start: var(--mo-s-2); padding-inline: var(--mo-s-3); font-size: var(--mo-text-sm); }
+.o-partner-extra summary { min-block-size: var(--mo-tap-min); cursor: pointer; color: var(--o-color-primary); }
+.o-partner-extra summary, .o-partner-extra a { padding-block: var(--mo-s-2); }
+.o-partner-extra a { display: block; }
+.o-kanban__entry:has(.o-partner-extra) { display: flex; flex-direction: column; min-inline-size: 0; }
+.o-kanban__entry:has(.o-partner-extra) > .o-kanban__card { inline-size: 100%; }
+.o-kanban__entry:has(.o-partner-extra) .o-kanban__picture { display: none; }

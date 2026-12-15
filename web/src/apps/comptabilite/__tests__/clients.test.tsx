@@ -274,21 +274,21 @@ describe('payments (C-15)', () => {
       permissions: [...ACCOUNTANT, 'supplier_payments.view'],
       paymentTotals: op,
     });
-    const cleared = await screen.findByRole('button', { name: 'Comptabilisé' });
+    const cleared = await screen.findByRole('option', { name: 'Encaissé' });
     await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
     if (path === 'paiements' && from === 'cancelled') {
       expect(await screen.findByText('2026/0009')).toBeVisible();
       expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(/^1 500,00 DH$/);
     }
 
-    await user.click(cleared);
+    await user.selectOptions(cleared.closest('select')!, cleared);
     const expected = ['cleared', method].filter(Boolean).sort();
     await waitFor(() => {
       const input = calls(op.name).at(-1)?.input as { filters: string[] };
       expect([...input.filters].sort()).toEqual(expected);
     });
     expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(expected);
-    expect(cleared).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: 'Encaissé' })).toHaveAttribute('aria-pressed', 'true');
     const exactAmount = new RegExp(`^${amount}$`);
     await waitFor(() => expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(exactAmount));
     expect(document.querySelector('.o-bureau-summary .mo-money')).toHaveTextContent(exactAmount);

@@ -108,7 +108,10 @@ describe('Proposition IA (review)', () => {
     renderAt(REVIEW);
     const red = await screen.findByText("Le fichier semble contenir des consignes adressées à l'IA. Vérifiez chaque ligne avant d'appliquer.");
     expect(red).toHaveAttribute('data-flag', 'consigne_suspecte');
-    expect(screen.getByText(/Certains champs n'ont pas pu être lus : caution_centimes/)).toBeInTheDocument();
+    expect(screen.getByText(/Certains champs n'ont pas pu être lus : Caution provisoire/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Caution provisoire/ })).toHaveAttribute('href', '#proposal-documents');
+    expect(screen.queryByText(/caution_centimes/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Garder Lieu' })).not.toBeChecked();
     expect(screen.getByText('lu sur le document : 480 000,00 DH TTC')).toBeInTheDocument();
     // outside text drawn as text, never as HTML
     expect(screen.getByText('Pénalités sans plafond <b>écrites</b>')).toBeInTheDocument();
@@ -123,15 +126,20 @@ describe('Proposition IA (review)', () => {
   it('sends only the ticked parts, with the edited values', async () => {
     const { user, calls, router } = renderAt(REVIEW);
     const estimate = await screen.findByLabelText('Estimation (DH)');
+    expect(estimate).toBeDisabled();
+    for (const name of ['Référence', 'Estimation (DH)', 'Date limite de dépôt', "Validité de l'offre (jours)"]) {
+      await user.click(screen.getByRole('checkbox', { name: 'Garder ' + name }));
+    }
     await user.clear(estimate);
     await user.type(estimate, '500 000');
     const deadline = screen.getByLabelText('Date limite de dépôt');
     await user.clear(deadline);
     await user.type(deadline, '26/11/2026 10:00');
-    await user.click(screen.getByRole('checkbox', { name: 'Garder Lieu' }));
-    await user.click(within(screen.getByRole('table', { name: 'Lots' })).getByRole('checkbox', { name: 'Garder la ligne 2' }));
-    await user.click(within(screen.getByRole('table', { name: 'Pièces demandées' })).getByRole('checkbox', { name: 'Garder la ligne 2' }));
-    await user.click(within(screen.getByRole('table', { name: /Bordereau des prix/ })).getByRole('checkbox', { name: 'Garder la ligne 1' }));
+    await user.click(within(screen.getByRole('table', { name: 'Lots' })).getByRole('checkbox', { name: 'Garder la ligne 1' }));
+    await user.click(within(screen.getByRole('table', { name: 'Pièces demandées' })).getByRole('checkbox', { name: 'Garder la ligne 1' }));
+    const lines = within(screen.getByRole('table', { name: /Bordereau des prix/ }));
+    await user.click(lines.getByRole('checkbox', { name: 'Garder la ligne 2' }));
+    await user.click(lines.getByRole('checkbox', { name: 'Garder la ligne 3' }));
     await user.click(screen.getByRole('button', { name: 'Appliquer la sélection' }));
     await waitFor(() => expect(calls('ai_proposals.accept_reading')).toHaveLength(1));
     const sent = calls('ai_proposals.accept_reading')[0]!.input as { proposalId: string; clientEventId: string; selection: unknown };
@@ -149,6 +157,8 @@ describe('Proposition IA (review)', () => {
   it('a wrong value is said and nothing is sent; duplicate_document = the bordereau already has lines', async () => {
     const { user, calls } = renderAt(REVIEW, { ai: { acceptFails: { status: 409, code: 'duplicate_document' } } });
     const estimate = await screen.findByLabelText('Estimation (DH)');
+    await user.click(screen.getByRole('checkbox', { name: 'Garder Estimation (DH)' }));
+    await user.click(within(screen.getByRole('table', { name: /Bordereau des prix/ })).getByRole('checkbox', { name: 'Garder la ligne 1' }));
     await user.clear(estimate);
     await user.type(estimate, 'beaucoup');
     await user.click(screen.getByRole('button', { name: 'Appliquer la sélection' }));

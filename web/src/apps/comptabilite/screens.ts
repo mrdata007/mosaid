@@ -5,6 +5,7 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { CustomerBalance } from './CustomerBalance';
 import { lazy } from 'react';
 import { reports } from './ledger/model';
 import type { AppScreens } from '../registry';
@@ -41,6 +42,8 @@ import { ClosePeriod } from './ledger/ClosePeriod';
 const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 const VatReturn = lazy(() => import('./ledger/VatReturn').then((m) => ({ default: m.VatReturn })));
 
+const CLIENTS_WITH_DETAILS: typeof CLIENTS_KANBAN = { ...CLIENTS_KANBAN, cardAction: CustomerBalance };
+
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },
   'declaration-tva': { page: VatReturn },
@@ -58,7 +61,7 @@ export const SCREENS: AppScreens = {
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
   'paiements-proposes': { page: PaiementsProposes },
   'lettres-banque': { page: LettresBanque },
-  clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
+  clients: { list: CLIENTS_LIST, kanban: CLIENTS_WITH_DETAILS, form: CLIENT_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
   'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },
   remboursements: { list: REMBOURSEMENTS_LIST, form: REFUND_FORM },

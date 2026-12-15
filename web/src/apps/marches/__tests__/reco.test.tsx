@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
@@ -89,6 +89,12 @@ const cardRefs = () => screen.queryAllByRole('article').map((a) => a.getAttribut
 const card = (ref: string) => screen.getByRole('article', { name: ref });
 const noRawKeys = () => expect(document.body.textContent ?? '').not.toMatch(/marches:|reco\.[a-z]/);
 afterEach(() => vi.unstubAllGlobals());
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-19T10:00:00Z'));
+});
+afterEach(() => { vi.useRealTimers(); });
 
 describe('reasons -> French sentences (pure)', () => {
   it('every RecoReasonCode of the contract has a sentence and no raw key', () => {
@@ -561,7 +567,7 @@ describe('M-MP-91 Profil de recherche', () => {
     const section = await screen.findByRole('region', { name: 'Profil de recherche' });
     expect(await within(section).findByText(/Valeurs proposées/)).toBeInTheDocument();
     expect(within(section).getByRole('checkbox', { name: 'Travaux' })).toBeChecked();
-    expect(flat((within(section).getByLabelText('Taille habituelle : minimum') as HTMLInputElement).value)).toBe('500 000,00');
+    expect(flat((within(section).getByLabelText('Minimum (DH)') as HTMLInputElement).value)).toBe('500 000,00');
     expect(within(section).getByRole('rowheader', { name: 'Vos retours' })).toBeInTheDocument();
     await user.click(within(section).getByRole('button', { name: 'Ajouter un domaine' }));
     await user.type(within(section).getByLabelText('Nom du domaine'), 'Voirie');
@@ -591,15 +597,15 @@ describe('M-MP-91 Profil de recherche', () => {
   it('409 stale: "Le profil a changé — rechargez", the draft kept, Recharger reads it again', async () => {
     const { user, calls } = renderAt('/a/marches/configuration', { reco: { staleOnce: true } });
     const section = await screen.findByRole('region', { name: 'Profil de recherche' });
-    const days = await within(section).findByLabelText('Jours minimum pour préparer');
+    const days = await within(section).findByLabelText('Préparation (jours)');
     await user.clear(days);
     await user.type(days, '7');
     await user.click(within(section).getByRole('button', { name: 'Enregistrer le profil' }));
     expect(await within(section).findByText('Le profil a été modifié : rechargez la page.')).toBeInTheDocument();
-    expect((within(section).getByLabelText('Jours minimum pour préparer') as HTMLInputElement).value).toBe('7');
+    expect((within(section).getByLabelText('Préparation (jours)') as HTMLInputElement).value).toBe('7');
     expect((calls('marches_reco.profile_save')[0]!.input as { expectedRev: number }).expectedRev).toBe(3);
     await user.click(within(section).getByRole('button', { name: 'Recharger' }));
-    await waitFor(() => expect((within(section).getByLabelText('Jours minimum pour préparer') as HTMLInputElement).value).toBe('5'));
+    await waitFor(() => expect((within(section).getByLabelText('Préparation (jours)') as HTMLInputElement).value).toBe('5'));
     expect(within(section).queryByText('Le profil a été modifié : rechargez la page.')).toBeNull();
   });
 });

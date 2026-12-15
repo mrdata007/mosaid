@@ -50,6 +50,14 @@
   list-style: none;
 }
 
+/* « Plus » (Navbar AppSections): drawn while idle only to be measured, out of the row, unseen and out of the tab order */
+.o-navbar__more[data-idle] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .o-navbar__item {
   display: inline-flex;
   align-items: center;
@@ -798,9 +806,9 @@ html[data-customer] :is(.design-header, .design-path, .design-rail, .mo-profile,
   min-block-size: var(--shell-target);
 }
 
-/* Leave room for the full-size Back button on laptops with six or more menu entries. */
+/* Leave room for the full-size Back button on laptops with six or more menu entries (« Plus » and the Bêta name are not). */
 @media (width < 84em) {
-  .design-path .o-navbar__sections:has(> :nth-child(6)) .o-navbar__item {
+  .design-path .o-navbar__sections:has(> :nth-child(6 of [data-section])) .o-navbar__item {
     padding-inline: var(--mo-s-2);
   }
 }

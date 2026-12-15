@@ -49,7 +49,7 @@ test.describe('M-MP-60 Analyse', () => {
     const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
     await d.getByLabel('Date du résultat').fill('15/10/2026');
     await d.getByLabel('Résultat', { exact: true }).selectOption('gagne');
-    await d.getByLabel('Acheteur public').fill('Commune Démo');
+    await d.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune Démo');
     await d.getByLabel('Objet', { exact: true }).fill('Trottoirs du centre');
     await d.getByLabel('Votre montant').fill('450 000');
     await expect(d.getByLabel('Base des montants')).toHaveValue('ttc');

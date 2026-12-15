@@ -96,7 +96,7 @@ describe('Produits kanban / list (V-10)', () => {
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
     expect(calls('stock.items')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     const card = screen.getByText(FIRST.name).closest('article')!;
-    expect(card.querySelector('.o-kanban__image svg')).not.toBeNull();
+    expect(card.querySelector('.o-kanban__image')).toBeNull();
     expect(within(card).getByText(/En stock : \d/)).toBeInTheDocument();
     // Catalogue editors can create even when the company has no product photos.
     expect(card.querySelector('.o-kanban__star')).toBeNull();
@@ -166,7 +166,7 @@ describe('Produits kanban / list (V-10)', () => {
     // Référence interne alone is still offered
     await user.keyboard('{Backspace}');
     await user.type(box, 'IT-0003');
-    await user.click(screen.getByRole('option', { name: 'Rechercher Référence interne pour : IT-0003' }));
+    await user.click(screen.getByRole('option', { name: 'Rechercher « IT-0003 » dans Référence interne' }));
     await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ search: { field: 'code', text: 'IT-0003' } }));
   });
 

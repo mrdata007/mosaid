@@ -1,3 +1,4 @@
+import { daysFromToday } from '../../lib/calendarDay';
 import { PvUpload } from './pv-upload';
 // Marchés › Appels d'offres › Avis publiés (plan new-apps §6.10: M-MP-05 list + cards, M-MP-06 notice sheet). The
 // notices are read from the official portal by the importer (contract ops/notices.ts); this screen only reads them and
@@ -33,7 +34,7 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
-import { buyerText, localText } from './logic';
+import { buyerText, deadlineTone, localText } from './logic';
 import { BidPriceCard } from './bid-price';
 import { NoticeAiBlock } from './notice-ai';
 import { NoticeRecoTab } from './reco';
@@ -152,8 +153,9 @@ export const NOTICE_SEARCH: SearchDef = {
 
 function chipText(r: NoticeRow): string {
   if (r.deadlineChip === null) return '';
-  if (r.deadlineChip === 'grey') return mt('chip.closed');
-  return r.daysLeft === 0 ? mt('chip.today') : mt('chip.days', { count: r.daysLeft ?? 0 });
+  const days = daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft;
+  if (r.deadlineChip === 'grey' || (days !== null && days < 0)) return mt('chip.closed');
+  return days === 0 ? mt('chip.today') : mt('chip.days', { count: days ?? 0 });
 }
 
 /** M-MP-05 list: Procédure · Référence · Acheteur · Objet · Date limite · J-n · Estimation · Caution · Lieu · Suivi. */
@@ -167,7 +169,7 @@ export const NOTICES_LIST = defineList({
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: NoticeRow) => buyerText(r) ?? mt('notices.missing'), width: 180 },
     { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: NoticeRow) => r.object ?? mt('notices.missing'), grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: NoticeRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
-    { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: chipText, danger: (r: NoticeRow) => r.deadlineChip === 'red', width: 90 },
+    { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: chipText, danger: (r: NoticeRow) => deadlineTone(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip) === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: NoticeRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
     { id: 'caution', labelKey: nk('columns.caution'), widget: 'money', value: (r: NoticeRow) => r.cautionCentimes, sort: 'caution', width: 130 },
     { id: 'place', labelKey: nk('columns.place'), widget: 'text', value: (r: NoticeRow) => r.place, width: 130, optional: 'show' },
@@ -211,6 +213,7 @@ export function ImportStatus() {
   return (
     <p className="o-mp-notices__status o-mp-muted" role="status">
       {s.lastGoodRunLocal ? mt('notices.updated', { at: localText(s.lastGoodRunLocal) }) : label(nk('neverRun'))}
+      {(daysFromToday(s.lastGoodRunLocal) ?? 0) < 0 && <strong>{mt('verifyNotice')}</strong>}
     </p>
   );
 }
@@ -294,7 +297,7 @@ export function NoticeCard({ n }: { n: NoticeRow }) {
           <dt>{label(mk('card.qualification'))}</dt>
           <dd>{n.qualificationText ?? <Missing />}</dd>
         </div>
-        {n.submissionDeadlineLocal && (
+        {n.submissionDeadlineLocal && !n.deadlineChip && (
           <div>
             <dt>{label(mk('card.deadline'))}</dt>
             <dd dir="ltr">{localText(n.submissionDeadlineLocal)}</dd>

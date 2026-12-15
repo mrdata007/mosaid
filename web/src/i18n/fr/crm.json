@@ -1,4 +1,5 @@
 {
+  "moveToStage": "Changer d’étape",
   "standardStages": {
     "new": "Nouveau",
     "qualified": "Qualifié",
@@ -232,7 +233,7 @@
     "10": "Vert",
     "11": "Lilas"
   },
-  "done": "Fait",
+  "done": "Terminé",
   "redirect": "Ouverture dans Ventes…",
   "errors": {
     "network": "Le serveur ne répond pas. Réessayez : rien ne sera enregistré deux fois.",
@@ -260,7 +261,7 @@
     "version": "Version {{n}}",
     "status": {
       "draft": "Brouillon",
-      "quoted": "Devis fait",
+      "quoted": "Devis établi",
       "sent": "Envoyé",
       "won": "Gagné",
       "lost": "Perdu",

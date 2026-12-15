@@ -351,7 +351,7 @@ describe('reps on screen (fixtures)', () => {
     await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
     await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
     await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
-    const discount = screen.getByRole('textbox', { name: `Rem.% ${TABLE.name}` });
+    const discount = screen.getByRole('textbox', { name: `Rem. % ${TABLE.name}` });
     const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
     await user.type(discount, '-');
     expect(discount).toHaveValue('-');
@@ -392,7 +392,7 @@ describe('reps on screen (fixtures)', () => {
     await user.type(await screen.findByRole('searchbox', { name: 'Rechercher un produit' }), 'Table');
     await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
     await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
-    const discount = screen.getByRole('textbox', { name: `Rem.% ${TABLE.name}` });
+    const discount = screen.getByRole('textbox', { name: `Rem. % ${TABLE.name}` });
     await user.type(discount, percentage);
     expect(screen.getByTestId('rep-price')).toHaveTextContent('97,50');
     await user.selectOptions(screen.getByRole('combobox', { name: `Unité ${TABLE.name}` }), CARTON.id);

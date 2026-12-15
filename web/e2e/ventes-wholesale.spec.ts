@@ -30,10 +30,10 @@ async function newQuoteWithScan(page: Page) {
   await page.getByRole('combobox', { name: 'Produit 1' }).fill(TABLE_CARTON_CODE);
   await page.getByRole('combobox', { name: 'Produit 1' }).press('Enter');
   await expect(page.getByRole('combobox', { name: 'Produit 1' })).toHaveValue(TABLE.name);
-  await expect(page.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(CARTON.id);
+  await expect(page.getByRole('combobox', { name: 'Unité 1' })).toHaveValue(CARTON.id);
   await page.getByRole('textbox', { name: 'Quantité 1' }).fill('3');
   await expect(page.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('1000,00');
-  await expect(page.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('10');
+  await expect(page.getByRole('textbox', { name: 'Rem. % 1' })).toHaveValue('10');
 }
 
 test('Wholesale: scan into a quote line, the rule applies, under the limit refused, Limites de remise, then saved', async ({ page, isMobile }) => {
@@ -43,7 +43,7 @@ test('Wholesale: scan into a quote line, the rule applies, under the limit refus
   const seen = await mockApi(page, { ops: shared });
   await newQuoteWithScan(page);
   // 14 % under the list price (4 % under the proposal): refused while the sales office has 0 %
-  await page.getByRole('textbox', { name: 'Rem.% 1' }).fill('14');
+  await page.getByRole('textbox', { name: 'Rem. % 1' }).fill('14');
   await expect(page.locator('td[data-col="discount"]').first()).toHaveAttribute('data-mark', 'warning');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/Remise refusée : une ligne est sous le prix proposé/)).toBeVisible();
@@ -78,7 +78,7 @@ test('Wholesale: unknown code says "introuvable"; the Remise button puts 5 % on 
   const dialog = page.getByRole('dialog', { name: 'Remise' });
   await dialog.getByRole('textbox').fill('5');
   await dialog.getByRole('button', { name: 'Appliquer' }).click();
-  await expect(page.getByRole('textbox', { name: 'Rem.% 1' })).toHaveValue('5');
+  await expect(page.getByRole('textbox', { name: 'Rem. % 1' })).toHaveValue('5');
 });
 
 test('Wholesale: the price list rule dialog (Prix fixe needs a product) and today\'s price', async ({ page, isMobile }) => {
@@ -87,12 +87,12 @@ test('Wholesale: the price list rule dialog (Prix fixe needs a product) and toda
   await page.goto('/a/ventes/listes-prix');
   await page.getByRole('cell', { name: 'Revendeurs' }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/listes-prix/${LIST_ID}$`));
-  await expect(page.getByText('10 % de remise sur prix de vente')).toBeVisible();
+  await expect(page.getByText('10 % de remise sur le prix de vente')).toBeVisible();
   await expect(page.getByRole('cell', { name: /90,00/ })).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter une ligne' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Enregistrer & fermer' }).click();
-  await expect(dialog.getByText('Un prix fixe doit nommer un produit.')).toBeVisible();
+  await expect(dialog.getByText('Un prix fixe doit indiquer un produit.')).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Produit' }).fill('Table');
   await dialog.getByRole('option', { name: TABLE.name, exact: true }).click();
   await dialog.getByRole('textbox', { name: 'Prix fixe' }).fill('80');

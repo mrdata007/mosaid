@@ -60,7 +60,7 @@ test('ventes: factures record', async ({ browser }) => {
     await go(c.invoiceIds[0]);
     await openMenu(page!, 'Annuler');
     const dlg = page!.getByRole('dialog');
-    await expect(dlg).toContainText(/Annuler la facture brouillon/);
+    await expect(dlg).toContainText(/Annuler la facture en brouillon/);
     await dlg.getByRole('button').last().click();
     await ready(page!);
     expect((await inv(c.invoiceIds[0])).status).toBe('cancelled');
@@ -264,7 +264,7 @@ test('ventes: factures record', async ({ browser }) => {
     await expect(page!.getByLabel('Lien interne')).toHaveValue(page!.url());
     await page!.getByRole('dialog').getByRole('button', { name: 'Fermer', exact: true }).click();
     await openMenu(page!, 'Dupliquer');
-    await btn('Créer la facture brouillon').click();
+    await btn('Créer la facture en brouillon').click();
     await expect(page!).toHaveURL(/\/factures\/[0-9a-f-]{36}$/);
     const id = page!.url().split('/').pop()!;
     expect(id).not.toBe(c.invoiceIds[0]);

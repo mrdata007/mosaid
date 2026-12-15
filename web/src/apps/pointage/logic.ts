@@ -4,6 +4,7 @@
 // server, wages.view only).
 import type { attendanceDayCorrect, attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
+import { formatNumber } from '../../i18n/format';
 import { normalizeDigits } from '../../views/form/parse';
 
 export type SheetView = NonNullable<OpOutput<typeof attendanceSheetGet>>;
@@ -385,5 +386,5 @@ export function dayTotal(full: number, half: number): number {
 
 /** "5,5". */
 export function formatDays(n: number): string {
-  return new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 1 }).format(n);
+  return formatNumber(n, { maximumFractionDigits: 1 });
 }

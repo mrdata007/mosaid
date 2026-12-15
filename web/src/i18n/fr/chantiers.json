@@ -1,11 +1,13 @@
 {
+  "chooseSite": "Choisir ce chantier",
+  "switchSite": "Changer de chantier",
   "app": "Chantiers",
   "menu": {
     "chantiers": "Chantiers",
     "terrain": "Sur le chantier",
     "demandes": "Demandes"
   },
-  "done": "Fait",
+  "done": "Terminé",
   "save": "Enregistrer",
   "columns": {
     "number": "N°",
@@ -92,7 +94,7 @@
     "missing": "Choisissez un projet ou saisissez un nom."
   },
   "next": {
-    "title": "Fait — et ensuite ?",
+    "title": "Enregistré — et ensuite ?",
     "intro": "Le chantier est créé. Trois choses à faire pour bien démarrer :",
     "budget": "1. Fixer le budget",
     "budgetHelp": "Dans Projet : le prix de vente et les coûts prévus.",
@@ -210,8 +212,8 @@
     "date": "Date",
     "use": "Utilisé",
     "count": "Compter",
-    "useTitle": "Utilisé :",
-    "countTitle": "Compter :",
+    "useTitle": "Utilisé : {{item}}",
+    "countTitle": "Compter : {{item}}",
     "qtyUsed": "Quantité utilisée",
     "qtyCounted": "Quantité comptée",
     "qtyInvalid": "Saisissez une quantité supérieure à 0.",
@@ -227,7 +229,7 @@
     "directTitle": "Reçu et utilisé",
     "directEmpty": "Aucune réception au chantier.",
     "cancelDirect": "Annuler la réception",
-    "cancelDirectTitle": "Annuler la réception de",
+    "cancelDirectTitle": "Annuler la réception : {{item}}",
     "cancelDirectConfirm": "Cette réception a été comptée comme utilisée au chantier. L'annuler remet le coût du chantier à ce qu'il était et annule la réception.",
     "cancelDirectReason": "Motif de l'annulation",
     "cancelDirectReasonNeeded": "Indiquez le motif.",
@@ -341,8 +343,8 @@
     "createSite": "Créer un chantier",
     "notFoundTitle": "Chantier introuvable",
     "notFoundHelp": "Ce chantier n'existe pas ou vous n'êtes pas dans son équipe.",
-    "ask": "Demander",
-    "requests": "Demandes",
+    "ask": "Demander du matériel",
+    "requests": "Suivre mes demandes",
     "stock": "Stock"
   },
   "errors": {

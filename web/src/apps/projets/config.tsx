@@ -147,7 +147,7 @@ export function TagsPage() {
                 )}
               </td>
               <td>
-                <span className="o-pj-swatch" data-color={t.color} role="img" aria-label={label(pk(`colors.${t.color}`))} />
+                <span className="o-pj-swatch" data-color={t.color} aria-hidden="true" /> {label(pk(`colors.${t.color}`))}
               </td>
             </tr>
           ))}

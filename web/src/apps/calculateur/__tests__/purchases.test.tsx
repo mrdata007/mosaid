@@ -60,14 +60,14 @@ afterEach(async () => {
 it('a free line blocks the drafts until the buyer skips it; the skip is sent to the server and only the rest is ordered', async () => {
   const user = userEvent.setup();
   mount();
-  const create = await screen.findByRole('button', { name: 'Créer les commandes brouillon' });
+  const create = await screen.findByRole('button', { name: 'Créer les commandes en brouillon' });
   expect(create).toBeDisabled();
   const sandBox = screen.getByRole('group', { name: 'Sable' });
   await user.click(within(sandBox).getByRole('checkbox', { name: 'Ne pas acheter cette ligne' }));
   await waitFor(() => expect(seen.plan.at(-1)?.choices).toEqual([{ lineId: SAND, skip: true }]));
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Créer les commandes brouillon' })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Créer les commandes en brouillon' })).toBeEnabled());
   expect(within(screen.getByRole('group', { name: 'Sable' })).queryByRole('textbox')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Créer les commandes brouillon' }));
+  await user.click(screen.getByRole('button', { name: 'Créer les commandes en brouillon' }));
   await waitFor(() => expect(seen.create).toHaveLength(1));
   expect(seen.create[0]!.choices).toEqual([expect.objectContaining({ lineId: SAND, skip: true })]);
   expect(await screen.findByRole('link', { name: 'Ouvrir la commande 1' })).toBeInTheDocument();
@@ -79,9 +79,9 @@ it('when every line is skipped there is nothing to order, but the lines stay on 
   const sandBox = await screen.findByRole('group', { name: 'Sable' });
   await user.click(within(sandBox).getByRole('checkbox', { name: 'Ne pas acheter cette ligne' }));
   await user.click(within(screen.getByRole('group', { name: 'Vis' })).getByRole('checkbox', { name: 'Ne pas acheter cette ligne' }));
-  expect(screen.getByRole('button', { name: 'Créer les commandes brouillon' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Créer les commandes en brouillon' })).toBeDisabled();
   await user.click(within(screen.getByRole('group', { name: 'Vis' })).getByRole('checkbox', { name: 'Ne pas acheter cette ligne' }));
-  expect(screen.getByRole('button', { name: 'Créer les commandes brouillon' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Créer les commandes en brouillon' })).toBeEnabled();
 });
 
 it('keeps the price per 100 and uses the run count for the French and Arabic factory labels', () => {

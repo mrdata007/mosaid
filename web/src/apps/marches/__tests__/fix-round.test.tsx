@@ -90,11 +90,11 @@ describe('S1-2 buyer customer: rules', () => {
 describe('S1-2 buyer customer on the sheet', () => {
   it('a filed tender: Changer lists public buyers then the others; tenders.set_buyer with the chosen customer', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`);
-    const block = await screen.findByRole('group', { name: 'Acheteur (client)' });
+    const block = await screen.findByRole('group', { name: "Maître d'ouvrage (client)" });
     await within(block).findByText('Commune Démo');
     await user.click(within(block).getByRole('button', { name: 'Changer' }));
-    const d = await screen.findByRole('dialog', { name: 'Acheteur (client)' });
-    const select = within(d).getByLabelText('Acheteur (client)');
+    const d = await screen.findByRole('dialog', { name: "Maître d'ouvrage (client)" });
+    const select = within(d).getByLabelText("Maître d'ouvrage (client)");
     await within(select).findByRole('option', { name: 'Société Privée Démo' });
     const groups = within(select).getAllByRole('group');
     expect(groups.map((g) => g.getAttribute('label'))).toEqual(['Acheteurs publics', 'Autres clients']);
@@ -110,12 +110,12 @@ describe('S1-2 buyer customer on the sheet', () => {
     const mp = marchesServer({ codes: OWNER });
     Object.assign(mp.tenders.find((x) => x.id === tenderId(2))!, { buyerCustomerId: null, buyerName: 'Agence Urbaine Démo' });
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(2)}`, { mp });
-    const block = await screen.findByRole('group', { name: 'Acheteur (client)' });
+    const block = await screen.findByRole('group', { name: "Maître d'ouvrage (client)" });
     expect(within(block).getByText('Aucun client lié')).toBeInTheDocument();
     await user.click(within(block).getByRole('button', { name: 'Lier' }));
-    const d = await screen.findByRole('dialog', { name: 'Acheteur (client)' });
+    const d = await screen.findByRole('dialog', { name: "Maître d'ouvrage (client)" });
     const create = await within(d).findByRole('option', { name: 'Créer le client « Agence Urbaine Démo »' });
-    await user.selectOptions(within(d).getByLabelText('Acheteur (client)'), create);
+    await user.selectOptions(within(d).getByLabelText("Maître d'ouvrage (client)"), create);
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('tenders.set_buyer')).toHaveLength(1));
     expect(calls('customers.create')[0]!.input).toMatchObject({ name: 'Agence Urbaine Démo' });
@@ -130,8 +130,8 @@ describe('S1-2 buyer customer on the sheet', () => {
     Object.assign(mp.tenders.find((x) => x.id === tenderId(2))!, { buyerCustomerId: null, buyerName: 'Agence Urbaine Démo' });
     mp.tenders.find((x) => x.id === tenderId(4))!.contractId = '00000000-0000-4000-8000-0000000000c1';
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(2)}`, { mp, codes });
-    await user.click(within(await screen.findByRole('group', { name: 'Acheteur (client)' })).getByRole('button', { name: 'Lier' }));
-    const d = await screen.findByRole('dialog', { name: 'Acheteur (client)' });
+    await user.click(within(await screen.findByRole('group', { name: "Maître d'ouvrage (client)" })).getByRole('button', { name: 'Lier' }));
+    const d = await screen.findByRole('dialog', { name: "Maître d'ouvrage (client)" });
     await within(d).findByRole('option', { name: 'Société Privée Démo' });
     expect(within(d).queryByRole('option', { name: /Créer le client/ })).toBeNull();
   });
@@ -140,7 +140,7 @@ describe('S1-2 buyer customer on the sheet', () => {
     const mp = marchesServer({ codes: OWNER });
     mp.tenders.find((x) => x.id === tenderId(4))!.contractId = '00000000-0000-4000-8000-0000000000c1';
     renderAt(`/a/marches/appels-offres/${tenderId(4)}`, { mp });
-    const block = await screen.findByRole('group', { name: 'Acheteur (client)' });
+    const block = await screen.findByRole('group', { name: "Maître d'ouvrage (client)" });
     await within(block).findByText('Commune Démo');
     expect(within(block).queryByRole('button', { name: 'Changer' })).toBeNull();
   });
@@ -149,8 +149,8 @@ describe('S1-2 buyer customer on the sheet', () => {
     const { user, calls } = renderAt('/a/marches/appels-offres?new=1');
     const d = await screen.findByRole('dialog', { name: "Nouvel appel d'offres" });
     await within(d).findByRole('option', { name: 'Société Privée Démo' });
-    await user.selectOptions(within(d).getByLabelText('Acheteur (client)'), BUYER(3));
-    expect(within(d).getByLabelText('Acheteur')).toHaveValue('Société Privée Démo');
+    await user.selectOptions(within(d).getByLabelText("Maître d'ouvrage (client)"), BUYER(3));
+    expect(within(d).getByLabelText("Maître d'ouvrage")).toHaveValue('Société Privée Démo');
     await user.type(within(d).getByLabelText('Référence'), 'AO 31/2026');
     await user.type(within(d).getByLabelText('Objet'), 'Bornes');
     await user.click(within(d).getByRole('button', { name: 'Créer' }));
@@ -167,15 +167,15 @@ describe('S1-2 "Créer le marché" asks the buyer first', () => {
     const { user, router, calls } = renderAt(`/a/marches/appels-offres/${WON_TENDER_ID}`, { mp, cs });
     await user.click(await screen.findByRole('button', { name: 'Créer le marché' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer le marché' });
-    expect(within(d).getByText(/Choisissez d'abord le client acheteur/)).toBeInTheDocument();
+    expect(within(d).getByText(/Choisissez d'abord le client maître d'ouvrage/)).toBeInTheDocument();
     await user.type(within(d).getByLabelText('N° du marché'), 'M-2026/15');
     await user.type(within(d).getByLabelText('Approbation notifiée le'), '05/01/2026');
     await user.type(within(d).getByLabelText("Délai d'exécution"), '90');
     await user.click(within(d).getByRole('button', { name: 'Créer le marché' }));
-    expect(await within(d).findByText('Choisissez le client acheteur.')).toBeInTheDocument();
+    expect(await within(d).findByText("Choisissez le client maître d'ouvrage.")).toBeInTheDocument();
     expect(calls('contracts.create_from_tender')).toHaveLength(0);
     await within(d).findByRole('option', { name: 'Commune Démo' });
-    await user.selectOptions(within(d).getByLabelText('Acheteur (client)'), BUYER(1));
+    await user.selectOptions(within(d).getByLabelText("Maître d'ouvrage (client)"), BUYER(1));
     await user.click(within(d).getByRole('button', { name: 'Créer le marché' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/marches\/contrats\/[0-9a-f-]{36}$/));
     expect(calls('tenders.set_buyer')[0]!.input).toEqual({ tenderId: WON_TENDER_ID, customerId: BUYER(1) });
@@ -273,7 +273,7 @@ describe('S2-5 refusals in plain words', () => {
     expect(screen.getByRole('alert').textContent).not.toMatch(/déjà été enregistrée/);
     unmount();
     render(<Refusal error={new ApiFailure(400, 'invalid_event')} keys={{ invalid_event: 'marches:errors.invalid_event_contract' }} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('choisissez le client acheteur');
+    expect(screen.getByRole('alert')).toHaveTextContent("choisissez le client maître d'ouvrage");
   });
 
   it('a caution with a future issue date: said as such, and the bank typed stays', async () => {

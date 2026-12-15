@@ -64,7 +64,7 @@ describe('upload link form', () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.queryByText('Actif')).toBeNull();
     expect(screen.queryByText('Copier le lien')).toBeNull();
-    expect(screen.queryByText('QR code')).toBeNull();
+    expect(screen.queryByText('Code QR')).toBeNull();
     expect(screen.getByRole('button', { name: 'Changer le lien' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Révoquer' })).toBeEnabled();
     const input = screen.getByLabelText('Libellé du lien');
@@ -79,7 +79,7 @@ describe('upload link form', () => {
     expect(await screen.findByText('En attente de configuration du serveur')).toBeInTheDocument();
     expect(screen.getByText('Actif')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copier le lien' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'QR code' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Code QR' })).toBeEnabled();
   });
 
   it('clearing the field and typing "7" gives 7 (not 307); 400 stays 400 until the field is left, then 365', async () => {
@@ -103,7 +103,7 @@ describe('upload link form', () => {
   it('create sends the clamped numbers even without leaving the fields', async () => {
     const { user, transport } = setup();
     const days = await screen.findByLabelText('Validité (jours)');
-    const files = screen.getByLabelText('Fichiers max / jour');
+    const files = screen.getByLabelText('Fichiers max. / jour');
     await user.clear(days);
     await user.type(days, '400');
     await user.clear(files);

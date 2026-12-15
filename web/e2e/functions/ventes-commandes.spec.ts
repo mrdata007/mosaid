@@ -38,7 +38,7 @@ test('ventes: commandes record', async ({ browser }) => {
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toContainText(/Créer les factures/);
     await expect(dlg).toContainText(/Facture normale/);
-    await dlg.getByRole('button', { name: /Créer une facture brouillon/ }).click();
+    await dlg.getByRole('button', { name: /Créer une facture en brouillon/ }).click();
     await ready(page!);
     const o = await order(c.orderId);
     expect(o.invoices.length).toBe(1);

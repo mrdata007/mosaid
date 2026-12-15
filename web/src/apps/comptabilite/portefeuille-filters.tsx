@@ -95,9 +95,11 @@ export function usePortfolioExtra() {
 function TotalsTiles({ rows }: { rows: Totals['rows'] }) {
   const label = useLabel();
   const f = usePortfolioFilters();
+  const [all, setAll] = useState(false);
+  const kept = rows.filter(r => r.status === 'recorded' || r.status === 'bounced' || f.status === r.status);
   return (
     <section className="o-pf-totals" aria-label={label(k('totals.title'))} data-testid="portfolio-totals">
-      {rows.map((r) => (
+      {(all ? rows : kept).map((r) => (
         <button
           key={r.status}
           type="button"
@@ -114,6 +116,7 @@ function TotalsTiles({ rows }: { rows: Totals['rows'] }) {
           <span className="o-pf-totals__count">{i18n.t('portefeuille.totals.pieces', { ns: 'compta', count: r.count })}</span>
         </button>
       ))}
+      {rows.length > kept.length && <button type="button" className="o-btn o-btn--secondary" aria-expanded={all} onClick={() => setAll(!all)}>{label('compta:remainingTotals')}</button>}
     </section>
   );
 }
@@ -226,8 +229,8 @@ export function PortfolioHeader({ listInput }: { listInput: Record<string, unkno
   return (
     <div className="o-pf-header">
       {q.data && <TotalsTiles rows={q.data.rows} />}
-      <FilterPanel badAmount={badAmount} />
       <div className="o-pf-header__actions">
+        <FilterPanel badAmount={badAmount} />
         {hasFilters(f) && (
           <button type="button" className="o-btn o-btn--secondary" onClick={resetPortfolioFilters}>
             {label(k('filter.reset'))}

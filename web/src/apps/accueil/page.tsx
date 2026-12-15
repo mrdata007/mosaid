@@ -140,7 +140,7 @@ function Line({ line }: { line: TileLine }) {
     }
   })();
   return (
-    <li className="o-accueil__line" data-line={line.key} data-danger={line.danger || undefined} title={text}>
+    <li className="o-accueil__line" data-line={line.key} data-danger={line.danger || undefined}>
       <span>{text}</span>
       {line.centimes !== undefined && (
         <span className="o-accueil__amount">

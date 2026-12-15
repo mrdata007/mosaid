@@ -202,10 +202,10 @@ function NoneForAll({ missing, year }: { missing: readonly OpeningYtdPerson[]; y
     <div className="o-pa-card">
       <p className="o-pa-help">{t('reprise.noneAllHelp')}</p>
       <label className="o-pa-help">
-        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t('reprise.noneAllConfirm', { n: missing.length })}
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t('reprise.noneAllConfirm', { year, names: missing.map(p => p.displayName).join(', ') })}
       </label>
       <div className="o-pa-occ-actions">
-        <button type="button" className="o-btn o-btn--secondary" disabled={!sure || write.busy} aria-busy={write.busy || undefined} onClick={go}>
+        <button type="button" className="o-btn o-btn--secondary o-pa-none" disabled={!sure || write.busy} aria-busy={write.busy || undefined} onClick={go}>
           {t('reprise.noneAll')}
         </button>
       </div>
@@ -352,7 +352,7 @@ export function ReprisePage() {
     body = (
       <>
         {missing.length > 0 ? (
-          <Note tone="danger">{t('reprise.missing', { n: missing.length, names: missing.map((p) => p.displayName).join(', ') })}</Note>
+          <Note tone="danger">{missing.length === 1 ? t('singleMissing', { name: missing[0]!.displayName }) : t('reprise.missing', { n: missing.length, names: missing.map((p) => p.displayName).join(', ') })}</Note>
         ) : (
           <Note tone="success">{t('reprise.noneMissing')}</Note>
         )}

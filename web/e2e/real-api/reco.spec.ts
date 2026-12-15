@@ -46,8 +46,8 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await words.press('Enter');
   await profile.getByLabel('Région').selectOption('rabat_sale_kenitra');
   await profile.getByRole('button', { name: 'Ajouter la région' }).click();
-  await profile.getByLabel('Taille habituelle : minimum').fill('500 000');
-  await profile.getByLabel('Taille habituelle : maximum').fill('3 000 000');
+  await profile.getByLabel('Minimum (DH)').fill('500 000');
+  await profile.getByLabel('Maximum (DH)').fill('3 000 000');
   await profile.getByRole('button', { name: 'Enregistrer le profil' }).click();
   await expect(page.getByText('Profil enregistré.')).toBeVisible();
 
@@ -87,7 +87,7 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
   await d.getByLabel('Date du résultat').fill('15/10/2026');
   await d.getByLabel('Résultat', { exact: true }).selectOption('perdu');
-  await d.getByLabel('Acheteur public').fill('Commune de Salé');
+  await d.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune de Salé');
   await d.getByLabel('Objet', { exact: true }).fill('Réfection de trottoirs E2E');
   await d.getByLabel('Votre montant').fill('1 180 000');
   await d.getByLabel('Montant de l’attributaire').fill('1 040 000');

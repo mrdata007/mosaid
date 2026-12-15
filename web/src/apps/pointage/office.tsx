@@ -567,7 +567,7 @@ export function ProposalsPage() {
     body = (
       <ul className="o-pt-proposals">
         {q.data.map((p) => {
-          const cin = p.idNumber ?? '';
+          const cin = p.idNumber ? `•••• ${p.idNumber.slice(-4)}` : '';
           const note = p.note;
           return (
             <li key={p.id} className="o-pt-proposal" data-proposal={p.id}>
@@ -725,7 +725,9 @@ export function MonthPage() {
   let body;
   if (q.isPending) body = <Loading rows={6} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={t('month.empty')} help={t('month.emptyHelp')} />;
+  else if (q.data.length === 0) body = <><Empty title={t('month.empty')} help={t('month.emptyHelp')} />
+    <Link to="/a/pointage/a-valider" className="o-btn o-btn--primary">{t('seePending')}</Link>
+    <p className="o-pt-muted">{t('emptyExport')}</p></>;
   else
     body = (
       <div className="o-list__scroll">
@@ -824,7 +826,7 @@ export function MonthPage() {
           </div>
         }
         end={
-          <button type="button" className="o-btn o-btn--primary" disabled={exporting} onClick={() => void doExport()}>
+          <button type="button" className={q.data?.length ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'} disabled={exporting} onClick={() => void doExport()}>
             {t('month.export')}
           </button>
         }
@@ -839,7 +841,7 @@ export function MonthPage() {
         {body}
         {payroll && (
           <p className="o-pt-month__next">
-            <Link className="o-btn o-btn--secondary" to={payrollTo}>
+            <Link className={q.data?.length ? 'o-btn o-btn--secondary' : 'o-link'} to={payrollTo}>
               {t('month.toPayroll')}
             </Link>
           </p>

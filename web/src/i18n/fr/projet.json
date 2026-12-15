@@ -1,4 +1,8 @@
 {
+  "jumpStage": "Aller à une étape",
+  "pendingHours": "En attente",
+  "reviewEntry": "Examiner",
+  "detailByProject": "Heures par projet",
   "app": "Projet",
   "menu": {
     "projets": "Projets",
@@ -92,8 +96,8 @@
     "allocated": "Heures allouées",
     "spent": "Heures passées",
     "planned": "Temps alloué",
-    "health": "Avancement",
-    "status": "Statut",
+    "health": "Santé du projet",
+    "status": "Statut du dossier",
     "title": "Titre",
     "project": "Projet",
     "assignees": "Assignés",
@@ -256,7 +260,7 @@
     "title": "Rouvrir le projet",
     "body": "Le projet repasse en « Accepté » et peut de nouveau être modifié."
   },
-  "done": "Fait",
+  "done": "Terminé",
   "errors": {
     "network": "Pas de connexion. Réessayez : rien ne sera enregistré deux fois.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",

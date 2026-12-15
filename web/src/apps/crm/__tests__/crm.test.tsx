@@ -411,8 +411,9 @@ describe('CR-02 list and filters, CR-04 Mes activités', () => {
   });
 
   it('Mes activités: the cards with my planned activity and the next one', async () => {
-    renderAt('/a/crm/mes-activites');
+    const { calls } = renderAt('/a/crm/mes-activites');
     expect(await screen.findByText('Rappeler pour les plans')).toBeInTheDocument();
+    expect(calls('opportunities.list')[0]?.input).toMatchObject({ sort: { field: 'next_activity', dir: 'asc' } });
     expect(screen.getByText('Portes intérieures')).toBeInTheDocument();
     expect(screen.queryByText('Bureau open space')).toBeNull();
   });

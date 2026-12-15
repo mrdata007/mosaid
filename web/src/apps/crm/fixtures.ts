@@ -325,6 +325,7 @@ export function crmServer(opts: CrmOptions = {}) {
     const dir = sort.dir === 'asc' ? 1 : -1;
     const stagePos = (o: Opp) => stageOf(o.stageId)?.position ?? 0;
     const val = (o: Opp): string | number =>
+      sort.field === 'next_activity' ? (o.nextActivity?.dueDate ?? (sort.dir === 'asc' ? '9999' : '')) :
       sort.field === 'position' ? stagePos(o) * 10_000 + o.position : sort.field === 'expected_revenue' ? o.expectedRevenueCentimes : sort.field === 'expected_close' ? (o.expectedClose ?? '9999') : sort.field === 'priority' ? o.priority : sort.field === 'name' ? o.name : o.createdAt;
     rows.sort((a, b) => {
       const x = val(a);

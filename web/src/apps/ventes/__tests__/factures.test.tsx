@@ -306,7 +306,7 @@ describe('V5 screens', () => {
     expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
     expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeDisabled();
     expect(within(dialog).getAllByText('Bientôt')).toHaveLength(2);
-    const create = within(dialog).getByRole('button', { name: 'Créer une facture brouillon' });
+    const create = within(dialog).getByRole('button', { name: 'Créer une facture en brouillon' });
     await user.dblClick(create);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
     expect(calls('invoices.create')).toHaveLength(1);
@@ -433,15 +433,15 @@ describe('V5 screens', () => {
     line.listPriceCentimes = 420;
     line.discountBp = 600;
     expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Rem. %' })).toBeInTheDocument();
     expect(screen.getByText('6,00')).toBeInTheDocument();
     const price = screen.getByRole('textbox', { name: 'Prix 1' });
     await user.clear(price);
     await user.type(price, '3,95');
-    expect(screen.getByRole('columnheader', { name: 'Rem.%' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Rem. %' })).toBeInTheDocument();
     await user.clear(price);
     await user.type(price, '4,00');
-    expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Rem. %' })).toBeNull();
   });
 
   // Live test 2026-12-14: « Prix 30,00 | Prix catalogue 33,33 | Rem 10 | 89,99 » — 33,33 was the price typed before the
@@ -458,8 +458,8 @@ describe('V5 screens', () => {
     expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
-    expect(heads.indexOf('Prix avant remise')).toBeLessThan(heads.indexOf('Rem.%'));
-    expect(heads.indexOf('Rem.%')).toBeLessThan(heads.indexOf('Prix'));
+    expect(heads.indexOf('Prix avant remise')).toBeLessThan(heads.indexOf('Rem. %'));
+    expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix'));
     const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
     expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
     expect(within(row).getByText('33,33')).toBeInTheDocument();
@@ -488,7 +488,7 @@ describe('V5 screens', () => {
     expect(await screen.findByRole('columnheader', { name: 'Hors taxes' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix avant remise' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
-    expect(screen.queryByRole('columnheader', { name: 'Rem.%' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Rem. %' })).toBeNull();
   });
 
   it.each(['92', 'out_of_scope'])('saves the chosen 0% treatment %s and reference before retrying confirmation', async (treatment) => {
@@ -709,7 +709,7 @@ describe('V5 screens', () => {
     });
     expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
     await waitFor(() => { for (const field of fields()) expect(field).toHaveValue(''); });
-    await user.dblClick(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.dblClick(copy.getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(calls('invoices.create')).toHaveLength(0);
   });
 
@@ -723,11 +723,11 @@ describe('V5 screens', () => {
     const copy = within(await screen.findByRole('dialog'));
     const prices = () => copy.getAllByLabelText(/^Prix unitaire, ligne/);
     expect(prices()[0]).not.toHaveValue('');
-    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(copy.getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(await copy.findByText(/Le mode HT ou TTC a changé/)).toBeVisible();
     expect(calls('invoices.create')[0]!.input).toMatchObject({ expectedPricesIncludeVat: false });
     for (const input of prices()) expect(input).toHaveValue('');
-    await user.click(copy.getByRole('button', { name: 'Créer la facture brouillon' }));
+    await user.click(copy.getByRole('button', { name: 'Créer la facture en brouillon' }));
     expect(calls('invoices.create')).toHaveLength(1);
   });
 
@@ -760,12 +760,12 @@ describe('V5 screens', () => {
   it('draft: Annuler asks, then invoices.cancel_draft; the order is to invoice again', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture en brouillon' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const ask = screen.getByRole('dialog');
-    expect(ask).toHaveTextContent('Annuler la facture brouillon de Atelier Atlas ?');
+    expect(ask).toHaveTextContent('Annuler la facture en brouillon de Atelier Atlas ?');
     await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('invoices.cancel_draft')).toHaveLength(1);
@@ -794,7 +794,7 @@ describe('V5 screens', () => {
     await user.click(screen.getByRole('button', { name: 'Créer des factures' }));
     const dlg = screen.getByRole('dialog', { name: 'Créer les factures' });
     expect(dlg).toHaveTextContent('2 commandes choisies.');
-    await user.click(within(dlg).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Créer une facture en brouillon' }));
     await waitFor(() => expect(within(dlg).getAllByRole('listitem')).toHaveLength(2));
     const sent = calls('invoices.create').map((c) => (c.input as { clientEventId: string }).clientEventId);
     expect(sent).toHaveLength(2);
@@ -809,14 +809,16 @@ describe('V5 screens', () => {
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-list__row'));
     await user.click(within(rows[0]!).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Créer une facture' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture brouillon' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\//));
     expect(calls('invoices.create_from_deliveries')).toHaveLength(1);
   });
 
   it('V-09 Ventes incitatives: header and help box, no call', async () => {
     const { calls } = renderAt('/a/ventes/ventes-incitatives');
-    expect(await screen.findByText('Aucune vente incitative à réaliser.')).toBeInTheDocument();
+    expect(await screen.findByText('Aucune vente complémentaire')).toBeInTheDocument();
+    expect(screen.getByText(/Vérifiez ici les quantités livrées/)).toBeInTheDocument();
+    expect(screen.getByText(/Mosaid vous recommande/).closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
     expect(calls('orders.list')).toHaveLength(0);
   });

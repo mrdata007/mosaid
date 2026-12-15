@@ -253,7 +253,7 @@ describe('Créer la facture on an accepted quote', () => {
     expect(button).toHaveClass('o-btn--primary');
     await user.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
-    expect(within(dialog).getByRole('button', { name: 'Créer une facture brouillon' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Créer une facture en brouillon' })).toBeInTheDocument();
   });
 
   it('needs sales.manage', async () => {
