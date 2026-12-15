@@ -132,3 +132,49 @@ describe('one quiet retry after a dropped request', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('timeouts: reads are not asked again, keyed writes are', () => {
+  /** A fetch that never answers the first call (the transport's deadline fires), then answers `then`. */
+  function stallThen(then: unknown) {
+    let n = 0;
+    return vi.fn<typeof globalThis.fetch>((_url, init) => {
+      n += 1;
+      if (n === 1) return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
+      return Promise.resolve(new Response(JSON.stringify({ data: then }), { status: 200 }));
+    });
+  }
+
+  it('read + timeout: no retry, the network failure (its card) reaches the screen', async () => {
+    vi.useFakeTimers();
+    const fetch = stallThen(['sales.view']);
+    const p = failureOf(createClient(cookieTransport({ base: '', fetch, timeoutMs: 30 }), {}, { retryDelayMs: 0 }).callOp(mePermissions, {}));
+    await vi.advanceTimersByTimeAsync(31);
+    expect(await p).toMatchObject({ status: 0, code: 'network', detail: 'timeout' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('read + connection closed: one retry', async () => {
+    let n = 0;
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      n += 1;
+      if (n === 1) throw new TypeError('net::ERR_CONNECTION_CLOSED');
+      return new Response(JSON.stringify({ data: ['sales.view'] }), { status: 200 });
+    });
+    await expect(createClient(cookieTransport({ base: '', fetch }), {}, { retryDelayMs: 0 }).callOp(mePermissions, {})).resolves.toEqual(['sales.view']);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('keyed write + timeout: one retry with the same clientEventId', async () => {
+    vi.useFakeTimers();
+    const fetch = stallThen({ id: ID });
+    const p = createClient(cookieTransport({ base: '', fetch, timeoutMs: 30 }), {}, { retryDelayMs: 0 })
+      .callOp(bankAccountsDeactivate, { clientEventId: EVENT, accountId: ID });
+    await vi.advanceTimersByTimeAsync(31);
+    await expect(p).resolves.toEqual({ id: ID });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const bodies = fetch.mock.calls.map((c) => JSON.parse(String(c[1]?.body)) as { clientEventId: string });
+    expect(bodies[1]!.clientEventId).toBe(EVENT);
+    expect(bodies[0]).toEqual(bodies[1]);
+  });
+});

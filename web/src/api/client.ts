@@ -6,7 +6,7 @@
 // No answer at all (a dropped connection, live 2026-12-14: one bills request ERR_CONNECTION_CLOSED while the others
 // worked) -> asked ONCE more after a short pause, only when asking twice cannot do anything twice (replaySafe):
 // a read (contract PLAN_READ_OPS), or a write whose input carries a clientEventId the server de-duplicates.
-// Never when the browser says it is offline, nor when the caller cancelled. The screen's "Pas de connexion"
+// Never when the browser says it is offline, nor when the caller cancelled, nor for a read that timed out. The screen's "Pas de connexion"
 // card then only shows when the second try fails too, or at once when offline.
 import { isPlanReadOp, type OpDef, type OpInput, type OpOutput, type z } from '@erp/contract';
 import { ApiFailure, failureFromAnswer } from './errors';
@@ -37,7 +37,10 @@ export const NETWORK_RETRY_DELAY_MS = 800;
  * states for these ops). Any other write is never sent again by itself.
  */
 export function replaySafe(op: OpDef, body: unknown): boolean {
-  if (isPlanReadOp(op.name)) return true;
+  return isPlanReadOp(op.name) || hasEventId(body);
+}
+
+function hasEventId(body: unknown): boolean {
   const id = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).clientEventId : undefined;
   return typeof id === 'string' && id !== '';
 }
@@ -130,6 +133,9 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}, opti
       return await send(op, body, signal);
     } catch (e) {
       if (!droppedRequest(e) || !online() || !replaySafe(op, body)) throw e;
+      // a read that timed out is not asked again: a 30 s wait must not become 61 s on a slow server. A keyed write
+      // is (the server answers a replay of its clientEventId with the first result).
+      if (isPlanReadOp(op.name) && !hasEventId(body) && e instanceof ApiFailure && e.detail === 'timeout') throw e;
       await pause(delay, signal);
       if (!online()) throw e;
       return send(op, body, signal);
