@@ -50,6 +50,14 @@
   list-style: none;
 }
 
+/* « Plus » (Navbar AppSections): drawn while idle only to be measured, out of the row, unseen and out of the tab order */
+.o-navbar__more[data-idle] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .o-navbar__item {
   display: inline-flex;
   align-items: center;

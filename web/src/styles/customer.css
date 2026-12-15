@@ -504,13 +504,15 @@ html[data-customer]:lang(ar) {
   block-size: var(--design-hit);
   padding-inline: 7px;
 }
-/* FW4 (MOS-UI-007): a long app menu (Marchés: Analyse was past the edge at 1280) wraps onto a second line inside the
-   space left by the back and home buttons; no entry is cut and none needs a scroll. */
+/* One row (owner 2026-12-15: the wrapped second line left the back chevron and « Applications » between two lines):
+   the entries that do not fit go into « Plus » (shell/section-fit.ts), the current screen's entry stays in the row. */
 .design-path .o-navbar__sections {
+  position: relative;
   flex: 1 1 0;
-  flex-wrap: wrap;
-  row-gap: 2px;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
 }
+.design-path .o-navbar__sections > li { flex: none; }
 .design-home,
 .design-back {
   display: inline-flex;

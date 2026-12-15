@@ -1,5 +1,5 @@
 // Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
-import { lazy, Suspense, useEffect, useState, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
@@ -20,6 +20,7 @@ import { showStubs } from '../views/replica';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './AppIcon';
 import { CustomerNav } from './CustomerNav';
+import { activeSection, fitSections } from './section-fit';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
@@ -74,16 +75,70 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
   );
 }
 
+/** The row's fit from the drawn entries (null: nothing to do; 'measure': draw them all once to measure). */
+function rowFit(ul: HTMLUListElement | null, more: HTMLLIElement | null, widths: { current: { signature: string; values: number[]; fonts?: boolean } | null }, signature: string, active: number): number[] | 'measure' | null {
+  if (!ul || ul.clientWidth === 0) return null; // under 64rem the row is the burger menu
+  if (widths.current?.signature !== signature) {
+    const items = [...ul.querySelectorAll<HTMLElement>(':scope > li[data-section]')];
+    if (items.some((li) => li.hidden)) return 'measure';
+    widths.current = { signature, values: items.map((li) => li.getBoundingClientRect().width), fonts: document.fonts?.status === 'loaded' };
+  } else {
+    // an entry in the row can grow after the first measure (a badge arriving): take the drawn ones afresh
+    const values = widths.current.values;
+    ul.querySelectorAll<HTMLElement>(':scope > li[data-section]').forEach((li, i) => {
+      if (!li.hidden) values[i] = li.getBoundingClientRect().width;
+    });
+  }
+  const gap = parseFloat(getComputedStyle(ul).columnGap) || 0;
+  return fitSections(widths.current.values, ul.clientWidth, more?.getBoundingClientRect().width ?? 0, gap, active);
+}
+
 function AppSections({ app }: { app: AppDef }) {
+  const { t, i18n } = useTranslation('shell');
   const granted = usePermissions();
   const hidden = useHiddenActions(app.id);
   const label = useLabel();
+  const sections = visibleMenu(app, granted, showStubs(), hidden);
+  const current = useMatch('/a/:app/:action/*')?.params.action;
+  const active = activeSection(sections, current);
+  const list = useRef<HTMLUListElement>(null);
+  const more = useRef<HTMLLIElement>(null);
+  // the widths of the entries as drawn in one row, measured once per app / language / set of entries
+  const signature = `${app.id}|${i18n.language}|${sections.map((section) => section.id).join(',')}`;
+  const widths = useRef<{ signature: string; values: number[]; fonts?: boolean } | null>(null);
+  const [kept, setKept] = useState<number[] | null>(null);
+  useLayoutEffect(() => {
+    const run = () => {
+      const next = rowFit(list.current, more.current, widths, signature, active);
+      if (next === 'measure') setKept(null);
+      else if (next) setKept((prev) => (prev && prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next));
+    };
+    run();
+    // widths taken before the web font arrived are too narrow: measure again once it is there
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (!live || widths.current?.signature !== signature || widths.current.fonts) return;
+      widths.current = null;
+      run();
+    });
+    const row = list.current?.parentElement;
+    const ro = row && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(run) : null;
+    if (row) ro?.observe(row);
+    // and each entry: a badge that arrives late widens its entry
+    list.current?.querySelectorAll(':scope > li[data-section]').forEach((li) => ro?.observe(li));
+    return () => {
+      live = false;
+      ro?.disconnect();
+    };
+  }, [signature, active, kept]);
+  const shown = kept ?? sections.map((_, i) => i);
+  const overflow = sections.filter((_, i) => !shown.includes(i));
   return (
-    <ul className="o-navbar__sections">
-      {visibleMenu(app, granted, showStubs(), hidden).map((section) => (
-        <li key={section.id}>
+    <ul className="o-navbar__sections" ref={list}>
+      {sections.map((section, i) => (
+        <li key={section.id} data-section="" hidden={!shown.includes(i)}>
           {section.action ? (
-            <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
+            <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`} aria-current={i === active ? 'page' : undefined}>
               {label(section.labelKey)}
               {section.badge && <section.badge />}
             </Link>
@@ -94,6 +149,12 @@ function AppSections({ app }: { app: AppDef }) {
           )}
         </li>
       ))}
+      {/* « Plus »: always drawn so its width is known, out of the row and of the tab order while nothing overflows */}
+      <li ref={more} className="o-navbar__more" data-idle={overflow.length ? undefined : ''} aria-hidden={overflow.length ? undefined : true}>
+        <Dropdown label={t('sectionsMoreNamed')} button={t('sectionsMore')} buttonClassName="o-navbar__item" menuClassName="o-menu" align="end">
+          {(close) => <MenuItems app={app} nodes={overflow} close={close} depth={0} />}
+        </Dropdown>
+      </li>
     </ul>
   );
 }
