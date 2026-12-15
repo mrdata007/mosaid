@@ -170,7 +170,7 @@ describe('« Et si… »', () => {
   it('a bad percent is refused in words and asks nothing; reset clears', async () => {
     mount(<WhatIfPanel e={est()} />);
     await userEvent.type(screen.getByLabelText('Changement de Matières en pourcentage'), '2000{Enter}');
-    expect(await screen.findByText('Écrivez un pourcentage entre -100 et +1000.')).toBeInTheDocument();
+    expect(await screen.findByText('Saisissez un pourcentage entre -100 et +1 000.')).toBeInTheDocument();
     expect(seen.whatif).toEqual([]);
   });
 

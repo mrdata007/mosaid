@@ -103,7 +103,7 @@ describe('upload link form', () => {
   it('create sends the clamped numbers even without leaving the fields', async () => {
     const { user, transport } = setup();
     const days = await screen.findByLabelText('Validité (jours)');
-    const files = screen.getByLabelText('Fichiers max / jour');
+    const files = screen.getByLabelText('Fichiers max. / jour');
     await user.clear(days);
     await user.type(days, '400');
     await user.clear(files);

@@ -376,7 +376,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const dialog = await openAndFill(user, { price: 'douze' });
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
     // FW1 (MOS-UX-008): the reason is said on its own line and field (it was one sentence for the whole dialog)
-    expect(await within(dialog).findByText('Ligne 1 : prix manquant ou non valable (ex. 1 250,50).')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ligne 1 : prix manquant ou non valide (ex. 1 250,50).')).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' }), '');
     const price = within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
     await user.clear(price);
@@ -433,7 +433,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 409, 'quota_exceeded')] });
     const dialog = await openAndFill(user);
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
-    expect(await within(dialog).findByText(/Réponse inattendue du serveur/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/L'opération n'a pas pu être enregistrée/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Réessayer' })).toBeEnabled();
     expect(within(dialog).getByRole('button', { name: 'Fermer et revoir la liste' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Annuler' })).toBeNull();

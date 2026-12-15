@@ -134,7 +134,7 @@ describe('FW1 "Nouvelle facture" dialog', () => {
       const id = field.getAttribute('aria-describedby');
       return id ? document.getElementById(id)?.textContent : null;
     };
-    expect(said(box(dialog, 'Prix unitaire, ligne 3'))).toBe('Ligne 3 : prix manquant ou non valable (ex. 1 250,50).');
+    expect(said(box(dialog, 'Prix unitaire, ligne 3'))).toBe('Ligne 3 : prix manquant ou non valide (ex. 1 250,50).');
     expect(said(within(dialog).getByRole('combobox', { name: 'TVA, ligne 3' }))).toBe('Ligne 3 : choisissez le taux de TVA.');
     expect(said(box(dialog, 'Prix unitaire, ligne 4'))).toBe('Ligne 4 : le prix ne peut pas être négatif. Pour corriger une facture confirmée, faites un avoir.');
     // the untouched line and the good fields are not marked

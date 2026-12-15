@@ -155,7 +155,7 @@ describe('M-MP-60 Analyse', () => {
     const nb = screen.getByRole('table', { name: 'Nature et taille' });
     expect(within(nb).getAllByText('trop peu pour un taux').length).toBeGreaterThan(0);
     expect(within(nb).getByText('25 %')).toBeInTheDocument();
-    for (const t of ['Type d’acheteur', 'Métier', 'Zone', 'Procédure']) expect(screen.getByRole('table', { name: t })).toBeInTheDocument();
+    for (const t of ["Type de maître d'ouvrage", 'Métier', 'Zone', 'Procédure']) expect(screen.getByRole('table', { name: t })).toBeInTheDocument();
     expect(screen.getByText('Pas mon métier : 4')).toBeInTheDocument();
     noRawKeys();
   });

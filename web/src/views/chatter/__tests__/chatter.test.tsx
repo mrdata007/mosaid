@@ -190,7 +190,7 @@ describe('chatter: writing', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Terminer et planifier la suivante' }));
     await waitFor(() => expect(calls('activities.done')).toHaveLength(1));
     dialog = screen.getByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme fait' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme terminée' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('activities.plan')).toHaveLength(2);
     // two different events: the second is a new activity, not a replay

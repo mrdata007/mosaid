@@ -1,8 +1,10 @@
 // Money is integer centimes (PROJECT.md). Shown French-style whatever the browser: 90 720,00 DH —
 // narrow no-break space between thousands, comma before centimes, no-break space before the currency.
 // fr-MA in ICU groups with a dot, so the group separator is set here, not left to the locale.
-import { LOCALE } from './index';
+// Pure module (no import from ./index): Node/Playwright e2e fixtures import helpers that use this file.
 import { normalizeDigits } from '../views/form/parse';
+
+const LOCALE = 'fr-MA';
 
 const GROUP = ' ';
 const BEFORE_CURRENCY = ' ';

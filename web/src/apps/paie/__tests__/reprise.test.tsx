@@ -150,7 +150,7 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     expect(within(list).getAllByText('À saisir')).toHaveLength(2);
     expect(within(list).getByText('Saisi')).toBeInTheDocument();
     expect(within(list).getByText(/Saisi par Samir Démo/)).toBeInTheDocument();
-    expect(within(list).getByText('Une paie de cette année est validée : la reprise ne peut plus changer.')).toBeInTheDocument();
+    expect(within(list).getByText('Une paie de cette année est validée : la reprise ne peut plus être modifiée.')).toBeInTheDocument();
     // Two people can be entered; the locked one has no button.
     expect(within(list).getAllByRole('button', { name: 'Saisir les cumuls' })).toHaveLength(2);
     expect(within(list).queryByRole('button', { name: 'Corriger' })).toBeNull();
