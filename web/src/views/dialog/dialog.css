@@ -87,3 +87,66 @@
   color: var(--o-color-danger);
   border-color: var(--o-color-danger);
 }
+
+/* Short creation forms use the same field and button sizes inside a page or a portal. */
+html[data-customer] .o-dialog[data-bureau="dialog"] {
+  --o-dialog-w: 32rem;
+  --o-dialog-pad: var(--mo-s-6);
+  --o-dialog-title-font: var(--mo-text-xl);
+  --dialog-hit: max(var(--mo-tap-min), var(--bureau-hit, var(--design-hit)));
+  background: var(--design-sheet);
+
+  @media (pointer: coarse), (width < 48em) {
+    --o-dialog-pad: var(--mo-s-5);
+    --dialog-hit: max(var(--mo-tap-min), var(--mo-s-10));
+  }
+
+  .o-dialog__title {
+    overflow-wrap: anywhere;
+  }
+
+  .o-dialog__body,
+  .o-dialog__field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-5);
+  }
+
+  .o-dialog__field {
+    gap: var(--mo-s-3);
+    font-weight: var(--mo-weight-bold);
+  }
+
+  .o-field__input {
+    min-inline-size: 0;
+    inline-size: 100%;
+    padding-inline: var(--mo-s-4);
+    font-weight: var(--mo-weight-regular);
+    text-overflow: ellipsis;
+  }
+
+  .o-m2o .o-field__input {
+    padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
+  }
+
+  select.o-field__input:enabled {
+    border-color: var(--o-color-border-strong);
+  }
+
+  .o-field__input::placeholder {
+    color: var(--o-color-placeholder);
+  }
+
+  :is(.o-dialog__close, .o-btn, .o-field__input) {
+    min-block-size: var(--dialog-hit);
+  }
+
+  :is(.o-dialog__close, .o-btn) {
+    min-inline-size: var(--dialog-hit);
+    max-inline-size: 100%;
+  }
+
+  .o-dialog__footer {
+    gap: var(--mo-s-3);
+  }
+}

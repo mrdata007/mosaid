@@ -26,6 +26,22 @@ async function amount(scope: Locator, value: string): Promise<void> {
   await expect(scope.getByText(new RegExp(`^${grouped}\\s*DH$`)).first()).toBeVisible({ timeout: 15_000 });
 }
 
+// On phones the summary initially shows just the grand total.
+async function documentTotals(page: Page, ...values: string[]) {
+  const totals = page.locator('.o-totals');
+  await expect(totals).toBeVisible();
+  const expand = page.locator('.o-bureau-expand[aria-expanded="false"]');
+  if (await expand.isVisible()) await expand.click();
+  for (const value of values) await amount(totals, value);
+}
+
+// Phone cards put the product before the location and append the unit to the quantity.
+async function expectWoodStock(page: Page, location: 'Dépôt' | 'Dépôt Nord', value: string) {
+  const row = page.getByRole('row', { name: /Planche bois/ })
+    .filter({ has: page.locator('[data-col="location"]').filter({ hasText: new RegExp(location + '$') }) });
+  await expect(row.locator('[data-col="qty"]').getByText(value, { exact: true })).toBeVisible({ timeout: 15_000 });
+}
+
 /** Parse a standard ZIP/XLSX buffer (deflate method 8 or store method 0) into entry name -> UTF-8 text. */
 function unzipEntries(buf: Buffer): Map<string, string> {
   expect(buf.length, 'downloaded file must be non-empty').toBeGreaterThan(22);
@@ -227,9 +243,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     // Verify stock on hand shows exactly 20 Planche bois at Dépôt
     await owner.goto('/a/inventaire/emplacements');
-    const woodRow = owner.getByRole('row', { name: /Dépôt.*Planche bois|Planche bois.*Dépôt/ });
-    await expect(woodRow).toBeVisible({ timeout: 10_000 });
-    await expect(woodRow.locator('[data-col="qty"]')).toHaveText('20,00');
+    await expectWoodStock(owner, 'Dépôt', '20,00');
 
     await owner.goto('/a/inventaire/receptions');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
@@ -248,7 +262,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BRF-/);
 
     await owner.goto('/a/inventaire/emplacements');
-    await expect(owner.getByRole('row', { name: /Vis/ }).locator('[data-col="qty"]')).toHaveText('10,00');
+    await expect(owner.getByRole('row', { name: /Vis/ }).locator('[data-col="qty"]').getByText('10,00', { exact: true })).toBeVisible();
   });
   // ---------------------------------------------------------------------------
   // 3. Quote -> order -> delivery -> invoice -> record a payment
@@ -270,11 +284,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Prix unitaire 1', 'ثمن الوحدة 1')).fill('1200,00');
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    // Assert visible HT / TVA / TTC on the quote sheet
-    const quoteSheet = owner.locator('.o-sheet');
-    await amount(quoteSheet, '5000,00');
-    await amount(quoteSheet, '1000,00');
-    await amount(quoteSheet, '6000,00');
+    await documentTotals(owner, '5000,00', '1000,00', '6000,00');
 
     // 3b. Confirm quote -> sales order
     await owner.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
@@ -303,7 +313,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await invDialog.getByRole('button', { name: words(/Créer une facture en brouillon/, /إنشاء فاتورة مسودة/) }).click();
     await expect(owner).toHaveURL(/\/a\/(comptabilite|ventes)\/factures\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     createdInvoiceId = owner.url().split('/').pop()!;
-    await amount(owner.locator('.o-sheet'), '6000,00');
+    await documentTotals(owner, '6000,00');
 
     // Fill required due date mention on the draft invoice and save before posting
     const invDueDate = owner.getByLabel(words(/Date d.échéance/, /تاريخ الاستحقاق/));
@@ -312,23 +322,17 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await expect(owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true })).toHaveCount(0, { timeout: 10_000 });
 
-    // First invoice for a new customer triggers check_required -> request check -> Checker approves -> Confirmer
+    // The company owner can approve the first invoice directly in the verification dialog.
     await confirmCustomerInvoice(owner);
     await pinIfAsked(owner);
-    const reqCheckBtn = owner.getByRole('dialog').getByRole('button', { name: words(/Demander la vérification/, /طلب التحقق/) });
-    const needsCheck = await reqCheckBtn.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false);
-    if (needsCheck) {
-      await reqCheckBtn.click();
-      await expect(owner.getByRole('dialog')).toHaveCount(0, { timeout: 15_000 });
-      await approveCheckOnScreen(checkerPage, createdInvoiceId);
-      await owner.reload();
-      await confirmCustomerInvoice(owner);
-      await pinIfAsked(owner);
-    }
+    const approve = owner.getByTestId('self-approve');
+    await expect(approve).toBeVisible({ timeout: 15_000 });
+    await approve.click();
+    await pinIfAsked(owner);
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة'), { timeout: 15_000 });
     createdInvoiceNumber = ((await owner.locator('.o-form-crumbs__current').textContent()) ?? '').trim();
     expect(createdInvoiceNumber).toMatch(/FA-/);
-    await amount(owner.locator('.o-sheet'), '6000,00');
+    await documentTotals(owner, '6000,00');
 
     // 3e. Record partial payment of 2 500,00 DH (Virement) -> open balance becomes 3 500,00 DH
     await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
@@ -338,8 +342,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await payDialog.getByRole('button', { name: words('Créer un paiement', 'إنشاء أداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
-    await amount(owner.locator('.o-sheet'), '2500,00');
-    await amount(owner.locator('.o-sheet'), '3500,00');
+    await documentTotals(owner, '2500,00', '3500,00');
   });
   // 4. Supplier bill -> pay it
   // 3 000,00 DH HT + 600,00 DH TVA (20%) = 3 600,00 DH TTC
@@ -365,10 +368,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Hors taxes 1', 'دون ضريبة (HT) 1'), { exact: true }).fill('3000,00');
     await owner.getByLabel(words('Taux de TVA 1', 'الضرائب 1'), { exact: true }).selectOption('2000');
 
-    // Assert live totals before saving
-    await amount(owner.locator('.o-sheet'), '3000,00');
-    await amount(owner.locator('.o-sheet'), '600,00');
-    await amount(owner.locator('.o-sheet'), '3600,00');
+    await documentTotals(owner, '3000,00', '600,00', '3600,00');
 
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/comptabilite\/factures-fournisseurs\/[0-9a-f-]{36}$/, { timeout: 15_000 });
@@ -391,8 +391,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await payDialog.getByRole('button', { name: words('Créer un paiement', 'إنشاء أداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
-    await amount(owner.locator('.o-sheet'), '1600,00');
-    await amount(owner.locator('.o-sheet'), '2000,00');
+    await documentTotals(owner, '1600,00', '2000,00');
     await expect(owner.locator('.o-sheet')).toContainText('FF-TOP12-001');
   });
 
@@ -412,8 +411,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
 
     await owner.goto('/a/inventaire/emplacements');
-    await expect(owner.getByRole('row', { name: /Dépôt\b(?! Nord).*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('11,00', { timeout: 15_000 });
-    await expect(owner.getByRole('row', { name: /Dépôt Nord.*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('4,00', { timeout: 15_000 });
+    await expectWoodStock(owner, 'Dépôt', '11,00');
+    await expectWoodStock(owner, 'Dépôt Nord', '4,00');
 
     // transfer 4 Planche bois from Dépôt to Dépôt Nord
     await owner.goto('/a/inventaire/interne');
@@ -428,8 +427,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
 
     await owner.goto('/a/inventaire/emplacements');
-    await expect(owner.getByRole('row', { name: /Dépôt\b(?! Nord).*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('12,00', { timeout: 15_000 });
-    await expect(owner.getByRole('row', { name: /Dépôt Nord.*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('3,00', { timeout: 15_000 });
+    await expectWoodStock(owner, 'Dépôt', '12,00');
+    await expectWoodStock(owner, 'Dépôt Nord', '3,00');
   });
 
   test('7. Zone stock count', async () => {
@@ -479,7 +478,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     // Stock at Dépôt updated from 12 to 10
     await owner.goto('/a/inventaire/emplacements');
-    await expect(owner.getByRole('row', { name: /Dépôt\b(?! Nord).*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('10,00', { timeout: 15_000 });
+    await expectWoodStock(owner, 'Dépôt', '10,00');
 
     // Count the second warehouse separately, adding one unit.
     await owner.goto('/a/inventaire/ajustements');
@@ -517,7 +516,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مُصادَق'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/INV-/);
     await owner.goto('/a/inventaire/emplacements');
-    await expect(owner.getByRole('row', { name: /Dépôt Nord.*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('4,00', { timeout: 15_000 });
+    await expectWoodStock(owner, 'Dépôt Nord', '4,00');
   });
 
   test('8. Accueil figures match exact receivables (3 500,00 DH) and payables (2 000,00 DH)', async () => {
@@ -654,7 +653,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     // Comptabilité > Factures clients/<id>: sees invoice + 3 500,00 DH due, NO pay/confirm/credit-note buttons
     await reader.goto(`/a/comptabilite/factures/${createdInvoiceId}`);
     await expect(reader.locator('.o-form-crumbs__current')).toContainText(createdInvoiceNumber, { timeout: 15_000 });
-    await amount(reader.locator('.o-sheet'), '3500,00');
+    await documentTotals(reader, '3500,00');
     await expect(reader.getByRole('button', { name: words('Confirmer', 'تأكيد') })).toHaveCount(0);
     await expect(reader.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء') })).toHaveCount(0);
     await expect(reader.getByRole('button', { name: words('Avoir', 'إشعار دائن') })).toHaveCount(0);
@@ -664,7 +663,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(reader.getByRole('row', { name: /FF-TOP12-001/ }).first()).toBeVisible({ timeout: 15_000 });
     await expect(reader.getByRole('link', { name: words('Nouveau', 'جديد') })).toHaveCount(0);
     await reader.goto(`/a/comptabilite/factures-fournisseurs/${createdBillId}`);
-    await amount(reader.locator('.o-sheet'), '2000,00');
+    await documentTotals(reader, '2000,00');
     await expect(reader.getByRole('button', { name: words('Confirmer', 'تأكيد') })).toHaveCount(0);
     await expect(reader.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء') })).toHaveCount(0);
 
