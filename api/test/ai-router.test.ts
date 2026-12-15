@@ -333,6 +333,11 @@ describe('router', () => {
         tender_advice: ['anthropic', 'bedrock'],
         notice_parse: ['anthropic', 'bedrock'],
         nightly_summary: [],
+        // B1: the agent on the chat's provider only, doc_extract on the inbox reader's three.
+        agent_route: ['google'],
+        agent_plan: ['google'],
+        agent_summary: ['google'],
+        doc_extract: ['google_interactions', 'anthropic', 'bedrock'],
       });
       // Bedrock exactly where Anthropic is (Claude through Bedrock), nowhere else.
       for (const w of WORKFLOWS) expect(APPROVED[w].includes('bedrock'), w).toBe(APPROVED[w].includes('anthropic'));
@@ -365,7 +370,9 @@ describe('router', () => {
       const bedrock = fakeAdapter(() => textAnswer('x'), 'bedrock');
       const routes = table({ tender_read: { provider: 'bedrock', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium' }, fallback: null } });
       expect(() => validateRoutes(routes)).not.toThrow();
-      const r = createRouter({ routes, adapters: { bedrock }, prices: DEFAULT_PRICES, log: () => {} });
+      // B1: an unpriced model is refused before any call, so the Bedrock id gets a (test) price here.
+      const prices = { ...DEFAULT_PRICES, 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0': { input: 3, output: 15, cachedInput: 0.3 } };
+      const r = createRouter({ routes, adapters: { bedrock }, prices, log: () => {} });
       for (const m of ['claude-sonnet-5-5', 'global.amazon.ergo-1.0', 'us.anthropic.claude-sonnet-4-5-20250929-v1:0', 'meta.llama3-70b-instruct-v1:0']) {
         await expect(r.complete('tender_read', ask('x'), sig(), { ...OPEN, switchModel: m }), m).rejects.toMatchObject({ code: 'provider_not_approved' });
       }
@@ -400,7 +407,7 @@ describe('router', () => {
 
     it('the leave allow-list is the existing one: the AI tasks the database caps, plus public notices', () => {
       expect(Object.keys(MAY_LEAVE).sort()).toEqual([...WORKFLOWS].sort());
-      expect(WORKFLOWS.filter((w) => MAY_LEAVE[w]).sort()).toEqual(['actions_read', 'inbox_read', 'notice_parse', 'tender_advice', 'tender_read', 'text_chat', 'voice_chat']);
+      expect(WORKFLOWS.filter((w) => MAY_LEAVE[w]).sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'doc_extract', 'inbox_read', 'notice_parse', 'tender_advice', 'tender_read', 'text_chat', 'voice_chat']);
       expect(Object.isFrozen(MAY_LEAVE)).toBe(true);
     });
   });

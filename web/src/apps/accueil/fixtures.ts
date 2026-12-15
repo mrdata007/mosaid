@@ -1,7 +1,7 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, moneyWeekly, moneyWeeklyEmail, projectsList, purchaseOrdersKpis, receivablesAging, siteRequestsList, stockLotsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, moneyDirectorAccess, projectsList, purchaseOrdersKpis, receivablesAging, siteRequestsList, stockLotsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
 import type { AgingRows, RecoDigest, TenderRow } from './logic';
@@ -212,8 +212,7 @@ function lowStock(n: number): OpOutput<typeof stockReorder> {
 /** The ops of the page (marches_reco.digest too), answered for this set of rights (an op the person may not call is never asked). */
 export function accueilServer(granted: readonly string[], o: AccueilOptions = {}): FixtureEntry[] {
   return [
-    fixture(moneyWeekly, { state: 'off', today: '2026-11-18', monday: '2026-11-16', facts: [] }),
-    fixture(moneyWeeklyEmail, { state: 'unavailable' }),
+    fixture(moneyDirectorAccess, { enabled: false, owner: false, weekly: false, receivables: false, exposure: false, cash: false }),
     fixture(accountingDashboard, dashboardFor(granted)),
     fixture(checksWaitingAny, waitingChecks(o.checks ?? 3)),
     // L2: the rail counter reads checks.count (same number as the waiting list)

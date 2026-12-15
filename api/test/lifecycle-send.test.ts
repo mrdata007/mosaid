@@ -214,7 +214,7 @@ describe('weekly money notification', () => {
   it('uses a static French template with a single Accueil action and opt-out guidance', () => {
     const html = readFileSync(new URL('../../docs/weekly-money-email-fr.html', import.meta.url), 'utf8');
     expect(html).toContain('lang="fr"');
-    expect(html.match(/href="https:\/\/app\.mosaid\.ma[^"]*"/g)).toEqual(['href="https://app.mosaid.ma/a/accueil/accueil"']);
+    expect(html.match(/href="https:\/\/app\.mosaid\.ma[^"]*"/g)).toEqual(['href="https://app.mosaid.ma/a/finance/resume"']);
     expect(html).toContain('désactivez');
     expect(html).not.toMatch(/\{\{|\b(DH|MAD|centimes)\b|<script/i);
   });

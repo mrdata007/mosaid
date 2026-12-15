@@ -8,6 +8,7 @@ import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './AppIcon';
+import { FinanceName } from './FinanceName';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
@@ -164,12 +165,12 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       aria-current={!grid && a.id === app?.id ? 'page' : undefined}
     >
       <AppIcon app={a} />
-      <span>{label(a.nameKey)}</span>
+      <span>{a.id === 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
     </Link>
   );
   const heading = (
     <>
-      <strong className="o-navbar__brand-text" title={title}>{title}</strong>
+      <strong className="o-navbar__brand-text" title={title}>{app?.id === 'finance' ? <FinanceName /> : title}</strong>
       {companyName && (
         <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
           <bdi>{companyName}</bdi>
