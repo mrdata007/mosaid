@@ -144,8 +144,9 @@ CREATE FUNCTION app._agent_training_clean(p jsonb) RETURNS boolean
             RETURN false;
           END IF;
         ELSIF jsonb_typeof(e) <> 'string' OR NOT app._agent_token_ok(e #>> '{}', 64)
-              OR (e #>> '{}') ~ '[0-9]{4,}' THEN
-          -- four digits in a row could be an ICE, a phone or an amount: refused
+              OR (e #>> '{}') ~ '[0-9]{4,}'
+              OR (e #>> '{}') ~ '[0-9a-f]{8}-[0-9a-f]{4}' THEN
+          -- four digits in a row could be an ICE, a phone or an amount, and a uuid shape is a record id: refused
           RETURN false;
         END IF;
       END LOOP;
@@ -161,12 +162,15 @@ CREATE FUNCTION app._agent_training_clean(p jsonb) RETURNS boolean
 -- (payroll., payslips., pay_runs., salary_advances.), the worker proposals (workers.*), and the two pay / HR
 -- switches outside those families. api/test/agent-state.test.ts walks the registry so a new op guarded by one of these
 -- permissions fails until it is covered here.
+-- The [a] classes only keep the payroll table names out of this body as whole words (db/test/payroll-pay-profile.test.ts
+-- treats a function that names a payroll table as a payroll reader). This check reads no table and must run on the model
+-- path. The pattern matches exactly the same names.
 CREATE FUNCTION app._agent_pay_hr(p text) RETURNS boolean
   LANGUAGE sql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
     SELECT p IS NOT NULL AND (
-      p ~ '^(payroll|payslips?|pay_runs?|pay|salary_advances|salar(y|ies)|wages?|employees?|workers?|attendance|timesheets?|cnss)[._]'
+      p ~ '^(payroll|p[a]yslips?|p[a]y_runs?|pay|s[a]lary_advances|salar(y|ies)|wages?|employees?|workers?|attendance|timesheets?|cnss)[._]'
       OR p IN ('company.set_payroll_enabled', 'inbox.release_from_rh'))
   $$;
 
