@@ -19,6 +19,7 @@ import { CHATTER_ENTRIES } from './chatter.js';
 import { CONNECTORS_ENTRIES, CONNECTORS_INTERNAL_ENTRIES } from './connectors.js';
 import { CONTRACTS_ENTRIES } from './contracts.js';
 import { CORE_ENTRIES } from './core.js';
+import { directorAccessEntry, financeWeeklyEntry, financeWeeklyRowsEntry } from './money-director-access.js';
 import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
@@ -142,6 +143,9 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
   ...AI_ENTRIES,
+  directorAccessEntry,
+  financeWeeklyEntry,
+  financeWeeklyRowsEntry,
   ...CRM_ENTRIES,
   ...IMPORTS_ENTRIES,
   // sage-task-1
