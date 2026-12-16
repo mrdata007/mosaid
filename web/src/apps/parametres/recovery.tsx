@@ -147,7 +147,9 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
     );
   }
 
-  const failure = save.error instanceof ApiFailure && save.error.code === 'email_taken' ? t('recovery.taken') : save.isError ? t('recovery.error') : null;
+  // A slow rejection belongs to the attempted address, even if the owner has already edited it.
+  const rejected = changed && save.isError && value.trim().toLowerCase() === (save.variables?.email ?? '');
+  const failure = rejected ? t(save.error.code === 'email_taken' ? 'recovery.taken' : 'recovery.error') : null;
   const desc = q.data.phoneTail && !emailOnly ? t('recovery.help', { tail: q.data.phoneTail }) : t('recovery.helpNoPhone');
 
   return wrap(
@@ -173,7 +175,11 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
             placeholder={t('recovery.example')}
             maxLength={254}
             value={value}
-            onChange={(e) => (setDraft(e.target.value), setBad(false))}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setBad(false);
+              if (save.isError) save.reset();
+            }}
             aria-invalid={bad || failure !== null}
             aria-describedby={bad || failure ? 'mo-recovery-email-error' : undefined}
           />
@@ -202,7 +208,7 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
         emailReady={q.data.email !== null && q.data.emailVerified}
         hasEmail={current !== ''}
         smsOff={emailOnly}
-        onDone={() => void qc.invalidateQueries({ queryKey: [recoveryGet.name] })}
+        onDone={() => qc.invalidateQueries({ queryKey: [recoveryGet.name] })}
       />
     </>,
   );
@@ -226,20 +232,25 @@ function ChannelChoice({
   hasEmail: boolean;
   /** The server has no SMS provider: the SMS choice is off (e-mail only). */
   smsOff: boolean;
-  onDone: () => void;
+  onDone: () => Promise<void>;
 }) {
   const { t } = useTranslation('parametres');
   const set = useOpMutation(recoverySetChannel);
-  const stored = set.isPending && set.variables ? set.variables.channel : channel;
+  // A successful write can finish before the query has returned the new channel.
+  const [changing, setChanging] = useState<'sms' | 'email' | null>(null);
+  const stored = set.isError ? channel : changing ?? channel;
   // 0221: with no SMS on the server a verified e-mail is the route whatever was stored: shown as such.
   const chosen = smsOff ? (emailReady ? 'email' : null) : stored;
   const pick = (c: 'sms' | 'email') => {
-    if (c === chosen || set.isPending) return;
-    set.mutate({ channel: c }, { onSettled: onDone });
+    if (c === chosen || changing !== null || set.isPending) return;
+    setChanging(c);
+    set.mutate({ channel: c }, {
+      onSettled: () => { void onDone().finally(() => setChanging(null)); },
+    });
   };
   const failure = set.error instanceof ApiFailure && set.error.code === 'email_unverified' ? t('recovery.channelEmailFirst') : set.isError ? t('recovery.error') : null;
   return (
-    <fieldset className="mo-recovery__channels">
+    <fieldset className="mo-recovery__channels" aria-busy={changing !== null}>
       <legend>{t('recovery.channel')}</legend>
       {smsOff && !emailReady && (
         <p className="mo-recovery__hint" role="status">{t(hasEmail ? 'recovery.verifyNeeded' : 'recovery.emailNeeded')}</p>
