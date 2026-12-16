@@ -90,6 +90,7 @@ export const skippedTables = {
     'collection_reminders',
     'collection_reminder_invoices',
     'app.money_contacts', // Private conversations and promises never follow a company copy.
+    'app.money_email_claims', // A one-use approval and its outbox receipt stay in the source company.
     'demo_requests',
     // 1457: e-mail events waiting for n8n (welcome, payment, new device, demo lead ...): one person's and one company's mail trail; never copied
     'app.lifecycle_event_outbox',

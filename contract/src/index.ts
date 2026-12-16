@@ -21,6 +21,9 @@ import { IMPORTS_OPS } from './ops/imports.js';
 import { INVENTORY_OPS } from './ops/inventory.js';
 import { INVOICING_OPS } from './ops/invoicing.js';
 import { PARTNERS_OPS } from './ops/partners.js';
+import { moneyMargins } from './ops/finance-margins.js';
+export * from './ops/finance-margins.js';
+export { marginPermissions } from './ops/finance-margin-permissions.js';
 import { PEOPLE_OPS } from './ops/people.js';
 import { PACK_OPS } from './ops/pack.js';
 import { PLAN_OPS } from './ops/plan.js';
@@ -39,6 +42,7 @@ import { NOTICE_AI_OPS } from './ops/notice-ai.js';
 import { WHOLESALE_OPS } from './ops/wholesale.js';
 import { MAIL_OPS } from './ops/mail.js';
 import { PORTFOLIO_OPS } from './ops/portfolio.js';
+import { moneyTaxSocial } from './ops/tax-social.js';
 import { moneyInstrumentExposure } from './ops/instrument-exposure.js';
 import { ISSUED_INSTRUMENT_OPS } from './ops/issued-instruments.js';
 import { CREDIT_OPS } from './ops/credit.js';
@@ -98,6 +102,7 @@ export * from './ops/reco-geo.js';
 export * from './ops/wholesale.js';
 export * from './ops/mail.js';
 export * from './ops/portfolio.js';
+export * from './ops/tax-social.js';
 export * from './ops/instrument-exposure.js';
 export * from './ops/issued-instruments.js';
 export * from './ops/bank-letters.js';
@@ -167,8 +172,11 @@ export * from './ops/portal.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
 export * from './ops/cash-forecast.js';
+import { moneyBankGaps } from './ops/bank-gaps.js';
 import { moneyCashThirteenWeeks } from './ops/cash-thirteen-weeks.js';
+export * from './ops/bank-gaps.js';
 export * from './ops/cash-thirteen-weeks.js';
+export * from './cash-simulation.js';
 
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_OPS } from './ops/collection.js';
@@ -223,7 +231,9 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PAYROLL_OPS,
   // Payroll C4 (0956-0958): pay runs
   ...PAY_RUN_OPS,
+  moneyTaxSocial,
   moneyInstrumentExposure,
+  moneyMargins,
   ...ISSUED_INSTRUMENT_OPS,
   // Payroll C6 (0959-0961): post (PIN), reverse (owner, PIN), payslips
   ...PAYSLIP_OPS,
@@ -250,6 +260,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...WEEKLY_MONEY_OPS,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_OPS,
+  moneyBankGaps,
   moneyCashThirteenWeeks,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,

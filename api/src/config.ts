@@ -8,7 +8,8 @@ import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
 import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
-import type { RouteTable } from './ai/router/types.js';
+import { ENDPOINT_KEY_ENV_RE, loadEndpoints } from './ai/router/endpoints.js';
+import type { EndpointTable, RouteTable } from './ai/router/types.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -150,6 +151,7 @@ const EnvSchema = z.object({
   N8N_OPS_STATUS_KEY: z.string().optional(),
   // Optional public API origin for List-Unsubscribe header on collection e-mails (https, or http on loopback).
   MAIL_PUBLIC_URL: z.string().optional(),
+  MONEY_EMAIL_SENDERS: z.string().optional(),
   // Parler à Said (0225, plan 2026-11-21-voice-chat-gemini-live.md §3.3): 'off' (default): no
   // /v1/voice-chat route at all and voice_chat.status says available false. 'fake': a scripted Gemini
   // with no network and no cost (dev / demo only; refused in production). 'gemini': spoken conversation on
@@ -189,8 +191,8 @@ const EnvSchema = z.object({
   PORTAL_PDF_MAX_PER_MIN: z.coerce.number().int().min(1).default(15),
   // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
   // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
-  // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
-  // table yet: no workflow is routed through it before Ali's go after the launch.
+  // it uses today. Checked at start (a bad entry names the workflow, never a value).
+  AI_ENDPOINTS: z.string().optional(),
   AI_ROUTES: z.string().optional(),
   // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
   // prices the database already knows.
@@ -301,6 +303,8 @@ export interface Config {
   alertNtfyUrl?: string;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
   mailUnsubscribeSecret?: string;
+  /** Operator-verified company UUID → Brevo sender. Empty or absent disables Finance e-mail. */
+  moneyEmailSenders?: Readonly<Record<string, string>>;
   /** 1459 Key of the n8n site-posts workflow (N8N_SITE_POSTS_KEY); absent = POST /v1/public/site-posts answers 404. */
   siteWriteKey?: string;
   /** 1481 Key of the n8n ops-status monitor (N8N_OPS_STATUS_KEY); absent = GET /v1/public/ops-status answers 404. */
@@ -346,8 +350,11 @@ export interface Config {
   portalIpMax?: number;
   /** W5-7 Customer portal: per-session PDF/file downloads per minute; absent = 15. */
   portalPdfMaxPerMin?: number;
-  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
+  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. */
   aiRoutes?: RouteTable;
+  aiEndpoints?: EndpointTable;
+  aiProduction?: boolean;
+  aiEndpointKey?: (name: string) => string | undefined;
   /** AI model router price table (AI_PRICES over the defaults). */
   aiPrices?: Record<string, Price>;
 }
@@ -480,6 +487,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (!bad.includes('GEMINI_API_KEY')) bad.push('GEMINI_API_KEY');
   }
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
+  let moneyEmailSenders: Record<string, string> | undefined;
+  if (e.MONEY_EMAIL_SENDERS?.trim()) {
+    try {
+      moneyEmailSenders = z.record(z.uuid(), z.email()).parse(JSON.parse(e.MONEY_EMAIL_SENDERS));
+    } catch {
+      bad.push('MONEY_EMAIL_SENDERS');
+    }
+  }
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   const siteWriteKey = e.N8N_SITE_POSTS_KEY?.trim() ? e.N8N_SITE_POSTS_KEY.trim() : undefined;
   if (siteWriteKey !== undefined && siteWriteKey.length < MIN_SECRET_LENGTH) bad.push('N8N_SITE_POSTS_KEY');
@@ -513,15 +528,22 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   let aiRoutes: RouteTable | undefined;
   let aiPrices: Record<string, Price> | undefined;
+  const production = e.NODE_ENV === 'production';
+  let aiEndpoints: EndpointTable = new Map();
   try {
-    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
+    aiEndpoints = loadEndpoints(e.AI_ENDPOINTS, { production });
   } catch {
-    bad.push('AI_ROUTES');
+    bad.push('AI_ENDPOINTS');
   }
   try {
     aiPrices = loadPrices(e.AI_PRICES);
   } catch {
     bad.push('AI_PRICES');
+  }
+  try {
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production, endpoints: aiEndpoints, ...(aiPrices ? { prices: aiPrices } : {}) });
+  } catch {
+    bad.push('AI_ROUTES');
   }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
@@ -580,9 +602,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(portalPepper !== undefined ? { portalPepper } : {}),
     portalIpMax: e.PORTAL_IP_MAX_PER_MIN,
     portalPdfMaxPerMin: e.PORTAL_PDF_MAX_PER_MIN,
+    aiEndpoints,
+    aiProduction: production,
+    ...(aiEndpoints.size ? {
+      aiEndpointKey: (name: string) => ENDPOINT_KEY_ENV_RE.test(name) && Object.hasOwn(env, name) ? env[name] : undefined,
+    } : {}),
     ...(aiRoutes !== undefined ? { aiRoutes } : {}),
     ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
+    ...(moneyEmailSenders ? { moneyEmailSenders } : {}),
     ...(siteWriteKey !== undefined ? { siteWriteKey } : {}),
     ...(opsStatusKey !== undefined ? { opsStatusKey } : {}),
     ...(mailPublicUrl !== undefined ? { mailPublicUrl } : {}),

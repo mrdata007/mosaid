@@ -17,8 +17,8 @@ const reject = 'POST /v1/agent/actions/' + id + '/reject';
 const done = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'quote', id: quoteId }] } };
 const pin = { status: 401, body: { code: 'pin_required' } };
 
-function show(routes: RouteFixtures, canRead = true) {
-  const transport = fixtureTransport([fixture(mePermissions, canRead ? ['sales.view'] : [])], {
+function show(routes: RouteFixtures, canRead = true, payments = false) {
+  const transport = fixtureTransport([fixture(mePermissions, payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
     ...routes,
@@ -173,4 +173,13 @@ it('keeps the originating turn visible until the approval returns, then shows th
   expect(await screen.findByText('Aucun paiement enregistré. Ouvrez la facture client et enregistrez le règlement dans l’application.')).toBeVisible();
   expect(screen.queryByTestId('agent-approve')).toBeNull();
   expect(send).toHaveBeenCalledTimes(4);
+});
+
+it.each([true, false])('links the pending queue only with payment rights (%s)', async allowed => {
+  const payment = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'payment_proposal', id: quoteId }] } };
+  const { onResolved } = show({ [approve]: payment }, true, allowed);
+  fireEvent.click(await screen.findByRole('button', { name: 'Approuver' }));
+  await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
+  if (allowed) expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/comptabilite/paiements-proposes');
+  else expect(screen.queryByRole('link')).toBeNull();
 });

@@ -9,6 +9,8 @@ import { AgentMessage, claimTurn, runTurn, type Emit } from '../../src/agent/loo
 import { agentTools } from '../../src/agent/routes.js';
 import { aiChannel } from '../../src/ai/channel.js';
 import { createRouter, DEFAULT_PRICES, DEFAULT_ROUTES } from '../../src/ai/router/index.js';
+import type { UsageLogger } from '../../src/ai/router/cost.js';
+import type { ModelRouter } from '../../src/ai/router/router.js';
 import type { ChatAdapter } from '../../src/ai/router/types.js';
 import { mapDbError } from '../../src/errors.js';
 import { testConfig } from '../helpers.js';
@@ -26,7 +28,9 @@ const reasons: Record<string, string[]> = {
   'clarify:record': ['record', 'order_required'],
 };
 
-async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<Row> {
+type EvalRouter = (log: UsageLogger) => ModelRouter;
+
+async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter, evaluationRouter?: EvalRouter): Promise<Row> {
   const { exec, token, page, verify, verifyPreview } = await fixture(db, task);
   const input = AgentMessage.parse({
     agentVersion: 1, messageId: randomUUID(), message: task.prompt, language: task.lang === 'fr' ? 'fr' : 'ar', page,
@@ -40,23 +44,24 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
   };
   const route = (w: 'agent_route' | 'agent_plan' | 'agent_summary') =>
     ({ ...DEFAULT_ROUTES[w], provider: adapter.provider, fallback: null });
-  const router = createRouter({
+  const log: UsageLogger = m => {
+    row.calls++;
+    row.inputTokens += m.inputTokens;
+    row.outputTokens += m.outputTokens;
+    row.cachedTokens += m.cachedTokens;
+    // The router logs each physical attempt before validation and repair.
+    // Every structured answer needs both counts. Stop even on an empty
+    // response, since an absent output count is indistinguishable from zero.
+    if (![m.inputTokens, m.outputTokens, m.cachedTokens].every(Number.isSafeInteger) ||
+        m.inputTokens <= 0 || m.outputTokens <= 0 || m.cachedTokens < 0 || m.cachedTokens > m.inputTokens) {
+      row.unknownCalls++;
+      incomplete.abort();
+    }
+  };
+  const router = evaluationRouter?.(log) ?? createRouter({
     routes: { ...DEFAULT_ROUTES, agent_route: route('agent_route'), agent_plan: route('agent_plan'), agent_summary: route('agent_summary') },
     prices: DEFAULT_PRICES, adapters: { [adapter.provider]: adapter },
-    log(m) {
-      row.calls++;
-      row.inputTokens += m.inputTokens;
-      row.outputTokens += m.outputTokens;
-      row.cachedTokens += m.cachedTokens;
-      // The router logs each physical attempt before validation and repair.
-      // Every structured answer needs both counts. Stop even on an empty
-      // response, since an absent output count is indistinguishable from zero.
-      if (![m.inputTokens, m.outputTokens, m.cachedTokens].every(Number.isSafeInteger) ||
-          m.inputTokens <= 0 || m.outputTokens <= 0 || m.cachedTokens < 0 || m.cachedTokens > m.inputTokens) {
-        row.unknownCalls++;
-        incomplete.abort();
-      }
-    },
+    log,
   });
   const gateway = createAgentGateway(testConfig({ textChat: adapter.provider === 'fake' ? 'fake' : 'gemini' }), exec, token, signal, router);
   let code = '';
@@ -124,12 +129,12 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
   return row;
 }
 
-export async function run(tasks: Task[], adapterFor: (task: Task) => ChatAdapter, save: (row: Row) => void) {
+export async function run(tasks: Task[], adapterFor: (task: Task) => ChatAdapter, save: (row: Row) => void, evaluationRouter?: EvalRouter) {
   if (process.env.TEST_DATABASE_URL) throw new Error('PGlite only');
   const db = await createTestDb();
   try {
     for (const task of tasks) {
-      const row = await evaluate(db, task, adapterFor(task));
+      const row = await evaluate(db, task, adapterFor(task), evaluationRouter);
       save(row);
       if (row.unknownCalls) break;
     }

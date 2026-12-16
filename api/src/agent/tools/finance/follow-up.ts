@@ -4,9 +4,12 @@ import { fingerprint } from '../../../mcp/audit.js';
 import { defineTool, type Preview } from '../../types.js';
 import { ToolStop, type Lang, type ReadOp } from '../erp/shared.js';
 import { approval, reader, type FinanceRuntime } from './runtime.js';
+import { reminderText } from './reminder-text.js';
 
 const name = 'finance.draft_follow_up';
-const input = z.strictObject({ invoiceId: z.uuid(), after: moneyReceivables.input.shape.after.optional() });
+const input = z.strictObject({
+  invoiceId: z.uuid(), after: moneyReceivables.input.shape.after.optional(), channel: z.literal('email').optional(),
+});
 const ops = Object.freeze([moneyReceivables.name, moneyReceivableCheck.name]);
 
 async function prepare(read: ReadOp, selection: z.output<typeof input>, lang: Lang) {
@@ -19,18 +22,21 @@ async function prepare(read: ReadOp, selection: z.output<typeof input>, lang: La
   if (!check.valid) throw new ToolStop('stale_proposal');
   const cents = BigInt(row.openCentimes);
   if (cents > BigInt(Number.MAX_SAFE_INTEGER)) throw new ToolStop('invalid_amount');
-  const amount = String(cents / 100n) + ',' + String(cents % 100n).padStart(2, '0');
   const ar = lang === 'ar';
-  const text = ar
-    ? `مرحبًا، حسب سجلاتنا، بقي مبلغ ${amount} درهم مستحقًا منذ ${row.dueDate}. هل يمكنكم تأكيد تاريخ الأداء؟ شكرًا لكم.`
-    : `Bonjour, sauf erreur de notre part, il reste ${amount} DH à régler depuis le ${row.dueDate}. Pourriez-vous confirmer la date du règlement ? Merci.`;
+  const text = reminderText(cents, row.dueDate, lang);
   const title = ar ? 'مسودة تذكير بالأداء' : 'Brouillon de relance';
+  const email = selection.channel === 'email';
+  const route = email
+    ? '/a/finance/creances?reminder=' + row.revision + (selection.after ? '&after=' + selection.after : '')
+    : '/a/finance/creances';
   const preview: Preview = {
-    title, summary: [ar ? 'لن يتم إرسال أي رسالة أو تسجيل أي اتصال.' : 'Aucun envoi ni contact enregistré.'],
+    title, summary: [!email ? (ar ? 'لن يتم إرسال أي رسالة أو تسجيل أي اتصال.' : 'Aucun envoi ni contact enregistré.') : ar
+      ? 'هذه مسودة فقط. يراجع المالك البريد الإلكتروني في صفحة المستحقات ويؤكد الإرسال بنفسه.'
+      : 'Brouillon uniquement. Le propriétaire vérifie l’e-mail dans les créances et confirme lui-même l’envoi.'],
     diff: [{ field: 'message', label: ar ? 'الرسالة' : 'Message', before: null, after: text }],
     amounts: [{ label: ar ? 'المبلغ المتبقي' : 'Reste à régler', centimes: Number(cents), currency: 'MAD' }],
-    records: [{ type: 'follow_up_draft', id: null, label: (row.customer + ' · ' + row.reference).slice(0, 120),
-      route: '/a/finance/creances', change: 'create' }],
+    records: [{ type: 'follow_up_draft', id: null, label: email ? title : (row.customer + ' · ' + row.reference).slice(0, 120),
+      route, change: 'create' }],
     needsPin: false, reversible: true,
   };
   return { preview: AgentPreview.parse(preview), sourceDigest: fingerprint(name, { today: page.today, row }) };
