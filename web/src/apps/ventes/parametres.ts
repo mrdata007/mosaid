@@ -135,10 +135,11 @@ export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
       : normalizeDigits(r.label);
     // Compare whole percentage tokens. The end of "20 %" or "10,0 %" is not a zero rate.
     const percentages = label.match(/[\p{N}.,\u066B\u066C+\u2212-]+(?=\s*[%\u066A])/gu);
-    if (percentages?.some((token) => token.replace(/[.\u066B]/u, ',') === value)) {
-      return rtl ? `\u2068${label}\u2069` : label;
-    }
-    return `${label} (${rate})`;
+    // Keep a label's percent sign and the following rate in their own reading directions.
+    const isolate = rtl ? !!percentages : /\p{Script=Arabic}/u.test(label);
+    const name = isolate ? `\u2068${label}\u2069` : label;
+    if (percentages?.some((token) => token.replace(/[.\u066B]/u, ',') === value)) return name;
+    return `${name} (${rate})`;
   };
   // Atelier Bois FIN-05.4: a rate still active but gone since 2026 (7 %, 14 %...) says so
   return active

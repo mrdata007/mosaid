@@ -106,10 +106,10 @@ describe('values', () => {
     const custom = { rateBp: 1000, label: 'قطاع \u0662', active: true };
     try {
       await setLanguage('fr');
-      expect(vatRatesText([custom])).toBe('قطاع 2 (10 %)');
+      expect(vatRatesText([custom])).toBe('\u2068قطاع 2\u2069 (10 %)');
       await setLanguage('ar');
       expect(vatRatesText([custom])).toBe('قطاع 2 (\u206610 %\u2069)');
-      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('Remise 20 % (\u20660 %\u2069)');
+      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('\u2068Remise 20 %\u2069 (\u20660 %\u2069)');
       expect(vatRatesText([{ rateBp: 1000, label: 'نسبة \u06f1\u06f0\u066a', active: true }])).toBe('\u2068نسبة 10\u066a\u2069');
       expect(custom.label).toBe('قطاع \u0662');
     } finally {
