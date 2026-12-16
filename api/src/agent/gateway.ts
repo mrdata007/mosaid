@@ -2,6 +2,7 @@ import { AgentToken, type z } from '@erp/contract';
 import {
   completeStructured, createRouter, DEFAULT_PRICES, DEFAULT_ROUTES, RouterError, type ModelRouter,
 } from '../ai/router/index.js';
+import { realOpenAiCompatAdapter } from '../ai/router/adapters/openai-compat.js';
 import { realGoogleAdapter } from '../ai/router/adapters/google.js';
 import type { ChatUsage } from '../ai/router/types.js';
 import { sha256hex } from '../auth/session.js';
@@ -47,9 +48,15 @@ export function createAgentGateway(
     // Fake mode has no network adapter, even if the server also has a key.
     const router = routerOverride ?? createRouter({
       routes: config.aiRoutes ?? DEFAULT_ROUTES,
+      ...(config.aiEndpoints ? { endpoints: config.aiEndpoints } : {}),
       prices: config.aiPrices ?? DEFAULT_PRICES,
       adapters: config.textChat === 'gemini' && config.geminiApiKey
-        ? { google: realGoogleAdapter(config.geminiApiKey) } : {},
+        ? {
+            google: realGoogleAdapter(config.geminiApiKey),
+            ...(config.aiEndpoints?.size && config.aiEndpointKey ? {
+              openai_compat: realOpenAiCompatAdapter(config.aiEndpoints, config.aiEndpointKey, config.aiProduction ?? true),
+            } : {}),
+          } : {},
       log(record) {
         const pending = reservations.at(-1);
         if (pending) pending.usage = record;
