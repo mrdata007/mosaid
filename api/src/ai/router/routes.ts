@@ -193,8 +193,8 @@ export const DEFAULT_PRICES: Record<string, Price> = {
   // Text chat since 2026-12-14 (app._ai_price 1520). Third-party pricing pages: unconfirmed against Google's page, 2026-12-14.
   'gemini-4-hydrogen': { input: 1.5, output: 7.5, cachedInput: 0.075 },
   // Migration 1545: Hetzner EUR list prices at 1.15 USD/EUR for internal metering.
-  'Qwen/Qwen4-35B-A3B': { input: 0.075325, output: 0.451605, cachedInput: 0.013685 },
-  'zai-org/GLM-5.3-Flash': { input: 0.13685, output: 0.5474, cachedInput: 0.03427 },
+  'Qwen/Qwen4-35B-A3B': { input: 0.06325, output: 0.3795, cachedInput: 0.0115 },
+  'zai-org/GLM-5.3-Flash': { input: 0.115, output: 0.46, cachedInput: 0.02875 },
   'gemini-3.8-live': { input: 0.75, output: 4.5, cachedInput: 0.075 },
   // Amazon Ergo-1.0 on Bedrock (model card, launched 2026-12-01): Global CRIS and US CRIS, standard tier
   // (flex and batch at the same rate); cache write = 30-minute TTL.
