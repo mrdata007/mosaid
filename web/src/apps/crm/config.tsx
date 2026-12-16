@@ -12,10 +12,13 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { normalizeDigits } from '../../views/form/parse';
+import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon } from '../../views/icons';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
+import './config.css';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
 export function MesDevisRedirect() {
@@ -48,24 +51,60 @@ function useSave(listName: string, onClose: () => void) {
   return { busy, error, run };
 }
 
-function ConfigPage({ onNew, children }: { onNew: (() => void) | null; children: ReactNode }) {
+type ConfigKind = 'stages' | 'tags' | 'reasons';
+
+function ConfigPage({ kind, count, onNew, children }: {
+  kind: ConfigKind;
+  count: number | undefined;
+  onNew: (() => void) | null;
+  children: ReactNode;
+}) {
   const a = useAction();
   const label = useLabel();
+  const create = onNew && { label: label('views:new'), onClick: onNew };
   return (
-    <div className="o-view o-crm-page">
+    <div className="o-view o-crm-page" data-bureau="crm-settings" data-config={kind}>
       <ControlPanel
         start={
           <>
-            {onNew && (
-              <button type="button" className="o-btn o-btn--primary" onClick={onNew}>
-                {label('views:new')}
-              </button>
-            )}
             <Breadcrumbs crumbs={a.crumbs} />
+            {count !== undefined && <span className="o-crm-config-count" dir="ltr">{count}</span>}
           </>
         }
+        end={create && count !== undefined && count > 0 && (
+          <button type="button" className="o-btn o-btn--primary" onClick={create.onClick}>
+            <PlusIcon />
+            {create.label}
+          </button>
+        )}
       />
-      <div className="o-content">{children}</div>
+      <div className="o-content">
+        {count === 0 ? (
+          <Empty
+            title={label(ck(`${kind}.emptyTitle`))}
+            help={label(ck(`${kind}.emptyHelp`))}
+            action={create ?? undefined}
+          />
+        ) : (
+          <p className="o-crm-config-help">{label(ck(`${kind}.description`))}</p>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function ConfigName({ name, onEdit, children }: { name: string; onEdit?: () => void; children?: ReactNode }) {
+  const text = <bdi>{normalizeDigits(name)}</bdi>;
+  return (
+    <div className="o-crm-config-name">
+      {children}
+      {onEdit ? (
+        <button type="button" className="o-link" onClick={(event) => { event.stopPropagation(); onEdit(); }}>
+          {text}
+          <PencilIcon />
+        </button>
+      ) : text}
     </div>
   );
 }
@@ -84,6 +123,9 @@ export function StageDialog({ stage, onClose }: { stage: Stage | null; onClose: 
   const save = () => name.trim() && void w.run(() => client.callOp(crmStagesSave, { id: stage?.id ?? null, name: name.trim(), folded, isWon }));
   return (
     <Dialog
+      centered
+      compact
+      busy={w.busy}
       title={label(ck(stage ? 'stages.edit' : 'stages.new'))}
       onClose={onClose}
       buttons={[
@@ -91,7 +133,7 @@ export function StageDialog({ stage, onClose }: { stage: Stage | null; onClose: 
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <Row labelKey={ck('stages.name')}>{(id) => <input id={id} className="o-field__input" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
+      <Row labelKey={ck('stages.name')}>{(id) => <input id={id} className="o-field__input" required dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
       <Row labelKey={ck('stages.folded')}>{(id) => <input id={id} type="checkbox" className="o-check" checked={folded} onChange={(e) => setFolded(e.target.checked)} />}</Row>
       <Row labelKey={ck('stages.isWon')}>{(id) => <input id={id} type="checkbox" className="o-check" checked={isWon} onChange={(e) => setIsWon(e.target.checked)} />}</Row>
       <p className="o-crm-muted">{label(ck('stages.isWonHelp'))}</p>
@@ -129,49 +171,54 @@ export function StagesPage() {
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(ck('stages.emptyTitle'))} help={label(ck('stages.emptyHelp'))} />;
+  else if (q.data.length === 0) body = null;
   else
     body = (
-      <table data-mobile-rows="stages" className="o-list o-crm-table">
+      <table className="o-crm-table" aria-label={label(ck('menu.etapes'))}>
         <thead>
           <tr>
-            {canWrite && <th aria-hidden="true" />}
-            <th>{label(ck('stages.name'))}</th>
-            <th>{label(ck('stages.folded'))}</th>
-            <th>{label(ck('stages.isWon'))}</th>
+            <th scope="col">{label(ck('stages.name'))}</th>
+            <th scope="col">{label(ck('stages.display'))}</th>
+            <th scope="col">{label(ck('stages.outcome'))}</th>
+            {canWrite && <th scope="col" className="o-crm-config-order">{label(ck('stages.order'))}</th>}
           </tr>
         </thead>
         <tbody>
-          {q.data.map((s, i) => (
-            <tr key={s.id} className="o-list__row">
-              {canWrite && (
-                <td data-rank="2" className="o-crm-table__move">
-                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.up', { ns: 'crm', name: stageLabel(s.name) })} disabled={busy || i === 0} onClick={() => void shift(i, -1)}>
-                    {label(ck('stages.upGlyph'))}
-                  </button>
-                  <button type="button" className="o-crm-iconbtn" aria-label={i18n.t('stages.down', { ns: 'crm', name: stageLabel(s.name) })} disabled={busy || i === q.data.length - 1} onClick={() => void shift(i, 1)}>
-                    {label(ck('stages.downGlyph'))}
-                  </button>
+          {q.data.map((s, i) => {
+            const name = normalizeDigits(stageLabel(s.name));
+            return (
+              <tr key={s.id}>
+                <td>
+                  <ConfigName name={name} onEdit={canWrite ? () => setEditing(s) : undefined}>
+                    <span className="o-crm-config-index" dir="ltr" aria-hidden="true">{i + 1}</span>
+                  </ConfigName>
                 </td>
-              )}
-              <td data-rank="1" data-caption={label(ck('stages.name'))} onClick={canWrite ? () => setEditing(s) : undefined}>
-                {canWrite ? (
-                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(s); }}>
-                    {stageLabel(s.name)}
-                  </button>
-                ) : (
-                  stageLabel(s.name)
+                <td>{label(ck(s.folded ? 'stages.folded' : 'stages.expanded'))}</td>
+                <td>
+                  <span className="o-crm-config-status" data-positive={s.isWon || undefined}>
+                    {label(ck(s.isWon ? 'state.won' : 'state.open'))}
+                  </span>
+                </td>
+                {canWrite && (
+                  <td className="o-crm-config-order">
+                    <div className="o-crm-config-arrows">
+                      <button type="button" aria-label={i18n.t('stages.up', { ns: 'crm', name })} disabled={busy || i === 0} onClick={() => void shift(i, -1)}>
+                        <ArrowRightIcon />
+                      </button>
+                      <button type="button" aria-label={i18n.t('stages.down', { ns: 'crm', name })} disabled={busy || i === q.data.length - 1} onClick={() => void shift(i, 1)}>
+                        <ArrowRightIcon />
+                      </button>
+                    </div>
+                  </td>
                 )}
-              </td>
-              <td data-rank="3" data-caption={label(ck('stages.folded'))}>{s.folded ? label(ck('stages.yes')) : null}</td>
-              <td data-rank="4" data-caption={label(ck('stages.isWon'))}>{s.isWon ? label(ck('stages.yes')) : null}</td>
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     );
   return (
-    <ConfigPage onNew={canWrite ? () => setEditing('new') : null}>
+    <ConfigPage kind="stages" count={q.data?.length} onNew={canWrite ? () => setEditing('new') : null}>
       <Refusal error={error} />
       {body}
       {editing && <StageDialog stage={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
@@ -192,6 +239,9 @@ function TagDialog({ tag, onClose }: { tag: Tag | null; onClose: () => void }) {
   const save = () => name.trim() && void w.run(() => client.callOp(crmTagsSave, { id: tag?.id ?? null, name: name.trim(), color }));
   return (
     <Dialog
+      centered
+      compact
+      busy={w.busy}
       title={label(ck(tag ? 'tags.edit' : 'tags.new'))}
       onClose={onClose}
       buttons={[
@@ -199,18 +249,19 @@ function TagDialog({ tag, onClose }: { tag: Tag | null; onClose: () => void }) {
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <Row labelKey={ck('tags.name')}>{(id) => <input id={id} className="o-field__input" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
-      <Row labelKey={ck('tags.color')}>
-        {(id) => (
-          <select id={id} className="o-field__input" value={color} onChange={(e) => setColor(Number(e.target.value))}>
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i} value={i}>
-                {label(ck(`colors.${i}`))}
-              </option>
-            ))}
-          </select>
-        )}
-      </Row>
+      <Row labelKey={ck('tags.name')}>{(id) => <input id={id} className="o-field__input" required dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
+      <fieldset className="o-crm-palette">
+        <legend>{label(ck('tags.color'))}</legend>
+        <div>
+          {Array.from({ length: 12 }, (_, i) => (
+            <label key={i}>
+              <input type="radio" name="tag-color" value={i} checked={color === i} onChange={() => setColor(i)} />
+              <span className="o-crm-tag" data-color={i} aria-hidden="true">{color === i && <CheckIcon />}</span>
+              {label(ck(`colors.${i}`))}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Refusal error={w.error} />
     </Dialog>
   );
@@ -225,40 +276,32 @@ export function TagsPage() {
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(ck('tags.emptyTitle'))} help={label(ck('tags.emptyHelp'))} />;
+  else if (q.data.length === 0) body = null;
   else
     body = (
-      <table className="o-list o-crm-table">
+      <table className="o-crm-table" aria-label={label(ck('menu.etiquettes'))}>
         <thead>
           <tr>
-            <th>{label(ck('tags.name'))}</th>
-            <th>{label(ck('tags.color'))}</th>
+            <th scope="col">{label(ck('tags.name'))}</th>
+            <th scope="col">{label(ck('tags.color'))}</th>
           </tr>
         </thead>
         <tbody>
           {q.data.map((t) => (
-            <tr key={t.id} className="o-list__row" onClick={canWrite ? () => setEditing(t) : undefined}>
+            <tr key={t.id} onClick={canWrite ? () => setEditing(t) : undefined}>
               <td>
-                {canWrite ? (
-                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(t); }}>
-                    {t.name}
-                  </button>
-                ) : (
-                  t.name
-                )}
+                <ConfigName name={t.name} onEdit={canWrite ? () => setEditing(t) : undefined}>
+                  <span aria-hidden="true" className="o-crm-tag o-crm-config-swatch" data-color={t.color} />
+                </ConfigName>
               </td>
-              <td>
-                <span className="o-crm-tag" data-color={t.color}>
-                  {label(ck(`colors.${t.color}`))}
-                </span>
-              </td>
+              <td><span className="o-crm-tag" data-color={t.color}>{label(ck(`colors.${t.color}`))}</span></td>
             </tr>
           ))}
         </tbody>
       </table>
     );
   return (
-    <ConfigPage onNew={canWrite ? () => setEditing('new') : null}>
+    <ConfigPage kind="tags" count={q.data?.length} onNew={canWrite ? () => setEditing('new') : null}>
       {body}
       {editing && <TagDialog tag={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </ConfigPage>
@@ -278,6 +321,9 @@ function ReasonDialog({ reason, onClose }: { reason: Reason | null; onClose: () 
   const save = () => name.trim() && void w.run(() => client.callOp(crmLostReasonsSave, { id: reason?.id ?? null, name: name.trim(), active }));
   return (
     <Dialog
+      centered
+      compact
+      busy={w.busy}
       title={label(ck(reason ? 'reasons.edit' : 'reasons.new'))}
       onClose={onClose}
       buttons={[
@@ -285,7 +331,7 @@ function ReasonDialog({ reason, onClose }: { reason: Reason | null; onClose: () 
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <Row labelKey={ck('reasons.name')}>{(id) => <input id={id} className="o-field__input" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
+      <Row labelKey={ck('reasons.name')}>{(id) => <input id={id} className="o-field__input" required dir="auto" value={name} onChange={(e) => setName(e.target.value)} />}</Row>
       <Row labelKey={ck('reasons.active')}>{(id) => <input id={id} type="checkbox" className="o-check" checked={active} onChange={(e) => setActive(e.target.checked)} />}</Row>
       <Refusal error={w.error} />
     </Dialog>
@@ -301,38 +347,38 @@ export function ReasonsPage() {
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(ck('reasons.emptyTitle'))} help={label(ck('reasons.emptyHelp'))} />;
+  else if (q.data.length === 0) body = null;
   else
     body = (
-      <table data-mobile-rows="reasons" className="o-list o-crm-table">
+      <table className="o-crm-table" aria-label={label(ck('menu.motifs'))}>
         <thead>
           <tr>
-            <th>{label(ck('reasons.name'))}</th>
-            <th>{label(ck('reasons.active'))}</th>
-            <th className="o-crm-num">{label(ck('reasons.useCount'))}</th>
+            <th scope="col">{label(ck('reasons.name'))}</th>
+            <th scope="col">{label(ck('reasons.active'))}</th>
+            <th scope="col" className="o-crm-num">{label(ck('reasons.useCount'))}</th>
           </tr>
         </thead>
         <tbody>
           {q.data.map((r) => (
-            <tr key={r.id} className="o-list__row" data-inactive={!r.active || undefined} onClick={canWrite ? () => setEditing(r) : undefined}>
-              <td data-rank="1" data-caption={label(ck('reasons.name'))}>
-                {canWrite ? (
-                  <button type="button" className="o-link" onClick={(e) => { e.stopPropagation(); setEditing(r); }}>
-                    {r.name}
-                  </button>
-                ) : (
-                  r.name
-                )}
+            <tr key={r.id} onClick={canWrite ? () => setEditing(r) : undefined}>
+              <td><ConfigName name={r.name} onEdit={canWrite ? () => setEditing(r) : undefined} /></td>
+              <td>
+                <span className="o-crm-config-caption" aria-hidden="true">{label(ck('reasons.active'))}</span>
+                <span className="o-crm-config-status" data-positive={r.active || undefined}>
+                  {label(ck(r.active ? 'reasons.yes' : 'reasons.no'))}
+                </span>
               </td>
-              <td data-rank="2" data-caption={label(ck('reasons.active'))}>{label(ck(r.active ? 'reasons.yes' : 'reasons.no'))}</td>
-              <td data-rank="3" data-caption={label(ck('reasons.useCount'))} className="o-crm-num">{r.useCount}</td>
+              <td className="o-crm-num">
+                <span className="o-crm-config-caption" aria-hidden="true">{label(ck('reasons.useCount'))}</span>
+                <bdi>{r.useCount}</bdi>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     );
   return (
-    <ConfigPage onNew={canWrite ? () => setEditing('new') : null}>
+    <ConfigPage kind="reasons" count={q.data?.length} onNew={canWrite ? () => setEditing('new') : null}>
       {body}
       {editing && <ReasonDialog reason={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </ConfigPage>
