@@ -202,6 +202,24 @@ describe('weekly money notification', () => {
     expect(hits.map(h => [h.path, h.body])).toEqual([['/webhook/mosaid-lifecycle', expected]]);
   });
 
+  it('reports local weekly readiness in dry run without a claim, POST or sensitive values', async () => {
+    const url = cfg().url!;
+    const enabled = { N8N_LIFECYCLE_URL: url, N8N_LIFECYCLE_KEY: KEY, WEEKLY_MONEY_EMAIL: 'on' };
+    for (const [env, ready] of [
+      [enabled, true],
+      [{ ...enabled, N8N_LIFECYCLE_KEY: '' }, false],
+      [{ ...enabled, N8N_LIFECYCLE_URL: '', N8N_DEMO_LEAD_URL: url }, false],
+      [{ ...enabled, WEEKLY_MONEY_EMAIL: 'off' }, false],
+    ] as const) {
+      const fake = senderDb();
+      const result = await runLifecycleSend({ db: fake.db, config: lifecycleConfigFromEnv(env) }, { dryRun: true });
+      expect(result).toMatchObject({ live: false, weeklyConfigured: ready, claimed: 0 });
+      expect(fake.calls.join(' ')).not.toMatch(/lifecycle_(claim|enqueue|promote)/);
+      for (const value of [url, KEY, row.recipient]) expect(JSON.stringify(result)).not.toContain(value);
+    }
+    expect(hits).toHaveLength(0);
+  });
+
   it('rolls back a failed enqueue and still sends unrelated events', async () => {
     const fake = senderDb(true);
     const result = await runLifecycleSend({ db: fake.db, config: cfg({ weeklyMoney: true }) }, { dryRun: false });
@@ -211,11 +229,12 @@ describe('weekly money notification', () => {
     expect(hits.map(h => h.body.event)).toEqual(['pin_locked']);
   });
 
-  it('uses a static French template with a single Accueil action and opt-out guidance', () => {
+  it('uses a static French template with one Finance action and the actual opt-out label', () => {
     const html = readFileSync(new URL('../../docs/weekly-money-email-fr.html', import.meta.url), 'utf8');
     expect(html).toContain('lang="fr"');
     expect(html.match(/href="https:\/\/app\.mosaid\.ma[^"]*"/g)).toEqual(['href="https://app.mosaid.ma/a/finance/resume"']);
-    expect(html).toContain('désactivez');
+    expect(html).toContain('Mosaid Finance');
+    expect(html).toContain('désactivez « Recevoir le lien du résumé par e-mail le lundi »');
     expect(html).not.toMatch(/\{\{|\b(DH|MAD|centimes)\b|<script/i);
   });
 });

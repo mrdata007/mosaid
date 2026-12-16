@@ -4,7 +4,7 @@ import { moneyWeekly, moneyWeeklyRows, moneySetWeeklyEmail, moneyWeeklyEmail, ty
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { instrumentAccount } from '../../db/test/fixtures/issued-instruments.js';
-import { runLifecycleSend } from '../src/mail/lifecycle-send.js';
+import { lifecycleConfigFromEnv, runLifecycleSend } from '../src/mail/lifecycle-send.js';
 import { REGISTRY } from '../src/registry/index.js';
 
 let db: TestDb;
@@ -164,7 +164,10 @@ it('takes owner consent through the registry and sends a single empty French env
   await payment(c, 'lcn', 67890, sunday);
   const sent: unknown[] = [];
   const run = (dryRun: boolean) => runLifecycleSend({
-    db: db.db, config: { weeklyMoney: true, url: 'https://lifecycle.invalid/', key: 'fixture', demoUrl: null },
+    db: db.db, config: lifecycleConfigFromEnv({
+      WEEKLY_MONEY_EMAIL: process.env.WEEKLY_MONEY_EMAIL,
+      N8N_LIFECYCLE_URL: 'https://lifecycle.invalid/', N8N_LIFECYCLE_KEY: 'fixture',
+    }),
     fetcher: async (_url, options) => {
       sent.push(JSON.parse(options.body));
       return { ok: true, status: 200 };
@@ -176,8 +179,9 @@ it('takes owner consent through the registry and sends a single empty French env
     await expect(read(owner, moneySetWeeklyEmail.name, { enabled: true })).rejects.toThrow('invalid_event');
     vi.stubEnv('WEEKLY_MONEY_EMAIL', 'on');
     expect(await read(owner, moneyWeeklyEmail.name, {})).toEqual({ state: 'off' });
+    expect(await run(false)).toMatchObject({ claimed: 0, done: 0 });
     expect(await read(owner, moneySetWeeklyEmail.name, { enabled: true })).toEqual({ state: 'on' });
-    await run(true);
+    expect(await run(true)).toMatchObject({ weeklyConfigured: true, live: false });
     expect(sent).toEqual([]);
     expect(await run(false)).toMatchObject({ claimed: 1, done: 1 });
     expect(await run(false)).toMatchObject({ claimed: 0, done: 0 });

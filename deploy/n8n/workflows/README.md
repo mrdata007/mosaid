@@ -2,6 +2,8 @@
 
 All workflow exports in this folder are **secret-free**. Never commit real API keys, tokens, or organization IDs here—configure credentials inside the n8n editor at `https://n8n.mosaid.ma` after importing.
 
+For the [Monday Finance reminder](weekly-money-brief.md), extend the existing lifecycle webhook in the editor. The trial onboarding export below handles a different webhook.
+
 | File | Schedule / Trigger | What it does | Credentials / Placeholders to set |
 |---|---|---|---|
 | `linkedin-auto-share.json` | Daily 09:00 | Polls `https://mosaid.ma/feed.json` and auto-posts new pages to LinkedIn Page | LinkedIn OAuth2 + `YOUR_LINKEDIN_ORGANIZATION_ID` |
