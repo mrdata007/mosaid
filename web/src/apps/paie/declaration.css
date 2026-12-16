@@ -131,3 +131,11 @@
   gap: 4px;
   align-items: baseline;
 }
+
+.o-pa-dts-inline > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--design-target, var(--o-pa-touch));
+  text-decoration: underline;
+  text-underline-offset: var(--mo-s-1);
+}
