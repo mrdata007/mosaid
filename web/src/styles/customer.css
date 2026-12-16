@@ -33,6 +33,7 @@ html[data-customer] {
   --design-pad: var(--mo-s-5);
   --design-rail: clamp(192px, 17.5vw, 240px);
   --design-hit: 44px;
+  --design-target: max(var(--design-hit), var(--mo-tap-min));
   --design-font: Archivo, 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --o-font: var(--design-font);
   --mo-font-ui: var(--design-font);
@@ -180,6 +181,11 @@ html[data-customer]:lang(ar) {
   --design-heading-weight: var(--mo-weight-bold);
   --o-title-line: var(--mo-leading);
   line-height: 1.6;
+}
+@media (pointer: coarse), (width < 48em) {
+  html[data-customer] {
+    --design-target: max(var(--mo-s-10), var(--mo-tap-min));
+  }
 }
 @media (width < 48em) {
   html[data-customer] {
