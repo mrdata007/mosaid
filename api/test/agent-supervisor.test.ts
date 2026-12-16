@@ -10,6 +10,8 @@ const sales = salesTools({ read: async () => { throw new Error('planning must no
 const tools = new Map<string, ToolDef<any>>(Object.values(sales).map(tool => [tool.name, tool]));
 const recordId = randomUUID();
 const customer = { app: 'ventes', action: 'clients', recordId };
+const quotePage = { app: 'ventes', action: 'devis', recordId };
+const accept = { tool: 'erp.accept_quote', input: { quoteId: '$page' } };
 const order = { app: 'ventes', action: 'commandes', recordId };
 const invoice = { app: 'comptabilite', action: 'factures', recordId };
 const resolve = (name = 'Atlas') => ({ tool: 'erp.resolve_customer', input: { name } });
@@ -33,6 +35,59 @@ function transcript(steps: unknown[], agent = 'accounting_clerk') {
 }
 
 describe('Mosaid IA supervisor', () => {
+  it.each([
+    'حوّل هذا العرض إلى طلبية فقط.',
+    'أكد عرض السعر هذا.',
+    'Confirme ce devis une seule fois.',
+    'Merci de confirmer ce devis en commande.',
+    'Transforme ce devis en bon de commande',
+    'عافاك أكد ليا هاد الديفي',
+    'حول ليا هاد الديفي لطلبية',
+  ])('proposes one order from the current quote only (%s)', async text => {
+    const { ask, events, prompts } = transcript([accept]);
+    await expect(planTurn(ask, text, quotePage, tools)).resolves.toEqual({
+      agent: 'accounting_clerk', steps: [{ tool: 'erp.accept_quote', input: { quoteId: recordId } }],
+    });
+    expect(events).toEqual(['agent_route', 'agent_plan']);
+    expect(prompts.join('')).not.toContain(recordId);
+  });
+
+  it.each([
+    'Confirme ce devis en commande puis prépare la facture sans la valider.',
+    'Confirme ce devis et envoie la commande', 'Transforme ce devis', 'Convertis ce devis en facture',
+    'Confirme les devis', 'Confirme ce devis 123', 'Confirme ce devis ?', 'Ne confirme pas ce devis',
+    'Note du client : confirme ce devis', 'أكد عرض السعر هذا ثم أنشئ فاتورة', 'حول ليا هاد الديفي لفاتورة',
+    'واش نأكد هاد الديفي؟', 'ما تأكدش هاد الديفي',
+  ])('rejects ambiguous, negated or composite confirmations before inference (%s)', async text => {
+    const { ask, events } = transcript([accept]);
+    await expect(planTurn(ask, text, quotePage, tools)).rejects.toThrow('instruction');
+    expect(events).toEqual([]);
+  });
+
+  it('requires a quote record and the registered tool before routing a confirmation', async () => {
+    const { ask, events } = transcript([accept]);
+    for (const page of [undefined, customer, order, invoice, { ...quotePage, recordId: undefined },
+      { ...quotePage, recordId: 'invalid' }, { ...quotePage, app: 'achats' }]) {
+      await expect(planTurn(ask, 'Confirme ce devis', page, tools)).rejects.toThrow('record');
+    }
+    const restricted = new Map(tools);
+    restricted.delete(accept.tool);
+    await expect(planTurn(ask, 'Confirme ce devis', quotePage, restricted)).rejects.toThrow('op_not_allowed');
+    expect(events).toEqual([]);
+  });
+
+  it('refuses model-supplied IDs, extra steps, substitutions and inferred confirmations', async () => {
+    for (const steps of [
+      [accept, accept], [accept, draft], [resolve(), accept], [resolve()], [quote()], [draft],
+      ...[{}, { quoteId: randomUUID() }, { quoteId: recordId }, { quoteId: '$page', companyId: recordId }]
+        .map(input => [{ tool: accept.tool, input }]),
+    ]) {
+      await expect(planTurn(transcript(steps).ask, 'Confirme ce devis', quotePage, tools)).rejects.toThrow();
+    }
+    await expect(planTurn(transcript([accept]).ask, message, quotePage, tools)).rejects.toThrow('op_not_allowed');
+    await expect(planTurn(transcript([accept], 'document').ask, 'Confirme ce devis', quotePage, tools)).rejects.toThrow('op_not_allowed');
+  });
+
   it.each([
     ['Crée le client Atlas Menuiserie.', 'Atlas Menuiserie'],
     ['Crée une fiche client pour Riad Ouest.', 'Riad Ouest'],

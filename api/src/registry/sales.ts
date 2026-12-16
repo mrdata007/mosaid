@@ -149,12 +149,13 @@ export const SALES_ENTRIES = [
                                       'listPriceCentimes', l.list_price_centimes, 'discountBp', l.discount_bp, 'priceRuleId', l.price_rule_id,
                                       'priceSource', l.price_source)
                                     ORDER BY l.position)
-                               FROM public.quote_lines l WHERE l.company_id = q.company_id AND l.quote_id = q.id), '[]'::json))
+                               FROM public.quote_lines l WHERE l.company_id = q.company_id AND l.quote_id = q.id), '[]'::json))::jsonb
+                    || CASE WHEN $2::boolean THEN jsonb_build_object('confirmRevision', app.quote_confirm_revision(q.id)) ELSE '{}'::jsonb END
                     FROM public.quotes q
                     JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
                    WHERE q.company_id = app.current_company_id() AND q.id = $1) AS quote
             FROM g`,
-    params: (i) => [i.quoteId],
+    params: (i) => [i.quoteId, i.withConfirmRevision ?? false],
     guard: { permission: 'sales.view' },
     map: (rows) => col(rows, 'quote') as never,
   }),
@@ -186,8 +187,8 @@ export const SALES_ENTRIES = [
   }),
   // One function = one transaction: send (draft only) then accept (0049).
   registerOp(quotesConfirm, {
-    sql: `SELECT app.confirm_quote($1)::text AS order_id`,
-    params: (i) => [i.quoteId],
+    sql: `SELECT app.confirm_quote_once($1::uuid, $2, $3::text)::text AS order_id`,
+    params: (i) => [i.clientEventId ?? null, i.quoteId, i.expectedRevision ?? null],
     guard: { permission: 'sales.manage' },
     map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
   }),

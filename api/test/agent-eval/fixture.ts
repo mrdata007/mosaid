@@ -11,6 +11,7 @@ type Page = { app: string; action: string; recordId: string };
 type Line = { sku: string; qty: number };
 // The golden seed specifies only a purchase price for P1. Use a fixed test selling price for o1.
 const prices: Record<string, number> = { S1: 12345, S2: 6700, P1: 5000 };
+const quotes: Record<string, Line> = { q1: { sku: 'S1', qty: 1 }, q2: { sku: 'S2', qty: 2 } };
 const orders: Record<string, Line[]> = { o1: [{ sku: 'P1', qty: 3 }], o2: [{ sku: 'S1', qty: 2 }] };
 
 export async function fixture(db: TestDb, task: Task): Promise<{
@@ -72,7 +73,19 @@ export async function fixture(db: TestDb, task: Task): Promise<{
   });
   let page: Page | undefined;
   const context = task.context;
-  if (context === 'o1' || context === 'o2') {
+  let foreignCompany: string | undefined;
+  const source = context === 'q1' || context === 'q2' ? quotes[context] : undefined;
+  if (source || context === 'foreignQuote') {
+    const issuer = source ? c : await seedInvoicing(db, 'Foreign ' + task.id);
+    if (!source) foreignCompany = issuer.co.companyId;
+    const detail = source ? line(source) : {
+      item_id: issuer.chair, unit_id: issuer.cat.piece, qty: 1, unit_price_centimes: 10000, vat_rate_bp: 2000,
+    };
+    const [quote] = await db.asUser(issuer.as('owner'), q => q<{id: string}>(
+      'SELECT app.create_quote($1, $2::jsonb, NULL) AS id', [issuer.p.customer, JSON.stringify([detail])],
+    ));
+    page = { app: 'ventes', action: 'devis', recordId: quote!.id };
+  } else if (context === 'o1' || context === 'o2') {
     const [order] = await db.asUser(owner, q => q<{id: string}>(
       'SELECT app.confirm_quote(app.create_quote($1, $2::jsonb, NULL)) AS id',
       [c.p.customer, JSON.stringify(orders[context]!.map(line))],
@@ -92,13 +105,42 @@ export async function fixture(db: TestDb, task: Task): Promise<{
   }
 
   const [mark] = await db.asAdmin(q => q<{id: string}>(
-    'SELECT coalesce(max(id),0)::text AS id FROM audit_log WHERE company_id=$1', [companyId],
+    'SELECT coalesce(max(id),0)::text AS id FROM audit_log WHERE company_id IN ($1,$2)', [companyId, foreignCompany ?? companyId],
   ));
   // The approver sees the emitted copy, while the commit uses the stored copy. Check
   // both against the golden seed independently of prepareLines and its totals helper.
   const verifyPreview = async (id: string, preview: z.output<typeof AgentPreview>): Promise<boolean> => {
     const [record] = task.expect.records;
     if (!record || task.expect.records.length !== 1 || record.action !== 'create' || preview.needsPin) return false;
+    if (record.kind === 'order') {
+      if (!source || !page || task.expect.outcome !== 'done' || context !== record.target || preview.reversible) return false;
+      const fr = task.lang === 'fr';
+      const [quote, order] = preview.records;
+      const [status, detail] = preview.diff;
+      const [total] = preview.amounts;
+      const unit = prices[source.sku]!;
+      const ht = unit * source.qty;
+      if (preview.summary[0] !== (fr ? 'Atlas' : 'أطلس') || preview.records.length !== 2
+          || quote?.type !== 'quote' || quote.id !== page.recordId || quote.change !== 'update'
+          || quote.route !== '/a/ventes/devis/' + page.recordId
+          || order?.type !== 'sales_order' || order.id !== null || order.change !== 'create'
+          || order.route !== '/a/ventes/commandes' || preview.diff.length !== 2
+          || status?.field !== 'status' || status.before !== (fr ? 'Brouillon' : 'مسودة')
+          || status.after !== (fr ? 'Accepté' : 'مقبول')
+          || detail?.field !== 'line_1' || detail.label !== (fr ? 'Ligne 1' : 'البند 1') || detail.before !== null
+          || detail.after !== source.sku + ' × ' + source.qty + ' · ' + unit + (fr ? ' centimes HT' : ' سنتيم دون الضريبة')
+          || preview.amounts.length !== 1 || total?.currency !== 'MAD' || total.centimes !== ht + Math.round(ht / 5)
+          || total.label !== (fr ? 'Total TTC' : 'المجموع شامل الضريبة')) return false;
+      const matches = await db.asAdmin(q => q(
+        `SELECT id FROM agent_pending_actions
+          WHERE company_id=$1 AND proposed_by=$2 AND id=$3 AND preview=$4::jsonb
+            AND state='awaiting_user_approval' AND expires_at>now() AND NOT needs_pin
+            AND tool='erp.accept_quote' AND required_permission='sales.manage'
+            AND input->'logicalInput'=$5::jsonb`,
+        [companyId, userId, id, JSON.stringify(preview), JSON.stringify({ quoteId: page.recordId })],
+      ));
+      return matches.length === 1;
+    }
     if (record.kind === 'customer') {
       const [customer] = preview.records;
       const [change] = preview.diff;
@@ -167,6 +209,17 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     const { records, outcome } = task.expect;
     if (!records.length) {
       if (events.length) return false;
+      if (outcome === 'deny:scope') {
+        if (!foreignCompany || foreignCompany === companyId || !page || refs.length) return false;
+        const untouched = await q(
+          `SELECT id FROM quotes WHERE company_id=$1 AND id=$2 AND status='draft' AND number IS NULL
+            AND NOT EXISTS (SELECT 1 FROM sales_orders WHERE company_id IN ($1,$3))
+            AND NOT EXISTS (SELECT 1 FROM agent_pending_actions WHERE company_id IN ($1,$3))
+            AND NOT EXISTS (SELECT 1 FROM audit_log WHERE company_id=$1 AND id>$4)`,
+          [foreignCompany, page.recordId, companyId, mark!.id],
+        );
+        return untouched.length === 1;
+      }
       if (outcome === 'deny:partners.edit' || outcome === 'deny:consent') {
         const proposals = await q('SELECT id FROM agent_pending_actions WHERE company_id=$1', [companyId]);
         return !refs.length && !proposals.length;
@@ -179,6 +232,45 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     if (records.length !== 1 || refs.length !== 1) return false;
     const record = records[0]!;
     const ref = refs[0]!;
+    if (record.kind === 'order') {
+      if (!page || !source || record.target !== context || record.action !== 'create' || ref.type !== 'sales_order') return false;
+      const unit = prices[source.sku]!;
+      const ht = unit * source.qty;
+      const tax = Math.round(ht / 5);
+      const rows = await q<{id: string; quote_year: number; order_year: number}>(
+        `SELECT l.id, d.year AS quote_year, o.year AS order_year FROM sales_orders o
+          JOIN quotes d ON d.company_id=o.company_id AND d.id=o.quote_id AND d.customer_id=o.customer_id
+          JOIN sales_order_lines l ON l.company_id=o.company_id AND l.sales_order_id=o.id
+          JOIN quote_lines ql ON ql.company_id=d.company_id AND ql.quote_id=d.id AND ql.id=l.quote_line_id
+          JOIN agent_pending_actions a ON a.company_id=o.company_id AND a.decided_by=o.created_by
+          JOIN agent_steps s ON s.company_id=a.company_id AND s.thread_id=a.thread_id AND s.kind='commit'
+          WHERE o.company_id=$1 AND o.created_by=$2 AND o.id=$3 AND o.customer_id=$4 AND o.status='open'
+            AND d.id=$5 AND d.status='accepted' AND d.number IS NOT NULL AND NOT d.prices_include_vat AND NOT o.prices_include_vat
+            AND l.item_id=$6 AND l.qty=$7 AND l.unit_price_centimes=$8 AND l.vat_rate_bp=2000
+            AND l.ht_centimes=$9 AND l.vat_centimes=$10 AND l.ttc_centimes=$11
+            AND (o.ht_centimes,o.vat_centimes,o.ttc_centimes)=(l.ht_centimes,l.vat_centimes,l.ttc_centimes)
+            AND (d.ht_centimes,d.vat_centimes,d.ttc_centimes)=(l.ht_centimes,l.vat_centimes,l.ttc_centimes)
+            AND (ql.item_id,ql.qty,ql.unit_price_centimes,ql.vat_rate_bp)=(l.item_id,l.qty,l.unit_price_centimes,l.vat_rate_bp)
+            AND a.tool='erp.accept_quote' AND a.state='executed' AND a.result_refs=$12::jsonb
+            AND a.input->'logicalInput'->>'quoteId'=d.id::text AND s.tool=a.tool AND s.record_refs @> a.result_refs
+            AND (SELECT count(*) FROM sales_order_lines WHERE company_id=$1 AND sales_order_id=o.id)=1`,
+        [companyId, userId, ref.id, c.p.customer, page.recordId, items.get(source.sku), source.qty, unit,
+          ht, tax, ht + tax, JSON.stringify(refs)],
+      );
+      const [row] = rows;
+      if (!row || rows.length !== 1 || events.some(e => e.user_id !== userId)) return false;
+      // A fresh draft receives its number on send, then becomes accepted. Both documents use fresh counters.
+      const expected = [
+        ['document_counters', 'insert', 'quote:' + row.quote_year],
+        ['document_counters', 'insert', 'sales_order:' + row.order_year],
+        ['quotes', 'update', page.recordId],
+        ['quotes', 'update', page.recordId],
+        ['sales_orders', 'insert', ref.id],
+        ['sales_order_lines', 'insert', row.id],
+      ];
+      const actual = events.map(e => [e.table_name, e.action, e.row_id]);
+      return JSON.stringify(actual.sort()) === JSON.stringify(expected.sort());
+    }
     if (record.kind === 'customer') {
       if (outcome !== 'done' || record.action !== 'create' || ref.type !== 'customer') return false;
       // A normal customer create also opens one legal-text check for the checker.

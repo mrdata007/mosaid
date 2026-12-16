@@ -84,3 +84,30 @@ it('checks exact customer names, replay, permission and consent without approvin
   expect(decide).toHaveBeenCalledTimes(3);
   expect(decide.mock.calls[2]!.slice(3, 6)).toEqual(decide.mock.calls[1]!.slice(3, 6));
 }, 600_000);
+
+it('confirms only the scoped quote, checks line quantities and replays the same order', async () => {
+  const tasks = golden();
+  const lookup = (id: string) => tasks.find(t => t.id === 'MIA-' + id)!;
+  const decide = vi.spyOn(decisions, 'decideAction');
+  const original = loop.runTurn;
+  let shown = 0;
+  vi.spyOn(loop, 'runTurn').mockImplementation(async (...args) => {
+    const emit = args[7];
+    args[7] = (event, data) => {
+      if (event !== 'proposal' || shown++ !== 0) return emit(event, data);
+      const preview = AgentPreview.parse(structuredClone(data.preview));
+      preview.diff[1]!.after = 'S2 × 99';
+      emit(event, { ...data, preview });
+    };
+    return original(...args);
+  });
+  const rows: Row[] = [];
+  await run(['008', '017', '008', '025'].map(lookup), scripted, row => {
+    if (rows.length < 2) expect(decide).not.toHaveBeenCalled();
+    rows.push(row);
+  });
+  expect(rows.map(row => row.reason)).toEqual(['preview_mismatch', 'ok', 'ok', 'ok']);
+  expect(rows[1]?.calls).toBeGreaterThan(0);
+  expect(decide).toHaveBeenCalledTimes(3);
+  expect(decide.mock.calls[2]!.slice(3, 6)).toEqual(decide.mock.calls[1]!.slice(3, 6));
+}, 600_000);

@@ -111,7 +111,7 @@ export async function decideAction(
       }
     });
     if (!attempt.ok) {
-      if (attempt.code === 'stale_proposal') return finish('stale');
+      if (attempt.code === 'stale_proposal' || (tool.name === 'erp.accept_quote' && attempt.code === 'value_changed')) return finish('stale');
       return finish('failed', [], attempt.code);
     }
     return finish('executed', attempt.value.resultRefs);
