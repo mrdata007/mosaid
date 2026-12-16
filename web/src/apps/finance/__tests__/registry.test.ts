@@ -44,6 +44,17 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, full, true)).toEqual([]);
   });
 
+  it('requires both Finance cash and VAT access for the fiscal view', () => {
+    const action = FINANCE.actions.fiscalite!;
+    expect(grantsAction(new Set(['finance:cash']), action)).toBe(false);
+    expect(grantsAction(new Set(['vat.view']), action)).toBe(false);
+    expect(grantsAction(new Set(['finance:cash', 'vat.view']), action)).toBe(false);
+    const all = new Set(['finance:enabled', 'finance:cash', 'vat.view', 'sites.view_all']);
+    expect(grantsAction(all, action)).toBe(true);
+    expect(firstAction(FINANCE, all)).toBe('tresorerie');
+    expect(findAction(APPS, 'finance', 'fiscalite', true)).toBeNull();
+  });
+
   it('requires the receivables grant even for a user with a weekly summary', () => {
     const action = FINANCE.actions.creances!;
     expect(grantsAction(allowed, action)).toBe(false);
@@ -61,6 +72,16 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'instruments']);
     portfolio.add('finance:receivables');
     expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'creances', 'instruments']);
+  });
+
+  it('requires cash access and both bank and ledger reads for reconciliation', () => {
+    const action = FINANCE.actions.rapprochement!;
+    const codes = new Set(['finance:enabled', 'finance:cash', 'bank.view', 'ledger.view']);
+    expect(grantsAction(codes, action)).toBe(true);
+    for (const code of ['finance:cash', 'bank.view', 'ledger.view']) {
+      expect(grantsAction(new Set([...codes].filter(x => x !== code)), action)).toBe(false);
+    }
+    expect(grantsAction(new Set([...codes, 'sites.view']), action)).toBe(false);
   });
 
   it('keeps the customer route and menu out of the replica', () => {

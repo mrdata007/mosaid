@@ -1156,7 +1156,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
   // Wholesale G5 (0167) + W4-7b (1185-1187)
+  'money.tax_social': async () => ({}),
   'money.instrument_exposure': async () => ({}),
+  'money.margins': async () => ({ scope: 'site', id: null, search: '' }),
   'instruments.list': async () => ({}),
   'instruments.rejection_reasons': async () => ({}),
   'instruments.totals': async () => ({}),
@@ -1541,6 +1543,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
   // W5-2 Cash forecast (1190-1192)
   'cash_forecast.get': async () => ({ days: 30 }),
+  'money.bank_gaps': async () => ({}),
   'money.cash_thirteen_weeks': async () => ({}),
   'cash_recurring.list': async () => ({ includeInactive: false }),
   'cash_recurring.create': async () => ({

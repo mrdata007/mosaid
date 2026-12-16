@@ -1,0 +1,33 @@
+.o-margins {
+  display: grid;
+  gap: var(--mo-s-3);
+  background: var(--mo-surface);
+  border-radius: var(--mo-r-lg);
+  padding: var(--mo-s-5);
+  color: var(--mo-text);
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+
+  h2, h3, p { margin: 0; }
+  h2, h3 { font-size: var(--mo-touch-text-md); }
+  p { color: var(--mo-muted); }
+  nav, form, li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mo-s-2);
+    align-items: center;
+  }
+  form input { flex: 1 1 15em; min-inline-size: 0; }
+  button, input, summary {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  summary, li { padding-block: var(--mo-s-3); border-block-start: var(--o-hairline) solid var(--mo-line); }
+  summary { cursor: pointer; font-weight: 600; }
+  details details { padding-inline-start: var(--mo-s-3); }
+  ul { padding: 0; margin: 0; list-style: none; }
+  li { justify-content: space-between; }
+  bdi[dir="ltr"] { font-variant-numeric: tabular-nums; }
+  [data-negative="true"] { color: var(--o-color-text-danger); }
+}

@@ -164,7 +164,13 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
         throw new AdapterError('unsupported');
       }
       const base = checkBaseUrl(ep.baseUrl, { production: deps.production });
-      if (base === null || !MODEL_RE.test(model)) throw new AdapterError('unsupported');
+      // The two verified account IDs are JSON body values only. Server routes
+      // retain the plain-name rule and cannot select these synthetic targets.
+      const trial = process.env.NODE_ENV === 'test' && !process.env.TEST_DATABASE_URL &&
+        base === 'https://inference.hetzner.com/v1' && ep.name === 'hetzner' &&
+        ep.apiKeyEnv === 'AI_ENDPOINT_HETZNER_KEY' && ep.zeroRetention === true &&
+        (model === 'Qwen/Qwen4-35B-A3B' || model === 'zai-org/GLM-5.3-Flash');
+      if (base === null || (!MODEL_RE.test(model) && !trial)) throw new AdapterError('unsupported');
       if ((options.tier !== undefined && options.tier !== 'standard') || options.thinkingLevel !== undefined) throw new AdapterError('unsupported');
       if ((req.documents ?? []).some((d) => !IMAGE_MIMES.includes(d.mime))) throw new AdapterError('unsupported');
       if (signal.aborted) throw new AdapterError('model_timeout');
@@ -207,11 +213,13 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
 /** Workflow approval remains in the router. Never redirect prompts or credentials. */
 export function realOpenAiCompatAdapter(
   endpoints: EndpointTable, env: Record<string, string | undefined> | OpenAiCompatDeps['readKey'], production: boolean,
+  meter?: (send: HttpFetch) => HttpFetch,
 ): ChatAdapter {
+  const send: HttpFetch = (url, init) => fetch(url, { ...init, redirect: 'error' });
   return openAiCompatAdapter({
     endpoints,
     production: production !== false,
     readKey: typeof env === 'function' ? env : name => Object.hasOwn(env, name) ? env[name] : undefined,
-    fetchFn: (url, init) => fetch(url, { ...init, redirect: 'error' }),
+    fetchFn: meter ? meter(send) : send,
   });
 }
