@@ -111,8 +111,8 @@ export const TEXT_CHAT_ENTRIES = [
 
 export const TEXT_CHAT_INTERNAL_ENTRIES = [
   registerOp(textChatBegin, {
-    sql: `SELECT * FROM app.text_chat_begin($1, $2::int, $3::int)`,
-    params: (i) => [i.model, i.perMinute, i.companyPerDay],
+    sql: `SELECT * FROM app.text_chat_begin($1, $2::int, $3::int, $4::uuid)`,
+    params: (i) => [i.model, i.perMinute, i.companyPerDay, i.turnId ?? null],
     guard: 'users_admin',
     map: (rows) => {
       const r = rows[0];
