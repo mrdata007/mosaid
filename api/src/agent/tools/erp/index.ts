@@ -1,3 +1,4 @@
+import { prepareReceipt } from './receipt.js';
 import { paymentTool } from './payment.js';
 import { parsePurchaseRequest } from '../../purchase-request.js';
 import { preparePurchase } from './purchase.js';
@@ -33,9 +34,10 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
   };
 }
 
-async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang): Promise<Prepared> {
+async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang, now: Date): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
   if (command.kind === 'draftPurchaseOrder') {
     const parsed = parsePurchaseRequest(command.input.request);
     if (!parsed) throw new ToolStop('invalid_input');
@@ -44,11 +46,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'draftPurchaseOrder' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'draftPurchaseOrder' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -57,7 +59,7 @@ function writeTool<K extends 'draftPurchaseOrder' | 'acceptQuote' | 'createSuppl
     async propose(ctx: Context, input: Input<K>) {
       return runtime.read(ctx, async tx => {
         const snapshot: string[] = [];
-        const {preview, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang);
+        const {preview, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang, ctx.now());
         return {preview:AgentPreview.parse({...preview, needsPin}), sourceDigest: fingerprint(name, {snapshot, payload})};
       });
     },
@@ -78,7 +80,7 @@ function writeTool<K extends 'draftPurchaseOrder' | 'acceptQuote' | 'createSuppl
       const snapshot: string[] = [];
       let current: Prepared;
       try {
-        current = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal, snapshot), stored.lang);
+        current = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal, snapshot), stored.lang, ctx.now());
       } catch (e) {
         if (e instanceof ToolStop) throw new ToolStop('stale_proposal');
         throw e;
@@ -104,7 +106,7 @@ function writeTool<K extends 'draftPurchaseOrder' | 'acceptQuote' | 'createSuppl
           throw new ToolStop('stale_proposal');
         return {resultRefs:[{type:'purchase_order',id:result.id}]};
       }
-      return {resultRefs:[{type:kind === 'createSupplier' ? 'supplier' : kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
+      return {resultRefs:[{type:kind === 'draftReceipt' ? 'receipt' : kind === 'createSupplier' ? 'supplier' : kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
     },
   };
   return defineTool(definition);
@@ -150,6 +152,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
   draftPurchaseOrder:writeTool('draftPurchaseOrder', runtime),
+  draftReceipt:writeTool('draftReceipt', runtime),
   draftInvoice:writeTool('draftInvoice', runtime),
   inspectInvoice:readTool('inspectInvoice', runtime),
 });
