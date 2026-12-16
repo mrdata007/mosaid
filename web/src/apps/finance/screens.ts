@@ -3,6 +3,7 @@ import '../../i18n/ns/views';
 import { currentLanguage, loadArabicNamespace } from '../../i18n';
 import type { AppScreens } from '../registry';
 import { FinanceHome, financePage } from './home';
+import { BankGaps } from './BankGaps';
 import { CashThirteenWeeks } from './CashThirteenWeeks';
 import { InstrumentExposure } from './InstrumentExposure';
 import { Receivables } from './Receivables';
@@ -11,6 +12,7 @@ export const SCREENS: AppScreens = {
   resume: { page: financePage(FinanceHome) },
   creances: { page: financePage(Receivables) },
   instruments: { page: financePage(InstrumentExposure) },
+  rapprochement: { page: financePage(BankGaps) },
   tresorerie: { page: financePage(CashThirteenWeeks) },
 };
 

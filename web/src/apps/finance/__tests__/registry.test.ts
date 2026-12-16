@@ -63,6 +63,16 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'creances', 'instruments']);
   });
 
+  it('requires cash access and both bank and ledger reads for reconciliation', () => {
+    const action = FINANCE.actions.rapprochement!;
+    const codes = new Set(['finance:enabled', 'finance:cash', 'bank.view', 'ledger.view']);
+    expect(grantsAction(codes, action)).toBe(true);
+    for (const code of ['finance:cash', 'bank.view', 'ledger.view']) {
+      expect(grantsAction(new Set([...codes].filter(x => x !== code)), action)).toBe(false);
+    }
+    expect(grantsAction(new Set([...codes, 'sites.view']), action)).toBe(false);
+  });
+
   it('keeps the customer route and menu out of the replica', () => {
     expect(findAction(APPS, 'finance', 'resume', true)).toBeNull();
     expect(visibleMenu(FINANCE, allowed, true)).toEqual([]);
