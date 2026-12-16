@@ -72,7 +72,7 @@ retry, never zero. No amounts in URLs, logs or persistent browser cache.
 
 ## Optional French email (off by default)
 
-The owner can opt in and out in Mosaid Finance → Résumé de la semaine. Separate operations `money.weekly_email` and
+The owner can opt in and out in Mosaid Finance → Synthèse hebdomadaire. Separate operations `money.weekly_email` and
 `money.set_weekly_email` accept no recipient, tenant or rollout input. Consent belongs to
 one continuous period of ownership and one verified address. A transfer revokes the
 departing owner's consent for that company immediately, even if the same owner returns.

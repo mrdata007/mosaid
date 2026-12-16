@@ -29,7 +29,7 @@ After setting the switch, recreate the API service to pick up the change. Each t
 
 ## Consent and rollback
 
-Each eligible owner starts unsubscribed. Select the company, then Mosaid Finance → Résumé de la semaine → « Recevoir le lien du résumé par e-mail le lundi ». Clearing this preference stops future claims for that owner and company. The app link has no company identifier. Owners with multiple companies must select the intended one. Changing verified address or losing ownership revokes consent.
+Each eligible owner starts unsubscribed. Select the company, then Mosaid Finance → Synthèse hebdomadaire → « Recevoir le lien du résumé par e-mail le lundi ». Clearing this preference stops future claims for that owner and company. The app link has no company identifier. Owners with multiple companies must select the intended one. Changing verified address or losing ownership revokes consent.
 
 The minute timer checks up to 25 subscriptions per run on Monday starting at 08:00 in Africa/Casablanca. Only a ready weekly summary qualifies. Each claim, including a retry, rechecks consent and eligibility. Delivery is at least once. A message already claimed can still arrive after opt-out. A provider acceptance followed by a lost acknowledgement can cause a duplicate.
 
