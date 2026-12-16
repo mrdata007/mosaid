@@ -33,11 +33,12 @@ for (const lang of ['fr', 'ar'] as const) {
     const row = page.locator('main .o-list__row').filter({ visible: true }).nth(3);
     await expect(row).toBeVisible();
     const top = await scroller(page).evaluate((el) => {
-      // Keep the fourth row inside the viewport, so Playwright need not scroll it before clicking.
-      el.scrollTop = 96;
+      // At this depth the fourth row is fully visible on both the table and the taller phone cards.
+      el.scrollTop = 300;
       return el.scrollTop;
     });
-    expect(top).toBeGreaterThan(0);
+    expect(top).toBe(300);
+    await expect(row).toBeInViewport({ ratio: 1 });
 
     // Keep the new form pending while the URL already names it. The mounted
     // chevron can still belong to the source list in this interval.
