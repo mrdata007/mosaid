@@ -60,10 +60,38 @@ describe('route defaults = what each workflow uses today', () => {
   it('prices match the database (0219, 0225 text rates, 1520)', () => {
     expect(DEFAULT_PRICES['gemini-4-neon']).toMatchObject({ input: 3, output: 15 });
     expect(DEFAULT_PRICES['gemini-4-hydrogen']).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.075 });
+    expect(DEFAULT_PRICES['Qwen/Qwen4-35B-A3B']).toEqual({ input: 0.06325, output: 0.3795, cachedInput: 0.0115 });
+    expect(DEFAULT_PRICES['zai-org/GLM-5.3-Flash']).toEqual({ input: 0.115, output: 0.46, cachedInput: 0.02875 });
     expect(DEFAULT_PRICES[TEXT_CHAT_MODEL]).toBeDefined();
     expect(DEFAULT_PRICES['claude-opus-5-5']).toMatchObject({ input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 });
     expect(DEFAULT_PRICES['claude-haiku-5-5']).toMatchObject({ input: 0.1, output: 0.5 });
   });
+});
+
+describe('server endpoint configuration', () => {
+  const endpoint = { name: 'gpu1', baseUrl: 'https://inference.example.test/v1/', apiKeyEnv: 'AI_ENDPOINT_GPU1_KEY',
+    kind: 'self_hosted', zeroRetention: true };
+  const env = { ...ENV, AI_ENDPOINTS: JSON.stringify([endpoint]), AI_ENDPOINT_GPU1_KEY: 'test-only-not-a-real-key' };
+
+  it('loads an idle endpoint without approving a workflow or copying the key into configuration', () => {
+    const config = loadConfig(env);
+    expect(config.aiEndpoints?.get('gpu1')?.baseUrl).toBe('https://inference.example.test/v1');
+    expect(config.aiEndpointKey?.('AI_ENDPOINT_GPU1_KEY')).toBe(env.AI_ENDPOINT_GPU1_KEY);
+    expect(config.aiEndpointKey?.('PIN_PEPPER')).toBeUndefined();
+    expect(JSON.stringify(config)).not.toContain(env.AI_ENDPOINT_GPU1_KEY);
+    expect(config.aiRoutes).toEqual(DEFAULT_ROUTES);
+    expect(loadConfig(ENV).aiEndpointKey).toBeUndefined();
+    const route = { provider: 'openai_compat', endpoint: 'gpu1', model: 'test-model' };
+    const prices = { 'test-model': { input: 1, output: 2, cachedInput: 0.1 } };
+    expect(() => loadConfig({ ...env, AI_ROUTES: JSON.stringify({ agent_route: route }), AI_PRICES: JSON.stringify(prices) }))
+      .toThrow(/config_invalid: .*AI_ROUTES/);
+  });
+
+  it.each(['http://localhost:8080/v1', 'https://example.test/v1?', 'https://example.test/v1#'])(
+    'rejects unsafe endpoint URLs at production startup (%s)', baseUrl => {
+      expect(() => loadConfig({ ...ENV, NODE_ENV: 'production', AI_ENDPOINTS: JSON.stringify([{ ...endpoint, baseUrl }]) }))
+        .toThrow(/config_invalid: .*AI_ENDPOINTS/);
+    });
 });
 
 describe('AI_ROUTES overrides', () => {
@@ -521,6 +549,15 @@ describe('router', () => {
 });
 
 describe('cost estimate', () => {
+  it.each([
+    ['Qwen/Qwen4-35B-A3B', 0.055, 0.01, 0.33],
+    ['zai-org/GLM-5.3-Flash', 0.10, 0.025, 0.40],
+  ] as const)('converts published ex-VAT EUR once for %s', (model, input, cached, output) => {
+    const observed = estimateCostUsd(DEFAULT_PRICES, model, {
+      inputTokens: 2_000_000, cachedTokens: 1_000_000, outputTokens: 1_000_000, cacheWriteTokens: 0,
+    });
+    expect(observed).toBeCloseTo((input + cached + output) * 1.15, 8);
+  });
   it('prices plain, cached and cache-write input separately; unknown model = null', () => {
     expect(estimateCostUsd(DEFAULT_PRICES, 'claude-opus-5-5', { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 500_000, cacheWriteTokens: 100_000 })).toBe(0.4 * 4 + 0.5 * 0.2 + 0.1 * 5);
     expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-unpriced-test', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();

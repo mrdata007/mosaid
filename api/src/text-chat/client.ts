@@ -12,6 +12,7 @@ import type { FunctionDeclaration } from '../voice-chat/live.js';
 import { aiChannel } from '../ai/channel.js';
 import { googleAdapter } from '../ai/router/adapters/google.js';
 import type { UsageLogger } from '../ai/router/cost.js';
+import { realOpenAiCompatAdapter } from '../ai/router/adapters/openai-compat.js';
 import { loadEndpoints } from '../ai/router/endpoints.js';
 import { createRouter, RouterError, type CallPolicy, type RoutedAnswer } from '../ai/router/router.js';
 import { DEFAULT_PRICES, DEFAULT_ROUTES, loadPrices, loadRoutes, type Price } from '../ai/router/routes.js';
@@ -49,6 +50,10 @@ export interface TextChatTurnMessage {
 
 export interface TextChatModelRequest {
   model: string;
+  accounting?: {
+    reserve(model: string, fallback: boolean): Promise<void>;
+    meter(usage: TextChatModelUsage): void;
+  };
   systemText: string;
   messages: TextChatTurnMessage[];
   tools: FunctionDeclaration[];
@@ -67,6 +72,7 @@ export interface TextChatModelAnswer {
 }
 
 export interface TextChatModelClient {
+  modelFor?(messages: TextChatTurnMessage[]): string | null;
   complete(req: TextChatModelRequest, signal: AbortSignal): Promise<TextChatModelAnswer>;
 }
 
@@ -85,12 +91,7 @@ export type TextChatFetch = (
  */
 export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
 
-/**
- * The text chat's budget: text_chat.begin (routes.ts, before the client is called) checks the company's
- * switch and reserves the WHOLE turn's worst case through app._ai_budget_reserve (where the 1131 ai_data
- * terms wall lives), and text_chat_finish settles it. A second reservation per round would count the turn
- * twice, so the router is told the reservation is already made.
- */
+// Direct adapter tests have no company. The HTTP route always supplies its turn accounting.
 const TURN_RESERVED_BY_BEGIN: CallPolicy = { aiOn: true, reserve: async () => 'ok' };
 
 /** The router's view of the conversation (same parts, the thought signature kept on its call). */
@@ -133,20 +134,46 @@ export interface TextChatGatewayOptions {
 }
 
 export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string, gw: TextChatGatewayOptions = {}): TextChatModelClient {
-  const router = createRouter({
-    routes: gw.routes ?? DEFAULT_ROUTES,
+  const routes = gw.routes ?? DEFAULT_ROUTES;
+  const adapters = { ...gw.adapters, google: googleAdapter(fetchFn, apiKey) };
+  const makeRouter = (log: UsageLogger) => createRouter({
+    routes,
     ...(gw.endpoints ? { endpoints: gw.endpoints } : {}),
-    adapters: { ...gw.adapters, google: googleAdapter(fetchFn, apiKey) },
+    adapters,
     prices: gw.prices ?? DEFAULT_PRICES,
-    log: gw.log ?? (() => {}),
+    log,
   });
   return {
+    modelFor(messages) {
+      const route = routes[textChatWorkflow(messages)];
+      return route.provider === 'off' ? null : route.model;
+    },
     complete: aiChannel(async (req: TextChatModelRequest, signal: AbortSignal): Promise<TextChatModelAnswer> => {
       const chat: ChatRequest = { system: req.systemText, cacheable: '', messages: toChatMessages(req.messages), tools: req.tools };
+      // Scope metering to this call. Failed attempts may carry usage even without an answer.
+      const { accounting } = req;
+      const router = makeRouter(record => {
+        accounting?.meter(record);
+        gw.log?.(record);
+      });
+      let refused: unknown;
+      const policy: CallPolicy = accounting ? {
+        aiOn: true,
+        async reserve({ model, attempt }) {
+          try {
+            await accounting.reserve(model, attempt === 'fallback');
+            return 'ok';
+          } catch (error) {
+            refused = error;
+            throw error;
+          }
+        },
+      } : TURN_RESERVED_BY_BEGIN;
       let answer: RoutedAnswer;
       try {
-        answer = await router.complete(textChatWorkflow(req.messages), chat, signal, { policy: TURN_RESERVED_BY_BEGIN });
+        answer = await router.complete(textChatWorkflow(req.messages), chat, signal, { policy });
       } catch (e) {
+        if (refused) throw refused;
         // The same two codes as before the gateway: a timeout, or anything else from upstream.
         throw new Error((e instanceof RouterError && e.code === 'model_timeout') || signal.aborted ? 'text_chat_timeout' : 'text_chat_upstream');
       }
@@ -165,9 +192,8 @@ export function realGeminiTextChatClient(apiKey: string, env: Record<string, str
   const endpoints = loadEndpoints(env.AI_ENDPOINTS, { production });
   const prices = loadPrices(env.AI_PRICES);
   const routes = loadRoutes(env.AI_ROUTES, { production, endpoints, prices });
-  // No openai_compat adapter is built yet (its global-fetch site awaits review): a route naming an endpoint
-  // would fail at load anyway, since no endpoint is approved for text_chat / actions_read.
-  return geminiTextChatClient((url, init) => fetch(url, init), apiKey, { routes, endpoints, prices });
+  const adapters = endpoints.size ? { openai_compat: realOpenAiCompatAdapter(endpoints, env, production) } : {};
+  return geminiTextChatClient((url, init) => fetch(url, init), apiKey, { routes, endpoints, prices, adapters });
 }
 
 // ---- deterministic fake client (TEXT_CHAT=fake and tests): no network, no cost -------------------
