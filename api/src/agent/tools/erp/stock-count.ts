@@ -9,7 +9,7 @@ export async function prepareStockCount(read: ReadOp, lang: Lang): Promise<Prepa
   const defaults = (await read(locationsList, {})).filter(l => l.active && l.isDefault);
   const location = defaults[0];
   if (defaults.length !== 1 || !location || location.kind !== 'warehouse' || !location.name.trim()
-      || location.name.length > 80 || /[\p{Cc}\p{Cf}]/u.test(location.name)) throw new ToolStop('invalid_transition');
+      || location.name.length > 80 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?![0-9])\p{Nd}/u.test(location.name)) throw new ToolStop('invalid_transition');
   const drafts = await read(stockCountsList, { filters: ['draft'], limit: 80 });
   if (drafts.total !== drafts.rows.length || drafts.rows.some(d => d.locationId === location.id))
     throw new ToolStop('invalid_transition');

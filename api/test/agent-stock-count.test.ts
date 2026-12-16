@@ -35,3 +35,11 @@ it('requires both permissions and a complete draft list with no conflicting coun
   await expect(prepareStockCount(read([location], { total: 1, rows: [] }), 'fr')).rejects.toThrow('invalid_transition');
   await expect(prepareStockCount(read([location], { total: 1, rows: [{ locationId: location.id }] }), 'fr')).rejects.toThrow('invalid_transition');
 });
+
+it.each(['Dépôt ٢', 'Dépôt ۲', 'Dépôt ２', 'Dépôt\u2028Nord'])('rejects unsafe warehouse names (%#)', async name => {
+  await expect(prepareStockCount(read([{ ...location, name }]), 'ar')).rejects.toThrow('invalid_transition');
+});
+it('preserves a Western digit in the depot name', async () => {
+  const result = await prepareStockCount(read([{ ...location, name: 'Dépôt 2' }]), 'fr');
+  expect(result.preview.diff[0]?.after).toBe('Dépôt 2');
+});
