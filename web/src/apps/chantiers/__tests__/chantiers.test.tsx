@@ -260,7 +260,7 @@ describe('chantiers kanban, list and create', () => {
     expect(sent.lots).not.toContain('VRD');
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     // the dialog now says what to do next; "Ouvrir le chantier" opens the form
-    const next = await screen.findByRole('dialog', { name: 'Enregistré — et ensuite ?' });
+    const next = await screen.findByRole('dialog', { name: 'Prochaines étapes' });
     await user.click(within(next).getByRole('button', { name: 'Ouvrir le chantier' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
   });
@@ -270,7 +270,7 @@ describe('chantiers kanban, list and create', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
     await user.type(within(dialog).getByLabelText('Nom du chantier'), 'Villa Dar Bouazza');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
-    const next = await screen.findByRole('dialog', { name: 'Enregistré — et ensuite ?' });
+    const next = await screen.findByRole('dialog', { name: 'Prochaines étapes' });
     expect(within(next).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['1. Fixer le budget', "2. Ajouter l'équipe", '3. Démarrer le pointage', 'Ouvrir le chantier']);
     await user.click(within(next).getByRole('button', { name: '3. Démarrer le pointage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/pointage/appel'));
@@ -629,7 +629,7 @@ describe('material requests', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Pas avant lundi');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Pas avant lundi');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(calls(siteRequestsDecide.name)).toHaveLength(1));
     expect(calls(siteRequestsDecide.name)[0]!.input).toEqual({ requestId: reqId(1), decision: 'refuse', note: 'Pas avant lundi' });
@@ -640,7 +640,7 @@ describe('material requests', () => {
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     await user.click(screen.getByRole('button', { name: 'Refuser' }));
     const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
-    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Doublon');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Doublon');
     await user.dblClick(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls(siteRequestsDecide.name)).toHaveLength(1);

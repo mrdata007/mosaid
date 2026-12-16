@@ -108,8 +108,8 @@ test('accueil: every function', async ({ browser }) => {
       }
     });
   };
-  await figure('On vous doit', /\/a\/comptabilite\/.*(factures|clients)/);
-  await figure('Vous devez', /\/a\/comptabilite\//);
+  await figure('Créances clients', /\/a\/comptabilite\/.*(factures|clients)/);
+  await figure('Dettes fournisseurs', /\/a\/comptabilite\//);
   await figure('Trésorerie', /\/a\/comptabilite\//);
   await figure('À vérifier', /\/a\/verification\//, async () => (await api.op<any[]>('checks.waiting', {})).length);
   await figure('Mes activités', /.*/);

@@ -1,5 +1,5 @@
 {
-  "occWho": "Qui est concerné ?",
+  "occWho": "Personnes concernées",
   "occExceptions": "Vérifiez les exclusions pour les professionnels inscrits (patente, ICE), auto-entrepreneurs, médecins, enseignants et artistes rémunérés au cachet.",
   "cnssFirst": "Téléchargez le préétabli AFFEBDS sur Damancom.",
   "cnssSecond": "Importez le fichier de {{month}}.",
@@ -129,7 +129,7 @@
     "switchManual": "Saisir le temps à la main pour ce mois",
     "dailyPresence": "Présence journalière : compter les feuilles de temps en jours",
     "dailyPresenceHelp": "Une date validée = 1 jour. Jusqu'à la moitié d'une journée de travail : une demi-journée. Au-delà d'une journée : heures sup. Deux demi-journées = 1 jour déclaré à la CNSS.",
-    "reason": "Pourquoi ?",
+    "reason": "Motif",
     "reasonHelp": "Obligatoire, gardé dans l'historique (ex. feuille de pointage perdue).",
     "fullDays": "Jours complets",
     "halfDays": "Demi-journées",
@@ -315,7 +315,7 @@
   },
   "cancel": {
     "open": "Annuler ce brouillon",
-    "title": "Annuler la paie de {{month}} ?",
+    "title": "Annuler la paie de {{month}}",
     "text": "Le brouillon et ses saisies sont gardés dans l'historique, mais ne servent plus. Vous pourrez rouvrir le mois.",
     "confirm": "Annuler le brouillon",
     "keep": "Garder",
@@ -1092,7 +1092,7 @@
     "noneAllSaved": "Absence de paie enregistrée ({{n}})."
   },
   "post": {
-    "title": "Valider la paie de {{month}} ?",
+    "title": "Valider la paie de {{month}}",
     "text_one": "{{count}} personne sera payée. Net total à payer :",
     "text_other": "{{count}} personnes seront payées. Net total à payer :",
     "pin": "Les bulletins et l'écriture comptable sont créés. Après validation, la paie ne peut plus être modifiée (seul le propriétaire peut l'annuler, avec son PIN).",

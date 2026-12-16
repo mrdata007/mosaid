@@ -94,7 +94,7 @@
     "missing": "Choisissez un projet ou saisissez un nom."
   },
   "next": {
-    "title": "Enregistré — et ensuite ?",
+    "title": "Prochaines étapes",
     "intro": "Le chantier est créé. Trois choses à faire pour bien démarrer :",
     "budget": "1. Fixer le budget",
     "budgetHelp": "Dans Projet : le prix de vente et les coûts prévus.",
@@ -143,7 +143,7 @@
     "unarchive": "Désarchiver"
   },
   "archive": {
-    "title": "Archiver ce chantier ?",
+    "title": "Archiver le chantier",
     "body": "Il ne sera plus dans la liste « En cours ». Rien n'est supprimé."
   },
   "banner": {
@@ -274,7 +274,7 @@
       "gone": "Transfert introuvable"
     },
     "line": {
-      "what": "Quoi ?",
+      "what": "Désignation",
       "whatPlaceholder": "par ex. ciment 50 kg",
       "item": "Article",
       "noItem": "Pas dans la liste",
@@ -331,7 +331,7 @@
   },
   "refuse": {
     "title": "Refuser la demande",
-    "reason": "Pourquoi ?"
+    "reason": "Motif"
   },
   "terrain": {
     "pick": "Mes chantiers",

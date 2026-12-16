@@ -159,7 +159,7 @@ test.describe('M-CW-01 Chantiers', () => {
     await dialog.getByLabel('Ville').fill('Dar Bouazza');
     await dialog.getByRole('button', { name: 'Créer le chantier' }).click();
     // the "Fait — et ensuite ?" panel, then the new form
-    const next = page.getByRole('dialog', { name: 'Enregistré — et ensuite ?' });
+    const next = page.getByRole('dialog', { name: 'Prochaines étapes' });
     await expect(next).toBeVisible();
     await next.getByRole('button', { name: 'Ouvrir le chantier' }).click();
     await expect(page.getByRole('heading', { name: 'Villa Dar Bouazza' })).toBeVisible();

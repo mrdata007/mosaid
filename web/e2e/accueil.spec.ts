@@ -131,11 +131,11 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page).toHaveScreenshot('accueil-owner.png');
   });
 
-  test('ventes: On vous doit and the jobs only; purchases, checks, tenders, stock never asked', async ({ page }) => {
+  test('ventes: Créances clients and the jobs only; purchases, checks, tenders, stock never asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', VENTES_ONLY);
     await expect(tiles(page)).toHaveCount(2);
     expect(await ids(page)).toEqual(['owed', 'sites']);
-    await expect(page.getByText('Vous devez')).toHaveCount(0);
+    await expect(page.getByText('Dettes fournisseurs')).toHaveCount(0);
     await expect(page.getByText('Trésorerie')).toHaveCount(0);
     expect(asked(seen, 'purchase_orders.kpis') || asked(seen, 'checks.waiting') || asked(seen, 'tenders.list') || asked(seen, 'stock.reorder')).toBe(false);
     await settle(page);
@@ -158,7 +158,7 @@ test.describe('M-AC-01 Accueil by right', () => {
     const amounts = await page.locator('.o-accueil .mo-money').allTextContents();
     expect(amounts.length).toBeGreaterThan(0);
     expect(amounts.filter((a) => /^0,00\s/.test(a.trim()))).toEqual([]);
-    await expect(page.getByText('Vous devez')).toHaveCount(0);
+    await expect(page.getByText('Dettes fournisseurs')).toHaveCount(0);
   });
 });
 
@@ -176,7 +176,7 @@ test.describe('M-AC-03 Marchés recommandés tile', () => {
 });
 
 test.describe('M-AC-02 tiles open their list, start page', () => {
-  test('On vous doit opens the unpaid customer invoices', async ({ page }) => {
+  test('Créances clients opens the unpaid customer invoices', async ({ page }) => {
     await open(page, '/a/accueil/accueil', OWNER);
     await page.locator('[data-tile="owed"] a').click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/factures\?f=unpaid$/);
@@ -235,9 +235,9 @@ test('cash and invoices can be read while the stock request is still pending', a
 });
 
 // G5 (UI review 2026-11-30): Ali's ~894 px window too; the amount shrinks to fit, never an ellipsis
-for (const width of [375, 894] as const)
+for (const width of [375, 390, 894] as const)
 test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () => {
-  test.use({ viewport: { width, height: 812 } });
+  test.use({ viewport: { width, height: width === 390 ? 844 : 812 } });
 
   for (const lang of ['fr', 'ar'] as const) {
     test(`23 663 512,45 DH and 189 invoices never overflow their column (${lang}, ${width} px)`, async ({ page }) => {
@@ -257,6 +257,16 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
       await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
       await expect(page.locator('[data-tile="owed"]')).toBeVisible();
       await settle(page);
+
+      for (const [id, fr, ar] of [
+        ['owed', 'Créances clients', 'ذمم العملاء المدينة'],
+        ['owe', 'Dettes fournisseurs', 'ديون الموردين'],
+      ] as const) {
+        const title = page.locator(`[data-tile="${id}"] .o-accueil__title`);
+        await expect(title).toHaveText(lang === 'ar' ? ar : fr);
+        const overflow = await title.evaluate(el => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+        expect(overflow, `${lang} ${id} label at ${width}`).toBeLessThanOrEqual(1);
+      }
 
       const expectedInvoices = lang === 'ar' ? '189 فاتورة' : '189 factures';
       await expect(page.locator('[data-tile="owed"]')).toContainText(expectedInvoices);

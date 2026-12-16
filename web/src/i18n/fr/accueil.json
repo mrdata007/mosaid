@@ -1,6 +1,6 @@
 {
   "moneyReceivables": {
-    "title": "Qui me doit quoi ?",
+    "title": "Détail des créances clients",
     "total": "Reste à encaisser",
     "count": "Documents ouverts",
     "empty": "Aucun solde client ouvert dans vos documents.",
@@ -244,8 +244,8 @@
   "startHere": "Ouvrir cette page à la connexion",
   "atLeast": "{{count}}+",
   "tile": {
-    "owed": "On vous doit",
-    "owe": "Vous devez",
+    "owed": "Créances clients",
+    "owe": "Dettes fournisseurs",
     "cash": "Trésorerie",
     "check": "À vérifier",
     "activities": "Mes activités",

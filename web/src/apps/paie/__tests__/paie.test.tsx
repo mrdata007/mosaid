@@ -370,7 +370,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez pourquoi le temps est saisi à la main.');
     expect(calls('payroll.run_fill')).toHaveLength(0);
-    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuille perdue');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Feuille perdue');
     await user.click(within(dialog).getByLabelText(/n'a pas encore de n° CNSS/));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
@@ -470,7 +470,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(post).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Annuler ce brouillon' })).toBeNull();
     await user.click(post);
-    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026' });
     expect(within(dlg).getByText(/2 personnes seront payées/)).toBeInTheDocument();
     expect(within(dlg).getByText(/9\s?284,30/)).toBeInTheDocument();
     await user.click(within(dlg).getByRole('button', { name: 'Pas maintenant' }));
@@ -497,14 +497,14 @@ describe('Paie screens', { timeout: 60_000 }, () => {
       first: [fixture(payrollRunPost, () => ((done = true), { id: RUN })), fixture(payrollPayslipsList, SLIPS)],
     });
     await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
-    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026' });
     await user.dblClick(within(dlg).getByRole('button', { name: 'Valider la paie' }));
     expect(await screen.findByText('Paie validée.', {}, T)).toBeInTheDocument();
     expect(calls('payroll.run_post')).toHaveLength(1);
     expect(calls('payroll.run_post')[0]!.input).toMatchObject({ runId: RUN, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(screen.getByText(/Étape suivante : payez les salaires/)).toBeInTheDocument();
     expect(await screen.findAllByRole('button', { name: 'Bulletin de paie (PDF)' }, T)).toHaveLength(2);
-    expect(screen.queryByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Valider la paie de novembre 2026' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Valider la paie' })).toBeNull();
   });
 
@@ -514,13 +514,13 @@ describe('Paie screens', { timeout: 60_000 }, () => {
       first: [failure(payrollRunPost, 401, 'pin_required'), failure(payrollRunPost, 401, 'pin_required')],
     });
     await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
-    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026' });
     await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
     const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
     await user.click(within(pin).getByRole('button', { name: 'Annuler' }));
     expect(await within(dlg).findByText('Votre code PIN est demandé.')).toBeInTheDocument();
     expect(calls('payroll.run_post')).toHaveLength(1);
-    expect(screen.getByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Valider la paie de novembre 2026' })).toBeInTheDocument();
   });
 
   it('PIN accepted: the same post is sent again with the same event id; a close and reopen after a lost answer keeps the id', async () => {
@@ -531,7 +531,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
       routes: { 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
     });
     await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
-    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026' });
     await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
     const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
     await user.type(within(pin).getByLabelText(/^Code PIN/), '483920');
@@ -544,7 +544,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
 
   it('closing and reopening the dialog after a refusal sends the same event id', async () => {
     const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, 500, 'internal'), failure(payrollRunPost, 500, 'internal')] });
-    const title = 'Valider la paie de novembre 2026 ?';
+    const title = 'Valider la paie de novembre 2026';
     for (let i = 0; i < 2; i++) {
       await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
       const dlg = await screen.findByRole('dialog', { name: title });
@@ -566,7 +566,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   ] as const)('posting refused (%s) is said in words, in the dialog', async (code, status, text) => {
     const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : checkedRun()), first: [failure(payrollRunPost, status, code)] });
     await user.click(await screen.findByRole('button', { name: 'Valider la paie' }, T));
-    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026 ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Valider la paie de novembre 2026' });
     await user.click(within(dlg).getByRole('button', { name: 'Valider la paie' }));
     expect(await within(dlg).findByRole('alert', {}, T)).toHaveTextContent(text);
   });
@@ -1253,7 +1253,7 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
     dialog = await openFill(user, 'Djamal Démo');
     await user.click(await within(dialog).findByLabelText('Saisir le temps à la main pour ce mois', {}, T));
     expect(within(dialog).queryByLabelText('Présence journalière : compter les feuilles de temps en jours')).toBeNull();
-    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuilles perdues');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Feuilles perdues');
     await user.type(within(dialog).getByLabelText('Jours complets'), '20');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(2));

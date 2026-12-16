@@ -730,7 +730,7 @@
     "notACode": "Ce code n'est pas un code d'article : {{code}}",
     "failed": "Lecture impossible. Vérifiez la connexion et réessayez.",
     "typeQty": "Saisir la quantité après chaque scan",
-    "howMany": "Combien ? (en {{unit}})",
+    "howMany": "Quantité ({{unit}})",
     "qtyInvalid": "Tapez un nombre plus grand que 0.",
     "add": "Ajouter",
     "cancel": "Annuler",

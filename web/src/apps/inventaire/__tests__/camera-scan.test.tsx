@@ -134,7 +134,7 @@ describe('camera scan on a count sheet', () => {
     const r = await countSheet();
     await r.user.click(within(r.sheet).getByRole('checkbox', { name: 'Saisir la quantité après chaque scan' }));
     reader.codes.push(CARTON_CODE);
-    const qty = await within(r.sheet).findByRole('textbox', { name: /Combien \? \(en Carton\)/ });
+    const qty = await within(r.sheet).findByRole('textbox', { name: /Quantité \(Carton\)/ });
     await r.user.clear(qty);
     await r.user.type(qty, '2');
     await r.user.click(within(r.sheet).getByRole('button', { name: 'Ajouter' }));
@@ -173,7 +173,7 @@ describe('camera scan on a count sheet', () => {
     const r = await countSheet();
     await r.user.click(within(r.sheet).getByRole('checkbox', { name: 'Saisir la quantité après chaque scan' }));
     reader.codes.push(PIECE_CODE);
-    const qty = await within(r.sheet).findByRole('textbox', { name: /Combien \? \(en Unité\)/ });
+    const qty = await within(r.sheet).findByRole('textbox', { name: /Quantité \(Unité\)/ });
     // the code stays in view while the person types
     reader.codes.push(PIECE_CODE, PIECE_CODE);
     await waitFor(() => expect(reader.codes).toHaveLength(0));
@@ -187,7 +187,7 @@ describe('camera scan on a count sheet', () => {
     await new Promise((ok) => setTimeout(ok, 300));
     expect(saves(r)).toHaveLength(1);
     expect(saves(r)[0]).toMatchObject({ countedQtyBase: 3 });
-    expect(within(r.sheet).queryByRole('textbox', { name: /Combien/ })).toBeNull();
+    expect(within(r.sheet).queryByRole('textbox', { name: /Quantité/ })).toBeNull();
   });
 
   it('review S2-1: the code reader does not load: said plainly, and the camera is turned off at once', async () => {
