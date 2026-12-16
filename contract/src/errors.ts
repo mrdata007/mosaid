@@ -3,6 +3,7 @@
 
 /** Codes made by the API itself. */
 export const API_ONLY_CODES = [
+  'AI_CREDITS_EXHAUSTED',
   'invalid_input',
   'invalid_layout',
   'words_too_long',

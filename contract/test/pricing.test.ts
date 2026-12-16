@@ -1,3 +1,4 @@
+import { API_ERROR_CODES } from '../src/errors.js';
 import { aiCreditCapMicroUsd } from '../src/pricing-server.js';
 import { expect, it } from 'vitest';
 import {
@@ -33,15 +34,16 @@ it('prices actions and prepaid packs independently of subscription fees', () => 
 
 it('limits the tenant status to public fields even when provider spend triggers the warning first', () => {
   const status: AiCreditStatus = {
-    usedCredits: 100, totalCredits: 5500, baseCredits: 5500, bonusCredits: 0, rolloverCredits: 0,
+    currentTier: 'pro', usedCredits: 100, totalCredits: 5500, baseCredits: 5500, bonusCredits: 0, rolloverCredits: 0,
     pctUsed: 80, throttleState: 'warning_80', xhighAllowed: false, multiUserRolesAllowed: true,
     topupPacks: [...TOPUP_PACKS], upgradeOptions: ['marches'],
   };
+  expect(API_ERROR_CODES).toContain('AI_CREDITS_EXHAUSTED');
   expect(aiCreditsStatus.name).toBe('ai.credits_status');
   expect(aiCreditsStatus.input.safeParse({ companyId: 'other' }).success).toBe(false);
   expect(aiCreditsStatus.output.parse(status)).toEqual(status);
   for (const change of [{ promptTokens: 2 }, { actualUsdCostMicroUsd: 1 }, { xhighAllowed: true }, { usedCredits: -1 },
-    { totalCredits: 1 }, { upgradeOptions: ['trial'] }, { topupPacks: [{ ...TOPUP_PACKS[0], cap: 4 }] },
+    { currentTier: 'atelier' }, { totalCredits: 1 }, { upgradeOptions: ['trial'] }, { topupPacks: [{ ...TOPUP_PACKS[0], cap: 4 }] },
     { topupPacks: [{ ...TOPUP_PACKS[0], credits: 99999 }] }])
     expect(aiCreditsStatus.output.safeParse({ ...status, ...change }).success).toBe(false);
 });

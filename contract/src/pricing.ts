@@ -47,6 +47,7 @@ const pack = z.strictObject({
 
 /** pctUsed reflects the more constrained of the two limits, capped at 100. */
 export const AiCreditStatus = z.strictObject({
+  currentTier: PricingTier,
   usedCredits: credits, totalCredits: credits, baseCredits: credits, bonusCredits: credits, rolloverCredits: credits,
   pctUsed: z.number().min(0).max(100),
   throttleState: z.enum(['ok', 'warning_80', 'exhausted']),
