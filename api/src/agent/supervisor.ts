@@ -1,3 +1,4 @@
+import { parseContactPhone } from './contact-phone-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
@@ -212,6 +213,15 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  const phone = parseContactPhone(message);
+  if (phone) {
+    if (!page?.recordId || pageKind(page) !== phone.kind) return stop('record');
+    const tool = tools.get('erp.update_contact_phone');
+    if (tool?.name !== 'erp.update_contact_phone' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write')
+      return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { partnerId: page.recordId, request: message } }] };
+  }
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');

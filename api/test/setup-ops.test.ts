@@ -550,6 +550,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'customers.list': async () => ({}),
   'customers.get': async () => ({ customerId: customer }),
   'customers.create': async () => ({ name: `Client ${uniq()}`, photoPath: fileRef(), legal: { city: 'Casablanca' } }),
+  'partners.update_phone': async () => {
+    const expectedName = 'Contact ' + uniq();
+    const partnerId = await asOwner('SELECT app.create_customer($1, $2)::text AS id', [expectedName, fileRef()]);
+    return { clientEventId: randomUUID(), kind: 'customer', partnerId, expectedName, previousPhone: null, phone: '0522000000' };
+  },
   'customers.update': async () => ({ customerId: await newCustomer(), fields: { phone: '0522000000' } }),
   'customers.request_check': async () => ({ customerId: customer }),
   'checks.waiting': async () => ({}),

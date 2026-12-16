@@ -10,6 +10,7 @@ import {
   checksDecideCompanyLegal,
   checksGet,
   checksWaiting,
+  contactPhoneUpdate,
   customersCreate,
   customersGet,
   customersList,
@@ -27,6 +28,12 @@ const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?
 
 
 export const PARTNERS_ENTRIES = [
+  registerOp(contactPhoneUpdate, {
+    sql: `SELECT app.contact_phone_once($1::uuid, $2, $3::uuid, $4, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.kind, i.partnerId, i.expectedName, i.previousPhone, i.phone],
+    guard: { permission: 'partners.edit' },
+    map: idOf,
+  }),
   // $1 filters text[], $2 groupBy, $3 search field, $4 search text, $5 sort field, $6 sort dir,
   // $7 offset, $8 limit (all enums of the contract, compared inside this one statement).
   registerOp(customersList, {

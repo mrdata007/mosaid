@@ -1,3 +1,4 @@
+import { prepareContactPhone, verifyContactPhone } from './contact-phone.js';
 import { prepareInboxBill } from './inbox-bill.js';
 import { prepareReceipt } from './receipt.js';
 import { paymentTool } from './payment.js';
@@ -38,6 +39,7 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
 async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang, now: Date): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'updateContactPhone') return prepareContactPhone(read, lang, command.input);
   if (command.kind === 'draftInboxBill') return prepareInboxBill(read, lang, command.input.itemId);
   if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
   if (command.kind === 'draftPurchaseOrder') {
@@ -48,11 +50,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'updateContactPhone' | 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'updateContactPhone' || kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -97,6 +99,8 @@ function writeTool<K extends 'draftPurchaseOrder' | 'draftInboxBill' | 'draftRec
         return {resultRefs:[{type:'sales_order',id:orderId}]};
       }
       const result = z.object({id:z.uuid()}).parse(answer);
+      if (kind === 'updateContactPhone')
+        return verifyContactPhone(reader(kind, tx, ctx.signal), current.payload, event, result.id);
       if (kind === 'draftPurchaseOrder') {
         const args = erpSales.draftPurchaseOrder.input.parse(stored.logicalInput);
         const parsed = parsePurchaseRequest(args.request);
@@ -149,6 +153,7 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
 export const salesTools = (runtime: SalesRuntime) => ({
   proposePayment:paymentTool(runtime),
   resolveCustomer:readTool('resolveCustomer', runtime),
+  updateContactPhone:writeTool('updateContactPhone', runtime),
   createSupplier:writeTool('createSupplier', runtime),
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
