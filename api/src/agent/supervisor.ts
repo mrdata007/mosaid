@@ -1,3 +1,4 @@
+import { isStockCountRequest } from './stock-count-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
@@ -212,6 +213,12 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (isStockCountRequest(message)) {
+    const tool = tools.get('erp.draft_stock_count');
+    if (tool?.name !== 'erp.draft_stock_count' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: {} }] };
+  }
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');
