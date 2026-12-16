@@ -162,6 +162,7 @@ describe('Mosaid IA supervisor', () => {
   it.each([
     ['Crée un devis de 2 unités de S1 pour Atlas.', 'Atlas'],
     ['Merci de préparer un devis pour Atlas : 2 S1', 'Atlas'],
+    ['Merci de préparer un devis pour Cash Atlas : 2 S1', 'Cash Atlas'],
     ['أنشئ عرض سعر لأطلس فيه 2 من S1', 'أطلس'],
     ['صاوب ليا ديفي لأطلس فيه 2 ديال S1', 'أطلس'],
     ['دير ديفي لزبون أطلس فيه 2 من S1', 'أطلس'],
@@ -288,6 +289,12 @@ describe('Mosaid IA supervisor', () => {
       .resolves.toMatchObject({ steps });
   });
 
+  it.each([' و ', '، ', ' + '])('keeps a second quote line after a literal item with %s', async separator => {
+    const steps = [resolve('أطلس'), quote('$customer', [{ item: 'كابل تحويل', quantity: 2 }, { item: 'S2', quantity: 3 }])];
+    const text = 'جهّز عرض سعر لأطلس فيه 2 كابل تحويل' + separator + '3 S2';
+    await expect(planTurn(transcript(steps).ask, text, undefined, tools)).resolves.toMatchObject({ steps });
+  });
+
   it.each(['كاشف دخان', 'كابل تحويل'])('keeps a literal catalogue item %s', async item => {
     const steps = [resolve('أطلس'), quote('$customer', [{ item, quantity: 2 }])];
     await expect(planTurn(transcript(steps).ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools))
@@ -295,6 +302,8 @@ describe('Mosaid IA supervisor', () => {
   });
 
   it.each([
+    ['Cherche le client Cash Nord', resolve('Cash Nord')],
+    ['Ajoute le client Cash Nord', create('Cash Nord')],
     ['Cherche le client Cash Atlas', resolve('Cash Atlas')],
     ['Crée le client Cash Atlas', create('Cash Atlas')],
     ['Ajoute le client Cash Atlas', create('Cash Atlas')],
@@ -310,6 +319,9 @@ describe('Mosaid IA supervisor', () => {
     ['Cherche le client Atlas, chèque n° RB-571.', 'instruction'],
     ['Cherche le client Atlas, chèque : RB-571.', 'instruction'],
     ['ابحث عن الزبون أطلس، شيك: RB-571.', 'instruction'],
+    ['Prépare un devis pour Atlas avec 2 S1, chèque : 123 ABC.', 'instruction'],
+    ['Cherche le client Atlas, virement no ALPHA.', 'instruction'],
+    ['Merci de préparer un devis pour Cash Atlas : 2 S1, virement réf. RB-571.', 'instruction'],
     ['Cherche le client Atlas, chèque n° ALPHA.', 'instruction'],
     ['Cherche le client Atlas, ajoute un paiement.', 'instruction'],
     ['Cherche le client Atlas et enregistre le solde de cette facture référence RB-571.', 'instruction'],

@@ -168,11 +168,18 @@ function paymentHandoff(text: string): void {
     // Look after the payment term so quantities preceding a literal item
     // name stay valid. Labels may follow a qualifier such as "بنكي".
     const suffix = request.slice(marker.index + marker[0].length);
-    const reference = /[:=–—]|\bn\s*[°o]|\br[eé]f\b|مرجع|رقم/u;
-    const number = /\p{Nd}/u.test(suffix);
-    const quoteLines = quoteStart.test(request) && !collection.test(suffix) && /^[^\p{Nd}]*\s(?:avec|de|فيه|يشمل|يتضمن)\s+\p{Nd}/u.test(suffix);
-    if (action.test(request) || context.test(request) || reference.test(suffix) ||
-        (number && !quoteLines) || /^\s*[,،-]/u.test(suffix)) stop();
+    const label = /\bn\s*(?:°|o\b)|\br[eé]f\b|مرجع|رقم/u;
+    if (action.test(request) || context.test(request) || label.test(suffix)) stop();
+    // A quote separator followed by a quantity and item starts a new line.
+    // Never hide a second collection term behind the first literal name.
+    let tail = suffix;
+    const prefix = request.slice(0, marker.index);
+    const inQuote = /(?:\b(?:pour|à) |(?:^| )ل|(?:^| )\d+\s+)[^,،+:]*$/u.test(prefix);
+    if (quoteStart.test(request) && inQuote && !collection.test(suffix)) {
+      const line = /(?:\s(?:avec|de|pour|فيه|يشمل|يتضمن|من|ديال|في|et|و)\s+|[:,،+]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u.exec(suffix);
+      if (line && !/[:=–—]/u.test(suffix.slice(line.index + 1))) tail = suffix.slice(0, line.index);
+    }
+    if (/[\p{Nd}:=–—]/u.test(tail) || /^\s*[,،-]/u.test(tail)) stop();
     return;
   }
   if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;
