@@ -51,11 +51,18 @@ for (const lang of ['fr', 'ar'] as const) {
     try {
       await row.click();
       await expect(page).toHaveURL(/\/a\/ventes\/devis\/[^/?]+$/);
+      // The list and document both have an Actions button. The old menu must not
+      // accept a click intended for the document while its code is still loading.
+      const list = page.locator('main .o-list-view');
+      await expect(list).toHaveAttribute('inert', '');
+      await expect(list.getByRole('button')).toHaveCount(0);
       await page.locator('a.design-back').click();
     } finally {
       release();
     }
     await expect(page).toHaveURL(path);
+    await expect(page.locator('main .o-list-view')).not.toHaveAttribute('inert', '');
+    await expect(page.locator('main .o-list-view').getByRole('button').first()).toBeEnabled();
     await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(top);
   });
 
