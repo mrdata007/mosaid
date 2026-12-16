@@ -23,7 +23,10 @@ dpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else prin
 
 CADDYFILE="$ROOT/deploy/caddy/Caddyfile"
 IMAGE="$(sed -n 's/^ARG CADDY_IMAGE=//p' "$ROOT/deploy/web.Dockerfile")"
-case "$IMAGE" in caddy:*@sha256:*) ;; *) echo "FAIL cannot read the pinned caddy image (version@digest) from deploy/web.Dockerfile: '$IMAGE'" >&2; exit 2 ;; esac
+if [[ ! "$IMAGE" =~ ^public\.ecr\.aws/docker/library/caddy:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]; then
+  echo "FAIL cannot read the pinned ECR Public caddy image (version@digest) from deploy/web.Dockerfile: '$IMAGE'" >&2
+  exit 2
+fi
 PORT="${CADDY_CHECK_PORT:-8099}"
 NAME="mosaid-caddyfile-check-$$"
 NET="mosaid-n8n-check-net-$$"
