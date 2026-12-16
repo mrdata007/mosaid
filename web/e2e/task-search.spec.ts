@@ -9,6 +9,89 @@ const customerName = 'Résidences Atlas et Aménagement du Littoral SARL';
 const rows = demoQuotes(3).map(row => ({ ...row, customerName, htCentimes: 10_500_000_000, vatCentimes: 2_100_000_000, ttcCentimes: 12_600_000_000 }));
 
 for (const lang of ['fr', 'ar'] as const) {
+  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page }) => {
+    await mockApi(page, { permissions: [...PERMISSION_CODES] });
+    await page.goto(`/apps?lang=${lang}`);
+    const button = page.locator('.mo-asst-fab');
+    const root = page.locator('.mo-asst-root');
+    await expect(button).toBeVisible();
+    await expect(root).toHaveAttribute('data-side', 'end');
+    await page.evaluate(() => document.fonts.ready);
+    const clear = async () => {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const hidden = await button.evaluate(el => {
+        const fab = el.getBoundingClientRect();
+        const footer = document.querySelector('.design-rail-foot')!.getBoundingClientRect();
+        if (footer.width) return footer.right > fab.left && footer.left < fab.right && footer.bottom > fab.top;
+        return document.querySelector('main')!.getBoundingClientRect().bottom > fab.top;
+      });
+      expect(hidden).toBe(false);
+    };
+    await clear();
+    const box = (await button.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (lang === 'ar' ? 96 : -96), y, { steps: 6 });
+    await page.mouse.up();
+    await expect(root).toHaveAttribute('data-side', 'start');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await clear();
+    const fold = page.locator('.design-rail .design-brand button');
+    if (await fold.isVisible()) {
+      await fold.click();
+      await expect(fold).toHaveAttribute('aria-expanded', 'false');
+      await clear();
+    }
+  });
+
+  for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, { width: 568, height: 320 }]) {
+    test(`Landscape quote rows open below the sticky header · ${viewport.width} · ${lang}`, async ({ page, isMobile }) => {
+      await page.setViewportSize(viewport);
+      await mockApi(page, { permissions: [...PERMISSION_CODES] });
+      await page.goto(`/a/ventes/devis?lang=${lang}`);
+      await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+      const shortcut = page.locator('.design-header .o-assistant-shortcut');
+      await expect(shortcut).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.fonts.ready);
+      // On short screens the toolbar can scroll away with the list. Measure and move the
+      // surface the user can scroll, not the full height of the expanded table inside it.
+      const view = page.locator('.o-list-view');
+      const outerScrolls = await view.evaluate(el =>
+        ['auto', 'scroll'].includes(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight);
+      const list = outerScrolls ? view : view.locator(':scope > .o-content');
+      const height = await list.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return Math.min(el.clientHeight, Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0));
+      });
+      const header = await list.locator('thead').evaluate(el => el.getBoundingClientRect().height);
+      expect(height - header).toBeGreaterThanOrEqual(48);
+      await page.locator('.o-searchview__toggle').click();
+      const menu = page.locator('.o-search-menu');
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('End');
+      await expect(menu.locator(':focus')).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await shortcut.click();
+      await expect(page.locator('.mo-asst-panel')).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.mo-asst-panel')).toHaveCount(0);
+      await expect(shortcut).toBeFocused();
+      await list.evaluate(el => { el.scrollTop = 170; });
+      await expect.poll(() => list.evaluate(el => el.scrollTop)).toBe(170);
+      const x = lang === 'ar' ? viewport.width - 177 : 175;
+      const y = viewport.height - 30;
+      // A locator click would scroll the row into view and mask a clipped touch target.
+      expect(await page.evaluate(([left, top]) =>
+        Boolean(document.elementFromPoint(left, top)?.closest('tr.o-list__row')), [x, y] as const)).toBe(true);
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect(page).toHaveURL(/\/a\/ventes\/devis\/[a-f0-9-]+$/);
+    });
+  }
+
   for (const theme of ['light', 'dark'] as const) {
     test('Bureau shortcuts open a permitted page in one click · ' + lang + ' · ' + theme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
@@ -41,6 +124,10 @@ for (const lang of ['fr', 'ar'] as const) {
       const bottom = () => content.evaluate(el => el.getBoundingClientRect().bottom);
       const closed = await bottom();
       const button = page.locator('.mo-asst-fab');
+      const box = (await button.boundingBox())!;
+      expect(812 - closed).toBeGreaterThanOrEqual(84);
+      expect(box.y - closed).toBeGreaterThanOrEqual(12);
+      expect(812 - box.y - box.height).toBeGreaterThanOrEqual(16);
       await button.click();
       const panel = page.locator('.mo-asst-panel');
       await expect(panel).toBeInViewport({ ratio: 1 });
