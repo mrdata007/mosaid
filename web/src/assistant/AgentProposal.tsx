@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiFailure } from '../api/errors';
 import { refreshAfterWrite } from '../api/query';
+import { findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { useSession } from '../auth/session';
 import { withStepUp } from '../auth/step-up';
@@ -136,6 +137,12 @@ function Proposal({ id, preview, onResolved, onPending }: Props) {
         {pending ? t('pending') : result && result.state !== 'committing' ? <strong>{t(result.state)}</strong> : null}
       </div>
       {result?.resultRefs.map(ref => {
+        if (ref.type === 'payment_proposal') {
+          const queue = findAction(apps, 'comptabilite', 'paiements-proposes');
+          if (!queue || !grantsApp(granted, queue.app) || !grantsAction(granted, queue.action)) return null;
+          return <Link className="mo-asst-budget__cta" key={ref.type + ref.id}
+            to="/a/comptabilite/paiements-proposes">{t('openPayments')}</Link>;
+        }
         const path = grantedRecordPath(apps, granted, ref.type, ref.id);
         return path ? <Link className="mo-asst-budget__cta" key={ref.type + ref.id} to={path}>{t('open')}</Link> : null;
       })}
