@@ -45,7 +45,11 @@ export function DocumentsAcceptedPage() {
   return (
     <div className="o-form-view mo-docs" data-bureau="form">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.documents-acceptes') }]} />} />
-      <div className="o-form-sheet mo-docs__sheet">{open ? <TextView open={open} onClose={() => setOpen(null)} /> : body}</div>
+      <div className="o-content">
+        <div className="mo-docs__sheet">
+          {open ? <TextView open={open} onClose={() => setOpen(null)} /> : body}
+        </div>
+      </div>
     </div>
   );
 }

@@ -8,14 +8,35 @@
   background: var(--o-color-page);
 }
 
-/* the page below the navbar; each screen scrolls inside it (as the reference: navbar never scrolls) */
+/* A plain route must still scroll below the navbar. Flex views shrink to fit and
+   keep the only scrollbar in .o-content, below their control panel. */
 .o-action-manager {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
+  overflow: auto;
   background: var(--o-color-surface);
+}
+
+/* Custom page padding can override the assistant's standard .o-content gutter.
+   Reserve the same space at the end of the actual scroller on either side. */
+@media (width >= 48em) {
+  .o-webclient:has(.mo-asst-root) .o-action-manager {
+    --mo-scroll-clearance: calc(var(--mo-s-11) + var(--mo-s-7) + env(safe-area-inset-bottom, 0rem));
+
+    &:not(:has(.o-content, .o-home, .o-offers)) {
+      padding-block-end: var(--mo-scroll-clearance);
+    }
+  }
+}
+
+/* A pending route shares the viewport with the navbar (profile and setup). */
+.o-action-manager .mo-auth[aria-busy="true"] {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
 }
 
 .o-content {
