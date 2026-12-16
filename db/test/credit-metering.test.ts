@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
 import { seedInvoicing } from './fixtures/invoicing.js';
@@ -7,7 +6,6 @@ import { seedInvoicing } from './fixtures/invoicing.js';
 let db: TestDb;
 beforeAll(async () => {
   db = await createTestDb();
-  await db.db.exec(await readFile(new URL('./fixtures/credit-metering.sql', import.meta.url), 'utf8'));
 }, 600_000);
 afterAll(async () => { await db?.db.close(); });
 

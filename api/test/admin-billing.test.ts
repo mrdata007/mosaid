@@ -3,7 +3,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
-import { readFileSync } from 'node:fs'; // LOCAL_CREDITS_FIXTURE
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { buildServer } from '../src/server.js';
@@ -53,7 +52,6 @@ const cid = () => randomUUID();
 
 beforeAll(async () => {
   t = await createTestDb();
-  await t.db.exec(readFileSync(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
   pool = poolFor(t);
   A = await adminApp(pool, { risma: loadRismaIdentity({ RISMA_RC: '123456', RISMA_ICE: '003456789000012', RISMA_IF: '54321098', RISMA_PATENTE: '12345678', RISMA_CNSS: '7654321' }) });
   B = await adminApp(pool, { risma: loadRismaIdentity({ RISMA_RC: '999999', RISMA_ICE: '009999999000099', RISMA_IF: '99999999', RISMA_CAPITAL: '1 DH' }) });

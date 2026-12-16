@@ -1,7 +1,6 @@
 // 1455: the billing e-mails job (idempotent, dry run, test companies, TTC amounts, the retry rules), the template sender, the
 // « demande reçue » e-mail of the demo form, and the owner's RISMA invoice PDF (owner only), through the server.
 // Nothing leaves: every mailer here is a recorder or a fake fetch. Invented companies and addresses only.
-import { readFileSync } from 'node:fs'; // LOCAL_CREDITS_FIXTURE
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -59,7 +58,6 @@ let B: SeededCompany;
 
 beforeAll(async () => {
   t = await createTestDb();
-  await t.db.exec(readFileSync(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
   pool = poolFor(t, 2);
   A = await seedCompany(t, 'Factures API A SARL');
   B = await seedCompany(t, 'Factures API B SARL');

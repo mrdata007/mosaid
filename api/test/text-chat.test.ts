@@ -338,7 +338,6 @@ describe('text chat server & database rules', () => {
 
   beforeAll(async () => {
     t = await createTestDb();
-  await t.db.exec(await (await import('node:fs/promises')).readFile(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
     C = await seedInvoicing(t, 'Atlas Négoce');
     other = await seedInvoicing(t, 'Autre Société Rif');
     pool = poolFor(t, 8);

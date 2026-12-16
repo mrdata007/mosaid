@@ -66,7 +66,6 @@ async function postedCredit(inv: string, qty: number, returnTo?: 'stock' | 'dama
 
 beforeAll(async () => {
   t = await createTestDb();
-  await t.db.exec(await (await import('node:fs/promises')).readFile(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
   L = await seedInvoicing(t, 'Epicerie Accueil', { live: true });
   await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [L.co.companyId]));
   await t.asUser(L.as('owner'), async (q) => {

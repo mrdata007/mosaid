@@ -43,7 +43,6 @@ describe('authenticated agent messages and decisions', () => {
 
   beforeAll(async()=>{
     db = await createTestDb();
-  await db.db.exec(await (await import('node:fs/promises')).readFile(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
     company=await seedInvoicing(db,'Agent HTTP');
     pool=poolFor(db);
     const pin='483920';
