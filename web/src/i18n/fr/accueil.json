@@ -344,8 +344,8 @@
   "startHere": "Ouvrir cette page à la connexion",
   "atLeast": "{{count}}+",
   "tile": {
-    "owed": "On vous doit",
-    "owe": "Vous devez",
+    "owed": "Créances clients",
+    "owe": "Dettes fournisseurs",
     "cash": "Trésorerie",
     "check": "À vérifier",
     "activities": "Mes activités",

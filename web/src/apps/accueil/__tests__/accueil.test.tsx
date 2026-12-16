@@ -189,7 +189,7 @@ describe('logic', () => {
   it('a null section or a figure not asked has no tile (never a 0)', () => {
     const none = () => null;
     expect(homeTiles({ dashboard: { sales: null, bills: null, cash: null } }, none)).toEqual([]);
-    // bills seen but unpaid null (no supplier_payments.view): no "Vous devez"
+    // bills seen but unpaid null (no supplier_payments.view): no "Dettes fournisseurs"
     const d = dashboardFor(['purchases.view']);
     expect(d.bills?.unpaid).toBeNull();
     expect(homeTiles({ dashboard: d }, none)).toEqual([]);
@@ -318,7 +318,8 @@ describe('Accueil page', () => {
     const { asked } = renderAt('/a/accueil/accueil', [...OWNER, 'collection.view']);
     await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']));
     const owed = tile('owed');
-    expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
+    expect(within(owed).getByText('Créances clients')).toBeInTheDocument();
+    expect(within(tile('owe')).getByText('Dettes fournisseurs')).toBeInTheDocument();
     expect(owed.textContent).toContain('7 factures impayées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in this tile
     expect(owed.querySelector('[data-line="late"]')).toBeNull();
@@ -401,8 +402,8 @@ describe('Accueil page', () => {
     expect(asked()).toEqual([accountingDashboard.name, projectsList.name].sort());
     expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--primary');
     expect(document.querySelector('.o-accueil-today header a')).toHaveClass('o-btn--secondary');
-    // no "Vous devez" / "Trésorerie" text drawn at all, and no 0 amount in their place
-    expect(screen.queryByText('Vous devez')).toBeNull();
+    // no "Dettes fournisseurs" / "Trésorerie" text drawn at all, and no 0 amount in their place
+    expect(screen.queryByText('Dettes fournisseurs')).toBeNull();
     expect(screen.queryByText('Trésorerie')).toBeNull();
   });
 
@@ -561,12 +562,12 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
     expect(upcomingReceipts([], AGING_AT30).week).toBe(1_550_000);
   });
 
-  it('logic: with the strip drawn, "On vous doit" keeps its total and count but not the late line', () => {
+  it('logic: with the strip drawn, "Créances clients" keeps its total and count but not the late line', () => {
     const none = () => null;
     const owed = homeTiles({ dashboard: dashboardFor(OWNER) }, none, { lateInStrip: true })[0]!;
     expect(owed).toMatchObject({ id: 'owed', big: { kind: 'money', centimes: 4_517_550 }, lines: [{ key: 'invoices', count: 7 }] });
     expect(owed.lines).toHaveLength(1);
-    // the supplier side is not said elsewhere: "Vous devez" keeps its late line
+    // the supplier side is not said elsewhere: "Dettes fournisseurs" keeps its late line
     const owe = homeTiles({ dashboard: dashboardFor(OWNER) }, none, { lateInStrip: true })[1]!;
     expect(owe).toMatchObject({ id: 'owe', lines: [{ key: 'bills', count: 5 }, { key: 'late', count: 1, centimes: 250_000, danger: true }] });
   });
@@ -630,6 +631,8 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       expect(document.documentElement.dir).toBe('rtl');
       renderAt('/a/accueil/accueil', OWNER, [fixture(accountingDashboard, { ...dashboardFor(OWNER), sales: { draft: { count: 0, centimes: 0 }, unpaid: { count: 812, centimes: 2_366_351_240 }, overdue: { count: 3, centimes: 960_000 } } })]);
       await waitFor(() => expect(tile('owed')).toBeInTheDocument());
+      expect(within(tile('owed')).getByText('ذمم العملاء المدينة')).toBeInTheDocument();
+      expect(within(tile('owe')).getByText('مستحقات المورّدين')).toBeInTheDocument();
       const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
       // the app writes money with Latin digits in both languages (format.ts LOCALE fr-MA): the hint counts those
       expect(money(fit.textContent)).toBe('23 663 512,40 DH');

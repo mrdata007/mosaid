@@ -525,8 +525,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/accueil/accueil');
     const owed = owner.locator('[data-tile="owed"]');
     const owe = owner.locator('[data-tile="owe"]');
-    await expect(owed).toContainText(words('On vous doit', 'مستحقاتك لدى الزبناء'));
-    await expect(owe).toContainText(words('Vous devez', 'مستحقات المورّدين'));
+    await expect(owed).toContainText(words('Créances clients', 'ذمم العملاء المدينة'));
+    await expect(owe).toContainText(words('Dettes fournisseurs', 'مستحقات المورّدين'));
     await expect(owed).toContainText(words('1 facture', '1 فاتورة'));
     await expect(owe).toContainText(words('1 facture', '1 فاتورة'));
     await amount(owed, '3500,00');

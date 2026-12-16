@@ -179,7 +179,7 @@ const agingRow = (n: number, name: string, notDue: number, d1To30: number): Agin
 });
 /**
  * G5 "Prochains encaissements": read at today + 30, 15 500,00 DH falls due in the next 30 days and 20 075,50 DH later
- * (the not-late part of "On vous doit": 45 175,50 - 9 600,00 = 35 575,50); read at today + 7, 31 075,50 DH is due from
+ * (the not-late part of "Créances clients": 45 175,50 - 9 600,00 = 35 575,50); read at today + 7, 31 075,50 DH is due from
  * today + 7, so 4 500,00 DH falls due this week. (The late 9 600,00 sit in d31To60 / d1To30 at those days: left out here.)
  */
 export const AGING_AT30: AgingRows = [agingRow(9901, 'Client Atlas', 2_007_550, 1_250_000), agingRow(9902, 'Client Souss', 0, 300_000)];

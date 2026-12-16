@@ -207,9 +207,9 @@ describe('S6 / GA-10 Balance âgée des clients', () => {
     expect(screen.queryByRole('link', { name: 'Atlas Négoce' })).toBeNull();
   });
 
-  it('nobody owes: the empty state', async () => {
+  it('no open customer receivables at the selected date', async () => {
     renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [])] });
-    expect(await screen.findByText("Aucun client ne doit d'argent à cette date.")).toBeInTheDocument();
+    expect(await screen.findByText('Aucune créance client ouverte à cette date.')).toBeInTheDocument();
   });
 
   it('without payments.view the screen is refused and the op is never called', async () => {
@@ -226,6 +226,11 @@ describe('S6 / GA-10 Balance âgée des clients', () => {
 });
 
 describe('S6 Balance âgée des fournisseurs', () => {
+  it('labels an empty supplier balance at the selected date', async () => {
+    renderAt('/a/comptabilite/balance-fournisseurs', { first: [fixture(payablesAging, [])] });
+    expect(await screen.findByText('Aucune dette fournisseur ouverte à cette date.')).toBeInTheDocument();
+  });
+
   it('one row per supplier, linked to the supplier', async () => {
     const { calls } = renderAt('/a/comptabilite/balance-fournisseurs');
     const link = await screen.findByRole('link', { name: 'Bois du Nord' });
@@ -371,6 +376,12 @@ describe('S6 Rapport de taxes', () => {
 describe('UX-07(a): Balance âgée Arabic RTL filter chips', () => {
   afterEach(async () => {
     await setLanguage('fr');
+  });
+
+  it('labels an empty customer balance in Arabic', async () => {
+    await setLanguage('ar');
+    renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [])] });
+    expect(await screen.findByText('لا توجد أي ذمم عملاء مدينة في هذا التاريخ.')).toBeInTheDocument();
   });
 
   it('uses explicit Arabic labels أكثر من 60 يوماً and أكثر من 90 يوماً (no mirrored < / >) with Western digits', async () => {

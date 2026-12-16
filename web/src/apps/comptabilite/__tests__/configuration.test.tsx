@@ -72,7 +72,7 @@ function renderAt(
 
 /** FW1 (MOS-UX-003): switching "Facturation en service" on asks first (it is final); this answers yes. */
 async function sayYes(user: ReturnType<typeof userEvent.setup>) {
-  const sheet = await screen.findByRole('dialog', { name: 'Activer la facturation officielle ?' });
+  const sheet = await screen.findByRole('dialog', { name: 'Activation de la facturation officielle' });
   await user.click(within(sheet).getByRole('button', { name: 'Oui, activer la facturation' }));
 }
 
@@ -111,7 +111,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
     await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Activer la facturation officielle ?' });
+    const sheet = await screen.findByRole('dialog', { name: 'Activation de la facturation officielle' });
     expect(within(sheet).getByText(/C'est un choix définitif/)).toBeInTheDocument();
     const points = within(within(sheet).getByTestId('settings-confirm')).getAllByRole('listitem').map((li) => li.textContent);
     expect(points).toEqual([
@@ -125,7 +125,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     expect(back).toHaveFocus();
     expect(back).toHaveClass('o-btn--primary');
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Activer la facturation officielle ?' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Activation de la facturation officielle' })).toBeNull());
     expect(calls('company.set_invoicing_live')).toHaveLength(0);
     // still ticked as a draft: Enregistrer asks again, and only "Oui" sends it
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -138,7 +138,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('company.set_invoicing_live').map((c) => c.input)).toEqual([{ on: false }]));
-    expect(screen.queryByRole('dialog', { name: 'Activer la facturation officielle ?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Activation de la facturation officielle' })).toBeNull();
   });
 
   it('a valid format is saved, and the VAT rates are shown read only', async () => {
@@ -591,7 +591,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 10 %' });
     await user.click(within(dialog).getByRole('checkbox', { name: 'Active' }));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    const ask = await screen.findByRole('dialog', { name: 'Désactiver ce taux ?' });
+    const ask = await screen.findByRole('dialog', { name: 'Désactivation du taux' });
     expect(within(ask).queryByText(/ne pourra plus être réactivé/)).toBeNull();
   });
 
@@ -667,7 +667,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Modifier le taux 7 %' });
     await user.click(within(dialog).getByRole('checkbox', { name: 'Active' }));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    const ask = await screen.findByRole('dialog', { name: 'Désactiver ce taux ?' });
+    const ask = await screen.findByRole('dialog', { name: 'Désactivation du taux' });
     expect(within(ask).getByText(/reste sur les devis et factures déjà établis.*ne pourra plus être choisi sur de nouvelles lignes/)).toBeInTheDocument();
     // N4: 7 % is outside 2026: once off it cannot come back
     expect(within(ask).getByText(/une fois désactivé, il ne pourra plus être réactivé/)).toBeInTheDocument();
