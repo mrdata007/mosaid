@@ -720,7 +720,7 @@
     "sectorLabel": "Nom du secteur",
     "qualificationCode": "Code de la qualification",
     "qualificationLabel": "Nom de la qualification",
-    "invalid": "Indiquez le code du secteur ; les dates s'écrivent ainsi : 31/12/2027.",
+    "invalid": "Saisissez une date valide au format 31/12/2027.",
     "empty": "Aucune qualification",
     "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
     "deleteTitle": "Supprimer cette qualification ?",
@@ -740,6 +740,7 @@
     "edit": "Modifier la pièce du modèle",
     "editOne": "Modifier : {{name}}",
     "empty": "Aucune pièce dans ce modèle.",
+    "emptyHelp": "Ajoutez la première pièce à demander aux candidats pour ce type de marché.",
     "mark": "Modèle"
   },
   "dates": {

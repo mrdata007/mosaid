@@ -188,6 +188,60 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
   });
 });
 
+test('Marchés configuration shortcuts preserve the draft and keep the save action in reach', async ({ page }) => {
+  const mobile = phone();
+  await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: mobile ? 'dark' : 'light' });
+  const seen = await reco(page);
+  await page.goto(`/a/marches/configuration?lang=${mobile ? 'ar' : 'fr'}`);
+  const settings = page.locator('[data-mp-settings]');
+  const links = settings.locator('.o-cp .o-mp-sections');
+  const days = settings.getByLabel(mobile ? 'التحضير (أيام)' : 'Préparation (jours)', { exact: true });
+  const save = settings.locator('.o-mp-profile__actions .o-btn--primary');
+  await expect(page.locator('html')).toHaveAttribute('dir', mobile ? 'rtl' : 'ltr');
+  await expect(days).toHaveValue('5');
+  await settle(page);
+  await days.fill('7');
+  await expect(save).toBeInViewport({ ratio: 1 });
+
+  async function jump(id: string, label: string) {
+    if (mobile) {
+      await links.getByRole('combobox').selectOption(id);
+    } else {
+      const nav = id === 'mp-importance' ? settings.locator('.o-mp-profile__dock .o-mp-sections') : links;
+      await nav.getByRole('button', { name: label, exact: true }).click();
+    }
+    await expect(settings.locator('#' + id)).toBeFocused();
+    await expect(settings.locator('#' + id).getByRole('heading').first()).toBeInViewport({ ratio: 1 });
+    await expect(links).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+
+  await jump('mp-importance', 'Critères');
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await jump('mp-qualifications', 'Qualifications');
+  await jump('mp-templates', 'Modèles');
+  const filters = settings.locator('.o-mp-config__nature');
+  const works = filters.getByRole('button', { name: mobile ? 'أشغال' : 'Travaux', exact: true });
+  await works.click();
+  await expect(works).toHaveAttribute('aria-pressed', 'true');
+  await jump('mp-profile', 'Profil');
+  await expect(days).toHaveValue('7');
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect(ops(seen, 'marches_reco.profile_save')).toHaveLength(0);
+
+  await days.fill('61');
+  await save.click();
+  await expect(days).toHaveAttribute('aria-invalid', 'true');
+  await expect(days).toHaveAccessibleDescription(/0.*60/);
+  await expect(settings.locator('.o-mp-profile__dock [role="alert"]')).toBeInViewport();
+  expect(ops(seen, 'marches_reco.profile_save')).toHaveLength(0);
+  await days.fill('7');
+  await expect(days).not.toHaveAttribute('aria-invalid', 'true');
+  await save.click();
+  await expect.poll(() => ops(seen, 'marches_reco.profile_save').length).toBe(1);
+});
+
 test('#122: Marchés search profile fields fit in a 375 px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await reco(page);

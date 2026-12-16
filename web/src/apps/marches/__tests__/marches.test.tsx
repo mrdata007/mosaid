@@ -744,6 +744,26 @@ describe('M-MP-90 Configuration', () => {
     expect(calls('tender_templates.save')).toHaveLength(0);
   });
 
+  it('focuses the missing sector or invalid certificate date and keeps the draft without saving', async () => {
+    const { user, calls } = renderAt('/a/marches/configuration');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter une qualification' }));
+    const editor = within(await screen.findByRole('dialog', { name: 'Ajouter une qualification' }));
+    const sector = editor.getByLabelText('Code du secteur');
+    const expiry = editor.getByLabelText("Valable jusqu'au");
+    const save = editor.getByRole('button', { name: 'Enregistrer' });
+    await user.click(save);
+    expect(sector).toHaveFocus();
+    expect(sector).toHaveAttribute('aria-invalid', 'true');
+    await user.type(sector, 'B');
+    await user.type(expiry, '35/12/2027');
+    await user.click(save);
+    expect(expiry).toHaveFocus();
+    expect(expiry).toHaveAccessibleDescription(/31\/12\/2027/);
+    expect(expiry).toHaveValue('35/12/2027');
+    expect(sector).toHaveValue('B');
+    expect(calls('company_qualifications.save')).toHaveLength(0);
+  });
+
   it('qualifications: add (dates typed as text), ask the check; templates with the "à vérifier" mark', async () => {
     const { user, calls } = renderAt('/a/marches/configuration');
     expect(await screen.findByText('QC-2025-1183')).toBeInTheDocument();

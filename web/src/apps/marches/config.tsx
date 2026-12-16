@@ -30,7 +30,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, normalizeDigits, parseDateText } from '../../views/form/parse';
-import { CheckIcon, PencilIcon, PlusIcon, SaveIcon, TrashIcon } from '../../views/icons';
+import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, SaveIcon, TrashIcon } from '../../views/icons';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import { BidPriceHelpSwitch } from './bid-price';
@@ -122,9 +122,30 @@ function QualificationDialog({ q, onClose }: { q: Qualification | null; onClose:
     if (Object.keys(fields).length === 0) return onClose();
     void w.run(() => client.callOp(companyQualificationsSave, { ...(q ? { qualificationId: q.id } : {}), fields }), onClose);
   };
-  const input = (k: keyof QDraft, labelKey: string, dir?: 'ltr') => <Row labelKey={mk(labelKey)}>{(id) => <input id={id} className="o-field__input" dir={dir ?? 'auto'} required={k === 'sectorCode'} value={d[k]} onChange={set(k)} />}</Row>;
+  const invalidField = bad && (!d.sectorCode.trim() ? 'sectorCode' : parseDateText(d.issuedOn) === 'invalid' ? 'issuedOn' : 'expiresOn');
+  const input = (k: keyof QDraft, dir: 'auto' | 'ltr' = 'auto') => (
+    <Row labelKey={mk(`qualifications.${k}`)}>
+      {(id) => (
+        <>
+          <input
+            id={id} className="o-field__input" dir={dir} required={k === 'sectorCode'}
+            value={d[k]} onChange={set(k)}
+            placeholder={k === 'issuedOn' || k === 'expiresOn' ? label(mk('dates.placeholder')) : undefined}
+            ref={invalidField === k ? (el) => el?.focus() : undefined}
+            aria-invalid={invalidField === k || undefined}
+            aria-describedby={invalidField === k ? `${id}-error` : undefined}
+          />
+          {invalidField === k && (
+            <span id={`${id}-error`} className="o-field__error" role="alert">
+              {k === 'sectorCode' ? label('views:form.required') : label(mk('qualifications.invalid'))}
+            </span>
+          )}
+        </>
+      )}
+    </Row>
+  );
   return (
-    <Dialog
+    <Dialog compact
       title={label(mk(q ? 'qualifications.edit' : 'qualifications.add'))}
       onClose={onClose}
       buttons={[
@@ -132,19 +153,10 @@ function QualificationDialog({ q, onClose }: { q: Qualification | null; onClose:
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      {input('sectorCode', 'qualifications.sectorCode')}
-      {input('sectorLabel', 'qualifications.sectorLabel')}
-      {input('qualificationCode', 'qualifications.qualificationCode')}
-      {input('qualificationLabel', 'qualifications.qualificationLabel')}
-      {input('class', 'qualifications.class')}
-      {input('certificateNo', 'qualifications.certificateNo', 'ltr')}
-      {input('issuedOn', 'qualifications.issuedOn', 'ltr')}
-      {input('expiresOn', 'qualifications.expiresOn', 'ltr')}
-      {bad && (
-        <p className="o-field__error" role="alert">
-          {label(mk('qualifications.invalid'))}
-        </p>
-      )}
+      <div className="o-mp-config__pair">{input('sectorCode')}{input('sectorLabel')}</div>
+      <div className="o-mp-config__pair">{input('qualificationCode')}{input('qualificationLabel')}</div>
+      <div className="o-mp-config__pair">{input('class')}{input('certificateNo', 'ltr')}</div>
+      <div className="o-mp-config__pair">{input('issuedOn', 'ltr')}{input('expiresOn', 'ltr')}</div>
       <Refusal error={w.error} />
     </Dialog>
   );
@@ -157,10 +169,11 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
   const q = useOp(companyQualificationsList, {});
   const [editing, setEditing] = useState<Qualification | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Qualification | null>(null);
+  const add = canWrite ? { label: label(mk('qualifications.add')), onClick: () => setEditing('new') } : undefined;
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(mk('qualifications.empty'))} help={label(mk('qualifications.emptyHelp'))} />;
+  else if (q.data.length === 0) body = <Empty title={label(mk('qualifications.empty'))} help={canWrite ? label(mk('qualifications.emptyHelp')) : undefined} action={add} />;
   else
     body = (
       <div className="o-list__scroll">
@@ -224,9 +237,9 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
     <section id={QUALIFICATIONS_ID} tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
       <header className="o-mp-config__head">
         <h2 className="o-mp-config__title">{label(mk('qualifications.title'))}</h2>
-        {canWrite && (
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
-            <PlusIcon /> {label(mk('qualifications.add'))}
+        {add && q.data?.length !== 0 && (
+          <button type="button" className="o-btn o-btn--secondary" onClick={add.onClick}>
+            <PlusIcon /> {add.label}
           </button>
         )}
       </header>
@@ -235,7 +248,7 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
       {body}
       {editing && <QualificationDialog q={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
-        <Dialog
+        <Dialog compact
           title={label(mk('qualifications.deleteTitle'))}
           onClose={() => setDeleting(null)}
           buttons={[
@@ -292,7 +305,7 @@ function TemplateDialog({ t, nature, onClose }: { t: Template | null; nature: st
     </Row>
   );
   return (
-    <Dialog
+    <Dialog compact
       title={label(mk(t ? 'templates.edit' : 'templates.add'))}
       onClose={onClose}
       buttons={[
@@ -302,15 +315,25 @@ function TemplateDialog({ t, nature, onClose }: { t: Template | null; nature: st
     >
       {select('nature', 'fields.nature', NATURES, 'nature')}
       {select('envelope', 'papers.envelope', ENVELOPES, 'envelope')}
-      <Row labelKey={mk('papers.label')}>{(id) => <input id={id} className="o-field__input" required dir="auto" maxLength={300} value={d.label} onChange={set('label')} />}</Row>
-      {bad && (
-        <p className="o-field__error" role="alert">
-          {label('views:form.required')}
-        </p>
-      )}
+      <Row labelKey={mk('papers.label')}>
+        {(id) => (
+          <>
+            <input
+              id={id} className="o-field__input" required dir="auto" maxLength={300} value={d.label} onChange={set('label')}
+              ref={bad ? (el) => el?.focus() : undefined}
+              aria-invalid={bad || undefined} aria-describedby={bad ? `${id}-error` : undefined}
+            />
+            {bad && <span className="o-field__error" id={`${id}-error`} role="alert">{label('views:form.required')}</span>}
+          </>
+        )}
+      </Row>
       {select('askedFrom', 'papers.askedFrom', ASKED, 'askedFrom')}
       {select('docType', 'templates.docType', VAULT_DOC_TYPES, 'docType', true)}
-      <Row labelKey={mk('templates.active')}>{(id) => <input id={id} type="checkbox" checked={d.active} onChange={(e) => setD((x) => ({ ...x, active: e.target.checked }))} />}</Row>
+      <label className="o-mp-profile__check">
+        <input type="checkbox" checked={d.active} onChange={(e) => setD((x) => ({ ...x, active: e.target.checked }))} />
+        <CheckIcon />
+        {label(mk('templates.active'))}
+      </label>
       <Refusal error={w.error} />
     </Dialog>
   );
@@ -321,10 +344,11 @@ function Templates({ canWrite }: { canWrite: boolean }) {
   const [nature, setNature] = useState<string>('all');
   const q = useOp(tenderTemplatesList, { nature: nature === 'all' ? null : (nature as Template['nature']) });
   const [editing, setEditing] = useState<Template | 'new' | null>(null);
+  const add = canWrite ? { label: label(mk('templates.add')), onClick: () => setEditing('new') } : undefined;
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(mk('templates.empty'))} />;
+  else if (q.data.length === 0) body = <Empty title={label(mk('templates.empty'))} help={canWrite ? label(mk('templates.emptyHelp')) : undefined} action={add} />;
   else
     body = (
       <div className="o-list__scroll">
@@ -376,9 +400,9 @@ function Templates({ canWrite }: { canWrite: boolean }) {
     <section id="mp-templates" tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('templates.title'))}>
       <header className="o-mp-config__head">
         <h2 className="o-mp-config__title">{label(mk('templates.title'))}</h2>
-        {canWrite && (
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
-            <PlusIcon /> {label(mk('templates.add'))}
+        {add && q.data?.length !== 0 && (
+          <button type="button" className="o-btn o-btn--secondary" onClick={add.onClick}>
+            <PlusIcon /> {add.label}
           </button>
         )}
       </header>
@@ -420,7 +444,7 @@ function WordList({ name, words, onChange, disabled }: { name: string; words: re
               <bdi>{normalizeDigits(w)}</bdi>
               {!disabled && (
                 <button type="button" aria-label={mt('reco.profile.removeWord', { word: normalizeDigits(w) })} onClick={() => onChange(words.filter((x) => x !== w))}>
-                  {mt('reco.sign.contre')}
+                  <CloseIcon />
                 </button>
               )}
             </li>
@@ -463,7 +487,10 @@ function TermBlock({ t, kind, onChange, onRemove, disabled }: { t: TermDraft; ki
   return (
     <div className="o-mp-profile__term" data-kind={kind}>
       <div className="o-mp-profile__term-head">
-        <input className="o-field__input" dir="auto" required aria-label={label(pk(kind === 'domaine' ? 'domaineLabel' : 'zoneLabel'))} maxLength={80} value={t.label} disabled={disabled} onChange={(e) => onChange({ ...t, label: e.target.value })} />
+        <label>
+          <span className="o-field__label">{label(pk(kind === 'domaine' ? 'domaineLabel' : 'zoneLabel'))}</span>
+          <input className="o-field__input" dir="auto" required maxLength={80} value={t.label} disabled={disabled} onChange={(e) => onChange({ ...t, label: e.target.value })} />
+        </label>
         {!disabled && (
           <button type="button" className="o-btn o-btn--link" aria-label={mt(kind === 'domaine' ? 'reco.profile.removeDomaine' : 'reco.profile.removeZone', { name })} onClick={onRemove}>
             {label(mk('delete'))}
@@ -498,11 +525,24 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       pk('saved'),
     );
   };
-  const text = (k: 'estMin' | 'estMax' | 'ceiling' | 'minDays' | 'maxSameWeek', labelKey: string, numeric: 'decimal' | 'numeric') => (
-    <Row labelKey={pk(labelKey)}>
-      {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode={numeric} disabled={disabled} aria-invalid={errors.includes(k) || (errors.includes('range') && (k === 'estMin' || k === 'estMax')) || undefined} value={d[k]} onChange={(e) => set(k, e.target.value)} />}
-    </Row>
-  );
+  const text = (k: 'estMin' | 'estMax' | 'ceiling' | 'minDays' | 'maxSameWeek', numeric: 'decimal' | 'numeric') => {
+    const range = (k === 'estMin' || k === 'estMax') && errors.includes('range');
+    const error = errors.includes(k) ? k : range ? 'range' : undefined;
+    return (
+      <Row labelKey={pk(k)}>
+        {(id) => (
+          <>
+            <input
+              id={id} className="o-field__input" dir="ltr" inputMode={numeric} disabled={disabled}
+              aria-invalid={error ? true : undefined} aria-describedby={error && `${id}-error`}
+              value={d[k]} onChange={(e) => set(k, e.target.value)}
+            />
+            {error && <span className="o-field__error" id={`${id}-error`}>{mt(`reco.profile.error.${error}`)}</span>}
+          </>
+        )}
+      </Row>
+    );
+  };
   const addRegion = () => {
     const t = regionTerm(region);
     if (t && !d.zones.some((z) => z.regionCode === t.regionCode)) set('zones', [...d.zones, t]);
@@ -532,14 +572,14 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         </div>
         <fieldset className="o-mp-range o-mp-range--amount">
           <legend>{mt('configNav.amounts')}</legend>
-          {text('estMin', 'estMin', 'decimal')}
-          {text('estMax', 'estMax', 'decimal')}
-          {text('ceiling', 'ceiling', 'decimal')}
+          {text('estMin', 'decimal')}
+          {text('estMax', 'decimal')}
+          {text('ceiling', 'decimal')}
         </fieldset>
         <fieldset className="o-mp-range">
           <legend>{mt('timeGroup')}</legend>
-          {text('minDays', 'minDays', 'numeric')}
-          {text('maxSameWeek', 'maxSameWeek', 'numeric')}
+          {text('minDays', 'numeric')}
+          {text('maxSameWeek', 'numeric')}
         </fieldset>
       </div>
 
@@ -643,7 +683,7 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         <h3 className="o-mp-profile__group-title">{label(pk('qualifications'))}</h3>
         <p className="o-mp-muted">{label(pk('qualificationsHelp'))}</p>
         <div>
-          <button type="button" className="o-btn o-btn--link" onClick={() => document.getElementById(QUALIFICATIONS_ID)?.scrollIntoView?.({ block: 'start' })}>
+          <button type="button" className="o-btn o-btn--link" onClick={() => jumpTo(QUALIFICATIONS_ID)}>
             {label(pk('goQualifications'))}
           </button>
         </div>
