@@ -66,7 +66,7 @@ describe('Mosaid Finance access', () => {
   it('offers a single link from Accueil without reading financial detail', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', OWNER, [access(true)], {}, companyServer({ isOwner: true }));
     await tileIds();
-    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveTextContent('Mosaid Finance'));
+    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveAccessibleName('Mosaid Finance, Beta'));
     expect(document.querySelector('[data-next-receipts]')).toBeInTheDocument();
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
@@ -94,7 +94,7 @@ describe('Mosaid Finance access', () => {
 
   it('resolves a bookmarked Finance page and never requests owner preferences for a finance user', async () => {
     const { inputs } = renderAt('/a/finance/resume', OWNER, [access(false), quiet]);
-    expect(await screen.findByRole('region', { name: 'Votre argent cette semaine' })).toBeVisible();
+    expect(await screen.findByRole('region', { name: 'Synthèse hebdomadaire' })).toBeVisible();
     expect(inputs(moneyFinanceWeekly.name)).toEqual([{ includeProgress: true }]);
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
@@ -107,7 +107,7 @@ describe('Mosaid Finance access', () => {
       fixture(moneyFinanceWeekly, { state: 'learning', monday: '2026-12-14', today: '2026-12-16', facts: [],
         progress: { invoices: null, instruments: 1 } }),
     ]);
-    const card = await screen.findByRole('region', { name: 'Votre argent cette semaine' });
+    const card = await screen.findByRole('region', { name: 'Synthèse hebdomadaire' });
     expect(card).toHaveTextContent('1 sur 2');
     expect(card).not.toHaveTextContent('factures');
     expect(within(card).getByRole('link')).toHaveAttribute('href', '/a/comptabilite/portefeuille');
