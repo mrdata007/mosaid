@@ -544,6 +544,16 @@ describe('CR-10 form', () => {
 });
 
 describe('configuration', () => {
+  it('explains which list failed and lets the user retry without creating a stage', async () => {
+    const { user, calls } = renderAt('/a/crm/etapes', { first: [failure(crmStagesList, 400, 'invalid_input')] });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Impossible de charger les étapes.');
+    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
+    await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('table', { name: 'Étapes' })).toBeVisible();
+    expect(calls('crm_stages.save')).toHaveLength(0);
+  });
+
   it('an empty stage list has one creation action and requires the name before saving', async () => {
     const { user, calls } = renderAt('/a/crm/etapes', { first: [fixture(crmStagesList, [])] });
     const empty = (await screen.findByText('Aucune étape')).closest('.o-state')!;

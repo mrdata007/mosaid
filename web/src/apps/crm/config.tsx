@@ -6,6 +6,7 @@ import { crmLostReasonsList, crmLostReasonsSave, crmStagesList, crmStagesReorder
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -14,7 +15,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { normalizeDigits } from '../../views/form/parse';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon } from '../../views/icons';
-import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { Empty, ErrorState, Loading, errorKey } from '../../views/states/states';
 import { grants } from '../permissions';
 import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
@@ -52,6 +53,14 @@ function useSave(listName: string, onClose: () => void) {
 }
 
 type ConfigKind = 'stages' | 'tags' | 'reasons';
+
+function ConfigError({ kind, error, retry }: { kind: ConfigKind; error: unknown; retry: () => void }) {
+  const label = useLabel();
+  // Keep the shared explanations for a locked account, a network issue or a missing permission.
+  const account = error instanceof ApiFailure && (error.code === 'account_read_only' || error.code === 'account_blocked');
+  const message = !account && errorKey(error) === 'errors.generic' ? label(ck(`${kind}.loadFailed`)) : undefined;
+  return <ErrorState error={error} message={message} onRetry={retry} hideForbiddenRetry />;
+}
 
 function ConfigPage({ kind, count, onNew, children }: {
   kind: ConfigKind;
@@ -170,7 +179,7 @@ export function StagesPage() {
   };
   let body;
   if (q.isPending) body = <Loading rows={3} />;
-  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (q.isError) body = <ConfigError kind="stages" error={q.error} retry={() => void q.refetch()} />;
   else if (q.data.length === 0) body = null;
   else
     body = (
@@ -275,7 +284,7 @@ export function TagsPage() {
   const [editing, setEditing] = useState<Tag | 'new' | null>(null);
   let body;
   if (q.isPending) body = <Loading rows={3} />;
-  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (q.isError) body = <ConfigError kind="tags" error={q.error} retry={() => void q.refetch()} />;
   else if (q.data.length === 0) body = null;
   else
     body = (
@@ -346,7 +355,7 @@ export function ReasonsPage() {
   const [editing, setEditing] = useState<Reason | 'new' | null>(null);
   let body;
   if (q.isPending) body = <Loading rows={3} />;
-  else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (q.isError) body = <ConfigError kind="reasons" error={q.error} retry={() => void q.refetch()} />;
   else if (q.data.length === 0) body = null;
   else
     body = (
