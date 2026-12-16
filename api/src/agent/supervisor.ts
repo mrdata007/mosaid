@@ -155,7 +155,14 @@ export async function planTurn(
   const direct = command(message);
   const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;
   const catalogueOnly = text !== direct;
-  if (quoteStart.test(text) && /^ل.+?\s+للمنتج\s+.+$/u.test(text.replace(quoteStart, '').trim())) stop('quantity');
+  if (quoteStart.test(text)) {
+    // The product marker may itself be part of a literal item name. Leave
+    // a possible quantity + item prefix to the full line validator below.
+    const body = text.replace(quoteStart, '').trim();
+    const prefix = /^ل(.+?)\s+للمنتج\s+.+$/u.exec(body)?.[1];
+    const explicit = /(?:^| )(?:فيه|يتضمن|يشمل|من|بـ|ديال|في|de|avec|pour) (?:[0-9]+|لوحدتين|وحدتين)$/u;
+    if (prefix && !explicit.test(prefix) && !/(?:^|[ ,،+]| و)(?:[0-9]+|لوحدتين|وحدتين)(?:[x×] *| +)\S/u.test(prefix)) stop('quantity');
+  }
   const newCustomer = requestedCustomer(message);
   const confirmation = confirmQuote.some(pattern => pattern.test(text));
   const invoiceDraft = draft.test(text) || text === 'facture cette commande';
