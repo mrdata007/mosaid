@@ -92,3 +92,19 @@
     padding: var(--o-cp-gap) var(--o-cp-pad-inline);
   }
 }
+
+/* Landscape phones need the sticky headings and the next row together. */
+@media (34em <= width < 48em) and (height < 26em) {
+  html[data-customer] .o-list-view[data-bureau][data-std]:has(> .o-status-tabs) > .o-cp:has(.o-searchview) {
+    grid-template-columns: minmax(0, 1fr) auto auto auto minmax(calc(3 * var(--mo-s-11)), 1fr);
+    gap: var(--mo-s-2);
+    padding-block: var(--mo-s-3);
+    .o-cp__middle { grid-area: 1 / 5; }
+    :is(.o-search-menu, .o-searchview__suggestions) {
+      inset-inline: auto 0;
+      min-inline-size: calc(5 * var(--mo-s-11));
+      max-block-size: 40dvh;
+      overflow: auto;
+    }
+  }
+}

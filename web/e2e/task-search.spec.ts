@@ -46,6 +46,43 @@ for (const lang of ['fr', 'ar'] as const) {
     }
   });
 
+  for (const viewport of [{ width: 667, height: 375 }, { width: 640, height: 360 }, { width: 568, height: 320 }]) {
+    test(`Landscape quote rows open below the sticky header · ${viewport.width} · ${lang}`, async ({ page, isMobile }) => {
+      await page.setViewportSize(viewport);
+      await mockApi(page, { permissions: [...PERMISSION_CODES] });
+      await page.goto(`/a/ventes/devis?lang=${lang}`);
+      await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+      const shortcut = page.locator('.design-header .o-assistant-shortcut');
+      await expect(shortcut).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => document.fonts.ready);
+      const list = page.locator('.o-list-view > .o-content');
+      const height = await list.evaluate(el => el.clientHeight);
+      const header = await list.locator('thead').evaluate(el => el.getBoundingClientRect().height);
+      expect(height - header).toBeGreaterThanOrEqual(48);
+      await page.locator('.o-searchview__toggle').click();
+      const menu = page.locator('.o-search-menu');
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('End');
+      await expect(menu.locator(':focus')).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await shortcut.click();
+      await expect(page.locator('.mo-asst-panel')).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.mo-asst-panel')).toHaveCount(0);
+      await expect(shortcut).toBeFocused();
+      await list.evaluate(el => { el.scrollTop = 170; });
+      const x = lang === 'ar' ? viewport.width - 177 : 175;
+      const y = viewport.height - 30;
+      // A locator click would scroll the row into view and mask a clipped touch target.
+      expect(await page.evaluate(([left, top]) =>
+        Boolean(document.elementFromPoint(left, top)?.closest('tr.o-list__row')), [x, y] as const)).toBe(true);
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect(page).toHaveURL(/\/a\/ventes\/devis\/[a-f0-9-]+$/);
+    });
+  }
+
   for (const theme of ['light', 'dark'] as const) {
     test('Bureau shortcuts open a permitted page in one click · ' + lang + ' · ' + theme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });

@@ -225,6 +225,17 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   }
 }
 
+/* On short phones use the header launcher. A second button can leave only the
+   sticky table header visible. Keep the safe area and the panel in the DOM. */
+@media (width < 48em) and (height < 34rem) {
+  .o-webclient:has(.o-assistant-shortcut) {
+    --asst-phone-clearance: env(safe-area-inset-bottom, 0rem);
+
+    .mo-asst-root { padding-block-start: 0; }
+    .mo-asst-fab { display: none; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mo-asst-fab {
     transition: none;
