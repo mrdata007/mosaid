@@ -214,7 +214,7 @@ describe('WeeklyMoneyBrief', () => {
     await setLanguage('ar');
     const centimes = '9007199254740993';
     const { user } = show(fixture(moneyFinanceWeekly, { ...ready, facts: [{ key: 'late', revision: 'a', count: 1, centimes }] }), page([{ ...invoice, centimes }]));
-    const card = await screen.findByRole('region', { name: 'أموالك هذا الأسبوع' });
+    const card = await screen.findByRole('region', { name: 'ملخص أسبوعي' });
     expect(document.documentElement.dir).toBe('rtl');
     await user.click(screen.getByRole('button', { name: /تأخر/ }));
     const list = await screen.findByRole('list');

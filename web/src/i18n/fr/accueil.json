@@ -1,6 +1,6 @@
 {
   "moneyReceivables": {
-    "title": "Qui me doit quoi ?",
+    "title": "Créances clients",
     "total": "Reste à encaisser",
     "count": "Documents ouverts",
     "empty": "Aucun solde client ouvert dans vos documents.",
@@ -56,7 +56,7 @@
       "verify": "Vérifier mon e-mail",
       "saved": "Préférence enregistrée."
     },
-    "title": "Votre argent cette semaine",
+    "title": "Synthèse hebdomadaire",
     "updated": "Mis à jour le {{date}}",
     "refresh": "Actualiser",
     "learning": "Le résumé s’active dès que ce seuil est atteint.",
@@ -148,15 +148,15 @@
   "finance": {
     "app": "Mosaid Finance",
     "pageUnavailable": "Cette page n’est pas disponible pour votre compte.",
-    "beta": "Bêta",
-    "weekly": "Résumé de la semaine",
-    "description": "Votre directeur financier",
+    "beta": "Beta",
+    "weekly": "Synthèse hebdomadaire",
+    "description": "Gestion financière",
     "source": "Chiffres issus des pièces saisies.",
     "report": "Signaler une erreur",
     "unavailable": "Ce résumé est indisponible pour votre compte."
   },
   "cashWeeks": {
-    "title": "Trésorerie sur 13 semaines",
+    "title": "Prévision de trésorerie (13 semaines)",
     "disabled": "La prévision de trésorerie est désactivée pour cette entreprise.",
     "refresh": "Actualiser",
     "retry": "Impossible de lire la prévision. Réessayer",
@@ -438,7 +438,7 @@
   },
   "exposure": {
     "menu": "Chèques et LCN",
-    "title": "Chèques et LCN clients",
+    "title": "Chèques et LCN",
     "today": "Situation au {{date}}",
     "refresh": "Actualiser",
     "empty": "Les chèques et LCN clients en attente ou rejetés apparaîtront ici.",
