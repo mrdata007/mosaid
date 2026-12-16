@@ -52,12 +52,13 @@
 .o-inbox__filter {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--mo-s-3);
   inline-size: 100%;
-  min-block-size: 24px;
-  padding-block: 0;
-  padding-inline: 16px 8px;
+  min-block-size: var(--design-target, var(--mo-tap-min));
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-5) var(--mo-s-3);
   border: 0;
+  border-radius: var(--mo-r-md);
   background: none;
   color: inherit;
   font: inherit;
@@ -71,15 +72,17 @@
 
 .o-inbox__filter[aria-current] {
   background: var(--o-color-action-bg);
-  font-weight: 500;
+  color: var(--design-selected-ink, var(--o-color-action));
+  font-weight: var(--mo-weight-bold);
 }
+
+.o-inbox__filter[aria-current] .o-inbox__count { color: inherit; }
+.o-inbox__filter:focus-visible { outline-offset: calc(-1 * var(--mo-s-2)); }
 
 .o-inbox__filter-name {
   flex: 1;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .o-inbox__count {

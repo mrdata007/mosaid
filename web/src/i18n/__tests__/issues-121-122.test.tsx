@@ -204,6 +204,9 @@ describe('#122: 375px Marchés profile grid and RTL logical padding/margin', () 
     const css = readWeb('src/apps/inbox/inbox.css');
     expect(findAsymmetricPhysical(css)).toEqual([]);
     expect(css).toMatch(/\.o-inbox__panel\s*\{[^}]*padding-inline:\s*16px\s+4px;/);
-    expect(css).toMatch(/\.o-inbox__filter\s*\{[^}]*padding-inline:\s*16px\s+8px;/);
+    expect(css).toMatch(/\.o-inbox__filter\s*\{[^}]*padding-inline:\s*var\(--mo-s-5\)\s+var\(--mo-s-3\);/);
+    const tokens = readWeb('src/styles/tokens.css');
+    expect(tokens).toMatch(/--mo-s-5:\s*16px;/);
+    expect(tokens).toMatch(/--mo-s-3:\s*8px;/);
   });
 });

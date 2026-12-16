@@ -163,6 +163,22 @@
   overflow-wrap: anywhere;
 }
 [data-customer] .o-mp-notice-card { position: relative; }
+[data-customer] .o-mp-notice-card .o-mp-card__title {
+  display: block;
+  align-content: center;
+  min-block-size: var(--design-target);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--design-selected-ink);
+}
+[data-customer] .o-mp-notice-card .o-mp-card__amount {
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-radius: var(--mo-r-md);
+  background: var(--design-inset);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
 [data-customer] .o-mp-notice-card .o-mp-card__title::after { content: ""; position: absolute; inset: 0; }
 [data-customer] .o-mp-notice-card :is(button, a:not(.o-mp-card__title)) { position: relative; z-index: 1; }
 [data-customer] .o-mp-notices__amount input { border-block-end: 1px solid var(--o-color-border-strong); }
