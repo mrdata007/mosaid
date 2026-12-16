@@ -227,6 +227,14 @@ describe('Mosaid IA supervisor', () => {
     }
   });
 
+  it.each(['للمنتج X500', 'غطاء للمنتج X500', 'لاصق للمنتج 21', 'غطاء خاص بالمنتج X500'])(
+    'preserves explicit quantities when product words occur inside %s', async item => {
+      const steps = [resolve('أطلس'), quote('$customer', [{item, quantity: 2}])];
+      const { ask } = transcript(steps);
+      await expect(planTurn(ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools)).resolves.toMatchObject({steps});
+    },
+  );
+
   it('accepts multiple explicit lines and literal punctuation in codes', async () => {
     const steps = [resolve(), quote('$customer', [line, { item: 'B.2+', quantity: 5 }])];
     await expect(planTurn(transcript(steps).ask, message + ' et 5 B.2+', undefined, tools)).resolves.toMatchObject({ steps });
@@ -248,6 +256,7 @@ describe('Mosaid IA supervisor', () => {
   });
 
   it.each([
+    'Prépare un brouillon de facture depuis ce devis.', 'Prépare une facture depuis ce devis sans la valider.',
     'صاوب ليا فاتورة من هاد الديفي.', 'Prépare une facture depuis ce devis.', 'أنشئ فاتورة من عرض السعر',
   ])('asks for an order instead of implicitly converting a quote (%s)', async text => {
     for (const page of [undefined, order, { app: 'ventes', action: 'devis', recordId }]) {
