@@ -86,6 +86,7 @@ import { registerPortalRoutes } from './portal/routes.js';
 import { registerCollectionRoutes } from './collection/routes.js';
 import { registerMoneyEmail } from './collection/money-email.js';
 import { registerSalesSendRoutes } from './sales-send/routes.js';
+import { registerPurchaseSendRoutes } from './purchase-send/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -550,14 +551,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
     });
     // 1452: send a quote / confirmed invoice by e-mail from Ventes (on the person's click, PDF attached).
-    registerSalesSendRoutes(scope, {
+    const documentMail = {
       pool: deps.db,
       sessions,
       now,
       cookies,
       ipMax: config.opIpMax,
       mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
-    });
+    };
+    registerSalesSendRoutes(scope, documentMail);
+    registerPurchaseSendRoutes(scope, documentMail);
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

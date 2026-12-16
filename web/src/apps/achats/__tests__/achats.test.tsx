@@ -97,20 +97,80 @@ describe('Achats app by right', () => {
   });
 });
 
+describe('supplier mail actions', () => {
+  const url = 'POST /v1/purchases/send-document';
+  const prepared = url + '/prepare';
+  const success = { status: 200, body: { outboxId: '00000000-0000-4000-8000-000000000555', recorded: true } };
+  for (const state of ['draft', 'late'] as const) {
+    const rfq = state === 'draft';
+    const path = '/a/achats/' + (rfq ? 'demandes/' : 'bons/') + FORM_POS[state];
+    const label = rfq ? 'Envoyer par e-mail' : 'Envoyer le bon de commande par e-mail';
+
+    it(state + ' previews the supplier, Reply-To, editable message, language, PDF and sends once', async () => {
+      const r = po(state);
+      const kind = rfq ? 'rfq' : 'purchase_order';
+      const facts = {
+        id: r.id, kind, displayNumber: r.displayNumber, supplierName: r.supplierName, supplierId: r.supplierId,
+        supplierEmail: rfq ? null : 'supplier@example.test', companyName: 'TEST', companyEmail: 'buyer@example.test',
+        lastSentAt: null, canSave: true,
+      };
+      const { user, calls } = renderAt(path, { routes: { [prepared]: { status: 200, body: facts }, [url]: success } });
+      await user.click(await screen.findByRole('button', { name: label }));
+      const to = await screen.findByLabelText('E-mail du fournisseur');
+      expect(to).toHaveValue(facts.supplierEmail ?? '');
+      expect(calls(prepared)[0]!.input).toEqual({ id: r.id, kind });
+      const preview = screen.getByTestId('send-preview');
+      expect(preview).toHaveTextContent('TEST via Mosaid');
+      expect(preview).toHaveTextContent('buyer@example.test');
+      expect(preview).toHaveTextContent(rfq ? 'Demande-de-prix.pdf' : r.displayNumber + '.pdf');
+      expect(calls(url)).toHaveLength(0);
+      await user.clear(to);
+      await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+      expect(screen.getByText("Cette adresse e-mail n'est pas valide.")).toBeVisible();
+      expect(calls(url)).toHaveLength(0);
+      await user.type(to, 'edited@example.test');
+      if (rfq) await user.click(screen.getByLabelText('Enregistrer cette adresse sur la fiche fournisseur'));
+      await user.click(screen.getByRole('button', { name: 'العربية' }));
+      expect(preview).toHaveTextContent(rfq ? 'طلب عرض سعر' : 'أمر شراء');
+      const message = screen.getByLabelText('Message');
+      expect(message).toHaveAttribute('dir', 'rtl');
+      await user.clear(message);
+      await user.type(message, 'اختبار');
+      expect(preview).toHaveTextContent('اختبار');
+      await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+      await waitFor(() => expect(calls(url)).toHaveLength(1));
+      expect(calls(url)[0]!.input).toEqual({
+        id: r.id, kind, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        language: 'ar', to: 'edited@example.test', message: 'اختبار', saveToSupplier: rfq,
+      });
+      expect(calls(purchaseOrdersSend.name)).toHaveLength(0);
+    });
+
+    it(state + ' hides the email action without purchases.manage', async () => {
+      renderAt(path, { permissions: BUYER.filter((p) => p !== 'purchases.manage') });
+      await screen.findByText(po(state).supplierName, {}, { timeout: 10_000 });
+      expect(screen.queryByRole('button', { name: label })).toBeNull();
+    });
+  }
+});
+
 describe('order rules', () => {
   it('statusbar step and buttons by state (Déverrouiller / Marquer comme brouillon do not exist)', () => {
     expect(poStep(po('draft'))).toBe('draft');
+    expect(poStep({ ...po('draft'), rfqSentAt: '2026-12-16T12:00:00Z' })).toBe('sentRfq');
+    expect(poActions(po('draft')).find((a) => a.id === 'email')).toMatchObject({ needs: ['purchases.manage'], primary: true, dialog: expect.anything() });
+    expect(poActions(po('late')).find((a) => a.id === 'emailPo')).toMatchObject({ needs: ['purchases.manage'], dialog: expect.anything() });
     expect(poStep(po('late'))).toBe('purchase');
     expect(poStep(po('closed'))).toBe('done');
     expect(poStep(po('cancelled'))).toBe('cancel');
     const live = (r: PurchaseOrder | null) => poActions(r).filter((a) => !a.stub).map((a) => a.id);
-    expect(live(po('draft'))).toEqual(['printRfq', 'confirm', 'preview', 'cancel']);
-    expect(live(po('late'))).toEqual(['receive', 'preview', 'cancel', 'lock']);
+    expect(live(po('draft'))).toEqual(['email', 'printRfq', 'confirm', 'preview', 'cancel']);
+    expect(live(po('late'))).toEqual(['receive', 'emailPo', 'preview', 'cancel', 'lock']);
     // fully received, nothing billed: "Créer une facture" is the main button
-    expect(live(po('toBill'))).toEqual(['createBill', 'preview', 'cancel', 'lock']);
+    expect(live(po('toBill'))).toEqual(['emailPo', 'createBill', 'preview', 'cancel', 'lock']);
     expect(poActions(po('toBill')).find((a) => a.id === 'createBill')!.primary).toBe(true);
     // partly received and partly billable: Recevoir stays the main button
-    expect(live(po('partial'))).toEqual(['receive', 'createBill', 'preview', 'cancel', 'lock']);
+    expect(live(po('partial'))).toEqual(['receive', 'emailPo', 'createBill', 'preview', 'cancel', 'lock']);
     expect(poActions(po('partial')).find((a) => a.id === 'createBill')!.primary).toBe(false);
     expect(live(po('closed'))).toEqual(['preview']);
     expect(live(po('cancelled'))).toEqual(['preview']);
@@ -189,12 +249,17 @@ describe('order rules', () => {
   });
 
   it('the KPI tiles filter with the KPI rules (waiting / late), the list op agrees with the counts', () => {
-    expect(TILE_FILTER).toEqual({ toSend: 'draft', waiting: 'waiting', late: 'late' });
+    expect(TILE_FILTER).toEqual({ toSend: 'to_send', waiting: 'waiting', late: 'late' });
     const s = achatsServer();
     const call = <T,>(name: string, input: unknown) => (s.entries.find((e) => e.op.name === name)!.answer(input).body as { data: T }).data;
     const kpis = call<{ toSend: number; waiting: number; late: number }>(purchaseOrdersKpis.name, {});
     const count = (f: string) => call<{ total: number }>(purchaseOrdersList.name, { filters: [f], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null }).total;
     expect(count('draft')).toBe(kpis.toSend);
+    expect(count('to_send')).toBe(kpis.toSend);
+    s.pos.get(FORM_POS.draft)!.rfqSentAt = '2026-12-16T12:00:00Z';
+    expect(count('draft')).toBe(kpis.toSend);
+    expect(count('to_send')).toBe(kpis.toSend - 1);
+    expect(call<{ toSend: number }>(purchaseOrdersKpis.name, {}).toSend).toBe(kpis.toSend - 1);
     expect(count('waiting')).toBe(kpis.waiting);
     expect(count('late')).toBe(kpis.late);
   });
@@ -267,7 +332,7 @@ describe('screens', () => {
     // the activity clock of the row (activityState)
     expect(late.querySelector('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
     await user.click(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer/ }));
-    await waitFor(() => expect(router.state.location.search).toBe('?f=draft'));
+    await waitFor(() => expect(router.state.location.search).toBe('?f=to_send'));
     await waitFor(() => expect(screen.queryByRole('row', { name: /BCF-2026-0041/ })).toBeNull());
   });
 

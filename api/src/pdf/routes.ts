@@ -115,7 +115,7 @@ export interface Header {
 const frDate = (iso: string | null | undefined): string | null => (iso ? iso.split('-').reverse().join('/') : null);
 
 /** purchase_orders.get as the PDF reads it (A3d). */
-interface PoHeader {
+export interface PoHeader {
   pricesIncludeVat: boolean;
   displayNumber: string | null;
   status: string;
@@ -129,6 +129,43 @@ interface PoHeader {
   vatCentimes: number;
   totalCentimes: number;
   lines: { itemName: string; qty: string; unitPriceCentimes: number | null; vatRateBp: number | null; htCentimes: number }[];
+}
+
+export interface PoLegal {
+  companyName: string;
+  company: Record<string, unknown> | null;
+  supplier: Record<string, unknown> | null;
+}
+
+/** The RFQ is a request for the supplier's price. Keep every amount out of its PDF model. */
+export function purchasePdfDoc(kind: 'purchase_order' | 'rfq', po: PoHeader, legal: PoLegal, lang: PdfLang = 'fr'): PdfDoc {
+  const rfq = kind === 'rfq';
+  const ar = lang === 'ar';
+  const dates: [string, string][] = [];
+  const date = frDate(po.orderDate ?? po.createdAt.slice(0, 10));
+  if (date) dates.push([ar ? 'التاريخ' : 'Date', date]);
+  const expected = frDate(po.expectedDate);
+  if (expected) dates.push([ar ? 'التسليم المتوقع' : 'Livraison prévue', expected]);
+  if (po.supplierRef) dates.push([ar ? 'مرجع المورد' : 'Réf. fournisseur', po.supplierRef]);
+  const draft = !rfq && po.status === 'draft';
+  return {
+    lang,
+    title: rfq ? (ar ? 'طلب عرض سعر' : 'Demande de prix') : (ar ? 'أمر شراء' : 'Bon de commande'),
+    number: draft ? null : po.displayNumber,
+    dates,
+    draft,
+    cancelled: po.status === 'cancelled',
+    seller: partyOf(legal.company, legal.companyName, lang),
+    buyer: partyOf(legal.supplier, po.supplierName, lang),
+    lines: po.lines.map((l) => ({
+      description: l.itemName,
+      qty: l.qty,
+      ...(rfq ? {} : { unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes }),
+    })),
+    unitPriceBasis: rfq ? null : po.pricesIncludeVat ? 'TTC' : 'HT',
+    totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
+    creationDate: new Date(po.createdAt),
+  };
 }
 
 /** documents.legal as the PDF reads it. */
@@ -380,35 +417,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       // carries the draft mark; a request never does (it is a draft by nature). Cancelled -> ANNULÉ.
       const po = (await runOp(exec, ops.purchase, token, { purchaseOrderId: id })) as PoHeader | null;
       if (!po) return reply.code(404).send({ code: 'not_found' });
-      const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as {
-        companyName: string;
-        company: Record<string, unknown> | null;
-        supplier: Record<string, unknown> | null;
-      };
-      const rfq = kind === 'rfq';
-      const dates: [string, string][] = [];
-      const date = frDate(po.orderDate ?? po.createdAt.slice(0, 10));
-      if (date) dates.push(['Date', date]);
-      const expected = frDate(po.expectedDate);
-      if (expected) dates.push(['Livraison prévue', expected]);
-      if (po.supplierRef) dates.push(['Réf. fournisseur', po.supplierRef]);
-      const draft = !rfq && po.status === 'draft';
-      const doc: PdfDoc = {
-        title: rfq ? 'Demande de prix' : 'Bon de commande',
-        // BCF-YYYY-NNNN from the database (0099); none before confirmation.
-        number: draft ? null : po.displayNumber,
-        dates,
-        draft,
-        cancelled: po.status === 'cancelled',
-        seller: partyOf(legal.company, legal.companyName),
-        buyer: partyOf(legal.supplier, po.supplierName),
-        // Typed-total lines (priceSource typed_total) have no unit price / rate: printed as a dash.
-        lines: po.lines.map((l) => ({ description: l.itemName, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
-        unitPriceBasis: po.pricesIncludeVat ? 'TTC' : 'HT',
-        totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
-        creationDate: new Date(po.createdAt),
-      };
-      const bytes = await renderPdf(doc);
+      const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as PoLegal;
+      const bytes = await renderPdf(purchasePdfDoc(kind, po, legal));
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       return saveFixed(token, orderFileId(id, sha256, deps.idKey, kind), bytes, sha256);
     }
