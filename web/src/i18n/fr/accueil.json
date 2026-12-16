@@ -64,7 +64,7 @@
     "postedInvoices": "Factures clients validées",
     "recordedInstruments": "Chèques et LCN enregistrés",
     "progress": "{{current}} sur {{threshold}}",
-    "openingBalances": "Les factures réglées comptent aussi. Les soldes d’ouverture sont exclus.",
+    "openingBalances": "Le nombre d’impayés peut être différent. Les factures validées que vous pouvez consulter comptent, même si elles sont réglées. Les soldes d’ouverture sont exclus, tout comme les factures datées après aujourd’hui.",
     "progressUnavailable": "Décompte indisponible. Actualisez le résumé.",
     "requestAccess": "Demandez au responsable l’accès aux factures clients pour activer le résumé.",
     "quiet": "Aucune échéance à signaler dans les données saisies.",
