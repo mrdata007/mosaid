@@ -73,7 +73,7 @@ it.each(cases)('warehouse transfer $lang — $expected', async ({ lang, message,
   expect(action.preview.diff[1]).toMatchObject({ before: 'Central', after: 'Nord' });
   expect(await movements()).toEqual(before);
   expect(await drafts()).toEqual([]);
-  if (expected === 'stale') await db.asAdmin(q => q("UPDATE locations SET name='Est' WHERE id=$1", [target!.id]));
+  if (expected === 'stale') await db.asAdmin(q => q("UPDATE locations SET name='Est' WHERE company_id=$1 AND id=$2", [companyId, target!.id]));
   const event = randomUUID();
   const decide = () => decideAction(exec, token, tools, action.id, expected === 'rejected' ? 'reject' : 'approve', event, signal);
   const result = await decide();
