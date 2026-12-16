@@ -1,3 +1,4 @@
+import { prepareReceipt } from './receipt.js';
 import { AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
 import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
 import { isAiChannel } from '../../../ai/channel.js';
@@ -30,17 +31,18 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
   };
 }
 
-async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang): Promise<Prepared> {
+async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang, now: Date): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'draftReceipt' | 'acceptQuote' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftReceipt' ? 'purchases.manage' : kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -49,7 +51,7 @@ function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 
     async propose(ctx: Context, input: Input<K>) {
       return runtime.read(ctx, async tx => {
         const snapshot: string[] = [];
-        const {preview, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang);
+        const {preview, payload} = await prepare(kind, input, reader(kind, tx, ctx.signal, snapshot), ctx.lang, ctx.now());
         return {preview:AgentPreview.parse({...preview, needsPin}), sourceDigest: fingerprint(name, {snapshot, payload})};
       });
     },
@@ -70,7 +72,7 @@ function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 
       const snapshot: string[] = [];
       let current: Prepared;
       try {
-        current = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal, snapshot), stored.lang);
+        current = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal, snapshot), stored.lang, ctx.now());
       } catch (e) {
         if (e instanceof ToolStop) throw new ToolStop('stale_proposal');
         throw e;
@@ -85,7 +87,7 @@ function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 
         return {resultRefs:[{type:'sales_order',id:orderId}]};
       }
       const result = z.object({id:z.uuid()}).parse(answer);
-      return {resultRefs:[{type:kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
+      return {resultRefs:[{type:kind === 'draftReceipt' ? 'receipt' : kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
     },
   };
   return defineTool(definition);
@@ -128,6 +130,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
+  draftReceipt:writeTool('draftReceipt', runtime),
   draftInvoice:writeTool('draftInvoice', runtime),
   inspectInvoice:readTool('inspectInvoice', runtime),
 });
