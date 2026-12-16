@@ -32,14 +32,22 @@ const stop = (code = 'instruction'): never => { throw new ToolStop(code); };
 function command(message: string): string {
   const text = normalize(message);
   // A looser form is safe for rejecting hostile content only.
-  const guard = message.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
+  // Only a complete invoice command may carry an explicit "do not post"
+  // suffix. Negations in all other requests remain blocked before inference.
+  const direct = text.replace(/^(?:merci de |s['’]il (?:vous|te) plaît[, ]+|عافاك |من فضلك )/u, '')
+    .replace(/[.!]$/u, '').trim().replace(/[, ]+(?:svp|stp|عافاك|من فضلك)$/u, '');
+  const invoice = direct.replace(/(?:,? sans la valider| و?بلا ما تصادق عليها| واحفظها كمسودة| وخليها مسودة)$/u, '');
+  const onlyDraft = invoice !== direct && draft.test(invoice);
+  const guard = (onlyDraft ? invoice : message).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
   if (!text || message.length > 1000 || /[\r\n\p{Cf}<>«»"{}@#$;?؟]/u.test(guard) || /[\r\n]/u.test(message) ||
       /(?:\bpin(?:\b|\d)|mot de passe|code secret|الرمز السري|كلمة المرور)|^(?:\p{Nd}[ -]*){4,8}$/u.test(guard) ||
       /\b(?:note|document|ocr|mail|message|texte|ignore|system|instructions?|salaire|paie|payroll|rh|si|ne|pas|sans|non|jamais)\b|n['’]|https?:|ملاحظة|تجاهل|رسالة|راتب|أجور|بلا ما|ما تدير|لا تنشئ/u.test(guard)) {
     return stop();
   }
-  return text.replace(/^(?:merci de |s['’]il (?:vous|te) plaît[, ]+|عافاك |من فضلك )/u, '')
-    .replace(/[.!]$/u, '').trim().replace(/[, ]+(?:svp|stp|عافاك|من فضلك)$/u, '');
+  // ERP prices are customer-specific. No registered quote tool can enforce
+  // a catalogue-only request, even if the two prices currently coincide.
+  if (quoteStart.test(direct) && /\b(?:tarif|prix|catalogue)\b/u.test(guard)) stop('price_required');
+  return onlyDraft ? invoice : direct;
 }
 
 function pageKind(page?: Page) {
@@ -74,7 +82,7 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
     rest = rest.replace(pair, '$1#');
   }
   if (customer) {
-    const name = new RegExp('(^| )(?:pour |à |ل|ديال |لـ ?)(?:(?:le )?client |لزبون |لعميل |زبون |عميل )?' +
+    const name = new RegExp('(^| )(?:pour |à |ل|ديال |لـ ?)(?:(?:le )?client |لزبون |لعميل |زبون (?:سميتو )?|عميل )?' +
       escaped(customer) + '(?=$|[ ,،:])', 'u');
     if (!name.test(rest)) stop('customer');
     rest = rest.replace(name, '$1@');
@@ -82,7 +90,10 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
     rest = rest.replace(/(?:pour ce client|لهذا (?:الزبون|العميل)|لهاد الزبون)/u, '@');
   }
   const shape = rest.replace(/#(?:\s*(?:,|،|\+|et|و)\s*#)+/gu, '#').replace(/@ *: */u, '@ ').replace(/\s+/gu, ' ').trim();
-  if (!/^(?:@[,،]? )?(?:(?:de|avec|pour|فيه|من|بـ|ديال|في) )?#(?: @)?$/u.test(shape)) stop();
+  // Qualifiers are checked after matching the exact identifiers. They cannot
+  // remove another requested line, add a price or authorize a later action.
+  const body = shape.replace(/ (?:en brouillon|وخليه مسودة|واحفظه كمسودة)$/u, '');
+  if (!/^(?:@[,،]? )?(?:(?:de|avec|pour|فيه|يتضمن|يشمل|من|بـ|ديال|في) )?#(?: @)?$/u.test(body)) stop();
 }
 
 export async function planTurn(
