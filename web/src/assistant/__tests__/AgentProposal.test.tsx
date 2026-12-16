@@ -184,11 +184,17 @@ it.each([true, false])('links the pending queue only with payment rights (%s)', 
   else expect(screen.queryByRole('link')).toBeNull();
 });
 
-it.each([true, false])('links the transfer draft queue only with stock visibility (%s)', async allowed => {
+it.each([
+  { allowed: true, arabic: false },
+  { allowed: false, arabic: false },
+  { allowed: true, arabic: true },
+  { allowed: false, arabic: true },
+])('links the transfer draft queue only with stock visibility ($allowed, Arabic $arabic)', async ({ allowed, arabic }) => {
+  if (arabic) await setLanguage('ar', document, '');
   const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'ai_draft', id: quoteId }] } };
   const { onResolved } = show({ [approve]: draft }, true, false, allowed);
-  fireEvent.click(await screen.findByRole('button', { name: 'Approuver' }));
+  fireEvent.click(await screen.findByRole('button', { name: arabic ? 'الموافقة' : 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
-  if (allowed) expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/inbox/propositions-ia');
+  if (allowed) expect(await screen.findByRole('link', { name: arabic ? 'فتح اقتراحات Mosaid IA' : 'Ouvrir les propositions de Mosaid IA' })).toHaveAttribute('href', '/a/inbox/propositions-ia');
   else expect(screen.queryByRole('link')).toBeNull();
 });
