@@ -31,7 +31,7 @@ function show(routes: RouteFixtures, canRead = true) {
           <AgentProposal id={id} preview={{
             title: 'Devis', summary: ['Atlas <img onerror=alert(1)>'], reversible: false, needsPin: true,
             diff: [{ field: 'qty', label: 'Quantité', before: '1', after: '2' }],
-            amounts: [{ label: 'TTC', centimes: 123456, currency: 'MAD' }],
+            amounts: [{ label: 'TTC', centimes: 123456, currency: 'DHS' }],
             records: [{ type: 'quote', id: null, label: 'Brouillon', route: '//example.invalid', change: 'create' }],
           }} onResolved={onResolved} />
         </PermissionsProvider>
@@ -125,7 +125,7 @@ it('keeps the originating turn visible until the approval returns, then shows th
   const frame = (kind: string, body: object) => 'event: ' + kind + '\ndata: ' + JSON.stringify(body) + '\n\n';
   const stream = (body: string) => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
   const preview = {
-    title: 'Devis', summary: ['Atlas'], diff: [], amounts: [{ label: 'TTC', centimes: 2400, currency: 'MAD' }],
+    title: 'Devis', summary: ['Atlas'], diff: [], amounts: [{ label: 'TTC', centimes: 2400, currency: 'EUR' }],
     records: [], needsPin: false, reversible: true,
   };
   const send = vi.fn().mockResolvedValueOnce(stream(
@@ -147,6 +147,7 @@ it('keeps the originating turn visible until the approval returns, then shows th
     fireEvent.click(screen.getByTestId('agent-send'));
   }
   await request('Prépare un devis pour Atlas avec 2 S1');
+  expect(await screen.findByText('24,00 EUR')).toBeVisible();
   fireEvent.click(await screen.findByTestId('agent-approve'));
   const next = screen.getByRole('button', { name: 'Autre demande' });
   const chat = screen.getByRole('button', { name: 'Retour au chat' });

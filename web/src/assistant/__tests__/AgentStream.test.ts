@@ -5,7 +5,7 @@ const threadId = '47f0d947-9ba5-4ed1-8a96-9bf06aef837c';
 const id = '7538a132-38c4-4ecc-9995-4d1a6ed26cee';
 const input = { messageId: '76064f21-97be-4711-93c4-1e801861990b', message: 'Crée un devis', language: 'fr' as const };
 const preview = {
-  title: 'مسودة عرض السعر', summary: ['أحمد'], diff: [], amounts: [{ label: 'TTC', centimes: 1200, currency: 'MAD' }],
+  title: 'مسودة عرض السعر', summary: ['أحمد'], diff: [], amounts: [{ label: 'TTC', centimes: 1200, currency: 'EUR' }],
   records: [{ type: 'quote', id: null, change: 'create', label: 'Devis', route: '/a/ventes/devis' }],
   reversible: true, needsPin: false,
 };

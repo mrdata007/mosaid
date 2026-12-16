@@ -12,6 +12,14 @@ import { useSession } from '../auth/session';
 import { withStepUp } from '../auth/step-up';
 import { formatBigIntMoney } from '../i18n/format';
 import { usePermissions, useShellConfig } from '../shell/context';
+import { parseMoney } from '../views/form/parse';
+
+// The form parser owns the accepted dirham suffixes. Probe only the suffix
+// so large amounts stay in integer centimes and foreign codes stay visible.
+function proposalMoney(centimes: number, currency: string): string {
+  const local = parseMoney('0 ' + currency) === 0;
+  return formatBigIntMoney(BigInt(centimes), local ? undefined : currency);
+}
 
 type Props = { id: string; preview: z.infer<typeof AgentPreview>; onResolved: (state: string) => void; onPending?: (pending: boolean) => void };
 type Decision = 'approve' | 'reject';
@@ -107,7 +115,7 @@ function Proposal({ id, preview, onResolved, onPending }: Props) {
         {preview.amounts.map((a, i) => <div key={i} style={{ ...pair, fontWeight: i === preview.amounts.length - 1 ? 700 : 400 }}>
           <dt><bdi>{a.label}</bdi></dt>
           <dd style={{ margin: 0, fontVariantNumeric: 'tabular-nums' }}>
-            <bdi dir="ltr">{formatBigIntMoney(BigInt(a.centimes), a.currency === 'MAD' ? undefined : a.currency)}</bdi>
+            <bdi dir="ltr">{proposalMoney(a.centimes, a.currency)}</bdi>
           </dd>
         </div>)}
       </dl>}
