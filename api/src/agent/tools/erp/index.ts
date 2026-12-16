@@ -1,10 +1,11 @@
+import { prepareJournal } from './journal.js';
 import { prepareTransfer } from './transfer.js';
 import { prepareInboxBill } from './inbox-bill.js';
 import { prepareReceipt } from './receipt.js';
 import { paymentTool } from './payment.js';
 import { parsePurchaseRequest } from '../../purchase-request.js';
 import { preparePurchase } from './purchase.js';
-import { purchaseOrdersGet, AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
+import { ledgerOdDrafts, purchaseOrdersGet, AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
 import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
 import { isAiChannel } from '../../../ai/channel.js';
 import type { BatchTx } from '../../../executor.js';
@@ -39,6 +40,7 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
 async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang, now: Date): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'draftJournal') return prepareJournal(read, lang, command.input.request, now);
   if (command.kind === 'draftTransfer') return prepareTransfer(read, lang, command.input);
   if (command.kind === 'draftInboxBill') return prepareInboxBill(read, lang, command.input.itemId);
   if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
@@ -50,11 +52,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'draftTransfer' | 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'draftJournal' | 'draftTransfer' | 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'draftTransfer' || kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftJournal' ? 'ledger.post_manual' : kind === 'draftTransfer' || kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -103,6 +105,14 @@ function writeTool<K extends 'draftTransfer' | 'draftPurchaseOrder' | 'draftInbo
         return {resultRefs:[{type:'sales_order',id:orderId}]};
       }
       const result = z.object({id:z.uuid()}).parse(answer);
+      if (kind === 'draftJournal') {
+        const drafts = await reader(kind, tx, ctx.signal)(ledgerOdDrafts, {});
+        const draft = drafts.find(d => d.id === result.id);
+        if (!draft || draft.date !== current.payload.date || draft.debitAccountId !== current.payload.debitAccountId ||
+            draft.creditAccountId !== current.payload.creditAccountId || draft.amountCentimes !== current.payload.amountCentimes)
+          throw new ToolStop('stale_proposal');
+        return { resultRefs: [{ type: 'journal_draft', id: result.id }] };
+      }
       if (kind === 'draftPurchaseOrder') {
         const args = erpSales.draftPurchaseOrder.input.parse(stored.logicalInput);
         const parsed = parsePurchaseRequest(args.request);
@@ -159,6 +169,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
+  draftJournal:writeTool('draftJournal', runtime),
   draftTransfer:writeTool('draftTransfer', runtime),
   draftPurchaseOrder:writeTool('draftPurchaseOrder', runtime),
   draftInboxBill:writeTool('draftInboxBill', runtime),

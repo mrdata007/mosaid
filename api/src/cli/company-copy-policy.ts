@@ -118,6 +118,8 @@ export const skippedTables = {
     'inbox_upload_links',
     // 1310: Mosaid IA proposals wait for a person of the live company; a test copy starts with none
     'ai_drafts',
+    // 1553: only the live company reviews OD suggestions. Posted entries are copied separately.
+    'ledger_od_drafts',
     // 1535: Mosaid IA agent threads, traces and pending actions belong to the live company's users; a test copy starts with none
     'agent_threads',
     'agent_steps',

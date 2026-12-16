@@ -137,6 +137,13 @@ function Proposal({ id, preview, onResolved, onPending }: Props) {
         {pending ? t('pending') : result && result.state !== 'committing' ? <strong>{t(result.state)}</strong> : null}
       </div>
       {result?.resultRefs.map(ref => {
+        if (ref.type === 'journal_draft') {
+          const journal = findAction(apps, 'comptabilite', 'journal-cgnc');
+          if (!journal || !granted.has('ledger.post_manual') || !granted.has('ledger.view') ||
+              !grantsApp(granted, journal.app) || !grantsAction(granted, journal.action)) return null;
+          return <Link className="mo-asst-budget__cta" key={ref.type + ref.id}
+            to="/a/comptabilite/journal-cgnc?new=OD">{t('openOdDrafts')}</Link>;
+        }
         if (ref.type === 'ai_draft') {
           const queue = findAction(apps, 'inbox', 'propositions-ia');
           if (!granted.has('stock.view_movements') || !queue || !grantsApp(granted, queue.app) || !grantsAction(granted, queue.action)) return null;
