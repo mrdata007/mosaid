@@ -1,3 +1,4 @@
+import { isStockCountRequest } from './stock-count-request.js';
 import { parsePaymentRequest } from './payment-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
 import { AGENT_BUDGETS, type AgentName, type ToolDef } from './types.js';
@@ -206,6 +207,12 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (isStockCountRequest(message)) {
+    const tool = tools.get('erp.draft_stock_count');
+    if (tool?.name !== 'erp.draft_stock_count' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: {} }] };
+  }
   // Keep collection details local. A model cannot select this tool or its arguments.
   const payment = parsePaymentRequest(message);
   if (payment) {

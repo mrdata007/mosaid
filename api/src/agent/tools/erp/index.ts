@@ -1,3 +1,4 @@
+import { prepareStockCount } from './stock-count.js';
 import { paymentTool } from './payment.js';
 import { AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
 import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
@@ -34,14 +35,15 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
 async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'draftStockCount') return prepareStockCount(read, lang);
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'draftStockCount' | 'acceptQuote' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftStockCount' ? 'stock.post' : kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -81,6 +83,10 @@ function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 
           fingerprint(name, {...current.preview, needsPin}) !== fingerprint(name, preview)) throw new ToolStop('stale_proposal');
       ctx.signal.throwIfAborted();
       const answer = await tx.run(entry, {...current.payload, clientEventId:event});
+      if (kind === 'draftStockCount') {
+        const { countId } = z.strictObject({ countId: z.uuid() }).parse(answer);
+        return { resultRefs: [{ type: 'stock_count', id: countId }] };
+      }
       if (kind === 'acceptQuote') {
         const {orderId} = z.object({orderId:z.uuid()}).parse(answer);
         return {resultRefs:[{type:'sales_order',id:orderId}]};
@@ -130,6 +136,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
+  draftStockCount:writeTool('draftStockCount', runtime),
   draftInvoice:writeTool('draftInvoice', runtime),
   inspectInvoice:readTool('inspectInvoice', runtime),
 });
