@@ -15,7 +15,7 @@ export async function prepareContactPhone(read: ReadOp, lang: Lang,
   const row = await contact(read, kind, partnerId);
   if (!row || row.id !== partnerId) throw new ToolStop('not_found');
   if (!row.active || row.phone === phone) throw new ToolStop('invalid_transition');
-  if (!row.name.trim() || row.name.length > 100 || /[\p{C}\p{Zl}\p{Zp}]/u.test(row.name) ||
+  if (!row.name.trim() || row.name.length > 100 || /[\p{C}\p{Zl}\p{Zp}]|(?![0-9])\p{Nd}/u.test(row.name) ||
       (row.phone !== null && !/^[+()0-9 .-]{1,40}$/u.test(row.phone))) throw new ToolStop('invalid_input');
   const supplier = kind === 'supplier';
   const ar = lang === 'ar';

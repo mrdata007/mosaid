@@ -17,6 +17,8 @@ afterAll(async () => { await db?.db.close(); });
 const fr = 'Remplace le téléphone de ce client par 0612345678';
 const cases = [
   ['fr', 'customer', fr, 'record'],
+  ['ar', 'customer', fr, 'invalid_input'],
+  ['ar', 'supplier', 'Change le téléphone de ce fournisseur en 0612345678', 'invalid_input'],
   ['fr', 'customer', fr, 'executed'],
   ['ar', 'supplier', 'غيّر رقم هاتف هذا المورد إلى ٠٦١٢٣٤٥٦٧٨', 'executed'],
   ['ary', 'customer', 'بدل نمرة هاد الزبون ب 0612345678', 'executed'],
@@ -34,7 +36,7 @@ it.each(cases)('contact phone %s %s %s — %s', async (lang, kind, message, expe
   };
   await db.asAdmin(q => q("UPDATE companies SET agent_actions=true, text_chat=true, text_chat_notice='2026-11-28' WHERE id=$1", [companyId]));
   const [row] = await db.asUser(c.as('owner'), q => q<{ id: string }>(
-    `SELECT app.create_${kind}('Atlas', 'ph/demo', '{"phone":"0522000000"}'::jsonb) AS id`));
+    `SELECT app.create_${kind}($1, 'ph/demo', '{"phone":"0522000000"}'::jsonb) AS id`, [expected === 'invalid_input' ? 'Atlas ٢' : 'Atlas']));
   const id = row!.id;
   const phone = async () => (await db.asAdmin(q => q<{ phone: string }>(
     `SELECT phone FROM ${kind}s WHERE company_id=$1 AND id=$2`, [companyId, id])))[0]!.phone;
@@ -59,7 +61,7 @@ it.each(cases)('contact phone %s %s %s — %s', async (lang, kind, message, expe
       if (event === 'result') results.push({ state: data.state, code: data.code });
     });
   })();
-  if (expected === 'record') {
+  if (expected === 'record' || expected === 'invalid_input') {
     expect(results).toEqual([{ state: 'blocked', code: expected }]);
     expect(actions).toEqual([]);
     expect(asks).toEqual([]);
