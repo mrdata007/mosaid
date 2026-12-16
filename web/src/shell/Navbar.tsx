@@ -176,7 +176,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
     <div className="o-navbar__burger">
       <Dropdown label={t('sectionsNamed')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
         {(close) => <>
-          {app.id === 'finance' && menu.length > 0 && <div className="o-menu__header" aria-hidden="true"><FinanceName /></div>}
+          {app.id === 'finance' && menu.length > 0 && <div className="o-menu__header"><FinanceName /></div>}
           <MenuItems app={app} nodes={menu} close={close} depth={0} icons />
         </>}
       </Dropdown>

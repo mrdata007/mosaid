@@ -97,34 +97,62 @@ for (const lang of ['fr', 'ar'] as const) {
       ],
     });
     const activate = (el: Locator) => isMobile ? el.tap() : el.click();
-    const beta = lang === 'ar' ? 'تجريبي' : 'Bêta';
+    const beta = lang === 'ar' ? 'تجريبي' : 'Beta';
+    const brand = `Mosaid Finance, ${beta}`;
     async function checkName(container: Locator) {
-      await expect(container).toContainText('Mosaid Finance');
+      await expect(container.locator('.o-finance-name > bdi')).toHaveText('Mosaid Finance');
       const badge = container.locator('.o-finance-beta');
       await expect(badge).toBeVisible();
       await expect(badge).toHaveText(beta);
+      await page.evaluate(() => document.fonts.ready);
+      const fit = await badge.evaluate(tag => {
+        const name = tag.parentElement!.querySelector('bdi')!;
+        const a = name.getBoundingClientRect();
+        const b = tag.getBoundingClientRect();
+        const row = tag.parentElement!.getBoundingClientRect();
+        return {
+          offset: Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          ratio: parseFloat(getComputedStyle(tag).fontSize) / parseFloat(getComputedStyle(name).fontSize),
+          inside: b.left >= row.left - 1 && b.right <= row.right + 1 && tag.scrollWidth <= tag.clientWidth + 1,
+          follows: document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right,
+        };
+      });
+      expect(fit.offset).toBeLessThanOrEqual(1);
+      expect(fit.ratio).toBeGreaterThanOrEqual(0.6);
+      expect(fit.ratio).toBeLessThanOrEqual(0.65);
+      expect(fit.inside && fit.follows).toBe(true);
     }
     await page.goto(`/apps?lang=${lang}`);
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
     const tile = page.locator('.o-app[href="/a/finance/resume"]');
+    await expect(tile).toHaveAccessibleName(brand);
     await checkName(tile.locator('.o-app__caption'));
+    const rail = page.locator('.design-destinations a[href="/a/finance/resume"]');
+    if (await rail.locator('.o-finance-name').isVisible()) {
+      await expect(rail).toHaveAccessibleName(new RegExp(brand));
+      await checkName(rail);
+    }
     await activate(tile);
     await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
     await checkName(page.locator('.design-heading'));
+    await expect(page.locator('.design-heading a')).toHaveAccessibleName(new RegExp(brand));
     const menu = page.locator('.o-navbar__burger');
     if (await menu.isVisible()) {
       const toggle = menu.locator('button[aria-expanded]');
       await activate(toggle);
       await checkName(menu.locator('.o-menu__header'));
+      await expect(menu.getByRole('menuitem')).toHaveText(lang === 'ar'
+        ? ['ملخص أسبوعي', 'ذمم العملاء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']
+        : ['Synthèse hebdomadaire', 'Créances clients', 'Chèques et LCN', 'Prévision de trésorerie (13 semaines)']);
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    } else {
-      await expect(page.locator('.o-finance-beta:visible')).toHaveCount(1);
+    } else if (await rail.locator('.o-finance-name').isVisible()) {
+      await checkName(rail);
     }
     const support = page.locator('.o-finance-support a');
     await expect(support).toBeVisible();
     await expect(support).toHaveAttribute('href', /^(?:https:\/\/wa\.me\/\d{8,15}|mailto:contact@mosaid\.ma\?subject=Mosaid%20Finance)$/);
-    const card = page.getByRole('region', { name: lang === 'ar' ? 'أموالك هذا الأسبوع' : 'Votre argent cette semaine' });
+    const card = page.getByRole('region', { name: lang === 'ar' ? 'ملخص أسبوعي' : 'Synthèse hebdomadaire' });
     await expect(card).toContainText('14/12/2026 – 20/12/2026');
     const consent = card.getByRole('checkbox', { name: lang === 'ar' ? /تلقي رابط/ : /Recevoir le lien/ });
     await expect(consent).toBeVisible();
@@ -224,13 +252,13 @@ for (const lang of ['fr', 'ar'] as const) {
 
     expect(calls(moneyReceivables.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'creances');
-    const balances = page.getByRole('region', { name: lang === 'ar' ? 'من يدين لي وكم؟' : 'Qui me doit quoi ?' });
+    const balances = page.getByRole('region', { name: lang === 'ar' ? 'ذمم العملاء المدينة' : 'Créances clients' });
     await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
     await expect(balances).not.toContainText('0,00 DH');
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);
     expect(calls(moneyInstrumentExposure.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'instruments');
-    const instruments = page.getByRole('region', { name: lang === 'ar' ? 'شيكات وكمبيالات الزبائن' : 'Chèques et LCN clients' });
+    const instruments = page.getByRole('region', { name: lang === 'ar' ? 'الشيكات والكمبيالات' : 'Chèques et LCN' });
     await expect(instruments).toContainText(lang === 'ar' ? 'ستظهر هنا شيكات' : 'apparaîtront ici');
     await expect(instruments).not.toContainText('0,00 DH');
     expect(calls(moneyInstrumentExposure.name)).toEqual([{}]);
