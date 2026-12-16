@@ -164,9 +164,11 @@ describe('Mosaid IA supervisor', () => {
   );
 
   it.each(['S2.', 'B.2+', 'Table Rouge.'])('asks for missing quantity before planning %s', async item => {
-    const { ask, events } = transcript([]);
-    await expect(planTurn(ask, 'جهّز عرض سعر لأطلس للمنتج ' + item, undefined, tools)).rejects.toThrow('quantity');
-    expect(events).toEqual([]);
+    for (const name of ['أطلس', 'أطلس 2', 'Atlas-Nord', 'Atlas & Fils']) {
+      const { ask, events } = transcript([]);
+      await expect(planTurn(ask, 'جهّز عرض سعر ل' + name + ' للمنتج ' + item, undefined, tools)).rejects.toThrow('quantity');
+      expect(events).toEqual([]);
+    }
   });
 
   it('accepts multiple explicit lines and literal punctuation in codes', async () => {

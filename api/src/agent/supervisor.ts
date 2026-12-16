@@ -142,7 +142,7 @@ export async function planTurn(
   const direct = command(message);
   const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;
   const catalogueOnly = text !== direct;
-  if (quoteStart.test(text) && /^ل[\p{L}\p{M} ]+ للمنتج .{1,100}$/u.test(text.replace(quoteStart, '').trim())) stop('quantity');
+  if (quoteStart.test(text) && /^ل.+?\s+للمنتج\s+.+$/u.test(text.replace(quoteStart, '').trim())) stop('quantity');
   const newCustomer = requestedCustomer(message);
   if (!newCustomer && !quoteStart.test(text) && !lookup.test(text) && !draft.test(text) && !inspect.test(text) &&
       text !== 'facture cette commande') return stop();
