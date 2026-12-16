@@ -63,6 +63,7 @@ function payment(c: InvoicingCo, method: 'cheque' | 'lcn' | 'transfer', amount: 
 
 it('keeps the switch and both history thresholds scoped to the current owner', async () => {
   const c = await seedInvoicing(db, 'Weekly gate');
+  await admin('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]);
   expect(await summary(c)).toMatchObject({ state: 'off', facts: [] });
   await enable(c);
   for (let i = 0; i < 4; i++) await invoice(c, '2026-10-30', [20000]);
