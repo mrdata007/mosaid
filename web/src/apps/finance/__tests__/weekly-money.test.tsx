@@ -127,6 +127,16 @@ describe('WeeklyMoneyBrief', () => {
     expect(within(card).queryByRole('link')).toBeNull();
   });
 
+  it.each(['fr', 'ar'] as const)('explains the posted invoice count independently of unpaid items in %s', async lang => {
+    await setLanguage(lang);
+    show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: 4, instruments: 0 } }));
+    const card = await screen.findByRole('region');
+    expect(card).toHaveTextContent(lang === 'fr' ? '4 sur 5' : '4 من 5');
+    expect(card).toHaveTextContent(lang === 'fr' ? 'Le nombre d’impayés peut être différent' : 'قد يختلف هذا العدد');
+    expect(card).toHaveTextContent(lang === 'fr' ? 'même si elles sont réglées' : 'حتى المسددة منها');
+    expect(card).toHaveTextContent(lang === 'fr' ? 'Les soldes d’ouverture sont exclus' : 'لا نحتسب الأرصدة الافتتاحية');
+  });
+
   it('omits invoice history when only cheques or LCN are visible', async () => {
     await setLanguage('ar');
     show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: null, instruments: 1 } }));
