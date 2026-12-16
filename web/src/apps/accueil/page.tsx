@@ -41,6 +41,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { FinanceName } from '../../shell/FinanceName';
+import { firstAction, grantsApp } from '../registry';
 import { ControlPanel } from '../../views/ControlPanel';
 import {
   BuildingIcon,
@@ -482,7 +483,8 @@ export function AccueilPage() {
   // The strip opens collections when available, otherwise just overdue invoices.
   const chase = urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'relances' }) : null;
   const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
-  const finance = targetUrl(apps, granted, { app: 'finance', action: 'resume' });
+  const financeApp = apps.find(app => app.id === 'finance');
+  const finance = financeApp && grantsApp(granted, financeApp) ? firstAction(financeApp, granted) : null;
   const today = (
     <>
       <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
@@ -490,7 +492,7 @@ export function AccueilPage() {
         <ProfilePanel canSeeActivities={w.activities} />
         <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
       </aside>
-      {finance && <Link className="o-btn o-btn--secondary" to={finance}><FinanceName /></Link>}
+      {finance && <Link className="o-btn o-btn--secondary" to={`/a/finance/${finance}`}><FinanceName /></Link>}
     </>
   );
   const body = () => {

@@ -44,7 +44,7 @@ export const PARTNERS_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'all' AND (c.search_text LIKE ALL ((SELECT sq.p FROM sq)::text[])
                          OR (length((SELECT sq.d FROM sq)) >= 6 AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)))
-                    OR ($3::text = 'name' AND strpos(app.search_fold(c.name), (SELECT sq.t FROM sq)) > 0)
+                    OR ($3::text = 'name' AND strpos(app.search_fold(normalize(c.name, NFC)), app.search_fold(normalize($4::text, NFC))) > 0)
                     OR ($3::text = 'phone' AND (SELECT sq.d FROM sq) <> '' AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)
                     OR ($3::text = 'city' AND strpos(app.search_fold(c.city), (SELECT sq.t FROM sq)) > 0)
                     OR ($3::text = 'ice' AND c.ice = $4::text))
@@ -145,8 +145,8 @@ export const PARTNERS_ENTRIES = [
   }),
   // No photoPath: the shared placeholder (the column stays NOT NULL; verdict V4 §6).
   registerOp(customersCreate, {
-    sql: `SELECT app.create_customer($1, $2, $3::jsonb)::text AS id`,
-    params: (i) => [i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
+    sql: `SELECT app.create_customer_once($1::uuid, $2, $3, $4::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId ?? null, i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
     guard: { permission: 'partners.edit' },
     map: idOf,
   }),

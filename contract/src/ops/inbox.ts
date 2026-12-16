@@ -154,8 +154,15 @@ export const inboxCounts = defineOp({
 /** inbox.submit or inbox.view; an item the caller may not see -> not_found. */
 export const inboxGet = defineOp({
   name: 'inbox.get',
-  input: z.strictObject({ id: Id }),
-  output: InboxItem,
+  input: z.strictObject({ id: Id, includeArithmetic: z.boolean().optional() }),
+  output: InboxItem.extend({
+    /** Only on request for a visible supplier invoice. Never changes its workflow. */
+    arithmetic: z.strictObject({
+      status: z.enum(['valid', 'incomplete', 'mismatch']),
+      codes: z.array(z.enum(['missing', 'invalid_amount', 'invalid_quantity', 'invalid_rate',
+        'line_mismatch', 'subtotal_mismatch', 'vat_mismatch', 'total_mismatch', 'lines_total_mismatch'])),
+    }).optional(),
+  }),
   shop: true,
 });
 
@@ -372,6 +379,7 @@ export const InboxReading = z.strictObject({
       dueDate: Day.optional(),
       totalCentimes: Centimes.optional(),
       vatCentimes: Centimes.optional(),
+      htCentimes: Centimes.optional(),
     })
     .default({}),
   confidence: z
@@ -381,6 +389,11 @@ export const InboxReading = z.strictObject({
       totalCentimes: z.number().min(0).max(1).optional(),
     })
     .default({}),
-  lines: z.array(InboxLine).max(200).default([]),
+  // Extra evidence stays in the reading proposal. It is absent from the legacy line DTO.
+  lines: z.array(InboxLine.extend({
+    unitHtCentimes: Centimes.optional(),
+    htCentimes: Centimes.optional(),
+    vatRateBp: z.number().int().min(0).max(10000).optional(),
+  })).max(200).default([]),
 });
 export type InboxReading = z.infer<typeof InboxReading>;

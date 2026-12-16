@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { openPg } from '../src/db.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 let t: TestDb;
@@ -147,5 +148,110 @@ describe('0051 quote transitions (any role, direct UPDATE included)', () => {
     expect(await fails(`UPDATE quotes SET status = 'draft' WHERE id = $1`, [cnl])).toMatch(/immutable_row|invalid_transition/);
     const role = await t.asAdmin((x) => x<{ r: string }>('SELECT current_user AS r'));
     expect(role[0]!.r).not.toBe('app_user');
+  });
+});
+
+
+describe('1541 revision-bound quote confirmation', () => {
+  const revision = async (id: string, actor = L.as('ventes')) =>
+    (await t.asUser(actor, q => q<{ revision: string }>('SELECT app.quote_confirm_revision($1) AS revision', [id])))[0]!.revision;
+  const confirm = async (event: string | null, id: string, expected: string | null, actor = L.as('ventes')) =>
+    (await t.asUser(actor, q => q<{ id: string }>('SELECT app.confirm_quote_once($1,$2,$3)::text AS id', [event, id, expected])))[0]!.id;
+
+  it('replays only the same actor, quote and revision, with one order even when another key competes', async () => {
+    const id = await draft();
+    const event = randomUUID();
+    const rev = await revision(id);
+    expect(rev).toMatch(/^[0-9a-f]{64}$/);
+    const order = await confirm(event, id, rev);
+    expect(await confirm(event, id, rev)).toBe(order);
+    await expect(confirm(event, id, rev, L.as('owner'))).rejects.toThrow('invalid_event');
+    await expect(confirm(event, await draft(), rev)).rejects.toThrow('invalid_event');
+    await expect(confirm(event, id, await revision(id))).rejects.toThrow('invalid_event');
+    await expect(confirm(randomUUID(), id, rev)).rejects.toThrow('value_changed');
+    expect(await t.asAdmin(q => q('SELECT id::text FROM sales_orders WHERE quote_id=$1 AND company_id=$2', [id, L.co.companyId]))).toEqual([{ id: order }]);
+  });
+
+  it('rejects an equal-total line edit before numbering and leaves the key available for fresh approval', async () => {
+    const id = await draft();
+    const event = randomUUID();
+    const rev = await revision(id);
+    const other = await seedInvoicing(t, 'Other event owner');
+    const actor = other.as('owner');
+    const otherId = (await t.asUser(actor, q => q<{id:string}>(
+      'SELECT app.create_quote($1,$2::jsonb)::text AS id', [other.p.customer, LINES],
+    )))[0]!.id;
+    const otherOrder = await confirm(event, otherId, await revision(otherId, actor), actor);
+    await t.asAdmin(q => q("UPDATE quote_lines SET description='Autre pose' WHERE quote_id=$1 AND company_id=$2", [id, L.co.companyId]));
+    await expect(confirm(event, id, rev)).rejects.toThrow('value_changed');
+    expect(await t.asAdmin(q => q('SELECT status::text, number FROM quotes WHERE id=$1 AND company_id=$2', [id, L.co.companyId])))
+      .toEqual([{ status: 'draft', number: null }]);
+    expect(await t.asAdmin(q => q('SELECT result_id FROM client_events WHERE client_event_id=$1 AND company_id=$2', [event, L.co.companyId]))).toEqual([]);
+    expect(await t.asAdmin(q => q('SELECT result_id FROM client_events WHERE client_event_id=$1 AND company_id=$2',
+      [event, other.co.companyId]))).toEqual([{result_id:otherOrder}]);
+    expect(await confirm(event, id, await revision(id))).toBeTruthy();
+  });
+
+  it('requires a complete event pair, supports sent quotes and keeps the unkeyed legacy path', async () => {
+    const id = await draft();
+    const rev = await revision(id);
+    await expect(confirm(null, id, rev)).rejects.toThrow('invalid_event');
+    await expect(confirm(randomUUID(), id, null)).rejects.toThrow('invalid_event');
+    await expect(confirm(randomUUID(), id, 'bad')).rejects.toThrow('invalid_event');
+    await t.asUser(L.as('ventes'), q => q('SELECT app.send_quote($1)', [id]));
+    await expect(confirm(randomUUID(), id, rev)).rejects.toThrow('value_changed');
+    expect(await confirm(randomUUID(), id, await revision(id))).toBeTruthy();
+    expect(await confirm(null, await draft(), null)).toBeTruthy();
+  });
+
+  it('checks permissions and tenant before exposing revisions or replaying an order', async () => {
+    const id = await draft();
+    const event = randomUUID();
+    const rev = await revision(id);
+    await confirm(event, id, rev);
+    await expect(revision(id, L.as('worker'))).rejects.toThrow('forbidden_role');
+    await expect(confirm(event, id, rev, L.as('checker'))).rejects.toThrow('forbidden_role');
+    const other = (await seedInvoicing(t, 'Autre confirmation')).as('owner');
+    expect(await revision(id, other)).toBeNull();
+    await expect(confirm(event, id, rev, other)).rejects.toThrow('not_found');
+  });
+
+  it('refuses linked projects even with a current revision', async () => {
+    const id = (await t.asUser(L.as('owner'), q => q<{ id: string }>(
+      "SELECT app.create_quote($1,$2::jsonb,app.create_project('Salon','test/s.jpg'))::text AS id",
+      [L.p.customer, LINES],
+    )))[0]!.id;
+    await expect(confirm(randomUUID(), id, await revision(id))).rejects.toThrow('value_changed');
+  });
+
+  it('invalidates approval when the displayed customer name changes', async () => {
+    const id = await draft();
+    const rev = await revision(id);
+    await t.asAdmin(q => q("UPDATE customers SET name='Autre client' WHERE id=$1 AND company_id=$2", [L.p.customer, L.co.companyId]));
+    await expect(confirm(randomUUID(), id, rev)).rejects.toThrow('value_changed');
+  });
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('rechecks after waiting for an uncommitted quote edit', async () => {
+    const id = await draft();
+    const rev = await revision(id);
+    const pid = (await t.db.query<{ pid: number }>('SELECT pg_backend_pid() AS pid'))[0]!.pid;
+    const editor = await openPg(t.url!);
+    try {
+      await editor.exec('BEGIN');
+      await editor.query("UPDATE quotes SET valid_until=DATE '2035-12-31' WHERE id=$1 AND company_id=$2", [id, L.co.companyId]);
+      const result = confirm(randomUUID(), id, rev).catch((err: Error) => err.message);
+      let blocked = false;
+      for (let i = 0; i < 200 && !blocked; i++) {
+        blocked = (await editor.query<{ waiting: boolean }>(
+          'SELECT pg_backend_pid() = ANY(pg_blocking_pids($1)) AS waiting', [pid],
+        ))[0]!.waiting;
+        if (!blocked) await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      await editor.exec('COMMIT');
+      expect(await result).toBe('value_changed');
+      expect(blocked).toBe(true);
+    } finally {
+      await editor.close();
+    }
   });
 });
