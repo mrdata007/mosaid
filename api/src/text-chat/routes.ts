@@ -357,14 +357,18 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       }
 
       outcome = 'ok';
-      return reply.header('cache-control', 'no-store').send({
+      // Let Fastify send after finally has settled usage and released the
+      // company lock. A caller can start the next turn as soon as it receives this.
+      reply.header('cache-control', 'no-store');
+      return {
         reply: cleanText,
         links: mergedLinks,
         toolCount,
-      });
+      };
     } catch (e) {
       if (e instanceof ApiError) throw e;
-      return reply.code(503).send({ code: 'ai_unavailable' });
+      reply.code(503);
+      return { code: 'ai_unavailable' };
     } finally {
       clearTimeout(timer);
       try {
