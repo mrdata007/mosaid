@@ -212,6 +212,13 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  // Bank statement lines are private to the reconciliation screen.
+  // Stop before routing, even for a compound request containing a label.
+  const bankText = message.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const reconciliation = /\brapproch(?:e|er|ez|ement|ements)\b/u.test(bankText) &&
+    /\b(?:banque|bancaires?|releves?|lignes?|virements?)\b/u.test(bankText);
+  if (reconciliation || /\b(?:releves?|lignes?) bancaires?\b|كشف الحساب|كشف بنكي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
+    return stop('bank_handoff');
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');

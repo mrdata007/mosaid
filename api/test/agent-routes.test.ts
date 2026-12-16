@@ -77,6 +77,23 @@ describe('authenticated agent messages and decisions', () => {
     expect(calls).toBe(n);
   });
 
+  it('hands bank matching to the human screen without model calls, actions or leaked line details', async () => {
+    const before = calls;
+    for (const message of ['Propose un rapprochement pour la ligne 2 du relevé bancaire SECRET42',
+      'اقترح مطابقة للسطر 2 من كشف الحساب SECRET42', 'وريني المطابقات ديال الريلوفي SECRET42',
+      'وريني المطابقات ديال السطر 2 فالكشف SECRET42',
+      'Prépare un devis pour Atlas puis rapproche la ligne bancaire SECRET42']) {
+      const payload = { ...request(), message };
+      const first = await stream(payload);
+      const replay = await stream(payload);
+      expect(first.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff' });
+      expect(replay.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff', replay: true });
+      expect([...first, ...replay].some(e => e.preview || e.recordRefs)).toBe(false);
+      expect(JSON.stringify([first, replay])).not.toContain('SECRET42');
+    }
+    expect(calls).toBe(before);
+  });
+
   it('returns payment guidance without exposing collection details to a model or creating an approval',async()=>{
     const before=calls;
     for (const [message,code] of [

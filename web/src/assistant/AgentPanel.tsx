@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { ApiFailure } from '../api/errors';
 import { useApiClient } from '../api/query';
+import { findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
 import { currentLanguage } from '../i18n';
@@ -24,6 +25,7 @@ type Props = {
 
 function statusKey(state: string, code?: string) {
   if (code === 'ai_budget_exceeded') return 'budgetReached';
+  if (code === 'bank_handoff') return 'agent.bankHandoff';
   if (code === 'payment_handoff') return 'agent.paymentHandoff';
   if (code === 'instrument_required') return 'agent.instrumentRequired';
   if (code === 'order_required') return 'agent.orderRequired';
@@ -57,6 +59,8 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
   const [message, setMessage] = useState<Message>();
   const [threadId, setThreadId] = useState<string>();
   const [proposal, setProposal] = useState<Proposal>();
+  const [bankHandoff, setBankHandoff] = useState(false);
+  const bank = bankHandoff && findAction(apps, 'comptabilite', 'rapprocher');
   const [refs, setRefs] = useState<Citation[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,6 +81,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
     setProposal(undefined);
     setResolvedId(undefined);
     setRefs([]);
+    setBankHandoff(false);
     setStatus('');
     setRetry(false);
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -110,6 +115,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
         else if (event.kind === 'citation') setRefs(previous => [...previous, ...event.recordRefs]);
         else {
           setThreadId(event.threadId);
+          setBankHandoff(event.kind === 'result' && event.state === 'blocked' && event.code === 'bank_handoff');
           setStatus(t(statusKey(event.state, event.kind === 'result' ? event.code : undefined)));
           if (event.kind === 'result' && event.replay &&
               !['awaiting_approval', 'done', 'blocked', 'failed', 'expired'].includes(event.state)) setRetry(true);
@@ -135,6 +141,9 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
       <div className="mo-asst-thread" ref={scroll} data-testid="agent-turn" data-thread-id={threadId}>
         {message && <div className="mo-asst-msg mo-asst-msg--user"><bdi className="mo-asst-msg__text">{message.message}</bdi></div>}
         {!resolved && <div role="status" className="mo-asst-msg__text">{status || t('agent.intro')}</div>}
+        {bank && granted.has('bank.view') && grantsApp(granted, bank.app) && grantsAction(granted, bank.action) && (
+          <Link className="mo-asst-link" to="/a/comptabilite/rapprocher" onClick={onLink}>{t('agent.bankLink')}</Link>
+        )}
         {refs.map(({ type, id }) => {
           const invoice = type === 'invoice';
           const path = grantedRecordPath(apps, granted, type, id);
