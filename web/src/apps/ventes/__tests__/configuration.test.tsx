@@ -92,6 +92,31 @@ describe('values', () => {
     }
   });
 
+  it('keeps the actual rate when a company label contains a different whole or decimal percentage', () => {
+    const zero = (label: string) => vatRatesText([{ rateBp: 0, label, active: true }]);
+    expect(zero('Remise 20 %')).toBe('Remise 20 % (0 %)');
+    expect(zero('Remise 10,0 %')).toBe('Remise 10,0 % (0 %)');
+    expect(zero('Remise 10.0%')).toBe('Remise 10.0% (0 %)');
+    expect(zero('Exonération 0\u00a0%')).toBe('Exonération 0\u00a0%');
+    expect(vatRatesText([{ rateBp: 1000, label: 'TVA 10%', active: true }])).toBe('TVA 10%');
+  });
+
+  it('uses Western digits in company labels for both languages without changing the original label', async () => {
+    const initial = currentLanguage();
+    const custom = { rateBp: 1000, label: 'قطاع \u0662', active: true };
+    try {
+      await setLanguage('fr');
+      expect(vatRatesText([custom])).toBe('قطاع 2 (10 %)');
+      await setLanguage('ar');
+      expect(vatRatesText([custom])).toBe('قطاع 2 (\u206610 %\u2069)');
+      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('Remise 20 % (\u20660 %\u2069)');
+      expect(vatRatesText([{ rateBp: 1000, label: 'نسبة \u06f1\u06f0\u066a', active: true }])).toBe('\u2068نسبة 10\u066a\u2069');
+      expect(custom.label).toBe('قطاع \u0662');
+    } finally {
+      await setLanguage(initial);
+    }
+  });
+
   it('vatRatesText: active rates only, highest first, the label with its rate', () => {
     expect(
       vatRatesText([

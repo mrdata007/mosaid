@@ -12,6 +12,7 @@ import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } fro
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber } from '../../i18n/format';
+import { normalizeDigits } from '../../views/form/parse';
 import { useOpenable } from '../links';
 import { INVOICING_SWITCH_PATH } from './links';
 import type { SettingsDef } from '../../views/settings/types';
@@ -126,11 +127,17 @@ export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
   // Keep each percentage in reading order inside an Arabic sentence. Only the preset exemption is translated.
   const rtl = i18n.dir() === 'rtl';
   const text = (r: (typeof active)[number]) => {
-    const p = `${formatNumber(r.rateBp / 100, { maximumFractionDigits: 2 })} %`;
-    const rate = rtl ? `\u2066${p}\u2069` : p;
+    const value = formatNumber(r.rateBp / 100, { maximumFractionDigits: 2 });
+    const rate = rtl ? `\u2066${value} %\u2069` : `${value} %`;
     if (!r.label) return rate;
-    const label = r.rateBp === 0 && r.label === 'Exonéré' ? i18n.t('parametres.vatExempt', { ns: 'ventes' }) : r.label;
-    if (label.replace(/\s+/g, '').includes(p.replace(/\s+/g, ''))) return rtl ? `\u2068${label}\u2069` : label;
+    const label = r.rateBp === 0 && r.label === 'Exonéré'
+      ? i18n.t('parametres.vatExempt', { ns: 'ventes' })
+      : normalizeDigits(r.label);
+    // Compare whole percentage tokens. The end of "20 %" or "10,0 %" is not a zero rate.
+    const percentages = label.match(/[\p{N}.,\u066B\u066C+\u2212-]+(?=\s*[%\u066A])/gu);
+    if (percentages?.some((token) => token.replace(/[.\u066B]/u, ',') === value)) {
+      return rtl ? `\u2068${label}\u2069` : label;
+    }
     return `${label} (${rate})`;
   };
   // Atelier Bois FIN-05.4: a rate still active but gone since 2026 (7 %, 14 %...) says so
