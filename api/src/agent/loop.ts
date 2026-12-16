@@ -80,7 +80,7 @@ export function replayTurn(saved:Thread,emit:Emit) {
 const safeErrors = new Set(['model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required','payment_handoff','instrument_required',
   'item','record','op_not_allowed','invalid_input','not_found','ambiguous_customer','customer_exists','customer_not_found',
   'supplier_not_found','invalid_location','invalid_item','invalid_unit','invalid_quantity','invalid_value','ambiguous_item','item_not_found','price_required','delivery_required','over_invoiced','preview_too_large',
-  'invalid_transition','denied','credit_hold','pin_required','ai_budget_exceeded','ai_data_not_accepted',
+  'invalid_amount','invalid_date','invalid_transition','denied','credit_hold','pin_required','ai_budget_exceeded','ai_data_not_accepted',
   'ai_disabled','text_chat_off','agent_disabled','forbidden_role','rate_limited','missing_mentions','not_live','invalid_model_output']);
 
 export async function runTurn(exec:ExecDeps,token:string,input:Input,claim:Awaited<ReturnType<typeof claimTurn>>,

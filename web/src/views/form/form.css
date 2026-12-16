@@ -431,6 +431,21 @@
   block-size: var(--o-search-toggle-icon);
 }
 
+[data-customer] .o-tags .o-tag:has(.o-tag__remove) {
+  max-inline-size: 100%;
+  padding-block: 0;
+  padding-inline: var(--mo-s-4) 0;
+  border-radius: var(--mo-r-md);
+  font-size: var(--mo-text-sm);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+}
+[data-customer] .o-tag__remove { border-radius: inherit; }
+[data-customer] .o-tag__remove:is(:hover, :focus-visible) {
+  color: var(--design-selected-ink);
+  background: var(--design-selected);
+}
+
 /* ---------- notebook, lines, totals ---------- */
 .o-notebook {
   margin-block-start: var(--o-sheet-pad);

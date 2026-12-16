@@ -11,3 +11,9 @@ The registered tools resolve and create customers, inspect invoices, create quot
 The paid CLI path belongs to the single approved December 15 evaluation. Its exclusive local journal stores counts, response statuses and case IDs without prompts or model content. The per-attempt guard covers repairs, restricts the provider and model and reserves ten US cents before each network request. It never releases a reservation. Missing or zero input or output counts abort the turn before a repair, another model request or a decision. The runner records an incomplete row and stops. The paid pass must not be repeated.
 
 Costs use the repository rates for [Gemini 4 Hydrogen standard pricing](https://aistudio.google.com/docs/pricing#gemini-4-hydrogen). The uncached column reprices the same observed input tokens at the regular rate. A second pass is unnecessary.
+
+## One-time Hetzner comparison
+
+The separate hetzner-cli.ts entry point requires the explicit --paid-hetzner-20261216 argument, NODE_ENV=test, no TEST_DATABASE_URL and AI_ENDPOINT_HETZNER_KEY supplied only to the process. Leave it disabled until the real gateway has been reviewed and merged and the account model IDs and price mapping have been verified. The runner refuses unbound models. No production routes change.
+
+Both models share a EUR 5 ceiling including smoke tests and retries. Each physical request reserves a conservative upper bound before sending. Unknown usage halts the run. Never remove or reset the local .mosaid-hetzner-eval-20261216 directory to repeat a run. Its report.md compares synthetic results with archived Hydrogen rows from an earlier tool set. No new Hydrogen requests are needed.

@@ -1,4 +1,5 @@
 import { prepareReceipt } from './receipt.js';
+import { paymentTool } from './payment.js';
 import { AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
 import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
 import { isAiChannel } from '../../../ai/channel.js';
@@ -126,6 +127,7 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
 }
 
 export const salesTools = (runtime: SalesRuntime) => ({
+  proposePayment:paymentTool(runtime),
   resolveCustomer:readTool('resolveCustomer', runtime),
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
