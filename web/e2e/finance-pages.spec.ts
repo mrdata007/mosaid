@@ -1,5 +1,5 @@
 import {
-  moneyCashThirteenWeeks, moneyDirectorAccess,
+  moneyCashThirteenWeeks, moneyDirectorAccess, moneyInstrumentExposure, moneyReceivables,
   moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type CashProjection, type CashProjectionLine, type WeeklyMoneyRow,
 } from '@erp/contract';
 import { fixture } from '../src/api/transport';
@@ -55,7 +55,7 @@ function projection(): CashProjection {
 }
 
 function ops() {
-  const permissions = OWNER;
+  const permissions = [...OWNER, 'collection.view'];
   const custom = [
     fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
     fixture(moneyFinanceWeekly, { state: 'ready', today, monday: '2026-12-14', facts: [
@@ -66,6 +66,19 @@ function ops() {
     ] }),
     fixture(moneyWeeklyEmail, { state: 'unavailable' }),
     fixture(moneyFinanceWeeklyRows, ({ key }) => ({ stale: false, nextCursor: null, rows: [{ late: invoice, bills: bill, incoming: cheque, outgoing: issued }[key]] })),
+    fixture(moneyReceivables, { state: 'ready', today, count: 1, totalCentimes: invoice.centimes, next: null, rows: [{
+      invoiceId: invoice.id, customer, reference: invoice.reference, kind: 'invoice', dueDate: invoice.dueDate,
+      daysLate: 48, openCentimes: invoice.centimes, lastContact: null, promiseOn: null,
+      pause: null, phone: null, action: 'view', revision: 'a'.repeat(64),
+    }] }),
+    fixture(moneyInstrumentExposure, { state: 'ready', today, bucket: 'pending', page: 1,
+      pendingCount: 1, pendingCentimes: cheque.centimes, bouncedCount: 0, bouncedCentimes: null, items: [{
+        id: cheque.id, method: 'cheque', status: 'recorded', reference: cheque.reference, party: customer,
+        dueDate: cheque.dueDate, changedOn: day(-2), amountCentimes: cheque.centimes, hasReplacement: false,
+        unallocatedCentimes: '0', ifUnpaidCentimes: '89999', invoices: [{ id: invoice.id, reference: invoice.reference,
+          appliedCentimes: cheque.centimes, openCentimes: invoice.centimes, ifUnpaidCentimes: '89999' }],
+      }],
+    }),
     fixture(moneyCashThirteenWeeks, projection()),
   ];
   const defaults = defaultOps({ permissions, first: accueilServer(permissions) });
@@ -115,6 +128,9 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(negative).toContainText(bill.reference);
     await expect(negative).toContainText('-0,01 DH');
     await expect(negative).toContainText('-300,04 DH');
+    const receipt = panel.locator(`[data-day="${day(1)}"]`);
+    await expect(receipt).toContainText(cheque.reference);
+    await expect(receipt).toContainText('300,03 DH');
     await fits(panel);
     await page.screenshot({ path: testInfo.outputPath('cash.png'), scale: 'css', animations: 'disabled' });
     expect(seen.some(r => r.path === '/v1/op/' + moneyCashThirteenWeeks.name)).toBe(true);
@@ -122,5 +138,27 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(page).toHaveURL(url => url.pathname === '/a/finance/resume' && url.searchParams.get('detail') === 'late');
     await expect(panel.locator('.o-weekly-proof')).toContainText(invoice.reference);
     await expect(panel.locator('.o-weekly-fact')).toHaveCount(4);
+
+    await select('creances');
+    await activate(panel.locator('.o-receivables button[aria-expanded]'));
+    const doc = panel.locator('.o-receivables li');
+    await expect(doc).toContainText(invoice.reference);
+    await expect(doc).toContainText('599,96 DH');
+    await expect(doc.getByRole('button')).toHaveCount(0);
+    await fits(panel);
+
+    await select('instruments');
+    await expect(panel.locator('.o-exposure-paper summary')).toContainText(cheque.reference);
+    await activate(panel.locator('.o-exposure-paper summary'));
+    const proof = panel.locator('.o-exposure-proof');
+    await expect(proof).toContainText(invoice.reference);
+    await expect(proof).toContainText('300,03 DH');
+    await expect(proof).toContainText('599,96 DH');
+    await expect(proof).toContainText('899,99 DH');
+    await fits(panel);
+    await select('tresorerie');
+    await expect(panel.locator('.cash-weeks-pair button').filter({ hasText: /-0,01\sDH/ })).toBeVisible();
+    await activate(page.locator('a.design-back'));
+    await expect(panel.locator('.o-exposure-paper summary')).toContainText(cheque.reference);
   });
 }

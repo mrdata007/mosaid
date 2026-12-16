@@ -1,0 +1,114 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isPlanReadOp } from '@erp/contract';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { salesTools, type SalesRuntime } from '../src/agent/tools/erp/index.js';
+import { deriveOpEventId, type CommitContext, type Preview } from '../src/agent/types.js';
+import { aiChannel } from '../src/ai/channel.js';
+import { runBatch, type ExecDeps } from '../src/executor.js';
+import { fakeSessions, poolFor } from './helpers.js';
+
+type Approval = {tool:string;input:unknown;clientEventId:string;preview:Preview;sourceDigest?:string;lang:'fr'|'ar';ops:readonly string[]};
+let db: TestDb;
+let company: InvoicingCo;
+let exec: ExecDeps;
+const gate = {name:'agent.erp_test', shop:false, stepUp:false};
+const context = {now:()=>new Date(),token:'owner', threadId:randomUUID(), lang:'fr' as const, signal:new AbortController().signal, aiChannel:true};
+const person = {...context, aiChannel:false as const};
+
+// A test substitute for the B2 locked approval callback. No production approval
+// records, runtime state or server-side bypass are installed by the ERP package.
+function fixture() {
+  let approved: Approval | undefined;
+  const writes: string[] = [];
+  const runtime: SalesRuntime = {
+    read: (ctx, work) => runBatch({...exec,aiChannel:true}, ctx.token, gate, {}, work,
+      {commit:false,allowEntry: entry => isPlanReadOp(entry.op.name)}),
+  };
+  async function commit<T>(work:(ctx:CommitContext)=>Promise<T>) {
+    const row = approved;
+    if (!row) throw new Error('approval_required');
+    const result = await runBatch(exec, person.token, gate, {}, tx => work({...person, approved:{
+      actionId:randomUUID(), tool:row.tool, clientEventId:row.clientEventId, preview:row.preview, tx,
+      stored:{logicalInput:row.input,lang:row.lang,sourceDigest:row.sourceDigest!},
+      eventIdFor:index=>deriveOpEventId(row.clientEventId,index),
+    }}), {commit:true, requireFullPlan:true, allowEntry(entry) {
+      if (!row.ops.includes(entry.op.name)) return false;
+      if (!isPlanReadOp(entry.op.name)) writes.push(entry.op.name);
+      return true;
+    }});
+    approved=undefined;
+    return result;
+  }
+  return {tools:salesTools(runtime),writes,commit,approve(row:Approval){approved=row;}};
+}
+
+beforeAll(async () => {
+  db = await createTestDb();
+  company = await seedInvoicing(db,'ERP approvals');
+  await db.asUser(company.as('owner'),async q=>{
+    await q('SELECT app.set_company_prices_include_vat(false)');
+    await q('SELECT app.save_item($1::jsonb)',[JSON.stringify({
+      id:company.chair,sale_price_centimes:150000,sale_vat_rate_bp:2000,
+    })]);
+  });
+  exec = {pool:poolFor(db),now:()=>new Date(),sessions:fakeSessions({
+    owner:{...company.as('owner'),deviceId:company.co.deviceId},
+    checker:{...company.as('checker'),deviceId:company.co.deviceId},
+  })};
+},600000);
+afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
+
+describe('ERP proposals and approval-bound commits',()=>{
+  it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
+    const {tools,writes}=fixture();
+    expect(Object.keys(tools).sort()).toEqual(['createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
+    const tool=tools.createQuote;
+    expect(tool.requiredPermission).toBe('sales.manage');
+    expect(tool.needsPin).toBe(false);
+    expect(Object.isFrozen(tool.ops)).toBe(true);
+    const input={customerId:company.p.customer,lines:[{item:'Chaise',quantity:2}]};
+    const id=randomUUID();
+    await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
+    await expect(aiChannel(()=>tool.commit(person,input,id))()).rejects.toThrow('approval_required');
+    expect(writes).toEqual([]);
+  });
+
+  it('checks stored preview, source fingerprint and server pricing before the quote write', async()=>{
+    const {tools,writes,approve,commit}=fixture();
+    const tool=tools.createQuote;
+    const input={customerId:company.p.customer,lines:[{item:'Chaise',quantity:2}]};
+    const proposal=await tool.propose(context,input);
+    expect(proposal.preview.amounts.map(a=>a.centimes)).toEqual([300000,60000,360000]);
+    const id=randomUUID();
+    const row={...proposal,input,tool:tool.name,ops:tool.ops,clientEventId:id,lang:'fr' as const};
+    approve({...row,sourceDigest:'a'.repeat(64)});
+    await expect(commit(ctx=>tool.commit(ctx,input,id))).rejects.toThrow('stale_proposal');
+    approve({...row,preview:{...proposal.preview,amounts:[]}});
+    await expect(commit(ctx=>tool.commit(ctx,input,id))).rejects.toThrow('stale_proposal');
+    expect(writes).toEqual([]);
+    approve(row);
+    await expect(commit(ctx=>tool.commit(ctx,{...input,customerId:randomUUID()},id))).rejects.toThrow('approval_required');
+    const quote=await commit(ctx=>tool.commit(ctx,input,id));
+    const quoteId=quote.resultRefs[0]!.id;
+    // A lost response may cause B4 to resume the same stored action.
+    approve(row);
+    expect(await commit(ctx=>tool.commit(ctx,input,id))).toEqual(quote);
+    const events = await db.asAdmin(q=>q('SELECT count(*)::int AS n FROM quotes WHERE customer_id=$1',[input.customerId]));
+    expect(events).toEqual([{n:1}]);
+    // Manual quote confirmation outside the tool layer.
+    const [{id:orderId}]=await db.asUser(company.as('owner'),q=>q<{id:string}>('SELECT app.confirm_quote($1)::text AS id',[quoteId])) as [{id:string}];
+    const invoice=tools.draftInvoice;
+    const draft=await invoice.propose(context,{orderId});
+    expect(draft.preview.amounts.at(-1)?.centimes).toBe(360000);
+    expect(writes).toEqual(['quotes.create','quotes.create']);
+    const draftKey=randomUUID();
+    approve({...draft,input:{orderId},tool:invoice.name,ops:invoice.ops,clientEventId:draftKey,lang:'fr'});
+    const created=await commit(ctx=>invoice.commit(ctx,{orderId},draftKey));
+    expect(created.resultRefs[0]?.type).toBe('invoice');
+    expect(writes).toEqual(['quotes.create','quotes.create','invoices.create']);
+    const rows=await db.asAdmin(q=>q('SELECT status, number, ttc_centimes::int AS total FROM invoices WHERE sales_order_id=$1',[orderId]));
+    expect(rows).toEqual([{status:'draft',number:null,total:360000}]);
+  });
+});

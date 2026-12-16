@@ -1,4 +1,4 @@
-import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail } from '@erp/contract';
+import { moneySetWeeklyEmail, moneyFinanceWeekly, moneyWeeklyEmail, type OpOutput } from '@erp/contract';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -58,6 +58,36 @@ function WeeklyEmail() {
   );
 }
 
+function LearningWeek({ progress }: { progress: OpOutput<typeof moneyFinanceWeekly>['progress'] }) {
+  const { t } = useTranslation('accueil');
+  const grants = usePermissions();
+  if (!progress) return <p className="o-weekly-empty">{t('weekly.progressUnavailable')}</p>;
+  const { invoices, instruments } = progress;
+  if (invoices === null && instruments === null) {
+    return <p className="o-weekly-empty">{t('weekly.requestAccess')}</p>;
+  }
+  return (
+    <div className="o-weekly-empty">
+      <p>{invoices !== null && instruments !== null ? t('weekly.learningEither') : t('weekly.learning')}</p>
+      <dl className="o-weekly-progress">
+        {invoices !== null && <>
+          <dt>{t('weekly.postedInvoices')}</dt>
+          <dd>{t('weekly.progress', { current: invoices, threshold: 5 })}</dd>
+        </>}
+        {instruments !== null && <>
+          <dt>{t('weekly.recordedInstruments')}</dt>
+          <dd>{t('weekly.progress', { current: instruments, threshold: 2 })}</dd>
+        </>}
+      </dl>
+      {invoices !== null && <small>{t('weekly.openingBalances')}</small>}
+      {invoices !== null && grants.has('sales.view')
+        ? <Link to="/a/comptabilite/factures?f=draft">{t('weekly.seeInvoices')}</Link>
+        : instruments !== null && grants.has('payments.view') && !grants.has(planLockedToken('pro'))
+          && <Link to="/a/comptabilite/portefeuille">{t('weekly.seePortfolio')}</Link>}
+    </div>
+  );
+}
+
 function QuietWeek() {
   const { t, i18n } = useTranslation('accueil');
   const granted = usePermissions();
@@ -77,7 +107,7 @@ function QuietWeek() {
 export function WeeklyMoneyBrief({ owner }: { owner: boolean }) {
   const { t } = useTranslation('accueil');
   const grants = usePermissions();
-  const { data, error, isFetching, isPaused, refetch } = useOp(moneyFinanceWeekly, {}, { retry: false });
+  const { data, error, isFetching, isPaused, refetch } = useOp(moneyFinanceWeekly, { includeProgress: true }, { retry: false });
   const [rejected, setRejected] = useState<string | null>(null);
   const [refreshed, setRefreshed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -115,11 +145,10 @@ export function WeeklyMoneyBrief({ owner }: { owner: boolean }) {
           </div>
           <button ref={button} type="button" className="o-btn o-btn--secondary" onClick={refresh}>{t('weekly.refresh')}</button>
         </header>
-        {data.state === 'learning' || data.state === 'quiet' ? (
-          <p className="o-weekly-empty">
-            {data.state === 'quiet' ? <QuietWeek /> : t('weekly.learning')}
-            {data.state === 'learning' && grants.has('sales.view') && <Link to="/a/comptabilite/factures">{t('weekly.seeInvoices')}</Link>}
-          </p>
+        {data.state === 'learning' ? (
+          <LearningWeek progress={data.progress} />
+        ) : data.state === 'quiet' ? (
+          <p className="o-weekly-empty"><QuietWeek /></p>
         ) : (
           <WeeklyFacts facts={data.facts} today={data.today} changed={changed} />
         )}

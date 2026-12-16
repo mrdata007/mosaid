@@ -34,10 +34,37 @@ describe('Mosaid Finance navigation', () => {
 
   it('keeps permitted pages in order and outside the replica', () => {
     const full = new Set([...allowed, 'finance:cash']);
-    const actions = ['resume', 'tresorerie'];
+    expect(visibleMenu(FINANCE, full).map(n => n.action)).toEqual(['resume', 'tresorerie']);
+    full.add('finance:receivables');
+    full.add('finance:exposure');
+    const actions = ['resume', 'creances', 'instruments', 'tresorerie'];
     expect(visibleMenu(FINANCE, full).map(n => n.action)).toEqual(actions);
     expect(firstAction(FINANCE, full)).toBe('resume');
     for (const action of actions) expect(findAction(APPS, 'finance', action, true)).toBeNull();
     expect(visibleMenu(FINANCE, full, true)).toEqual([]);
+  });
+
+  it('requires the receivables grant even for a user with a weekly summary', () => {
+    const action = FINANCE.actions.creances!;
+    expect(grantsAction(allowed, action)).toBe(false);
+    const collector = new Set([...allowed, 'finance:receivables']);
+    expect(findAction(APPS, 'finance', 'creances')).toEqual({ app: FINANCE, action });
+    expect(visibleMenu(FINANCE, collector).map(n => n.action)).toEqual(['resume', 'creances']);
+    expect(firstAction(FINANCE, collector)).toBe('resume');
+  });
+
+  it('offers cheques and LCN only to users with portfolio access', () => {
+    const action = FINANCE.actions.instruments!;
+    expect(grantsAction(allowed, action)).toBe(false);
+    const portfolio = new Set([...allowed, 'finance:exposure']);
+    expect(findAction(APPS, 'finance', 'instruments')).toEqual({ app: FINANCE, action });
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'instruments']);
+    portfolio.add('finance:receivables');
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'creances', 'instruments']);
+  });
+
+  it('keeps the customer route and menu out of the replica', () => {
+    expect(findAction(APPS, 'finance', 'resume', true)).toBeNull();
+    expect(visibleMenu(FINANCE, allowed, true)).toEqual([]);
   });
 });

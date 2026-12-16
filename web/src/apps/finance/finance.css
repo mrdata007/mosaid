@@ -51,6 +51,15 @@
   header h2 { margin-block-end: var(--mo-s-1); }
   .o-weekly-empty { padding-block: var(--mo-s-5); }
   .o-weekly-empty a { display: flex; inline-size: fit-content; }
+  .o-weekly-progress {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    gap: var(--mo-s-2) var(--mo-s-5);
+    margin-block: var(--mo-s-3);
+    dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+  }
   .o-weekly-priorities {
     gap: 0 var(--mo-s-3);
     flex-wrap: wrap;
