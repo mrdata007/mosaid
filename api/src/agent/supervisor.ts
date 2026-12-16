@@ -1,3 +1,4 @@
+import { parseJournalRequest } from './journal-request.js';
 import { requestedSupplier } from './supplier-request.js';
 import { parsePurchaseRequest } from './purchase-request.js';
 import { parsePaymentRequest } from './payment-request.js';
@@ -209,6 +210,12 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (parseJournalRequest(message)) {
+    const tool = tools.get('erp.draft_journal');
+    if (tool?.name !== 'erp.draft_journal' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { request: message } }] };
+  }
   const supplier = requestedSupplier(message);
   if (supplier) {
     const tool = tools.get('erp.create_supplier');

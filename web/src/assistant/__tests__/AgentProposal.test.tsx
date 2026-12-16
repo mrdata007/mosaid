@@ -17,8 +17,8 @@ const reject = 'POST /v1/agent/actions/' + id + '/reject';
 const done = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'quote', id: quoteId }] } };
 const pin = { status: 401, body: { code: 'pin_required' } };
 
-function show(routes: RouteFixtures, canRead = true, payments = false) {
-  const transport = fixtureTransport([fixture(mePermissions, payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
+function show(routes: RouteFixtures, canRead = true, payments = false, journal?: 'view' | 'post') {
+  const transport = fixtureTransport([fixture(mePermissions, journal === 'post' ? ['ledger.view', 'ledger.post_manual'] : journal === 'view' ? ['ledger.view'] : payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
     ...routes,
@@ -181,5 +181,21 @@ it.each([true, false])('links the pending queue only with payment rights (%s)', 
   fireEvent.click(await screen.findByRole('button', { name: 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
   if (allowed) expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/comptabilite/paiements-proposes');
+  else expect(screen.queryByRole('link')).toBeNull();
+});
+
+it.each([
+  { language: 'fr', allowed: true },
+  { language: 'ar', allowed: true },
+  { language: 'fr', allowed: false },
+])('opens OD drafts only with manual entry rights ($language, $allowed)', async ({ language, allowed }) => {
+  const ar = language === 'ar';
+  if (ar) await setLanguage('ar', document, '');
+  const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'journal_draft', id: quoteId }] } };
+  const { onResolved } = show({ [approve]: draft }, true, false, allowed ? 'post' : 'view');
+  fireEvent.click(await screen.findByRole('button', { name: ar ? 'الموافقة' : 'Approuver' }));
+  await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
+  if (allowed) expect(await screen.findByRole('link', { name: ar ? 'فتح مسودات OD' : 'Ouvrir les brouillons OD' }))
+    .toHaveAttribute('href', '/a/comptabilite/journal-cgnc?new=OD');
   else expect(screen.queryByRole('link')).toBeNull();
 });

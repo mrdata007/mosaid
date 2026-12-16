@@ -1,7 +1,7 @@
 import { ledgerAccounts, ledgerJournals, ledgerPeriods, ledgerRules, ledgerSettings, mePermissions } from '@erp/contract';
 import { parseJournalRequest } from '../../journal-request.js';
 import { verifyJournal } from '../../verify/journal.js';
-import { ToolStop, type ReadOp } from './shared.js';
+import { ToolStop, type Lang, type Prepared, type ReadOp } from './shared.js';
 
 const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' });
 
@@ -41,4 +41,29 @@ export async function checkJournalDraft(read: ReadOp, request: string, now: Date
   const periods = await read(ledgerPeriods, {});
   if (verifyJournal(entry, { accounts, journals, periods }).length) throw new ToolStop('invalid_transition');
   return { entry, debit, credit, amount: parsed.amount };
+}
+
+export async function prepareJournal(read: ReadOp, lang: Lang, request: string, now: Date): Promise<Prepared> {
+  const { entry, debit, credit, amount } = await checkJournalDraft(read, request, now);
+  const t = (fr: string, ar: string) => lang === 'ar' ? ar : fr;
+  const dr = t('Débit', 'مدين');
+  const cr = t('Crédit', 'دائن');
+  const title = t('Brouillon d’écriture OD', 'مسودة قيد OD');
+  return {
+    requiredPermission: 'ledger.post_manual',
+    payload: { date: entry.date, debitAccountId: debit.id, creditAccountId: credit.id, amountCentimes: amount },
+    preview: {
+      title,
+      summary: [t('Aucune écriture comptabilisée. Vérifiez le brouillon dans le journal puis confirmez avec votre PIN.',
+        'لن يُسجّل أي قيد الآن. راجع المسودة في اليومية ثم أكّد بالرمز السري.')],
+      diff: [
+        { field: 'date', label: t('Date', 'التاريخ'), before: null, after: entry.date },
+        { field: 'debit', label: dr, before: null, after: debit.code + ' · ' + debit.name },
+        { field: 'credit', label: cr, before: null, after: credit.code + ' · ' + credit.name },
+      ],
+      amounts: [dr, cr].map(label => ({ label, centimes: amount, currency: 'MAD' })),
+      records: [{ type: 'journal_draft', id: null, label: title, change: 'create', route: '/a/comptabilite/journal-cgnc?new=OD' }],
+      needsPin: false, reversible: false,
+    },
+  };
 }
