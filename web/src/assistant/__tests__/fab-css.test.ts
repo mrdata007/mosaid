@@ -11,10 +11,15 @@ const css = readFileSync(join(process.cwd(), 'src/assistant/fab.css'), 'utf8').r
 
 describe('assistant button CSS', () => {
   it('reserves room under the last row: button offset + 56 px + air, desktop and phone', () => {
-    expect(css).toMatch(/\.o-webclient:has\(\.mo-asst-root\) :is\(\.o-content, \.o-home, \.o-offers\) \{\s*padding-block-end: calc\(20px \+ 56px \+ 12px \+ env\(safe-area-inset-bottom, 0px\)\);/);
+    expect(css).toContain('--asst-button-size: calc(var(--mo-s-10) + var(--mo-s-3))');
+    expect(css).toContain('inset-block-end: calc(var(--mo-s-6) + env(safe-area-inset-bottom, 0rem))');
+    expect(css).toMatch(/\.o-webclient:has\(\.mo-asst-root\) :is\(\.o-content, \.o-home, \.o-offers\) \{\s*padding-block-end: calc\(var\(--mo-s-11\) \+ var\(--mo-s-7\) \+ env\(safe-area-inset-bottom, 0rem\)\);/);
     const phone = css.slice(css.indexOf('@media (width < 48em)'));
-    expect(phone).toMatch(/\.mo-asst-root \{\s*inset-block-end: calc\(16px \+ env\(safe-area-inset-bottom, 0px\)\);/);
-    expect(phone).toMatch(/\.o-webclient:has\(\.mo-asst-root\) :is\(\.o-content, \.o-home, \.o-offers\) \{\s*padding-block-end: calc\(84px \+ env\(safe-area-inset-bottom, 0px\)\);/);
+    expect(phone).toContain('--asst-phone-clearance: calc(var(--mo-s-11) + var(--mo-s-6) + env(safe-area-inset-bottom, 0rem))');
+    expect(phone).toMatch(/\.mo-asst-root \{\s*position: relative;\s*inset: auto;\s*flex: 0 0 var\(--asst-phone-clearance\);/);
+    expect(phone).toContain('padding-block-start: var(--mo-s-4)');
+    expect(phone).toContain('align-self: flex-end');
+    expect(phone).toContain('align-self: flex-start');
   });
 
   it('hides FAB on sticky-action screens and external dialogs across all viewports (desktop 1280x631 + phone)', () => {

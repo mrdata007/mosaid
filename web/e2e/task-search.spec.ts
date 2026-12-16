@@ -9,6 +9,43 @@ const customerName = 'Résidences Atlas et Aménagement du Littoral SARL';
 const rows = demoQuotes(3).map(row => ({ ...row, customerName, htCentimes: 10_500_000_000, vatCentimes: 2_100_000_000, ttcCentimes: 12_600_000_000 }));
 
 for (const lang of ['fr', 'ar'] as const) {
+  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page }) => {
+    await mockApi(page, { permissions: [...PERMISSION_CODES] });
+    await page.goto(`/apps?lang=${lang}`);
+    const button = page.locator('.mo-asst-fab');
+    const root = page.locator('.mo-asst-root');
+    await expect(button).toBeVisible();
+    await expect(root).toHaveAttribute('data-side', 'end');
+    await page.evaluate(() => document.fonts.ready);
+    const clear = async () => {
+      await expect(button).toBeInViewport({ ratio: 1 });
+      const hidden = await button.evaluate(el => {
+        const fab = el.getBoundingClientRect();
+        const footer = document.querySelector('.design-rail-foot')!.getBoundingClientRect();
+        if (footer.width) return footer.right > fab.left && footer.left < fab.right && footer.bottom > fab.top;
+        return document.querySelector('main')!.getBoundingClientRect().bottom > fab.top;
+      });
+      expect(hidden).toBe(false);
+    };
+    await clear();
+    const box = (await button.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (lang === 'ar' ? 96 : -96), y, { steps: 6 });
+    await page.mouse.up();
+    await expect(root).toHaveAttribute('data-side', 'start');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await clear();
+    const fold = page.locator('.design-rail .design-brand button');
+    if (await fold.isVisible()) {
+      await fold.click();
+      await expect(fold).toHaveAttribute('aria-expanded', 'false');
+      await clear();
+    }
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test('Bureau shortcuts open a permitted page in one click · ' + lang + ' · ' + theme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
@@ -41,6 +78,10 @@ for (const lang of ['fr', 'ar'] as const) {
       const bottom = () => content.evaluate(el => el.getBoundingClientRect().bottom);
       const closed = await bottom();
       const button = page.locator('.mo-asst-fab');
+      const box = (await button.boundingBox())!;
+      expect(812 - closed).toBeGreaterThanOrEqual(84);
+      expect(box.y - closed).toBeGreaterThanOrEqual(12);
+      expect(812 - box.y - box.height).toBeGreaterThanOrEqual(16);
       await button.click();
       const panel = page.locator('.mo-asst-panel');
       await expect(panel).toBeInViewport({ ratio: 1 });
