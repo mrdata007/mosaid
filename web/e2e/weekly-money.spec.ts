@@ -224,7 +224,7 @@ for (const lang of ['fr', 'ar'] as const) {
 
     expect(calls(moneyReceivables.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'creances');
-    const balances = page.getByRole('region', { name: lang === 'ar' ? 'تفاصيل ذمم العملاء المدينة' : 'Détail des créances clients' });
+    const balances = page.getByRole('region', { name: lang === 'ar' ? 'من يدين لي وكم؟' : 'Qui me doit quoi ?' });
     await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
     await expect(balances).not.toContainText('0,00 DH');
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);

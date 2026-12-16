@@ -1,6 +1,6 @@
 {
   "moneyReceivables": {
-    "title": "Détail des créances clients",
+    "title": "Qui me doit quoi ?",
     "total": "Reste à encaisser",
     "count": "Documents ouverts",
     "empty": "Aucun solde client ouvert dans vos documents.",
