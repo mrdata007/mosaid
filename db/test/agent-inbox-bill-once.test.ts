@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
@@ -81,7 +82,7 @@ async function fixture() {
   const expected = { fields, supplier, fileId };
   const event = randomUUID();
   const run = (patch: object = {}, key = event, who = C.as('owner')) =>
-    val<string>(who, 'SELECT app.inbox_create_draft_once($1,$2,$3,$4::jsonb) AS v',
+    val<string>(who, 'SELECT app.inbox_create_bill_draft_once($1,$2,$3,$4::jsonb) AS v',
       [id, C.p.supplier, key, JSON.stringify({ ...expected, ...patch })]);
   return { id, event, run, fields };
 }
@@ -89,6 +90,7 @@ async function fixture() {
 it('links one proposed bill, replays its event and refuses competing approvals', async () => {
   const { id, run } = await fixture();
   const bill = await run();
+  await t.db.exec(readFileSync(new URL('../migrations/1551_agent_inbox_bill_draft_once.sql', import.meta.url), 'utf8'));
   expect(await run()).toBe(bill);
   expect(await item(id)).toMatchObject({ linked_type: 'supplier_invoice', linked_id: bill, status: 'drafted' });
   await fails(run({}, randomUUID()), 'value_changed');
@@ -109,7 +111,7 @@ it('refuses stale values, changed files, cross-company access and unprivileged c
 
 it('preserves the manual workflow but cannot adopt its draft', async () => {
   const { id, run } = await fixture();
-  const legacy = () => val(C.as('owner'), 'SELECT app.inbox_create_draft_once($1,NULL,NULL,NULL) AS v', [id]);
+  const legacy = () => val(C.as('owner'), 'SELECT app.inbox_create_bill_draft_once($1,NULL,NULL,NULL) AS v', [id]);
   const bill = await legacy();
   expect(await legacy()).toBe(bill);
   await fails(run(), 'value_changed');
