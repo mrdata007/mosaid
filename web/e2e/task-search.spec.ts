@@ -55,8 +55,16 @@ for (const lang of ['fr', 'ar'] as const) {
       const shortcut = page.locator('.design-header .o-assistant-shortcut');
       await expect(shortcut).toBeInViewport({ ratio: 1 });
       await page.evaluate(() => document.fonts.ready);
-      const list = page.locator('.o-list-view > .o-content');
-      const height = await list.evaluate(el => el.clientHeight);
+      // On short screens the toolbar can scroll away with the list. Measure and move the
+      // surface the user can scroll, not the full height of the expanded table inside it.
+      const view = page.locator('.o-list-view');
+      const outerScrolls = await view.evaluate(el =>
+        ['auto', 'scroll'].includes(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight);
+      const list = outerScrolls ? view : view.locator(':scope > .o-content');
+      const height = await list.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return Math.min(el.clientHeight, Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0));
+      });
       const header = await list.locator('thead').evaluate(el => el.getBoundingClientRect().height);
       expect(height - header).toBeGreaterThanOrEqual(48);
       await page.locator('.o-searchview__toggle').click();
@@ -72,6 +80,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(page.locator('.mo-asst-panel')).toHaveCount(0);
       await expect(shortcut).toBeFocused();
       await list.evaluate(el => { el.scrollTop = 170; });
+      await expect.poll(() => list.evaluate(el => el.scrollTop)).toBe(170);
       const x = lang === 'ar' ? viewport.width - 177 : 175;
       const y = viewport.height - 30;
       // A locator click would scroll the row into view and mask a clipped touch target.
