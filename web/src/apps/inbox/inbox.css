@@ -55,7 +55,8 @@
   gap: var(--mo-s-3);
   inline-size: 100%;
   min-block-size: var(--design-target, var(--mo-tap-min));
-  padding: var(--mo-s-2) var(--mo-s-4);
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-5) var(--mo-s-3);
   border: 0;
   border-radius: var(--mo-r-md);
   background: none;
