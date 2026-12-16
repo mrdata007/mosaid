@@ -467,20 +467,35 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     expect(within(dialog).getByText('Comment puis-je vous aider ?')).toBeInTheDocument();
-    const group = within(dialog).getByRole('group', { name: 'Idées de questions' });
+    const group = within(dialog).getByRole('group', { name: 'Analyses suggérées' });
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual([
-      "Qui me doit de l'argent ?",
-      'Quelles factures sont en retard ?',
+      "Créances clients",
+      'Factures en retard',
       'Stock bas',
       'Ventes de ce mois',
     ]);
-    await user.click(within(group).getByRole('button', { name: "Qui me doit de l'argent ?" }));
+    await user.click(within(group).getByRole('button', { name: "Créances clients" }));
     expect(await within(dialog).findByText(/Clients qui doivent/)).toBeInTheDocument();
-    expect((textCalls(transport)[0]!.input as { message: string }).message).toBe("Qui me doit de l'argent ?");
+    expect((textCalls(transport)[0]!.input as { message: string }).message).toBe("Créances clients");
     // The suggestions leave once the conversation started; the link comes back as a chip.
-    expect(within(dialog).queryByRole('group', { name: 'Idées de questions' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('group', { name: 'Analyses suggérées' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Ouvrir les factures' })).toHaveAttribute('href', '/a/comptabilite/factures');
+  });
+
+  it('AR: shows business labels and sends the selected analysis', async () => {
+    const user = userEvent.setup();
+    await setLanguage('ar', document, '');
+    const { transport } = renderInShell({ routes: ANSWER });
+    await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    const group = within(dialog).getByRole('group', { name: 'تحليلات مقترحة' });
+    expect(within(group).getAllByRole('button').map(c => c.textContent)).toEqual([
+      'مستحقات الزبناء', 'الفواتير المتأخرة', 'مخزون منخفض', 'مبيعات هذا الشهر',
+    ]);
+    await user.click(within(group).getByRole('button', { name: 'مستحقات الزبناء' }));
+    await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
+    expect(textCalls(transport)[0]!.input).toMatchObject({ message: 'مستحقات الزبناء' });
   });
 
   it('composer: send disabled when empty, Shift+Enter makes a new line, Enter sends', async () => {
@@ -549,7 +564,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
 
     await user.click(newChat);
     expect(within(dialog).queryByText(/Clients qui doivent/)).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('group', { name: 'Idées de questions' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Analyses suggérées' })).toBeInTheDocument();
 
     await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Encore ?{Enter}');
     await waitFor(() => expect(textCalls(transport)).toHaveLength(2));
