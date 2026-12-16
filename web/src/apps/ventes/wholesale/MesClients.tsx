@@ -240,6 +240,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const [dirty, setDirty] = useState(false);
   const [picking, setPicking] = useState(initial.length === 0 && editable);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
@@ -290,14 +291,16 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   }
 
   async function run(submit: boolean) {
-    if (busy) return;
+    if (saving.current) return;
     if (invalidDiscount || tooLow) {
       setError(invalidDiscount ? label(k('invalidDiscount')) : i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }));
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     setDone(null);
+    let leavingDraft = false;
     try {
       const id = await save();
       if (!id) return;
@@ -310,10 +313,16 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       await queryClient.invalidateQueries();
       setDone(label(k(submit ? 'submittedDone' : 'savedDone')));
       if (!quoteId) onCreated(id);
+      // A new quote opens under its ID. After submission the read-only view replaces
+      // this draft. Keep both buttons locked until that transition has committed.
+      leavingDraft = !quoteId || submit;
     } catch (e) {
       setError(e instanceof ApiFailure && e.code === 'discount_over_limit' ? i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }) : repError(e));
     } finally {
-      setBusy(false);
+      if (!leavingDraft) {
+        saving.current = false;
+        setBusy(false);
+      }
     }
   }
 
