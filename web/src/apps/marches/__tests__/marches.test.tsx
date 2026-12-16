@@ -726,6 +726,24 @@ describe('M-MP-03 Échéances and Pièces à renouveler', () => {
 });
 
 describe('M-MP-90 Configuration', () => {
+  it('keeps issue and expiry dates on the certificate and filters the template list in one click', async () => {
+    const { user, calls } = renderAt('/a/marches/configuration');
+    const certificate = (await screen.findByText('QC-2025-1183')).closest('tr')!;
+    expect(within(certificate).getByText('01/03/2025')).toBeVisible();
+    expect(within(certificate).getByText('28/02/2028')).toBeVisible();
+    const templates = within(await screen.findByRole('region', { name: 'Modèles de pièces' }));
+    const filters = within(templates.getByRole('group', { name: 'Nature' }));
+    expect(filters.getByRole('button', { name: 'Toutes les natures' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(filters.getByRole('button', { name: 'Services' }));
+    expect(await templates.findByText('Aucune pièce dans ce modèle.')).toBeVisible();
+    expect(calls('tender_templates.list').at(-1)?.input).toEqual({ nature: 'services' });
+    expect(filters.getByRole('button', { name: 'Services' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(filters.getByRole('button', { name: 'Travaux' }));
+    expect(await templates.findByRole('button', { name: 'Modifier : Acte d’engagement' })).toBeVisible();
+    expect(calls('tender_templates.list').at(-1)?.input).toEqual({ nature: 'travaux' });
+    expect(calls('tender_templates.save')).toHaveLength(0);
+  });
+
   it('qualifications: add (dates typed as text), ask the check; templates with the "à vérifier" mark', async () => {
     const { user, calls } = renderAt('/a/marches/configuration');
     expect(await screen.findByText('QC-2025-1183')).toBeInTheDocument();

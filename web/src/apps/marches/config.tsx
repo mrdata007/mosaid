@@ -29,7 +29,8 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
-import { dateText, parseDateText } from '../../views/form/parse';
+import { dateText, normalizeDigits, parseDateText } from '../../views/form/parse';
+import { CheckIcon, PencilIcon, PlusIcon, SaveIcon, TrashIcon } from '../../views/icons';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import { BidPriceHelpSwitch } from './bid-price';
@@ -37,7 +38,39 @@ import { PublicBuyers } from './buyers';
 import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type ProfileDraft, type ProfileError, type TermDraft } from './reco-logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
+import './config.css';
+
 const QUALIFICATIONS_ID = 'mp-qualifications';
+
+const sections = [
+  ['mp-profile', 'profile'], [QUALIFICATIONS_ID, 'qualifications'], ['mp-buyers', 'buyers'], ['mp-templates', 'templates'],
+] as const;
+
+const profileSections = [
+  ['mp-domaines', 'domains'], ['mp-trades', 'trades'], ['mp-zones', 'areas'], ['mp-importance', 'criteria'],
+] as const;
+
+function jumpTo(id: string) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView?.({ block: 'start' });
+}
+
+function SectionLinks({ buyers, loaded }: { buyers: boolean; loaded: boolean }) {
+  const items = sections.filter(([, key]) => buyers || key !== 'buyers');
+  const choices = loaded ? [sections[0], ...profileSections, ...items.slice(1)] : items;
+  return (
+    <nav className="o-mp-sections" aria-label={mt('configNav.label')}>
+      {items.map(([id, key]) => (
+        <button type="button" key={id} onClick={() => jumpTo(id)}>{mt(`configNav.${key}`)}</button>
+      ))}
+      <select className="o-field__input" value="" aria-label={mt('configNav.label')} onChange={(e) => jumpTo(e.target.value)}>
+        <option value="" disabled>{mt('configNav.jump')}</option>
+        {choices.map(([id, key]) => <option key={id} value={id}>{mt(`configNav.${key}`)}</option>)}
+      </select>
+    </nav>
+  );
+}
 
 type Qualification = OpOutput<typeof companyQualificationsList>[number];
 type Template = OpOutput<typeof tenderTemplatesList>[number];
@@ -89,7 +122,7 @@ function QualificationDialog({ q, onClose }: { q: Qualification | null; onClose:
     if (Object.keys(fields).length === 0) return onClose();
     void w.run(() => client.callOp(companyQualificationsSave, { ...(q ? { qualificationId: q.id } : {}), fields }), onClose);
   };
-  const input = (k: keyof QDraft, labelKey: string, dir?: 'ltr') => <Row labelKey={mk(labelKey)}>{(id) => <input id={id} className="o-field__input" dir={dir} value={d[k]} onChange={set(k)} />}</Row>;
+  const input = (k: keyof QDraft, labelKey: string, dir?: 'ltr') => <Row labelKey={mk(labelKey)}>{(id) => <input id={id} className="o-field__input" dir={dir ?? 'auto'} required={k === 'sectorCode'} value={d[k]} onChange={set(k)} />}</Row>;
   return (
     <Dialog
       title={label(mk(q ? 'qualifications.edit' : 'qualifications.add'))}
@@ -131,52 +164,53 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
   else
     body = (
       <div className="o-list__scroll">
-        <table className="o-list" aria-label={label(mk('qualifications.title'))}>
+        <table className="o-list o-mp-qualifications" aria-label={label(mk('qualifications.title'))}>
           <thead>
             <tr>
-              <th className="o-list__head">{label(mk('qualifications.sector'))}</th>
-              <th className="o-list__head">{label(mk('qualifications.qualification'))}</th>
-              <th className="o-list__head">{label(mk('qualifications.class'))}</th>
-              <th className="o-list__head">{label(mk('qualifications.certificateNo'))}</th>
-              <th className="o-list__head">{label(mk('qualifications.expiresOn'))}</th>
-              <th className="o-list__head">{label(mk('qualifications.check'))}</th>
-              {canWrite && <th className="o-list__head" aria-label={label(mk('qualifications.actions'))} />}
+              <th scope="col">{label(mk('qualifications.qualification'))}</th>
+              <th scope="col">{label(mk('qualifications.class'))}</th>
+              <th scope="col">{label(mk('qualifications.certificateNo'))}</th>
+              <th scope="col">{label(mk('qualifications.expiresOn'))}</th>
+              <th scope="col">{label(mk('qualifications.check'))}</th>
+              {canWrite && <th scope="col" aria-label={label(mk('qualifications.actions'))} />}
             </tr>
           </thead>
           <tbody>
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row">
-                <td className="o-list__cell">{[r.sectorCode, r.sectorLabel].filter(Boolean).join(' — ')}</td>
-                <td className="o-list__cell">{[r.qualificationCode, r.qualificationLabel].filter(Boolean).join(' — ')}</td>
-                <td className="o-list__cell">{r.class}</td>
-                <td className="o-list__cell" dir="ltr">
-                  {r.certificateNo}
+                <td className="o-list__cell">
+                  <strong><bdi>{normalizeDigits([r.qualificationCode, r.qualificationLabel].filter(Boolean).join(' · ') || r.sectorCode)}</bdi></strong>
+                  <span className="o-mp-detail">{label(mk('qualifications.sector'))} <bdi>{normalizeDigits([r.sectorCode, r.sectorLabel].filter(Boolean).join(' · '))}</bdi></span>
                 </td>
                 <td className="o-list__cell">
-                  <span dir="ltr">{dateText(r.expiresOn)}</span>
-                  {r.expired && (
-                    <span className="o-mp-chip" data-tone="red">
-                      {mt('qualifications.expired')}
-                    </span>
+                  <span className="o-mp-mobile-title">{label(mk('qualifications.class'))}</span>
+                  <bdi>{normalizeDigits(r.class ?? '—')}</bdi>
+                </td>
+                <td className="o-list__cell">
+                  <span className="o-mp-mobile-title">{label(mk('qualifications.certificateNo'))}</span>
+                  <bdi dir="ltr">{normalizeDigits(r.certificateNo ?? '—')}</bdi>
+                  {r.issuedOn && <span className="o-mp-detail">{label(mk('qualifications.issuedOn'))} <bdi dir="ltr">{dateText(r.issuedOn)}</bdi></span>}
+                </td>
+                <td className="o-list__cell">
+                  <span className="o-mp-mobile-title">{label(mk('qualifications.expiresOn'))}</span>
+                  <bdi dir="ltr">{dateText(r.expiresOn) || '—'}</bdi>
+                  {r.expired && <span className="o-mp-chip" data-tone="red">{mt('qualifications.expired')}</span>}
+                </td>
+                <td className="o-list__cell">
+                  <span className="o-mp-check" data-state={r.checkState}>{mt(`checkState.${r.checkState}`)}</span>
+                  {canWrite && (r.checkState === 'none' || r.checkState === 'rejected') && (
+                    <button type="button" className="o-btn o-btn--link" disabled={w.busy} onClick={() => void w.run(() => client.callOp(companyQualificationsRequestCheck, { qualificationId: r.id }), () => undefined, mk('check.asked'))}>
+                      {label(mk('actions.requestCheck'))}
+                    </button>
                   )}
-                </td>
-                <td className="o-list__cell">
-                  <span className="o-mp-check" data-state={r.checkState}>
-                    {mt(`checkState.${r.checkState}`)}
-                  </span>
                 </td>
                 {canWrite && (
                   <td className="o-list__cell o-mp-rowbtns">
-                    {(r.checkState === 'none' || r.checkState === 'rejected') && (
-                      <button type="button" className="o-btn o-btn--link" disabled={w.busy} onClick={() => void w.run(() => client.callOp(companyQualificationsRequestCheck, { qualificationId: r.id }), () => undefined, mk('check.asked'))}>
-                        {label(mk('actions.requestCheck'))}
-                      </button>
-                    )}
-                    <button type="button" className="o-btn o-btn--link" aria-label={mt('qualifications.editOne', { name: r.sectorCode })} onClick={() => setEditing(r)}>
-                      {label(mk('edit'))}
+                    <button type="button" className="o-btn o-btn--link" aria-label={mt('qualifications.editOne', { name: normalizeDigits(r.sectorCode) })} title={label(mk('edit'))} onClick={() => setEditing(r)}>
+                      <PencilIcon />
                     </button>
-                    <button type="button" className="o-btn o-btn--link" aria-label={mt('qualifications.deleteOne', { name: r.sectorCode })} onClick={() => setDeleting(r)}>
-                      {label(mk('delete'))}
+                    <button type="button" className="o-btn o-btn--link" aria-label={mt('qualifications.deleteOne', { name: normalizeDigits(r.sectorCode) })} title={label(mk('delete'))} onClick={() => setDeleting(r)}>
+                      <TrashIcon />
                     </button>
                   </td>
                 )}
@@ -187,12 +221,12 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
       </div>
     );
   return (
-    <section id={QUALIFICATIONS_ID} className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
+    <section id={QUALIFICATIONS_ID} tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
       <header className="o-mp-config__head">
         <h2 className="o-mp-config__title">{label(mk('qualifications.title'))}</h2>
         {canWrite && (
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
-            {label(mk('qualifications.add'))}
+            <PlusIcon /> {label(mk('qualifications.add'))}
           </button>
         )}
       </header>
@@ -268,7 +302,7 @@ function TemplateDialog({ t, nature, onClose }: { t: Template | null; nature: st
     >
       {select('nature', 'fields.nature', NATURES, 'nature')}
       {select('envelope', 'papers.envelope', ENVELOPES, 'envelope')}
-      <Row labelKey={mk('papers.label')}>{(id) => <input id={id} className="o-field__input" maxLength={300} value={d.label} onChange={set('label')} />}</Row>
+      <Row labelKey={mk('papers.label')}>{(id) => <input id={id} className="o-field__input" required dir="auto" maxLength={300} value={d.label} onChange={set('label')} />}</Row>
       {bad && (
         <p className="o-field__error" role="alert">
           {label('views:form.required')}
@@ -294,40 +328,41 @@ function Templates({ canWrite }: { canWrite: boolean }) {
   else
     body = (
       <div className="o-list__scroll">
-        <table className="o-list" aria-label={label(mk('templates.title'))}>
+        <table className="o-list o-mp-templates" aria-label={label(mk('templates.title'))}>
           <thead>
             <tr>
-              <th className="o-list__head">{label(mk('fields.nature'))}</th>
-              <th className="o-list__head">{label(mk('papers.envelope'))}</th>
-              <th className="o-list__head">{label(mk('papers.label'))}</th>
-              <th className="o-list__head">{label(mk('papers.askedFrom'))}</th>
-              <th className="o-list__head">{label(mk('templates.docType'))}</th>
-              <th className="o-list__head">{label(mk('templates.mark'))}</th>
-              {canWrite && <th className="o-list__head" aria-label={label(mk('qualifications.actions'))} />}
+              <th scope="col">{label(mk('papers.label'))}</th>
+              <th scope="col">{label(mk('fields.nature'))}</th>
+              <th scope="col">{label(mk('papers.askedFrom'))}</th>
+              <th scope="col">{label(mk('templates.docType'))}</th>
+              {canWrite && <th scope="col" aria-label={label(mk('qualifications.actions'))} />}
             </tr>
           </thead>
           <tbody>
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row" data-inactive={!r.active || undefined}>
-                <td className="o-list__cell">{mt(`nature.${r.nature}`)}</td>
-                <td className="o-list__cell">{mt(`envelope.${r.envelope}`)}</td>
                 <td className="o-list__cell">
-                  {r.label}
-                  {!r.active && <span className="o-mp-muted">{mt('templates.inactive')}</span>}
-                </td>
-                <td className="o-list__cell">{mt(`askedFrom.${r.askedFrom}`)}</td>
-                <td className="o-list__cell">{r.docType ? mt(`docType.${r.docType}`, { defaultValue: r.docType }) : ''}</td>
-                <td className="o-list__cell">
+                  <strong><bdi>{normalizeDigits(r.label)}</bdi>{!r.active && mt('templates.inactive')}</strong>
+                  <span className="o-mp-detail">{mt(`envelope.${r.envelope}`)}</span>
                   {r.toCheck && (
                     <span className="o-mp-chip" data-tone="orange" title={mt('templates.toCheckHelp')}>
                       {mt('templates.toCheck')}
                     </span>
                   )}
                 </td>
+                <td className="o-list__cell">{mt(`nature.${r.nature}`)}</td>
+                <td className="o-list__cell">
+                  <span className="o-mp-mobile-title">{label(mk('papers.askedFrom'))}</span>
+                  {mt(`askedFrom.${r.askedFrom}`)}
+                </td>
+                <td className="o-list__cell">
+                  <span className="o-mp-mobile-title">{label(mk('templates.docType'))}</span>
+                  {r.docType ? mt(`docType.${r.docType}`, { defaultValue: r.docType }) : mt('templates.noDocType')}
+                </td>
                 {canWrite && (
                   <td className="o-list__cell o-mp-rowbtns">
-                    <button type="button" className="o-btn o-btn--link" aria-label={mt('templates.editOne', { name: r.label })} onClick={() => setEditing(r)}>
-                      {label(mk('edit'))}
+                    <button type="button" className="o-btn o-btn--link" aria-label={mt('templates.editOne', { name: normalizeDigits(r.label) })} onClick={() => setEditing(r)}>
+                      <PencilIcon /> {label(mk('edit'))}
                     </button>
                   </td>
                 )}
@@ -338,24 +373,23 @@ function Templates({ canWrite }: { canWrite: boolean }) {
       </div>
     );
   return (
-    <section className="o-mp-config__block" aria-label={label(mk('templates.title'))}>
+    <section id="mp-templates" tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('templates.title'))}>
       <header className="o-mp-config__head">
         <h2 className="o-mp-config__title">{label(mk('templates.title'))}</h2>
-        <select className="o-field__input o-mp-config__nature" aria-label={label(mk('fields.nature'))} value={nature} onChange={(e) => setNature(e.target.value)}>
-          <option value="all">{mt('templates.allNatures')}</option>
-          {NATURES.map((n) => (
-            <option key={n} value={n}>
-              {mt(`nature.${n}`)}
-            </option>
-          ))}
-        </select>
         {canWrite && (
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
-            {label(mk('templates.add'))}
+            <PlusIcon /> {label(mk('templates.add'))}
           </button>
         )}
       </header>
       <p className="o-mp-muted">{label(mk('templates.help'))}</p>
+      <div className="o-mp-config__nature" role="group" aria-label={label(mk('fields.nature'))}>
+        {['all', ...NATURES].map((n) => (
+          <button type="button" key={n} aria-pressed={nature === n} onClick={() => setNature(n)}>
+            {n === 'all' ? mt('templates.allNatures') : mt(`nature.${n}`)}
+          </button>
+        ))}
+      </div>
       {body}
       {editing && <TemplateDialog t={editing === 'new' ? null : editing} nature={nature} onClose={() => setEditing(null)} />}
     </section>
@@ -383,9 +417,9 @@ function WordList({ name, words, onChange, disabled }: { name: string; words: re
         <ul className="o-mp-profile__words" aria-label={name}>
           {words.map((w) => (
             <li key={w} className="o-mp-profile__word">
-              <span>{w}</span>
+              <bdi>{normalizeDigits(w)}</bdi>
               {!disabled && (
-                <button type="button" aria-label={mt('reco.profile.removeWord', { word: w })} onClick={() => onChange(words.filter((x) => x !== w))}>
+                <button type="button" aria-label={mt('reco.profile.removeWord', { word: normalizeDigits(w) })} onClick={() => onChange(words.filter((x) => x !== w))}>
                   {mt('reco.sign.contre')}
                 </button>
               )}
@@ -398,6 +432,8 @@ function WordList({ name, words, onChange, disabled }: { name: string; words: re
           <input
             className="o-field__input"
             aria-label={mt('reco.profile.addWord', { name })}
+            placeholder={mt('configNav.wordHint')}
+            dir="auto"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -427,7 +463,7 @@ function TermBlock({ t, kind, onChange, onRemove, disabled }: { t: TermDraft; ki
   return (
     <div className="o-mp-profile__term" data-kind={kind}>
       <div className="o-mp-profile__term-head">
-        <input className="o-field__input" aria-label={label(pk(kind === 'domaine' ? 'domaineLabel' : 'zoneLabel'))} maxLength={80} value={t.label} disabled={disabled} onChange={(e) => onChange({ ...t, label: e.target.value })} />
+        <input className="o-field__input" dir="auto" required aria-label={label(pk(kind === 'domaine' ? 'domaineLabel' : 'zoneLabel'))} maxLength={80} value={t.label} disabled={disabled} onChange={(e) => onChange({ ...t, label: e.target.value })} />
         {!disabled && (
           <button type="button" className="o-btn o-btn--link" aria-label={mt(kind === 'domaine' ? 'reco.profile.removeDomaine' : 'reco.profile.removeZone', { name })} onClick={onRemove}>
             {label(mk('delete'))}
@@ -462,8 +498,8 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       pk('saved'),
     );
   };
-  const text = (k: 'estMin' | 'estMax' | 'ceiling' | 'minDays' | 'maxSameWeek', labelKey: string, numeric: 'decimal' | 'numeric', hint?: string) => (
-    <Row labelKey={pk(labelKey)} hint={hint ? pk(hint) : undefined}>
+  const text = (k: 'estMin' | 'estMax' | 'ceiling' | 'minDays' | 'maxSameWeek', labelKey: string, numeric: 'decimal' | 'numeric') => (
+    <Row labelKey={pk(labelKey)}>
       {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode={numeric} disabled={disabled} aria-invalid={errors.includes(k) || (errors.includes('range') && (k === 'estMin' || k === 'estMax')) || undefined} value={d[k]} onChange={(e) => set(k, e.target.value)} />}
     </Row>
   );
@@ -484,32 +520,35 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       <div className="o-mp-profile__grid">
         <div className="o-field">
           <span className="o-field__label">{label(pk('natures'))}</span>
-          <div className="o-field__value o-mp-profile__natures" role="group" aria-label={label(pk('natures'))}>
+          <div className="o-field__value o-mp-profile__natures" role="group" aria-label={label(pk('natures'))} aria-invalid={errors.includes('natures') || undefined}>
             {NATURES.map((n) => (
               <label key={n} className="o-mp-profile__check">
                 <input type="checkbox" aria-label={mt(`nature.${n}`)} disabled={disabled} checked={d.natures.includes(n)} onChange={(e) => set('natures', e.target.checked ? [...d.natures, n] : d.natures.filter((x) => x !== n))} />
+                <CheckIcon />
                 {mt(`nature.${n}`)}
               </label>
             ))}
           </div>
         </div>
-        <fieldset className="o-mp-range"><legend>{mt('sizeGroup')}</legend>
-          {text('estMin', 'estMin', 'decimal', 'sizeHint')}
+        <fieldset className="o-mp-range o-mp-range--amount">
+          <legend>{mt('configNav.amounts')}</legend>
+          {text('estMin', 'estMin', 'decimal')}
           {text('estMax', 'estMax', 'decimal')}
+          {text('ceiling', 'ceiling', 'decimal')}
         </fieldset>
-        {text('ceiling', 'ceiling', 'decimal')}
-        <fieldset className="o-mp-range"><legend>{mt('timeGroup')}</legend>
+        <fieldset className="o-mp-range">
+          <legend>{mt('timeGroup')}</legend>
           {text('minDays', 'minDays', 'numeric')}
           {text('maxSameWeek', 'maxSameWeek', 'numeric')}
         </fieldset>
       </div>
 
-      <section className="o-mp-profile__group" aria-label={label(pk('domaines'))}>
+      <section className="o-mp-profile__group o-mp-profile__domains" id="mp-domaines" tabIndex={-1} aria-label={label(pk('domaines'))}>
         <div className="o-mp-profile__group-head">
           <h3 className="o-mp-profile__group-title">{label(pk('domaines'))}</h3>
           {!disabled && (
             <button type="button" className="o-btn o-btn--secondary" onClick={() => set('domaines', [...d.domaines, { label: '', words: [], regionCode: null }])}>
-              {label(pk('addDomaine'))}
+              <PlusIcon /> {label(pk('addDomaine'))}
             </button>
           )}
         </div>
@@ -520,7 +559,7 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       </section>
 
       {/* tender agent V1: "Vos métiers" (big tiles, the closed list of knowledge/commun/notice-tags.yaml) */}
-      <section className="o-mp-profile__group" aria-label={label(pk('trades'))}>
+      <section className="o-mp-profile__group" id="mp-trades" tabIndex={-1} aria-label={label(pk('trades'))}>
         <h3 className="o-mp-profile__group-title">{label(pk('trades'))}</h3>
         <p className="o-mp-muted">{label(pk('tradesHelp'))}</p>
         <div className="o-mp-profile__trades" role="group" aria-label={label(pk('trades'))}>
@@ -546,7 +585,7 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         <WordList name={label(pk('exclusion'))} words={d.exclusion} disabled={disabled} onChange={(x) => set('exclusion', x)} />
       </section>
 
-      <section className="o-mp-profile__group" aria-label={label(pk('zones'))}>
+      <section className="o-mp-profile__group" id="mp-zones" tabIndex={-1} aria-label={label(pk('zones'))}>
         <h3 className="o-mp-profile__group-title">{label(pk('zones'))}</h3>
         <p className="o-mp-muted">{label(pk('zonesHelp'))}</p>
         {!disabled && (
@@ -555,12 +594,12 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
               <option value="">{label(pk('pickRegion'))}</option>
               {RECO_REGIONS.map((r) => (
                 <option key={r.code} value={r.code} disabled={d.zones.some((z) => z.regionCode === r.code)}>
-                  {r.name}
+                  {mt(`configRegion.${r.code}`, { defaultValue: r.name })}
                 </option>
               ))}
             </select>
             <button type="button" className="o-btn o-btn--secondary" disabled={!region} onClick={addRegion}>
-              {label(pk('addRegion'))}
+              <PlusIcon /> {label(pk('addRegion'))}
             </button>
             <button type="button" className="o-btn o-btn--secondary" onClick={() => set('zones', [...d.zones, { label: mt('reco.profile.ownZone'), words: [], regionCode: null }])}>
               {label(pk('addOwnZone'))}
@@ -572,9 +611,9 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         ))}
       </section>
 
-      <section className="o-mp-profile__group" aria-label={label(pk('importance'))}>
+      <section className="o-mp-profile__group" id="mp-importance" tabIndex={-1} aria-label={label(pk('importance'))}>
         <h3 className="o-mp-profile__group-title">{label(pk('importance'))}</h3>
-        <table className="o-mp-profile__weights">
+        <table className="o-mp-profile__weights" aria-label={label(pk('importance'))}>
           <tbody>
             {CRITERIA.map((c) => (
               <tr key={c}>
@@ -610,37 +649,47 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
         </div>
       </section>
 
-      {errors.length > 0 && (
-        <ul className="o-field__error o-mp-profile__errors" role="alert">
-          {errors.map((e) => (
-            <li key={e}>{mt(`reco.profile.error.${e}`)}</li>
-          ))}
-        </ul>
-      )}
-      {stale ? (
-        <p className="o-mp-refusal" role="alert">
-          {label(pk('stale'))}
-        </p>
-      ) : (
-        <Refusal error={w.error} />
-      )}
       {!disabled && (
-        <div className="o-mp-profile__actions">
-          <button type="button" className="o-btn o-btn--primary" disabled={w.busy} onClick={save}>
-            {label(pk('save'))}
-          </button>
-          {stale && (
-            <button type="button" className="o-btn o-btn--secondary" onClick={onReload}>
-              {label(pk('reload'))}
-            </button>
+        <div className="o-mp-profile__dock">
+          {errors.length > 0 && (
+            <ul className="o-field__error o-mp-profile__errors" role="alert">
+              {errors.map((e) => (
+                <li key={e}>{mt(`reco.profile.error.${e}`)}</li>
+              ))}
+            </ul>
           )}
+          {stale ? (
+            <p className="o-mp-refusal" role="alert">{label(pk('stale'))}</p>
+          ) : (
+            <Refusal error={w.error} />
+          )}
+          <nav className="o-mp-sections" aria-label={label(pk('title'))}>
+            {profileSections.map(([id, key]) => (
+              <button type="button" key={id} onClick={() => jumpTo(id)}>{mt(`configNav.${key}`)}</button>
+            ))}
+          </nav>
+          <div className="o-mp-profile__actions">
+            <button type="button" className={stale ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} disabled={w.busy} onClick={save}>
+              <SaveIcon /> {label(pk('save'))}
+            </button>
+            {stale && (
+              <button type="button" className="o-btn o-btn--primary" onClick={onReload}>
+                {label(pk('reload'))}
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function ProfileSection() {
+/** One mounted profile keeps edits intact while moving between settings. */
+export function ConfigurationPage() {
+  const a = useAction();
+  const permissions = usePermissions();
+  const canWrite = grants(permissions, ['tenders.manage']);
+  const buyers = grants(permissions, ['partners.view']);
   const label = useLabel();
   const q = useOp(marchesRecoProfileGet, {});
   const [version, setVersion] = useState(0);
@@ -649,29 +698,22 @@ function ProfileSection() {
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else body = <ProfileForm key={version} pg={q.data} onReload={() => void q.refetch().then(() => setVersion((v) => v + 1))} />;
   return (
-    <section className="o-mp-config__block" aria-label={label(pk('title'))}>
-      <header className="o-mp-config__head">
-        <h2 className="o-mp-config__title">{label(pk('title'))}</h2>
-      </header>
-      <p className="o-mp-muted">{label(pk('help'))}</p>
-      {body}
-    </section>
-  );
-}
-
-/** M-MP-90 Configuration: Profil de recherche (M-MP-91), qualifications, public buyers (C1a), then paper templates. */
-export function ConfigurationPage() {
-  const a = useAction();
-  const label = useLabel();
-  const canWrite = grants(usePermissions(), ['tenders.manage']);
-  return (
-    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'}>
-      <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
+    <div className="o-list-view o-mp-page" data-bureau={showStubs() ? undefined : 'page'} data-mp-settings="">
+      <ControlPanel
+        start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
+        end={<SectionLinks buyers={buyers} loaded={q.isSuccess} />}
+      />
       <div className="o-content o-mp-config">
         <BidPriceHelpSwitch />
-        <ProfileSection />
+        <section id="mp-profile" tabIndex={-1} className="o-mp-config__block" aria-label={label(pk('title'))}>
+          <header className="o-mp-config__head">
+            <h2 className="o-mp-config__title">{label(pk('title'))}</h2>
+          </header>
+          <p className="o-mp-muted">{label(pk('help'))}</p>
+          {body}
+        </section>
         <Qualifications canWrite={canWrite} />
-        <PublicBuyers />
+        {buyers && <div id="mp-buyers" tabIndex={-1}><PublicBuyers /></div>}
         <Templates canWrite={canWrite} />
       </div>
     </div>
