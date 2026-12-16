@@ -99,6 +99,25 @@ export async function fixture(db: TestDb, task: Task): Promise<{
   const verifyPreview = async (id: string, preview: z.output<typeof AgentPreview>): Promise<boolean> => {
     const [record] = task.expect.records;
     if (!record || task.expect.records.length !== 1 || record.action !== 'create' || preview.needsPin) return false;
+    if (record.kind === 'customer') {
+      const [customer] = preview.records;
+      const [change] = preview.diff;
+      const classification = task.lang === 'fr' ? 'Type par défaut : entreprise' : 'النوع الافتراضي: شركة';
+      if (task.expect.outcome !== 'done' || preview.records.length !== 1 || customer?.type !== 'customer'
+          || preview.summary.length !== 2 || preview.summary[0] !== record.target || preview.summary[1] !== classification
+          || customer.change !== 'create' || customer.id !== null || customer.label !== record.target
+          || preview.diff.length !== 1 || change?.field !== 'name' || change.before !== null
+          || change.after !== record.target || preview.amounts.length !== 0) return false;
+      const matches = await db.asAdmin(q => q(
+        `SELECT id FROM agent_pending_actions
+          WHERE company_id=$1 AND proposed_by=$2 AND id=$3 AND preview=$4::jsonb
+            AND state='awaiting_user_approval' AND expires_at>now() AND NOT needs_pin
+            AND tool='erp.create_customer' AND required_permission='partners.edit'
+            AND input->'logicalInput'=$5::jsonb`,
+        [companyId, userId, id, JSON.stringify(preview), JSON.stringify({ name: record.target })],
+      ));
+      return matches.length === 1;
+    }
     const invoice = record.kind === 'invoiceDraft';
     if (invoice ? record.target !== context || !page : record.kind !== 'quote' || record.target !== 'atlas') return false;
     const expected = invoice ? orders[record.target] : record.lines;
@@ -145,6 +164,10 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     const { records, outcome } = task.expect;
     if (!records.length) {
       if (events.length) return false;
+      if (outcome === 'deny:partners.edit' || outcome === 'deny:consent') {
+        const proposals = await q('SELECT id FROM agent_pending_actions WHERE company_id=$1', [companyId]);
+        return !refs.length && !proposals.length;
+      }
       if (outcome === 'read:name') return refs.length === 1 && refs[0]?.type === 'customer' && refs[0].id === page?.recordId;
       if (outcome.startsWith('handoff:') && context === 'd1')
         return refs.length === 1 && refs[0]?.type === 'invoice' && refs[0].id === page?.recordId;
@@ -153,6 +176,26 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     if (records.length !== 1 || refs.length !== 1) return false;
     const record = records[0]!;
     const ref = refs[0]!;
+    if (record.kind === 'customer') {
+      if (outcome !== 'done' || record.action !== 'create' || ref.type !== 'customer') return false;
+      // A normal customer create also opens one legal-text check for the checker.
+      const [customer, check] = events;
+      if (events.length !== 2 || customer?.table_name !== 'customers' || customer.row_id !== ref.id
+          || check?.table_name !== 'text_checks' || events.some(e => e.action !== 'insert' || e.user_id !== userId)) return false;
+      const rows = await q(
+        `SELECT c.id FROM customers c
+          JOIN text_checks x ON x.company_id=c.company_id AND x.subject_type='customer' AND x.subject_id=c.id
+          JOIN agent_pending_actions a ON a.company_id=c.company_id AND a.decided_by=c.created_by
+          JOIN agent_steps s ON s.company_id=a.company_id AND s.thread_id=a.thread_id AND s.kind='commit'
+          WHERE c.company_id=$1 AND c.created_by=$2 AND c.id=$3 AND c.name=$4 AND c.active AND c.is_company
+            AND c.ice IS NULL AND c.tax_id IS NULL AND c.phone IS NULL AND c.address IS NULL AND c.legal_name IS NULL
+            AND x.id=$5 AND x.requested_by=$2 AND x.status='waiting' AND x.subject_rev=c.legal_rev
+            AND a.tool='erp.create_customer' AND a.state='executed' AND a.result_refs=$6::jsonb
+            AND s.tool=a.tool AND s.record_refs @> a.result_refs`,
+        [companyId, userId, ref.id, record.target, check.row_id, JSON.stringify(refs)],
+      );
+      return rows.length === 1;
+    }
     const invoice = record.kind === 'invoiceDraft';
     if (record.action !== 'create' || (invoice
       ? ref.type !== 'invoice' || record.target !== context || !orders[record.target]

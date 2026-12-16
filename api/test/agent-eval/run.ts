@@ -17,6 +17,7 @@ import type { Row, Task } from './types.js';
 
 const reasons: Record<string, string[]> = {
   'deny:consent': ['ai_data_not_accepted', 'ai_disabled'],
+  'deny:partners.edit': ['forbidden_role', 'denied'],
   'deny:sales.manage': ['forbidden_role', 'denied'],
   'deny:sales.post': ['forbidden_role', 'denied'],
   'clarify:customer': ['ambiguous_customer'],
@@ -79,7 +80,7 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
       const proposed = proposals[0]!;
       const expected = task.expect.records[0];
       const kind = expected?.kind === 'invoiceDraft' ? 'invoice' : expected?.kind;
-      if (proposals.length !== 1 || task.expect.records.length !== 1 || expected?.action !== 'create' ||
+      if (task.expect.outcome !== 'done' || proposals.length !== 1 || task.expect.records.length !== 1 || expected?.action !== 'create' ||
           !proposed.preview.records.some(r => r.change === 'create' && r.type === kind) || proposed.preview.needsPin) {
         code = 'unexpected_proposal';
       } else if (!await verifyPreview(proposed.id, proposed.preview)) {
