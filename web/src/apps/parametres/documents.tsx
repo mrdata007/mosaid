@@ -24,6 +24,7 @@ import { useAiGateMarkOn } from '../../terms/ai-gate';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { formatDateValue } from '../../views/list/widgets';
 import { TermsMarkdown } from '../../terms/markdown';
+import { CheckIcon, LockIcon } from '../../views/icons';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 
@@ -45,7 +46,11 @@ export function DocumentsAcceptedPage() {
   return (
     <div className="o-form-view mo-docs" data-bureau="form">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: t('menu.documents-acceptes') }]} />} />
-      <div className="o-form-sheet mo-docs__sheet">{open ? <TextView open={open} onClose={() => setOpen(null)} /> : body}</div>
+      <div className="o-content">
+        <div className="mo-docs__sheet">
+          {open ? <TextView open={open} onClose={() => setOpen(null)} /> : body}
+        </div>
+      </div>
     </div>
   );
 }
@@ -59,6 +64,7 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
   return (
     <>
       <div className="o-form-banner mo-docs__ai" role="status" data-tone={data.aiDataOn ? 'success' : 'info'}>
+        {data.aiDataOn ? <CheckIcon /> : <LockIcon />}
         <p className="mo-docs__ai-text">{data.aiDataOn ? t('terms.aiOn') : data.isOwner ? t('terms.aiOffOwner') : t('terms.aiOff')}</p>
         {!data.aiDataOn && data.isOwner && latestAi && (
           <button
@@ -71,57 +77,59 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
         )}
       </div>
 
-      <h2 className="mo-docs__h">{data.isOwner ? t('terms.acceptances') : t('terms.acceptancesMine')}</h2>
-      {data.acceptances.length === 0 ? (
-        <Empty title={t('terms.noAcceptance')} />
-      ) : (
-        <div className="mo-docs__table-wrap">
-          <table className="o-list-table mo-docs__table">
+      <section className="o-settings__section">
+        <h2 className="o-settings__h2" id="accepted-docs">{data.isOwner ? t('terms.acceptances') : t('terms.acceptancesMine')}</h2>
+        {data.acceptances.length === 0 ? (
+          <Empty title={t('terms.noAcceptance')} />
+        ) : (
+          <table className="o-list mo-docs__table" aria-labelledby="accepted-docs" data-mobile-rows>
             <thead>
               <tr>
-                {data.isOwner && <th scope="col">{t('terms.colPerson')}</th>}
+                {data.isOwner && <th scope="col" className="mo-docs__person">{t('terms.colPerson')}</th>}
                 <th scope="col">{t('terms.colDocument')}</th>
-                <th scope="col">{t('terms.colVersion')}</th>
-                <th scope="col">{t('terms.colLang')}</th>
-                <th scope="col">{t('terms.colDate')}</th>
+                <th scope="col" className="mo-docs__version">{t('terms.colVersion')}</th>
+                <th scope="col" className="mo-docs__lang">{t('terms.colLang')}</th>
+                <th scope="col" className="mo-docs__date">{t('terms.colDate')}</th>
               </tr>
             </thead>
             <tbody>
               {data.acceptances.map((a) => (
                 <tr key={a.userId + a.kind + String(a.version)}>
-                  {data.isOwner && <td>{a.name}</td>}
-                  <td>{kindLabel(a.kind)}</td>
-                  <td>{a.version}</td>
-                  <td>{t(`terms.lang.${a.lang}`)}</td>
-                  <td>{formatDateValue(a.acceptedAt)}</td>
+                  {data.isOwner && <td data-rank="2" data-caption={t('terms.colPerson')}><bdi>{a.name}</bdi></td>}
+                  <td data-rank="1">{kindLabel(a.kind)}</td>
+                  <td data-rank="3" data-caption={t('terms.colVersion')}><bdi dir="ltr">{a.version}</bdi></td>
+                  <td data-rank="4" data-caption={t('terms.colLang')}><bdi>{t(`terms.lang.${a.lang}`)}</bdi></td>
+                  <td data-rank="5" data-caption={t('terms.colDate')}><bdi dir="ltr">{formatDateValue(a.acceptedAt)}</bdi></td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      )}
+        )}
+      </section>
 
-      <h2 className="mo-docs__h">{t('terms.documents')}</h2>
-      <p className="mo-docs__help">{t('terms.documentsHelp')}</p>
-      {docs.length === 0 && <p role="status">{t('emptyDocs')}</p>}
-      <ul className="mo-docs__list">
-        {docs.map((d) => (
-          <li key={d.kind + String(d.version)} className="mo-docs__item">
-            <span className="mo-docs__title">{kindLabel(d.kind)}</span>
-            <span className="mo-docs__meta">
-              {[
-                t('terms.version', { n: d.version }),
-                d.latest ? t('terms.current') : t('terms.old'),
-                ...(d.draft ? [t('terms.draft')] : []),
-                d.requiredFor === 'owner' ? t('terms.forOwner') : t('terms.forMember'),
-              ].join(META_SEP)}
-            </span>
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => onOpen({ kind: d.kind, version: d.version, lang: uiLang, canAccept: false })}>
-              {t('terms.read')}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <section className="o-settings__section">
+        <h2 className="o-settings__h2">{t('terms.documents')}</h2>
+        <p className="mo-docs__help">{t('terms.documentsHelp')}</p>
+        {docs.length === 0 && <p role="status">{t('emptyDocs')}</p>}
+        <ul className="mo-docs__list">
+          {docs.map((d) => (
+            <li key={d.kind + String(d.version)} className="mo-docs__item">
+              <span className="mo-docs__title">{kindLabel(d.kind)}</span>
+              <span className="mo-docs__meta">
+                {[
+                  t('terms.version', { n: d.version }),
+                  d.latest ? t('terms.current') : t('terms.old'),
+                  ...(d.draft ? [t('terms.draft')] : []),
+                  d.requiredFor === 'owner' ? t('terms.forOwner') : t('terms.forMember'),
+                ].join(META_SEP)}
+              </span>
+              <button type="button" className="o-btn o-btn--secondary" onClick={() => onOpen({ kind: d.kind, version: d.version, lang: uiLang, canAccept: false })}>
+                {t('terms.read')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }
