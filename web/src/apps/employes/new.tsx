@@ -39,12 +39,16 @@ export function NewEmployeePage() {
   const [pickerKey, setPickerKey] = useState(0);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [failure, setFailure] = useState<unknown>(null);
 
   const nameMissing = name.trim() === '';
   async function save() {
+    if (saving.current) return;
     setTried(true);
-    if (nameMissing || busy) return;
+    if (nameMissing) return;
+    // Lock synchronously before the next render and keep the lock until the record replaces this page.
+    saving.current = true;
     setBusy(true);
     setFailure(null);
     try {
@@ -53,8 +57,8 @@ export function NewEmployeePage() {
       await queryClient.invalidateQueries();
       navigate(`/a/employes/employes/${encodeURIComponent(out.id)}`, { replace: true });
     } catch (e) {
+      saving.current = false;
       setFailure(e);
-    } finally {
       setBusy(false);
     }
   }

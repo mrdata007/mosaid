@@ -226,7 +226,12 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
               // the "up" address above only when this tab has no in-app page behind (fresh tab, deep link, reload
               // of the first page) and for a new tab / middle click
               if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              if (!inAppBack()) return;
+              // A record PUSH updates the browser URL before a suspended form replaces the list.
+              // During that window the visible chevron still belongs to the list. Only go back
+              // early if the newly pushed record names this exact list (including its filters).
+              const openingRecord = !record && loc.pathname === base && window.location.pathname.startsWith(base + '/')
+                && window.history.state?.usr?.from === loc.pathname + loc.search;
+              if (!openingRecord && !inAppBack()) return;
               event.preventDefault();
               void navigate(-1);
             }}

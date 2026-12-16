@@ -25,6 +25,39 @@ async function quotes(page: Page) {
 }
 
 for (const lang of ['fr', 'ar'] as const) {
+  test(`${lang}: Retour during the record load preserves the filtered list and its position`, async ({ page }) => {
+    await quotes(page);
+    const path = `/a/ventes/devis?f=draft&lang=${lang}`;
+    await page.goto(path);
+    await historyReady(page);
+    const row = page.locator('main .o-list__row').filter({ visible: true }).nth(3);
+    await expect(row).toBeVisible();
+    const top = await scroller(page).evaluate((el) => {
+      // Keep the fourth row inside the viewport, so Playwright need not scroll it before clicking.
+      el.scrollTop = 96;
+      return el.scrollTop;
+    });
+    expect(top).toBeGreaterThan(0);
+
+    // Keep the new form pending while the URL already names it. The mounted
+    // chevron can still belong to the source list in this interval.
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/assets/*.js', async (route) => {
+      await pending;
+      await route.continue();
+    });
+    try {
+      await row.click();
+      await expect(page).toHaveURL(/\/a\/ventes\/devis\/[^/?]+$/);
+      await page.locator('a.design-back').click();
+    } finally {
+      release();
+    }
+    await expect(page).toHaveURL(path);
+    await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(top);
+  });
+
   test(`${lang}: list with a filter, scrolled -> record -> Retour = same list, same filter, same scroll`, async ({ page }) => {
     await quotes(page);
     await page.goto(`/a/ventes/devis?f=draft&lang=${lang}`);
