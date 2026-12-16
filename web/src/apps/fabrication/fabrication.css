@@ -163,7 +163,7 @@
 }
 
 /* on a phone each line becomes a card (label : value), the two buttons at the bottom, nothing to scroll sideways */
-@media (width < 48em) {
+@media (width < 48em), (width < 64em) and (height < 34rem) {
   .o-fab-table--dense,
   .o-fab-table--dense tbody,
   .o-fab-table--dense tr,
@@ -368,7 +368,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
   --fab-warn-tint: color-mix(in srgb, var(--o-color-badge-warning) 10%, var(--bureau-card));
 
   .o-fab-content {
-    padding: var(--mo-s-5) var(--bureau-pad) var(--bureau-pad);
+    padding: var(--mo-s-5) var(--bureau-pad) max(var(--bureau-pad), var(--mo-scroll-clearance, 0rem));
     background: var(--bureau-page);
     display: flex;
     flex-direction: column;
@@ -469,6 +469,9 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
 
   /* Elevated Bureau card wrapper for Fabrication tables. */
   .o-fab-card-table {
+    /* Keep a full action row below the sticky columns. When the queue bar takes
+       more room, the outer page can scroll to the rest of this table. */
+    min-block-size: calc(4 * var(--mo-s-10));
     background: var(--bureau-card);
     border: var(--bureau-border);
     border-radius: var(--bureau-radius);
@@ -679,7 +682,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
     outline-offset: var(--mo-s-1);
   }
 
-  @media (width >= 48em) {
+  @media (width >= 64em), (width >= 48em) and (height >= 34rem) {
     .o-fab-table--dense thead {
       position: sticky;
       inset-block-start: 0;
@@ -695,7 +698,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
     }
   }
 
-  @media (width < 48em) {
+  @media (width < 48em), (width < 64em) and (height < 34rem) {
     --bureau-hit: var(--mo-s-10);
 
     > .o-cp {
@@ -746,6 +749,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
     }
 
     .o-fab-card-table {
+      min-block-size: auto;
       background: transparent;
       border: 0;
       border-radius: 0;

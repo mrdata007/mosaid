@@ -1779,7 +1779,7 @@ html[data-customer] .o-form-view[data-bureau][data-form^="marches."] {
 /* Bureau harmony for custom Marchés pages (Échéances, Pièces, Paiements, Recommandés, Analyse, Dossier, Configuration). */
 html[data-customer] .o-mp-page[data-bureau="page"] {
   > .o-content {
-    padding: var(--mo-s-5) var(--bureau-pad) var(--bureau-pad);
+    padding: var(--mo-s-5) var(--bureau-pad) max(var(--bureau-pad), var(--mo-scroll-clearance, 0rem));
     background: var(--bureau-page);
   }
 

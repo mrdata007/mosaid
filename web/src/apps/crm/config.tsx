@@ -52,7 +52,7 @@ function ConfigPage({ onNew, children }: { onNew: (() => void) | null; children:
   const a = useAction();
   const label = useLabel();
   return (
-    <div className="o-crm-page">
+    <div className="o-view o-crm-page">
       <ControlPanel
         start={
           <>
