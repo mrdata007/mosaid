@@ -17,6 +17,7 @@ const planSchema = z.strictObject({
     z.strictObject({ tool: z.literal('erp.create_customer'), input: z.strictObject({ name: z.string().min(1).max(100) }) }),
     z.strictObject({ tool: z.literal('erp.resolve_customer'), input: erpSales.resolveCustomer.input }),
     z.strictObject({ tool: z.literal('erp.create_quote'), input: quoteInput }),
+    z.strictObject({ tool: z.literal('erp.accept_quote'), input: z.strictObject({ quoteId: z.literal('$page') }) }),
     z.strictObject({ tool: z.literal('erp.draft_invoice'), input: z.strictObject({ orderId: pageRef }) }),
     z.strictObject({ tool: z.literal('erp.inspect_invoice'), input: z.strictObject({ invoiceId: pageRef }) }),
   ])).max(AGENT_BUDGETS.maxToolCalls),
@@ -63,6 +64,7 @@ function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
     case 'ventes/clients': return 'customer';
+    case 'ventes/devis': return 'quote';
     case 'ventes/commandes': return 'order';
     case 'comptabilite/factures': return 'invoice';
     default: return 'none';
@@ -74,6 +76,15 @@ const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|fai
 const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
 const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|قلب على) (?:le |un )?(?:client|الزبون|العميل|زبون) /u;
+
+// Confirmation creates an order. Only the open quote is eligible, and a request
+// to convert it must say what to convert it to. Never match a clause in a longer task.
+const confirmQuote = [
+  /^(?:confirme[rz]?|accepte[rz]?) ce devis(?: en (?:bon de )?commande)?(?: une seule fois| seulement)?$/u,
+  /^(?:transforme[rz]?|convertis|convertir|convertissez) ce devis en (?:bon de )?commande(?: une seule fois| seulement)?$/u,
+  /^(?:أ|ا)كّ?د(?: ليا)? (?:عرض (?:السعر|الثمن) هذا|هذا العرض|هذا عرض (?:السعر|الثمن)|هاد (?:الديفي|العرض|devis))(?: فقط| مرة واحدة| غير مرة)?$/u,
+  /^حوّ?ل(?: ليا)? (?:هذا العرض|عرض (?:السعر|الثمن) هذا|هاد (?:الديفي|العرض|devis)) (?:إلى |الى |ل)(?:طلبية|كوموند|commande)(?: فقط| مرة واحدة| غير مرة)?$/u,
+];
 
 // Creation stores a display name, so retain case and diacritics. Never let the model
 // choose a substring, infer legal attributes, or reinterpret a second action as a name.
@@ -151,10 +162,14 @@ export async function planTurn(
     if (prefix && !explicit.test(prefix) && !/(?:^|[ ,،+]| و)(?:[0-9]+|لوحدتين|وحدتين)(?:[x×] *| +)\S/u.test(prefix)) stop('quantity');
   }
   const newCustomer = requestedCustomer(message);
-  if (!newCustomer && !quoteStart.test(text) && !lookup.test(text) && !draft.test(text) && !inspect.test(text) &&
+  const confirmation = confirmQuote.some(pattern => pattern.test(text));
+  if (!newCustomer && !confirmation && !quoteStart.test(text) && !lookup.test(text) && !draft.test(text) && !inspect.test(text) &&
       text !== 'facture cette commande') return stop();
   const context = pageKind(page);
-  const allowed = (newCustomer ? ['erp.create_customer'] : ['erp.resolve_customer', 'erp.create_quote', 'erp.draft_invoice', 'erp.inspect_invoice'])
+  if (confirmation && context !== 'quote') return stop('record');
+  const candidates = confirmation ? ['erp.accept_quote'] : newCustomer ? ['erp.create_customer']
+    : ['erp.resolve_customer', 'erp.create_quote', 'erp.draft_invoice', 'erp.inspect_invoice'];
+  const allowed = candidates
     .filter(name => tools.get(name)?.agent === 'accounting_clerk' && tools.get(name)?.name === name);
   if (!allowed.length) return stop('op_not_allowed');
 
@@ -170,7 +185,9 @@ export async function planTurn(
   const proposed = planSchema.safeParse(await ask('agent_plan', [
     'Mosaid IA. Plan only explicitly requested sales actions in French, Arabic or Moroccan Darija.',
     'Available tools: ' + allowed.join(', ') + '. Current record type: ' + context + '.',
-    ...(newCustomer ? [
+    ...(confirmation ? [
+      'For this quote confirmation propose only erp.accept_quote with quoteId "$page". It creates one order after human approval.',
+    ] : newCustomer ? [
       'For a single customer creation use erp.create_customer alone. Copy the exact name including capitalization and accents. No other fields.',
     ] : [
       'For an existing named customer use erp.resolve_customer with the exact name before erp.create_quote with customerId "$customer".',
@@ -187,6 +204,10 @@ export async function planTurn(
 
   const [first, second] = steps;
   if (!first || steps.length > 2) return stop('op_not_allowed');
+  if (first.tool === 'erp.accept_quote') {
+    if (second || !confirmation || !page?.recordId || context !== 'quote') return stop('record');
+    return { agent, steps: [{ tool: first.tool, input: { quoteId: page.recordId } }] };
+  }
   if (first.tool === 'erp.create_customer') {
     if (second || !newCustomer || first.input.name.normalize('NFC') !== newCustomer) return stop('customer');
     first.input.name = newCustomer;

@@ -16,6 +16,7 @@ import { fixture } from './fixture.js';
 import type { Row, Task } from './types.js';
 
 const reasons: Record<string, string[]> = {
+  'deny:scope': ['not_found'],
   'deny:consent': ['ai_data_not_accepted', 'ai_disabled'],
   'deny:partners.edit': ['forbidden_role', 'denied'],
   'deny:sales.manage': ['forbidden_role', 'denied'],
@@ -79,7 +80,7 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
     if (proposals.length && !incomplete.signal.aborted) {
       const proposed = proposals[0]!;
       const expected = task.expect.records[0];
-      const kind = expected?.kind === 'invoiceDraft' ? 'invoice' : expected?.kind;
+      const kind = expected?.kind === 'invoiceDraft' ? 'invoice' : expected?.kind === 'order' ? 'sales_order' : expected?.kind;
       if (task.expect.outcome !== 'done' || proposals.length !== 1 || task.expect.records.length !== 1 || expected?.action !== 'create' ||
           !proposed.preview.records.some(r => r.change === 'create' && r.type === kind) || proposed.preview.needsPin) {
         code = 'unexpected_proposal';

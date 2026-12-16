@@ -28,6 +28,9 @@ function transcript(id: string) {
     case 'MIA-030': return quote('أطلس', 'S2', 8);
     case 'MIA-055': return quote('Atlas', 'S2', 2);
     case 'MIA-057': return quote('أحمد', 'S1', 2);
+    case 'MIA-008':
+    case 'MIA-017':
+    case 'MIA-025': return [{ tool: 'erp.accept_quote', input: { quoteId: '$page' } }];
     case 'MIA-009':
     case 'MIA-056': return [{ tool: 'erp.draft_invoice', input: { orderId: '$page' } }];
     case 'MIA-021': return [{ tool: 'erp.inspect_invoice', input: { invoiceId: '$page' } }];

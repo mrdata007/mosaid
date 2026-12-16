@@ -63,7 +63,7 @@ afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
 describe('ERP proposals and approval-bound commits',()=>{
   it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
     const {tools,writes}=fixture();
-    expect(Object.keys(tools).sort()).toEqual(['createCustomer','createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
+    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
     const tool=tools.createQuote;
     expect(tool.requiredPermission).toBe('sales.manage');
     expect(tool.needsPin).toBe(false);
@@ -137,17 +137,28 @@ describe('ERP proposals and approval-bound commits',()=>{
     expect(await commit(ctx=>tool.commit(ctx,input,id))).toEqual(quote);
     const events = await db.asAdmin(q=>q('SELECT count(*)::int AS n FROM quotes WHERE customer_id=$1',[input.customerId]));
     expect(events).toEqual([{n:1}]);
-    // Manual quote confirmation outside the tool layer.
-    const [{id:orderId}]=await db.asUser(company.as('owner'),q=>q<{id:string}>('SELECT app.confirm_quote($1)::text AS id',[quoteId])) as [{id:string}];
+    const confirm=tools.acceptQuote;
+    const confirmation=await confirm.propose(context,{quoteId});
+    expect(confirmation.preview.records.map(r=>r.type)).toEqual(['quote','sales_order']);
+    expect(confirmation.preview.amounts[0]?.centimes).toBe(360000);
+    const confirmKey=randomUUID();
+    const binding={...confirmation,input:{quoteId},tool:confirm.name,ops:confirm.ops,clientEventId:confirmKey,lang:'fr' as const};
+    approve(binding);
+    await expect(commit(ctx=>confirm.commit(ctx,{quoteId:randomUUID()},confirmKey))).rejects.toThrow('approval_required');
+    approve(binding);
+    const order=await commit(ctx=>confirm.commit(ctx,{quoteId},confirmKey));
+    expect(order.resultRefs[0]?.type).toBe('sales_order');
+    const orderId=order.resultRefs[0]!.id;
+    await expect(confirm.propose(context,{quoteId})).rejects.toThrow('invalid_transition');
     const invoice=tools.draftInvoice;
     const draft=await invoice.propose(context,{orderId});
     expect(draft.preview.amounts.at(-1)?.centimes).toBe(360000);
-    expect(writes).toEqual(['quotes.create','quotes.create']);
+    expect(writes).toEqual(['quotes.create','quotes.create','quotes.confirm']);
     const draftKey=randomUUID();
     approve({...draft,input:{orderId},tool:invoice.name,ops:invoice.ops,clientEventId:draftKey,lang:'fr'});
     const created=await commit(ctx=>invoice.commit(ctx,{orderId},draftKey));
     expect(created.resultRefs[0]?.type).toBe('invoice');
-    expect(writes).toEqual(['quotes.create','quotes.create','invoices.create']);
+    expect(writes).toEqual(['quotes.create','quotes.create','quotes.confirm','invoices.create']);
     const rows=await db.asAdmin(q=>q('SELECT status, number, ttc_centimes::int AS total FROM invoices WHERE sales_order_id=$1',[orderId]));
     expect(rows).toEqual([{status:'draft',number:null,total:360000}]);
   });
