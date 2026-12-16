@@ -31,6 +31,16 @@ describe('Mosaid Finance navigation', () => {
     expect(firstAction(FINANCE, collector)).toBe('resume');
   });
 
+  it('offers cheques and LCN only to users with portfolio access', () => {
+    const action = FINANCE.actions.instruments!;
+    expect(grantsAction(allowed, action)).toBe(false);
+    const portfolio = new Set([...allowed, 'finance:exposure']);
+    expect(findAction(APPS, 'finance', 'instruments')).toEqual({ app: FINANCE, action });
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'instruments']);
+    portfolio.add('finance:receivables');
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'creances', 'instruments']);
+  });
+
   it('keeps the customer route and menu out of the replica', () => {
     expect(findAction(APPS, 'finance', 'resume', true)).toBeNull();
     expect(visibleMenu(FINANCE, allowed, true)).toEqual([]);

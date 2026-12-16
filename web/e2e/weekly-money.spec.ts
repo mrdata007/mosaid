@@ -1,4 +1,4 @@
-import { accountGet, cashForecastGet, meCompany, moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyReceivableCheck, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { accountGet, cashForecastGet, meCompany, moneyDirectorAccess, moneyFinanceWeekly, moneyFinanceWeeklyRows, moneyInstrumentExposure, moneyReceivableCheck, moneyReceivables, moneySetWeeklyEmail, moneyWeeklyEmail, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { accueilServer, OWNER } from '../src/apps/accueil/fixtures';
 import { ledgerInvoiceId } from '../src/apps/comptabilite/fixtures';
@@ -91,6 +91,7 @@ for (const lang of ['fr', 'ar'] as const) {
           rows: proof[key].map((r, i) => key === 'late' && includeReminders && i === 0 ? { ...r, reminderRevision: 'a'.repeat(64) } : r) })),
         fixture(moneyReceivableCheck, { valid: true }),
         fixture(moneyReceivables, { state: 'empty', today: '2026-12-15', totalCentimes: null, count: 0, rows: [], next: null }),
+        fixture(moneyInstrumentExposure, { state: 'empty', today: '2026-12-15' }),
         fixture(moneyWeeklyEmail, preference),
         fixture(moneySetWeeklyEmail, ({ enabled }) => { subscribed = enabled; return preference(); }),
       ],
@@ -227,6 +228,14 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
     await expect(balances).not.toContainText('0,00 DH');
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);
+    expect(calls(moneyInstrumentExposure.name)).toEqual([]);
+    await openFinancePage(page, isMobile, 'instruments');
+    const instruments = page.getByRole('region', { name: lang === 'ar' ? 'شيكات وكمبيالات الزبائن' : 'Chèques et LCN clients' });
+    await expect(instruments).toContainText(lang === 'ar' ? 'ستظهر هنا شيكات' : 'apparaîtront ici');
+    await expect(instruments).not.toContainText('0,00 DH');
+    expect(calls(moneyInstrumentExposure.name)).toEqual([{}]);
+    await activate(page.locator('a.design-back'));
+    await expect(balances).toBeVisible();
     await activate(page.locator('a.design-back'));
     await expect(page).toHaveURL(/\/a\/finance\/resume(?:\?|$)/);
     await expect(buttons.first()).toHaveAttribute('aria-expanded', 'true');

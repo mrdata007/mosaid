@@ -46,6 +46,7 @@ import { STOCK_ENTRIES } from './stock.js';
 import { WHOLESALE_ENTRIES } from './wholesale.js';
 import { PORTFOLIO_ENTRIES } from './portfolio.js';
 import { WEEKLY_MONEY_ENTRIES } from './weekly-money.js';
+import { INSTRUMENT_EXPOSURE_ENTRIES } from './instrument-exposure.js';
 import { ISSUED_INSTRUMENT_ENTRIES } from './issued-instruments.js';
 import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
@@ -128,6 +129,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...WHOLESALE_ENTRIES,
   ...PORTFOLIO_ENTRIES,
   ...WEEKLY_MONEY_ENTRIES,
+  ...INSTRUMENT_EXPOSURE_ENTRIES,
   ...ISSUED_INSTRUMENT_ENTRIES,
   ...RETURNS_ENTRIES,
   ...CREDIT_ENTRIES,
