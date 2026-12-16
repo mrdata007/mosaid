@@ -20,6 +20,39 @@ async function settle(page: Page) {
 }
 
 test.describe('A-01 / A-02 Commandes', () => {
+  for (const lang of ['fr', 'ar'] as const) {
+    test('phone sorting retains a hidden deadline after reload · ' + lang, async ({ page }) => {
+      await mockApi(page, { permissions: BUYER });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/a/achats/demandes?lang=' + lang);
+      const table = page.locator('table.o-list');
+      const heading = table.locator('.o-list__mobile-sort');
+      const toggle = heading.getByRole('button');
+      const name = lang === 'fr' ? 'Échéance de commande' : 'أجل الطلبية';
+      const label = lang === 'fr' ? 'Trier par Échéance' : 'ترتيب حسب أجل الطلبية';
+      await expect(toggle).toHaveAccessibleName(label);
+      await table.locator('.o-list__opt-btn').click();
+      const option = table.getByRole('menuitemcheckbox', { name, exact: true });
+      await expect(option).toHaveAttribute('aria-checked', 'true');
+      await option.click();
+      await expect(option).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAccessibleName(label);
+      await page.reload();
+      await expect(toggle).toHaveAccessibleName(label);
+      await expect(heading).toHaveAttribute('aria-sort', 'descending');
+      await expect(table.locator('td[data-col="orderDate"]')).toHaveCount(0);
+      await toggle.click();
+      await expect(heading.getByRole('menuitemradio')).toHaveCount(5);
+      const selected = heading.getByRole('menuitemradio', { checked: true });
+      await expect(selected).toHaveAccessibleName(name);
+      await selected.click();
+      await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+      await expect(toggle).toHaveAccessibleName(label);
+      await expect(table.locator('td[data-col="orderDate"]')).toHaveCount(0);
+    });
+  }
+
   test('phone sorting keeps all five choices, date labels and both directions', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/demandes?lang=fr');
