@@ -1,3 +1,4 @@
+import { parseTransferRequest } from './transfer-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
@@ -214,11 +215,20 @@ export async function planTurn(
 ): Promise<Plan> {
   // Bank statement lines are private to the reconciliation screen.
   // Stop before routing, even for a compound request containing a label.
-  const bankText = message.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  const bankText = message.normalize('NFKD').toLowerCase()
+    .replace(/[\p{M}\p{Cf}ـ]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const reconciliation = /\brapproch(?:e|er|ez|ement|ements)\b/u.test(bankText) &&
     /\b(?:banque|bancaires?|releves?|lignes?|virements?)\b/u.test(bankText);
-  if (reconciliation || /\b(?:releves?|lignes?) bancaires?\b|كشف الحساب|كشف بنكي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
+  if (reconciliation || /\b(?:releves?(?: de comptes?(?: bancaires?)?| de banque| bancaires?)|lignes? bancaires?)\b|كشف (?:ال)?حساب|كشف (?:ال)?بنكي|كشف (?:ال)?مصرفي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
     return stop('bank_handoff');
+  if (parseTransferRequest(message)) {
+    if (page?.app !== 'inventaire' || page.action !== 'produits' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
+      return stop('record');
+    const tool = tools.get('erp.draft_transfer');
+    if (tool?.name !== 'erp.draft_transfer' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { itemId: page.recordId, request: message } }] };
+  }
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');

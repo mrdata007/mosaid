@@ -3,13 +3,13 @@
 // (amounts with payments.view, the sentence only without; Confirmer still runs), the customer's Comptabilité
 // tab (set_credit with credit.manage, read-only otherwise), Vendeur on the customer, Portée des vendeurs, and
 // the rep's Mes clients -> Ma commande -> Envoyer au bureau (own customers only).
-import { customersGet, itemsList, mePermissions, quotesCreate, quotesGet, quotesUpdate } from '@erp/contract';
+import { customersGet, itemsList, mePermissions, quotesCreate, quotesGet, quotesUpdate, repQuoteCreate, repQuoteSubmit } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -40,12 +40,12 @@ const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view
 const NO_MONEY = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view'];
 const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
 
-function renderAt(path: string, permissions: string[], opts: { owed?: number; ownLimitBp?: number } = {}) {
+function renderAt(path: string, permissions: string[], opts: { owed?: number; ownLimitBp?: number; first?: FixtureEntry[]; credit?: ReturnType<typeof creditRepsServer> } = {}) {
   const sales = salesServer([demoQuote('draft', QUOTE)]);
-  const credit = creditRepsServer(opts);
+  const credit = opts.credit ?? creditRepsServer(opts);
   const ws = wholesaleServer({ create: sales.entries.find((e) => e.op === quotesCreate)!, update: sales.entries.find((e) => e.op === quotesUpdate)! }, { ownLimitBp: opts.ownLimitBp });
   const wrapped = sales.entries.filter((e) => e.op === customersGet || e.op === quotesGet).map((e) => withRepFields(e, credit));
-  const first: FixtureEntry[] = [fixture(mePermissions, permissions), ...credit.entries, ...ws.entries, ...wrapped];
+  const first: FixtureEntry[] = [fixture(mePermissions, permissions), ...(opts.first ?? []), ...credit.entries, ...ws.entries, ...wrapped];
   const taken = new Set(first.map((e) => e.op.name));
   const rest = [...sales.entries.filter((e) => e.op !== itemsList), ...productsServer().entries, ...chatterServer().entries].filter((e) => !taken.has(e.op.name));
   const transport = fixtureTransport([...first, ...rest], {
@@ -414,6 +414,104 @@ describe('reps on screen (fixtures)', () => {
       lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, listPriceCentimes: 100000, discountBp: 250, unitPriceCentimes: 97500, priceSource: 'manual' }],
     });
     expect(calls('rep.quote_submit')).toHaveLength(submit ? 1 : 0);
+  });
+
+  it('Mes clients: a double click on Envoyer au bureau creates and submits exactly one quote', async () => {
+    const { user, calls, credit, router } = renderAt('/a/ventes/mes-clients', REP);
+    await user.click(await screen.findByRole('button', { name: REP_CUSTOMERS[0]!.name }));
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+
+    await user.dblClick(screen.getByRole('button', { name: 'Envoyer au bureau' }));
+    expect(await screen.findByText('Envoyé au bureau', { exact: true })).toBeInTheDocument();
+    expect(credit.quotes).toHaveLength(1);
+    const quote = credit.quotes[0]!;
+    expect(quote.submittedAt).not.toBeNull();
+    expect(calls('rep.quote_create')).toHaveLength(1);
+    expect(calls('rep.quote_submit')).toHaveLength(1);
+    expect(calls('rep.quote_submit')[0]!.input).toMatchObject({ quoteId: quote.id });
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe(quote.id);
+  });
+
+  it.each(['before', 'after'])('Mes clients: retry after a 503 %s the server commits reuses the same quote and submit event', async (when) => {
+    const credit = creditRepsServer();
+    const submit = credit.entries.find((entry) => entry.op === repQuoteSubmit)!;
+    const { user, calls, router } = renderAt(`/a/ventes/mes-clients?c=${REP_CUSTOMERS[0]!.id}&q=new`, REP, {
+      credit,
+      first: [{
+        op: repQuoteSubmit,
+        answer: (input) => {
+          if (when === 'after') submit.answer(input);
+          return { status: 503, body: { code: 'unavailable' } };
+        },
+      }],
+    });
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    const send = screen.getByRole('button', { name: 'Envoyer au bureau' });
+    await user.click(send);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(send).toBeEnabled();
+    expect(credit.quotes).toHaveLength(1);
+    const quote = credit.quotes[0]!;
+    expect(quote.submittedAt !== null).toBe(when === 'after');
+    const original = calls('rep.quote_submit')[0]!.input as { clientEventId: string };
+    expect(original.clientEventId).toBeTruthy();
+
+    await user.click(send);
+    expect(await screen.findByText('Envoyé au bureau', { exact: true })).toBeInTheDocument();
+    expect(credit.quotes).toHaveLength(1);
+    expect(quote.submittedAt).not.toBeNull();
+    expect(calls('rep.quote_create')).toHaveLength(1);
+    expect(calls('rep.quote_update')).toHaveLength(0);
+    expect(calls('rep.quote_submit').map((call) => call.input)).toMatchObject([
+      { quoteId: quote.id, clientEventId: original.clientEventId },
+      { quoteId: quote.id, clientEventId: original.clientEventId },
+    ]);
+    expect(new URLSearchParams(router.state.location.search).get('q')).toBe(quote.id);
+  });
+
+  it('Mes clients: editing after an unsuccessful send updates the created draft instead of making another', async () => {
+    const { user, calls, credit } = renderAt(`/a/ventes/mes-clients?c=${REP_CUSTOMERS[0]!.id}&q=new`, REP, {
+      first: [failure(repQuoteSubmit, 503, 'unavailable')],
+    });
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    await user.click(screen.getByRole('button', { name: 'Envoyer au bureau' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    const id = credit.quotes[0]!.id;
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    const retry = screen.getByRole('button', { name: 'Envoyer au bureau' });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await user.click(retry);
+    expect(await screen.findByText('Envoyé au bureau', { exact: true })).toBeInTheDocument();
+    expect(calls('rep.quote_create')).toHaveLength(1);
+    expect(calls('rep.quote_update').map((c) => c.input)).toMatchObject([{ quoteId: id, lines: [{ qty: 2 }] }]);
+    expect(credit.quotes).toHaveLength(1);
+    expect(credit.quotes[0]!.submittedAt).not.toBeNull();
+    expect(credit.quotes[0]!.lines[0]!.qty).toBe(2);
+  });
+
+  it('Mes clients: refusing creation keeps the lines and reopens the same draft for retry', async () => {
+    const { user, calls, credit } = renderAt(`/a/ventes/mes-clients?c=${REP_CUSTOMERS[0]!.id}&q=new`, REP, {
+      first: [failure(repQuoteCreate, 409, 'empty_document')],
+    });
+    await user.click(await screen.findByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }));
+    await waitFor(() => expect(screen.getByTestId('rep-price')).toHaveTextContent('100,00'));
+    const send = screen.getByRole('button', { name: 'Envoyer au bureau' });
+    await user.click(send);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ajoutez au moins un produit.');
+    expect(send).toBeEnabled();
+    expect(screen.getByTestId('rep-line')).toHaveTextContent(TABLE.name);
+    expect(credit.quotes).toHaveLength(0);
+    expect(calls('rep.quote_submit')).toHaveLength(0);
+
+    await user.click(send);
+    expect(await screen.findByText('Envoyé au bureau', { exact: true })).toBeInTheDocument();
+    expect(credit.quotes).toHaveLength(1);
+    expect(calls('rep.quote_create')).toHaveLength(2);
+    expect(calls('rep.quote_submit')).toHaveLength(1);
   });
 
   it('Mes clients: own customers only; a new order with + and Envoyer au bureau (create then submit)', async () => {

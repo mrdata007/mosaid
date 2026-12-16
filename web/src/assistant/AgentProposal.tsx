@@ -137,6 +137,12 @@ function Proposal({ id, preview, onResolved, onPending }: Props) {
         {pending ? t('pending') : result && result.state !== 'committing' ? <strong>{t(result.state)}</strong> : null}
       </div>
       {result?.resultRefs.map(ref => {
+        if (ref.type === 'ai_draft') {
+          const queue = findAction(apps, 'inbox', 'propositions-ia');
+          if (!granted.has('stock.view_movements') || !queue || !grantsApp(granted, queue.app) || !grantsAction(granted, queue.action)) return null;
+          return <Link className="mo-asst-budget__cta" key={ref.type + ref.id}
+            to="/a/inbox/propositions-ia">{t('openProposals')}</Link>;
+        }
         if (ref.type === 'payment_proposal') {
           const queue = findAction(apps, 'comptabilite', 'paiements-proposes');
           if (!queue || !grantsApp(granted, queue.app) || !grantsAction(granted, queue.action)) return null;

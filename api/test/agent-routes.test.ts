@@ -81,6 +81,11 @@ describe('authenticated agent messages and decisions', () => {
     const before = calls;
     for (const message of ['Propose un rapprochement pour la ligne 2 du relevé bancaire SECRET42',
       'اقترح مطابقة للسطر 2 من كشف الحساب SECRET42', 'وريني المطابقات ديال الريلوفي SECRET42',
+      ...['relevé  bancaire', 'relevé\tbancaire', 'relevé\nbancaire', 'relevé\u00a0bancaire',
+        'relevé de compte bancaire', 'relevé de compte', 'relevé de banque', 'ligne  bancaire']
+        .map(label => 'Cherche le client Atlas, puis vérifie le ' + label + ' SECRET42'),
+      ...['كشف حساب بنكي', 'كشف  الحساب', 'كشف\nبنكي', 'كشف حساب مصرفي']
+        .map(label => 'ابحث عن الزبون أطلس ثم راجع ' + label + ' SECRET42'),
       'وريني المطابقات ديال السطر 2 فالكشف SECRET42',
       'Prépare un devis pour Atlas puis rapproche la ligne bancaire SECRET42']) {
       const payload = { ...request(), message };

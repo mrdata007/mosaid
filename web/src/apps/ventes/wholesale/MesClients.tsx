@@ -13,9 +13,9 @@ import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
-import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
+import { Money } from '../../../i18n/Money';
 import { useLabel } from '../../../shell/context';
-import { ControlPanel } from '../../../views/ControlPanel';
+import { ArrowStartIcon, CheckIcon, ChevronIcon, ClockIcon, InvoiceIcon, PersonIcon, PhoneIcon, PlusIcon, SearchIcon, TruckIcon } from '../../../views/icons';
 import { parseQty, qtyInput } from '../../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
@@ -27,7 +27,7 @@ import { unitOptionsFor } from './packaging';
 import { parsePercentBp, percentInput, percentText, type Proposal } from './pricing';
 import { contentKey, deviceNow, discountShown, filterCustomers, lineFigures, overLimit, repCanEdit, repLinesInput, repQuoteState, sameRepBasis, stepQty, type RepCustomer, type RepLine } from './reps';
 import './credit.css';
-import './wholesale.css';
+import { SectionTitle, WholesalePage } from './WholesalePage';
 
 const k = (s: string) => `ventes:reps.mine.${s}` as LabelKey;
 
@@ -39,11 +39,38 @@ function repError(e: unknown): string {
 
 // ---- the cards -----------------------------------------------------------------------------------
 
-function ColourChip({ colour }: { colour: RepCustomer['colour'] }) {
+function ColourChip({ id, colour }: { id: string; colour: RepCustomer['colour'] }) {
   return (
-    <span className="o-credit-chip" data-colour={colour}>
+    <span id={id} className="o-credit-chip" data-colour={colour}>
       {colourLabel(colour)}
     </span>
+  );
+}
+
+function CustomerInfo({ customer, hold, detail }: { customer: RepCustomer; hold: ReturnType<typeof repHoldOf>; detail?: boolean }) {
+  const label = useLabel();
+  const location = [customer.city, customer.zoneName].filter(Boolean).join(' · ');
+  return (
+    <>
+      <span className="mo-ws-identity">
+        <span className="mo-ws-avatar" aria-hidden="true">{Array.from(customer.name.trim())[0]}</span>
+        <span>
+          <strong><bdi>{customer.name}</bdi></strong>
+          {location && <span className="mo-ws-note"><bdi>{location}</bdi></span>}
+          {detail && customer.phone && (
+            <a href={`tel:${customer.phone}`}><PhoneIcon /><bdi dir="ltr">{customer.phone}</bdi></a>
+          )}
+          {customer.visitNote && <span className="mo-ws-visit"><ClockIcon /><bdi>{customer.visitNote}</bdi></span>}
+          {hold && <span id={`rep-hold-${customer.id}`}><RepHoldBadge hold={hold} /></span>}
+        </span>
+      </span>
+      <ColourChip id={`rep-credit-${customer.id}`} colour={customer.colour} />
+      <span id={`rep-balance-${customer.id}`} className="mo-ws-balance">
+        <span>{label(k('balanceLabel'))}</span>
+        <Money centimes={customer.openBalanceCentimes} />
+      </span>
+      {!detail && <ChevronIcon />}
+    </>
   );
 }
 
@@ -58,24 +85,31 @@ function CustomerCards({ onOpen }: { onOpen: (id: string) => void }) {
   if (q.data.length === 0) return <Empty title={label(k('empty'))} help={label(k('emptyHelp'))} />;
   const rows = filterCustomers(q.data, text);
   return (
-    <>
-      <input className="o-field__input" type="search" aria-label={label(k('search'))} placeholder={label(k('search'))} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="o-rep-cards">
-        {rows.length === 0 && <p className="o-wholesale-muted">{label(k('noMatch'))}</p>}
-        {rows.map((c) => (
-          <button key={c.id} type="button" className="o-rep-card" aria-label={c.name} onClick={() => onOpen(c.id)}>
-            <span className="o-rep-card__top">
-              <span className="o-rep-card__name">{c.name}</span>
-              <ColourChip colour={c.colour} />
-            </span>
-            <RepHoldBadge hold={repHoldOf(holds.data, c.id)} />
-            <span className="o-wholesale-muted">{[c.city, c.zoneName].filter(Boolean).join(' · ')}</span>
-            <span>{i18n.t('reps.mine.balance', { ns: 'ventes', amount: formatMoney(c.openBalanceCentimes) })}</span>
-            {c.visitNote && <span className="o-wholesale-muted">{c.visitNote}</span>}
-          </button>
-        ))}
+    <section className="mo-ws-panel">
+      <div className="mo-ws-directory">
+        <SectionTitle icon={<PersonIcon />} title={label(k('directory'))} count={rows.length} />
+        <div className="mo-ws-search">
+          <SearchIcon />
+          <input className="o-field__input" type="search" aria-label={label(k('search'))} placeholder={label(k('searchHint'))} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
       </div>
-    </>
+      {rows.length === 0 && (
+        <div className="mo-ws-empty">
+          <p>{label(k('noMatch'))}</p>
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => setText('')}>{label(k('clear'))}</button>
+        </div>
+      )}
+      {rows.map((c) => {
+        const hold = repHoldOf(holds.data, c.id);
+        const description = [`rep-credit-${c.id}`, `rep-balance-${c.id}`];
+        if (hold) description.push(`rep-hold-${c.id}`);
+        return (
+          <button key={c.id} type="button" className="mo-ws-customer" aria-label={c.name} aria-describedby={description.join(' ')} onClick={() => onOpen(c.id)}>
+            <CustomerInfo customer={c} hold={hold} />
+          </button>
+        );
+      })}
+    </section>
   );
 }
 
@@ -96,50 +130,43 @@ function CustomerPage({ customerId, onNew, onQuote }: { customerId: string; onNe
   const myOrders = (orders.data ?? []).filter((x) => x.customerId === customerId);
   return (
     <>
-      <div className="o-rep-card" style={{ cursor: 'default' }}>
-        <span className="o-rep-card__top">
-          <span className="o-rep-card__name">{c.name}</span>
-          <ColourChip colour={c.colour} />
-        </span>
-        <RepHoldBadge hold={repHoldOf(holds.data, c.id)} />
-        <span className="o-wholesale-muted">{[c.city, c.zoneName].filter(Boolean).join(' · ')}</span>
-        {c.phone && (
-          <a href={`tel:${c.phone}`} className="o-wholesale-muted">
-            {c.phone}
-          </a>
-        )}
-        <span>{i18n.t('reps.mine.balance', { ns: 'ventes', amount: formatMoney(c.openBalanceCentimes) })}</span>
-        {c.visitNote && <span className="o-wholesale-muted">{c.visitNote}</span>}
-      </div>
-      <div className="o-rep-bar">
-        <button type="button" className="o-btn o-btn--primary" onClick={onNew}>
-          {label(k('newOrder'))}
-        </button>
-      </div>
-      <div className="o-wholesale-section">{label(k('quotes'))}</div>
-      {quotes.isPending && <Loading rows={2} />}
-      {quotes.isError && <ErrorState error={quotes.error} onRetry={() => void quotes.refetch()} />}
-      {quotes.data && mine.length === 0 && <p className="o-wholesale-muted">{label(k('noQuote'))}</p>}
-      <div className="o-rep-cards">
+      <section className="mo-ws-panel">
+        <div className="mo-ws-customer">
+          <CustomerInfo customer={c} hold={repHoldOf(holds.data, c.id)} detail />
+        </div>
+        <div className="mo-ws-save">
+          <button type="button" className="o-btn o-btn--primary" onClick={onNew}>
+            <PlusIcon />{label(k('newOrder'))}
+          </button>
+        </div>
+      </section>
+      <section className="mo-ws-panel">
+        <SectionTitle icon={<InvoiceIcon />} title={label(k('quotes'))} count={quotes.data && mine.length} />
+        {quotes.isPending && <Loading rows={2} />}
+        {quotes.isError && <ErrorState error={quotes.error} onRetry={() => void quotes.refetch()} />}
+        {quotes.data && mine.length === 0 && <p className="mo-ws-empty">{label(k('noQuote'))}</p>}
         {mine.map((x) => (
-          <button key={x.id} type="button" className="o-rep-card" onClick={() => onQuote(x.id)}>
-            <span className="o-rep-card__top">
-              <span>{x.displayNumber ?? label(k('draftName'))}</span>
-              <span>{formatMoney(x.ttcCentimes)}</span>
-            </span>
-            <span className="o-wholesale-muted">{label(k(`state.${repQuoteState(x)}`))}</span>
+          <button key={x.id} type="button" className="mo-ws-item" onClick={() => onQuote(x.id)}>
+            <strong><bdi>{x.displayNumber ?? label(k('draftName'))}</bdi></strong>
+            <span className="mo-ws-chip">{label(k(`state.${repQuoteState(x)}`))}</span>
+            <Money centimes={x.ttcCentimes} />
+            <ChevronIcon />
           </button>
         ))}
-      </div>
-      <div className="o-wholesale-section">{label(k('orders'))}</div>
-      {orders.data && myOrders.length === 0 && <p className="o-wholesale-muted">{label(k('noOrder'))}</p>}
-      {myOrders.map((o) => (
-        <div key={o.id} className="o-rep-card__top">
-          <span>{o.displayNumber ?? ''}</span>
-          <span className="o-wholesale-muted">{label(k(`orderState.${o.status}`))}</span>
-          <span>{formatMoney(o.ttcCentimes)}</span>
-        </div>
-      ))}
+      </section>
+      <section className="mo-ws-panel">
+        <SectionTitle icon={<TruckIcon />} title={label(k('orders'))} count={orders.data && myOrders.length} />
+        {orders.isPending && <Loading rows={2} />}
+        {orders.isError && <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />}
+        {orders.data && myOrders.length === 0 && <p className="mo-ws-empty">{label(k('noOrder'))}</p>}
+        {myOrders.map((o) => (
+          <div key={o.id} className="mo-ws-item">
+            <strong><bdi>{o.displayNumber ?? ''}</bdi></strong>
+            <span className="mo-ws-chip">{label(k(`orderState.${o.status}`))}</span>
+            <Money centimes={o.ttcCentimes} />
+          </div>
+        ))}
+      </section>
     </>
   );
 }
@@ -173,15 +200,18 @@ function ProductPicker({ onPick }: { onPick: (item: { id: string; name: string }
   const s = text.trim().toLocaleLowerCase('fr');
   const hits = (items.data ?? []).filter((i) => i.active && (!s || i.name.toLocaleLowerCase('fr').includes(s) || i.code.toLocaleLowerCase('fr').includes(s))).slice(0, 30);
   return (
-    <div className="o-rep-pick">
-      <input className="o-field__input" type="search" aria-label={label(k('product'))} placeholder={label(k('product'))} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="mo-ws-panel mo-ws-products">
+      <div className="mo-ws-search">
+        <SearchIcon />
+        <input className="o-field__input" type="search" aria-label={label(k('product'))} placeholder={label(k('product'))} value={text} onChange={(e) => setText(e.target.value)} />
+      </div>
       {items.isPending && <Loading rows={2} />}
       {items.isError && <ErrorState error={items.error} onRetry={() => void items.refetch()} />}
       {items.data && hits.length === 0 && <p className="o-wholesale-muted">{label(k('noProduct'))}</p>}
       {hits.map((i) => (
         <button key={i.id} type="button" aria-label={`${i.name} · ${i.code}`} onClick={() => onPick({ id: i.id, name: i.name })}>
           <span>{i.name}</span>
-          <span className="o-wholesale-muted">{i.code}</span>
+          <bdi className="mo-ws-note">{i.code}</bdi>
         </button>
       ))}
     </div>
@@ -210,6 +240,10 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const [dirty, setDirty] = useState(false);
   const [picking, setPicking] = useState(initial.length === 0 && editable);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  // The create can succeed even when the subsequent submit response is lost.
+  // Remember the saved draft until navigation replaces this editor.
+  const [draftId, setDraftId] = useState(quoteId);
   const [error, setError] = useState<string | null>(null);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
@@ -223,7 +257,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId !== null) : null;
   const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
   const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
@@ -250,24 +284,27 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   /** Saves the lines (create or update); the quote's id, or null when refused. */
   async function save(): Promise<string | null> {
     if (!input) return null;
-    if (quoteId && !dirty) return quoteId;
-    const r = quoteId
-      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', quoteId), quoteId, lines: input, deviceAt: deviceNow() })
+    if (draftId && !dirty) return draftId;
+    const r = draftId
+      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', draftId), quoteId: draftId, lines: input, deviceAt: deviceNow() })
       : await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() });
     pending.current = null;
+    setDraftId(r.id);
     setDirty(false);
     return r.id;
   }
 
   async function run(submit: boolean) {
-    if (busy) return;
+    if (saving.current) return;
     if (invalidDiscount || tooLow) {
       setError(invalidDiscount ? label(k('invalidDiscount')) : i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }));
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     setDone(null);
+    let leavingDraft = false;
     try {
       const id = await save();
       if (!id) return;
@@ -280,19 +317,25 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       await queryClient.invalidateQueries();
       setDone(label(k(submit ? 'submittedDone' : 'savedDone')));
       if (!quoteId) onCreated(id);
+      // A new quote opens under its ID. After submission the read-only view replaces
+      // this draft. Keep both buttons locked until that transition has committed.
+      leavingDraft = !quoteId || submit;
     } catch (e) {
       setError(e instanceof ApiFailure && e.code === 'discount_over_limit' ? i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }) : repError(e));
     } finally {
-      setBusy(false);
+      if (!leavingDraft) {
+        saving.current = false;
+        setBusy(false);
+      }
     }
   }
 
   return (
     <>
       <RepHoldStrip hold={hold} />
-      <div className="o-rep-card__top">
-        <span className="o-rep-card__name">{customerName}</span>
-        <span className="o-wholesale-muted">{label(k(submitted ? 'state.submitted' : editable ? 'state.draft' : 'readOnly'))}</span>
+      <div className="mo-ws-panel mo-ws-draft">
+        <h2 className="mo-ws-title"><bdi>{customerName}</bdi></h2>
+        <span className="mo-ws-chip">{label(k(submitted ? 'state.submitted' : editable ? 'state.draft' : 'readOnly'))}</span>
       </div>
       {lines.length === 0 && !picking && <p className="o-wholesale-muted">{label(k('noLine'))}</p>}
       {lines.map((l) => {
@@ -301,9 +344,9 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
         const shown = discountShown(l, p);
         const canEditDiscount = l.manualDiscount || f !== null;
         return (
-          <div key={l.key} className="o-rep-line" data-testid="rep-line">
+          <div key={l.key} className="o-rep-line mo-ws-panel" data-testid="rep-line">
             <div className="o-rep-line__row">
-              <span>{l.name}</span>
+              <strong><bdi>{l.name}</bdi></strong>
               {editable && (
                 <button type="button" className="o-btn o-btn--secondary" aria-label={`${label(k('remove'))} ${l.name}`} disabled={busy} onClick={() => (setLines((ls) => ls.filter((x) => x.key !== l.key)), setDirty(true))}>
                   {label(k('removeSign'))}
@@ -323,7 +366,10 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
               <UnitPicker line={l} disabled={!editable || busy} onChange={(unitId) => change(l.key, { unitId })} />
             </div>
             <div className="o-rep-line__row">
-              <span data-testid="rep-price">{f ? formatMoney(f.net) : l.manualDiscount && parsePercentBp(l.discount) === 'invalid' ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
+              <span className="mo-ws-balance">
+                <span>{label(k('unitPrice'))}</span>
+                <span data-testid="rep-price">{f ? <Money centimes={f.net} /> : l.manualDiscount && parsePercentBp(l.discount) === 'invalid' ? '—' : prices.isFetching ? '…' : label(k('noPrice'))}</span>
+              </span>
               <label className="o-rep-qty">
                 <span className="o-wholesale-muted">{label('ventes:wholesale.line.discount')}</span>
                 <input className="o-field__input" inputMode="decimal" aria-label={`${label('ventes:wholesale.line.discount')} ${l.name}`} value={shown} disabled={!editable || busy || !canEditDiscount} onChange={(e) => change(l.key, { discount: e.target.value, manualDiscount: true })} />
@@ -333,13 +379,13 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
         );
       })}
       {editable && (picking ? <ProductPicker onPick={(i) => (setLines((ls) => [...ls, { key: newKey(), itemId: i.id, name: i.name, unitId: null, qty: '1', discount: '', manualDiscount: false }]), setDirty(true), setPicking(false))} /> : (
-        <button type="button" className="o-btn o-btn--secondary" onClick={() => setPicking(true)}>
-          {label(k('addProduct'))}
+        <button type="button" className="o-btn o-btn--secondary mo-ws-add" onClick={() => setPicking(true)}>
+          <PlusIcon />{label(k('addProduct'))}
         </button>
       ))}
-      {totals && !dirty && <p>{i18n.t('reps.mine.totals', { ns: 'ventes', ht: formatMoney(totals.ht), ttc: formatMoney(totals.ttc) })}</p>}
+      {totals && !dirty && <p className="mo-ws-totals">{i18n.t('reps.mine.totals', { ns: 'ventes', ht: `\u2066${formatMoney(totals.ht)}\u2069`, ttc: `\u2066${formatMoney(totals.ttc)}\u2069` })}</p>}
       {editable && (
-        <div className="o-rep-bar">
+        <div className="mo-ws-save mo-ws-panel">
           <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!input && !invalidDiscount) || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
             {label(k('save'))}
           </button>
@@ -348,9 +394,9 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
           </button>
         </div>
       )}
-      {editable && lines.length > 0 && fresh && !input && !invalidDiscount && <p className="o-rep-said">{label(k('cannotSend'))}</p>}
+      {editable && lines.length > 0 && fresh && !input && !invalidDiscount && <p className="mo-ws-alert">{label(k('cannotSend'))}</p>}
       {error && (
-        <p className="o-field__error" role="alert">
+        <p className="mo-ws-alert" role="alert">
           {error}
         </p>
       )}
@@ -396,7 +442,6 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
 }
 
 export function MesClientsPage() {
-  const a = useAction();
   const label = useLabel();
   const [params, setParams] = useSearchParams();
   const customerId = params.get('c');
@@ -404,28 +449,23 @@ export function MesClientsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const go = (next: Record<string, string>) => (setNotice(null), setParams(next));
   const body = () => {
-    if (quote === 'new' && customerId) return <NewDraft customerId={customerId} onDone={setNotice} onCreated={(id) => setParams({ c: customerId, q: id }, { replace: true })} />;
+    if (quote === 'new' && customerId) return <NewDraft key={customerId} customerId={customerId} onDone={setNotice} onCreated={(id) => setParams({ c: customerId, q: id }, { replace: true })} />;
     if (quote) return <SavedDraft quoteId={quote} onDone={setNotice} />;
     if (customerId) return <CustomerPage customerId={customerId} onNew={() => go({ c: customerId, q: 'new' })} onQuote={(id) => go({ c: customerId, q: id })} />;
     return <CustomerCards onOpen={(id) => go({ c: id })} />;
   };
   return (
-    <div className="o-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content">
-        <div className="o-rep">
-          {(customerId || quote) && (
-            <div>
-              <button type="button" className="o-btn o-btn--secondary" onClick={() => go(quote && customerId ? { c: customerId } : {})}>
-                {label(k(customerId && quote ? 'backCustomer' : 'back'))}
-              </button>
-            </div>
-          )}
-          <p className="o-wholesale-muted">{label(k('online'))}</p>
-          {body()}
-          {notice && <p role="status">{notice}</p>}
-        </div>
+    <WholesalePage>
+      <div className="mo-ws-context">
+        {(customerId || quote) && (
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => go(quote && customerId ? { c: customerId } : {})}>
+            <ArrowStartIcon />{label(k(customerId && quote ? 'backCustomer' : 'back'))}
+          </button>
+        )}
+        <p className="mo-ws-note">{label(k('online'))}</p>
       </div>
-    </div>
+      {notice && <p className="mo-ws-confirm" role="status"><CheckIcon />{notice}</p>}
+      {body()}
+    </WholesalePage>
   );
 }

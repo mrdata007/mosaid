@@ -10,14 +10,13 @@ import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
 import { useSession } from '../../../auth/session';
-import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
 import { useLabel } from '../../../shell/context';
-import { ControlPanel } from '../../../views/ControlPanel';
+import { LayersIcon, LockIcon, PersonIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { roleLabel } from '../../parametres/logic';
 import { wholesaleError } from './errors';
-import './wholesale.css';
+import { SectionTitle, WholesalePage } from './WholesalePage';
 
 const k = (s: string) => `ventes:reps.scopes.${s}` as LabelKey;
 type Scope = 'own' | 'all';
@@ -27,7 +26,7 @@ export const scopeValue = (v: string): Scope | null => (v === 'own' || v === 'al
 
 function ScopeCell({ id, current, inheritKey, readOnly, busy, onSave }: { id: string; current: Scope | null; inheritKey: LabelKey; readOnly: boolean; busy: boolean; onSave: (s: Scope | null) => Promise<boolean> }) {
   const label = useLabel();
-  if (readOnly) return <span>{current === null ? label(inheritKey) : label(k(`scope.${current}`))}</span>;
+  if (readOnly) return <span className="mo-ws-read"><LockIcon />{current === null ? label(inheritKey) : label(k(`scope.${current}`))}</span>;
   return (
     <select className="o-field__input" aria-label={id} value={current ?? ''} disabled={busy} onChange={(e) => void onSave(scopeValue(e.target.value))}>
       <option value="">{label(inheritKey)}</option>
@@ -38,7 +37,6 @@ function ScopeCell({ id, current, inheritKey, readOnly, busy, onSave }: { id: st
 }
 
 export function RepScopesPage() {
-  const a = useAction();
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -72,82 +70,77 @@ export function RepScopesPage() {
     const mine = people.find((p) => me !== null && p.name === me);
     const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
-      <div className="o-wholesale-page">
-        <p className="o-wholesale-muted">{label(k('help'))}</p>
-        <div className="o-wholesale-section">{label(k('roles'))}</div>
-        <table className="o-wholesale-table" aria-label={label(k('roles'))}>
-          <thead>
-            <tr>
-              <th>{label(k('columns.role'))}</th>
-              <th>{label(k('columns.scope'))}</th>
-              <th>{label(k('columns.effective'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.length === 0 && (
+      <>
+        <p className="mo-ws-note">{label(k('help'))}</p>
+        {error && <p className="mo-ws-alert" role="alert">{error}</p>}
+        <section className="mo-ws-panel">
+          <SectionTitle icon={<LayersIcon />} title={label(k('roles'))} count={roles.length} />
+          <table data-mobile-rows="roles" className="mo-ws-table mo-ws-scopes" aria-label={label(k('roles'))}>
+            <thead>
               <tr>
-                <td colSpan={3} className="o-wholesale-muted">
-                  {label(k('emptyRoles'))}
-                </td>
+                <th>{label(k('columns.role'))}</th>
+                <th>{label(k('columns.scope'))}</th>
+                <th>{label(k('columns.effective'))}</th>
               </tr>
-            )}
-            {roles.map((r) => (
-              <tr key={r.roleId}>
-                <td>{roleLabel(r.roleName)}</td>
-                <td>
-                  <ScopeCell id={`${label(k('columns.scope'))} ${roleLabel(r.roleName)}`} current={r.scope} inheritKey={k('notSet')} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(scope) => set({ roleId: r.roleId, userId: null, scope })} />
-                </td>
-                <td>{label(k(`scope.${r.effective}`))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="o-wholesale-section">{label(k('people'))}</div>
-        <table data-mobile-rows="roles" className="o-wholesale-table" aria-label={label(k('people'))}>
-          <thead>
-            <tr>
-              <th>{label(k('columns.person'))}</th>
-              <th>{label(k('columns.role'))}</th>
-              <th>{label(k('columns.own'))}</th>
-              <th>{label(k('columns.effective'))}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {people.length === 0 && (
+            </thead>
+            <tbody>
+              {roles.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="mo-ws-note">
+                    {label(k('emptyRoles'))}
+                  </td>
+                </tr>
+              )}
+              {roles.map((r) => (
+                <tr key={r.roleId}>
+                  <td data-rank="1">{roleLabel(r.roleName)}</td>
+                  <td data-rank="2" data-caption={label(k('columns.scope'))}>
+                    <ScopeCell id={`${label(k('columns.scope'))} ${roleLabel(r.roleName)}`} current={r.scope} inheritKey={k('notSet')} readOnly={mine?.roleId === r.roleId} busy={busy} onSave={(scope) => set({ roleId: r.roleId, userId: null, scope })} />
+                  </td>
+                  <td data-rank="3" data-caption={label(k('columns.effective'))}><span className="mo-ws-chip">{label(k(`scope.${r.effective}`))}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        <section className="mo-ws-panel">
+          <SectionTitle icon={<PersonIcon />} title={label(k('people'))} count={people.length} />
+          <table data-mobile-rows="roles" className="mo-ws-table mo-ws-scopes" aria-label={label(k('people'))}>
+            <thead>
               <tr>
-                <td colSpan={4} className="o-wholesale-muted">
-                  {label(k('emptyPeople'))}
-                </td>
+                <th>{label(k('columns.person'))}</th>
+                <th>{label(k('columns.role'))}</th>
+                <th>{label(k('columns.own'))}</th>
+                <th>{label(k('columns.effective'))}</th>
               </tr>
-            )}
-            {people.map((p) => (
-              <tr key={p.userId}>
-                <td data-rank="1" data-caption={label(k('columns.person'))}>
-                  {p.name}
-                  {p === mine && <span className="o-wholesale-muted">{label('ventes:wholesale.limits.youSuffix')}</span>}
-                </td>
-                <td data-rank="2" data-caption={label(k('columns.role'))}>{roleName(p.roleId)}</td>
-                <td data-rank="3" data-caption={label(k('columns.own'))}>
-                  <ScopeCell id={`${label(k('columns.own'))} ${p.name}`} current={p.scope} inheritKey={k('fromRole')} readOnly={p === mine} busy={busy} onSave={(scope) => set({ roleId: null, userId: p.userId, scope })} />
-                </td>
-                <td data-rank="4" data-caption={label(k('columns.effective'))}>{label(k(`scope.${p.effective}`))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {error && (
-          <p className="o-field__error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+            </thead>
+            <tbody>
+              {people.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="mo-ws-note">
+                    {label(k('emptyPeople'))}
+                  </td>
+                </tr>
+              )}
+              {people.map((p) => (
+                <tr key={p.userId}>
+                  <td data-rank="1" data-caption={label(k('columns.person'))}>
+                    {p.name}
+                    {p === mine && <span className="mo-ws-note">{label('ventes:wholesale.limits.youSuffix')}</span>}
+                  </td>
+                  <td data-rank="2" data-caption={label(k('columns.role'))}>{roleName(p.roleId)}</td>
+                  <td data-rank="3" data-caption={label(k('columns.own'))}>
+                    <ScopeCell id={`${label(k('columns.own'))} ${p.name}`} current={p.scope} inheritKey={k('fromRole')} readOnly={p === mine} busy={busy} onSave={(scope) => set({ roleId: null, userId: p.userId, scope })} />
+                  </td>
+                  <td data-rank="4" data-caption={label(k('columns.effective'))}><span className="mo-ws-chip">{label(k(`scope.${p.effective}`))}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </>
     );
   };
 
-  return (
-    <div className="o-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content">{body()}</div>
-    </div>
-  );
+  return <WholesalePage>{body()}</WholesalePage>;
 }
