@@ -1,3 +1,4 @@
+import { paymentTool } from './payment.js';
 import { parsePurchaseRequest } from '../../purchase-request.js';
 import { preparePurchase } from './purchase.js';
 import { purchaseOrdersGet, AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
@@ -142,6 +143,7 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
 }
 
 export const salesTools = (runtime: SalesRuntime) => ({
+  proposePayment:paymentTool(runtime),
   resolveCustomer:readTool('resolveCustomer', runtime),
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),

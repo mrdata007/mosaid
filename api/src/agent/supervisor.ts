@@ -1,4 +1,5 @@
 import { parsePurchaseRequest } from './purchase-request.js';
+import { parsePaymentRequest } from './payment-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
 import { AGENT_BUDGETS, type AgentName, type ToolDef } from './types.js';
 import { erpSales } from './tools/erp/catalogue.js';
@@ -214,6 +215,15 @@ export async function planTurn(
     if (tool?.name !== 'erp.draft_purchase_order' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
     return { agent: tool.agent, steps: [{ tool: tool.name, input: { supplierId: page.recordId, request: message } }] };
+  }
+  // Keep collection details local. A model cannot select this tool or its arguments.
+  const payment = parsePaymentRequest(message);
+  if (payment) {
+    if (!page?.recordId || pageKind(page) !== 'invoice') return stop('record');
+    const tool = tools.get('erp.propose_payment');
+    if (tool?.name !== 'erp.propose_payment' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { ...payment, invoiceId: page.recordId } }] };
   }
   const direct = command(message);
   paymentHandoff(direct);

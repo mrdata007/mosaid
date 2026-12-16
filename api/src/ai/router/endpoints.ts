@@ -34,6 +34,8 @@ const EndpointSchema = z
 
 /** The checked base URL (no trailing '/'), or null when it breaks a rule. */
 export function checkBaseUrl(raw: string, opts: { production?: boolean } = {}): string | null {
+  // Empty query and fragment delimiters disappear from URL.search/hash.
+  if (raw.includes('?') || raw.includes('#')) return null;
   let u: URL;
   try {
     u = new URL(raw);

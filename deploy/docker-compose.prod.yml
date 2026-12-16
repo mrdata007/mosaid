@@ -166,6 +166,8 @@ services:
       SELF_SIGNUP_ENABLED: ${SELF_SIGNUP_ENABLED:-false}
       SELF_SIGNUP_DAILY_MAX: ${SELF_SIGNUP_DAILY_MAX:-20}
       SELF_SIGNUP_PENDING_MAX: ${SELF_SIGNUP_PENDING_MAX:-200}
+      # Enable the Finance preference only after the lifecycle workflow has a working weekly template.
+      WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       # 1459 « Actualités » blog: the n8n workflow 11 posts the weekly product posts with this key (header X-Mosaid-Key). NOT the lifecycle key. Empty = POST /v1/public/site-posts answers 404.
       N8N_SITE_POSTS_KEY: ${N8N_SITE_POSTS_KEY:-}
       # 1481 Ops status: the n8n workflow 16 polls GET /v1/public/ops-status with this key (header X-Mosaid-Key). Separate from N8N_LIFECYCLE_KEY and N8N_SITE_POSTS_KEY. Empty = route answers 404.
@@ -213,6 +215,9 @@ services:
       # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
+      MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
+      # Only operator-verified company addresses. Empty disables Finance reminder delivery.
+      MONEY_EMAIL_SENDERS: ${MONEY_EMAIL_SENDERS:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ISSUE_REGISTER_HEALTH_DIR: /data/issue-register-health
     volumes:
@@ -590,6 +595,8 @@ services:
       N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
       N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
       N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}
+      # Same switch as api. The sender also requires the lifecycle webhook and owner consent.
+      WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).

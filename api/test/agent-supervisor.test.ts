@@ -452,3 +452,25 @@ it('binds an explicit purchase request only to the current supplier, without mod
   });
   expect(events).toEqual([]);
 });
+
+describe('payment proposals on the current invoice', () => {
+  const message = 'Propose un encaissement de 125,50 DH en espèces pour cette facture.';
+  it('binds the amount and current record without sending details for planning', async () => {
+    const { ask, events } = transcript([]);
+    const routes: string[] = [];
+    expect(await planTurn(ask, message, invoice, tools, async agent => { routes.push(agent); })).toEqual({
+      agent: 'accounting_clerk', steps: [{ tool: 'erp.propose_payment',
+        input: { invoiceId: recordId, method: 'cash', amountCentimes: 12550, paidOn: 'today' } }],
+    });
+    expect(events).toEqual([]);
+    expect(routes).toEqual(['accounting_clerk']);
+  });
+  it('fails closed for other pages, missing invoice or unavailable tool', async () => {
+    const { ask, events } = transcript([]);
+    for (const page of [customer, order, undefined, { ...invoice, recordId: 'bad' }]) {
+      await expect(planTurn(ask, message, page, tools)).rejects.toThrow('record');
+    }
+    await expect(planTurn(ask, message, invoice, new Map())).rejects.toThrow('op_not_allowed');
+    expect(events).toEqual([]);
+  });
+});

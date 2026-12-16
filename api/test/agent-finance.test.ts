@@ -65,6 +65,16 @@ describe('Finance and inbox tool boundaries', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keeps payroll out of the tax tool and does not run the read on an AI channel', async () => {
+    const { tools, calls, replies } = fixture();
+    expect((await tools.taxSocial.run!(model, {})).rows).toMatchObject([{ state: 'manual_only' }]);
+    expect(calls).toEqual([]);
+    replies['money.tax_social'] = { state: 'ready', today, vat: null, cnss: [] };
+    const reply = await tools.taxSocial.run!(person, {});
+    expect(reply.rows).toMatchObject([{ today, vat: null }]);
+    expect(reply.rows[0]).not.toHaveProperty('cnss');
+  });
+
   it('rejects a different registry op, a copied op, and an aborted read', async () => {
     const { tx, calls } = fixture();
     const op = REGISTRY.get('money.weekly')!.op;
@@ -72,6 +82,18 @@ describe('Finance and inbox tool boundaries', () => {
     await expect(reader(tx, [op.name], person.signal)({ ...op }, {})).rejects.toThrow('op_not_allowed');
     await expect(reader(tx, [op.name], AbortSignal.abort())(op, {})).rejects.toThrow();
     expect(calls).toEqual([]);
+  });
+
+  it('keeps reconciliation manual on AI channels and excludes bank details from tool output', async () => {
+    const { tools, replies, calls } = fixture();
+    expect((await tools.bankGaps.run!(model, {})).rows).toMatchObject([{ state: 'manual_only' }]);
+    expect(calls).toEqual([]);
+    replies['money.bank_gaps'] = { state: 'ready', today, ledgerLive: true, sales: true, totals: [], rows: [],
+      accounts: [{ id: randomUUID(), active: true, label: 'Private', lastReconciled: null, ledgerGap: false,
+        statement: { id: invoiceId, from: today, to: today, status: 'balanced', stale: false, closing: '87998' } }] };
+    const result = await tools.bankGaps.run!(person, {});
+    expect(result.resultRefs).toEqual([{ type: 'bank_statement', id: invoiceId }]);
+    expect(JSON.stringify(result)).not.toMatch(/Private|87998/);
   });
 
   it('keeps both cash scenarios and excludes any projection containing payroll', async () => {
@@ -181,6 +203,17 @@ describe('Finance and inbox tool boundaries', () => {
 });
 
 describe('follow-up draft', () => {
+  it('only links to the matching row for e-mail review, without addresses, approval or send access', async () => {
+    const { tools: { draftFollowUp }, row, calls } = fixture();
+    const input = { ...selection, channel: 'email' as const };
+    await expect(draftFollowUp.propose(model, input)).rejects.toThrow('manual_only');
+    expect(draftFollowUp.input.safeParse({ ...input, confirm: true }).success).toBe(false);
+    const proposal = await draftFollowUp.propose(person, input);
+    expect(proposal.preview.records[0]?.route).toBe('/a/finance/creances?reminder=' + row.revision);
+    expect(JSON.stringify(proposal.preview)).not.toContain(row.customer);
+    expect(calls).toEqual(['money.receivables', 'money.receivable_check']);
+  });
+
   it('uses the partial remainder and persists only the approval receipt, never a contact or a send', async () => {
     const { tools: { draftFollowUp: tool }, calls, row, tx } = fixture();
     const event = randomUUID();

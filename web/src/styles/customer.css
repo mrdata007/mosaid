@@ -917,6 +917,17 @@ html[data-customer]:lang(ar) {
   text-align: start;
   border-block-start: 1px solid var(--design-rule);
 }
+.design-records th[scope="row"] { padding: 0; }
+.design-records th[scope="row"] a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--design-target);
+  padding-inline: var(--mo-s-5);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.design-records tbody td:first-of-type { overflow-wrap: anywhere; }
+.design-records th[scope="row"] a:focus-visible { outline-offset: calc(-1 * var(--mo-s-2)); }
 .design-records thead {
   background: var(--design-inset);
 }
@@ -1110,14 +1121,7 @@ html[data-customer]:lang(ar) {
   [data-customer] .o-searchview {
     max-inline-size: 100%;
   }
-  [data-customer] .o-searchview__box {
-    min-inline-size: 0;
-    min-block-size: calc(var(--design-hit) + 2 * var(--o-hairline));
-    padding-block: 0;
-  }
-  [data-customer] .o-searchview__input {
-    min-block-size: var(--design-hit);
-  }
+  [data-customer] .o-searchview__box { min-inline-size: 0; }
   [data-customer] .o-cp__gear {
     min-block-size: var(--design-hit);
     min-inline-size: var(--design-hit);
@@ -1125,6 +1129,37 @@ html[data-customer]:lang(ar) {
   [data-customer] .o-searchview__facets {
     overflow-x: auto;
   }
+}
+/* Keep the glyphs compact. The surrounding controls share the field target. */
+html[data-customer] :is(.o-searchview__toggle, .o-switcher__btn, .o-facet__remove,
+  .o-tag__remove, .o-m2o__open, .o-chatter__tools .o-chatter__tool) {
+  min-inline-size: var(--design-target);
+  min-block-size: var(--design-target);
+}
+html[data-customer] :is(.o-searchview__input, .o-form-crumbs__parent, .o-smart, .o-state--error .o-btn) {
+  min-block-size: var(--design-target);
+}
+html[data-customer] .o-form-crumbs__parent {
+  display: block;
+  align-content: center;
+  min-inline-size: var(--design-target);
+}
+html[data-customer] .o-searchview {
+  --o-facet-h: var(--design-target);
+  --o-search-toggle-w: var(--design-target);
+}
+html[data-customer] .o-searchview__box {
+  min-block-size: calc(var(--design-target) + 2 * var(--o-hairline));
+  padding-block: 0;
+}
+html[data-customer] .o-searchview > .o-dropdown { align-self: flex-end; }
+html[data-customer] .o-searchview__toggle {
+  block-size: calc(var(--design-target) + 2 * var(--o-hairline));
+}
+html[data-customer] .o-facet__kind { align-self: stretch; block-size: auto; flex: none; }
+html[data-customer] .o-facet__remove { flex: none; }
+html[data-customer] :is(.o-tag__remove, .o-facet__remove):focus-visible {
+  outline-offset: calc(-1 * var(--mo-s-2));
 }
 [data-customer] .mo-auth__pin {
   inline-size: 100%;
