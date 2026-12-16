@@ -96,6 +96,37 @@ async function labelsWhole(page: Page, what: string) {
   expect(cut, `${what}: cut labels`).toEqual([]);
 }
 
+for (const lang of ['fr', 'ar'] as const) {
+  test(`Purchase references, dates and one-line statuses (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, '/a/achats/demandes?view=list', lang);
+    const table = page.locator('.o-list');
+    await expect(table.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
+    for (const col of ['number', 'orderDate']) {
+      const head = table.locator(`thead [data-col="${col}"]`);
+      await expect(head).toHaveCSS('text-align', 'end');
+      await expect(head.getByRole('button')).toHaveCSS('justify-content', 'end');
+      const cell = table.locator(`tbody td[data-col="${col}"]`).filter({ hasText: /[0-9]/ }).first();
+      await expect(cell).toHaveCSS('font-variant-numeric', 'tabular-nums');
+      await expect(cell).toHaveCSS('text-align', 'end');
+      const value = cell.locator(col === 'number' ? 'bdi' : '.o-cell__date');
+      await expect(value).toHaveCSS('direction', 'ltr');
+      await expect(value).toHaveCSS('unicode-bidi', 'isolate');
+    }
+    const statuses = table.locator('[data-col="status"] .o-badge');
+    await expect(statuses.first()).toBeVisible();
+    const wraps = await statuses.evaluateAll(badges => badges.filter(badge => {
+      const style = getComputedStyle(badge);
+      const padding = parseFloat(style.paddingBlockStart) + parseFloat(style.paddingBlockEnd);
+      return badge.clientHeight > parseFloat(style.lineHeight) + padding + 1;
+    }).map(b => b.textContent));
+    expect(wraps).toEqual([]);
+    await noSidewaysScroll(page, lang);
+    await moneyWhole(page, lang);
+    await labelsWhole(page, lang);
+  });
+}
+
 const CASES = [
   { name: 'Lots', path: '/a/inventaire/lots', mine: () => [...l3Server().entries, ...inventaireServer().entries], money: false },
   { name: 'Factures clients', path: '/a/comptabilite/factures', mine: () => [], money: true },
