@@ -13,6 +13,8 @@ CREATE TABLE public.ledger_od_drafts (
   FOREIGN KEY (company_id, debit_account_id) REFERENCES public.ledger_accounts(company_id, id),
   FOREIGN KEY (company_id, credit_account_id) REFERENCES public.ledger_accounts(company_id, id)
 );
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.ledger_od_drafts
+  FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 CREATE INDEX ledger_od_drafts_recent ON public.ledger_od_drafts(company_id, created_at DESC, id);
 ALTER TABLE public.ledger_od_drafts OWNER TO app_owner;
 ALTER TABLE public.ledger_od_drafts ENABLE ROW LEVEL SECURITY;
