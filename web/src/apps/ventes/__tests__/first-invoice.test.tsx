@@ -61,7 +61,7 @@ function renderAt(opts: { permissions?: string[]; isOwner?: boolean; invoicing?:
 }
 
 async function confirmSheet(user: ReturnType<typeof userEvent.setup>) {
-  const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+  const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
   await user.click(within(sheet).getByRole('button', { name: 'Confirmer la facture' }));
 }
 
@@ -128,7 +128,7 @@ describe('the owner approves his own first invoice on the spot', () => {
     ]);
     // the confirmation sheet is not asked twice: the second post comes straight from the dialog
     expect(calls('invoices.post')).toHaveLength(2);
-    expect(screen.queryByRole('dialog', { name: 'Confirmer cette facture ?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Confirmer cette facture' })).toBeNull();
   });
 
   it('a refused self-approval says so and posts nothing more', async () => {

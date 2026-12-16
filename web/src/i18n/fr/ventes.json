@@ -318,7 +318,7 @@
       "share": "Partager"
     },
     "cancelConfirm": {
-      "title": "Annuler la commande {{number}} de {{customer}} ?",
+      "title": "Annuler la commande {{number}} de {{customer}}",
       "body": "Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.",
       "confirm": "Annuler la commande"
     },
@@ -1038,7 +1038,7 @@
       "corrects": "Facture corrigée"
     },
     "cancelConfirm": {
-      "title": "Annuler la facture en brouillon de {{customer}} ?",
+      "title": "Annuler la facture en brouillon de {{customer}}",
       "body": "Le brouillon est annulé. Ses quantités redeviennent à facturer sur la commande.",
       "confirm": "Annuler le brouillon"
     },
@@ -1122,7 +1122,7 @@
   "postConfirm": {
     "notLiveTitle": "La facturation officielle n'est pas active",
     "notLiveBody": "Si vous confirmez maintenant, cette facture reste un brouillon, sans numéro. Rien n'est envoyé au client. Le propriétaire active la facturation officielle d'abord.",
-    "title": "Confirmer cette facture ?",
+    "title": "Confirmer cette facture",
     "body": "Elle devient une facture officielle pour {{customer}}.",
     "number": "Numéro qu'elle recevra",
     "numberLoading": "Lecture du numéro…",
@@ -1138,7 +1138,7 @@
     "confirm": "Confirmer la facture"
   },
   "creditPostConfirm": {
-    "title": "Confirmer cet avoir ?",
+    "title": "Confirmer cet avoir",
     "body": "Il devient un avoir officiel pour {{customer}} et réduit ce que le client doit.",
     "number": "Numéro qu'il recevra",
     "locked": "Une fois confirmé, il ne peut plus être modifié ni supprimé.",
@@ -1748,7 +1748,7 @@
     }
   },
   "next": {
-    "title": "Fait — et ensuite ?",
+    "title": "Prochaines étapes",
     "said": {
       "quote-confirmed": "Le devis est accepté : il est devenu un bon de commande.",
       "invoice-posted": "La facture est confirmée : elle a son numéro officiel.",

@@ -208,7 +208,7 @@ describe('FW1 posting and cancelling a draft', () => {
   it('MOS-UX-004: Confirmer asks once with the number, the customer, the totals and the consequence; Retour posts nothing, Enter posts', async () => {
     const { user, calls } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`], { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
     const facts = within(sheet).getByTestId('post-confirm');
     expect(await within(facts).findByText('FA-2026-0012')).toBeInTheDocument();
     expect(facts).toHaveTextContent("Numéro qu'elle recevra");
@@ -219,7 +219,7 @@ describe('FW1 posting and cancelling a draft', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Retour' }));
     expect(calls('invoices.post')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    const again = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+    const again = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
     expect(within(again).getByRole('button', { name: 'Confirmer la facture' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
@@ -229,7 +229,7 @@ describe('FW1 posting and cancelling a draft', () => {
   it('MOS-UX-018: refused because invoicing is off, the owner gets a link to the switch', async () => {
     const { user, router } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`]);
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByRole('button', { name: 'Confirmer la facture' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture' })).getByRole('button', { name: 'Confirmer la facture' }));
     const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
     const link = await within(refused).findByRole('link', { name: 'Activer la facturation officielle' });
     expect(link).toHaveAttribute('href', '/a/comptabilite/parametres');

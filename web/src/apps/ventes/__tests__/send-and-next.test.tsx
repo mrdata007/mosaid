@@ -1,6 +1,6 @@
 // Flow gaps 2026-12-06 (Ventes): « Envoyer par e-mail » on a quote and a confirmed invoice (the dialog shows what
 // leaves; one send; refused without the company's or the customer's e-mail), « Créer la facture » on an accepted quote,
-// « Fait — et ensuite ? » after Confirmer (quote, invoice) and a recorded payment, and N1 (the confirm sheet says
+// « Prochaines étapes » after Confirmer (quote, invoice) and a recorded payment, and N1 (the confirm sheet says
 // before the click that official invoicing is not active).
 import { mePermissions, planStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
@@ -269,12 +269,12 @@ describe('Créer la facture on an accepted quote', () => {
   });
 });
 
-describe('Fait — et ensuite ?', () => {
+describe('Prochaines étapes', () => {
   it('after Confirmer on a quote: Créer la facture (primary) and Retour aux devis; not there on a quote opened fresh', async () => {
     const { user, router } = renderAt(`/a/ventes/devis/${DRAFT}`);
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     const panel = await screen.findByTestId('next-step');
-    expect(within(panel).getByRole('heading', { name: 'Fait — et ensuite ?' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Prochaines étapes' })).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'Créer la facture' })).toHaveClass('o-btn--primary');
     expect(within(panel).getAllByRole('button').filter((b) => b.classList.contains('o-btn--primary'))).toHaveLength(1);
     await user.click(within(panel).getByRole('button', { name: 'Retour aux devis' }));
@@ -301,7 +301,7 @@ describe('Fait — et ensuite ?', () => {
   it('after Confirmer on an invoice: Envoyer par e-mail (primary), Enregistrer un paiement, Retour aux factures', async () => {
     const { user, router } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByRole('button', { name: 'Confirmer la facture' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture' })).getByRole('button', { name: 'Confirmer la facture' }));
     const panel = await screen.findByTestId('next-step');
     expect(panel).toHaveAttribute('data-kind', 'invoice-posted');
     expect(within(panel).getByRole('button', { name: 'Envoyer par e-mail' })).toHaveClass('o-btn--primary');
@@ -313,7 +313,7 @@ describe('Fait — et ensuite ?', () => {
   it('after Confirmer on an invoice, a person without payments.record gets no payment button', async () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true }, permissions: ['sales.view', 'sales.manage', 'sales.post', 'payments.view'] });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByRole('button', { name: 'Confirmer la facture' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture' })).getByRole('button', { name: 'Confirmer la facture' }));
     const panel = await screen.findByTestId('next-step');
     expect(within(panel).queryByRole('button', { name: 'Enregistrer un paiement' })).toBeNull();
   });
@@ -335,7 +335,7 @@ describe('N1 — the confirm sheet says before the click that official invoicing
   it('not active: the warning replaces the promised number; no number is read; the owner gets the link', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
     const notice = await within(sheet).findByTestId('post-confirm-not-live');
     expect(notice).toHaveTextContent("La facturation officielle n'est pas active");
     expect(notice).toHaveTextContent('reste un brouillon, sans numéro');
@@ -348,7 +348,7 @@ describe('N1 — the confirm sheet says before the click that official invoicing
   it('active: the sheet promises the number as before and has no warning', async () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
     expect(await within(sheet).findByText('FA-2026-0012')).toBeInTheDocument();
     expect(within(sheet).queryByTestId('post-confirm-not-live')).toBeNull();
   });

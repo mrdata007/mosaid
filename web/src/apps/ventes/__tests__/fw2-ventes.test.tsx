@@ -54,7 +54,7 @@ function renderAt(path: string, opts: { permissions?: string[]; invoicing?: Invo
 
 /** FW1 (#245): Confirmer on a draft invoice asks first (number, totals, consequence); the answer goes on to invoices.post. */
 async function confirmSheet(user: ReturnType<typeof userEvent.setup>) {
-  const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+  const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture' });
   await user.click(within(sheet).getByRole('button', { name: 'Confirmer la facture' }));
 }
 

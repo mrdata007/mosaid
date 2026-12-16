@@ -72,7 +72,7 @@ test('ventes: devis record', async ({ browser }) => {
     const ord = await api.op<any>('orders.get', { orderId: after.orderId });
     expect(ord.displayNumber).toMatch(/^BC-2026-/);
     expect(ord.ttcCentimes).toBe(after.ttcCentimes);
-    await expect(page!.getByText('Fait — et ensuite ?')).toBeVisible();
+    await expect(page!.getByText('Prochaines étapes')).toBeVisible();
   });
 
   await m.row(S, 'Aperçu', async () => {

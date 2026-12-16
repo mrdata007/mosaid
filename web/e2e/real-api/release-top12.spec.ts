@@ -98,7 +98,7 @@ function op<T = unknown>(page: Page, name: string, input: object): Promise<{ sta
 
 async function confirmCustomerInvoice(page: Page) {
   await page.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: words('Confirmer cette facture ?', 'تأكيد هذه الفاتورة؟') });
+  const dialog = page.getByRole('dialog', { name: words('Confirmer cette facture', 'تأكيد هذه الفاتورة') });
   await expect(dialog).toBeVisible();
   await amount(dialog, '6000,00');
   await dialog.getByRole('button', { name: words('Confirmer la facture', 'تأكيد الفاتورة'), exact: true }).click();

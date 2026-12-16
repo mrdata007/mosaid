@@ -34,7 +34,7 @@ test('ventes: factures record', async ({ browser }) => {
     await expect.poll(async () => (await inv(c.invoiceIds[0])).status).toBe('posted');
     const after = await inv(c.invoiceIds[0]);
     expect(after.displayNumber).toBeTruthy();
-    await expect(page!.getByText('Fait — et ensuite ?')).toBeVisible();
+    await expect(page!.getByText('Prochaines étapes')).toBeVisible();
   });
 
   await m.row(S, 'Aperçu', async () => {

@@ -51,7 +51,7 @@ test('cancel an order: the dialog names it and its customer; confirm -> Annulé,
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Annuler la commande BC-2026-0087 de Atelier Atlas ?');
+  await expect(dialog).toContainText('Annuler la commande BC-2026-0087 de Atelier Atlas');
   await expect(dialog).toContainText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.');
   await expect(dialog.locator('input')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler la commande' }).click();

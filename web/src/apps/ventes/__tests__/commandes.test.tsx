@@ -172,7 +172,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Annuler la commande BC-2026-0087 de Atelier Atlas ?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Annuler la commande BC-2026-0087 de Atelier Atlas')).toBeInTheDocument();
     expect(within(dialog).getByText('Elle garde son numéro. Un bon de livraison en brouillon est annulé avec elle.')).toBeInTheDocument();
     // no PIN box
     expect(within(dialog).queryByLabelText(/PIN|code/i)).toBeNull();

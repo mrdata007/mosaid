@@ -257,7 +257,7 @@ describe('chatter: delete a note and move an activity (S5)', () => {
     expect(buttons).toHaveLength(1);
     expect(buttons[0]!.closest('.o-chatter__msg')).toHaveTextContent('Ma note récente');
     await user.click(buttons[0]!);
-    const dialog = await screen.findByRole('dialog', { name: 'Supprimer cette note ?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer la note' });
     // Annuler: nothing sent
     await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
     expect(calls('notes.delete')).toHaveLength(0);
@@ -274,7 +274,7 @@ describe('chatter: delete a note and move an activity (S5)', () => {
     const { user } = renderChatter([failure(notesDelete, 403, 'forbidden_role'), ...s.entries, ...companyServer({ isOwner: true })]);
     await screen.findByText('Note de Nadia');
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Supprimer cette note ?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer la note' });
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(screen.getByText('Note de Nadia', { selector: '.o-chatter__thread p' })).toBeInTheDocument();

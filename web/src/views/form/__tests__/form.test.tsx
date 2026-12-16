@@ -521,7 +521,7 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     for (const confirm of [false, true]) {
       await gearItems(user);
       await user.click(screen.getByRole('menuitem', { name: 'Supprimer' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Supprimer le brouillon ?' });
+      const dialog = await screen.findByRole('dialog', { name: 'Supprimer le brouillon' });
       expect(dialog).toHaveTextContent(QUOTE.customerName);
       expect(calls('quotes.cancel')).toHaveLength(0);
       await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Annuler' }));

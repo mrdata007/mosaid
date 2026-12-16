@@ -132,7 +132,7 @@ test('ventes: redo', async ({ browser }) => {
     }
     await expect.poll(async () => (await inv(id)).status, { timeout: 12000 }).toBe('posted');
     expect((await inv(id)).displayNumber).toMatch(/^FA-2026-/);
-    await expect(page!.getByText('Fait — et ensuite ?')).toBeVisible();
+    await expect(page!.getByText('Prochaines étapes')).toBeVisible();
     creditSource = { id, orderId: o.orderId };
   });
 

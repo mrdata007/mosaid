@@ -65,7 +65,7 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-40
 
 /** FW1 (MOS-UX-004): Confirmer now asks once (number, totals, consequence) before posting; this answers it. */
 async function confirmSheet(user: ReturnType<typeof userEvent.setup>, kind: 'invoice' | 'credit' = 'invoice', number?: string) {
-  const sheet = await screen.findByRole('dialog', { name: kind === 'invoice' ? 'Confirmer cette facture ?' : 'Confirmer cet avoir ?' });
+  const sheet = await screen.findByRole('dialog', { name: kind === 'invoice' ? 'Confirmer cette facture' : 'Confirmer cet avoir' });
   if (number) expect(await within(sheet).findByText(number)).toBeInTheDocument();
   await user.click(within(sheet).getByRole('button', { name: kind === 'invoice' ? 'Confirmer la facture' : "Confirmer l'avoir" }));
 }
@@ -765,7 +765,7 @@ describe('V5 screens', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     const ask = screen.getByRole('dialog');
-    expect(ask).toHaveTextContent('Annuler la facture en brouillon de Atelier Atlas ?');
+    expect(ask).toHaveTextContent('Annuler la facture en brouillon de Atelier Atlas');
     await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('invoices.cancel_draft')).toHaveLength(1);
