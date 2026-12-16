@@ -15,7 +15,7 @@ import { TEXT_TURN_LIMITS } from '../text-chat/routes.js';
 import { AGENT_BUDGETS } from './types.js';
 
 type Workflow = 'agent_route' | 'agent_plan' | 'agent_summary';
-type Usage = Pick<ChatUsage, 'inputTokens' | 'outputTokens'>;
+type Usage = Pick<ChatUsage, 'inputTokens' | 'outputTokens'> & Partial<ChatUsage>;
 type Reservation = { model: string; hash: string; usage?: Usage; ok: boolean };
 
 // One instance per message. The router invokes reserve for every physical call,
@@ -75,14 +75,17 @@ export function createAgentGateway(
           row.usage = reservations.reduce<Usage>((remaining, attempt) => ({
             inputTokens: Math.max(0, remaining.inputTokens - (attempt.usage?.inputTokens ?? 0)),
             outputTokens: Math.max(0, remaining.outputTokens - (attempt.usage?.outputTokens ?? 0)),
+            cachedTokens: Math.max(0, (remaining.cachedTokens ?? 0) - (attempt.usage?.cachedTokens ?? 0)),
+            cacheWriteTokens: Math.max(0, (remaining.cacheWriteTokens ?? 0) - (attempt.usage?.cacheWriteTokens ?? 0)),
+            thoughtsTokens: Math.max(0, (remaining.thoughtsTokens ?? 0) - (attempt.usage?.thoughtsTokens ?? 0)),
           }), total);
         }
         const usage = row.usage;
         settled++;
         const aborted = !row.ok && deadline.aborted;
-        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5)', [
+        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, NULL::uuid, $6, $7, $8)', [
           row.hash, row.model, usage.inputTokens || (aborted ? 4000 : 0), usage.outputTokens || (aborted ? 500 : 0),
-          row.ok ? 'ok' : 'echec',
+          row.ok ? 'ok' : 'echec', usage.cachedTokens ?? 0, usage.cacheWriteTokens ?? 0, usage.thoughtsTokens ?? 0,
         ]));
       }
     }

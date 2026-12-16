@@ -118,6 +118,9 @@ export interface CompleteOptions {
 
 /** One attempt as metered (failed ones included: they may have been billed). */
 export interface AttemptMeter {
+  thoughtsTokens?: number;
+  cachedTokens?: number;
+  cacheWriteTokens?: number;
   provider: ProviderName;
   model: string;
   endpoint: string | null;
@@ -175,6 +178,7 @@ export interface ModelRouter {
 const addUsage = (a: ChatUsage, b: ChatUsage): ChatUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
+  ...(a.thoughtsTokens || b.thoughtsTokens ? { thoughtsTokens: (a.thoughtsTokens ?? 0) + (b.thoughtsTokens ?? 0) } : {}),
   cachedTokens: a.cachedTokens + b.cachedTokens,
   cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
 });
@@ -255,7 +259,10 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
     const endpoint = target.provider === 'openai_compat' ? (target.endpoint ?? null) : null;
     const record = (outcome: string, u: ChatUsage, model: string) => {
       const ms = Math.max(0, now() - started);
-      meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms });
+      meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms,
+        ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
+        ...(u.cachedTokens ? { cachedTokens: u.cachedTokens } : {}),
+        ...(u.cacheWriteTokens ? { cacheWriteTokens: u.cacheWriteTokens } : {}) });
       deps.log({
         workflow,
         provider: target.provider,
@@ -266,6 +273,7 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
         reason,
         inputTokens: u.inputTokens,
         outputTokens: u.outputTokens,
+        ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
         cachedTokens: u.cachedTokens,
         cacheWriteTokens: u.cacheWriteTokens,
         latencyMs: ms,

@@ -61,6 +61,9 @@ export interface TextChatModelRequest {
 }
 
 export interface TextChatModelUsage {
+  cachedTokens?: number;
+  cacheWriteTokens?: number;
+  thoughtsTokens?: number;
   inputTokens: number;
   outputTokens: number;
 }

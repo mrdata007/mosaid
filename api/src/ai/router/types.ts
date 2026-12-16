@@ -156,6 +156,8 @@ export interface ChatRequest {
 }
 
 export interface ChatUsage {
+  /** Included in outputTokens. Never bill these tokens twice. */
+  thoughtsTokens?: number;
   inputTokens: number;
   outputTokens: number;
   /** Input tokens read from a provider cache (billed lower). */

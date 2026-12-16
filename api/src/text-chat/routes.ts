@@ -269,8 +269,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       totalIn += inputTokens;
       totalOut += outputTokens;
       const rows = await authTx(deps.pool, c =>
-        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid)::text AS cost', [
+        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid, $7, $8, $9)::text AS cost', [
           tokenHash, row.model, inputTokens, outputTokens, result, turnId,
+          row.cachedTokens ?? 0, row.cacheWriteTokens ?? 0, row.thoughtsTokens ?? 0,
         ]),
       );
       costMicroUsd += Number(rows[0]?.cost ?? 0);
@@ -296,6 +297,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
           if (!pending) throw new Error('missing_reservation');
           pending.inputTokens += usage.inputTokens;
           pending.outputTokens += usage.outputTokens;
+          pending.cachedTokens = (pending.cachedTokens ?? 0) + (usage.cachedTokens ?? 0);
+          pending.cacheWriteTokens = (pending.cacheWriteTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+          pending.thoughtsTokens = (pending.thoughtsTokens ?? 0) + (usage.thoughtsTokens ?? 0);
           metered = true;
         };
         const answer = await deps.client.complete(
