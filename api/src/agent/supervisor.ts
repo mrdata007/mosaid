@@ -213,7 +213,7 @@ export async function planTurn(
     const tool = tools.get('erp.draft_purchase_order');
     if (tool?.name !== 'erp.draft_purchase_order' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
-    return { agent: tool.agent, steps: [{ tool: tool.name, input: { supplierId: page.recordId, lines: purchase.lines } }] };
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { supplierId: page.recordId, request: message } }] };
   }
   const direct = command(message);
   paymentHandoff(direct);

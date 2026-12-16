@@ -16,11 +16,8 @@ export const erpSales = {
   createCustomer: { input: customer.extend({ isCompany: z.boolean().optional() }),
     reads: ['customers.list'], write: 'customers.create' },
   draftPurchaseOrder: {
-    input: z.strictObject({ supplierId: z.uuid(), lines: z.array(line.extend({
-      unitPriceCentimes: z.number().int().positive().max(1_000_000_000_000),
-      vatRateBp: z.number().int().min(0).max(10000), pricesIncludeVat: z.boolean(),
-    })).min(1).max(6) }),
-    reads: ['me.permissions','suppliers.get','me.company','items.list','units.list','vat.rates'], write: 'purchase_orders.create',
+    input: z.strictObject({ supplierId: z.uuid(), request: z.string().min(1).max(1000) }),
+    reads: ['me.permissions','suppliers.get','me.company','items.list','units.list','vat.rates','purchase_orders.get'], write: 'purchase_orders.create',
   },
   createQuote: { input: z.strictObject({ customerId: z.uuid(), catalogueOnly: z.literal(true).optional(), lines: z.array(line).min(1).max(12) }),
     reads: ['customers.get','me.company','items.list','prices.for_line'], write: 'quotes.create' },
