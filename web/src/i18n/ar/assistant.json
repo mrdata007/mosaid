@@ -28,10 +28,10 @@
   },
   "welcome": "اطرح سؤالاً، تحدّث مع Mosaid IA أو أرسل صورة أو ملف PDF.",
   "greeting": "كيف يمكنني مساعدتك؟",
-  "suggestionsLabel": "أفكار لأسئلة",
+  "suggestionsLabel": "تحليلات مقترحة",
   "suggestions": {
-    "debts": "من يدين لي بالمال؟",
-    "late": "ما هي الفواتير المتأخرة؟",
+    "debts": "مستحقات الزبناء",
+    "late": "الفواتير المتأخرة",
     "lowStock": "مخزون منخفض",
     "monthSales": "مبيعات هذا الشهر"
   },
@@ -39,7 +39,7 @@
   "inputPlaceholder": "اكتب سؤالك…",
   "inputLabel": "رسالة إلى Mosaid IA",
   "send": "إرسال",
-  "thinking": "Mosaid IA يفكّر…",
+  "thinking": "جارٍ إعداد الإجابة…",
   "voice": {
     "turnDone": "انتهى التبادل الصوتي.",
     "ended": "انتهت المحادثة الصوتية."
