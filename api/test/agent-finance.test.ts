@@ -65,6 +65,16 @@ describe('Finance and inbox tool boundaries', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keeps payroll out of the tax tool and does not run the read on an AI channel', async () => {
+    const { tools, calls, replies } = fixture();
+    expect((await tools.taxSocial.run!(model, {})).rows).toMatchObject([{ state: 'manual_only' }]);
+    expect(calls).toEqual([]);
+    replies['money.tax_social'] = { state: 'ready', today, vat: null, cnss: [] };
+    const reply = await tools.taxSocial.run!(person, {});
+    expect(reply.rows).toMatchObject([{ today, vat: null }]);
+    expect(reply.rows[0]).not.toHaveProperty('cnss');
+  });
+
   it('rejects a different registry op, a copied op, and an aborted read', async () => {
     const { tx, calls } = fixture();
     const op = REGISTRY.get('money.weekly')!.op;

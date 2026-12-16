@@ -5,6 +5,7 @@ import {
 import { moneyBankGaps } from '@erp/contract';
 import { isAiChannel } from '../../../ai/channel.js';
 import { defineTool, type ReadToolDef, type RecordRef } from '../../types.js';
+import { moneyTaxSocial } from '@erp/contract';
 import { followUpTool } from './follow-up.js';
 import { reader, type FinanceRuntime } from './runtime.js';
 
@@ -55,6 +56,13 @@ export function financeTools(runtime: FinanceRuntime) {
       const { asOf, until, start, days, lowPoint, lines } = data;
       return answer(forecast, { asOf, until, start, days, lowPoint },
         lines.flatMap(l => l.refId ? [{ type: l.refType, id: l.refId }] : []));
+    }),
+    taxSocial: read('finance.tax_social', moneyTaxSocial, '/a/finance/fiscalite', data => {
+      const route = '/a/finance/fiscalite';
+      if (data.state !== 'ready') return answer(route, data);
+      // Payroll evidence stays in the permission-checked manual view.
+      const { today, vat } = data;
+      return answer(route, { today, vat }, vat?.declaration ? [{ type: 'vat', id: vat.declaration.id }] : []);
     }),
     weekly: read('finance.weekly', moneyWeekly, weekly, data => answer(weekly, data)),
     weeklyRows: read('finance.weekly_rows', moneyWeeklyRows, weekly, data =>

@@ -6,10 +6,12 @@ import { FinanceHome, financePage } from './home';
 import { BankGaps } from './BankGaps';
 import { CashThirteenWeeks } from './CashThirteenWeeks';
 import { InstrumentExposure } from './InstrumentExposure';
+import { TaxSocial } from './TaxSocial';
 import { Receivables } from './Receivables';
 
 export const SCREENS: AppScreens = {
   resume: { page: financePage(FinanceHome) },
+  fiscalite: { page: financePage(TaxSocial) },
   creances: { page: financePage(Receivables) },
   instruments: { page: financePage(InstrumentExposure) },
   rapprochement: { page: financePage(BankGaps) },

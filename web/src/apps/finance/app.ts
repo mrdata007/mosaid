@@ -15,6 +15,7 @@ export const FINANCE: AppDef = {
     { id: 'instruments', labelKey: 'accueil:exposure.menu', action: 'instruments' },
     { id: 'rapprochement', labelKey: 'accueil:bankGaps.title', action: 'rapprochement' },
     { id: 'tresorerie', labelKey: 'accueil:cashWeeks.title', action: 'tresorerie' },
+    { id: 'fiscalite', labelKey: 'accueil:taxSocial.title', action: 'fiscalite' },
   ],
   loadScreens: () => import('./screens').then(x => x.financeScreens()),
   actions: {
@@ -23,5 +24,6 @@ export const FINANCE: AppDef = {
     instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
     rapprochement: { titleKey: 'accueil:bankGaps.title', needs: ['bank.view', 'ledger.view'], capability: 'finance:cash', notSiteScoped: true, views: [] },
     tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', views: [] },
+    fiscalite: { titleKey: 'accueil:taxSocial.title', needs: ['vat.view', 'sites.view_all'], capability: 'finance:cash', notSiteScoped: true, views: [] },
   },
 };
