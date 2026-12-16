@@ -637,6 +637,42 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(await screen.findByRole('checkbox', { name: 'Claude' })).toBeDisabled();
   });
 
+  it('recovery links invalid input to the correction and clears it on edit without saving', async () => {
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryChannels: { sms: false, email: true } });
+    const email = await screen.findByRole('textbox', { name: 'E-mail de récupération' });
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(save).toBeDisabled();
+    await user.type(email, 'incorrect');
+    await user.click(save);
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAccessibleDescription(/Vérifiez l’adresse e-mail/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nom de domaine/);
+    await user.clear(email);
+    await user.type(email, 'atelier@example.test');
+    expect(email).toHaveAttribute('aria-invalid', 'false');
+    expect(email).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save).toBeEnabled();
+    expect(calls('recovery.set_email')).toHaveLength(0);
+  });
+
+  it('the verified badge describes the saved address only, never an unsaved replacement', async () => {
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryEmail: 'atelier@example.test' });
+    expect(await screen.findByText('E-mail vérifié')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    const email = screen.getByRole('textbox', { name: 'E-mail de récupération' });
+    await user.clear(email);
+    await user.type(email, 'autre@example.test');
+    expect(screen.queryByText('E-mail vérifié')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+    await user.clear(email);
+    await user.type(email, 'atelier@example.test');
+    expect(screen.getByText('E-mail vérifié')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    expect(calls('recovery.set_email')).toHaveLength(0);
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
   it('0157 recovery channel: SMS chosen, with "e-mail is safer"; e-mail locked until verified, then chosen (PIN)', async () => {
     const { calls } = renderAt('/a/parametres/general?section=recuperation');
     const sms = await screen.findByRole('radio', { name: /SMS au téléphone …5678/ });

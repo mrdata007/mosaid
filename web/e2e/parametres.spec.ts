@@ -3,7 +3,7 @@
 // link + QR shown on screen), roles (ticks pull in what they require, a shop phone role takes draft codes only),
 // devices (kind, revoke with the PIN) and a new person.
 import { expect, test, type Page } from './settled';
-import { activityTypesList, companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions } from '@erp/contract';
+import { activityTypesList, companySetConstructionPack, CONSTRUCTION_PACK_CODES, devicesList, meCompany, mePermissions, recoveryGet } from '@erp/contract';
 import { failure, fixture } from '../src/api/transport';
 import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';
 import { companyServer, demoFixtures } from '../src/apps/fixtures';
@@ -55,6 +55,56 @@ test.describe('P-01 Paramètres généraux', () => {
     await expect(sections.getByRole('link', { name: 'Société', exact: true })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres-general.png');
+  });
+});
+
+test.describe('Owner recovery', () => {
+  test('a pending address opens the code field with focus and preserves the channel', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: phone ? 'dark' : 'light' });
+    const s = adminServer({ owner: true });
+    const seen = await mockApi(page, {
+      ops: [
+        fixture(mePermissions, OWNER),
+        fixture(recoveryGet, { phoneTail: '5678', email: 'atelier@example.test', emailVerified: false, channel: 'email' }),
+        ...companyServer({ isOwner: true }),
+        ...s.entries,
+      ],
+      routes: {
+        ...signedIn, ...s.routes,
+        'POST /v1/web/recovery/channels': { status: 200, body: { sms: false, email: true } },
+        'POST /v1/web/recovery/email/start': { status: 200, body: { ok: true } },
+      },
+    });
+    await page.goto('/a/parametres/general?section=recuperation&lang=' + (phone ? 'ar' : 'fr'));
+    const root = page.locator('[data-section="recovery"]');
+    await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
+    await expect(root.getByRole('radio', { name: /^SMS/ })).toBeDisabled();
+    await expect(root.getByRole('radio').last()).toBeDisabled();
+    await expect(root.getByRole('button')).toHaveCount(1);
+    await root.getByRole('button', { name: phone ? 'إرسال رمز التحقق' : 'Envoyer un code de vérification' }).click();
+    const code = root.getByLabel(phone ? 'الرمز المستلم عبر البريد الإلكتروني' : 'Code reçu par e-mail');
+    await expect(code).toBeFocused();
+    await expect(code).toBeInViewport();
+    await expect(code).toHaveAttribute('dir', 'ltr');
+    await expect(code).toHaveAccessibleDescription(phone ? 'أدخل الرمز المكوّن من 6 أرقام المرسل إلى بريدك الإلكتروني.' : 'Saisissez les 6 chiffres reçus dans votre boîte mail.');
+    await code.fill('12');
+    await expect(root.getByRole('button', { name: phone ? 'تحقق' : 'Vérifier' })).toBeDisabled();
+    expect(bodies(seen, '/v1/web/recovery/email/start')).toHaveLength(1);
+    expect(bodies(seen, '/v1/web/recovery/email/finish')).toHaveLength(0);
+    expect(bodies(seen, '/v1/op/recovery.set_channel')).toHaveLength(0);
+    expect(bodies(seen, '/v1/op/recovery.set_email')).toHaveLength(0);
+  });
+
+  test('a non-owner opening the section directly sees no recovery controls or requests', async ({ page }) => {
+    const seen = await open(page, '/a/parametres/general?section=recuperation', { owner: false });
+    await expect(page.getByRole('heading', { name: 'Paramètres', exact: true }).first()).toBeVisible();
+    await settle(page);
+    await expect(page.locator('[data-section="recovery"]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Récupération du compte' })).toHaveCount(0);
+    expect(bodies(seen, '/v1/op/recovery.get')).toHaveLength(0);
+    expect(bodies(seen, '/v1/web/recovery/channels')).toHaveLength(0);
   });
 });
 
