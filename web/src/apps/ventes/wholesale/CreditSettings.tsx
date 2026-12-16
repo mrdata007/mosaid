@@ -9,27 +9,25 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
-import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
 import { useLabel } from '../../../shell/context';
-import { ControlPanel } from '../../../views/ControlPanel';
+import { CheckIcon, LockIcon, SlidersIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { parseWarnPct } from './credit';
 import { wholesaleError } from './errors';
-import './wholesale.css';
+import { SectionTitle, WholesalePage } from './WholesalePage';
 
 const k = (s: string) => `ventes:credit.settings.${s}` as LabelKey;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const DEFAULT_WARN_PCT = 80;
 
-function PctForm({ current }: { current: number | null }) {
+function PctForm({ current, saved, setSaved }: { current: number | null; saved: boolean; setSaved: (saved: boolean) => void }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const [text, setText] = useState(current === null ? '' : String(current));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const v = parseWarnPct(text);
 
   async function save() {
@@ -48,30 +46,43 @@ function PctForm({ current }: { current: number | null }) {
     }
   }
 
+  const invalid = text !== '' && v === 'invalid';
   return (
-    <>
-      <div className="o-wholesale-actions">
+    <form className="mo-ws-panel mo-ws-credit" onSubmit={(e) => {
+      e.preventDefault();
+      if (v !== current) void save();
+    }}>
+      <div className="mo-ws-threshold">
+        <SectionTitle icon={<SlidersIcon />} title={label(k(current === null ? 'fallback' : 'current'))} />
+        <strong><bdi dir="ltr">{i18n.t('credit.settings.percent', { ns: 'ventes', pct: current ?? DEFAULT_WARN_PCT })}</bdi></strong>
+        <progress aria-hidden="true" max={100} value={current ?? DEFAULT_WARN_PCT} />
+        <p className="mo-ws-note">{label(k('help'))}</p>
+        {current === null && <p className="mo-ws-note">{i18n.t('credit.settings.default', { ns: 'ventes', pct: DEFAULT_WARN_PCT })}</p>}
+      </div>
+      <div className="mo-ws-edit">
         <label htmlFor="credit-warn-pct">{label(k('label'))}</label>
-        <input id="credit-warn-pct" className="o-field__input o-wholesale-limit-input" inputMode="numeric" placeholder={String(DEFAULT_WARN_PCT)} value={text} aria-invalid={(text !== '' && v === 'invalid') || undefined} onChange={(e) => (setText(e.target.value), setSaved(false))} />
-        <span>{label(k('suffix'))}</span>
-        <button type="button" className="o-btn o-btn--primary" disabled={busy || v === 'invalid' || v === current} onClick={() => void save()}>
+        <div className="mo-ws-percent">
+          <input id="credit-warn-pct" className="o-field__input" inputMode="numeric" dir="ltr" required
+            placeholder={String(DEFAULT_WARN_PCT)} value={text} aria-invalid={invalid || undefined}
+            aria-describedby="credit-unit credit-range" onChange={(e) => (setText(e.target.value), setSaved(false))} />
+          <span id="credit-unit">{label(k('suffix'))}</span>
+        </div>
+        <p id="credit-range" className={invalid ? 'o-field__error' : 'mo-ws-note'} aria-live="polite">{label(k('invalid'))}</p>
+        {error && <p className="mo-ws-alert" role="alert">{error}</p>}
+      </div>
+      <div className="mo-ws-save">
+        <span className="mo-ws-note"><LockIcon />{label(k('pin'))}</span>
+        {saved && <span role="status"><CheckIcon />{label(k('saved'))}</span>}
+        <button type="submit" className="o-btn o-btn--primary" disabled={busy || v === 'invalid' || v === current}>
           {label(k('save'))}
         </button>
-        {saved && <span role="status">{label(k('saved'))}</span>}
       </div>
-      {text !== '' && v === 'invalid' && <p className="o-field__error">{label(k('invalid'))}</p>}
-      {error && (
-        <p className="o-field__error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
+    </form>
   );
 }
 
 export function CreditSettingsPage() {
-  const a = useAction();
-  const label = useLabel();
+  const [saved, setSaved] = useState(false);
   const first = useOp(customersList, { filters: [], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 1, groupKey: null });
   const firstId = first.data?.rows[0]?.id ?? null;
   const exposure = useOp(customersExposure, { customerId: firstId ?? NO_ID }, { enabled: firstId !== null });
@@ -81,19 +92,8 @@ export function CreditSettingsPage() {
     if (first.isError) return <ErrorState error={first.error} onRetry={() => void first.refetch()} />;
     if (exposure.isError) return <ErrorState error={exposure.error} onRetry={() => void exposure.refetch()} />;
     const current = firstId === null ? null : (exposure.data?.warnPct ?? null);
-    return (
-      <div className="o-wholesale-page">
-        <p className="o-wholesale-muted">{label(k('help'))}</p>
-        <PctForm key={current ?? 'none'} current={current} />
-        {current === null && <p className="o-wholesale-muted">{i18n.t('credit.settings.default', { ns: 'ventes', pct: DEFAULT_WARN_PCT })}</p>}
-      </div>
-    );
+    return <PctForm key={current ?? 'none'} current={current} saved={saved} setSaved={setSaved} />;
   };
 
-  return (
-    <div>
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content">{body()}</div>
-    </div>
-  );
+  return <WholesalePage>{body()}</WholesalePage>;
 }

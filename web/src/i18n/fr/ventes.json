@@ -1406,13 +1406,17 @@
     },
     "settings": {
       "title": "Alerte de crédit",
-      "help": "Un client passe à l’orange à partir de ce pourcentage de sa limite de crédit. Au-delà de la limite, le devis affiche une alerte : rien n’est bloqué. Le changement demande votre code PIN.",
+      "help": "À ce seuil, le client passe à l’orange. Un dépassement de la limite déclenche une alerte sur le devis sans bloquer sa confirmation.",
       "label": "Orange à partir de",
       "suffix": "% de la limite",
       "save": "Enregistrer",
       "saved": "Enregistré",
       "invalid": "Un nombre entier de 1 à 100.",
-      "default": "Aucun client encore : la valeur par défaut est {{pct}} %."
+      "default": "Aucun client encore : la valeur par défaut est {{pct}} %.",
+      "pin": "Code PIN requis pour enregistrer",
+      "fallback": "Seuil par défaut",
+      "current": "Seuil actuel",
+      "percent": "{{pct}} %"
     },
     "hold": {
       "badge": "Bloqué (crédit)",
@@ -1495,11 +1499,13 @@
       "empty": "Aucune zone pour l’instant.",
       "newName": "Nouvelle zone",
       "add": "Ajouter",
-      "save": "Enregistrer"
+      "save": "Enregistrer",
+      "placeholder": "Nom de la zone",
+      "inactive": "Inactive"
     },
     "mine": {
       "title": "Mes clients",
-      "online": "Connexion nécessaire : la commande part au bureau quand vous l’envoyez.",
+      "online": "Une connexion est nécessaire pour envoyer une commande au bureau.",
       "search": "Rechercher un client",
       "empty": "Aucun client",
       "emptyHelp": "Le bureau vous attribue vos clients.",
@@ -1547,7 +1553,12 @@
       "backCustomer": "Retour au client",
       "minusSign": "−",
       "plusSign": "+",
-      "removeSign": "×"
+      "removeSign": "×",
+      "balanceLabel": "Solde ouvert",
+      "directory": "Répertoire",
+      "clear": "Effacer la recherche",
+      "searchHint": "Nom, ville ou zone",
+      "unitPrice": "Prix unitaire"
     }
   },
   "mail": {
