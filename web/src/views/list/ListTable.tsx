@@ -12,7 +12,7 @@ import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
 import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
-import { Cell, cellText } from './widgets';
+import { Cell, cellText, isReferenceColumn } from './widgets';
 import { keepsPhoneLabel, phoneLine } from './phone-label';
 import './phone-cards.css';
 
@@ -246,6 +246,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
+  const tabular = (c: ColumnDef<Row>) => c.widget === 'date' || isReferenceColumn(c) || undefined;
   // group rows: the label spans up to the first column that carries a server sum
   const firstSum = columns.findIndex((c) => c.groupSum);
   const span = firstSum < 0 ? columns.length + 1 : firstSum + 1;
@@ -284,7 +285,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           const withUnit = unit && c.widget === 'number' && value != null;
           const names = c.id === 'assignees' && typeof value === 'string' ? value.split(', ') : [];
           return (
-            <td className="o-list__field" key={c.id} data-col={c.id} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
+            <td className="o-list__field" key={c.id} data-col={c.id} data-tabular={tabular(c)} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
               {!ci && expand && (
                 <button type="button" className="o-list__expand" aria-expanded={isExpanded} aria-label={label(expand.labelKey)}
                   onClick={e => { e.stopPropagation(); p.onToggleRow?.(id); }}>
@@ -301,7 +302,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             </td>
           );
         }) : columns.map((c, ci) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-tabular={tabular(c)} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button
@@ -329,7 +330,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               <span className="o-list__under">
                 {under.map((h) =>
                   (h.widget === 'activity' ? p.documentPanel && h.value(r) === 'none' : cellText(h, r, label) === '') ? null : (
-                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
+                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-tabular={tabular(h)} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
                       {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
@@ -407,6 +408,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 key={c.id}
                 className="o-list__head"
                 data-col={c.id}
+                data-tabular={tabular(c)}
                 data-num={isNum(c) || undefined}
                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
                 // the phone's column that takes the rest has no width (the spare room goes to it): its floor holds here
