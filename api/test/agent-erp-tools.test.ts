@@ -63,7 +63,7 @@ afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
 describe('ERP proposals and approval-bound commits',()=>{
   it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
     const {tools,writes}=fixture();
-    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
+    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','draftPurchaseOrder','inspectInvoice','resolveCustomer']);
     const tool=tools.createQuote;
     expect(tool.requiredPermission).toBe('sales.manage');
     expect(tool.needsPin).toBe(false);
