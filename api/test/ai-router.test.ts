@@ -60,6 +60,8 @@ describe('route defaults = what each workflow uses today', () => {
   it('prices match the database (0219, 0225 text rates, 1520)', () => {
     expect(DEFAULT_PRICES['gemini-4-neon']).toMatchObject({ input: 3, output: 15 });
     expect(DEFAULT_PRICES['gemini-4-hydrogen']).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.075 });
+    expect(DEFAULT_PRICES['Qwen/Qwen4-35B-A3B']).toEqual({ input: 0.075325, output: 0.451605, cachedInput: 0.013685 });
+    expect(DEFAULT_PRICES['zai-org/GLM-5.3-Flash']).toEqual({ input: 0.13685, output: 0.5474, cachedInput: 0.03427 });
     expect(DEFAULT_PRICES[TEXT_CHAT_MODEL]).toBeDefined();
     expect(DEFAULT_PRICES['claude-opus-5-5']).toMatchObject({ input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 });
     expect(DEFAULT_PRICES['claude-haiku-5-5']).toMatchObject({ input: 0.1, output: 0.5 });
