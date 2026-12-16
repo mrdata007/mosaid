@@ -34,6 +34,32 @@ const isDesktop = () => test.info().project.name === 'desktop';
 const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`);
 
 test.describe('PR-01 Projets', () => {
+  for (const lang of ['fr', 'ar'] as const) {
+    test(`Record controls have usable targets and remove a tag by its displayed name (${lang})`, async ({ page, isMobile }) => {
+      await projets(page);
+      await page.goto(`/a/projet/projets/${projId(1)}?lang=${lang}`);
+      const remove = page.getByRole('button', { name: lang === 'fr' ? 'Retirer Cuisine' : 'إزالة Cuisine' });
+      await expect(remove).toBeVisible();
+      await settle(page);
+      const minimum = isMobile ? 48 : 44;
+      for (const selector of ['.o-form-crumbs__parent', '.o-tag__remove', '.o-m2o__open', '.o-smart', '.o-chatter__tools .o-chatter__tool']) {
+        const controls = page.locator(selector + ':visible');
+        await expect(controls.first()).toBeVisible();
+        for (const control of await controls.all()) {
+          const box = (await control.boundingBox())!;
+          expect(Math.min(box.width, box.height), selector).toBeGreaterThanOrEqual(minimum);
+        }
+      }
+      await page.keyboard.press('Tab');
+      await remove.focus();
+      await expect(remove).toHaveCSS('outline-style', 'solid');
+      await remove.press('Enter');
+      await expect(remove).toHaveCount(0);
+      await expect(page.locator('.o-tags__add option', { hasText: 'Cuisine' })).toHaveCount(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
   test('explains read access before a salesperson can start creating a project', async ({ page }) => {
     const seen = await projets(page, { role: 'ventes' });
     for (const query of ['', '?g=status', '?new=1']) {
