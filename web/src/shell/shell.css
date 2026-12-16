@@ -720,15 +720,25 @@
   line-height: 1;
 }
 
-.o-menu__badge.o-finance-beta {
-  display: inline-block;
-  margin-inline-start: var(--mo-s-2);
-  font: var(--mo-weight-bold) var(--mo-text-xs)/var(--mo-leading) var(--mo-font-ui);
+/* One line in either direction. Only the Latin name gives up space. */
+.o-finance-name {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
   white-space: nowrap;
-  vertical-align: middle;
 }
-.design-heading .o-navbar__brand-text:has(.o-finance-beta),
-.o-navbar__sections .o-menu__header:has(.o-finance-beta) { white-space: normal; }
+.design-heading .o-finance-name { font: inherit; color: inherit; }
+.o-finance-name > bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o-finance-name > .o-finance-beta {
+  flex: none;
+  padding: var(--mo-s-1) var(--mo-s-2);
+  font: var(--mo-weight-bold) 62.5%/var(--mo-leading-tight) var(--mo-font-ui);
+}
 .design-destinations a:has(.o-finance-beta) { flex-shrink: 0; }
 
 [data-theme="dark"] .o-menu__theme-icon {
@@ -806,7 +816,7 @@ html[data-customer] :is(.design-header, .design-path, .design-rail, .mo-profile,
   min-block-size: var(--shell-target);
 }
 
-/* Leave room for the full-size Back button on laptops with six or more menu entries (« Plus » and the Bêta name are not). */
+/* Leave room for the full-size Back button on laptops with six or more menu entries (excluding « Plus »). */
 @media (width < 84em) {
   .design-path .o-navbar__sections:has(> :nth-child(6 of [data-section])) .o-navbar__item {
     padding-inline: var(--mo-s-2);
