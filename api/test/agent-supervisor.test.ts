@@ -149,12 +149,20 @@ describe('Mosaid IA supervisor', () => {
   );
 
   it.each(['au tarif du catalogue', 'à partir du catalogue', 'au prix catalogue'])(
-    'refuses unsupported pricing instructions before inference (%s)', async suffix => {
-      const { ask, events } = transcript([resolve(), quote()]);
-      await expect(planTurn(ask, message + ' ' + suffix, undefined, tools)).rejects.toThrow('price_required');
-      expect(events).toEqual([]);
+    'binds the requested catalogue condition outside the model schema (%s)', async suffix => {
+      const { ask } = transcript([resolve(), quote()]);
+      const plan = await planTurn(ask, message + ' ' + suffix, undefined, tools);
+      expect(plan.steps[1]!.input.catalogueOnly).toBe(true);
+      const injected = { ...quote(), input: { ...quote().input, catalogueOnly: true } };
+      await expect(planTurn(transcript([resolve(), injected]).ask, message, undefined, tools)).rejects.toThrow();
     },
   );
+
+  it('requests a missing quantity without allowing a guessed quantity to reach a proposal', async () => {
+    const { ask, events } = transcript([resolve(), quote()]);
+    await expect(planTurn(ask, 'جهّز عرض سعر لأطلس للمنتج S2.', undefined, tools)).rejects.toThrow('quantity');
+    expect(events).toEqual([]);
+  });
 
   it('accepts multiple explicit lines and literal punctuation in codes', async () => {
     const steps = [resolve(), quote('$customer', [line, { item: 'B.2+', quantity: 5 }])];

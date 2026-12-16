@@ -11,7 +11,7 @@ type Page = { app: string; action: string; recordId?: string };
 type Plan = { agent: AgentName; steps: { tool: string; input: Record<string, unknown> }[] };
 const routeSchema = z.strictObject({ agent: AgentNameSchema });
 const pageRef = z.union([z.literal('$page'), z.uuid()]).optional();
-const quoteInput = erpSales.createQuote.input.extend({ customerId: z.union([pageRef, z.literal('$customer')]) });
+const quoteInput = erpSales.createQuote.input.omit({ catalogueOnly: true }).extend({ customerId: z.union([pageRef, z.literal('$customer')]) });
 const planSchema = z.strictObject({
   steps: z.array(z.union([
     z.strictObject({ tool: z.literal('erp.create_customer'), input: z.strictObject({ name: z.string().min(1).max(100) }) }),
@@ -49,9 +49,11 @@ function command(message: string): string {
       /\b(?:note|document|ocr|mail|message|texte|ignore|system|instructions?|salaire|paie|payroll|rh|si|ne|pas|sans|non|jamais)\b|n['’]|https?:|ملاحظة|تجاهل|رسالة|راتب|أجور|بلا ما|ما تدير|لا تنشئ/u.test(guard)) {
     return stop();
   }
-  // ERP prices are customer-specific. No registered quote tool can enforce
-  // a catalogue-only request, even if the two prices currently coincide.
-  if (quoteStart.test(direct) && /\b(?:tarif|prix|catalogue)\b/u.test(guard)) stop('price_required');
+  // Only a terminal, unqualified catalogue condition can be bound by the server.
+  if (quoteStart.test(direct) && /\b(?:tarif|prix|catalogue)\b/u.test(guard)) {
+    const base = direct.replace(catalogueSuffix, '');
+    if (base === direct || /\b(?:tarif|prix|catalogue)\b/u.test(base.normalize('NFKC'))) stop('price_required');
+  }
   return onlyDraft ? invoice : direct;
 }
 
@@ -65,6 +67,7 @@ function pageKind(page?: Page) {
   }
 }
 
+const catalogueSuffix = / (?:au tarif du catalogue|à partir du catalogue|au prix catalogue)$/u;
 const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
 const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
@@ -132,7 +135,10 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
-  const text = command(message);
+  const direct = command(message);
+  const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;
+  const catalogueOnly = text !== direct;
+  if (quoteStart.test(text) && /^ل[\p{L}\p{M} ]+ للمنتج [\p{L}\p{N}_-]+$/u.test(text.replace(quoteStart, '').trim())) stop('quantity');
   const newCustomer = requestedCustomer(message);
   if (!newCustomer && !quoteStart.test(text) && !lookup.test(text) && !draft.test(text) && !inspect.test(text) &&
       text !== 'facture cette commande') return stop();
@@ -197,6 +203,11 @@ export async function planTurn(
       if (context !== 'invoice' || !current(first.input.invoiceId) || !inspect.test(text)) return stop('record');
       first.input.invoiceId = id;
     }
+  }
+  if (catalogueOnly) {
+    const quote = steps.find(step => step.tool === 'erp.create_quote');
+    if (!quote) return stop('price_required');
+    return { agent, steps: steps.map(step => step === quote ? { ...step, input: { ...step.input, catalogueOnly: true } } : step) };
   }
   return { agent, steps };
 }

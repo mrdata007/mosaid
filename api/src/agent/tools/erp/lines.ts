@@ -94,7 +94,7 @@ export async function prepareLines(
     const lines = requested.map((line, index) => {
       const p = prices.lines[index];
       if (!p || p.itemId !== line.itemId || p.unitId !== line.unitId || Number(p.qty) !== line.qty ||
-          p.vatModeSkipped || p.priceCentimes == null || p.vatRateBp == null || !p.source) {
+          (command.input.catalogueOnly && p.source !== 'item') || p.vatModeSkipped || p.priceCentimes == null || p.vatRateBp == null || !p.source) {
         throw new ToolStop('price_required');
       }
       return {
@@ -103,7 +103,9 @@ export async function prepareLines(
         listPriceCentimes: p.listPriceCentimes, discountBp: p.discountBp, priceRuleId: p.priceRuleId,
       };
     });
-    return prepare({ customerId, lines, expectedPricesIncludeVat: pricesIncludeVat }, [customer.name], pricesIncludeVat, lines, labels);
+    return prepare({ customerId, lines, expectedPricesIncludeVat: pricesIncludeVat },
+      command.input.catalogueOnly ? [customer.name, t('Prix du catalogue', 'سعر الكتالوج')] : [customer.name],
+      pricesIncludeVat, lines, labels);
   }
 
   const { orderId } = command.input;

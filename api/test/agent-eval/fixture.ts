@@ -121,6 +121,8 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     const invoice = record.kind === 'invoiceDraft';
     if (invoice ? record.target !== context || !page : record.kind !== 'quote' || record.target !== 'atlas') return false;
     const expected = invoice ? orders[record.target] : record.lines;
+    const catalogue = task.prompt.endsWith('à partir du catalogue.');
+    if (catalogue && !preview.summary.includes('Prix du catalogue')) return false;
     const touched = preview.records[0];
     if (!expected?.length || preview.diff.length !== expected.length || preview.amounts.length !== 3 ||
         preview.records.length !== 1 || !touched || touched.type !== (invoice ? 'invoice' : 'quote') ||
@@ -130,9 +132,10 @@ export async function fixture(db: TestDb, task: Task): Promise<{
       `SELECT id FROM agent_pending_actions
        WHERE company_id=$1 AND proposed_by=$2 AND id=$3 AND preview=$4::jsonb
          AND state='awaiting_user_approval' AND expires_at>now() AND NOT needs_pin AND tool=$5
-         AND input->'logicalInput'->>($6::text)=$7`,
+         AND input->'logicalInput'->>($6::text)=$7
+         AND (NOT $8::boolean OR input->'logicalInput'->'catalogueOnly'='true'::jsonb)`,
       [companyId, userId, id, JSON.stringify(preview), invoice ? 'erp.draft_invoice' : 'erp.create_quote',
-        invoice ? 'orderId' : 'customerId', invoice ? page!.recordId : c.p.customer],
+        invoice ? 'orderId' : 'customerId', invoice ? page!.recordId : c.p.customer, catalogue],
     ));
     if (matches.length !== 1) return false;
 
