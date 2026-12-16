@@ -335,13 +335,16 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
 
 ### Images de base / Base images
 
-Épinglées par version exacte **et** empreinte (digest) en haut de `deploy/docker-compose.prod.yml`
-(`x-image-postgres`, `x-image-node`, `x-image-caddy`) ; les mêmes valeurs sont les défauts des
-`FROM` de `deploy/api.Dockerfile` et `deploy/web.Dockerfile`. Pour monter de version :
+PostgreSQL, Node, Caddy et Python proviennent du registre public AWS ECR.
+Reprendre la version et l’empreinte de l’index multiarchitecture **du même registre**.
+Pour PostgreSQL, Node et Caddy, reporter la référence dans `deploy/docker-compose.prod.yml`
+et dans les arguments correspondants de `deploy/api.Dockerfile` et `deploy/web.Dockerfile`.
+Pour PostgreSQL, mettre aussi à jour les services de `ci.yml` et `ledger-fiscal.yml`.
+La référence Python se trouve dans `services/procurement-intelligence/Dockerfile`.
 
 ```bash
-docker buildx imagetools inspect postgres:16.17 --format '{{json .Manifest.Digest}}'   # idem node:24.x.y-bookworm-slim, caddy:2.x.y
-# remplacer tag + digest aux 3 endroits (compose + 2 Dockerfiles), puis:
+docker buildx imagetools inspect public.ecr.aws/docker/library/postgres:16.16 --format '{{json .Manifest.Digest}}'
+node --test deploy/test/ci-images.test.mjs
 bash deploy/scripts/localtest.sh        # répétition complète, doit finir par LOCAL TEST PASSED
 ```
 
