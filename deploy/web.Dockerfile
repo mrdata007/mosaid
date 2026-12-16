@@ -6,8 +6,8 @@
 # folder (web/dist-admin -> /srv/admin), served on ADMIN_DOMAIN only.
 # Base images: pinned (version + digest). docker-compose.prod.yml passes the same values as build
 # args (x-image-* at its top = the one place to bump; docs/deploy/README.md "Images de base").
-ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
-ARG CADDY_IMAGE=caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+ARG CADDY_IMAGE=public.ecr.aws/docker/library/caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 
 FROM ${NODE_IMAGE} AS build
 WORKDIR /srv
