@@ -148,11 +148,22 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
   if (!/^(?:@[,،]? )?(?:(?:de|avec|pour|فيه|يتضمن|يشمل|من|بـ|ديال|في) )?#(?: @)?$/u.test(body)) stop();
 }
 
+// payments.record is human-only for all amounts and methods. Never forward
+// collection details to a model or turn them into a write or an approval.
+function paymentHandoff(text: string): void {
+  const request = text.normalize('NFKC').replace(/[\u064b-\u065f]/gu, '');
+  if (!/^(?:(?:enregistre[rz]?|saisis|encaisse[rz]?) (?:le |un |l['’])?(?:solde|règlement|paiement|encaissement)|(?:سجل|دخل|قيد)(?: ليا)? (?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد)) /u.test(request)) return;
+  if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;
+  if (/(?:\bch[eè]que\b|شيك)/u.test(request)) stop('instrument_required');
+  if (/(?:\b(?:espèces|especes|virement|cash)\b|نقدا|بالنقد|كاش|تحويل)/u.test(request)) stop('payment_handoff');
+}
+
 export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
   const direct = command(message);
+  paymentHandoff(direct);
   const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;
   const catalogueOnly = text !== direct;
   if (quoteStart.test(text) && /^ل.+?\s+للمنتج\s+.+$/u.test(text.replace(quoteStart, '').trim())) stop('quantity');

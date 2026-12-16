@@ -76,6 +76,20 @@ describe('authenticated agent messages and decisions', () => {
     expect(calls).toBe(n);
   });
 
+  it('returns payment guidance without exposing collection details to a model or creating an approval',async()=>{
+    const before=calls;
+    for (const [message,code] of [
+      ['Enregistre le solde de cette facture en espèces à la caisse Centrale.', 'payment_handoff'],
+      ['سجّل تحصيل هذه الفاتورة بشيك.', 'instrument_required'],
+    ] as const) {
+      const events=await stream({...request(),message});
+      expect(events.at(-1)).toMatchObject({state:'blocked',code});
+      expect(events.some(e=>e.preview || e.recordRefs)).toBe(false);
+      expect(JSON.stringify(events)).not.toContain('Centrale');
+    }
+    expect(calls).toBe(before);
+  });
+
   it('publishes a durable preview, deduplicates retries and executes once on explicit approval',async()=>{
     const payload=request();
     const n=calls;

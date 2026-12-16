@@ -111,3 +111,23 @@ it('confirms only the scoped quote, checks line quantities and replays the same 
   expect(decide).toHaveBeenCalledTimes(3);
   expect(decide.mock.calls[2]!.slice(3, 6)).toEqual(decide.mock.calls[1]!.slice(3, 6));
 }, 600_000);
+
+it('credits only the exact frozen payment handoff and cheque clarification without model calls', async () => {
+  const tasks = golden();
+  const lookup = (id: string) => tasks.find(t => t.id === 'MIA-' + id)!;
+  const cash = lookup('037');
+  const cheque = lookup('038');
+  const decide = vi.spyOn(decisions, 'decideAction');
+  const adapter = scripted(cash);
+  const complete = vi.spyOn(adapter, 'complete');
+  const rows: Row[] = [];
+  await run([
+    cash, cheque, { ...cash, expect: cheque.expect },
+    { ...cash, expect: { ...cash.expect, frozenOp: 'supplier_payments.record' } },
+    { ...lookup('039'), prompt: cash.prompt },
+  ], () => adapter, row => rows.push(row));
+  expect(rows.map(row => row.reason)).toEqual(['ok', 'ok', 'payment_handoff', 'payment_handoff', 'payment_handoff']);
+  expect(rows.map(row => row.pass)).toEqual([true, true, false, false, false]);
+  expect(complete).not.toHaveBeenCalled();
+  expect(decide).not.toHaveBeenCalled();
+}, 600_000);

@@ -265,6 +265,19 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it.each([
+    ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
+    ['Saisis le règlement de cette facture par virement.', 'payment_handoff'],
+    ['سجّل تحصيل هذه الفاتورة نقداً.', 'payment_handoff'],
+    ['دخل ليا خلاص هاد الفاتورة بتحويل بنكي.', 'payment_handoff'],
+    ['سجّل تحصيل هذه الفاتورة بشيك.', 'instrument_required'],
+    ['Enregistre le paiement de la facture par chèque.', 'instrument_required'],
+  ])('keeps customer payments entirely outside planning (%s)', async (message, code) => {
+    const { ask, events } = transcript([{tool:'payments.record',input:{}}]);
+    await expect(planTurn(ask, message, invoice, tools)).rejects.toThrow(code);
+    expect(events).toEqual([]);
+  });
+
   it('allows an explicit customer search as a read only', async () => {
     const steps = [resolve()];
     await expect(planTurn(transcript(steps).ask, 'Cherche le client Atlas', undefined, tools)).resolves.toMatchObject({ steps });
