@@ -29,7 +29,7 @@ function transcript(steps: unknown[], agent = 'accounting_clerk') {
     events.push(workflow);
     prompts.push(system, text);
     expect(jsonSchemaOf(schema)).toHaveProperty('type', 'object');
-    return schema.parse(workflow === 'agent_route' ? { agent } : { steps });
+    return schema.parse({ agent, steps });
   };
   return { ask, events, prompts };
 }
@@ -48,7 +48,7 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(ask, text, quotePage, tools)).resolves.toEqual({
       agent: 'accounting_clerk', steps: [{ tool: 'erp.accept_quote', input: { quoteId: recordId } }],
     });
-    expect(events).toEqual(['agent_route', 'agent_plan']);
+    expect(events).toEqual(['agent_plan']);
     expect(prompts.join('')).not.toContain(recordId);
   });
 
@@ -101,7 +101,7 @@ describe('Mosaid IA supervisor', () => {
     const steps = [create(name)];
     const { ask, events } = transcript(steps);
     await expect(planTurn(ask, text, undefined, tools)).resolves.toEqual({ agent: 'accounting_clerk', steps });
-    expect(events).toEqual(['agent_route', 'agent_plan']);
+    expect(events).toEqual(['agent_plan']);
   });
 
   it.each([
@@ -146,7 +146,7 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(transcript([create('Atlas')]).ask, text, undefined, restricted)).rejects.toThrow('op_not_allowed');
   });
 
-  it('routes, awaits the persisted route, then plans the exact customer read and unresolved quote', async () => {
+  it('routes and plans together and awaits route persistence before returning the plan', async () => {
     const steps = [resolve(), quote()];
     const { ask, events, prompts } = transcript(steps);
     const page = { app: 'inbox', action: 'boite', recordId, title: 'OVERWRITE', note: 'UNTRUSTED' };
@@ -154,7 +154,7 @@ describe('Mosaid IA supervisor', () => {
       await Promise.resolve();
       events.push(agent);
     })).resolves.toEqual({ agent: 'accounting_clerk', steps });
-    expect(events).toEqual(['agent_route', 'accounting_clerk', 'agent_plan']);
+    expect(events).toEqual(['agent_plan', 'accounting_clerk']);
     expect(prompts.join('')).not.toMatch(/OVERWRITE|UNTRUSTED/);
     expect(prompts.join('')).not.toContain(recordId);
   });
@@ -417,10 +417,19 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(transcript([...steps]).ask, text, page, tools)).rejects.toThrow();
   });
 
+  it('rejects an incomplete combined response before persisting a route', async () => {
+    const routed: string[] = [];
+    const incomplete: Ask = async <T>() => ({ steps: [resolve(), quote()] } as T);
+    await expect(planTurn(incomplete, message, undefined, tools, async agent => {
+      routed.push(agent);
+    })).rejects.toThrow('invalid_input');
+    expect(routed).toEqual([]);
+  });
+
   it('does not invoke a specialist that has no registered sales tools', async () => {
     const { ask, events } = transcript([resolve()], 'document');
     await expect(planTurn(ask, message, undefined, tools)).rejects.toThrow('op_not_allowed');
-    expect(events).toEqual(['agent_route']);
+    expect(events).toEqual(['agent_plan']);
   });
 
   it('checks the registry even for a well-formed plan', async () => {

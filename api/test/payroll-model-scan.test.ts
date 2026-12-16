@@ -137,11 +137,6 @@ function inspect(file: string, code: string) {
 }
 
 /**
- * Reviewed fetch / WebSocket calls with a computed URL inside model-facing files. Each is the adapter that
- * hands the file's fixed vendor URL constant (itself matched by `endpoint`) to the global fetch / ws.
- * A new entry needs a review that its URL can only be a reviewed vendor endpoint.
- */
-/**
  * Reviewed human routes in a file that also hosts model routes (server.ts registers both). They stay
  * unmarked on purpose: marking them would put every human request behind the AI wall. A new unmarked
  * database entry point in any model file fails the test until it is reviewed here.
@@ -163,6 +158,7 @@ const HUMAN_SITES = [
  */
 const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances|salary_advance_recoveries|pay_run_payments|payroll_transfer_batch\w*|ledger_payroll_settlement_events)|app\.(?:_?payroll_|salary_advances?_)|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|pay_run_payments|payroll_transfer_batch|salary_advance_recoveries|ledger_payroll_settlement_events|renderPayslip|renderAdvanceReceiptPdf|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir|opening)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
 
+/** Each computed model URL needs a review of how its destination is restricted. */
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, { ...init, redirect: \'error\' })',
   // Model router (reviewed 2026-12-03): google.ts = fixed GOOGLE_GENERATE_BASE + a GEMINI_MODEL_RE model name;
@@ -170,6 +166,9 @@ const DYNAMIC_URLS = [
   // checked by BEDROCK_MODEL_RE and URI-encoded). No environment variable can change either host.
   'ai/router/adapters/bedrock.ts: fetch(url, { ...init, redirect: \'error\' })',
   'ai/router/adapters/google.ts: fetch(url, { ...init, redirect: \'error\' })',
+  // Ali's decision, 2026-12-16. Only named AI_ENDPOINTS approved per workflow by the router.
+  // The adapter rechecks the base URL (HTTPS in production) and refuses all redirects.
+  'ai/router/adapters/openai-compat.ts: fetch(url, { ...init, redirect: \'error\' })',
   'text-chat/client.ts: fetch(url, init)',
   'voice-chat/live.ts: new WebSocket(url, { headers } as unknown as string[])',
 ];

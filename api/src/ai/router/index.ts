@@ -5,8 +5,10 @@
 //   bedrock                         AWS_REGION + IAM keys AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY [/ AWS_SESSION_TOKEN]
 //                                   (SigV4, preferred), or a Bedrock API key AWS_BEARER_TOKEN_BEDROCK;
 //                                   BEDROCK_API=chat_completions switches from Converse (default) to Chat Completions
-//   openai_compat                   not built here yet: its global-fetch call site awaits review (adapters/openai-compat.ts)
+//   openai_compat                   AI_ENDPOINTS (a declaration alone grants no workflow access)
 // Keys are read here and passed to the adapters; never logged, never in an error.
+import { loadEndpoints } from './endpoints.js';
+import { realOpenAiCompatAdapter } from './adapters/openai-compat.js';
 import { aiChannel } from '../channel.js';
 import { realModelClient } from '../anthropic.js';
 import { realGeminiClient } from '../gemini.js';
@@ -28,6 +30,9 @@ function onAiChannel(a: ChatAdapter): ChatAdapter {
 
 export function realAdaptersFromEnv(env: Record<string, string | undefined>): Partial<Record<ProviderName, ChatAdapter>> {
   const out: Partial<Record<ProviderName, ChatAdapter>> = {};
+  const production = env.NODE_ENV === 'production';
+  const endpoints = loadEndpoints(env.AI_ENDPOINTS, { production });
+  if (endpoints.size) out.openai_compat = realOpenAiCompatAdapter(endpoints, env, production);
   const anthropic = env.ANTHROPIC_API_KEY?.trim();
   const gemini = env.GEMINI_API_KEY?.trim();
   const bearer = env.AWS_BEARER_TOKEN_BEDROCK?.trim();

@@ -7,6 +7,14 @@ const Centimes = z.string().regex(/^[1-9][0-9]*$/);
 const Token = z.string().regex(/^[a-f0-9]{64}$/);
 const Manual = z.enum(['call', 'whatsapp']);
 const Selection = { invoiceId: Id, revision: Token };
+// Dedicated, single-document HTTP routes. No destination, sender, amount or text in requests.
+export const MoneyEmailReview = z.strictObject(Selection);
+export const MoneyEmailConfirm = MoneyEmailReview.extend({ approval: Token, confirm: z.literal(true) });
+export const MoneyEmailDraft = z.strictObject({
+  from: z.email(), to: z.email(), subject: z.string(), text: z.string(),
+  language: z.enum(['fr', 'ar']), approval: Token,
+});
+export const MoneyEmailResult = z.strictObject({ status: z.enum(['sent', 'failed', 'unknown']) });
 const Row = z.strictObject({
   ...Selection,
   customer: z.string(),
