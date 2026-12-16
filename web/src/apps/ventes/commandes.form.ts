@@ -15,6 +15,7 @@
 import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { CopyToQuoteDialog } from './order-copy';
+import { OrderProFormaDialog, OrderSendDialog } from './sales-mail-dialog';
 import { shareRecord } from '../../views/form/share-record';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
@@ -179,17 +180,17 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   // A cancelled order keeps its number. Dupliquer → Mettre en devis starts another quotation.
   actions(r, ctx) {
     if (!r) return [];
-    // V9: Aperçu = the order as the customer would see it (in the app only); e-mail = stub, composer preview
-    // in the replica build only (no e-mail is sent)
+    // Cancelled orders remain available for preview only.
     const preview = a('preview', { opens: 'preview' });
-    if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview];
+    if (r.status === 'cancelled') return [preview];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
       ...deliver,
-      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog }), a('proforma', { stub: true })] : []),
-      a('email', { stub: true, opens: 'email' }),
+      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
+      ...(r.status === 'open' ? [a('proforma', { needs: MANAGE, dialog: OrderProFormaDialog })] : []),
+      a('email', { needs: MANAGE, dialog: OrderSendDialog }),
       preview,
       ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
     ];

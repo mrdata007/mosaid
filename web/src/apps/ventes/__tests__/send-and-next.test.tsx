@@ -18,7 +18,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { comptaServer, ledgerInvoiceId } from '../../comptabilite/fixtures';
 import { companyServer, demoPlan } from '../../fixtures';
-import { ordersServer, ordersState } from '../commandes.fixtures';
+import { FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { demoQuote, demoQuotes, quotesFixture, salesServer } from '../fixtures';
 import { resetNextSteps } from '../next-step';
@@ -81,6 +81,42 @@ const openSend = async (user: ReturnType<typeof userEvent.setup>, title = 'Envoy
   return screen.findByRole('dialog', { name: title });
 };
 const sendButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Envoyer' });
+
+describe('Pro forma and customer order mail', () => {
+  it.each([
+    ['quote_proforma', 'devis', DRAFT, null],
+    ['order_proforma', 'commandes', FORM_ORDERS.toInvoice, 'BC-2026-0087'],
+    ['order', 'commandes', FORM_ORDERS.toInvoice, 'BC-2026-0087'],
+  ] as const)('previews and explicitly sends %s once', async (kind, path, id, displayNumber) => {
+    const pro = kind !== 'order';
+    const action = pro ? 'Envoyer la facture pro forma' : 'Envoyer par e-mail';
+    const { user, sends, calls } = renderAt(`/a/ventes/${path}/${id}`, { routes: {
+      [PREPARE]: { status: 200, body: prepared({ kind, id, displayNumber, status: displayNumber ? 'open' : 'draft' }) },
+      [SEND]: { status: 200, body: { ...ok.body, markedSent: false } },
+    } });
+    await user.click(await screen.findByRole('button', { name: action }));
+    const dialog = await screen.findByRole('dialog', { name: pro ? action : 'Envoyer le bon de commande par e-mail' });
+    const preview = await within(dialog).findByTestId('send-preview');
+    expect(preview).toHaveTextContent(pro ? 'Facture pro forma' : 'Bon de commande');
+    expect(preview).toHaveTextContent(pro ? (displayNumber ? 'Pro-forma-BC-2026-0087.pdf' : 'Pro-forma.pdf') : 'BC-2026-0087.pdf');
+    if (pro) expect(dialog).toHaveTextContent('aucun numéro fiscal');
+    expect(dialog).not.toHaveTextContent('le devis reçoit son numéro');
+    expect(sends()).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'العربية' }));
+    expect(preview).toHaveTextContent(pro ? 'فاتورة أولية' : 'طلبية');
+    await user.dblClick(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ kind, id, language: 'ar' });
+    expect(calls('quotes.send')).toHaveLength(0);
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('does not offer either order email to a read-only user', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`, { permissions: ['sales.view'] });
+    await screen.findByRole('heading', { name: 'BC-2026-0087' });
+    expect(screen.queryByRole('button', { name: /Envoyer/ })).toBeNull();
+  });
+});
 
 describe('Envoyer par e-mail — a quote', () => {
   it('shows what leaves (From, Reply-To, To, subject, message, PDF) and sends once, on the click only', async () => {

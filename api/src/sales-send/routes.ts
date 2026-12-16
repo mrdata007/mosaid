@@ -1,4 +1,4 @@
-// POST /v1/sales/send-document[/prepare] (migration 1452, flow gap #2): send a quote or a confirmed invoice by
+// POST /v1/sales/send-document[/prepare] for quotes, orders, pro formas, invoices and credits by
 // e-mail from Ventes, only on the person's click (sales.manage, as "Marquer comme envoyé").
 //   prepare  nothing is sent: what the preview shows (From name, Reply-To, To, language, number, last send).
 //   send     claim (refuses without a company e-mail (the customer's address may be typed), one send at a time per document, the company's
@@ -7,7 +7,7 @@
 //            Reply-To the company's own e-mail, the PDF attached) -> the outbox row is closed and one line goes
 //            into the record's history.
 // No address, text or PDF is logged. The mail text is the person's message, plain (no HTML template).
-import { SalesSendInput, SalesSendPrepareInput, salesMailSubject, salesPdfName } from '@erp/contract';
+import { SalesSendInput, SalesSendPrepareInput, salesMailSubject, salesPdfName, type SalesSendKind } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -31,9 +31,10 @@ export interface SalesSendRouteDeps {
 export const MAX_SALES_PDF_BYTES = 5 * 1024 * 1024;
 
 type Lang = 'fr' | 'ar';
-type Kind = 'quote' | 'invoice';
 type Claimed = {
   outboxId: string;
+  customerId: string;
+  status: string;
   companyName: string;
   companyEmail: string | null;
   customerEmail: string | null;
@@ -60,12 +61,16 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     claim: get('sales._send_claim'),
     finish: get('sales._send_finish'),
     quoteGet: get('quotes.get'),
+    orderGet: get('orders.get'),
     quoteSend: get('quotes.send'),
     invoiceGet: get('invoices.get'),
     legal: get('documents.legal'),
   };
-  const headerOf = async (token: string, kind: Kind, id: string): Promise<Header | null> =>
-    (await runOp(exec, kind === 'quote' ? ops.quoteGet : ops.invoiceGet, token, kind === 'quote' ? { quoteId: id } : { invoiceId: id })) as Header | null;
+  const headerOf = async (token: string, kind: SalesSendKind, id: string): Promise<Header | null> => {
+    if (kind === 'invoice') return await runOp(exec, ops.invoiceGet, token, { invoiceId: id }) as Header | null;
+    if (kind === 'order' || kind === 'order_proforma') return await runOp(exec, ops.orderGet, token, { orderId: id }) as Header | null;
+    return await runOp(exec, ops.quoteGet, token, { quoteId: id }) as Header | null;
+  };
 
   app.post('/v1/sales/send-document/prepare', { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
@@ -76,6 +81,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     const p = (await runOp(exec, ops.prepare, token, { kind, id })) as Prepared;
     const h = await headerOf(token, kind, id);
     if (!h) throw new ApiError(404, 'not_found');
+    if (h.customerId !== p.customerId || h.status !== p.status) throw new ApiError(409, 'invalid_transition');
     return { ...p, kind, id, displayNumber: h.status === 'draft' ? null : (h.displayNumber ?? null) };
   });
 
@@ -101,6 +107,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     try {
       header = await headerOf(token, kind, id);
       if (!header) throw new ApiError(404, 'not_found');
+      if (header.customerId !== claimed.customerId || header.status !== claimed.status) throw new ApiError(409, 'invalid_transition');
       // a draft quote is marked sent first (numbered and dated by the database): the PDF is the sent one, never "BROUILLON"
       if (kind === 'quote' && header.status === 'draft') {
         await runOp(exec, ops.quoteSend, token, { quoteId: id });
@@ -109,10 +116,11 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
         if (!header) throw new ApiError(404, 'not_found');
       }
       const legal = (await runOp(exec, ops.legal, token, { customerId: header.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
-      const { doc } = salesPdfDoc(kind, header, legal, deps.now(), quoteLanguage(legal.buyerLanguage, language));
+      const pdfLang = kind === 'quote' ? quoteLanguage(legal.buyerLanguage, language) : language;
+      const { doc } = salesPdfDoc(kind, header, legal, deps.now(), pdfLang);
       const bytes = await renderPdf(doc);
       if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');
-      attachment = { name: salesPdfName(kind, header.displayNumber ?? null), content: bytes.toString('base64') };
+      attachment = { name: salesPdfName(kind, header.status === 'draft' ? null : header.displayNumber ?? null), content: bytes.toString('base64') };
     } catch (err) {
       await finish('failed', 'prepare_failed').catch(() => undefined);
       throw err;
@@ -121,7 +129,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     try {
       await deps.mailer.send({
         to,
-        subject: salesMailSubject(kind === 'invoice' && header.kind === 'credit_note' ? 'credit_note' : kind, language, header.displayNumber ?? null, claimed.companyName),
+        subject: salesMailSubject(kind === 'invoice' && header.kind === 'credit_note' ? 'credit_note' : kind, language, header.status === 'draft' ? null : header.displayNumber ?? null, claimed.companyName),
         text: `${message}${FOOTER[language](claimed.companyName)}`,
         fromName: `${claimed.companyName} via Mosaid`,
         ...(claimed.companyEmail ? { replyTo: claimed.companyEmail } : {}),

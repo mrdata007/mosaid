@@ -12,6 +12,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { recordingMailer } from '../src/mail/mailer.js';
 import { salesMailSubject, salesPdfName } from '../src/sales-send/routes.js';
+import { pdfTextLayer } from './pdf-text.js';
 import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
 
@@ -65,7 +66,7 @@ describe('POST /v1/sales/send-document', () => {
   const quoteStatus = async (id: string) => (await admin<{ s: string }>('SELECT status::text AS s FROM quotes WHERE id = $1', [id]))[0]!.s;
   const send = (role: Role, payload: object) =>
     app.inject({ method: 'POST', url: '/v1/sales/send-document', headers: bearer(tok(role)), payload });
-  const body = (kind: 'quote' | 'invoice', id: string, extra: object = {}) => ({ kind, id, to: 'client@example.ma', language: 'fr', message: 'Bonjour, voici votre document.', ...extra });
+  const body = (kind: 'quote' | 'invoice' | 'order' | 'quote_proforma' | 'order_proforma', id: string, extra: object = {}) => ({ kind, id, to: 'client@example.ma', language: 'fr', message: 'Bonjour, voici votre document.', ...extra });
 
   beforeAll(async () => {
     t = await createTestDb();
@@ -302,6 +303,57 @@ describe('POST /v1/sales/send-document', () => {
     expect(await admin(`SELECT 1 FROM record_notes WHERE record_type = 'quote' AND record_id = $1`, [id])).toHaveLength(1);
     expect((await admin<{ e: string | null }>('SELECT email AS e FROM customers WHERE id = $1', [C.p.customer]))[0]!.e).toBe('late@exemple.ma');
     await setCustomerMail('client@example.ma');
+  });
+
+  it('previews a draft pro forma without numbering, sends once and keeps the draft editable', async () => {
+    const id = await newQuote();
+    const initial = mailer.sent.length;
+    const preview = await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', headers: bearer(tok('office')), payload: { kind: 'quote_proforma', id } });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ kind: 'quote_proforma', status: 'draft', displayNumber: null });
+    expect(mailer.sent).toHaveLength(initial);
+    expect((await send('worker', body('quote_proforma', id))).statusCode).toBe(403);
+    const result = await send('office', body('quote_proforma', id));
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({ markedSent: false });
+    expect((await send('office', body('quote_proforma', id))).statusCode).toBe(409);
+    expect(mailer.sent).toHaveLength(initial + 1);
+    const mail = mailer.sent[initial]!;
+    expect(mail.subject).toMatch(/^Facture pro forma — /);
+    const pdf = mail.attachments![0]!;
+    expect(pdf.name).toBe('Pro-forma.pdf');
+    const words = pdfTextLayer(Buffer.from(pdf.content, 'base64'));
+    expect(words).toContain('FACTURE PRO FORMA');
+    expect(words).not.toMatch(/BROUILLON|FA-\d{4}-/);
+    expect(await quoteStatus(id)).toBe('draft');
+  });
+
+  it('uses the order source for both emails, including an Arabic pro forma and an edited recipient', async () => {
+    const quote = await newQuote();
+    const [row] = await t.asUser(C.as('office'), (q) => q<{ id: string }>('SELECT app.confirm_quote($1) AS id', [quote]));
+    const id = row!.id;
+    for (const kind of ['order_proforma', 'order'] as const) {
+      const first = mailer.sent.length;
+      const preview = await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', headers: bearer(tok('office')), payload: { kind, id } });
+      expect(preview.statusCode).toBe(200);
+      expect(preview.json()).toMatchObject({ kind, id, status: 'open', displayNumber: expect.stringMatching(/^BC-/) });
+      expect(mailer.sent).toHaveLength(first);
+      expect((await send('worker', body(kind, id))).statusCode).toBe(403);
+      const ar = kind === 'order_proforma';
+      const payload = body(kind, id, { language: ar ? 'ar' : 'fr', to: 'recipient@example.test' });
+      const responses = await Promise.all([send('office', payload), send('office', payload)]);
+      expect(responses.map(r => r.statusCode).sort()).toEqual([200, 409]);
+      expect(mailer.sent).toHaveLength(first + 1);
+      const mail = mailer.sent[first]!;
+      expect(mail.to).toBe('recipient@example.test');
+      expect(mail.subject).toContain(ar ? 'فاتورة أولية BC-' : 'Bon de commande BC-');
+      const pdf = mail.attachments![0]!;
+      expect(pdf.name).toBe(`${ar ? 'Pro-forma-' : ''}${preview.json().displayNumber}.pdf`);
+      const words = pdfTextLayer(Buffer.from(pdf.content, 'base64'));
+      expect(words).toContain(preview.json().displayNumber);
+      if (!ar) expect(words).toContain('Bon de commande');
+    }
+    expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'sales_order' AND record_id = $1", [id])).toHaveLength(2);
   });
 
   it("respects the company's daily e-mail cap", async () => {

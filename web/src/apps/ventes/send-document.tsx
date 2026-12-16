@@ -5,7 +5,7 @@
 // One send at a time: the button is blocked from the first tap (a ref, not only state) and the server refuses a
 // second send of the same document that is running or has just left. A draft quote is marked "Envoyé" and numbered
 // by the send itself.
-import { SalesSendOutput, SalesSendPrepared, salesMailSubject, salesPdfName } from '@erp/contract';
+import { SalesSendOutput, SalesSendPrepared, isProForma, salesMailSubject, salesPdfName } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +72,11 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(true);
   const sending = useRef(false);
-  const title = credit ? t('factureForm.actions.sendPrint') : t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
+  const proForma = isProForma(kind);
+  const title = credit ? t('factureForm.actions.sendPrint')
+    : proForma ? t('devisForm.actions.proforma')
+    : kind === 'order' ? t('send.titleOrder')
+    : t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
   const [printError, setPrintError] = useState<unknown>(null);
   const print = credit ? [{
     label: t('factureForm.gear.print'), disabled: busy, onClick: () => {
@@ -164,6 +168,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       <div className="o-send">
         {printError != null && <ErrorState error={printError} />}
         <p className="o-send__note">{t('send.intro')}</p>
+        {proForma && <p className="o-send__note">{t('send.proformaNote')}</p>}
         {draftQuote && <p className="o-send__note">{t('send.draftNote')}</p>}
         {noCardEmail && <p className="o-send__note">{t('send.noCardEmail')}</p>}
         {p.lastSentAt && (
@@ -251,7 +256,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
           </div>
           <div className="o-send__row">
             <dt>{t('send.attachment')}</dt>
-            <dd dir="ltr">{p.displayNumber ? salesPdfName(kind, p.displayNumber) : t('send.attachmentAfterNumber')}</dd>
+            <dd dir="ltr">{draftQuote ? t('send.attachmentAfterNumber') : salesPdfName(kind, p.displayNumber)}</dd>
           </div>
           {attachmentLang !== language && (
             <div className="o-send__row" data-testid="send-attachment-lang">
@@ -276,18 +281,4 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       </div>
     </Dialog>
   );
-}
-
-/** The quote form's "Envoyer par e-mail" (FormAction.dialog). */
-export function QuoteSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="quote" id={rec.id} onClose={onClose} />;
-}
-
-/** The confirmed invoice's "Envoyer par e-mail". */
-export function InvoiceSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} />;
-}
-
-export function CreditSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} credit />;
 }

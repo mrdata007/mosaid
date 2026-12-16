@@ -158,34 +158,40 @@ const QUOTE_WORDS = {
   ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية', due: 'تاريخ الاستحقاق' },
 } as const;
 
-export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice';
+export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice' | 'order_proforma' | 'quote_proforma';
 
 /** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
 export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date, lang: PdfLang = 'fr'): { doc: PdfDoc; posted: boolean } {
-  // Only the quote is printed in Arabic so far (#444); the other documents keep the French page, byte for byte.
-  const qw = QUOTE_WORDS[kind === 'quote' ? lang : 'fr'];
+  const proForma = kind === 'order_proforma' || kind === 'quote_proforma';
+  const bilingual = kind === 'quote' || kind === 'order' || proForma;
+  const qw = QUOTE_WORDS[bilingual ? lang : 'fr'];
   const posted = kind === 'invoice' && h.status === 'posted';
 
   const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
   const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
-  const draft = kind === 'invoice' ? !posted : h.status === 'draft';
+  const draft = kind === 'invoice' ? !posted : !proForma && h.status === 'draft';
   const cancelled = kind !== 'invoice' && h.status === 'cancelled';
   const title =
-    kind === 'quote'
+    proForma ? (lang === 'ar' ? 'فاتورة أولية' : 'FACTURE PRO FORMA') : kind === 'quote'
       ? qw.title
       : kind === 'delivery_note'
         ? 'Bon de livraison'
         : kind === 'delivery_return'
           ? 'Bon de retour'
         : kind === 'order'
-          ? 'Bon de commande'
+          ? (lang === 'ar' ? 'طلبية' : 'Bon de commande')
           : h.kind === 'credit_note'
             ? 'Avoir'
             : 'Facture';
   // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
   // DV- / BL-YYYY-NNNN); the PDF never builds it.
-  const number = draft ? null : (h.displayNumber ?? null);
+  // A pro forma only references its source. It never carries an invoice number.
+  const number = draft || proForma ? null : (h.displayNumber ?? null);
   const dates: [string, string][] = [];
+  if (proForma && h.status !== 'draft' && h.displayNumber) {
+    const source = kind === 'quote_proforma' ? qw.title : (lang === 'ar' ? 'طلبية' : 'Bon de commande');
+    dates.push([source, h.displayNumber]);
+  }
   const add = (k: string, v: string | null | undefined) => {
     const f = frDate(v);
     if (f) dates.push([k, f]);
@@ -210,8 +216,8 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     dates,
     draft,
     cancelled,
-    seller: partyOf(seller, legal.companyName, kind === 'quote' ? lang : undefined),
-    buyer: partyOf(buyer, h.customerName, kind === 'quote' ? lang : undefined),
+    seller: partyOf(seller, legal.companyName, bilingual ? lang : undefined),
+    buyer: partyOf(buyer, h.customerName, bilingual ? lang : undefined),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
     legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
     // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
@@ -237,7 +243,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : kind === 'order' && h.createdAt
           ? new Date(h.createdAt)
           : now,
-    ...(kind === 'quote' && lang === 'ar' ? { lang } : {}),
+    ...(bilingual && lang === 'ar' ? { lang } : {}),
   };
   return { doc, posted };
 }

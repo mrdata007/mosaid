@@ -1715,6 +1715,8 @@
   },
   "send": {
     "titleQuote": "Envoyer le devis par e-mail",
+    "titleOrder": "Envoyer le bon de commande par e-mail",
+    "proformaNote": "Cette facture pro forma est indicative. Elle ne reçoit aucun numéro fiscal et ne modifie ni la comptabilité ni la TVA.",
     "titleInvoice": "Envoyer la facture par e-mail",
     "intro": "Le client reçoit un e-mail avec le PDF du document en pièce jointe. Rien ne part avant votre clic sur « Envoyer ».",
     "draftNote": "En envoyant, le devis reçoit son numéro et passe à l'état « Envoyé ».",
