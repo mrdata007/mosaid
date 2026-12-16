@@ -1,3 +1,4 @@
+import { projectTaskTitle } from './task-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
@@ -68,6 +69,7 @@ function command(message: string): string {
 function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
+    case 'projet/projets': return 'project';
     case 'achats/bons': return 'purchase_order';
     case 'achats/fournisseurs': return 'supplier';
     case 'ventes/clients': return 'customer';
@@ -212,6 +214,15 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  const title = projectTaskTitle(message);
+  if (title) {
+    command(title);
+    if (!page?.recordId || pageKind(page) !== 'project') return stop('record');
+    const tool = tools.get('erp.create_project_task');
+    if (tool?.name !== 'erp.create_project_task' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { projectId: page.recordId, title } }] };
+  }
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');
