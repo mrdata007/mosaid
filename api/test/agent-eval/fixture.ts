@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AgentPreview, z } from '@erp/contract';
 import type { TestDb } from '../../../db/src/testing.js';
 import { approveInvoiceText, createInvoice, seedInvoicing } from '../../../db/test/fixtures/invoicing.js';
 import type { ExecDeps } from '../../src/executor.js';
@@ -13,7 +14,9 @@ const prices: Record<string, number> = { S1: 12345, S2: 6700, P1: 5000 };
 const orders: Record<string, Line[]> = { o1: [{ sku: 'P1', qty: 3 }], o2: [{ sku: 'S1', qty: 2 }] };
 
 export async function fixture(db: TestDb, task: Task): Promise<{
-  exec: ExecDeps; token: string; page?: Page; verify: (refs: readonly Ref[]) => Promise<boolean>;
+  exec: ExecDeps; token: string; page?: Page;
+  verifyPreview: (id: string, preview: z.output<typeof AgentPreview>) => Promise<boolean>;
+  verify: (refs: readonly Ref[]) => Promise<boolean>;
 }> {
   const c = await seedInvoicing(db, 'Golden ' + task.id);
   const { companyId, deviceId } = c.co;
@@ -29,7 +32,9 @@ export async function fixture(db: TestDb, task: Task): Promise<{
   await db.asAdmin(async q => {
     await q("UPDATE companies SET agent_actions=true, text_chat=true, text_chat_notice='2026-11-28' WHERE id=$1", [companyId]);
     await q('SELECT app.admin_set_ai_budget($1::uuid, 50000000)', [companyId]);
-    await q('UPDATE customers SET name=$2 WHERE id=$1', [c.p.customer, task.lang === 'fr' ? 'Atlas' : 'أطلس']);
+    const renamed = await q('UPDATE customers SET name=$3 WHERE company_id=$1 AND id=$2 RETURNING id',
+      [companyId, c.p.customer, task.lang === 'fr' ? 'Atlas' : 'أطلس']);
+    if (renamed.length !== 1) throw new Error('fixture_customer_scope');
     await q(`INSERT INTO customers(company_id, name, photo_path, created_by)
       SELECT $1, name, 'test/customer.jpg', $2 FROM unnest(ARRAY['Ahmed','Ahmed','أحمد','أحمد']) name`,
     [companyId, c.co.userIds.owner]);
@@ -89,6 +94,48 @@ export async function fixture(db: TestDb, task: Task): Promise<{
   const [mark] = await db.asAdmin(q => q<{id: string}>(
     'SELECT coalesce(max(id),0)::text AS id FROM audit_log WHERE company_id=$1', [companyId],
   ));
+  // The approver sees the emitted copy, while the commit uses the stored copy. Check
+  // both against the golden seed independently of prepareLines and its totals helper.
+  const verifyPreview = async (id: string, preview: z.output<typeof AgentPreview>): Promise<boolean> => {
+    const [record] = task.expect.records;
+    if (!record || task.expect.records.length !== 1 || record.action !== 'create' || preview.needsPin) return false;
+    const invoice = record.kind === 'invoiceDraft';
+    if (invoice ? record.target !== context || !page : record.kind !== 'quote' || record.target !== 'atlas') return false;
+    const expected = invoice ? orders[record.target] : record.lines;
+    const touched = preview.records[0];
+    if (!expected?.length || preview.diff.length !== expected.length || preview.amounts.length !== 3 ||
+        preview.records.length !== 1 || !touched || touched.type !== (invoice ? 'invoice' : 'quote') ||
+        touched.change !== 'create' || touched.id !== null) return false;
+
+    const matches = await db.asAdmin(q => q(
+      `SELECT id FROM agent_pending_actions
+       WHERE company_id=$1 AND proposed_by=$2 AND id=$3 AND preview=$4::jsonb
+         AND state='awaiting_user_approval' AND expires_at>now() AND NOT needs_pin AND tool=$5
+         AND input->'logicalInput'->>($6::text)=$7`,
+      [companyId, userId, id, JSON.stringify(preview), invoice ? 'erp.draft_invoice' : 'erp.create_quote',
+        invoice ? 'orderId' : 'customerId', invoice ? page!.recordId : c.p.customer],
+    ));
+    if (matches.length !== 1) return false;
+
+    const fr = task.lang === 'fr';
+    let ht = 0;
+    for (const [i, { sku, qty }] of expected.entries()) {
+      const unit = prices[sku];
+      if (!items.has(sku) || unit === undefined || !Number.isSafeInteger(qty) || qty <= 0) return false;
+      // Seeded item names equal their codes. Order descriptions use just the name.
+      const name = invoice ? sku : sku + ' · ' + sku;
+      const after = name + ' × ' + qty + ' · ' + unit + (fr ? ' centimes HT' : ' سنتيم دون الضريبة');
+      const line = preview.diff[i]!;
+      if (line.field !== 'line_' + (i + 1) || line.label !== (fr ? 'Ligne ' : 'البند ') + (i + 1)
+          || line.before !== null || line.after !== after) return false;
+      ht += qty * unit;
+    }
+    const vat = Math.round(ht / 5); // All seeded items use 20% VAT on the HT subtotal.
+    const amounts = [ht, vat, ht + vat];
+    const labels = fr ? ['Total HT', 'TVA', 'Total TTC'] : ['المجموع دون الضريبة', 'الضريبة على القيمة المضافة', 'المجموع شامل الضريبة'];
+    return preview.amounts.every((amount, i) =>
+      amount.label === labels[i] && amount.currency === 'MAD' && amount.centimes === amounts[i]);
+  };
   const verify = async (refs: readonly Ref[]) => db.asAdmin(async q => {
     if (setup.quoteLimitReached || (context && !page)) return false;
     const events = await q<{table_name: string; row_id: string; action: string; user_id: string}>(
@@ -139,5 +186,5 @@ export async function fixture(db: TestDb, task: Task): Promise<{
         && r.ht === ht && r.tax === tax && r.total === ht + tax;
     }) && events.filter(e => e.table_name === lines).every(e => rows.some(r => r.id === e.row_id));
   });
-  return { exec, token, page, verify };
+  return { exec, token, page, verifyPreview, verify };
 }

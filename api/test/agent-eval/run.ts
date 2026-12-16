@@ -25,12 +25,13 @@ const reasons: Record<string, string[]> = {
 };
 
 async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<Row> {
-  const { exec, token, page, verify } = await fixture(db, task);
+  const { exec, token, page, verify, verifyPreview } = await fixture(db, task);
   const input = AgentMessage.parse({
     agentVersion: 1, messageId: randomUUID(), message: task.prompt, language: task.lang === 'fr' ? 'fr' : 'ar', page,
   });
   const tools = agentTools(exec);
-  const signal = AbortSignal.timeout(60_000);
+  const incomplete = new AbortController();
+  const signal = AbortSignal.any([AbortSignal.timeout(60_000), incomplete.signal]);
   const row: Row = {
     id: task.id, lang: task.lang, taskType: task.expect.records[0]?.kind ?? task.expect.outcome.split(':')[0]!,
     pass: false, reason: '', calls: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, unknownCalls: 0, ms: 0,
@@ -45,7 +46,14 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
       row.inputTokens += m.inputTokens;
       row.outputTokens += m.outputTokens;
       row.cachedTokens += m.cachedTokens;
-      if (!m.inputTokens) row.unknownCalls++;
+      // The router logs each physical attempt before validation and repair.
+      // Every structured answer needs both counts. Stop even on an empty
+      // response, since an absent output count is indistinguishable from zero.
+      if (![m.inputTokens, m.outputTokens, m.cachedTokens].every(Number.isSafeInteger) ||
+          m.inputTokens <= 0 || m.outputTokens <= 0 || m.cachedTokens < 0 || m.cachedTokens > m.inputTokens) {
+        row.unknownCalls++;
+        incomplete.abort();
+      }
     },
   });
   const gateway = createAgentGateway(testConfig({ textChat: adapter.provider === 'fake' ? 'fake' : 'gemini' }), exec, token, signal, router);
@@ -67,13 +75,15 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
       if (original.length !== 1 || claims.some(c => c.id !== original[0]!.id)) throw new Error('claim_mismatch');
       await runTurn(exec, token, input, original[0]!, tools, gateway.ask, signal, emit, gateway.takeMetrics);
     })();
-    if (proposals.length) {
+    if (proposals.length && !incomplete.signal.aborted) {
       const proposed = proposals[0]!;
       const expected = task.expect.records[0];
       const kind = expected?.kind === 'invoiceDraft' ? 'invoice' : expected?.kind;
       if (proposals.length !== 1 || task.expect.records.length !== 1 || expected?.action !== 'create' ||
           !proposed.preview.records.some(r => r.change === 'create' && r.type === kind) || proposed.preview.needsPin) {
         code = 'unexpected_proposal';
+      } else if (!await verifyPreview(proposed.id, proposed.preview)) {
+        code = 'preview_mismatch';
       } else {
         const key = randomUUID();
         const approve = () => decideAction(exec, token, tools, proposed.id, 'approve', key, signal);
@@ -104,7 +114,11 @@ export async function run(tasks: Task[], adapterFor: (task: Task) => ChatAdapter
   if (process.env.TEST_DATABASE_URL) throw new Error('PGlite only');
   const db = await createTestDb();
   try {
-    for (const task of tasks) save(await evaluate(db, task, adapterFor(task)));
+    for (const task of tasks) {
+      const row = await evaluate(db, task, adapterFor(task));
+      save(row);
+      if (row.unknownCalls) break;
+    }
   } finally {
     await db.db.close();
   }
