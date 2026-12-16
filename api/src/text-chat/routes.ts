@@ -8,6 +8,7 @@
 //   - Same access rule as voice (owner or users.manage admin, behind companies.text_chat switch)
 //
 // Logs: counts and op/tool names only. Never user text, replies, tool answers, company data or keys.
+import { randomUUID } from 'node:crypto';
 import {
   TEXT_CHAT_MODEL,
   TextChatMessageBody,
@@ -211,8 +212,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
 
     // 1. Read company name & check role / plan / switch / turn limits / AI budget.
     const co = (await runOp(exec, companyEntry, token, {})) as { name: string };
+    const turnId = randomUUID(); // Never reuse the client conversation ID for admission.
     const reserve = async (model: string) => (await runOp(exec, beginEntry, token, {
-      model,
+      model, turnId,
       perMinute: turnLimits.perMinute,
       companyPerDay: turnLimits.companyPerDay,
     })) as { companyId: string; limited: 'rate_limited' | null };
@@ -267,8 +269,8 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       totalIn += inputTokens;
       totalOut += outputTokens;
       const rows = await authTx(deps.pool, c =>
-        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5)::text AS cost', [
-          tokenHash, row.model, inputTokens, outputTokens, result,
+        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid)::text AS cost', [
+          tokenHash, row.model, inputTokens, outputTokens, result, turnId,
         ]),
       );
       costMicroUsd += Number(rows[0]?.cost ?? 0);

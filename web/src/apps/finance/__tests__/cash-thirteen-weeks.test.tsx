@@ -1,4 +1,4 @@
-import { moneyCashThirteenWeeks, type CashProjection, type CashProjectionLine } from '@erp/contract';
+import { moneyCashThirteenWeeks, simulateCash, type CashProjection, type CashProjectionLine } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -49,7 +49,7 @@ afterEach(async () => {
 
 it('opens the first negative day, isolates late and undated evidence and labels the tax estimate', async () => {
   const { user, transport } = show(fixture(op, scenario()));
-  const card = await screen.findByRole('region', { name: 'Trésorerie sur 13 semaines' });
+  const card = await screen.findByRole('region', { name: 'Prévision de trésorerie (13 semaines)' });
   const first = within(card).getAllByRole('button', { name: /Semaine 4.*28\/02\/2026.*-0,01\sDH/ });
   expect(first).toHaveLength(2);
   await user.click(first[0]!);
@@ -84,7 +84,7 @@ it('shows dated movements without projecting a starting balance from missing ban
 it('keeps Western digits and exact centimes in the Arabic proof', async () => {
   await setLanguage('ar');
   const { user } = show(fixture(op, scenario()));
-  const card = await screen.findByRole('region', { name: 'السيولة خلال 13 أسبوعًا' });
+  const card = await screen.findByRole('region', { name: 'توقعات الخزينة (13 أسبوعًا)' });
   expect(document.documentElement.dir).toBe('rtl');
   await user.click(screen.getByText(/مبالغ متأخرة/));
   expect(screen.getByText('90 071 992 547 409,93 DH')).toBeVisible();
@@ -98,4 +98,80 @@ it('retries failed reads and shows no card or figures when access is revoked', a
   await waitFor(() => expect(client.isFetching()).toBe(0));
   expect(screen.queryByRole('region')).toBeNull();
   expect(screen.queryByText(/DH/)).toBeNull();
+});
+
+it('uses the first minimum, preserves huge centime totals and refuses unknown closes and dates', () => {
+  const data = scenario();
+  const input = { date: date(0), frequency: 'weekly' as const, centimes: '9007199254740993' };
+  expect(simulateCash(data, input)).toMatchObject({
+    totalCentimes: '117093590311632909',
+    with: { before: { date: date(23), centimes: '-1' }, after: { date: date(84), centimes: '-117093590311632910' } },
+  });
+  expect(simulateCash(data, { ...input, date: date(90) })).toMatchObject({ dates: [date(90)] });
+  for (const n of [-1, 91]) expect(simulateCash(data, { ...input, date: date(n) })).toEqual({ state: 'outside' });
+  for (const centimes of ['0', '-1', '1.2', '1e3']) expect(() => simulateCash(data, { ...input, centimes })).toThrow();
+  data.weeks[5]!.days[0]!.without = null;
+  expect(simulateCash(data, input)).toEqual({ state: 'unavailable' });
+});
+
+it('accepts keyboard input and opens the proof, excludes past and undated entries and never writes', async () => {
+  const { user, transport } = show(fixture(op, scenario()));
+  const toggle = await screen.findByText('Simuler un achat ou une embauche');
+  await user.click(toggle);
+  const panel = within(toggle.closest('details')!);
+  const amount = panel.getByRole('textbox', { name: /Montant par paiement/ });
+  await user.tab();
+  await user.tab();
+  expect(amount).toHaveFocus();
+  expect(panel.getByText('5 février 2026')).toBeVisible();
+  await user.keyboard('12,34');
+  const after = panel.getAllByText(/^Après/)[0]!;
+  expect(after).toHaveTextContent('-12,35 DH');
+  expect(after).toHaveTextContent('28/02/2026');
+  await user.click(after);
+  const proof = within(after.closest('details')!);
+  expect(await proof.findByText(/Sortie simulée/)).toHaveTextContent('12,34 DH');
+  expect(proof.getByText(/TVA/)).toBeVisible();
+  expect(proof.queryByText('FA-9')).toBeNull();
+  expect(proof.queryByText('CH-8')).toBeNull();
+  await user.click(proof.getByText(/Solde de départ/));
+  expect(proof.getByText('Atlas')).toBeVisible();
+  await user.selectOptions(panel.getByRole('combobox'), 'weekly');
+  const total = panel.getByText(/^Sorties simulées/);
+  expect(total).toHaveTextContent('160,42 DH');
+  await user.click(total);
+  expect(within(total.closest('details')!).getAllByRole('listitem')).toHaveLength(13);
+  await user.clear(amount);
+  await user.type(amount, '0');
+  expect(panel.getByText(/montant positif/)).toBeVisible();
+  expect(panel.queryByText(/^Après/)).toBeNull();
+  expect(transport.calls.map(c => c.input)).toEqual([{}]);
+}, 20_000);
+
+it('explains missing balances without substituting zero and never asks for an amount', async () => {
+  const { user } = show(fixture(op, scenario(false)));
+  const toggle = await screen.findByText('Simuler un achat ou une embauche');
+  await user.click(toggle);
+  const panel = within(toggle.closest('details')!);
+  expect(panel.getByText(/sans soldes journaliers complets/)).toBeVisible();
+  expect(panel.queryByRole('textbox')).toBeNull();
+  expect(panel.queryByText(/DH/)).toBeNull();
+});
+
+it('accepts Arabic digits while rendering the simulation with Western digits in RTL', async () => {
+  await setLanguage('ar');
+  const { user } = show(fixture(op, scenario()));
+  const toggle = await screen.findByText('محاكاة شراء أو توظيف');
+  await user.click(toggle);
+  const panel = within(toggle.closest('details')!);
+  expect(panel.getByText('5 فبراير 2026')).toBeVisible();
+  const amount = panel.getByRole('textbox');
+  const typed = '\u0661\u0662\u066b\u0663\u0664';
+  await user.type(amount, typed);
+  expect(amount).toHaveValue(typed);
+  await user.tab();
+  expect(amount).toHaveValue('12,34');
+  expect(panel.getAllByText(/^بعد المحاكاة/)[0]).toHaveTextContent('-12,35 DH');
+  expect(panel.getByText(/^مجموع الدفعات/)).toHaveTextContent('12,34 DH');
+  expect(document.documentElement.dir).toBe('rtl');
 });

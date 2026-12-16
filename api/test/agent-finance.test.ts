@@ -110,6 +110,53 @@ describe('Finance and inbox tool boundaries', () => {
     expect((await tools.thirteenWeeks.run!(person, {})).resultRefs).toEqual([]);
   });
 
+  it('simulates only authorized closes, with manual-only AI and payroll boundaries', async () => {
+    const { tools, replies, calls } = fixture();
+    const tool = tools.cashSimulation;
+    const input = { date: '2028-01-31', frequency: 'monthly' as const, centimes: '1000' };
+    expect(tool.ops).toEqual(['money.cash_thirteen_weeks']);
+    expect(tool.input.safeParse({ ...input, companyId: randomUUID() }).success).toBe(false);
+    expect((await tool.run!(model, input)).rows[0]).toMatchObject({ state: 'manual_only' });
+    expect((await aiChannel(() => tool.run!(person, input))()).rows[0]).toMatchObject({ state: 'manual_only' });
+    expect(calls).toEqual([]);
+    const reply = (data: unknown) => { replies['money.cash_thirteen_weeks'] = data; };
+    reply({ state: 'off' });
+    expect((await tool.run!(person, input)).rows[0]).toMatchObject({ state: 'off' });
+    const date = (n: number) => new Date(Date.UTC(2028, 0, 31 + n)).toISOString().slice(0, 10);
+    const close = (n: number) => ({ with: n === 0 ? '10000' : n === 1 ? '9998' : '11998', without: n ? '9998' : '10000' });
+    const payment = { kind: 'customer_invoice', direction: 'in', id: invoiceId, due: date(2), centimes: '2000',
+      estimate: false, label: 'private customer', reference: 'F1' };
+    const projection = {
+      state: 'ready', basis: 'ready', payroll: false, vat: false, firstWith: null, firstWithout: null, bankDay: date(0),
+      opening: { centimes: '10000', rows: [{ kind: 'bank', label: null, date: date(0), centimes: '10000' }] },
+      excluded: [], weeks: Array.from({ length: 13 }, (_, i) => ({
+        from: date(i * 7), to: date(i * 7 + 6), ...close(i * 7 + 6), in: i ? null : '2000', out: i ? null : '2',
+        days: Array.from({ length: 7 }, (_, j) => {
+          const n = i * 7 + j;
+          return { day: date(n), ...close(n), rows: n === 2 ? [payment] : n === 1 ? [
+            { ...payment, id: null, kind: 'supplier_bill', direction: 'out', due: date(n), centimes: '2' },
+          ] : [] };
+        }),
+      })),
+    };
+    reply(projection);
+    const result = await tool.run!(person, input);
+    expect(result.rows[0]).toMatchObject({
+      state: 'ready', dates: ['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30'], totalCentimes: '4000',
+      with: { before: { date: '2028-02-01', centimes: '9998' }, after: { date: '2028-04-30', centimes: '7998' } },
+      without: { before: { date: '2028-02-01', centimes: '9998' }, after: { date: '2028-04-30', centimes: '5998' } },
+    });
+    expect(JSON.stringify(result)).not.toContain('private customer');
+    expect(result.resultRefs).toEqual([{ type: 'invoice', id: invoiceId }]);
+    reply({ ...projection, basis: 'partial', opening: null });
+    expect((await tool.run!(person, input)).rows[0]).toMatchObject({ state: 'unavailable', basis: 'partial' });
+    reply({ ...projection, payroll: true });
+    expect((await tool.run!(person, input)).rows[0]).toMatchObject({ state: 'manual_only' });
+    reply({ ...projection, excluded: [{ ...payment, kind: 'payroll_net' }] });
+    expect((await tool.run!(person, input)).rows[0]).toMatchObject({ state: 'manual_only' });
+    expect([...new Set(calls)]).toEqual(['money.cash_thirteen_weeks']);
+  });
+
   it('returns exact SQL facts, bounded source links and no contact fields', async () => {
     const { tools, replies } = fixture();
     const result = await tools.receivables.run!(person, { after: null });
@@ -134,6 +181,17 @@ describe('Finance and inbox tool boundaries', () => {
 });
 
 describe('follow-up draft', () => {
+  it('only links to the matching row for e-mail review, without addresses, approval or send access', async () => {
+    const { tools: { draftFollowUp }, row, calls } = fixture();
+    const input = { ...selection, channel: 'email' as const };
+    await expect(draftFollowUp.propose(model, input)).rejects.toThrow('manual_only');
+    expect(draftFollowUp.input.safeParse({ ...input, confirm: true }).success).toBe(false);
+    const proposal = await draftFollowUp.propose(person, input);
+    expect(proposal.preview.records[0]?.route).toBe('/a/finance/creances?reminder=' + row.revision);
+    expect(JSON.stringify(proposal.preview)).not.toContain(row.customer);
+    expect(calls).toEqual(['money.receivables', 'money.receivable_check']);
+  });
+
   it('uses the partial remainder and persists only the approval receipt, never a contact or a send', async () => {
     const { tools: { draftFollowUp: tool }, calls, row, tx } = fixture();
     const event = randomUUID();
