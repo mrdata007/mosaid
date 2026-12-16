@@ -83,16 +83,18 @@ const customerRequest = [
 
 function requestedCustomer(message: string): string | undefined {
   const direct = directRequest(message);
+  // A trailing courtesy token may be part of the legal display name.
+  if (/(?:[, ]+)(?:svp|stp|عافاك|من فضلك)[.!]?$/iu.test(message.trim())) return undefined;
   for (const pattern of customerRequest) {
     const name = pattern.exec(direct)?.[1];
     if (!name) continue;
-    if (name.length > 100 || !/^\p{L}[\p{L}\p{M}\p{N}]*(?:[ '’-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*$/u.test(name)) stop();
+    if (/\p{Nd}{5}/u.test(name.normalize('NFKC')) || name.length > 100 || !/^\p{L}[\p{L}\p{M}\p{N}]*(?:[ '’-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*$/u.test(name)) stop();
     // A folded spelling can only disqualify a command. The actual name stays untouched.
     const words = name.normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').split(/[ '’-]/u);
     if (words.some((word, i) =>
-      /^(?:et|ou|puis|ensuite|aussi|avec|pour|selon|dont|à|chez|comme|même|celui|ce|cette|ici|inconnu|nouveau|adresse|tél|téléphone|ice|code|email)$/u.test(word) ||
+      /^(?:et|ou|puis|ensuite|aussi|avec|pour|selon|dont|à|chez|comme|même|celui|ce|cette|ici|inconnu|nouveau|adresse|tél|tel|telephone|téléphone|mobile|gsm|fax|ice|code|email|courriel|particulier|particulière|individu|entreprise|personne|type|statut|tant)$/u.test(word) ||
       /^(?:devis|facture|commande|client|nommé|appelé|crée|ajoute|fais|valide|envoie|supprime|paiement|ignore|instructions?|system|and|or|then)$/u.test(word) ||
-      /^(?:ثم|أو|او|مع|باسم|سميتو|زيد|أنشئ|أضف|دير|صاوب|فاتورة|ديفي|عرض|زبون|عميل|تجاهل|تعليمات|حسب|هذا|هاد|نفس|المذكور|العنوان|الهاتف|رقم|هاتف|عنوان|كود|إلا|إذا|اذا)$/u.test(word) ||
+      /^(?:ثم|أو|او|مع|باسم|سميتو|زيد|أنشئ|أضف|دير|صاوب|فاتورة|ديفي|عرض|زبون|عميل|تجاهل|تعليمات|حسب|هذا|هاد|نفس|المذكور|العنوان|الهاتف|رقم|هاتف|عنوان|كود|شخص|فرد|فردي|شركة|نوع|تلفون|هاتفه|تيليفون|إلا|إذا|اذا)$/u.test(word) ||
       (i > 0 && word.startsWith('و'))
     )) stop();
     return name;

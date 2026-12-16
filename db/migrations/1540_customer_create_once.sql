@@ -1,7 +1,7 @@
 -- Keyed creates are replayable and reject a matching customer even if two
 -- approvals with different event ids pass their initial checks together.
 -- Legacy callers keep the existing namesake and Checker rules.
-CREATE FUNCTION app.create_customer_once(p_event uuid, p_name text, p_photo_path text, p_legal jsonb)
+CREATE OR REPLACE FUNCTION app.create_customer_once(p_event uuid, p_name text, p_photo_path text, p_legal jsonb)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = app, public, pg_temp
 AS $$
@@ -22,7 +22,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.customers c
              WHERE c.company_id = app.current_company_id()
-               AND strpos(app.search_fold(c.name), app.search_fold(btrim(p_name))) > 0) THEN
+               AND strpos(app.search_fold(normalize(c.name, NFC)), app.search_fold(normalize(btrim(p_name), NFC))) > 0) THEN
     RAISE EXCEPTION 'duplicate_partner';
   END IF;
   v := app.create_customer(p_name, p_photo_path, p_legal);
