@@ -332,7 +332,7 @@
     },
     "archive": "Archiver",
     "unarchive": "Désarchiver",
-    "archiveTitle": "Archiver cet espace de travail ?",
+    "archiveTitle": "Archiver l’espace de travail",
     "archiveBody": "Il disparaît du panneau de gauche. Ses documents restent enregistrés ; il peut être désarchivé.",
     "tabs": {
       "tags": "Étiquettes",

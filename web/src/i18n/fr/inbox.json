@@ -189,7 +189,7 @@
       "vat": "TVA",
       "lines": "Lignes"
     },
-    "newPartner": "Nouveau fournisseur ?",
+    "newPartner": "Fournisseur à identifier",
     "match": {
       "ice": "par l'ICE",
       "name": "par le nom",

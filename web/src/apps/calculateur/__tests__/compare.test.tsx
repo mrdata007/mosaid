@@ -121,7 +121,7 @@ describe('« Nouvelle version » with a reason', () => {
   it('asks why (optional), sends the trimmed reason once, and opens the new version', async () => {
     mount(<NewVersionForm e={est({ frozen: true })} />);
     await userEvent.click(screen.getByRole('button', { name: 'Nouvelle version' }));
-    await userEvent.type(screen.getByLabelText('Pourquoi une nouvelle version ?'), '  Prix de l’acier  ');
+    await userEvent.type(screen.getByLabelText('Motif de la nouvelle version'), '  Prix de l’acier  ');
     await userEvent.click(screen.getByRole('button', { name: 'Créer la version' }));
     await waitFor(() => expect(seen.revise).toHaveLength(1));
     expect(seen.revise[0]).toMatchObject({ id: E2, reason: 'Prix de l’acier' });
@@ -191,7 +191,7 @@ describe('Arabic', () => {
     cleanup();
     mount(<NewVersionForm e={est({ frozen: true })} />);
     await userEvent.click(screen.getByRole('button', { name: 'نسخة جديدة' }));
-    expect(screen.getByLabelText('لماذا نسخة جديدة؟')).toBeInTheDocument();
+    expect(screen.getByLabelText('سبب إنشاء نسخة جديدة')).toBeInTheDocument();
     cleanup();
     mount(<VersionsPanel e={est()} />);
     expect(await screen.findByText('مقارنة نسختين')).toBeInTheDocument();

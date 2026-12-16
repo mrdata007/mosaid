@@ -176,7 +176,7 @@ test.describe('Configuration (C-60, C-67)', () => {
   test('Paramètres: the owner answers "récupère la TVA sur ses achats ?" Non, the answer reads back', async ({ page }) => {
     const seen = await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
-    const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
+    const group = page.getByRole('radiogroup', { name: 'Récupération de la TVA sur les achats' });
     await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxes' })).toBeChecked();
     await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeVisible();
     await group.getByRole('radio', { name: 'Non : stock et coûts TTC' }).check();

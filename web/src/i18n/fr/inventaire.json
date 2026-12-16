@@ -297,7 +297,7 @@
     "posted": "Retour validé : les produits sont revenus en stock",
     "cancelled": "Bon de retour annulé",
     "cancel": {
-      "title": "Annuler ce bon de retour ?",
+      "title": "Annuler le bon de retour",
       "body": "Le brouillon sera annulé : rien n'est entré en stock.",
       "confirm": "Annuler le retour",
       "back": "Retour"
@@ -731,7 +731,7 @@
       "cancel": "Annuler l’inventaire"
     },
     "cancel": {
-      "title": "Annuler cet inventaire ?",
+      "title": "Annuler l’inventaire",
       "body": "Rien n’est enregistré dans le stock. L’emplacement pourra être recompté.",
       "confirm": "Annuler l’inventaire",
       "back": "Retour"
@@ -814,7 +814,7 @@
       "fromReceipt": "Retourner au fournisseur"
     },
     "cancel": {
-      "title": "Annuler ce retour ?",
+      "title": "Annuler le retour",
       "body": "Annuler un retour validé remet la marchandise en stock.",
       "reason": "Motif",
       "confirm": "Annuler le retour",

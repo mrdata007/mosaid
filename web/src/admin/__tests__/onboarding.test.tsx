@@ -85,11 +85,11 @@ describe('create a company', () => {
     await waitFor(() => expect(screen.queryByText('AB12-CD34-EF56')).toBeNull());
   });
 
-  it('"Hors TVA ?": off by default (outsideVat false), ticked it is sent as true', async () => {
+  it('"Hors TVA": off by default (outsideVat false), ticked it is sent as true', async () => {
     const { user, calls } = renderAdmin({ 'GET /session': [sessionAs('admin', true)], 'GET /companies': [LIST], 'POST /companies': [created(), created()] }, '/entreprises');
     await user.click(await screen.findByRole('button', { name: 'Créer une entreprise' }));
     const dialog = await screen.findByRole('dialog');
-    const box = within(dialog).getByRole('checkbox', { name: 'Hors TVA ?' });
+    const box = within(dialog).getByRole('checkbox', { name: 'Hors TVA' });
     expect(box).not.toBeChecked();
     await fill(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
@@ -97,12 +97,12 @@ describe('create a company', () => {
     expect(calls.filter((c) => c.method === 'POST' && c.path === '/companies')[0]!.body).toMatchObject({ outsideVat: false });
   });
 
-  it('"Hors TVA ?" ticked: the write carries outsideVat true', async () => {
+  it('"Hors TVA" ticked: the write carries outsideVat true', async () => {
     const { user, calls } = renderAdmin({ 'GET /session': [sessionAs('admin', true)], 'GET /companies': [LIST], 'POST /companies': [created()] }, '/entreprises');
     await user.click(await screen.findByRole('button', { name: 'Créer une entreprise' }));
     const dialog = await screen.findByRole('dialog');
     await fill(user, dialog);
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Hors TVA ?' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Hors TVA' }));
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
     await screen.findByTestId('access-sheet');
     expect(calls.filter((c) => c.method === 'POST' && c.path === '/companies')[0]!.body).toMatchObject({ outsideVat: true });
@@ -226,7 +226,7 @@ describe('convert a demo request', () => {
     expect(within(dialog).getByLabelText('Téléphone du propriétaire')).toHaveValue('+212661112233');
     expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).toBeChecked();
     expect(within(dialog).queryByLabelText('Nom de la personne qui installe')).toBeNull();
-    expect(within(dialog).getByLabelText('Hors TVA ?')).not.toBeChecked(); // charges VAT -> not outside VAT
+    expect(within(dialog).getByLabelText('Hors TVA')).not.toBeChecked(); // charges VAT -> not outside VAT
     expect(within(dialog).getByLabelText('Motif (noté au journal)')).toHaveValue('Demande de démo du 19/11/2026 (Essai Travaux SARL)');
     const go = within(dialog).getByRole('button', { name: 'Créer le compte' });
     await waitFor(() => expect(go).toBeEnabled());
@@ -244,7 +244,7 @@ describe('convert a demo request', () => {
     expect(calls.filter((c) => c.method === 'GET' && c.path === '/demo-requests').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('unticking shows the second person; a request with a set-up person comes prefilled with him; no VAT -> "Hors TVA ?" ticked', async () => {
+  it('unticking shows the second person; a request with a set-up person comes prefilled with him; no VAT -> "Hors TVA" ticked', async () => {
     const { user, calls } = renderAdmin(
       convertRoutes({ ...FULL, chargesVat: false, setupSelf: false, setupName: 'Hind Aide', setupPhone: '+212522123456' }),
       '/demandes',
@@ -253,7 +253,7 @@ describe('convert a demo request', () => {
     expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
     expect(within(dialog).getByLabelText('Nom de la personne qui installe')).toHaveValue('Hind Aide');
     expect(within(dialog).getByLabelText('Téléphone de la personne qui installe')).toHaveValue('+212522123456');
-    expect(within(dialog).getByLabelText('Hors TVA ?')).toBeChecked();
+    expect(within(dialog).getByLabelText('Hors TVA')).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
     await screen.findByTestId('access-sheet');
     const w = calls.find((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`)!;
@@ -264,7 +264,7 @@ describe('convert a demo request', () => {
     const { user, calls } = renderAdmin(convertRoutes({}), '/demandes');
     const dialog = await openConvert(user);
     // Fable F2: not pre-ticked as owner when the request does not say so; the button waits for the answer
-    expect(within(dialog).getByText('Le demandeur est-il le gérant ?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Le demandeur est le gérant')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('');
     expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
     expect(within(dialog).getByRole('button', { name: 'Créer le compte' })).toBeDisabled();

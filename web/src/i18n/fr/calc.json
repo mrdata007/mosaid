@@ -256,7 +256,7 @@
     "ownUsualMargin": "votre marge habituelle sur ce modèle : {{pct}} ({{count}} devis gagnés).",
     "use": "Utiliser",
     "quoteOutOfDate": "Le calcul a changé depuis le devis : « Mettre à jour le devis » avant de l’envoyer.",
-    "reasonLabel": "Pourquoi une nouvelle version ?",
+    "reasonLabel": "Motif de la nouvelle version",
     "reasonHelp": "Facultatif : la raison reste visible dans la liste des versions.",
     "createVersion": "Créer la version",
     "cancel": "Annuler",

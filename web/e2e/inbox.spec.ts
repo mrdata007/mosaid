@@ -61,7 +61,7 @@ test('the tile opens the inbox; upload a page; the new item opens with its page'
 test('a read supplier invoice becomes a draft bill with the chosen supplier', async ({ page }) => {
   const seen = await open(page, `/a/inbox/boite?item=${IB.newSupplier}`);
   await expect(page.getByRole('heading', { name: 'N° 2026/883' })).toBeVisible();
-  await expect(page.getByText('Nouveau fournisseur ?')).toBeVisible();
+  await expect(page.getByText('Fournisseur à identifier')).toBeVisible();
   await page.getByRole('button', { name: 'Créer le brouillon' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Fournisseur').selectOption({ label: 'Bois du Rif' });

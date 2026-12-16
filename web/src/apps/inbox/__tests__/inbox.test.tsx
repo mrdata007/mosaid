@@ -285,7 +285,7 @@ describe('item form', () => {
 
   it('Créer le brouillon with a chosen supplier; then "Ouvrir la facture"', async () => {
     const { user, calls, router } = renderAt(`${BASE}?item=${IB.newSupplier}`);
-    expect(await screen.findByText('Nouveau fournisseur ?')).toBeInTheDocument();
+    expect(await screen.findByText('Fournisseur à identifier')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Créer le brouillon' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le brouillon' }));

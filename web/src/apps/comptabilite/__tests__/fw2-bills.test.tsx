@@ -98,7 +98,7 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
     expect(calls(billsConfirm.name)).toHaveLength(1);
     // the follow-up: cancel this draft (its own question first)
     await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
-    const ask = await screen.findByRole('dialog', { name: 'Annuler cette facture ?' });
+    const ask = await screen.findByRole('dialog', { name: 'Annuler la facture' });
     await user.click(within(ask).getByRole('button', { name: 'Annuler la facture' }));
     await waitFor(() => expect(calls('bills.reject')).toHaveLength(1));
   });
