@@ -1,0 +1,191 @@
+/* Ventes and Comptabilité only. The title and actions stay outside the single scrolling pane. */
+html[data-customer] .o-settings[data-bureau="settings"] {
+  --settings-width: calc(16 * var(--mo-s-11));
+  --settings-gutter: max(var(--bureau-pad), (100% - var(--settings-width)) / 2);
+
+  > .o-cp {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    block-size: auto;
+    padding-inline: var(--settings-gutter);
+    padding-block: var(--mo-s-5);
+    gap: var(--mo-s-3);
+    background: var(--bureau-page);
+    border: none;
+  }
+
+  .o-cp__start,
+  .o-cp__end {
+    display: flex;
+    flex: 0 1 auto;
+    gap: var(--mo-s-3);
+    min-inline-size: 0;
+    inline-size: auto;
+  }
+
+  .o-cp__middle, .o-cp__end:empty, .o-settings__left:empty { display: none; }
+  .o-cp__start .o-breadcrumbs { margin: 0; }
+  .o-settings__main {
+    overflow: auto;
+    background: transparent;
+    padding: var(--mo-s-1) var(--settings-gutter) calc(var(--mo-s-11) + var(--mo-s-8) + env(safe-area-inset-bottom));
+    scroll-padding-block: var(--mo-s-5) calc(var(--mo-s-11) + var(--mo-s-8));
+  }
+
+  .o-settings__section {
+    background: var(--bureau-card);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+  }
+  .o-settings__section + .o-settings__section { margin-block-start: var(--bureau-gap); }
+  .o-settings__h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-3);
+    block-size: auto;
+    padding: var(--mo-s-5) var(--bureau-pad);
+    border-radius: var(--bureau-radius) var(--bureau-radius) 0 0;
+    background: var(--bureau-wash);
+    font-size: var(--bureau-section);
+    color: var(--mo-text);
+  }
+  .o-settings__h2 svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); color: var(--bureau-link); }
+  .o-settings__boxes { display: block; padding: 0 var(--bureau-pad); }
+  .o-settings__box {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    inline-size: auto;
+    gap: var(--mo-s-5);
+    padding: var(--mo-s-5) 0;
+  }
+  .o-settings__box + .o-settings__box { border-block-start: var(--bureau-border); }
+  .o-settings__right { padding: 0; border: none; overflow-wrap: anywhere; }
+  .o-settings__left { inline-size: var(--mo-s-10); padding: 0; }
+  .o-settings__title { color: var(--mo-text); font-weight: var(--mo-weight-display); }
+  .o-settings__box:has(.o-settings__check:enabled) .o-settings__title { cursor: pointer; }
+  .o-settings__desc { margin-block-start: var(--mo-s-2); opacity: 1; color: var(--mo-muted); }
+  .o-settings__value { font-variant-numeric: tabular-nums; color: var(--mo-text); }
+  .o-settings__warning { color: var(--mo-warn-ink); }
+  .o-settings__link { color: var(--bureau-link); min-block-size: var(--bureau-hit); }
+  .o-settings__link-icon { flex: none; }
+  &:dir(rtl) .o-settings__link-icon { transform: scaleX(-1); }
+
+  .o-settings__lock,
+  output.o-settings__value {
+    display: flex;
+    align-items: center;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    gap: var(--mo-s-2);
+    margin-block-start: var(--mo-s-3);
+    padding: var(--mo-s-2) var(--mo-s-3);
+    font-size: var(--bureau-small);
+    font-weight: var(--mo-weight-bold);
+    background: var(--bureau-page);
+    border-radius: var(--mo-r-full);
+    color: var(--mo-muted);
+  }
+  .o-settings__right:has(.o-settings__lock) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--mo-s-3);
+    row-gap: var(--mo-s-2);
+  }
+  .o-settings__right:has(.o-settings__lock) .o-settings__desc { flex-basis: 100%; margin: 0; }
+  .o-settings__lock { margin: 0; }
+  .o-settings__lock svg { inline-size: var(--mo-text-xs); block-size: var(--mo-text-xs); }
+  .o-settings__input {
+    display: block;
+    inline-size: 100%;
+    min-block-size: var(--bureau-hit);
+    padding-inline: var(--mo-s-4);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-card);
+    color: var(--mo-text);
+  }
+  output.o-settings__value {
+    flex-wrap: wrap;
+    gap: var(--mo-s-3);
+    padding: var(--mo-s-3) var(--mo-s-4);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-wash);
+  }
+  output.o-settings__value bdi {
+    font-size: var(--mo-text-md);
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-display);
+  }
+  @media (width >= 64em) {
+    .o-settings__right:has(output) {
+      display: grid;
+      grid-template-columns: minmax(0, calc(7 * var(--mo-s-11))) minmax(0, 1fr);
+      column-gap: var(--mo-s-5);
+      align-items: center;
+    }
+    .o-settings__right:has(output) > :not(input, output) { grid-column: 1 / -1; }
+    .o-settings__right:has(output) .o-settings__input { margin-block-start: var(--mo-s-3); }
+    output.o-settings__value { min-block-size: var(--bureau-hit); }
+  }
+  .o-settings__choices { flex-direction: row; flex-wrap: wrap; gap: var(--mo-s-3); }
+  .o-settings__choice {
+    min-block-size: var(--bureau-hit);
+    padding-inline: var(--mo-s-4);
+    gap: var(--mo-s-3);
+    border: var(--bureau-border);
+    border-radius: var(--mo-r-md);
+    cursor: pointer;
+  }
+  .o-settings__choice:has(:checked) { border-color: var(--bureau-link); background: var(--bureau-wash); }
+  .o-settings__radio { margin: 0; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); accent-color: var(--mo-indigo); }
+
+  /* The native checkbox remains the focus and click target. The track follows the reading direction. */
+  .o-settings__check {
+    position: relative;
+    display: grid;
+    align-items: center;
+    inline-size: var(--mo-s-10);
+    block-size: var(--bureau-hit);
+    appearance: none;
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: var(--mo-r-md);
+  }
+  .o-settings__check::before,
+  .o-settings__check::after {
+    content: "";
+    grid-area: 1 / 1;
+    border-radius: var(--mo-r-full);
+    background: var(--mo-muted);
+    block-size: var(--mo-s-7);
+  }
+  .o-settings__check::after {
+    inline-size: var(--mo-s-5);
+    block-size: var(--mo-s-5);
+    margin-inline-start: var(--mo-s-2);
+    background: var(--design-on-ink);
+    transition: margin-inline-start var(--mo-slow);
+  }
+  .o-settings__check:checked::before { background: var(--mo-indigo); }
+  .o-settings__check:checked::after { margin-inline-start: calc(var(--mo-s-7) + var(--mo-s-2)); }
+  .o-settings__check:disabled { cursor: default; }
+  .o-settings__check:disabled::before { background: var(--mo-line-strong); }
+  .o-settings__check:disabled:checked::before { background: var(--bureau-link); }
+  @media (forced-colors: active) {
+    .o-settings__check { appearance: auto; }
+    .o-settings__check::before, .o-settings__check::after { content: none; }
+  }
+  @media (width < 48em) {
+    > .o-cp { padding-block: var(--mo-s-3); }
+    .o-settings__box { gap: var(--mo-s-3); }
+    .o-settings__choice { flex: auto; }
+  }
+}
+
+html[data-customer][data-theme="dark"] .o-settings[data-bureau="settings"] .o-settings__check:is(:not(:checked), :disabled)::after {
+  background: var(--mo-ink);
+}

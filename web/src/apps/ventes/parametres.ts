@@ -123,14 +123,18 @@ export const PARAMETRES: SettingsDef = {
 export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
   const active = rates.filter((r) => r.active).sort((a, b) => b.rateBp - a.rateBp);
   if (active.length === 0) return i18n.t('parametres.noVatRate', { ns: 'ventes' });
-  const pct = (bp: number) => `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
+  // Keep each percentage in reading order inside an Arabic sentence. Only the preset exemption is translated.
+  const rtl = i18n.dir() === 'rtl';
   const text = (r: (typeof active)[number]) => {
-    const p = pct(r.rateBp);
-    if (!r.label) return p;
-    return r.label.replace(/\s+/g, '').includes(p.replace(/\s+/g, '')) ? r.label : `${r.label} (${p})`;
+    const p = `${formatNumber(r.rateBp / 100, { maximumFractionDigits: 2 })} %`;
+    const rate = rtl ? `\u2066${p}\u2069` : p;
+    if (!r.label) return rate;
+    const label = r.rateBp === 0 && r.label === 'Exonéré' ? i18n.t('parametres.vatExempt', { ns: 'ventes' }) : r.label;
+    if (label.replace(/\s+/g, '').includes(p.replace(/\s+/g, ''))) return rtl ? `\u2068${label}\u2069` : label;
+    return `${label} (${rate})`;
   };
   // Atelier Bois FIN-05.4: a rate still active but gone since 2026 (7 %, 14 %...) says so
   return active
     .map((r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.retiredRate', { ns: 'ventes', rate: text(r) }) : text(r)))
-    .join(', ');
+    .join(rtl ? '، ' : ', ');
 }

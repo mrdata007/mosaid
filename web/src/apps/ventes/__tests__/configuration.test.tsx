@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { i18n } from '../../../i18n';
+import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -75,6 +75,21 @@ describe('values', () => {
     expect(unitSaveInput({ code: ' kg ' }, null)).toEqual({ code: 'kg' });
     expect(unitSaveInput({ code: 'kg' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id });
     expect(unitSaveInput({ code: 'Kilogramme ' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id, code: 'Kilogramme' });
+  });
+
+  it('isolates percentages within the Arabic rate list and preserves company labels', async () => {
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      expect(vatRatesText([
+        { rateBp: 0, label: 'Exonéré', active: true },
+        { rateBp: 1000, label: 'Réduit', active: true },
+        { rateBp: 1400, label: null, active: true },
+        { rateBp: 2000, label: null, active: true },
+      ])).toBe('\u206620 %\u2069، \u206614 %\u2069 (غير معمول بها في 2026)، Réduit (\u206610 %\u2069)، معفى (\u20660 %\u2069)');
+    } finally {
+      await setLanguage(initial);
+    }
   });
 
   it('vatRatesText: active rates only, highest first, the label with its rate', () => {
@@ -223,7 +238,9 @@ describe('Paramètres › Facturation (V8, read-only)', () => {
     const live = screen.getByRole('checkbox', { name: 'Facturation en service' });
     expect(live).not.toBeChecked();
     expect(live).toBeDisabled();
-    expect(screen.getAllByText('Ne peut pas encore être modifié depuis cette page.')).toHaveLength(2);
+    expect(screen.getAllByText('Lecture seule')).toHaveLength(2);
+    expect(ttc).toHaveAccessibleDescription(/Lecture seule/);
+    expect(live).toHaveAccessibleDescription(/Lecture seule/);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);

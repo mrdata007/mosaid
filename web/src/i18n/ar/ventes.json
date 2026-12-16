@@ -32,7 +32,7 @@
     "analyseProduits": "المنتجات",
     "analyseClients": "الزبناء",
     "configuration": "الإعدادات",
-    "parametres": "الضبط العام",
+    "parametres": "الإعدادات العامة",
     "configEquipes": "الفرق التجارية",
     "bonsDeCommandes": "الطلبيات",
     "modesExpedition": "طرق الشحن",
@@ -390,6 +390,7 @@
     },
     "invoicingLiveLink": "تفعيل الفوترة من المحاسبة › الإعدادات العامة",
     "noVatRate": "لا توجد أي نسبة نشطة",
+    "vatExempt": "معفى",
     "retiredRate": "{{rate}} (غير معمول بها في 2026)"
   },
   "clients": {
