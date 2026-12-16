@@ -27,9 +27,9 @@ it.each(['customer', 'supplier'] as const)('guards and replays only the approved
   const edit = (ctx: UserCtx, event: string | null, phone = '0612345678', previous: string | null = null,
     target = partner, name = 'Atlas') => id(ctx, 'SELECT app.contact_phone_once($1,$2,$3,$4,$5,$6) AS id',
     [event, kind, target, name, previous, phone]);
-  const read = () => db.asUser(as(a), q => q(
+  const read = () => db.asUser(as(a), q => q<{ name: string; phone: string | null; legal_rev: number; active: boolean }>(
     `SELECT name, phone, legal_rev, active FROM public.${kind}s WHERE id=$1`, [partner]));
-  const before = (await read())[0];
+  const before = (await read())[0]!;
   await expect(edit(as(b), key)).rejects.toThrow('not_found');
   await expect(edit(as(a, 'worker'), key)).rejects.toThrow('forbidden_role');
   await expect(edit(as(a), null)).rejects.toThrow('invalid_event');
