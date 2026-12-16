@@ -477,7 +477,7 @@ export function AccueilPage() {
     lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
     lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
   };
-  // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
+  // G5: in the Mosaid look the red strip says the late invoices; "Créances clients" does not repeat them
   const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
   const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
   // The strip opens collections when available, otherwise just overdue invoices.

@@ -1,4 +1,4 @@
-// G5 (UI review 2026-11-30, lead decision): the side card that repeated "On vous doit" and the late amount now says
+// G5 (UI review 2026-11-30, lead decision): the side card that repeated "Créances clients" and the late amount now says
 // what customers should pay next: due in the next 7 days, in the next 30 days, and later. Two reads of the existing
 // receivables.aging (payments.view) at today + 7 and today + 30 (logic.upcomingReceipts); no new database function.
 // Loading: a skeleton in the card; a failed read: the error state with Réessayer; nothing due: one short line.
