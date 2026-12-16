@@ -84,6 +84,7 @@
     "generic": "تعذّر على Mosaid IA الإجابة. أعد المحاولة."
   },
   "agentCard": {
+    "openPayments": "فتح الأداءات المقترحة",
     "approve": "الموافقة",
     "reject": "الرفض",
     "pending": "جارٍ التنفيذ…",
