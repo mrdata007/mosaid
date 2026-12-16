@@ -6,7 +6,7 @@
 //   - Open panel (AssistantPanel.tsx) is lazy-loaded on first open so first-load bundle stays lean. It is a
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
-import { inboxGet, textChatStatus } from '@erp/contract';
+import { textChatStatus } from '@erp/contract';
 import { TEXT_STATUS_INPUT } from './usage';
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -150,6 +150,8 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
       for (const entry of pendingFileIds) {
         if (cancelled) return;
         try {
+          const { inboxGet } = await import('./document-status-op');
+          if (cancelled) return;
           const snap = await client.callOp(inboxGet, { id: entry.itemId });
           if (cancelled) return;
           const prevStatus = lastDocStatuses.current.get(entry.itemId);
