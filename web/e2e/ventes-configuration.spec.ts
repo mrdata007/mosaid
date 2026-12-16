@@ -66,7 +66,10 @@ test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC
     await expect(page.getByRole('checkbox', { name })).toBeDisabled();
     await expect(page.getByRole('checkbox', { name })).not.toBeChecked();
   }
-  await expect(page.getByText('Ne peut pas encore être modifié depuis cette page.')).toHaveCount(2);
+  await expect(page.getByText('Lecture seule', { exact: true })).toHaveCount(2);
+  for (const name of ['Prix TTC', 'Facturation en service']) {
+    await expect(page.getByRole('region', { name: 'Facturation' }).locator('.o-settings__box').filter({ has: page.getByRole('checkbox', { name }) }).getByText('Lecture seule')).toBeVisible();
+  }
   await expect(page.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeVisible();
   // pilot build: no stub box
   await expect(page.getByText('Variantes', { exact: true })).toHaveCount(0);

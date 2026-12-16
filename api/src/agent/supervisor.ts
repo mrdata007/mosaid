@@ -1,4 +1,5 @@
 import { projectTaskTitle } from './task-request.js';
+import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
 import { parsePurchaseRequest } from './purchase-request.js';
@@ -221,6 +222,14 @@ export async function planTurn(
     if (tool?.name !== 'erp.create_project_task' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
     return { agent: tool.agent, steps: [{ tool: tool.name, input: { projectId: page.recordId, title } }] };
+  }
+  if (isInboxBillRequest(message)) {
+    if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
+      return stop('record');
+    const tool = tools.get('erp.draft_inbox_bill');
+    if (tool?.name !== 'erp.draft_inbox_bill' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { itemId: page.recordId } }] };
   }
   if (isFullReceiptDraftRequest(message)) {
     if (!page?.recordId || pageKind(page) !== 'purchase_order') return stop('record');
