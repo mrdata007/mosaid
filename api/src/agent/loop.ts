@@ -71,7 +71,10 @@ export function replayTurn(saved:Thread,emit:Emit) {
     emit('citation',{tool:step.tool,recordRefs:step.recordRefs});
   for (const action of thread.actions) if (action.state==='awaiting_user_approval' && !action.expired)
     emit('proposal',{id:action.id,preview:action.preview});
-  emit('result',{threadId:thread.id,state:thread.runState,replay:true});
+  const last=thread.steps.at(-1);
+  const code=thread.runState==='blocked' && last?.kind==='error' &&
+    (last.outcome==='payment_handoff' || last.outcome==='instrument_required') ? last.outcome : undefined;
+  emit('result',{threadId:thread.id,state:thread.runState,replay:true,...(code ? {code} : {})});
 }
 
 const safeErrors = new Set(['model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required','payment_handoff','instrument_required',

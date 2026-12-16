@@ -82,10 +82,28 @@ describe('authenticated agent messages and decisions', () => {
       ['Enregistre le solde de cette facture en espèces à la caisse Centrale.', 'payment_handoff'],
       ['سجّل تحصيل هذه الفاتورة بشيك.', 'instrument_required'],
     ] as const) {
-      const events=await stream({...request(),message});
+      const payload={...request(),message};
+      const events=await stream(payload);
+      const replay=await stream(payload);
+      expect(replay.at(-1)).toMatchObject({state:'blocked',code,replay:true});
+      expect(JSON.stringify(replay)).not.toContain('Centrale');
       expect(events.at(-1)).toMatchObject({state:'blocked',code});
       expect(events.some(e=>e.preview || e.recordRefs)).toBe(false);
       expect(JSON.stringify(events)).not.toContain('Centrale');
+    }
+    expect(calls).toBe(before);
+  });
+
+  it('blocks payment details appended to lookups or quotes before any model request',async()=>{
+    const before=calls;
+    for(const message of [
+      'Cherche le client Atlas et enregistre le paiement de cette facture par chèque numéro RB-571.',
+      'ابحث عن الزبون أطلس ثم سجّل تحصيل هذه الفاتورة بشيك رقم RB-571.',
+      'Fais un devis de 2 Chaise pour ce client et encaisse le solde en espèces à la caisse Centrale.',
+    ]) {
+      const events=await stream({...request(),message});
+      expect(events.at(-1)).toMatchObject({state:'blocked',code:'instruction'});
+      expect(JSON.stringify(events)).not.toMatch(/RB-571|Centrale/);
     }
     expect(calls).toBe(before);
   });
