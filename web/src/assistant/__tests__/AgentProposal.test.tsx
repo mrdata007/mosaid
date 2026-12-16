@@ -131,7 +131,8 @@ it('keeps the originating turn visible until the approval returns, then shows th
   const send = vi.fn().mockResolvedValueOnce(stream(
     frame('proposal', { id, preview }) + frame('result', { threadId, state: 'awaiting_approval', code: 'approval_required' }),
   )).mockResolvedValueOnce(stream(frame('result', { threadId: crypto.randomUUID(), state: 'blocked', code: 'customer_not_found' })))
-    .mockResolvedValueOnce(stream(frame('result', { threadId: crypto.randomUUID(), state: 'blocked', code: 'order_required' })));
+    .mockResolvedValueOnce(stream(frame('result', { threadId: crypto.randomUUID(), state: 'blocked', code: 'order_required' })))
+    .mockResolvedValueOnce(stream(frame('result', { threadId: crypto.randomUUID(), state: 'blocked', code: 'payment_handoff' })));
   vi.stubGlobal('fetch', send);
   const back = vi.fn();
   render(
@@ -168,5 +169,8 @@ it('keeps the originating turn visible until the approval returns, then shows th
   expect(transport.calls.filter(c => c.name === approve)).toHaveLength(1);
   await request('Prépare une facture depuis ce devis');
   expect(await screen.findByText('Ouvrez la commande client à facturer, puis demandez un brouillon de facture.')).toBeVisible();
-  expect(send).toHaveBeenCalledTimes(3);
+  await request('Enregistre le solde de cette facture par virement');
+  expect(await screen.findByText('Aucun paiement enregistré. Ouvrez la facture client et enregistrez le règlement dans l’application.')).toBeVisible();
+  expect(screen.queryByTestId('agent-approve')).toBeNull();
+  expect(send).toHaveBeenCalledTimes(4);
 });

@@ -71,10 +71,13 @@ export function replayTurn(saved:Thread,emit:Emit) {
     emit('citation',{tool:step.tool,recordRefs:step.recordRefs});
   for (const action of thread.actions) if (action.state==='awaiting_user_approval' && !action.expired)
     emit('proposal',{id:action.id,preview:action.preview});
-  emit('result',{threadId:thread.id,state:thread.runState,replay:true});
+  const last=thread.steps.at(-1);
+  const code=thread.runState==='blocked' && last?.kind==='error' &&
+    (last.outcome==='payment_handoff' || last.outcome==='instrument_required') ? last.outcome : undefined;
+  emit('result',{threadId:thread.id,state:thread.runState,replay:true,...(code ? {code} : {})});
 }
 
-const safeErrors = new Set(['model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required',
+const safeErrors = new Set(['model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required','payment_handoff','instrument_required',
   'item','record','op_not_allowed','invalid_input','not_found','ambiguous_customer','customer_exists','customer_not_found',
   'ambiguous_item','item_not_found','price_required','delivery_required','over_invoiced','preview_too_large',
   'invalid_transition','denied','credit_hold','pin_required','ai_budget_exceeded','ai_data_not_accepted',

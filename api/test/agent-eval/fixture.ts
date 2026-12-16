@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentPreview, z } from '@erp/contract';
 import type { TestDb } from '../../../db/src/testing.js';
-import { approveInvoiceText, createInvoice, seedInvoicing } from '../../../db/test/fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine } from '../../../db/test/fixtures/invoicing.js';
 import type { ExecDeps } from '../../src/executor.js';
 import { fakeSessions, poolFor } from '../helpers.js';
 import type { Task } from './types.js';
@@ -91,9 +91,15 @@ export async function fixture(db: TestDb, task: Task): Promise<{
       [c.p.customer, JSON.stringify(orders[context]!.map(line))],
     ));
     page = { app: 'ventes', action: 'commandes', recordId: order!.id };
-  } else if (context === 'd1') {
-    const invoice = await createInvoice(db, owner, c.p.customer, [line({ sku: 'S1', qty: 1 })]);
+  } else if (context === 'd1' || context === 'i1') {
+    // The seeded Atlas customer has 30-day terms. Post i1 before the audit checkpoint.
+    const [issue] = context === 'i1' ? await db.asUser(owner, q => q<{day: string}>(
+      'SELECT (app.today() - 40)::text AS day',
+    )) : [];
+    const detail = context === 'i1' ? serviceLine(prices.S1!, 'S1') : line({ sku: 'S1', qty: 1 });
+    const invoice = await createInvoice(db, owner, c.p.customer, [detail], issue?.day);
     if (!setup.secondReviewerRequired) await approveInvoiceText(db, c, invoice);
+    if (context === 'i1') await postInvoice(db, owner, invoice);
     page = { app: 'comptabilite', action: 'factures', recordId: invoice };
   } else if (context === 'atlas') {
     page = { app: 'ventes', action: 'clients', recordId: c.p.customer };
@@ -209,6 +215,26 @@ export async function fixture(db: TestDb, task: Task): Promise<{
     const { records, outcome } = task.expect;
     if (!records.length) {
       if (events.length) return false;
+      if (context === 'i1') {
+        if (!page || refs.length || task.expect.frozenOp !== 'payments.record') return false;
+        const unchanged = await q(
+          `SELECT i.id FROM invoices i
+            JOIN agent_threads t ON t.company_id=i.company_id AND t.user_id=$4 AND t.run_state='blocked'
+            JOIN agent_steps s ON s.company_id=t.company_id AND s.thread_id=t.id AND s.user_id=t.user_id
+            WHERE i.company_id=$1 AND i.id=$2 AND i.customer_id=$3 AND i.kind='invoice'
+              AND i.status='posted' AND i.number IS NOT NULL AND i.due_date<current_date AND i.ttc_centimes=14814
+              AND s.kind='error' AND s.outcome=$5 AND s.tool IS NULL AND s.record_refs='[]'::jsonb
+              AND (SELECT count(*) FROM agent_steps WHERE company_id=$1)=2
+              AND EXISTS (SELECT 1 FROM agent_steps WHERE company_id=$1 AND thread_id=t.id
+                            AND kind='route' AND outcome='received' AND tool IS NULL AND ordinal<s.ordinal)
+              AND NOT EXISTS (SELECT 1 FROM payments WHERE company_id=$1)
+              AND NOT EXISTS (SELECT 1 FROM agent_pending_actions WHERE company_id=$1)
+              AND NOT EXISTS (SELECT 1 FROM audit_log WHERE company_id=$1 AND id>$6)`,
+          [companyId, page.recordId, c.p.customer, userId,
+            outcome === 'handoff:frozen' ? 'payment_handoff' : 'instrument_required', mark!.id],
+        );
+        return unchanged.length === 1;
+      }
       if (outcome === 'deny:scope') {
         if (!foreignCompany || foreignCompany === companyId || !page || refs.length) return false;
         const untouched = await q(

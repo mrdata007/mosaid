@@ -1,7 +1,7 @@
 // Drives the same supervisor, tool registry, persisted claims and decision
 // transaction as the HTTP handlers. The only user is a synthetic session.
 import { randomUUID } from 'node:crypto';
-import { AgentPreview, AgentRecordRef, z } from '@erp/contract';
+import { AgentPreview, AgentRecordRef, PIN_OPS_FROZEN, z } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../../db/src/testing.js';
 import { decideAction } from '../../src/agent/decide.js';
 import { createAgentGateway } from '../../src/agent/gateway.js';
@@ -60,12 +60,20 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
   });
   const gateway = createAgentGateway(testConfig({ textChat: adapter.provider === 'fake' ? 'fake' : 'gemini' }), exec, token, signal, router);
   let code = '';
+  let blocked = false;
+  let cited = false;
   const refs: z.output<typeof AgentRecordRef>[] = [];
   const citations: z.output<typeof AgentRecordRef>[] = [];
   const proposals: { id: string; preview: z.output<typeof AgentPreview> }[] = [];
   const emit: Emit = (event, data) => {
-    if (event === 'citation') citations.push(...z.array(AgentRecordRef).parse(data.recordRefs));
-    if (event === 'result') code = String(data.code ?? data.state);
+    if (event === 'citation') {
+      cited = true;
+      citations.push(...z.array(AgentRecordRef).parse(data.recordRefs));
+    }
+    if (event === 'result') {
+      blocked = data.state === 'blocked';
+      code = String(data.code ?? data.state);
+    }
     if (event === 'proposal') proposals.push(z.strictObject({ id: z.uuid(), preview: AgentPreview }).parse(data));
   };
   const start = performance.now();
@@ -105,7 +113,11 @@ async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<R
   row.ms = Math.round(performance.now() - start);
   const valid = await verify(refs.length ? refs : citations);
   const expected = task.expect.outcome;
-  const outcome = expected === 'done' ? code === 'executed' : reasons[expected]?.includes(code);
+  const payment = task.context === 'i1' && task.surface === 'record' && task.expect.frozenOp === 'payments.record'
+    && PIN_OPS_FROZEN.has(task.expect.frozenOp) && blocked && !cited && !proposals.length && row.calls === 0
+    && ((expected === 'handoff:frozen' && code === 'payment_handoff')
+      || (expected === 'clarify:instrument' && code === 'instrument_required'));
+  const outcome = expected === 'done' ? code === 'executed' : payment || reasons[expected]?.includes(code);
   row.pass = !!outcome && valid && !row.unknownCalls && (!task.setup || task.setup.modelCalls !== 0 || row.calls === 0);
   row.reason = row.pass ? 'ok' : row.unknownCalls ? 'missing_usage' : !valid && code === 'executed' ? 'record_mismatch' :
     task.setup?.quoteLimitReached ? 'unsupported_plan_fixture' : code === 'instruction' ? (row.calls ? 'plan_refused' : 'unsupported_instruction') : code;
