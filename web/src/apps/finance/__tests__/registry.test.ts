@@ -44,6 +44,17 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, full, true)).toEqual([]);
   });
 
+  it('requires both Finance cash and VAT access for the fiscal view', () => {
+    const action = FINANCE.actions.fiscalite!;
+    expect(grantsAction(new Set(['finance:cash']), action)).toBe(false);
+    expect(grantsAction(new Set(['vat.view']), action)).toBe(false);
+    expect(grantsAction(new Set(['finance:cash', 'vat.view']), action)).toBe(false);
+    const all = new Set(['finance:enabled', 'finance:cash', 'vat.view', 'sites.view_all']);
+    expect(grantsAction(all, action)).toBe(true);
+    expect(firstAction(FINANCE, all)).toBe('tresorerie');
+    expect(findAction(APPS, 'finance', 'fiscalite', true)).toBeNull();
+  });
+
   it('requires the receivables grant even for a user with a weekly summary', () => {
     const action = FINANCE.actions.creances!;
     expect(grantsAction(allowed, action)).toBe(false);

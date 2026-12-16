@@ -14,6 +14,7 @@ export const FINANCE: AppDef = {
     { id: 'creances', labelKey: 'accueil:moneyReceivables.title', action: 'creances' },
     { id: 'instruments', labelKey: 'accueil:exposure.menu', action: 'instruments' },
     { id: 'tresorerie', labelKey: 'accueil:cashWeeks.title', action: 'tresorerie' },
+    { id: 'fiscalite', labelKey: 'accueil:taxSocial.title', action: 'fiscalite' },
   ],
   loadScreens: () => import('./screens').then(x => x.financeScreens()),
   actions: {
@@ -21,5 +22,6 @@ export const FINANCE: AppDef = {
     creances: { titleKey: 'accueil:moneyReceivables.title', needs: [], capability: 'finance:receivables', views: [] },
     instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
     tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', views: [] },
+    fiscalite: { titleKey: 'accueil:taxSocial.title', needs: ['vat.view', 'sites.view_all'], capability: 'finance:cash', notSiteScoped: true, views: [] },
   },
 };

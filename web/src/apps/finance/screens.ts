@@ -5,10 +5,12 @@ import type { AppScreens } from '../registry';
 import { FinanceHome, financePage } from './home';
 import { CashThirteenWeeks } from './CashThirteenWeeks';
 import { InstrumentExposure } from './InstrumentExposure';
+import { TaxSocial } from './TaxSocial';
 import { Receivables } from './Receivables';
 
 export const SCREENS: AppScreens = {
   resume: { page: financePage(FinanceHome) },
+  fiscalite: { page: financePage(TaxSocial) },
   creances: { page: financePage(Receivables) },
   instruments: { page: financePage(InstrumentExposure) },
   tresorerie: { page: financePage(CashThirteenWeeks) },
