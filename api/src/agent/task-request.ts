@@ -1,5 +1,5 @@
 // The quoted title is a literal value. It cannot assign a person or set a deadline.
-const form = /^(?:(?:cr[ée]e|ajoute) (?:une|la) t[âa]che "([^"]+)" (?:dans|pour) ce projet|(?:أنشئ|أضف) مهمة "([^"]+)" (?:في|لهذا) (?:هذا المشروع|المشروع)|(?:زيد|صاوب)(?: ليا)? مهمة "([^"]+)" فهاد المشروع)[.!]?$/iu;
+const form = /^(?:(?:cr[ée]e|ajoute) (?:une|la) t[âa]che "([^"]+)" (?:dans|pour) ce projet|(?:أنشئ|أضف) مهمة "([^"]+)" (?:في هذا المشروع|لهذا المشروع)|(?:زيد|صاوب)(?: ليا)? مهمة "([^"]+)" فهاد المشروع)[.!]?$/iu;
 
 export function projectTaskTitle(raw: string) {
   if (raw.length > 280 || /[\p{C}\p{Zl}\p{Zp}]|(?![0-9])\p{Nd}/u.test(raw)) return null;
