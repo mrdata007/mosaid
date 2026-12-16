@@ -247,6 +247,7 @@ describe('Mosaid IA supervisor', () => {
   });
 
   it.each([
+    'Prépare un brouillon de facture depuis ce devis.', 'Prépare une facture depuis ce devis sans la valider.',
     'صاوب ليا فاتورة من هاد الديفي.', 'Prépare une facture depuis ce devis.', 'أنشئ فاتورة من عرض السعر',
   ])('asks for an order instead of implicitly converting a quote (%s)', async text => {
     for (const page of [undefined, order, { app: 'ventes', action: 'devis', recordId }]) {

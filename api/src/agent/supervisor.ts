@@ -45,7 +45,7 @@ function command(message: string): string {
   // suffix. Negations in all other requests remain blocked before inference.
   const direct = directRequest(message).toLowerCase();
   const invoice = direct.replace(/(?:,? sans la valider| و?بلا ما تصادق عليها| واحفظها كمسودة| وخليها مسودة)$/u, '');
-  const onlyDraft = invoice !== direct && draft.test(invoice);
+  const onlyDraft = invoice !== direct && (draft.test(invoice) || invoiceFromQuote.test(invoice));
   const guard = (onlyDraft ? invoice : message).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
   if (!text || message.length > 1000 || /[\r\n\p{Cf}<>«»"{}@#$;?؟]/u.test(guard) || /[\r\n]/u.test(message) ||
       /(?:\bpin(?:\b|\d)|mot de passe|code secret|الرمز السري|كلمة المرور)|^(?:\p{Nd}[ -]*){4,8}$/u.test(guard) ||
@@ -75,7 +75,7 @@ const catalogueSuffix = / (?:au tarif du catalogue|à partir du catalogue|au pri
 const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
 const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
 // An invoice needs an existing order. A quote must never implicitly create one.
-const invoiceFromQuote = /^(?:(?:fais|prépare|crée|cree|génère)(?:[- ]moi)? (?:une |la )?facture(?: en brouillon)? (?:de|depuis|à partir de|pour) ce devis|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة (?:من|ديال) (?:(?:هذا|هاد) )?(?:الديفي|العرض|عرض السعر))$/u;
+const invoiceFromQuote = /^(?:(?:fais|prépare|crée|cree|génère)(?:[- ]moi)? (?:une |la |un brouillon de |le brouillon de )?facture(?: en brouillon)? (?:de|depuis|à partir de|pour) ce devis|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة (?:من|ديال) (?:(?:هذا|هاد) )?(?:الديفي|العرض|عرض السعر))$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
 const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|قلب على) (?:le |un )?(?:client|الزبون|العميل|زبون) /u;
 
