@@ -4,11 +4,19 @@ import { z } from '@erp/contract';
 import type { HttpFetch } from '../../src/ai/router/adapters/google.js';
 
 export type EuroModel = 'qwen' | 'glm';
-// Hetzner list rates in EUR per million tokens, excluding VAT (2026-12-16 brief).
+// https://www.hetzner.com/ai/inference-api/ — published EUR per million, excluding VAT.
 export const EURO_PRICES = {
-  qwen: { input: 0.0655, output: 0.3927, cachedInput: 0.0119 },
-  glm: { input: 0.119, output: 0.476, cachedInput: 0.0298 },
+  qwen: { input: 0.055, output: 0.33, cachedInput: 0.01 },
+  glm: { input: 0.1, output: 0.4, cachedInput: 0.025 },
 } as const;
+// Keep the original higher limits for reservations only. No cache discount
+// when reserving, and no release after a cheaper response.
+const reservationUnits = {
+  qwen: { input: 655, output: 3927 },
+  glm: { input: 1190, output: 4760 },
+} as const;
+const reservedCost = (model: EuroModel, input: number, output: number) =>
+  input * reservationUnits[model].input + output * reservationUnits[model].output;
 const units = 10_000_000_000; // Four decimals per million. No rounding per call.
 const ceiling = 5 * units;
 const cost = (model: EuroModel, input: number, output: number, cached = 0) => {
@@ -50,7 +58,7 @@ function journal(dir: string) {
   let calls = 0;
   for (let i = 0; i < lines.length; i += 2) {
     const r = reserve.parse(JSON.parse(lines[i]!));
-    reserved += cost(r.model, r.input, r.output);
+    reserved += reservedCost(r.model, r.input, r.output);
     if (reserved > ceiling) throw new Error('evaluation_limit');
     calls++;
     if (i + 1 < lines.length) spent += checkedCost(r, paid.parse(JSON.parse(lines[i + 1]!)));
@@ -113,7 +121,7 @@ export function euroBudgeted(send: HttpFetch, directory: string, models: Record<
       const prior = journal(directory);
       if (prior.unknownCalls) throw new Error('usage_unknown');
       // Never release a reservation, even on a cache hit or a short completion.
-      if (prior.reserved + cost(r.model, r.input, r.output) > ceiling) throw new Error('evaluation_limit');
+      if (prior.reserved + reservedCost(r.model, r.input, r.output) > ceiling) throw new Error('evaluation_limit');
       init.signal.throwIfAborted();
       record(r);
       const options = { ...init, redirect: 'error' as const };
