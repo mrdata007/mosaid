@@ -58,8 +58,8 @@ jobs:
         run: bash deploy/test/caddyfile-check.sh
       - name: compose config validates; n8n walls (own networks, no secrets, limits, key guard)
         run: bash deploy/test/compose-check.sh
-      - name: env.sh lists, n8n Caddyfile shape, backup order (static)
-        run: node --test deploy/test/n8n-deploy.test.mjs
+      - name: Check pinned CI images, env.sh lists, n8n Caddyfile shape and backup order
+        run: node --test deploy/test/n8n-deploy.test.mjs deploy/test/ci-images.test.mjs
 
   release-browser:
     name: ${{ matrix.check }}
@@ -97,7 +97,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:16.16
+        image: public.ecr.aws/docker/library/postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env: { POSTGRES_PASSWORD: postgres }
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-retries 20
@@ -207,7 +207,7 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:16.16
+        image: public.ecr.aws/docker/library/postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']

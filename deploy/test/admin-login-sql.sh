@@ -10,7 +10,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"
 DEPLOY="$(cd "$HERE/.." && { pwd -W 2>/dev/null || pwd; })"
-IMG="${PG_IMAGE_TEST:-postgres:16}"
+IMG="${PG_IMAGE_TEST:-$(sed -n 's/^ARG PG_IMAGE=//p' "$DEPLOY/api.Dockerfile")}"
 C=mosaid-adminlogin-test
 docker image inspect "$IMG" >/dev/null 2>&1 || { echo "image $IMG missing" >&2; exit 2; }
 docker rm -f "$C" >/dev/null 2>&1 || true
