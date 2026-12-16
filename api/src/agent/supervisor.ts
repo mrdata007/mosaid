@@ -152,7 +152,13 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
 // collection details to a model or turn them into a write or an approval.
 function paymentHandoff(text: string): void {
   const request = text.normalize('NFKC').replace(/[\u064b-\u065f]/gu, '');
-  if (!/^(?:(?:enregistre[rz]?|saisis|encaisse[rz]?) (?:le |un |l['’])?(?:solde|règlement|paiement|encaissement)|(?:سجل|دخل|قيد)(?: ليا)? (?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد)) /u.test(request)) return;
+  const direct = /^(?:(?:enregistre[rz]?|saisis|encaisse[rz]?) (?:le |un |l['’])?(?:solde|règlement|paiement|encaissement)|(?:سجل|دخل|قيد)(?: ليا)? (?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد)) /u.test(request);
+  // A lookup or quote can carry a second collection clause. Never send
+  // that suffix (including instrument references) to either model.
+  if (!direct) {
+    if (/\b(?:solde|paiements?|r[eè]glements?|encaissements?|encaisse[rz]?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك|نقدا|بالنقد|كاش|تحويل/u.test(request)) stop();
+    return;
+  }
   if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;
   if (/(?:\bch[eè]que\b|شيك)/u.test(request)) stop('instrument_required');
   if (/(?:\b(?:espèces|especes|virement|cash)\b|نقدا|بالنقد|كاش|تحويل)/u.test(request)) stop('payment_handoff');

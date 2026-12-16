@@ -267,6 +267,7 @@ describe('Mosaid IA supervisor', () => {
 
   it.each([
     ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
+    ['Cherche le client Atlas et enregistre le solde de cette facture référence RB-571.', 'instruction'],
     ['Saisis le règlement de cette facture par virement.', 'payment_handoff'],
     ['سجّل تحصيل هذه الفاتورة نقداً.', 'payment_handoff'],
     ['دخل ليا خلاص هاد الفاتورة بتحويل بنكي.', 'payment_handoff'],
