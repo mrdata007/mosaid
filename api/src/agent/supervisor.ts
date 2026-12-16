@@ -167,7 +167,12 @@ function paymentHandoff(text: string): void {
     if (!marker) return;
     // Look after the payment term so quantities preceding a literal item
     // name stay valid. Labels may follow a qualifier such as "بنكي".
+    const before = request.slice(0, marker.index).trimEnd();
     const suffix = request.slice(marker.index + marker[0].length);
+    // A method introduced by a preposition is a payment clause, even
+    // before the first quote line. Never treat its reference as a quantity.
+    if (/\b(?:par|avec|en|via|au moyen de)(?:\s+(?:un|une|le|la))?$/u.test(before) ||
+        /^(?:و?ب|و)/u.test(marker[0].trim()) || /(?:^|\s)(?:عن طريق|بواسطة|ب)$/u.test(before)) stop();
     const label = /\bn\s*(?:°|o\b)|\br[eé]f\b|مرجع|رقم/u;
     if (action.test(request) || context.test(request) || label.test(suffix)) stop();
     // A quote separator followed by a quantity and item starts a new line.
@@ -176,9 +181,11 @@ function paymentHandoff(text: string): void {
     if (quoteStart.test(request) && !collection.test(suffix)) {
       // A customer separator belongs before the first line only. An item
       // can lead into another quantity, never a colon and a reference.
-      const prefix = request.slice(0, marker.index).replace(quoteStart, '').trim() + ' ';
-      const customer = /^(?:pour |à |ل|ديال )(?:(?!et |و )\p{L}+ )*$/u.test(prefix) &&
-        !marker[0].trim().startsWith('و');
+      const prefix = before.replace(quoteStart, '').trim() + ' ';
+      // Only a marker at the start of the customer name can introduce
+      // this exception. A later payment term cannot extend a prior name.
+      const customer = /^(?:pour |à |ديال )(?:(?:le )?client )?$/u.test(prefix) &&
+        /^\s+\p{L}/u.test(suffix);
       const item = /(?:^|[ ,،+])\d+\s+(?:(?!et |و )[\p{L}\p{Nd}]+\s+)*$/u.test(prefix);
       const line = customer
         ? /(?:\s(?:avec|de|pour|فيه|يشمل|يتضمن|من|ديال|في)\s+|[:,،]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u

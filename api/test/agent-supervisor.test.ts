@@ -266,6 +266,21 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it('blocks payment methods before and after the first quote line', async () => {
+    const { ask, events } = transcript([]);
+    for (const method of ['par chèque', 'par virement', 'avec virement', 'avec un chèque', 'via virement', 'en espèces']) {
+      for (const body of [method + ' : 12345678 Banque Atlas, 2 S1', 'avec 2 S1 ' + method + ' : 123 ABC']) {
+        await expect(planTurn(ask, 'Prépare un devis pour Atlas ' + body, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    for (const method of ['بشيك', 'بتحويل بنكي', 'بالشيك', 'عن طريق تحويل بنكي']) {
+      for (const body of [method + ': 123 ABC، فيه 2 S1', 'فيه 2 S1 ' + method + ': 123 ABC']) {
+        await expect(planTurn(ask, 'جهّز عرض سعر لأطلس ' + body, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
   it('keeps collection clauses after a quote line out of inference', async () => {
     const { ask, events } = transcript([]);
     for (const clause of ['et chèque', 'et virement', 'et paiement', 'et règlement', 'و شيك', 'وشيك', 'وتحويل بنكي', 'و تحصيل']) {
