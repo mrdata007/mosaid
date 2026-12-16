@@ -84,9 +84,22 @@ describe('Mosaid Finance access', () => {
   it('resolves a bookmarked Finance page and never requests owner preferences for a finance user', async () => {
     const { inputs } = renderAt('/a/finance/resume', OWNER, [access(false), quiet]);
     expect(await screen.findByRole('region', { name: 'Votre argent cette semaine' })).toBeVisible();
-    expect(inputs(moneyFinanceWeekly.name)).toEqual([{}]);
+    expect(inputs(moneyFinanceWeekly.name)).toEqual([{ includeProgress: true }]);
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
+  });
+
+  it('offers the portfolio as the only next action when invoice history is unavailable', async () => {
+    const grants = OWNER.filter(code => code !== 'sales.view');
+    renderAt('/a/finance/resume', grants, [
+      fixture(moneyDirectorAccess, { owner: false, enabled: true, weekly: true, receivables: false, exposure: false, cash: false }),
+      fixture(moneyFinanceWeekly, { state: 'learning', monday: '2026-12-14', today: '2026-12-16', facts: [],
+        progress: { invoices: null, instruments: 1 } }),
+    ]);
+    const card = await screen.findByRole('region', { name: 'Votre argent cette semaine' });
+    expect(card).toHaveTextContent('1 sur 2');
+    expect(card).not.toHaveTextContent('factures');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '/a/comptabilite/portefeuille');
   });
 
   it('checks the company switch before requesting any figures from a direct link', async () => {

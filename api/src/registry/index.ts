@@ -88,6 +88,7 @@ import { INSTALL_APP_ENTRIES } from './install-app.js';
 import { PORTAL_ENTRIES } from './portal.js';
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js';
+import { MONEY_RECEIVABLE_ENTRIES } from './money-receivables.js';
 // 1452: send a quote / invoice by e-mail (POST /v1/sales/send-document)
 import { SALES_SEND_INTERNAL_ENTRIES } from './sales-send.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals)
@@ -178,6 +179,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PORTAL_ENTRIES,
   // W5-3 Debt collection reminders (1200-1203)
   ...COLLECTION_ENTRIES,
+  ...MONEY_RECEIVABLE_ENTRIES,
   // 1310: Mosaid IA drafts
   ...AI_DRAFTS_ENTRIES,
   // 1535: Mosaid IA agent runtime

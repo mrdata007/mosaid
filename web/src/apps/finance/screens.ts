@@ -2,9 +2,13 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import { currentLanguage, loadArabicNamespace } from '../../i18n';
 import type { AppScreens } from '../registry';
-import { FinanceHome } from './home';
+import { FinanceHome, financePage } from './home';
+import { Receivables } from './Receivables';
 
-export const SCREENS: AppScreens = { resume: { page: FinanceHome } };
+export const SCREENS: AppScreens = {
+  resume: { page: financePage(FinanceHome) },
+  creances: { page: financePage(Receivables) },
+};
 
 export async function financeScreens(): Promise<AppScreens> {
   // The shell already has the Arabic menu labels when this lazy page first opens.
