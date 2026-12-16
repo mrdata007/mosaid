@@ -1,4 +1,5 @@
 import { isStockCountRequest } from './stock-count-request.js';
+import { requestedSupplier } from './supplier-request.js';
 import { parsePurchaseRequest } from './purchase-request.js';
 import { parsePaymentRequest } from './payment-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
@@ -214,6 +215,13 @@ export async function planTurn(
     if (tool?.name !== 'erp.draft_stock_count' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
     return { agent: tool.agent, steps: [{ tool: tool.name, input: {} }] };
+  }
+  const supplier = requestedSupplier(message);
+  if (supplier) {
+    const tool = tools.get('erp.create_supplier');
+    if (tool?.name !== 'erp.create_supplier' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { name: supplier } }] };
   }
   const purchase = parsePurchaseRequest(message);
   if (purchase) {

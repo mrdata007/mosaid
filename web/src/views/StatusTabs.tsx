@@ -3,6 +3,7 @@
 // has them (never computed here). Only the chip-owned filters change; others (Mes devis…) are kept.
 import { useTranslation } from 'react-i18next';
 import { useAction } from '../shell/ActionPage';
+import { useMediaQuery } from '../styles/useMediaQuery';
 import { activeFilters, type SearchDef, type SearchState } from './search/model';
 import './status-tabs.css';
 
@@ -38,14 +39,24 @@ export function StatusTabs({ def, tabs, label }: { def: SearchDef; tabs: StatusT
   const sel = selectedTab(tabs, activeFilters(def, a.state));
   const compact = a.app.id === 'projet' && tabs.length > 4;
   const extras = a.app.id === 'comptabilite' && a.actionId.includes('paiements') && tabs.length > 4;
+  const phone = useMediaQuery('(width < 48em)');
+  if (phone && (compact || extras)) {
+    return (
+      <nav className="o-status-tabs" aria-label={label}>
+        <select className="o-field__input o-tab-picker" aria-label={label} value={sel ?? ''} onChange={e => {
+          const next = tabs.find(tab => tab.id === e.target.value);
+          if (next) a.setState({ ...a.state, ...applyTab(def, a.state, tabs, next), page: 1 });
+        }}>
+          {sel === null && <option disabled value="">{label}</option>}
+          {tabs.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+        </select>
+      </nav>
+    );
+  }
   const visible = (tab: StatusTab, index: number) => !extras || index < 3 || tab.id === sel;
   const rest = tabs.filter((tab, index) => !visible(tab, index));
   return (
     <nav className="o-status-tabs" aria-label={label}>
-      {compact && <select className="o-field__input o-tab-picker" aria-label={label} value={sel ?? 'all'} onChange={e => {
-        const next = tabs.find(tab => tab.id === e.target.value);
-        if (next) a.setState({ ...a.state, ...applyTab(def, a.state, tabs, next), page: 1 });
-      }}>{tabs.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}</select>}
       {tabs.filter(visible).map((t) => (
         <button
           key={t.id}

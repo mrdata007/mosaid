@@ -60,6 +60,25 @@ test.describe('PR-01 Projets', () => {
     });
   }
 
+  test('one project status picker preserves the selection across layouts', async ({ page }) => {
+    await projets(page);
+    await page.goto('/a/projet/projets?lang=fr');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const statuses = page.getByRole('navigation', { name: 'Filtres des projets' });
+    const picker = statuses.getByRole('combobox');
+    await expect(statuses.getByRole('button')).toHaveCount(0);
+    await expect(picker.locator('option')).toHaveCount(6);
+    await picker.selectOption('closed');
+    await expect(picker).toHaveValue('closed');
+    await expect(page.getByText('Escalier métal')).toBeVisible();
+    await expect(page.getByText('Cuisine villa Anfa')).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(picker).toHaveCount(0);
+    await expect(statuses.getByRole('button', { name: 'Clôturé', pressed: true })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(picker).toHaveValue('closed');
+  });
+
   test('explains read access before a salesperson can start creating a project', async ({ page }) => {
     const seen = await projets(page, { role: 'ventes' });
     for (const query of ['', '?g=status', '?new=1']) {

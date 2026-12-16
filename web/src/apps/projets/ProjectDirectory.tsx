@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
-import { BuildingIcon, PersonIcon } from '../../views/icons';
+import { BuildingIcon, CloseIcon, PersonIcon } from '../../views/icons';
 import type { RowOf } from '../../views/list/types';
 import { ProgressBar } from '../../views/ProgressBar';
 import { activeFilters, toggleFilter, toggleGroupBy } from '../../views/search/model';
@@ -147,10 +147,8 @@ export function TasksFilters() {
     { id: 'all', label: t('directory.all'), filters: [] },
   ];
   return (
-    <div className="o-bureau-filterbar">
+    <div className="o-bureau-filterbar" data-bureau="filters">
       <StatusTabs def={search} tabs={tabs} label={t('directory.tasksFilters')} />
-      {(active.length > 0 || a.state.search.length > 0) &&
-        <button type="button" className="o-bureau-filterbar__toggle" onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}>{label('views:list.clearSearch')}</button>}
       <button
         type="button"
         className="o-bureau-filterbar__toggle"
@@ -176,6 +174,10 @@ export function TasksFilters() {
       >
         {label(pk('filters.myTasks'))}
       </button>
+      {(active.length > 0 || a.state.search.length > 0) &&
+        <button type="button" className="o-bureau-filterbar__toggle" data-clear=""
+          aria-label={label('views:list.clearSearch')} title={label('views:list.clearSearch')}
+          onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}><CloseIcon /></button>}
     </div>
   );
 }
