@@ -7,7 +7,7 @@ import { createTestDb, MIGRATIONS_DIR } from '../src/testing.js';
 it('rolls out Finance once, preserves disabled pilots and leaves owner email consent alone', async () => {
   const db = await createTestDb();
   try {
-    const migration = await readFile(join(MIGRATIONS_DIR, '1542_finance_default.sql'), 'utf8');
+    const migration = await readFile(join(MIGRATIONS_DIR, '1545_finance_default.sql'), 'utf8');
     const flag = async (c: SeededCompany) => (await db.db.query<{ enabled: boolean }>(
       'SELECT weekly_money_brief AS enabled FROM companies WHERE id=$1', [c.companyId]))[0]!.enabled;
     const set = (c: SeededCompany, enabled: boolean) => db.db.query(
@@ -27,6 +27,13 @@ it('rolls out Finance once, preserves disabled pilots and leaves owner email con
     expect(before).toHaveLength(1);
     await db.db.exec('ALTER TABLE companies ALTER COLUMN weekly_money_brief SET DEFAULT false');
     const regular = await seedCompany(db, 'Not yet rolled out');
+    // Pilot-era inserts have no record of whether false was intentional.
+    // Confirm that cohort with the operator before applying the rollout.
+    const [pilotOff] = await db.db.query<{ id: string }>(
+      "INSERT INTO companies (name, weekly_money_brief) VALUES ('Pilot-era explicit false', false) RETURNING id");
+    const pilotOffFlag = async () => (await db.db.query<{ enabled: boolean }>(
+      'SELECT weekly_money_brief AS enabled FROM companies WHERE id=$1', [pilotOff!.id]))[0]!.enabled;
+    expect(await pilotOffFlag()).toBe(false);
     const disabled = await seedCompany(db, 'Pilot disabled');
     await set(disabled, true);
     await set(disabled, false);
@@ -37,16 +44,19 @@ it('rolls out Finance once, preserves disabled pilots and leaves owner email con
     try {
       await db.db.exec(migration);
       expect(await flag(regular)).toBe(true);
+      expect(await pilotOffFlag()).toBe(true);
       expect(await flag(disabled)).toBe(false);
     } finally {
       await db.db.exec('ROLLBACK');
     }
     expect(await flag(regular)).toBe(false);
+    expect(await pilotOffFlag()).toBe(false);
     const later = await seedCompany(db, 'After rollback');
     expect(await flag(later)).toBe(false);
     await db.db.exec(migration);
     expect(await access(regular)).toEqual([{ weekly: true }]);
     expect(await access(disabled)).toEqual([{ weekly: false }]);
+    expect(await pilotOffFlag()).toBe(true);
     expect(await flag(later)).toBe(true);
     expect(await flag(pilot)).toBe(true);
     expect(await flag(await seedCompany(db, 'New company'))).toBe(true);
