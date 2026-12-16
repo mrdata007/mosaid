@@ -8,13 +8,25 @@
 // (0221: the server uses it whatever was stored). An e-mail route waiting for its check is said to be none.
 import { recoveryGet, recoverySetChannel, recoverySetEmail, RecoveryEmail } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useOp, useOpMutation } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
+import { CheckIcon, ClockIcon, PhoneIcon, SaveIcon } from '../../views/icons';
+import { base, stroke } from '../../views/icons-shell';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import './recovery.css';
+
+function MailIcon() {
+  return (
+    <svg {...base}>
+      <rect {...stroke} x="1.5" y="3" width="13" height="10" rx="2" />
+      <path {...stroke} d="m2 4 6 5 6-5" />
+    </svg>
+  );
+}
 
 /** Verify the saved (unverified) e-mail: send a code, type it back. */
 function EmailCheck({ onDone }: { onDone: () => void }) {
@@ -24,6 +36,10 @@ function EmailCheck({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (sent) codeInput.current?.focus();
+  }, [sent, error]);
   const why = (e: unknown) => (e instanceof ApiFailure && e.code === 'recovery_unavailable' ? t('recovery.checkUnavailable') : t('recovery.checkBad'));
 
   async function send() {
@@ -56,36 +72,38 @@ function EmailCheck({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="mo-admin__recovery">
-      <div className="o-settings__desc">{t('recovery.unverified')}</div>
+    <div className="mo-recovery__verification">
       {!sent ? (
-        <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void send()}>
-          {t('recovery.sendCheck')}
-        </button>
+        <>
+          <p>{t('recovery.unverified')}</p>
+          <button type="button" className="o-btn o-btn--primary" disabled={busy} aria-busy={busy} onClick={() => void send()}>
+            <MailIcon /> {t('recovery.sendCheck')}
+          </button>
+        </>
       ) : (
-        <form className="mo-admin__recovery" onSubmit={check} noValidate>
-          <label className="o-settings__desc" htmlFor="mo-recovery-check">
-            {t('recovery.checkCode')}
-          </label>
+        <form className="mo-recovery__form" onSubmit={check} noValidate>
+          <label htmlFor="mo-recovery-check">{t('recovery.checkCode')}</label>
           <input
             id="mo-recovery-check"
+            ref={codeInput}
             className="o-field__input"
+            dir="ltr"
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={6}
             value={code}
+            required
+            aria-invalid={error !== null}
+            aria-describedby={error ? 'mo-recovery-check-error' : 'mo-recovery-check-hint'}
             onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ''))}
           />
-          <button type="submit" className="o-btn o-btn--primary" disabled={busy || code.length !== 6}>
-            {t('recovery.checkConfirm')}
+          <button type="submit" className="o-btn o-btn--primary" disabled={busy || code.length !== 6} aria-busy={busy}>
+            <CheckIcon /> {t('recovery.checkConfirm')}
           </button>
+          {!error && <span className="mo-recovery__hint" id="mo-recovery-check-hint">{t('recovery.checkHint')}</span>}
         </form>
       )}
-      {error && (
-        <div className="o-settings__desc mo-voice__error" role="alert">
-          {error}
-        </div>
-      )}
+      {error && <p className="mo-recovery__error" id="mo-recovery-check-error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -104,10 +122,11 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
   const channels = useQuery({ queryKey: ['recovery.channels'], queryFn: () => s.auth.recoveryChannels(), retry: false, staleTime: Infinity });
   const emailOnly = channels.data !== undefined && channels.data.email && !channels.data.sms;
 
-  if (q.isPending) return <Loading rows={1} />;
+  if (q.isPending) return <Loading rows={4} />;
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const current = q.data.email ?? '';
   const value = draft ?? current;
+  const changed = value.trim() !== current;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -128,49 +147,68 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
     );
   }
 
-  const failure = save.error instanceof ApiFailure && save.error.code === 'email_taken' ? t('recovery.taken') : save.isError ? t('recovery.error') : null;
+  // A slow rejection belongs to the attempted address, even if the owner has already edited it.
+  const rejected = changed && save.isError && value.trim().toLowerCase() === (save.variables?.email ?? '');
+  const failure = rejected ? t(save.error.code === 'email_taken' ? 'recovery.taken' : 'recovery.error') : null;
   const desc = q.data.phoneTail && !emailOnly ? t('recovery.help', { tail: q.data.phoneTail }) : t('recovery.helpNoPhone');
 
   return wrap(
     t('recovery.title'),
     desc,
     <>
-      <form className="mo-admin__recovery" onSubmit={submit} noValidate>
-        <label className="o-settings__desc" htmlFor="mo-recovery-email">
-          {t('recovery.email')}
-        </label>
-        <input
-          id="mo-recovery-email"
-          className="o-field__input"
-          type="email" dir="ltr"
-          autoComplete="email"
-          maxLength={254}
-          value={value}
-          onChange={(e) => (setDraft(e.target.value), setBad(false))}
-          aria-invalid={bad || failure !== null}
-        />
-        <button type="submit" className="o-btn o-btn--secondary" disabled={save.isPending || value.trim() === current}>
-          {t('recovery.save')}
-        </button>
-        {(bad || failure) && (
-          <div className="o-settings__desc mo-voice__error" role="alert">
-            {bad ? t('recovery.invalid') : failure}
+      <div className="mo-recovery">
+        <form className="mo-recovery__form" onSubmit={submit} noValidate>
+          <div className="mo-recovery__label">
+            <label htmlFor="mo-recovery-email">{t('recovery.email')}</label>
+            {current !== '' && !changed && (
+              <span className="mo-recovery__badge" data-verified={q.data.emailVerified}>
+                {q.data.emailVerified ? <CheckIcon /> : <ClockIcon />}
+                {q.data.emailVerified ? t('recovery.verified') : t('recovery.pending')}
+              </span>
+            )}
           </div>
-        )}
-      </form>
-      {current !== '' &&
-        draft === null &&
-        (q.data.emailVerified ? (
-          <div className="o-settings__desc">{t('recovery.verified')}</div>
-        ) : (
+          <input
+            id="mo-recovery-email"
+            className="o-field__input"
+            type="email" dir="ltr"
+            autoComplete="email"
+            placeholder={t('recovery.example')}
+            maxLength={254}
+            value={value}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setBad(false);
+              if (save.isError) save.reset();
+            }}
+            aria-invalid={bad || failure !== null}
+            aria-describedby={bad || failure ? 'mo-recovery-email-error' : undefined}
+          />
+          {(current === '' || changed || save.isPending) && (
+            <button
+              type="submit" className="o-btn o-btn--primary"
+              disabled={save.isPending || !changed}
+              aria-busy={save.isPending}
+            >
+              <SaveIcon /> {t('recovery.save')}
+            </button>
+          )}
+          {(bad || failure) && (
+            <p className="mo-recovery__error" id="mo-recovery-email-error" role="alert">
+              {bad ? t('recovery.invalid') : failure}
+            </p>
+          )}
+        </form>
+        {current !== '' && !changed && !q.data.emailVerified && (
           <EmailCheck onDone={() => void qc.invalidateQueries({ queryKey: [recoveryGet.name] })} />
-        ))}
+        )}
+      </div>
       <ChannelChoice
         channel={q.data.channel}
         phoneTail={q.data.phoneTail}
         emailReady={q.data.email !== null && q.data.emailVerified}
+        hasEmail={current !== ''}
         smsOff={emailOnly}
-        onDone={() => void qc.invalidateQueries({ queryKey: [recoveryGet.name] })}
+        onDone={() => qc.invalidateQueries({ queryKey: [recoveryGet.name] })}
       />
     </>,
   );
@@ -184,54 +222,63 @@ function ChannelChoice({
   channel,
   phoneTail,
   emailReady,
+  hasEmail,
   smsOff,
   onDone,
 }: {
   channel: 'sms' | 'email';
   phoneTail: string | null;
   emailReady: boolean;
+  hasEmail: boolean;
   /** The server has no SMS provider: the SMS choice is off (e-mail only). */
   smsOff: boolean;
-  onDone: () => void;
+  onDone: () => Promise<void>;
 }) {
   const { t } = useTranslation('parametres');
   const set = useOpMutation(recoverySetChannel);
-  const stored = set.isPending && set.variables ? set.variables.channel : channel;
+  // A successful write can finish before the query has returned the new channel.
+  const [changing, setChanging] = useState<'sms' | 'email' | null>(null);
+  const stored = set.isError ? channel : changing ?? channel;
   // 0221: with no SMS on the server a verified e-mail is the route whatever was stored: shown as such.
   const chosen = smsOff ? (emailReady ? 'email' : null) : stored;
   const pick = (c: 'sms' | 'email') => {
-    if (c === chosen || set.isPending) return;
-    set.mutate({ channel: c }, { onSettled: onDone });
+    if (c === chosen || changing !== null || set.isPending) return;
+    setChanging(c);
+    set.mutate({ channel: c }, {
+      onSettled: () => { void onDone().finally(() => setChanging(null)); },
+    });
   };
   const failure = set.error instanceof ApiFailure && set.error.code === 'email_unverified' ? t('recovery.channelEmailFirst') : set.isError ? t('recovery.error') : null;
   return (
-    <fieldset className="mo-admin__choices mo-admin__recovery-channel">
-      <legend className="o-settings__desc">{t('recovery.channel')}</legend>
+    <fieldset className="mo-recovery__channels" aria-busy={changing !== null}>
+      <legend>{t('recovery.channel')}</legend>
       {smsOff && !emailReady && (
-        <div className="o-settings__desc mo-admin__warn" role="status">
-          {t('recovery.emailNeeded')}
-        </div>
+        <p className="mo-recovery__hint" role="status">{t(hasEmail ? 'recovery.verifyNeeded' : 'recovery.emailNeeded')}</p>
       )}
       {!smsOff && stored === 'email' && !emailReady && (
-        <div className="o-settings__desc mo-admin__warn" role="status">
-          {t('recovery.emailPending')}
-        </div>
+        <p className="mo-recovery__hint" role="status">{t('recovery.emailPending')}</p>
       )}
-      <label className="mo-admin__choice">
-        <input type="radio" name="recovery-channel" className="o-check" checked={chosen === 'sms'} disabled={phoneTail === null || smsOff} onChange={() => pick('sms')} />
-        {smsOff ? t('recovery.channelSmsOff') : phoneTail ? t('recovery.channelSms', { tail: phoneTail }) : t('recovery.channelSmsNoPhone')}
-        {!smsOff && <span className="o-settings__desc mo-admin__warn">{t('recovery.smsWarning')}</span>}
-      </label>
-      <label className="mo-admin__choice">
-        <input type="radio" name="recovery-channel" className="o-check" checked={chosen === 'email'} disabled={!emailReady} onChange={() => pick('email')} />
-        {t('recovery.channelEmail')}
-        {!emailReady && <span className="o-settings__desc">{t('recovery.channelEmailFirst')}</span>}
-      </label>
-      {failure && (
-        <div className="o-settings__desc mo-voice__error" role="alert">
-          {failure}
-        </div>
-      )}
+      <div className="mo-recovery__options">
+        <label className="mo-recovery__choice">
+          <input type="radio" name="recovery-channel" checked={chosen === 'sms'} disabled={phoneTail === null || smsOff} onChange={() => pick('sms')} />
+          <PhoneIcon />
+          <span>
+            <strong>{smsOff ? t('recovery.channelSmsOff') : phoneTail ? t('recovery.channelSms', { tail: phoneTail }) : t('recovery.channelSmsNoPhone')}</strong>
+            {!smsOff && <span className="mo-recovery__hint">{t('recovery.smsWarning')}</span>}
+          </span>
+          <span className="mo-recovery__radio" aria-hidden="true" />
+        </label>
+        <label className="mo-recovery__choice">
+          <input type="radio" name="recovery-channel" checked={chosen === 'email'} disabled={!emailReady} onChange={() => pick('email')} />
+          <MailIcon />
+          <span>
+            <strong>{t('recovery.channelEmail')}</strong>
+            {!emailReady && <span className="mo-recovery__hint">{t(hasEmail ? 'recovery.channelEmailFirst' : 'recovery.missing')}</span>}
+          </span>
+          <span className="mo-recovery__radio" aria-hidden="true" />
+        </label>
+      </div>
+      {failure && <p className="mo-recovery__error" role="alert">{failure}</p>}
     </fieldset>
   );
 }
