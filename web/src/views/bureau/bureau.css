@@ -792,7 +792,7 @@ html[data-customer] .o-list-view[data-bureau] {
 }
 
 /* Shared Bureau filter chip bar and grouped card workspace for directory/kanban modules. */
-html[data-customer] [data-bureau] .o-bureau-filterbar {
+html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[data-bureau]) {
   display: flex;
   align-items: center;
   gap: var(--mo-s-3);
@@ -838,6 +838,16 @@ html[data-customer] [data-bureau] .o-bureau-filterbar {
     border-color: var(--bureau-rule);
   }
   .o-bureau-filterbar__toggle[data-end] { margin-inline-start: auto; }
+  .o-bureau-filterbar__toggle[data-clear] { padding-inline: 0; }
+  .o-bureau-filterbar__toggle[data-clear] svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  &[data-bureau="filters"] {
+    flex-wrap: wrap;
+    .o-status-tabs {
+      background: var(--bureau-card);
+      border-radius: var(--mo-r-full);
+      box-shadow: var(--bureau-shadow);
+    }
+  }
 }
 
 html[data-customer] .o-kanban-view[data-bureau="list"] {
@@ -940,13 +950,26 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     .o-breadcrumbs .o-breadcrumbs__title { font-size: var(--mo-text-title-mobile); }
     .o-cp__start { inline-size: 100%; }
   }
-  html[data-customer] [data-bureau] .o-bureau-filterbar {
+  html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[data-bureau]) {
     padding-block: 0 var(--mo-s-3);
     gap: var(--mo-s-2);
     .o-status-tabs { gap: 0; }
     .o-status-tabs .o-status-tabs__chip, .o-bureau-filterbar__toggle {
       padding-inline: var(--mo-s-3);
       font-size: var(--mo-text-sm);
+    }
+    &:has(.o-tab-picker), &[data-bureau="filters"] {
+      flex-wrap: wrap;
+      .o-status-tabs { flex: 1 0 100%; min-inline-size: 0; }
+      .o-tab-picker { min-block-size: var(--bureau-hit); }
+      .o-status-tabs__chip, .o-bureau-filterbar__toggle {
+        flex: 1 1 auto;
+        min-inline-size: var(--bureau-hit);
+        padding-inline: var(--mo-s-2);
+        white-space: normal;
+        text-wrap: balance;
+      }
+      .o-bureau-filterbar__toggle[data-clear] { flex: none; padding-inline: 0; }
     }
   }
 }

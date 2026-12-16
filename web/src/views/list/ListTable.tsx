@@ -7,7 +7,7 @@ import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
-import { CaretDownIcon, ChevronIcon, SlidersIcon } from '../icons';
+import { CaretDownIcon, ChevronIcon, SlidersIcon, SortAscIcon, SortDescIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
 import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
@@ -27,6 +27,8 @@ export interface ListGroupData {
 
 export interface ListTableProps<Row> {
   phoneCards?: boolean;
+  /** The active order, including the default, to display in a compact phone menu. */
+  phoneSortMenu?: { field: string; dir: 'asc' | 'desc'; columns: ColumnDef<Row>[] };
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
   /** Preserve the metadata of a document when the panel reduces the space for columns. */
@@ -98,10 +100,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const index = priority?.indexOf(c.id) ?? -1;
     return index < 0 ? p.columns.length + (priority?.length ?? 0) : index;
   };
-  const ordered = priority ? [...p.columns].sort((a, b) => rank(a) - rank(b)) : phone && !showStubs() && p.columns.length
-    ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
-       ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
-    : p.columns;
+  const orderForScreen = (cols: ColumnDef<Row>[]) => priority ? [...cols].sort((a, b) => rank(a) - rank(b)) : phone && !showStubs() && cols.length
+    ? [cols[0]!, ...cols.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
+       ...cols.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
+    : cols;
+  const ordered = orderForScreen(p.columns);
   const cards = phone && !showStubs() && p.phoneCards && !p.groups;
   const narrow = compact && !cards && !showStubs();
   const firstColumn = ordered[0]?.id;
@@ -157,6 +160,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       )
     : null;
   const columns = fit ? candidates.filter((c) => fit.shown.includes(c.id)) : candidates;
+  // Display preferences hide cells. The menu keeps every permitted sort, including the active one.
+  const sortOptions = cards && p.phoneSortMenu ? orderForScreen(p.phoneSortMenu.columns).filter(c => c.sort) : [];
+  const sortedColumn = sortOptions.find(c => c.sort === p.phoneSortMenu?.field);
+  const ascending = p.phoneSortMenu?.dir === 'asc';
+  const SortIcon = ascending ? SortAscIcon : SortDescIcon;
   // the columns that went are not lost: their values are said under the record, in the first column
   const under = fit ? candidates.filter((c, i) => !fit.shown.includes(c.id) && said(c, i)) : [];
   const drawn = `${basis}|${fit ? fit.shown.map((id) => `${id}:${fit.widths[id] ?? ''}`).join() : ''}`;
@@ -293,7 +301,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             </td>
           );
         }) : columns.map((c, ci) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button
@@ -377,7 +385,22 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               onChange={p.onSelectPage}
             /></label>
           </th>
-          {columns.map((c) => {
+          {sortOptions.length > 0 ? (
+            <th className="o-list__mobile-sort" colSpan={columns.length}
+              aria-sort={sortedColumn ? (ascending ? 'ascending' : 'descending') : undefined}>
+              <Dropdown
+                button={<>{sortedColumn && <SortIcon />}<span>{t('list.sortBy')} {sortedColumn && label(sortedColumn.phoneLabelKey ?? sortedColumn.labelKey)}</span><CaretDownIcon /></>}
+                buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu">
+                {close => sortOptions.map(c => (
+                  <button key={c.id} type="button" role="menuitemradio" aria-checked={c === sortedColumn}
+                    className="o-menu__item" title={t(c === sortedColumn && ascending ? 'list.sortDesc' : 'list.sortAsc')}
+                    onClick={() => { p.onSort(c.sort!); close(); }}>
+                    {label(c.labelKey)}{c === sortedColumn && <SortIcon />}
+                  </button>
+                ))}
+              </Dropdown>
+            </th>
+          ) : columns.map((c) => {
             const sorted = c.sort && p.sort.field === c.sort ? p.sort.dir : null;
             return (
               <th
