@@ -73,6 +73,17 @@ describe('Mosaid Finance access', () => {
     expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
   });
 
+  it('uses the same shortcut as the launcher for a cash-only finance user', async () => {
+    const cash = fixture(moneyDirectorAccess, {
+      owner: false, enabled: true, weekly: false, receivables: false, exposure: false, cash: true,
+    });
+    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash]);
+    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/tresorerie"]')).toHaveTextContent('Mosaid Finance'));
+    expect(document.querySelector('a[href="/a/finance/resume"]')).toBeNull();
+    expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
+    expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
+  });
+
   it('hides the link and the brief when the company has not enabled Finance', async () => {
     const { inputs, queryClient } = renderAt('/a/accueil/accueil', OWNER);
     await tileIds();
@@ -84,9 +95,22 @@ describe('Mosaid Finance access', () => {
   it('resolves a bookmarked Finance page and never requests owner preferences for a finance user', async () => {
     const { inputs } = renderAt('/a/finance/resume', OWNER, [access(false), quiet]);
     expect(await screen.findByRole('region', { name: 'Votre argent cette semaine' })).toBeVisible();
-    expect(inputs(moneyFinanceWeekly.name)).toEqual([{}]);
+    expect(inputs(moneyFinanceWeekly.name)).toEqual([{ includeProgress: true }]);
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyWeeklyEmail.name)).toEqual([]);
+  });
+
+  it('offers the portfolio as the only next action when invoice history is unavailable', async () => {
+    const grants = OWNER.filter(code => code !== 'sales.view');
+    renderAt('/a/finance/resume', grants, [
+      fixture(moneyDirectorAccess, { owner: false, enabled: true, weekly: true, receivables: false, exposure: false, cash: false }),
+      fixture(moneyFinanceWeekly, { state: 'learning', monday: '2026-12-14', today: '2026-12-16', facts: [],
+        progress: { invoices: null, instruments: 1 } }),
+    ]);
+    const card = await screen.findByRole('region', { name: 'Votre argent cette semaine' });
+    expect(card).toHaveTextContent('1 sur 2');
+    expect(card).not.toHaveTextContent('factures');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '/a/comptabilite/portefeuille');
   });
 
   it('checks the company switch before requesting any figures from a direct link', async () => {

@@ -319,7 +319,9 @@ export const PRO_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'portal.',
 ]);
 
+// Customer cheque and LCN exposure shares the portfolio tier.
 export const PRO_PLAN_OPS: readonly string[] = Object.freeze([
+  'money.instrument_exposure',
   'workers.propose',
   'workers.proposals',
   'workers.accept',
@@ -427,6 +429,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'bills.list',
   'cash.registers',
   'cash_forecast.get',
+  'money.cash_thirteen_weeks',
   'cash_recurring.list',
   'chantiers.aggregate',
   'chantiers.costs_by_lot',
@@ -444,6 +447,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // W5-3 debt collection reminders (1200-1202)
   'collection.prepare',
   'collection.queue',
+  'money.receivables',
+  'money.receivable_check',
   'collection.settings_get',
   'company.bid_price_help_status',
   'company.cost_basis_switch_get',
@@ -534,6 +539,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'inbox_links.list',
   'inbox_public.status',
   'install_app.status',
+  'money.instrument_exposure',
   'instruments.list',
   'instruments.totals',
   'instruments.rejection_reasons',

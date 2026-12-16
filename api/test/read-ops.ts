@@ -77,6 +77,8 @@ export const READ_OPS = new Set([
   // W5-3 (1200-1202)
   'collection.settings_get',
   'collection.queue',
+  'money.receivables',
+  'money.receivable_check',
   'collection.prepare',
   'customers.late_status',
   // 0156
@@ -99,6 +101,7 @@ export const READ_OPS = new Set([
   'install_app.status',
   // W5-2 (1190-1192) cash forecast reads
   'cash_forecast.get',
+  'money.cash_thirteen_weeks',
   'cash_recurring.list',
   'roles.list',
   'roles.assignable',
@@ -348,6 +351,7 @@ export const READ_OPS = new Set([
   'prices.for_line',
   'discount_limits.list',
   // Wholesale G5 (0167)
+  'money.instrument_exposure',
   'instruments.list',
   'instruments.rejection_reasons', // W4-7b (1185)
   'instruments.totals', // 1486
