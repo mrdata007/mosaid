@@ -84,6 +84,7 @@ import { renderPortalInvite, type MailLang } from './mail/templates.js';
 import type { Mailer } from './mail/types.js';
 import { registerPortalRoutes } from './portal/routes.js';
 import { registerCollectionRoutes } from './collection/routes.js';
+import { registerMoneyEmail } from './collection/money-email.js';
 import { registerSalesSendRoutes } from './sales-send/routes.js';
 
 export interface ServerDeps {
@@ -154,6 +155,8 @@ export interface ServerDeps {
   portalMinAuthMs?: number;
   /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
   mailer?: Mailer;
+  /** Local fixture transport for the owner-only Finance reminder. */
+  moneyEmailFetch?: import('./auth/recovery-http.js').Fetcher;
   /** 1480: RSA public key for sealing self-signup activation tokens into 1380 auth.activation_outbox (default: derived from config.activationSender.key). */
   activationSealKey?: KeyObject | null;
 }
@@ -171,6 +174,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
   const inboxPublicAvailable = (config.inboxPublic ?? 'off') === 'on' && Boolean(config.inboxLinkSecret);
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
+  const textModel = textChat === 'off' ? null : deps.textChatClient?.modelFor?.([]);
   const registry = withInboxPublic(
     withInstallApp(
       withFinanceAgent(
@@ -181,7 +185,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
             monthMinutes: voiceCaps.monthMinutes,
           }),
           {
-            available: textChat !== 'off',
+            available: textModel !== null,
+            model: textModel,
             inboxReaderAvailable,
           },
         ),
@@ -530,6 +535,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
     registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
     // W5-3: manual debt collection reminder e-mail route (no links, no penalties, optional invoice PDFs).
+    registerMoneyEmail(scope, {
+      pool: deps.db, sessions, now, cookies, config,
+      ...(deps.moneyEmailFetch ? { fetcher: deps.moneyEmailFetch } : {}),
+    });
     registerCollectionRoutes(scope, {
       pool: deps.db,
       sessions,

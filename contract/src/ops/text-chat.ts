@@ -174,6 +174,7 @@ export const textChatBegin = defineOp({
   name: 'text_chat.begin',
   input: z.strictObject({
     model: z.string().min(1).max(100),
+    turnId: z.uuid().optional(),
     perMinute: z.number().int().min(1).max(1000),
     companyPerDay: z.number().int().min(1).max(100_000),
   }),

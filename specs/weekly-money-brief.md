@@ -72,7 +72,7 @@ retry, never zero. No amounts in URLs, logs or persistent browser cache.
 
 ## Optional French email (off by default)
 
-The owner can opt in and out on Accueil. Separate operations `money.weekly_email` and
+The owner can opt in and out in Mosaid Finance → Synthèse hebdomadaire. Separate operations `money.weekly_email` and
 `money.set_weekly_email` accept no recipient, tenant or rollout input. Consent belongs to
 one continuous period of ownership and one verified address. A transfer revokes the
 departing owner's consent for that company immediately, even if the same owner returns.
@@ -89,11 +89,11 @@ for one company is retried separately. Existing at-least-once delivery and expir
 
 Before enabling, the lead must map `weekly_money_brief` in the lifecycle workflow to the
 [French template](../docs/weekly-money-email-fr.html) with subject “Votre point de la semaine
-est prêt”. Its only business link opens Accueil and requires the normal session. The webhook
+est prêt”. Its only business link opens the Finance summary and requires the normal session. The webhook
 receives the event, verified recipient, blank name, `fr` and empty params. Keep
 `WEEKLY_MONEY_EMAIL` unset on both API and sender until the template is available. Only
 `on` opts each service in. The sender also requires the existing lifecycle webhook config.
-No live delivery is part of this change.
+Follow the [workflow configuration and offline verification steps](../deploy/n8n/workflows/weekly-money-brief.md).
 
 ## Acceptance fixtures for implementation (integer centimes)
 

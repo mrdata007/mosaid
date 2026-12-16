@@ -463,6 +463,7 @@
 .o-pa-row__amount {
   flex: none;
   text-align: end;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
