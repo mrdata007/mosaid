@@ -73,7 +73,7 @@ it('keeps Western digits and exact large amounts isolated in Arabic, with no inv
     ...ready, pendingCentimes: big, bouncedCount: 0, bouncedCentimes: null,
     items: [{ ...paper, amountCentimes: big, unallocatedCentimes: big, ifUnpaidCentimes: null, invoices: [] }],
   }));
-  const card = await screen.findByRole('region', { name: 'شيكات وكمبيالات الزبائن' });
+  const card = await screen.findByRole('region', { name: 'الشيكات والكمبيالات' });
   expect(document.documentElement.dir).toBe('rtl');
   await user.click(screen.getByText('CH-01'));
   expect(screen.getByText(/غير مرتبط بأي فاتورة/)).toBeVisible();

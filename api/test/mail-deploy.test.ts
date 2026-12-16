@@ -15,7 +15,16 @@ function service(name: string): string {
   return rest.slice(0, end === -1 ? undefined : end).join('\n');
 }
 
-describe('deploy: the unsubscribe secret reaches both sides', () => {
+describe('deploy: mail configuration', () => {
+  it('keeps Monday mail off by default and shares only the switch with the API', () => {
+    for (const name of ['api', 'ops']) {
+      expect(service(name)).toContain('WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}');
+    }
+    for (const key of ['N8N_LIFECYCLE_URL', 'N8N_LIFECYCLE_KEY']) {
+      expect(service('api')).not.toContain(`${key}:`);
+      expect(service('ops')).toContain(`${key}: \${${key}:-}`);
+    }
+  });
   it('api (checks the links) and ops (signs them)', () => {
     expect(service('api')).toContain('MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}');
     expect(service('ops')).toContain('MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}');

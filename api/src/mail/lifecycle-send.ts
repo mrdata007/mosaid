@@ -74,7 +74,7 @@ const SELF_SIGNUP_FIELDS = [...DEMO_FIELDS, 'source', 'ice', 'verified', 'compan
 
 /** The JSON body n8n receives for a row. Exported for the tests. */
 export function bodyFor(row: OutboxRow): Record<string, unknown> {
-  // The template has a fixed Accueil link. No amounts, names or company data leave Mosaid.
+  // docs/weekly-money-email-fr.html links to the signed-in Finance summary. Only the address is personal.
   if (row.event === WEEKLY_MONEY_EVENT) return { event: row.event, email: row.recipient, name: '', lang: 'fr', params: {} };
   if (row.event === DEMO_LEAD_EVENT) return Object.fromEntries(DEMO_FIELDS.map((k) => [k, row.params[k] ?? null]));
   if (row.event === SELF_SIGNUP_EVENT) {
@@ -114,6 +114,8 @@ export interface LifecycleSummary {
   /** Put back for a later run. */
   retry: number;
   failed: number;
+  /** Dry run only. Local configuration, independent of owner consent and remote template availability. */
+  weeklyConfigured?: boolean;
   weeklyEnqueueFailed?: true;
   /** The outbox by status (dry run and live): { pending, done, ... } */
   counts: Record<string, number>;
@@ -147,6 +149,7 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
   const { db, config } = deps;
   const live = config !== null && !opts.dryRun;
   const s: LifecycleSummary = { live, claimed: 0, done: 0, retry: 0, failed: 0, counts: {}, due: 0 };
+  if (opts.dryRun) s.weeklyConfigured = config !== null && weeklyDeliveryOn(config);
   // The login-path hooks (new session, device, PIN lock, access sheet) only note a candidate; their checks run HERE, outside any login
   // (app.lifecycle_promote). Done on every real run, also with the feature off (the rows then wait and expire, like every other event).
   if (!opts.dryRun) {

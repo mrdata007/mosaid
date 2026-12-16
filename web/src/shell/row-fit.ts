@@ -19,7 +19,7 @@ function rowFit(ul: HTMLUListElement | null, more: HTMLLIElement | null, widths:
     });
   }
   const gap = parseFloat(getComputedStyle(ul).columnGap) || 0;
-  // what else leads the row (Mosaid Finance's Bêta name) is not an entry: its width and gap come off the room
+  // Deduct the width and gap of any leading elements outside the measured menu entries.
   const lead = [...ul.querySelectorAll<HTMLElement>(':scope > li:not([data-section]):not(.o-navbar__more)')]
     .reduce((sum, li) => sum + li.getBoundingClientRect().width + gap, 0);
   return fitSections(widths.current.values, ul.clientWidth - lead, more?.getBoundingClientRect().width ?? 0, gap, active);
