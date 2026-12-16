@@ -1,4 +1,7 @@
 import { parseJournalRequest } from './journal-request.js';
+import { parseTransferRequest } from './transfer-request.js';
+import { isInboxBillRequest } from './inbox-bill-request.js';
+import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
 import { parsePurchaseRequest } from './purchase-request.js';
 import { parsePaymentRequest } from './payment-request.js';
@@ -67,6 +70,7 @@ function command(message: string): string {
 function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
+    case 'achats/bons': return 'purchase_order';
     case 'achats/fournisseurs': return 'supplier';
     case 'ventes/clients': return 'customer';
     case 'ventes/devis': return 'quote';
@@ -215,6 +219,29 @@ export async function planTurn(
     if (tool?.name !== 'erp.draft_journal' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
     return { agent: tool.agent, steps: [{ tool: tool.name, input: { request: message } }] };
+  }
+  if (parseTransferRequest(message)) {
+    if (page?.app !== 'inventaire' || page.action !== 'produits' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
+      return stop('record');
+    const tool = tools.get('erp.draft_transfer');
+    if (tool?.name !== 'erp.draft_transfer' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { itemId: page.recordId, request: message } }] };
+  }
+  if (isInboxBillRequest(message)) {
+    if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
+      return stop('record');
+    const tool = tools.get('erp.draft_inbox_bill');
+    if (tool?.name !== 'erp.draft_inbox_bill' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { itemId: page.recordId } }] };
+  }
+  if (isFullReceiptDraftRequest(message)) {
+    if (!page?.recordId || pageKind(page) !== 'purchase_order') return stop('record');
+    const tool = tools.get('erp.draft_receipt');
+    if (tool?.name !== 'erp.draft_receipt' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { purchaseOrderId: page.recordId } }] };
   }
   const supplier = requestedSupplier(message);
   if (supplier) {

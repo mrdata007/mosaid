@@ -1114,7 +1114,7 @@
     },
     "desc": {
       "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. S'active uniquement lorsque les mentions obligatoires sont vérifiées.",
-      "numberFormat": "Exemple : FA-2026-0001. Ne peut plus être modifié dès que la facturation officielle est activée ou qu'une facture est numérotée.",
+      "numberFormat": "Le format devient définitif dès l’activation de la facturation officielle ou la numérotation de la première facture.",
       "costBasis": "Oui : le stock et les coûts sont comptés hors taxes, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
     },
     "errors": {

@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { currentLanguage, setLanguage } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
@@ -544,6 +544,58 @@ describe('CR-10 form', () => {
 });
 
 describe('configuration', () => {
+  it('explains which list failed and lets the user retry without creating a stage', async () => {
+    const { user, calls } = renderAt('/a/crm/etapes', { first: [failure(crmStagesList, 400, 'invalid_input')] });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Impossible de charger les étapes.');
+    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
+    await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByRole('table', { name: 'Étapes' })).toBeVisible();
+    expect(calls('crm_stages.save')).toHaveLength(0);
+  });
+
+  it('an empty stage list has one creation action and requires the name before saving', async () => {
+    const { user, calls } = renderAt('/a/crm/etapes', { first: [fixture(crmStagesList, [])] });
+    const empty = (await screen.findByText('Aucune étape')).closest<HTMLElement>('.o-state')!;
+    const create = within(empty).getByRole('button', { name: 'Nouveau' });
+    expect(screen.getAllByRole('button', { name: 'Nouveau' })).toEqual([create]);
+    await user.click(create);
+    const dialog = screen.getByRole('dialog', { name: 'Nouvelle étape' });
+    expect(within(dialog).getByLabelText("Nom de l'étape")).toBeRequired();
+    expect(within(dialog).getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    expect(calls('crm_stages.save')).toHaveLength(0);
+  });
+
+  it('shows each stage outcome, keeping the first up and last down actions disabled', async () => {
+    renderAt('/a/crm/etapes');
+    const table = within(await screen.findByRole('table', { name: 'Étapes' }));
+    const start = table.getByRole('button', { name: 'Nouveau' }).closest('tr')!;
+    expect(within(start).getByText('Dépliée')).toBeVisible();
+    expect(within(start).getByText('En cours')).toBeVisible();
+    expect(table.getByRole('button', { name: 'Monter Nouveau' })).toBeDisabled();
+    expect(table.getByRole('button', { name: 'Descendre Nouveau' })).toBeEnabled();
+    expect(table.getByRole('button', { name: 'Monter Gagné' })).toBeEnabled();
+    expect(table.getByRole('button', { name: 'Descendre Gagné' })).toBeDisabled();
+    expect(within(table.getByRole('button', { name: 'Gagné' }).closest('tr')!).getByText('Gagnée')).toBeVisible();
+  });
+
+  it('Arabic stage actions refer to the displayed names and keep the same order', async () => {
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      const { user, calls } = renderAt('/a/crm/etapes');
+      const table = within(await screen.findByRole('table', { name: 'المراحل' }));
+      expect(table.getByRole('button', { name: 'تحريك جديد للأعلى' })).toBeDisabled();
+      await user.click(table.getByRole('button', { name: 'تحريك مؤهّل للأعلى' }));
+      await waitFor(() => expect(calls('crm_stages.reorder')[0]?.input).toEqual({
+        stageIds: [crmStageId(2), crmStageId(1), crmStageId(3), crmStageId(4)],
+      }));
+      await waitFor(() => expect(table.getByRole('button', { name: 'تحريك جديد للأعلى' })).toBeEnabled());
+    } finally {
+      await setLanguage(initial);
+    }
+  });
+
   it('Motifs de la perte: active flag and use count; the same name is refused in plain words', async () => {
     const { user } = renderAt('/a/crm/motifs');
     const row = (await screen.findByText('Trop cher')).closest('tr')!;
@@ -560,6 +612,25 @@ describe('configuration', () => {
     const { user, calls } = renderAt('/a/crm/etapes');
     await user.click(await screen.findByRole('button', { name: 'Descendre Nouveau' }));
     await waitFor(() => expect(calls('crm_stages.reorder')[0]?.input).toEqual({ stageIds: [crmStageId(2), crmStageId(1), crmStageId(3), crmStageId(4)] }));
+  });
+
+  it('shows every color before selection and saves the chosen tag color only on Enregistrer', async () => {
+    const { user, calls } = renderAt('/a/crm/etiquettes');
+    await user.click(await screen.findByRole('button', { name: 'Bureau' }));
+    const dialog = within(screen.getByRole('dialog', { name: "Modifier l'étiquette" }));
+    const palette = within(dialog.getByRole('group', { name: 'Couleur' }));
+    expect(palette.getAllByRole('radio')).toHaveLength(12);
+    expect(palette.getByRole('radio', { name: 'Bleu' })).toBeChecked();
+    await user.click(palette.getByRole('radio', { name: 'Vert' }));
+    expect(palette.getByRole('radio', { name: 'Vert' })).toBeChecked();
+    expect(palette.getByRole('radio', { name: 'Bleu' })).not.toBeChecked();
+    expect(calls('crm_tags.save')).toHaveLength(0);
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('crm_tags.save')).toHaveLength(1);
+    expect(calls('crm_tags.save')[0]!.input).toMatchObject({ name: 'Bureau', color: 10 });
+    const row = screen.getByRole('button', { name: 'Bureau' }).closest('tr')!;
+    expect(within(row).getByText('Vert')).toBeVisible();
   });
 
   it('Étiquettes: a new tag', async () => {

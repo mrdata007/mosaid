@@ -17,8 +17,8 @@ const reject = 'POST /v1/agent/actions/' + id + '/reject';
 const done = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'quote', id: quoteId }] } };
 const pin = { status: 401, body: { code: 'pin_required' } };
 
-function show(routes: RouteFixtures, canRead = true, payments = false, journal?: 'view' | 'post') {
-  const transport = fixtureTransport([fixture(mePermissions, journal === 'post' ? ['ledger.view', 'ledger.post_manual'] : journal === 'view' ? ['ledger.view'] : payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
+function show(routes: RouteFixtures, canRead = true, payments = false, transfers = false, journal?: 'view' | 'post') {
+  const transport = fixtureTransport([fixture(mePermissions, journal === 'post' ? ['ledger.view', 'ledger.post_manual'] : journal === 'view' ? ['ledger.view'] : transfers ? ['stock.view_movements'] : payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
     ...routes,
@@ -192,10 +192,25 @@ it.each([
   const ar = language === 'ar';
   if (ar) await setLanguage('ar', document, '');
   const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'journal_draft', id: quoteId }] } };
-  const { onResolved } = show({ [approve]: draft }, true, false, allowed ? 'post' : 'view');
+  const { onResolved } = show({ [approve]: draft }, true, false, false, allowed ? 'post' : 'view');
   fireEvent.click(await screen.findByRole('button', { name: ar ? 'الموافقة' : 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
   if (allowed) expect(await screen.findByRole('link', { name: ar ? 'فتح مسودات OD' : 'Ouvrir les brouillons OD' }))
     .toHaveAttribute('href', '/a/comptabilite/journal-cgnc?new=OD');
+  else expect(screen.queryByRole('link')).toBeNull();
+});
+
+it.each([
+  { allowed: true, arabic: false },
+  { allowed: false, arabic: false },
+  { allowed: true, arabic: true },
+  { allowed: false, arabic: true },
+])('links the transfer draft queue only with stock visibility ($allowed, Arabic $arabic)', async ({ allowed, arabic }) => {
+  if (arabic) await setLanguage('ar', document, '');
+  const draft = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'ai_draft', id: quoteId }] } };
+  const { onResolved } = show({ [approve]: draft }, true, false, allowed);
+  fireEvent.click(await screen.findByRole('button', { name: arabic ? 'الموافقة' : 'Approuver' }));
+  await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
+  if (allowed) expect(await screen.findByRole('link', { name: arabic ? 'فتح اقتراحات Mosaid IA' : 'Ouvrir les propositions de Mosaid IA' })).toHaveAttribute('href', '/a/inbox/propositions-ia');
   else expect(screen.queryByRole('link')).toBeNull();
 });

@@ -16,11 +16,19 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { i18n } from '../../i18n';
 import { ControlPanel } from '../ControlPanel';
 import { Dialog } from '../dialog/Dialog';
-import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../icons';
+import { ArrowRightIcon, InvoiceIcon, LockIcon, SalesIcon, SearchIcon, SlidersIcon, StubAppIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import type { SettingBox, SettingsDef } from './types';
+import '../bureau/bureau.css';
 import './settings.css';
+import './settings-bureau.css';
+
+function SectionIcon({ section }: { section: string }) {
+  if (section === 'orders') return <SalesIcon />;
+  if (section === 'invoicing' || section === 'invoices') return <InvoiceIcon />;
+  return <SlidersIcon />;
+}
 
 /** An `input` box with `options`: one radio per choice while writable, else the chosen label (or nothing). */
 function Choices({ box, value, writable, busy, onPick }: { box: SettingBox; value: string; writable: boolean; busy: boolean; onPick: (v: string) => void }) {
@@ -59,6 +67,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const [asking, setAsking] = useState<SettingBox | null>(null);
   const mayEdit = grants(granted, def.live.needs);
   const stubs = showStubs();
+  const bureau = !stubs && (def.key === 'ventes.parametres' || def.key === 'compta.parametres');
 
   // a read-only or text box shows the database to everyone who may open the page; a writable one needs live.needs
   const shown = (b: SettingBox) => (b.readOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
@@ -122,6 +131,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
     return sections.map((s) => (
       <section key={s.id} className="o-settings__section" aria-labelledby={`settings-${s.id}`}>
         <h2 className="o-settings__h2" id={`settings-${s.id}`}>
+          {bureau && <SectionIcon section={s.id} />}
           {label(s.labelKey)}
         </h2>
         <div className="o-settings__boxes">
@@ -136,6 +146,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const writable = mayEdit && (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
+            const describedBy = bureau ? [b.descKey && 'desc-' + b.id, b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ') : '';
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
@@ -145,6 +156,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       className="o-check o-settings__check"
                       id={`setting-${b.id}`}
                       checked={checked}
+                      aria-describedby={describedBy || undefined}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
                       disabled={(writable && busy) || b.readOnly || ownerLocked(b) || Boolean(block)}
                       aria-disabled={live ? undefined : true}
@@ -155,11 +167,12 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   )}
                 </div>
                 <div className="o-settings__right">
-                  <label className="o-settings__title" htmlFor={b.checkbox !== false ? `setting-${b.id}` : undefined}>
+                  <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
                     {label(b.labelKey)}
                     {b.help && <span className="o-settings__help" aria-hidden="true" />}
                   </label>
-                  {b.descKey && <div className="o-settings__desc">{label(b.descKey)}</div>}
+                  {bureau && b.readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
+                  {b.descKey && <div className="o-settings__desc" id={bureau ? 'desc-' + b.id : undefined}>{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
                   {b.input !== undefined && b.options !== undefined && (
                     <Choices box={b} value={draftText[b.input] ?? values.strings?.[b.input] ?? ''} writable={writable} busy={busy} onPick={(v) => setDraftText({ ...draftText, [b.input!]: v })} />
@@ -170,7 +183,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       <input
                         id={'setting-' + b.id}
                         aria-invalid={!!problem || undefined}
-                        aria-describedby={problem ? 'error-' + b.id : undefined}
+                        aria-describedby={problem ? 'error-' + b.id : describedBy || undefined}
                         className="o-field__input o-settings__input"
                         dir="ltr"
                         aria-label={label(b.labelKey)}
@@ -184,8 +197,13 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       </div>
                     ))}
                   {problem && <p className="o-field__error" role="alert" id={'error-' + b.id}>{label(problem)}</p>}
-                  {writable && b.previewText && <output htmlFor={'setting-' + b.id} className="o-settings__value"><bdi dir="ltr">{b.previewText(typed)}</bdi></output>}
-                  {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
+                  {writable && b.previewText && (
+                    <output htmlFor={'setting-' + b.id} className="o-settings__value" aria-label={bureau ? t('preview.crumb') : undefined}>
+                      {bureau && <span>{t('preview.crumb')}</span>}
+                      <bdi dir="ltr">{b.previewText(typed)}</bdi>
+                    </output>
+                  )}
+                  {b.readOnly && !bureau && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}
                   {!b.readOnly && block && (
                     <>
@@ -225,24 +243,27 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
     ));
   };
 
+  const actions = canSave && (
+    <>
+      <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
+        {t('settings.save')}
+      </button>
+      <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>
+        {t('settings.discard')}
+      </button>
+    </>
+  );
+
   return (
-    <div className="o-settings">
+    <div className="o-settings" data-bureau={bureau ? 'settings' : undefined}>
       <ControlPanel
         start={
           <>
-            {canSave && (
-              <>
-                <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
-                  {t('settings.save')}
-                </button>
-                <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>
-                  {t('settings.discard')}
-                </button>
-              </>
-            )}
+            {!bureau && actions}
             <Breadcrumbs crumbs={a.crumbs} />
           </>
         }
+        end={bureau && actions}
         middle={
           stubs ? (
             <div className="o-settings__search" aria-disabled="true">
@@ -253,7 +274,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
         }
       />
       <div className="o-settings__body">
-        <nav className="o-settings__apps" aria-label={t('settings.apps')}>
+        {!bureau && <nav className="o-settings__apps" aria-label={t('settings.apps')}>
           {def.sidebar
             .filter((x) => x.selected || stubs)
             .map((x) => (
@@ -262,7 +283,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                 {label(x.labelKey)}
               </div>
             ))}
-        </nav>
+        </nav>}
         <div className="o-settings__main">
           {failure !== null && <ErrorState error={failure} message={failureText(failure)} />}
           {body()}

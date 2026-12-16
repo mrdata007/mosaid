@@ -1,4 +1,32 @@
 {
+  "configNav": {
+    "domains": "Domaines",
+    "trades": "Métiers",
+    "areas": "Zones",
+    "criteria": "Critères",
+    "label": "Sections de la configuration",
+    "jump": "Aller à…",
+    "profile": "Profil",
+    "qualifications": "Qualifications",
+    "buyers": "Acheteurs",
+    "templates": "Modèles",
+    "wordHint": "Mots séparés par des virgules",
+    "amounts": "Montants TTC et caution bancaire"
+  },
+  "configRegion": {
+    "tanger_tetouan_al_hoceima": "Tanger-Tétouan-Al Hoceïma",
+    "oriental": "L'Oriental",
+    "fes_meknes": "Fès-Meknès",
+    "rabat_sale_kenitra": "Rabat-Salé-Kénitra",
+    "beni_mellal_khenifra": "Béni Mellal-Khénifra",
+    "casablanca_settat": "Casablanca-Settat",
+    "marrakech_safi": "Marrakech-Safi",
+    "draa_tafilalet": "Drâa-Tafilalet",
+    "souss_massa": "Souss-Massa",
+    "guelmim_oued_noun": "Guelmim-Oued Noun",
+    "laayoune_sakia_el_hamra": "Laâyoune-Sakia El Hamra",
+    "dakhla_oued_ed_dahab": "Dakhla-Oued Ed-Dahab"
+  },
   "verifyNotice": "Dernière synchronisation antérieure à aujourd’hui. Vérifiez la date limite sur l’avis officiel.",
   "profileAlerts": "Profil à {{n}} % et alertes enregistrées",
   "sizeGroup": "Taille habituelle du marché (DH)",
@@ -673,7 +701,7 @@
   },
   "qualifications": {
     "title": "Qualifications de la société",
-    "help": "Ce qu'imprime le certificat de qualification et de classification. Le Vérificateur le compare au certificat.",
+    "help": "Recopiez les informations du certificat de qualification et de classification. Le Vérificateur les comparera à ce document.",
     "sector": "Secteur",
     "qualification": "Qualification",
     "class": "Classe",
@@ -692,7 +720,7 @@
     "sectorLabel": "Nom du secteur",
     "qualificationCode": "Code de la qualification",
     "qualificationLabel": "Nom de la qualification",
-    "invalid": "Indiquez le code du secteur ; les dates s'écrivent ainsi : 31/12/2027.",
+    "invalid": "Saisissez une date valide au format 31/12/2027.",
     "empty": "Aucune qualification",
     "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
     "deleteTitle": "Supprimer cette qualification ?",
@@ -700,7 +728,7 @@
   },
   "templates": {
     "title": "Modèles de pièces",
-    "help": "Les pièces ajoutées à chaque nouvel appel d'offres, selon sa nature. « À vérifier » : modèle fourni par Mosaid, à comparer au règlement.",
+    "help": "Chaque nouvel appel d’offres reprend les pièces de sa catégorie. Comparez les modèles « À vérifier » au règlement de consultation.",
     "allNatures": "Toutes les natures",
     "docType": "Type de document",
     "noDocType": "Aucun (coché à la main)",
@@ -712,6 +740,7 @@
     "edit": "Modifier la pièce du modèle",
     "editOne": "Modifier : {{name}}",
     "empty": "Aucune pièce dans ce modèle.",
+    "emptyHelp": "Ajoutez la première pièce à demander aux candidats pour ce type de marché.",
     "mark": "Modèle"
   },
   "dates": {
@@ -1797,7 +1826,7 @@
     },
     "profile": {
       "title": "Profil de recherche",
-      "help": "Ce que Mosaid utilise pour classer les avis publiés. Montants TTC.",
+      "help": "Mosaid classe les avis publiés selon vos critères.",
       "natures": "Natures",
       "estMin": "Minimum (DH)",
       "estMax": "Maximum (DH)",
@@ -1806,7 +1835,7 @@
       "minDays": "Préparation (jours)",
       "maxSameWeek": "Échéances par semaine (maximum)",
       "domaines": "Domaines",
-      "domainesHelp": "Un domaine = un nom et ses mots (« Voirie : voirie, chaussée, route, trottoir »).",
+      "domainesHelp": "Nommez chaque domaine et ajoutez les mots à rechercher dans les avis.",
       "domaineLabel": "Nom du domaine",
       "newDomaine": "Nouveau domaine",
       "addDomaine": "Ajouter un domaine",
@@ -1815,7 +1844,7 @@
       "exclusionLabel": "Mots à éviter",
       "exclusionHelp": "Un avis dont l’objet contient un de ces mots est écarté.",
       "zones": "Zones",
-      "zonesHelp": "Choisissez une région : ses préfectures et provinces s’ajoutent comme mots, modifiables.",
+      "zonesHelp": "Choisissez une région pour ajouter ses préfectures et provinces. Vous pouvez modifier la liste.",
       "zoneLabel": "Nom de la zone",
       "region": "Région",
       "pickRegion": "Choisir une région",
@@ -1858,7 +1887,7 @@
         "tooMany": "Trop de mots dans une liste (40 maximum)."
       },
       "trades": "Vos métiers",
-      "tradesHelp": "Sélectionnez vos métiers. L'IA s'en sert pour trouver les avis écrits autrement."
+      "tradesHelp": "Mosaid IA utilise vos métiers pour repérer les avis qui emploient d’autres termes."
     },
     "sort": {
       "label": "Trier par",

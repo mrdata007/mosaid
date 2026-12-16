@@ -141,21 +141,25 @@ test.describe('UI pass 2 PR 1: FAB lane, sidebar fade, dark Mes clients & TermsG
     expect(paieTabRows).toBe(1);
   });
 
-  test('1280x631 Dark mode: /a/ventes/mes-clients cards use dark surface with WCAG AA contrast and TermsGate swaps to dark logo', async ({ page }) => {
+  test('1280x631 Dark mode: /a/ventes/mes-clients directory rows use dark surface with WCAG AA contrast and TermsGate swaps to dark logo', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 631 });
     await mockApi(page, { ops: pass2Ops(), routes: signedIn });
 
     await page.goto('/a/ventes/mes-clients?lang=fr');
     await page.locator('button[aria-label="Mode sombre"]').click();
-    await expect(page.locator('.o-rep-card').first()).toBeVisible();
-    const cardStyle = await page.evaluate(() => {
-      const card = document.querySelector('.o-rep-card')!;
-      const name = card.querySelector('.o-rep-card__name')!;
+    const customer = page.locator('button.mo-ws-customer').first();
+    await expect(customer).toBeVisible();
+    await expect(customer.locator('.mo-ws-identity strong')).toBeVisible();
+    const cardStyle = await customer.evaluate(row => {
+      // Directory rows share the panel surface. A transparent row is not a black background.
+      const name = row.querySelector('.mo-ws-identity strong')!;
+      const background = getComputedStyle(row).backgroundColor;
       return {
-        bg: getComputedStyle(card).backgroundColor,
+        bg: background === 'rgba(0, 0, 0, 0)' ? getComputedStyle(row.closest('.mo-ws-panel')!).backgroundColor : background,
         fg: getComputedStyle(name).color,
       };
     });
+    expect(cardStyle.bg).not.toBe('rgba(0, 0, 0, 0)');
     expect(relativeLuminance(cardStyle.bg)).toBeLessThan(0.15);
     expect(contrast(cardStyle.fg, cardStyle.bg)).toBeGreaterThanOrEqual(4.5);
 

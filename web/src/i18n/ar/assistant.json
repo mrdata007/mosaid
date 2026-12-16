@@ -85,6 +85,7 @@
   },
   "agentCard": {
     "openOdDrafts": "فتح مسودات OD",
+    "openProposals": "فتح اقتراحات Mosaid IA",
     "openPayments": "فتح الأداءات المقترحة",
     "approve": "الموافقة",
     "reject": "الرفض",

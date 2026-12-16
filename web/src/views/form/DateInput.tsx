@@ -30,6 +30,13 @@ function placePopup(el: HTMLElement, at: HTMLElement): void {
   const start = rtl ? r.right - w : r.left;
   const s = el.style;
   s.left = `${Math.max(EDGE, Math.min(start, room - w - EDGE))}px`;
+  // On a short screen neither side of the field may fit the full calendar.
+  // Keep the popover in view and let its body scroll to the final week.
+  if (Math.max(above, below) < h + 4) {
+    s.top = 'var(--mo-s-3)';
+    s.bottom = 'auto';
+    return;
+  }
   s.top = up ? 'auto' : `${r.bottom + 4}px`;
   s.bottom = up ? `${window.innerHeight - r.top + 4}px` : 'auto';
 }
