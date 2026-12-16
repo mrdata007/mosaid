@@ -12,3 +12,7 @@ it.each([fr + ' et commande', fr + '\n', fr + '\u202e', 'Ne ' + fr, fr.replace('
   ar + ' ثم حولها', fr.replace('S1', 'S1 S2')])('rejects expanded or unclear requests (%#)', text => {
   expect(parseSiteRequest(text)).toBeNull();
 });
+
+it.each(['K1', 'AK1', 'ſ1'])('never folds a non-ASCII catalogue token %s', code => {
+  for (const message of [fr, ar]) expect(parseSiteRequest(message.replace('S1', code))).toBeNull();
+});

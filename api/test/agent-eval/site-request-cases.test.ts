@@ -22,6 +22,7 @@ const cases = [
   { lang: 'ary', message: 'صاوب ليا طلب مواد لهاد الورش 2 وحدات ديال المادة S1', expected: 'executed' },
   { lang: 'fr', message: fr, expected: 'rejected' },
   { lang: 'fr', message: fr, expected: 'stale' },
+  { lang: 'fr', message: fr, expected: 'during-write' },
 ];
 
 it.each(cases)('site request $lang — $expected', async ({ lang, message, expected }) => {
@@ -79,8 +80,33 @@ it.each(cases)('site request $lang — $expected', async ({ lang, message, expec
   if (expected === 'stale') {
     await db.asAdmin(q => q("UPDATE items SET name='Autre' WHERE id=$1 AND company_id=$2", [item!.id, companyId]));
   }
-  const decision = await decideAction(exec, token, tools, action.id, expected === 'rejected' ? 'reject' : 'approve', randomUUID(), signal);
-  expect(decision.state).toBe(expected);
+  if (expected === 'during-write') {
+    // Simulate a change visible only after the last pre-write catalogue read.
+    await db.asAdmin(async q => {
+      await q(`CREATE FUNCTION public.test_deactivate_site_item() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+        SET search_path = pg_catalog, pg_temp AS $test$
+        BEGIN
+          UPDATE public.items SET active=false WHERE company_id=NEW.company_id AND id=NEW.item_id;
+          RETURN NEW;
+        END $test$`);
+      await q(`CREATE TRIGGER test_deactivate_site_item AFTER INSERT ON public.site_request_lines
+        FOR EACH ROW WHEN (NEW.company_id = '${z.uuid().parse(companyId)}'::uuid)
+        EXECUTE FUNCTION public.test_deactivate_site_item()`);
+    });
+  }
+  const decide = () => decideAction(exec, token, tools, action.id, expected === 'rejected' ? 'reject' : 'approve', randomUUID(), signal);
+  let decision;
+  try {
+    decision = await decide();
+  } finally {
+    if (expected === 'during-write') {
+      await db.asAdmin(async q => {
+        await q('DROP TRIGGER test_deactivate_site_item ON public.site_request_lines');
+        await q('DROP FUNCTION public.test_deactivate_site_item()');
+      });
+    }
+  }
+  expect(decision.state).toBe(expected === 'during-write' ? 'stale' : expected);
   expect(await db.asAdmin(q => q('SELECT id FROM purchase_orders WHERE company_id=$1', [companyId]))).toEqual([]);
   expect(await db.asAdmin(q => q('SELECT id FROM stock_movements WHERE company_id=$1', [companyId]))).toEqual([]);
   if (expected !== 'executed') {

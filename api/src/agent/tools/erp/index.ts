@@ -100,6 +100,16 @@ function writeTool<K extends 'draftSiteRequest' | 'draftPurchaseOrder' | 'draftI
       }
       const result = z.object({id:z.uuid()}).parse(answer);
       if (kind === 'draftSiteRequest') {
+        // A draft only checks item existence. Validate the selected code,
+        // active state, unit and visible labels again after the write, still
+        // inside the approval savepoint, so a concurrent edit rolls it back.
+        try {
+          const checked = await prepare(kind, stored.logicalInput, reader(kind, tx, ctx.signal), stored.lang, ctx.now());
+          if (fingerprint(name, checked) !== fingerprint(name, current)) throw new ToolStop('stale_proposal');
+        } catch (error) {
+          if (error instanceof ToolStop) throw new ToolStop('stale_proposal');
+          throw error;
+        }
         const expected = siteRequestsDraft.input.parse({ ...current.payload, clientEventId: event });
         const saved = await reader(kind, tx, ctx.signal)(siteRequestsGet, { requestId: result.id });
         const line = saved?.lines[0];

@@ -7,10 +7,15 @@ const forms = [
 
 export function parseSiteRequest(raw: string) {
   if (raw.length > 220 || /[\p{C}\p{Zl}\p{Zp}]/u.test(raw)) return null;
-  const text = raw.trim().normalize('NFC');
+  // Keep the exact catalogue token. NFC maps U+212A to K, and /iu also
+  // case-folds some non-ASCII letters into the ASCII range.
+  const original = raw.trim();
+  const code = original.slice(original.lastIndexOf(' ') + 1).replace(/[.!]$/u, '');
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/u.test(code)) return null;
+  const text = original.normalize('NFC');
   for (const pattern of forms) {
     const match = pattern.exec(text);
-    if (match) return { quantity: Number(match[1]), code: match[2]! };
+    if (match && match[2] === code) return { quantity: Number(match[1]), code: match[2]! };
   }
   return null;
 }
