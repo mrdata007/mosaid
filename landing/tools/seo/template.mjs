@@ -179,7 +179,7 @@ const HOME_ANCHOR = {
 function homeChrome(lang) {
   const file = HOME_FILE[lang];
   if (!file) return null;
-  const html = readHome(homePath(new URL(`../../${file}`, import.meta.url)), 'utf8');
+  const html = readHome(homePath(new URL(`../../${file}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
   const head = html.match(/<header class="nav" id="nav">[\s\S]*?<\/header>/)?.[0];
   const panel = html.match(/<div class="mpanel" id="mpanel">[\s\S]*?\r?\n<\/div>/)?.[0];
   if (!head || !panel) throw new Error(`top bar not found in ${file}`);
@@ -337,18 +337,20 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     : ['archivo-latin-var'];
   const related = (page.related ?? []).map((f) => pages.find((p) => p.file === f));
   const toc = page.sections.map((s) => `<li><a href="#${s.id}">${s.toc ?? s.h2}</a></li>`).join('') + (page.faq?.length ? `<li><a href="#faq">${c.faq}</a></li>` : '');
-  const body = `
-<main id="main" class="doc">
-  <div class="doc__head">
+  const breadcrumb = `<nav class="crumbs" aria-label="${esc(c.crumbs)}"><ol>${crumbs.map(([f, n], i) => (i === crumbs.length - 1 ? `<li aria-current="page">${esc(n)}</li>` : `<li><a href="${f === 'index.html' ? './' : f}">${esc(n)}</a></li>`)).join('')}</ol></nav>`;
+  const hero = page.hero ?? `<div class="doc__head">
     <div class="wrap doc__wrap">
-      <nav class="crumbs" aria-label="${esc(c.crumbs)}"><ol>${crumbs.map(([f, n], i) => (i === crumbs.length - 1 ? `<li aria-current="page">${esc(n)}</li>` : `<li><a href="${f === 'index.html' ? './' : f}">${esc(n)}</a></li>`)).join('')}</ol></nav>
+      ${breadcrumb}
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
       ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.updated)))}</time></p>` : ''}
       <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
-  </div>
-  <div class="wrap doc__wrap">
+  </div>`;
+  const body = `
+<main id="main" class="doc">
+  ${hero}
+  <div class="wrap doc__wrap">${page.hero ? `\n    ${breadcrumb}` : ''}
     ${page.noToc ? '' : `<nav class="toc" aria-label="${esc(c.toc)}"><p class="toc__h">${esc(c.toc)}</p><ul>${toc}</ul></nav>`}
     ${page.sections.map(section).join('\n    ')}
     ${page.faq?.length ? `<section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">${esc(c.faq)}</h2>${page.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
@@ -401,7 +403,7 @@ ${(page.extraJs ?? []).map((f) => `<script src="${f}?v=${stamp(f)}" defer></scri
 <a class="skip" href="#main">${esc(c.skip)}</a>
 ${sprite}
 ${header(c, page)}
-${body}
+${page.hero ? body.replace(/^[ \t]+$/gm, '') : body}
 
 ${footer(c, page)}
 ${dialog}
