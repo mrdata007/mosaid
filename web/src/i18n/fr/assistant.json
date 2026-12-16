@@ -121,6 +121,7 @@
     "blocked": "Précisez le nom du client, les articles et les quantités, ou ouvrez la commande à facturer.",
     "failed": "Impossible de terminer la demande.",
     "interrupted": "Connexion interrompue. Reprenez la même demande.",
+    "orderRequired": "Ouvrez la commande client à facturer, puis demandez un brouillon de facture.",
     "customer": "Vérifiez le nom exact du client.",
     "item": "Vérifiez la référence et le prix de chaque article.",
     "customerLink": "Voir le client",

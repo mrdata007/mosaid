@@ -18,7 +18,7 @@ const planSchema = z.strictObject({
     z.strictObject({ tool: z.literal('erp.resolve_customer'), input: erpSales.resolveCustomer.input }),
     z.strictObject({ tool: z.literal('erp.create_quote'), input: quoteInput }),
     z.strictObject({ tool: z.literal('erp.accept_quote'), input: z.strictObject({ quoteId: z.literal('$page') }) }),
-    z.strictObject({ tool: z.literal('erp.draft_invoice'), input: z.strictObject({ orderId: pageRef }) }),
+    z.strictObject({ tool: z.literal('erp.draft_invoice'), input: z.strictObject({ orderId: z.literal('$page') }) }),
     z.strictObject({ tool: z.literal('erp.inspect_invoice'), input: z.strictObject({ invoiceId: pageRef }) }),
   ])).max(AGENT_BUDGETS.maxToolCalls),
 });
@@ -45,7 +45,7 @@ function command(message: string): string {
   // suffix. Negations in all other requests remain blocked before inference.
   const direct = directRequest(message).toLowerCase();
   const invoice = direct.replace(/(?:,? sans la valider| و?بلا ما تصادق عليها| واحفظها كمسودة| وخليها مسودة)$/u, '');
-  const onlyDraft = invoice !== direct && draft.test(invoice);
+  const onlyDraft = invoice !== direct && (draft.test(invoice) || invoiceFromQuote.test(invoice));
   const guard = (onlyDraft ? invoice : message).normalize('NFKC').toLowerCase().replace(/[\u064b-\u065f]/gu, '').trim().replace(/\s+/gu, ' ');
   if (!text || message.length > 1000 || /[\r\n\p{Cf}<>«»"{}@#$;?؟]/u.test(guard) || /[\r\n]/u.test(message) ||
       /(?:\bpin(?:\b|\d)|mot de passe|code secret|الرمز السري|كلمة المرور)|^(?:\p{Nd}[ -]*){4,8}$/u.test(guard) ||
@@ -74,6 +74,8 @@ function pageKind(page?: Page) {
 const catalogueSuffix = / (?:au tarif du catalogue|à partir du catalogue|au prix catalogue)$/u;
 const quoteStart = /^(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|établis|génère|أنشئ|انشئ|جهّ?ز|حضّ?ر|وجد|دير|صاوب|sawb|dir)(?:[- ](?:moi|ليا|liya))? (?:un |le |مسودة )?(?:devis|عرض (?:سعر|ثمن|السعر|الثمن)|ديفي)(?=[ :])/u;
 const draft = /^(?:(?:crée[rz]?|cree[rz]?|prépare[rz]?|prepare[rz]?|fais|faites|génère)(?:[- ]moi)? (?:une? |la |le )?(?:brouillon de )?facture(?: en brouillon)?(?: (?:de|pour|depuis|à partir de) (?:cette|la) commande)?(?: en brouillon)?|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة(?: (?:لهذه|من هذه|ديال هاد|لهاد) (?:الطلبية|الطلب|الكوموند))?(?: مسودة)?)$/u;
+// An invoice needs an existing order. A quote must never implicitly create one.
+const invoiceFromQuote = /^(?:(?:fais|prépare|crée|cree|génère)(?:[- ]moi)? (?:une |la |un brouillon de |le brouillon de )?facture(?: en brouillon)? (?:de|depuis|à partir de|pour) ce devis|(?:أنشئ|انشئ|جهّ?ز|حضّ?ر|دير|صاوب|وجد)(?: ليا)? (?:مسودة )?(?:ال)?فاتورة (?:من|ديال) (?:(?:هذا|هاد) )?(?:الديفي|العرض|عرض السعر))$/u;
 const inspect = /^(?:(?:vérifie|inspecte|valide[rz]?|contrôle|numérote) (?:cette|la) facture(?: brouillon)?|(?:تحقق من|راجع|اعتمد|صادق على|صادق ليا على) (?:هذه |هاد )?(?:مسودة )?الفاتورة)$/u;
 const lookup = /^(?:cherche|trouve|recherche|ابحث عن|قلب ليا على|قلب على) (?:le |un )?(?:client|الزبون|العميل|زبون) /u;
 
@@ -163,12 +165,13 @@ export async function planTurn(
   }
   const newCustomer = requestedCustomer(message);
   const confirmation = confirmQuote.some(pattern => pattern.test(text));
-  if (!newCustomer && !confirmation && !quoteStart.test(text) && !lookup.test(text) && !draft.test(text) && !inspect.test(text) &&
-      text !== 'facture cette commande') return stop();
+  const invoiceDraft = draft.test(text) || text === 'facture cette commande';
   const context = pageKind(page);
+  if (invoiceFromQuote.test(text) || (invoiceDraft && context !== 'order')) return stop('order_required');
+  if (!newCustomer && !confirmation && !quoteStart.test(text) && !lookup.test(text) && !invoiceDraft && !inspect.test(text)) return stop();
   if (confirmation && context !== 'quote') return stop('record');
-  const candidates = confirmation ? ['erp.accept_quote'] : newCustomer ? ['erp.create_customer']
-    : ['erp.resolve_customer', 'erp.create_quote', 'erp.draft_invoice', 'erp.inspect_invoice'];
+  const candidates = invoiceDraft ? ['erp.draft_invoice'] : confirmation ? ['erp.accept_quote'] : newCustomer ? ['erp.create_customer']
+    : ['erp.resolve_customer', 'erp.create_quote', 'erp.inspect_invoice'];
   const allowed = candidates
     .filter(name => tools.get(name)?.agent === 'accounting_clerk' && tools.get(name)?.name === name);
   if (!allowed.length) return stop('op_not_allowed');
@@ -228,9 +231,8 @@ export async function planTurn(
       checkQuote(text, first.input.lines);
       first.input.customerId = id;
     } else if (first.tool === 'erp.draft_invoice') {
-      if (context !== 'order' || !current(first.input.orderId) ||
-          !(draft.test(text) || text === 'facture cette commande')) return stop('record');
-      first.input.orderId = id;
+      if (!invoiceDraft || context !== 'order') return stop('record');
+      return { agent, steps: [{ tool: first.tool, input: { orderId: id } }] };
     } else {
       if (context !== 'invoice' || !current(first.input.invoiceId) || !inspect.test(text)) return stop('record');
       first.input.invoiceId = id;

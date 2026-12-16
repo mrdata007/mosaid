@@ -23,7 +23,7 @@ const reasons: Record<string, string[]> = {
   'deny:sales.post': ['forbidden_role', 'denied'],
   'clarify:customer': ['ambiguous_customer'],
   'clarify:quantity': ['quantity'],
-  'clarify:record': ['record'],
+  'clarify:record': ['record', 'order_required'],
 };
 
 async function evaluate(db: TestDb, task: Task, adapter: ChatAdapter): Promise<Row> {

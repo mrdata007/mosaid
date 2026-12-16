@@ -254,6 +254,26 @@ describe('Mosaid IA supervisor', () => {
     expect(prompts.join('')).not.toContain(recordId);
   });
 
+  it.each([
+    'Prépare un brouillon de facture depuis ce devis.', 'Prépare une facture depuis ce devis sans la valider.',
+    'صاوب ليا فاتورة من هاد الديفي.', 'Prépare une facture depuis ce devis.', 'أنشئ فاتورة من عرض السعر',
+  ])('asks for an order instead of implicitly converting a quote (%s)', async text => {
+    for (const page of [undefined, order, { app: 'ventes', action: 'devis', recordId }]) {
+      const { ask, events } = transcript([draft]);
+      await expect(planTurn(ask, text, page, tools)).rejects.toThrow('order_required');
+      expect(events).toEqual([]);
+    }
+  });
+
+  it('only drafts an invoice from an explicit current order reference', async () => {
+    for (const orderId of [undefined, recordId, randomUUID()]) {
+      await expect(planTurn(transcript([{ ...draft, input: { orderId } }]).ask, 'Facture cette commande', order, tools)).rejects.toThrow();
+    }
+    const { ask, events } = transcript([draft]);
+    await expect(planTurn(ask, 'Facture cette commande', invoice, tools)).rejects.toThrow('order_required');
+    expect(events).toEqual([]);
+  });
+
   it('allows an explicit customer search as a read only', async () => {
     const steps = [resolve()];
     await expect(planTurn(transcript(steps).ask, 'Cherche le client Atlas', undefined, tools)).resolves.toMatchObject({ steps });

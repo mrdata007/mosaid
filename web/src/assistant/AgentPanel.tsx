@@ -24,6 +24,7 @@ type Props = {
 
 function statusKey(state: string, code?: string) {
   if (code === 'ai_budget_exceeded') return 'budgetReached';
+  if (code === 'order_required') return 'agent.orderRequired';
   if (code?.includes('customer')) return 'agent.customer';
   if (code?.includes('item') || code === 'price_required') return 'agent.item';
   switch (state) {
