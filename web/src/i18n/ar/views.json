@@ -117,6 +117,7 @@
     "groupRow": "{{label}} ({{count}})",
     "noGroup": "بدون",
     "activity": "الأنشطة",
+    "sortBy": "ترتيب حسب",
     "sortAsc": "ترتيب تصاعدي",
     "sortDesc": "ترتيب تنازلي",
     "emptyStart": "أضف أول سجل.",

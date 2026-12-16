@@ -109,20 +109,21 @@ function poList(kind: 'rfq' | 'po'): ListViewDef<typeof purchaseOrdersList> {
   const rfq = kind === 'rfq';
   const columns: ColumnDef<PoRow>[] = [
     { id: 'number', labelKey: k('columns.number'), widget: 'text', value: poNumber, sort: 'number', strong: true, width: 110, info: draftRow },
-    ...(rfq ? [] : [{ id: 'orderDate', labelKey: k('columns.confirmDate'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', width: 156 } satisfies ColumnDef<PoRow>]),
+    ...(rfq ? [] : [{ id: 'orderDate', labelKey: k('columns.confirmDate'), phoneLabelKey: k('columns.phoneConfirmation'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', width: 156 } satisfies ColumnDef<PoRow>]),
     { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, strong: true, info: draftRow },
     { id: 'buyer', labelKey: k('columns.buyer'), widget: 'avatar', value: (r) => r.buyerName, optional: 'show', width: 120 },
-    ...(rfq ? [{ id: 'orderDate', labelKey: k('columns.orderDate'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', optional: 'show', width: 175, info: draftRow } satisfies ColumnDef<PoRow>] : []),
+    ...(rfq ? [{ id: 'orderDate', labelKey: k('columns.orderDate'), phoneLabelKey: k('columns.phoneDeadline'), widget: 'date', value: (r: PoRow) => r.orderDate, sort: 'date', optional: 'show', width: 175, info: draftRow } satisfies ColumnDef<PoRow>] : []),
     activityCol,
     { id: 'ht', labelKey: k('columns.ht'), widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122, info: draftRow },
     { id: 'total', labelKey: k('columns.total'), widget: 'money', value: (r) => r.totalCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 122, info: draftRow },
     { id: 'receiptStatus', labelKey: k('columns.receiptStatus'), widget: 'badge', value: (r) => r.receiptStatus, badge: (r) => (r.status === 'draft' ? null : (RECEIPT_STATUS[r.receiptStatus] ?? null)), optional: 'hide', width: 152 },
-    ...(rfq ? [statusCol, billingCol('hide')] : [billingCol('show'), { id: 'expectedDate', labelKey: k('columns.expectedDate'), widget: 'date', value: (r: PoRow) => r.expectedDate, optional: 'show', width: 146 } satisfies ColumnDef<PoRow>, { ...statusCol, optional: 'hide' as const }]),
+    ...(rfq ? [statusCol, billingCol('hide')] : [billingCol('show'), { id: 'expectedDate', labelKey: k('columns.expectedDate'), phoneLabel: true, widget: 'date', value: (r: PoRow) => r.expectedDate, optional: 'show', width: 146 } satisfies ColumnDef<PoRow>, { ...statusCol, optional: 'hide' as const }]),
   ];
   return defineList({
     op: purchaseOrdersList,
     key: `achats.${kind}.list`,
     phoneCards: true,
+    phoneSortMenu: rfq,
     ...(rfq ? { bureauList: { partner: 'supplier', amount: 'total' } } : {}),
     rowId: (r) => r.id,
     recordPreview: (r) => ({ id: r.id, name: r.supplierName, number: r.displayNumber, status: r.status }),
