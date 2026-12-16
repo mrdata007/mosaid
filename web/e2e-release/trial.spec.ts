@@ -29,10 +29,10 @@ const copy = {
 for (const lang of ['fr', 'ar'] as const) {
   const words = copy[lang];
   for (const [day, access, notice] of [
-    [23, 'full', [words.weekBeforeEdit]], [29, 'full', [words.tomorrowEdit]],
-    [30, 'read_only', [words.readOnly]], [52, 'read_only', [words.readOnly]],
-    [53, 'read_only', [words.readOnly, words.weekBeforeBlock]], [59, 'read_only', [words.readOnly, words.tomorrowBlock]],
-    [60, 'blocked', [words.blocked]],
+    [0, 'full', [words.weekBeforeEdit]], [6, 'full', [words.tomorrowEdit]],
+    [7, 'read_only', [words.readOnly]], [29, 'read_only', [words.readOnly]],
+    [30, 'read_only', [words.readOnly, words.weekBeforeBlock]], [36, 'read_only', [words.readOnly, words.tomorrowBlock]],
+    [37, 'blocked', [words.blocked]],
   ] as const) {
     test(lang + ' owner on trial day ' + day + ' has ' + access + ' access and the exact notice', async ({ page }) => {
       // Day zero is the Casablanca signup date. Reset only this dedicated company before signing in.
@@ -41,7 +41,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await control('/trial/' + day);
       await page.goto('/a/accueil/accueil?lang=' + lang);
       const plan = await op<{ state: string; access: string; isOwner: boolean; daysLeft: number }>(page, 'plan.status');
-      expect([plan.state, plan.access, plan.isOwner, plan.daysLeft]).toEqual(['trial', access, true, 30 - day]);
+      expect([plan.state, plan.access, plan.isOwner, plan.daysLeft]).toEqual(['trial', access, true, 7 - day]);
       const write = await page.request.post('/v1/op/customers.create', { headers: webHeaders, data: { name: 'Trial ' + day + ' ' + lang } });
       const read = await page.request.post('/v1/op/customers.list', { headers: webHeaders, data: {} });
       expect(write.status()).toBe(access === 'full' ? 200 : 403);
@@ -73,7 +73,7 @@ test('the owner receives the configured beneficiary and proof instruction during
   const rib = '011519000001205000534921';
   expect((await configure(rib)).status()).toBe(200);
   try {
-    for (const [day, lang] of [[30, 'fr'], [60, 'ar']] as const) {
+    for (const [day, lang] of [[7, 'fr'], [37, 'ar']] as const) {
       await control('/trial/' + day);
       await page.goto('/abonnement?lang=' + lang);
       const payment = page.locator('.o-offers details');

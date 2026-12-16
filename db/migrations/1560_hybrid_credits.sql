@@ -32,7 +32,8 @@ REVOKE ALL ON app.ai_credit_packs FROM PUBLIC, app_user;
 CREATE INDEX ai_credit_packs_company ON app.ai_credit_packs(company_id,created_at);
 
 CREATE TABLE app.ai_credit_ledger (
-  usage_id uuid PRIMARY KEY REFERENCES public.ai_usage(id),
+  -- Expired reservations are deleted and replaced by the real usage at settlement.
+  usage_id uuid PRIMARY KEY REFERENCES public.ai_usage(id) ON DELETE CASCADE,
   company_id uuid NOT NULL REFERENCES public.companies(id),
   user_id uuid NOT NULL REFERENCES public.users(id),
   period_start date NOT NULL,
