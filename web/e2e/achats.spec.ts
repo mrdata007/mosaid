@@ -20,6 +20,68 @@ async function settle(page: Page) {
 }
 
 test.describe('A-01 / A-02 Commandes', () => {
+  for (const lang of ['fr', 'ar'] as const) {
+    test('phone sorting retains a hidden deadline after reload · ' + lang, async ({ page }) => {
+      await mockApi(page, { permissions: BUYER });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/a/achats/demandes?lang=' + lang);
+      const table = page.locator('table.o-list');
+      const heading = table.locator('.o-list__mobile-sort');
+      const toggle = heading.getByRole('button');
+      const name = lang === 'fr' ? 'Échéance de commande' : 'أجل الطلبية';
+      const label = lang === 'fr' ? 'Trier par Échéance' : 'ترتيب حسب أجل الطلبية';
+      await expect(toggle).toHaveAccessibleName(label);
+      await table.locator('.o-list__opt-btn').click();
+      const option = table.getByRole('menuitemcheckbox', { name, exact: true });
+      await expect(option).toHaveAttribute('aria-checked', 'true');
+      await option.click();
+      await expect(option).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press('Escape');
+      await expect(toggle).toHaveAccessibleName(label);
+      await page.reload();
+      await expect(toggle).toHaveAccessibleName(label);
+      await expect(heading).toHaveAttribute('aria-sort', 'descending');
+      await expect(table.locator('td[data-col="orderDate"]')).toHaveCount(0);
+      await toggle.click();
+      await expect(heading.getByRole('menuitemradio')).toHaveCount(5);
+      const selected = heading.getByRole('menuitemradio', { checked: true });
+      await expect(selected).toHaveAccessibleName(name);
+      await selected.click();
+      await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+      await expect(toggle).toHaveAccessibleName(label);
+      await expect(table.locator('td[data-col="orderDate"]')).toHaveCount(0);
+    });
+  }
+
+  test('phone sorting keeps all five choices, date labels and both directions', async ({ page }) => {
+    await mockApi(page, { permissions: BUYER });
+    await page.goto('/a/achats/demandes?lang=fr');
+    const table = page.locator('table.o-list');
+    await expect(table.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sort = table.locator('.o-list__mobile-sort');
+    const toggle = sort.getByRole('button');
+    await expect(toggle).toHaveAccessibleName('Trier par Échéance');
+    await expect(sort).toHaveAttribute('aria-sort', 'descending');
+    await expect(table.locator('thead .o-list__sort')).toHaveCount(0);
+    await expect(table.locator('[data-phone-label="Échéance"]').filter({ hasText: '03/11/2026' })).toHaveCount(1);
+    await toggle.click();
+    const choices = sort.getByRole('menuitemradio');
+    await expect(choices).toHaveText(['Référence', 'Total', 'Statut', 'Fournisseur', 'Échéance de commande']);
+    await expect(choices.last()).toHaveAttribute('aria-checked', 'true');
+    await choices.last().click();
+    await expect(sort).toHaveAttribute('aria-sort', 'ascending');
+    await toggle.click();
+    await choices.last().click();
+    await expect(sort).toHaveAttribute('aria-sort', 'descending');
+    await toggle.click();
+    await sort.getByRole('menuitemradio', { name: 'Total' }).click();
+    await expect(toggle).toHaveAccessibleName('Trier par Total');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(sort).toHaveCount(0);
+    await expect(table.locator('thead [data-col="total"]')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
   test('the tile opens Demandes de prix with the KPI header; a tile filters; kanban keeps it, pivot does not', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto('/');

@@ -73,7 +73,9 @@ export const PURCHASING_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'all' AND (s.search_text LIKE ALL ((SELECT sq.p FROM sq)::text[])
                          OR (length((SELECT sq.d FROM sq)) >= 6 AND strpos(s.phone_key, (SELECT sq.d FROM sq)) > 0)))
-                    OR ($3::text = 'name' AND strpos(app.search_fold(s.name), (SELECT sq.t FROM sq)) > 0)
+                    OR ($3::text = 'name' AND CASE WHEN $11::boolean THEN
+                         app.search_fold(normalize(btrim(s.name), NFC)) = app.search_fold(normalize(btrim($4::text), NFC))
+                         ELSE strpos(app.search_fold(s.name), (SELECT sq.t FROM sq)) > 0 END)
                     OR ($3::text = 'phone' AND (SELECT sq.d FROM sq) <> '' AND strpos(s.phone_key, (SELECT sq.d FROM sq)) > 0)
                     OR ($3::text = 'city' AND strpos(app.search_fold(s.city), (SELECT sq.t FROM sq)) > 0)
                     OR ($3::text = 'ice' AND s.ice = $4::text))
@@ -97,7 +99,7 @@ export const PURCHASING_ENTRIES = [
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.key, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL) ORDER BY x.key)
                     FROM (SELECT b.city AS key, count(*)::int AS n FROM base b WHERE $2::text = 'city' GROUP BY 1) x) AS groups
             FROM g`,
-    params: listParams,
+    params: (i) => [...listParams(i), i.exactName === true],
     guard: { permission: 'partners.view' },
     map: pageOf,
   }),
@@ -806,10 +808,10 @@ export const PURCHASING_ENTRIES = [
     map: (rows) => arr(col(rows, 'list')) as never,
   }),
 
-  // Idempotent on its own client_event_id (0025). No AI proposal from the web: NULL.
+  // 1550 preserves legacy drafts unless the caller binds warehouse and date.
   registerOp(receiptsDraft, {
-    sql: `SELECT app.draft_receipt($1, $2, $3, NULL, $4::jsonb, $5)::text AS id`,
-    params: (i) => [i.clientEventId, i.supplierId, i.photoPath, linesJson(i.lines), i.purchaseOrderId],
+    sql: `SELECT app.draft_receipt_once($1, $2, $3, $4::jsonb, $5, $6::uuid, $7::date)::text AS id`,
+    params: (i) => [i.clientEventId, i.supplierId, i.photoPath, linesJson(i.lines), i.purchaseOrderId, i.expectedLocationId ?? null, i.expectedDate ?? null],
     guard: { anyOf: ['purchases.draft', 'purchases.manage'] },
     map: idOf,
   }),

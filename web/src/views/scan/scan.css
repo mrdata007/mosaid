@@ -25,6 +25,7 @@ html.o-scan-open {
 }
 
 .o-scan__bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -79,7 +80,7 @@ html.o-scan-open {
   flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  min-block-size: 0;
+  min-block-size: var(--mo-s-11);
   overflow: hidden;
 }
 
@@ -122,7 +123,11 @@ html.o-scan-open {
   border-radius: 0.75rem;
 }
 
+/* A long result or quantity prompt may exceed the remaining landscape height.
+   The close control and the viewfinder stay outside the scrolling panel. */
 .o-scan__panel {
+  min-block-size: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
