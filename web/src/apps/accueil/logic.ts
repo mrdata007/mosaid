@@ -259,7 +259,7 @@ export function nextDeadlines(rows: readonly TenderRow[], max = 3): Deadline[] {
 export interface HomeTileOptions {
   /**
    * G5 (UI review 2026-11-30, lead decision): the overdue customer invoices are said once, by the red strip on top.
-   * When the strip is drawn, "On vous doit" keeps its total and invoice count but not the late line again.
+   * When the strip is drawn, "Créances clients" keeps its total and invoice count but not the late line again.
    */
   lateInStrip?: boolean;
 }

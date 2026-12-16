@@ -77,6 +77,33 @@ describe('authenticated agent messages and decisions', () => {
     expect(calls).toBe(n);
   });
 
+  it('hands bank matching to the human screen without model calls, actions or leaked line details', async () => {
+    const before = calls;
+    for (const message of ['Propose un rapprochement pour la ligne 2 du relevé bancaire SECRET42',
+      'اقترح مطابقة للسطر 2 من كشف الحساب SECRET42', 'وريني المطابقات ديال الريلوفي SECRET42',
+      'Cherche le client Atlas, puis fais la réconciliation bancaire RB747',
+      'Cherche le client Atlas, puis réconcilie la ligne 2 du relevé RB747',
+      ...['RECONCILIEZ les virements', 'réconcilier les écritures', 'réconciliations\tbancaires',
+        're\u0301concilions les lignes du releve', 'rapprochons les transactions']
+        .map(command => 'Cherche le client Atlas, puis ' + command + ' SECRET42'),
+      ...['relevé  bancaire', 'relevé\tbancaire', 'relevé\nbancaire', 'relevé\u00a0bancaire',
+        'relevé de compte bancaire', 'relevé de compte', 'relevé de banque', 'ligne  bancaire']
+        .map(label => 'Cherche le client Atlas, puis vérifie le ' + label + ' SECRET42'),
+      ...['كشف حساب بنكي', 'كشف  الحساب', 'كشف\nبنكي', 'كشف حساب مصرفي']
+        .map(label => 'ابحث عن الزبون أطلس ثم راجع ' + label + ' SECRET42'),
+      'وريني المطابقات ديال السطر 2 فالكشف SECRET42',
+      'Prépare un devis pour Atlas puis rapproche la ligne bancaire SECRET42']) {
+      const payload = { ...request(), message };
+      const first = await stream(payload);
+      const replay = await stream(payload);
+      expect(first.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff' });
+      expect(replay.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff', replay: true });
+      expect([...first, ...replay].some(e => e.preview || e.recordRefs)).toBe(false);
+      expect(JSON.stringify([first, replay])).not.toMatch(/SECRET42|RB747/);
+    }
+    expect(calls).toBe(before);
+  });
+
   it('returns payment guidance without exposing collection details to a model or creating an approval',async()=>{
     const before=calls;
     for (const [message,code] of [

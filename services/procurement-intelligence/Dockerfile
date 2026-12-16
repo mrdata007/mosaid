@@ -1,5 +1,5 @@
 # Dependencies come from requirements.txt (a pinned, hashed lock; it is named requirements.txt so Trivy reads it; how to regenerate: README.md), the service itself on top.
-FROM python:3.12-slim
+FROM public.ecr.aws/docker/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 WORKDIR /service
 COPY requirements.txt pyproject.toml app.py adapters.py publication.py timecheck.py ./
 COPY procurement procurement

@@ -214,6 +214,14 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  // Bank statement lines are private to the reconciliation screen.
+  // Stop before routing, even for a compound request containing a label.
+  const bankText = message.normalize('NFKD').toLowerCase()
+    .replace(/[\p{M}\p{Cf}ـ]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const reconciliation = /\b(?:rapproch|reconcili)[a-z]*\b/u.test(bankText) &&
+    /\b(?:banques?|bancaires?|releves?|lignes?|virements?|transactions?|ecritures?|comptes?)\b/u.test(bankText);
+  if (reconciliation || /\b(?:releves?(?: de comptes?(?: bancaires?)?| de banque| bancaires?)|lignes? bancaires?)\b|كشف (?:ال)?حساب|كشف (?:ال)?بنكي|كشف (?:ال)?مصرفي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
+    return stop('bank_handoff');
   if (parseJournalRequest(message)) {
     const tool = tools.get('erp.draft_journal');
     if (tool?.name !== 'erp.draft_journal' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');

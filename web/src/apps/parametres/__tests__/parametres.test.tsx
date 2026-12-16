@@ -5,13 +5,13 @@
 // PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, recoveryGet } from '@erp/contract';
+import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, recoveryGet, recoverySetEmail } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -54,7 +54,7 @@ function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOpt
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, admin, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, admin, transport, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 /** The client's step-up dialog: type the PIN and confirm. */
@@ -635,6 +635,98 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(screen.getByRole('textbox', { name: 'E-mail de récupération' })).toBeInTheDocument();
     await user.click(within(nav).getByRole('link', { name: 'Assistants IA' }));
     expect(await screen.findByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+  });
+
+  it('recovery links invalid input to the correction and clears it on edit without saving', async () => {
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryChannels: { sms: false, email: true } });
+    const email = await screen.findByRole('textbox', { name: 'E-mail de récupération' });
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(save).toBeDisabled();
+    await user.type(email, 'incorrect');
+    await user.click(save);
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAccessibleDescription(/Vérifiez l’adresse e-mail/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nom de domaine/);
+    await user.clear(email);
+    await user.type(email, 'atelier@example.test');
+    expect(email).toHaveAttribute('aria-invalid', 'false');
+    expect(email).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(save).toBeEnabled();
+    expect(calls('recovery.set_email')).toHaveLength(0);
+  });
+
+  it('the verified badge describes the saved address only, never an unsaved replacement', async () => {
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryEmail: 'atelier@example.test' });
+    expect(await screen.findByText('E-mail vérifié')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    const email = screen.getByRole('textbox', { name: 'E-mail de récupération' });
+    await user.clear(email);
+    await user.type(email, 'autre@example.test');
+    expect(screen.queryByText('E-mail vérifié')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+    await user.clear(email);
+    await user.type(email, 'atelier@example.test');
+    expect(screen.getByText('E-mail vérifié')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    expect(calls('recovery.set_email')).toHaveLength(0);
+    expect(calls('recovery.set_channel')).toHaveLength(0);
+  });
+
+  it('a rejected replacement never marks the saved, verified address as invalid', async () => {
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', {
+      recoveryEmail: 'owner@example.test',
+      first: [failure(recoverySetEmail, 409, 'email_taken')],
+    });
+    const address = await screen.findByRole('textbox', { name: 'E-mail de récupération' });
+    await user.clear(address);
+    await user.type(address, 'taken@example.test');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cette adresse est déjà utilisée par une autre personne.');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(address).toHaveAccessibleDescription(/déjà utilisée/);
+    await user.clear(address);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.type(address, 'owner@example.test');
+    expect(screen.getByText('E-mail vérifié')).toBeVisible();
+    expect(address).toHaveAttribute('aria-invalid', 'false');
+    expect(address).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
+    expect(calls('recovery.set_email').map((c) => c.input)).toEqual([{ email: 'taken@example.test' }]);
+  });
+
+  it('a double click keeps the confirmed channel selected through a delayed reread and writes only once', async () => {
+    const { user, calls, transport } = renderAt('/a/parametres/general?section=recuperation', {
+      recoveryEmail: 'owner@example.test', recoveryChannels: { sms: true, email: true },
+    });
+    const mail = await screen.findByRole('radio', { name: /^E-mail/ });
+    const sms = screen.getByRole('radio', { name: /^SMS/ });
+    expect(sms).toBeChecked();
+    let resume!: () => void;
+    const hold = new Promise<void>((resolve) => { resume = resolve; });
+    const post = transport.post.bind(transport);
+    const delayed = vi.spyOn(transport, 'post').mockImplementation(async (...args) => {
+      const answer = await post(...args);
+      if (args[0] === '/v1/op/recovery.get') await hold;
+      return answer;
+    });
+    try {
+      await user.dblClick(mail);
+      await waitFor(() => expect(calls('recovery.get')).toHaveLength(2));
+      expect(mail).toBeChecked();
+      expect(sms).not.toBeChecked();
+      await user.click(mail);
+      expect(calls('recovery.set_channel').map((c) => c.input)).toEqual([{ channel: 'email' }]);
+    } finally {
+      resume();
+      delayed.mockRestore();
+    }
+    await waitFor(() => expect(mail.closest('fieldset')).toHaveAttribute('aria-busy', 'false'));
+    expect(mail).toBeChecked();
+    await user.click(sms);
+    await waitFor(() => expect(calls('recovery.set_channel').map((c) => c.input)).toEqual([{ channel: 'email' }, { channel: 'sms' }]));
+    await waitFor(() => expect(sms).toBeChecked());
   });
 
   it('0157 recovery channel: SMS chosen, with "e-mail is safer"; e-mail locked until verified, then chosen (PIN)', async () => {

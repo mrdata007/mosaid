@@ -124,6 +124,8 @@
     "blocked": "Précisez le nom du client, les articles et les quantités, ou ouvrez la commande à facturer.",
     "failed": "Impossible de terminer la demande.",
     "interrupted": "Connexion interrompue. Reprenez la même demande.",
+    "bankHandoff": "Aucun rapprochement effectué. Dans Comptabilité, ouvrez le rapprochement bancaire et sélectionnez une ligne du relevé pour vérifier les propositions.",
+    "bankLink": "Ouvrir le rapprochement bancaire",
     "paymentHandoff": "Aucun paiement enregistré. Ouvrez la facture client et enregistrez le règlement dans l’application.",
     "instrumentRequired": "Aucun paiement enregistré. Indiquez le numéro du chèque dans le formulaire d’encaissement.",
     "orderRequired": "Ouvrez la commande client à facturer, puis demandez un brouillon de facture.",

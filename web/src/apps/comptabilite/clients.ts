@@ -94,7 +94,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 116, info: draftRow },
     // D1: "Montant dû" shown by default on Factures clients (and forced on whenever unpaid / overdue filter is on)
-    // so the footer due sum matches Accueil "On vous doit"; null without payments.view -> hidden.
+    // so the footer due sum matches Accueil "Créances clients"; null without payments.view -> hidden.
     {
       id: 'open',
       labelKey: f('columns.open'),
