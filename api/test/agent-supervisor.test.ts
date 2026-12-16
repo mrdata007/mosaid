@@ -162,6 +162,7 @@ describe('Mosaid IA supervisor', () => {
   it.each([
     ['Crée un devis de 2 unités de S1 pour Atlas.', 'Atlas'],
     ['Merci de préparer un devis pour Atlas : 2 S1', 'Atlas'],
+    ['Merci de préparer un devis pour Cash Atlas : 2 S1', 'Cash Atlas'],
     ['أنشئ عرض سعر لأطلس فيه 2 من S1', 'أطلس'],
     ['صاوب ليا ديفي لأطلس فيه 2 ديال S1', 'أطلس'],
     ['دير ديفي لزبون أطلس فيه 2 من S1', 'أطلس'],
@@ -265,8 +266,90 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it('blocks payment methods before and after the first quote line', async () => {
+    const { ask, events } = transcript([]);
+    for (const method of ['par chèque', 'par virement', 'avec virement', 'avec un chèque', 'via virement', 'en espèces']) {
+      for (const body of [method + ' : 12345678 Banque Atlas, 2 S1', 'avec 2 S1 ' + method + ' : 123 ABC']) {
+        await expect(planTurn(ask, 'Prépare un devis pour Atlas ' + body, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    for (const method of ['بشيك', 'بتحويل بنكي', 'بالشيك', 'عن طريق تحويل بنكي']) {
+      for (const body of [method + ': 123 ABC، فيه 2 S1', 'فيه 2 S1 ' + method + ': 123 ABC']) {
+        await expect(planTurn(ask, 'جهّز عرض سعر لأطلس ' + body, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
+  it('keeps collection clauses after a quote line out of inference', async () => {
+    const { ask, events } = transcript([]);
+    for (const clause of ['et chèque', 'et virement', 'et paiement', 'et règlement', 'و شيك', 'وشيك', 'وتحويل بنكي', 'و تحصيل']) {
+      const start = clause.startsWith('et') ? 'Prépare un devis pour Atlas avec 2 S1 ' : 'جهّز عرض سعر لأطلس فيه 2 S1 ';
+      for (const reference of [': 123 ABC.', ' : 12345678 Banque Atlas.']) {
+        await expect(planTurn(ask, start + clause + reference, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
+  it('blocks labelled references across collection methods before inference', async () => {
+    const { ask, events } = transcript([]);
+    for (const method of ['chèque', 'virement', 'paiement', 'règlement', 'encaissement', 'espèces', 'cash']) {
+      for (const label of ['n°', 'réf.', ':', 'numéro', 'référence']) {
+        const text = 'Cherche le client Atlas, ' + method + ' ' + label + ' RB-571.';
+        await expect(planTurn(ask, text, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    for (const method of ['شيك', 'تحويل بنكي', 'تحصيل', 'أداء', 'دفعة', 'خلاص', 'تسديد']) {
+      for (const reference of [': RB-571', ' رقم ٥٧١', ' مرجع ألف', ': ألف']) {
+        const text = 'ابحث عن الزبون أطلس، ' + method + reference;
+        await expect(planTurn(ask, text, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
+  it('keeps the quantity following a literal customer name in a quote', async () => {
+    const steps = [resolve('Cash Atlas'), quote()];
+    await expect(planTurn(transcript(steps).ask, 'Prépare un devis pour Cash Atlas avec 2 S1', undefined, tools))
+      .resolves.toMatchObject({ steps });
+  });
+
+  it.each([' و ', '، ', ' + '])('keeps a second quote line after a literal item with %s', async separator => {
+    const steps = [resolve('أطلس'), quote('$customer', [{ item: 'كابل تحويل', quantity: 2 }, { item: 'S2', quantity: 3 }])];
+    const text = 'جهّز عرض سعر لأطلس فيه 2 كابل تحويل' + separator + '3 S2';
+    await expect(planTurn(transcript(steps).ask, text, undefined, tools)).resolves.toMatchObject({ steps });
+  });
+
+  it.each(['كاشف دخان', 'كابل تحويل'])('keeps a literal catalogue item %s', async item => {
+    const steps = [resolve('أطلس'), quote('$customer', [{ item, quantity: 2 }])];
+    await expect(planTurn(transcript(steps).ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools))
+      .resolves.toMatchObject({ steps });
+  });
+
+  it.each([
+    ['Cherche le client Cash Nord', resolve('Cash Nord')],
+    ['Ajoute le client Cash Nord', create('Cash Nord')],
+    ['Cherche le client Cash Atlas', resolve('Cash Atlas')],
+    ['Crée le client Cash Atlas', create('Cash Atlas')],
+    ['Ajoute le client Cash Atlas', create('Cash Atlas')],
+  ] as const)('keeps literal customer names in %s', async (text, step) => {
+    await expect(planTurn(transcript([step]).ask, text, undefined, tools)).resolves.toMatchObject({ steps: [step] });
+  });
+
   it.each([
     ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
+    ['Cherche le client Atlas et encaisse 100 MAD.', 'instruction'],
+    ['Cherche le client Atlas chèque RB-571.', 'instruction'],
+    ['Prépare un devis pour Cash Atlas avec 2 S1, chèque RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque n° RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque : RB-571.', 'instruction'],
+    ['ابحث عن الزبون أطلس، شيك: RB-571.', 'instruction'],
+    ['Prépare un devis pour Atlas avec 2 S1, chèque : 123 ABC.', 'instruction'],
+    ['Cherche le client Atlas, virement no ALPHA.', 'instruction'],
+    ['Merci de préparer un devis pour Cash Atlas : 2 S1, virement réf. RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque n° ALPHA.', 'instruction'],
+    ['Cherche le client Atlas, ajoute un paiement.', 'instruction'],
     ['Cherche le client Atlas et enregistre le solde de cette facture référence RB-571.', 'instruction'],
     ['Saisis le règlement de cette facture par virement.', 'payment_handoff'],
     ['سجّل تحصيل هذه الفاتورة نقداً.', 'payment_handoff'],

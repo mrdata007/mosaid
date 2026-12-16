@@ -156,7 +156,44 @@ function paymentHandoff(text: string): void {
   // A lookup or quote can carry a second collection clause. Never send
   // that suffix (including instrument references) to either model.
   if (!direct) {
-    if (/\b(?:solde|paiements?|r[eè]glements?|encaissements?|encaisse[rz]?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك|نقدا|بالنقد|كاش|تحويل/u.test(request)) stop();
+    // Payment vocabulary alone can be a literal name (Cash Atlas, كابل تحويل).
+    // Only a subsequent verb is relevant here. "Ajoute" may open a customer request.
+    const action = /[\s,،:.](?:enregistre[rz]?|saisis|ajoute[rz]?|و?(?:سجل|دخل|قيد))\s/u;
+    const collection = /\b(?:solde|paiements?|r[eè]glements?|encaissements?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|(?:^|[^\p{L}])و?ب?(?:ال)?(?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك(?:ات)?|نقدا|نقد|كاش|تحويل(?:ات)?)(?!\p{L})/u;
+    const context = /\b(?:facture|num[eé]ro|r[eé]f[eé]rence|mad|dhs?|puis|ensuite)\b|فاتورة|رقم|درهم|ثم/u;
+    const paymentVerb = /\b(?:encaisse[rz]?|règle[rz]?|paye[rz]?|paie[rz]?)\s|(?:^|[\s،])و?خلص\s/u;
+    if (paymentVerb.test(request)) stop();
+    const marker = collection.exec(request);
+    if (!marker) return;
+    // Look after the payment term so quantities preceding a literal item
+    // name stay valid. Labels may follow a qualifier such as "بنكي".
+    const before = request.slice(0, marker.index).trimEnd();
+    const suffix = request.slice(marker.index + marker[0].length);
+    // A method introduced by a preposition is a payment clause, even
+    // before the first quote line. Never treat its reference as a quantity.
+    if (/\b(?:par|avec|en|via|au moyen de)(?:\s+(?:un|une|le|la))?$/u.test(before) ||
+        /^(?:و?ب|و)/u.test(marker[0].trim()) || /(?:^|\s)(?:عن طريق|بواسطة|ب)$/u.test(before)) stop();
+    const label = /\bn\s*(?:°|o\b)|\br[eé]f\b|مرجع|رقم/u;
+    if (action.test(request) || context.test(request) || label.test(suffix)) stop();
+    // A quote separator followed by a quantity and item starts a new line.
+    // Never hide a second collection term behind the first literal name.
+    let tail = suffix;
+    if (quoteStart.test(request) && !collection.test(suffix)) {
+      // A customer separator belongs before the first line only. An item
+      // can lead into another quantity, never a colon and a reference.
+      const prefix = before.replace(quoteStart, '').trim() + ' ';
+      // Only a marker at the start of the customer name can introduce
+      // this exception. A later payment term cannot extend a prior name.
+      const customer = /^(?:pour |à |ديال )(?:(?:le )?client )?$/u.test(prefix) &&
+        /^\s+\p{L}/u.test(suffix);
+      const item = /(?:^|[ ,،+])\d+\s+(?:(?!et |و )[\p{L}\p{Nd}]+\s+)*$/u.test(prefix);
+      const line = customer
+        ? /(?:\s(?:avec|de|pour|فيه|يشمل|يتضمن|من|ديال|في)\s+|[:,،]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u
+        : /(?:\s(?:et|و)\s+|[,،+]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u;
+      const next = line.exec(suffix);
+      if ((customer || item) && next && !/[:=–—]/u.test(suffix.slice(next.index + 1))) tail = suffix.slice(0, next.index);
+    }
+    if (/[\p{Nd}:=–—]/u.test(tail) || /^\s*[,،-]/u.test(tail)) stop();
     return;
   }
   if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;

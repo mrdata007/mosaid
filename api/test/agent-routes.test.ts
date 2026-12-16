@@ -98,6 +98,19 @@ describe('authenticated agent messages and decisions', () => {
   it('blocks payment details appended to lookups or quotes before any model request',async()=>{
     const before=calls;
     for(const message of [
+      'Prépare un devis pour Atlas par chèque : 12345678 Banque Atlas, 2 S1.',
+      'Prépare un devis pour Atlas par virement : 123 ABC, 2 S1.',
+      'جهّز عرض سعر لأطلس بشيك: 123 ABC، فيه 2 S1.',
+      'جهّز عرض سعر لأطلس بتحويل بنكي: 123 ABC، فيه 2 S1.',
+      'Prépare un devis pour Atlas avec 2 S1 et chèque : 123 ABC.',
+      'Prépare un devis pour Atlas avec 2 S1 et virement : 123 ABC.',
+      'جهّز عرض سعر لأطلس فيه 2 S1 وشيك: 123 ABC.',
+      'Cherche le client Atlas, chèque n° RB-571.',
+      'Cherche le client Atlas, virement n° RB-571.',
+      'Cherche le client Atlas, virement réf. RB-571.',
+      'ابحث عن الزبون أطلس، تحويل بنكي: RB-571.',
+      'Cherche le client Atlas, chèque : RB-571.',
+      'ابحث عن الزبون أطلس، شيك: RB-571.',
       'Cherche le client Atlas et enregistre le paiement de cette facture par chèque numéro RB-571.',
       'ابحث عن الزبون أطلس ثم سجّل تحصيل هذه الفاتورة بشيك رقم RB-571.',
       'Fais un devis de 2 Chaise pour ce client et encaisse le solde en espèces à la caisse Centrale.',
