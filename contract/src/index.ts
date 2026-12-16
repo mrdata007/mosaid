@@ -167,7 +167,9 @@ export * from './ops/portal.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
 export * from './ops/cash-forecast.js';
+import { moneyBankGaps } from './ops/bank-gaps.js';
 import { moneyCashThirteenWeeks } from './ops/cash-thirteen-weeks.js';
+export * from './ops/bank-gaps.js';
 export * from './ops/cash-thirteen-weeks.js';
 export * from './cash-simulation.js';
 
@@ -251,6 +253,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...WEEKLY_MONEY_OPS,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_OPS,
+  moneyBankGaps,
   moneyCashThirteenWeeks,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,

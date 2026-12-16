@@ -1541,6 +1541,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
   // W5-2 Cash forecast (1190-1192)
   'cash_forecast.get': async () => ({ days: 30 }),
+  'money.bank_gaps': async () => ({}),
   'money.cash_thirteen_weeks': async () => ({}),
   'cash_recurring.list': async () => ({ includeInactive: false }),
   'cash_recurring.create': async () => ({

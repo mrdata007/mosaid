@@ -83,6 +83,7 @@ import { COMPANY_INDUSTRY_ENTRIES } from './company-industry.js';
 import { FINANCE_ENTRIES } from './finance.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_ENTRIES } from './cash-forecast.js';
+import { bankGapsEntry } from './bank-gaps.js';
 import { cashThirteenWeeksEntry } from './cash-thirteen-weeks.js';
 // Installable web app / PWA (0790)
 import { INSTALL_APP_ENTRIES } from './install-app.js';
@@ -176,6 +177,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...FINANCE_ENTRIES,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_ENTRIES,
+  bankGapsEntry,
   cashThirteenWeeksEntry,
   // Installable web app / PWA (0790)
   ...INSTALL_APP_ENTRIES,

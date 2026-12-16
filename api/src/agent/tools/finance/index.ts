@@ -2,12 +2,14 @@ import {
   cashSimulationInput, simulateCash, cashForecastGet, moneyCashThirteenWeeks, moneyInstrumentExposure, moneyReceivables, moneyWeekly, moneyWeeklyRows,
   type CashProjectionLine, type OpDef, type OpOutput, type z,
 } from '@erp/contract';
+import { moneyBankGaps } from '@erp/contract';
 import { isAiChannel } from '../../../ai/channel.js';
 import { defineTool, type ReadToolDef, type RecordRef } from '../../types.js';
 import { followUpTool } from './follow-up.js';
 import { reader, type FinanceRuntime } from './runtime.js';
 
 const treasury = '/a/finance/tresorerie';
+const reconciliation = '/a/finance/rapprochement';
 const weekly = '/a/finance/resume';
 const forecast = '/a/comptabilite/tresorerie-previsionnelle';
 
@@ -77,6 +79,16 @@ export function financeTools(runtime: FinanceRuntime) {
         ...rows.map(r => ({ type: 'payment_in', id: r.id })),
         ...rows.flatMap(r => r.invoices.map(i => ({ type: 'invoice', id: i.id }))),
       ]);
+    }),
+    bankGaps: read('finance.bank_gaps', moneyBankGaps, reconciliation, data => {
+      if (data.state !== 'ready') return answer(reconciliation, data);
+      const { today, ledgerLive, sales } = data;
+      const totals = data.totals.map(({ bucket, count, centimes }) => ({ bucket, count, centimes }));
+      const accounts = data.accounts.map(({ lastReconciled, ledgerGap, statement }) => ({
+        lastReconciled, ledgerGap, statementEnd: statement?.to ?? null, stale: statement?.stale ?? null,
+      }));
+      return answer(reconciliation, { today, ledgerLive, sales, totals, accounts },
+        data.accounts.flatMap(a => a.statement ? [{ type: 'bank_statement', id: a.statement.id }] : []));
     }),
     thirteenWeeks: read('finance.thirteen_weeks', moneyCashThirteenWeeks, treasury, data => {
       if (data.state !== 'ready') return answer(treasury, data);

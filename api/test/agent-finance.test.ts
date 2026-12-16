@@ -74,6 +74,18 @@ describe('Finance and inbox tool boundaries', () => {
     expect(calls).toEqual([]);
   });
 
+  it('keeps reconciliation manual on AI channels and excludes bank details from tool output', async () => {
+    const { tools, replies, calls } = fixture();
+    expect((await tools.bankGaps.run!(model, {})).rows).toMatchObject([{ state: 'manual_only' }]);
+    expect(calls).toEqual([]);
+    replies['money.bank_gaps'] = { state: 'ready', today, ledgerLive: true, sales: true, totals: [], rows: [],
+      accounts: [{ id: randomUUID(), active: true, label: 'Private', lastReconciled: null, ledgerGap: false,
+        statement: { id: invoiceId, from: today, to: today, status: 'balanced', stale: false, closing: '87998' } }] };
+    const result = await tools.bankGaps.run!(person, {});
+    expect(result.resultRefs).toEqual([{ type: 'bank_statement', id: invoiceId }]);
+    expect(JSON.stringify(result)).not.toMatch(/Private|87998/);
+  });
+
   it('keeps both cash scenarios and excludes any projection containing payroll', async () => {
     const { tools, replies } = fixture();
     const point = { date: today, balanceCentimes: 12 };
