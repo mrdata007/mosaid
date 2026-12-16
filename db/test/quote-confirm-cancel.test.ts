@@ -169,18 +169,26 @@ describe('1541 revision-bound quote confirmation', () => {
     await expect(confirm(event, await draft(), rev)).rejects.toThrow('invalid_event');
     await expect(confirm(event, id, await revision(id))).rejects.toThrow('invalid_event');
     await expect(confirm(randomUUID(), id, rev)).rejects.toThrow('value_changed');
-    expect(await t.asAdmin(q => q('SELECT id::text FROM sales_orders WHERE quote_id=$1', [id]))).toEqual([{ id: order }]);
+    expect(await t.asAdmin(q => q('SELECT id::text FROM sales_orders WHERE quote_id=$1 AND company_id=$2', [id, L.co.companyId]))).toEqual([{ id: order }]);
   });
 
   it('rejects an equal-total line edit before numbering and leaves the key available for fresh approval', async () => {
     const id = await draft();
     const event = randomUUID();
     const rev = await revision(id);
-    await t.asAdmin(q => q("UPDATE quote_lines SET description='Autre pose' WHERE quote_id=$1", [id]));
+    const other = await seedInvoicing(t, 'Other event owner');
+    const actor = other.as('owner');
+    const otherId = (await t.asUser(actor, q => q<{id:string}>(
+      'SELECT app.create_quote($1,$2::jsonb)::text AS id', [other.p.customer, LINES],
+    )))[0]!.id;
+    const otherOrder = await confirm(event, otherId, await revision(otherId, actor), actor);
+    await t.asAdmin(q => q("UPDATE quote_lines SET description='Autre pose' WHERE quote_id=$1 AND company_id=$2", [id, L.co.companyId]));
     await expect(confirm(event, id, rev)).rejects.toThrow('value_changed');
-    expect(await t.asAdmin(q => q('SELECT status::text, number FROM quotes WHERE id=$1', [id])))
+    expect(await t.asAdmin(q => q('SELECT status::text, number FROM quotes WHERE id=$1 AND company_id=$2', [id, L.co.companyId])))
       .toEqual([{ status: 'draft', number: null }]);
-    expect(await t.asAdmin(q => q('SELECT result_id FROM client_events WHERE client_event_id=$1', [event]))).toEqual([]);
+    expect(await t.asAdmin(q => q('SELECT result_id FROM client_events WHERE client_event_id=$1 AND company_id=$2', [event, L.co.companyId]))).toEqual([]);
+    expect(await t.asAdmin(q => q('SELECT result_id FROM client_events WHERE client_event_id=$1 AND company_id=$2',
+      [event, other.co.companyId]))).toEqual([{result_id:otherOrder}]);
     expect(await confirm(event, id, await revision(id))).toBeTruthy();
   });
 
@@ -219,7 +227,7 @@ describe('1541 revision-bound quote confirmation', () => {
   it('invalidates approval when the displayed customer name changes', async () => {
     const id = await draft();
     const rev = await revision(id);
-    await t.asAdmin(q => q("UPDATE customers SET name='Autre client' WHERE id=$1", [L.p.customer]));
+    await t.asAdmin(q => q("UPDATE customers SET name='Autre client' WHERE id=$1 AND company_id=$2", [L.p.customer, L.co.companyId]));
     await expect(confirm(randomUUID(), id, rev)).rejects.toThrow('value_changed');
   });
 
@@ -230,7 +238,7 @@ describe('1541 revision-bound quote confirmation', () => {
     const editor = await openPg(t.url!);
     try {
       await editor.exec('BEGIN');
-      await editor.query("UPDATE quotes SET valid_until=DATE '2035-12-31' WHERE id=$1", [id]);
+      await editor.query("UPDATE quotes SET valid_until=DATE '2035-12-31' WHERE id=$1 AND company_id=$2", [id, L.co.companyId]);
       const result = confirm(randomUUID(), id, rev).catch((err: Error) => err.message);
       let blocked = false;
       for (let i = 0; i < 200 && !blocked; i++) {
