@@ -142,8 +142,9 @@ export const QuoteLine = z.strictObject({
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */
 export const quotesGet = defineOp({
   name: 'quotes.get',
-  input: z.strictObject({ quoteId: Id }),
+  input: z.strictObject({ quoteId: Id, withConfirmRevision: z.literal(true).optional() }),
   output: QuoteRow.extend({
+    confirmRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     pricesIncludeVat: z.boolean(),
     projectId: Id.nullable(),
     /** The sales order made when the quote was accepted (quotes.accept / quotes.confirm), else null. */
@@ -412,7 +413,8 @@ export const invoicesPost = defineOp({
  */
 export const quotesConfirm = defineOp({
   name: 'quotes.confirm',
-  input: z.strictObject({ quoteId: Id }),
+  input: z.strictObject({ quoteId: Id, clientEventId: Id.optional(), expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional() })
+    .refine(i => (i.clientEventId === undefined) === (i.expectedRevision === undefined)),
   output: z.strictObject({ orderId: Id }),
 });
 

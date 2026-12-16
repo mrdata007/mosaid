@@ -27,7 +27,7 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
       payload: { name, legal: isCompany === undefined ? {} : { isCompany } },
       preview: {
         title: t('Créer une fiche client', 'إنشاء بطاقة زبون'),
-        summary: [name],
+        summary: isCompany === undefined ? [name, t('Type par défaut : entreprise', 'النوع الافتراضي: شركة')] : [name],
         diff,
         amounts: [],
         records: [{ type: 'customer', id: null, label: name, route: '/a/ventes/clients', change: 'create' }],
@@ -59,9 +59,11 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
   }
 
   const { quoteId } = command.input;
-  const quote = await read(quotesGet, { quoteId });
-  if (!quote || quote.id !== quoteId) throw new ToolStop('not_found');
   const accept = command.kind === 'acceptQuote';
+  const quote = await read(quotesGet, accept ? { quoteId, withConfirmRevision: true } : { quoteId });
+  if (!quote || quote.id !== quoteId) throw new ToolStop('not_found');
+  if (accept && (quote.projectId || !quote.confirmRevision || !quote.lines.length)) throw new ToolStop('invalid_transition');
+  if (accept && quote.lines.length > 39) throw new ToolStop('preview_too_large');
   if (quote.status !== 'draft' && !(accept && quote.status === 'sent')) throw new ToolStop('invalid_transition');
   const records: Prepared['preview']['records'] = [{
     type: 'quote', id: quote.id, label: quote.displayNumber ?? t('Devis en brouillon', 'مسودة عرض السعر'),
@@ -76,17 +78,24 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
   return {
     requiredPermission: 'sales.manage',
     // Enforce draft-only cancellation under the write lock if another tab numbered it after preparation.
-    payload: accept ? { quoteId: quote.id } : { quoteId: quote.id, draftOnly: true },
+    payload: accept ? { quoteId: quote.id, expectedRevision: quote.confirmRevision } : { quoteId: quote.id, draftOnly: true },
     preview: {
       title: accept ? t('Confirmer le devis et créer la commande', 'تأكيد عرض السعر وإنشاء الطلب')
         : t('Annuler le brouillon de devis', 'إلغاء مسودة عرض السعر'),
-      summary: [quote.customerName, accept
+      summary: [quote.customerName,
+        ...(accept && quote.status === 'draft' ? [t('Le devis sera numéroté.', 'سيُمنح عرض السعر رقماً.')] : []),
+        accept
         ? t('Le devis restera accepté même si la commande est annulée.', 'سيبقى عرض السعر مقبولاً حتى في حال إلغاء الطلب.')
         : t('Cette annulation est définitive.', 'هذا الإلغاء نهائي.')],
       diff: [{
         field: 'status', label: status, before: quote.status === 'draft' ? draft : t('Envoyé', 'مُرسل'),
         after: accept ? t('Accepté', 'مقبول') : cancelled,
-      }],
+      }, ...(accept ? quote.lines.map((line, index) => {
+        const unit = quote.pricesIncludeVat ? t('TTC', 'شامل الضريبة') : t('HT', 'دون الضريبة');
+        const after = line.description + ' × ' + Number(line.qty) + ' · ' + line.unitPriceCentimes + t(' centimes ', ' سنتيم ') + unit;
+        if (after.length > 200) throw new ToolStop('preview_too_large');
+        return {field:'line_' + (index + 1),label:t('Ligne ', 'البند ') + (index + 1),before:null,after};
+      }) : [])],
       amounts: [{ label: total, centimes: quote.ttcCentimes, currency: 'MAD' }],
       records,
       needsPin: false, reversible: false,

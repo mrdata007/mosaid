@@ -72,3 +72,23 @@ describe('invoice preparation from order lines', () => {
     await expect(draft([...forty, line(100)])).rejects.toMatchObject({ code: 'preview_too_large' });
   });
 });
+
+it.each(['customer', 'rule', 'item'])('requires catalogue provenance even at the same price (%s)', async source => {
+  const customerId = randomUUID();
+  const itemId = randomUUID();
+  const unitId = randomUUID();
+  const read = (async op => {
+    switch (op.name) {
+      case 'customers.get': return { id: customerId, active: true, name: 'Atlas' };
+      case 'me.company': return { pricesIncludeVat: false };
+      case 'items.list': return [{ id: itemId, code: 'S2', name: 'Table', active: true, baseUnitId: unitId }];
+      case 'prices.for_line': return { lines: [{ itemId, unitId, qty: 2, priceCentimes: 6700, vatRateBp: 2000,
+        source, listPriceCentimes: 6700, discountBp: null, priceRuleId: null }] };
+      default: throw new Error(op.name);
+    }
+  }) as ReadOp;
+  const result = prepareLines(read, 'fr', { kind: 'createQuote',
+    input: { customerId, catalogueOnly: true, lines: [{ item: 'S2', quantity: 2 }] } });
+  if (source === 'item') expect((await result).preview.summary).toContain('Prix du catalogue');
+  else await expect(result).rejects.toThrow('price_required');
+});

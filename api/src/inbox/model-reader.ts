@@ -83,10 +83,10 @@ export const READER_PROMPT = [
   '  null if absent or not in dirhams.',
   'Do not guess: use null when a value is not readable.',
   // Added for the inbox (not measured by G-doc):
-  '- total_tva: the total VAT in dirhams as a number; null if absent.',
+  '- total_ht and total_tva: printed pre-tax total and VAT in dirhams. Never calculate missing values. Use null when absent.',
   '- due_date: the payment due date as YYYY-MM-DD; null if none.',
   '- confidence: for doc_number, date and total_ttc, a number from 0 to 1: 1 = clearly printed and sure, under 0.8 = unsure.',
-  '- lines: the item lines in order (at most 200): description, quantity as a number, line total including tax in dirhams as a number; null when not printed. [] if no lines.',
+  '- lines: in order (at most 200), description, qty, net unit_ht after discounts, total_ht, vat_percent (20 for 20%), total_ttc. MAD only. Copy only printed numbers, null when absent. [] if no lines.',
 ].join('\n');
 
 const NUM = { type: ['number', 'null'] };
@@ -94,7 +94,7 @@ const STR = { type: ['string', 'null'] };
 export const READER_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['doc_type', 'supplier_name', 'supplier_ice', 'doc_number', 'date', 'total_ttc', 'total_tva', 'due_date', 'confidence', 'lines'],
+  required: ['doc_type', 'supplier_name', 'supplier_ice', 'doc_number', 'date', 'total_ttc', 'total_tva', 'total_ht', 'due_date', 'confidence', 'lines'],
   properties: {
     doc_type: { type: 'string', enum: ['BC', 'BL', 'facture', 'devis', 'règlement', 'reçu', 'RIB', 'other'] },
     supplier_name: STR,
@@ -103,6 +103,7 @@ export const READER_SCHEMA: Record<string, unknown> = {
     date: STR,
     total_ttc: NUM,
     total_tva: NUM,
+    total_ht: NUM,
     due_date: STR,
     confidence: {
       type: 'object',
@@ -115,8 +116,8 @@ export const READER_SCHEMA: Record<string, unknown> = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['description', 'qty', 'total_ttc'],
-        properties: { description: STR, qty: NUM, total_ttc: NUM },
+        required: ['description', 'qty', 'total_ttc', 'unit_ht', 'total_ht', 'vat_percent'],
+        properties: { description: STR, qty: NUM, total_ttc: NUM, unit_ht: NUM, total_ht: NUM, vat_percent: NUM },
       },
     },
   },
@@ -146,8 +147,13 @@ const day = (v: unknown): string | undefined => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? v : undefined;
 };
 const centimes = (v: unknown): number | undefined => {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return undefined;
-  const c = Math.round(v * 100);
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 99_999_999_999.99) return undefined;
+  // Match the entire decimal before rounding it. At this bound any remaining
+  // exponential form is below the supported precision. Drop it like other unreadable fields.
+  const match = /^(\d{1,11})(?:\.(\d+))?$/.exec(String(v));
+  if (!match) return undefined;
+  const [, whole, fraction = ''] = match;
+  const c = Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0);
   return Number.isSafeInteger(c) && c <= 9_999_999_999_999 ? c : undefined;
 };
 const unit = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : undefined);
@@ -166,6 +172,7 @@ export function toInboxReading(raw: unknown): InboxReading | null {
     dueDate: day(r.due_date),
     totalCentimes: centimes(r.total_ttc),
     vatCentimes: centimes(r.total_tva),
+    htCentimes: centimes(r.total_ht),
   };
   const confidence = { reference: unit(c.doc_number), documentDate: unit(c.date), totalCentimes: unit(c.total_ttc) };
   const lines = (Array.isArray(r.lines) ? r.lines : []).slice(0, 200).flatMap((l) => {
@@ -173,7 +180,12 @@ export function toInboxReading(raw: unknown): InboxReading | null {
     const description = text(o.description, 200);
     const qty = typeof o.qty === 'number' && Number.isFinite(o.qty) && o.qty > 0 ? Math.round(o.qty * 1000) / 1000 : undefined;
     const totalCentimes = centimes(o.total_ttc);
-    return description === undefined && qty === undefined && totalCentimes === undefined ? [] : [{ description, qty, totalCentimes }];
+    const unitHtCentimes = centimes(o.unit_ht);
+    const htCentimes = centimes(o.total_ht);
+    const vatRateBp = typeof o.vat_percent === 'number' && o.vat_percent <= 100 && /^\d+(\.\d{1,2})?$/.test(String(o.vat_percent))
+      ? centimes(o.vat_percent) : undefined;
+    const line = { description, qty, totalCentimes, unitHtCentimes, htCentimes, vatRateBp };
+    return Object.values(line).every(value => value === undefined) ? [] : [line];
   });
   const strip = <T extends object>(x: T) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined));
   const parsed = InboxReading.safeParse({

@@ -173,6 +173,12 @@ assert.deepEqual(candidates.filter(op => hr.test(op) || blocked.includes(op)), [
 
 ## 4 - Finance analysis, collection and follow-up preparation
 
+The counts above describe the original snapshot. B3b also classifies the following reads from migrations 1537–1539 for authenticated human sessions only. The database AI restrictions on these reads, the cash forecast and the weekly brief still apply. A model request gets the link to the corresponding screen without figures. An approved follow-up draft stores only the text in the action preview.
+
+- `money.cash_thirteen_weeks`, `money.instrument_exposure`, `money.receivable_check`, `money.receivables`
+
+Original inventory
+
 - `cash_forecast.get`
 - `cash_recurring.archive`, `cash_recurring.create`, `cash_recurring.list`, `cash_recurring.update`
 - `collection.pause`, `collection.prepare`, `collection.queue`, `collection.resume`, `collection.settings_get`
@@ -291,6 +297,8 @@ assert.deepEqual(candidates.filter(op => hr.test(op) || blocked.includes(op)), [
 - `workers.delete_id_number`, `workers.identity_check`, `workers.save`
 
 ## E - External sharing, delivery evidence, file transfer, export or bulk import requires the dedicated UI
+
+- `money.record_contact` (added after the snapshot, requires an actual contact)
 
 - `attendance.export`
 - `collection.log_share`

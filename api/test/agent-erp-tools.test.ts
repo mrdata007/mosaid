@@ -63,7 +63,7 @@ afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
 describe('ERP proposals and approval-bound commits',()=>{
   it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
     const {tools,writes}=fixture();
-    expect(Object.keys(tools).sort()).toEqual(['createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
+    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
     const tool=tools.createQuote;
     expect(tool.requiredPermission).toBe('sales.manage');
     expect(tool.needsPin).toBe(false);
@@ -73,6 +73,46 @@ describe('ERP proposals and approval-bound commits',()=>{
     await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
     await expect(aiChannel(()=>tool.commit(person,input,id))()).rejects.toThrow('approval_required');
     expect(writes).toEqual([]);
+  });
+
+  it('creates a customer only under approval and makes a competing proposal stale', async()=>{
+    const {tools,approve,commit,writes}=fixture();
+    const tool=tools.createCustomer;
+    expect(tool.requiredPermission).toBe('partners.edit');
+    expect(tool.needsPin).toBe(false);
+    const input={name:'Atelier de la Plage'};
+    const id=randomUUID();
+    await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
+    const proposed=await tool.propose(context,input);
+    expect(proposed.preview.summary).toEqual([input.name,'Type par défaut : entreprise']);
+    expect(proposed.preview.records).toMatchObject([{type:'customer',id:null,label:input.name}]);
+    expect(writes).toEqual([]);
+    const row={...proposed,input,tool:tool.name,ops:tool.ops,clientEventId:id,lang:'fr' as const};
+    approve(row);
+    const {resultRefs}=await commit(ctx=>tool.commit(ctx,input,id));
+    expect(resultRefs).toEqual([{type:'customer',id:expect.any(String)}]);
+    const other=randomUUID();
+    approve({...row,clientEventId:other});
+    await expect(commit(ctx=>tool.commit(ctx,input,other))).rejects.toThrow('stale_proposal');
+    expect(writes).toEqual(['customers.create']);
+    await expect(tool.propose(context,input)).rejects.toThrow('customer_exists');
+    const replay=(event:string,name:string)=>db.asUser(company.as('owner'),q=>
+      q('SELECT app.create_customer_once($1,$2,photo_path,$3::jsonb) AS id FROM customers WHERE id=$4',
+        [event,name,'{}',resultRefs[0]!.id]));
+    const event=deriveOpEventId(id,0);
+    expect(await replay(event,input.name)).toEqual([{id:resultRefs[0]!.id}]);
+    await expect(replay(event,'Altéré')).rejects.toThrow('invalid_event');
+    await expect(replay(randomUUID(),input.name)).rejects.toThrow('duplicate_partner');
+  });
+
+  it('checks canonical names at preview and under the write lock without banning legacy namesakes', async()=>{
+    const {tools}=fixture();
+    const create=(id:string|null,name:string)=>db.asUser(company.as('owner'),q=>
+      q("SELECT app.create_customer_once($1,$2,$3,'{}'::jsonb) AS id",[id,name,'file:'+randomUUID()]));
+    await create(null,'Cafe\u0301 Vert');
+    await expect(tools.createCustomer.propose(context,{name:'Café Vert'})).rejects.toThrow('customer_exists');
+    await expect(create(randomUUID(),'Café Vert')).rejects.toThrow('duplicate_partner');
+    await create(null,'Café Vert');
   });
 
   it('checks stored preview, source fingerprint and server pricing before the quote write', async()=>{
@@ -97,17 +137,28 @@ describe('ERP proposals and approval-bound commits',()=>{
     expect(await commit(ctx=>tool.commit(ctx,input,id))).toEqual(quote);
     const events = await db.asAdmin(q=>q('SELECT count(*)::int AS n FROM quotes WHERE customer_id=$1',[input.customerId]));
     expect(events).toEqual([{n:1}]);
-    // Manual quote confirmation outside the tool layer.
-    const [{id:orderId}]=await db.asUser(company.as('owner'),q=>q<{id:string}>('SELECT app.confirm_quote($1)::text AS id',[quoteId])) as [{id:string}];
+    const confirm=tools.acceptQuote;
+    const confirmation=await confirm.propose(context,{quoteId});
+    expect(confirmation.preview.records.map(r=>r.type)).toEqual(['quote','sales_order']);
+    expect(confirmation.preview.amounts[0]?.centimes).toBe(360000);
+    const confirmKey=randomUUID();
+    const binding={...confirmation,input:{quoteId},tool:confirm.name,ops:confirm.ops,clientEventId:confirmKey,lang:'fr' as const};
+    approve(binding);
+    await expect(commit(ctx=>confirm.commit(ctx,{quoteId:randomUUID()},confirmKey))).rejects.toThrow('approval_required');
+    approve(binding);
+    const order=await commit(ctx=>confirm.commit(ctx,{quoteId},confirmKey));
+    expect(order.resultRefs[0]?.type).toBe('sales_order');
+    const orderId=order.resultRefs[0]!.id;
+    await expect(confirm.propose(context,{quoteId})).rejects.toThrow('invalid_transition');
     const invoice=tools.draftInvoice;
     const draft=await invoice.propose(context,{orderId});
     expect(draft.preview.amounts.at(-1)?.centimes).toBe(360000);
-    expect(writes).toEqual(['quotes.create','quotes.create']);
+    expect(writes).toEqual(['quotes.create','quotes.create','quotes.confirm']);
     const draftKey=randomUUID();
     approve({...draft,input:{orderId},tool:invoice.name,ops:invoice.ops,clientEventId:draftKey,lang:'fr'});
     const created=await commit(ctx=>invoice.commit(ctx,{orderId},draftKey));
     expect(created.resultRefs[0]?.type).toBe('invoice');
-    expect(writes).toEqual(['quotes.create','quotes.create','invoices.create']);
+    expect(writes).toEqual(['quotes.create','quotes.create','quotes.confirm','invoices.create']);
     const rows=await db.asAdmin(q=>q('SELECT status, number, ttc_centimes::int AS total FROM invoices WHERE sales_order_id=$1',[orderId]));
     expect(rows).toEqual([{status:'draft',number:null,total:360000}]);
   });
