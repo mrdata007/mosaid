@@ -172,6 +172,8 @@ export * from './ops/cash-forecast.js';
 import { COLLECTION_OPS } from './ops/collection.js';
 export * from './ops/collection.js';
 export * from './collection-template.js';
+import { MONEY_RECEIVABLE_OPS } from './ops/money-receivables.js';
+export * from './ops/money-receivables.js';
 // 1452: send a quote or a confirmed invoice by e-mail (routes, not ops)
 export * from './ops/sales-send.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
@@ -252,6 +254,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PORTAL_OPS,
   // W5-3 Debt collection reminders (1200-1203)
   ...COLLECTION_OPS,
+  ...MONEY_RECEIVABLE_OPS,
   // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
   ...TERMS_OPS,
   // 1310: Mosaid IA drafts (ai_drafts.*)

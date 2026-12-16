@@ -77,6 +77,8 @@ export const READ_OPS = new Set([
   // W5-3 (1200-1202)
   'collection.settings_get',
   'collection.queue',
+  'money.receivables',
+  'money.receivable_check',
   'collection.prepare',
   'customers.late_status',
   // 0156

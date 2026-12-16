@@ -446,6 +446,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // W5-3 debt collection reminders (1200-1202)
   'collection.prepare',
   'collection.queue',
+  'money.receivables',
+  'money.receivable_check',
   'collection.settings_get',
   'company.bid_price_help_status',
   'company.cost_basis_switch_get',

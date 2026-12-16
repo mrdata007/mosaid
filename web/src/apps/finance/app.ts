@@ -11,11 +11,13 @@ export const FINANCE: AppDef = {
   capability: 'finance:enabled',
   menu: [
     { id: 'resume', labelKey: 'accueil:finance.weekly', action: 'resume' },
+    { id: 'creances', labelKey: 'accueil:moneyReceivables.title', action: 'creances' },
     { id: 'instruments', labelKey: 'accueil:exposure.menu', action: 'instruments' },
   ],
   loadScreens: () => import('./screens').then(x => x.financeScreens()),
   actions: {
     resume: { titleKey: 'accueil:finance.weekly', needs: [], capability: 'finance:weekly', views: [] },
+    creances: { titleKey: 'accueil:moneyReceivables.title', needs: [], capability: 'finance:receivables', views: [] },
     instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
   },
 };

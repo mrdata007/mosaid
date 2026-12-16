@@ -22,12 +22,23 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, allowed).map(n => n.action)).toEqual(['resume']);
   });
 
+  it('requires the receivables grant even for a user with a weekly summary', () => {
+    const action = FINANCE.actions.creances!;
+    expect(grantsAction(allowed, action)).toBe(false);
+    const collector = new Set([...allowed, 'finance:receivables']);
+    expect(findAction(APPS, 'finance', 'creances')).toEqual({ app: FINANCE, action });
+    expect(visibleMenu(FINANCE, collector).map(n => n.action)).toEqual(['resume', 'creances']);
+    expect(firstAction(FINANCE, collector)).toBe('resume');
+  });
+
   it('offers cheques and LCN only to users with portfolio access', () => {
     const action = FINANCE.actions.instruments!;
     expect(grantsAction(allowed, action)).toBe(false);
     const portfolio = new Set([...allowed, 'finance:exposure']);
     expect(findAction(APPS, 'finance', 'instruments')).toEqual({ app: FINANCE, action });
     expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'instruments']);
+    portfolio.add('finance:receivables');
+    expect(visibleMenu(FINANCE, portfolio).map(n => n.action)).toEqual(['resume', 'creances', 'instruments']);
   });
 
   it('keeps the customer route and menu out of the replica', () => {
