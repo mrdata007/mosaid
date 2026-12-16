@@ -156,7 +156,14 @@ function paymentHandoff(text: string): void {
   // A lookup or quote can carry a second collection clause. Never send
   // that suffix (including instrument references) to either model.
   if (!direct) {
-    if (/\b(?:solde|paiements?|r[eè]glements?|encaissements?|encaisse[rz]?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك|نقدا|بالنقد|كاش|تحويل/u.test(request)) stop();
+    // Payment vocabulary alone can be a literal name (Cash Atlas, كابل تحويل).
+    const action = /(?:\b(?:enregistre[rz]?|saisis|ajoute[rz]?)\b|(?:^|[\s،])و?(?:سجل|دخل|قيد))\s/u;
+    const collection = /\b(?:solde|paiements?|r[eè]glements?|encaissements?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|(?:^|[^\p{L}])و?ب?(?:ال)?(?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك|نقدا|نقد|كاش|تحويل)(?!\p{L})/u;
+    const context = /\b(?:facture|num[eé]ro|r[eé]f[eé]rence|mad|dhs?|puis|ensuite)\b|فاتورة|رقم|درهم|ثم/u;
+    const paymentVerb = /\b(?:encaisse[rz]?|règle[rz]?|paye[rz]?|paie[rz]?)\s|(?:^|[\s،])و?خلص\s/u;
+    const instrumentRef = /(?:\bch[eè]que|شيك)\s+\S*\p{Nd}/u;
+    if (paymentVerb.test(request) || instrumentRef.test(request) ||
+        (collection.test(request) && (action.test(request) || context.test(request)))) stop();
     return;
   }
   if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;

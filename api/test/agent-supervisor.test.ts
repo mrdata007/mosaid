@@ -265,8 +265,23 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it.each(['كاشف دخان', 'كابل تحويل'])('keeps a literal catalogue item %s', async item => {
+    const steps = [resolve('أطلس'), quote('$customer', [{ item, quantity: 2 }])];
+    await expect(planTurn(transcript(steps).ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools))
+      .resolves.toMatchObject({ steps });
+  });
+
+  it.each([
+    ['Cherche le client Cash Atlas', resolve('Cash Atlas')],
+    ['Crée le client Cash Atlas', create('Cash Atlas')],
+  ] as const)('keeps literal customer names in %s', async (text, step) => {
+    await expect(planTurn(transcript([step]).ask, text, undefined, tools)).resolves.toMatchObject({ steps: [step] });
+  });
+
   it.each([
     ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
+    ['Cherche le client Atlas et encaisse 100 MAD.', 'instruction'],
+    ['Cherche le client Atlas chèque RB-571.', 'instruction'],
     ['Cherche le client Atlas et enregistre le solde de cette facture référence RB-571.', 'instruction'],
     ['Saisis le règlement de cette facture par virement.', 'payment_handoff'],
     ['سجّل تحصيل هذه الفاتورة نقداً.', 'payment_handoff'],
