@@ -196,7 +196,11 @@ export const inboxReclassify = defineOp({
  */
 export const inboxCreateDraft = defineOp({
   name: 'inbox.create_draft',
-  input: z.strictObject({ id: Id, supplierId: Id.nullable().default(null) }),
+  input: z.strictObject({
+    id: Id, supplierId: Id.nullable().default(null),
+    clientEventId: Id.optional(),
+    expected: z.strictObject({ fields: InboxFields, supplier: z.string().min(1).max(200), fileId: Id }).optional(),
+  }).refine(i => (i.clientEventId === undefined) === (i.expected === undefined)),
   output: IdAnswer,
 });
 
