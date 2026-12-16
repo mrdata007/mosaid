@@ -59,7 +59,7 @@
   "install": {
     "title": "Installer Mosaid sur le téléphone",
     "intro": "Mettez Mosaid sur l’écran d’accueil, comme une application.",
-    "whyTitle": "Pourquoi installer ?",
+    "whyTitle": "Avantages de l’installation",
     "why": {
       "full": "S’ouvre en plein écran",
       "fast": "Plus rapide à ouvrir",

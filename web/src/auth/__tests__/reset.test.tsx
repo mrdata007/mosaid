@@ -1,4 +1,4 @@
-// 0194 S4 "Mot de passe oublié ?" (built, switched off): the link is hidden unless the server clearly says it can
+// 0194 S4 "Mot de passe oublié" (built, switched off): the link is hidden unless the server clearly says it can
 // send e-mail codes (default hidden, any failure hidden); the reset screens (contact -> code + new password ->
 // done, nothing signed in). Invented addresses and passwords only.
 import { render, screen, waitFor } from '@testing-library/react';
@@ -15,7 +15,7 @@ const MAIL = 'salma.exemple@exemple.test';
 const ok: Answer = { status: 200, body: { ok: true } };
 const session = (state: string): Answer => ({ status: 200, body: { state } });
 const fail = (status: number, code: string, extra: Record<string, unknown> = {}): Answer => ({ status, body: { code, ...extra } });
-const LINK = 'Mot de passe oublié ?';
+const LINK = 'Mot de passe oublié';
 
 function setup(routes: RouteFixtures) {
   const transport = fixtureTransport([], routes);
@@ -42,7 +42,7 @@ afterEach(() => {
   logSpies.splice(0).forEach((s) => s.mockRestore());
 });
 
-describe('"Mot de passe oublié ?" is hidden unless the server says sending works', () => {
+describe('"Mot de passe oublié" is hidden unless the server says sending works', () => {
   it.each([
     ['not answered (route missing: an older server)', undefined],
     ['available: false (no e-mail provider, today)', { status: 200, body: { available: false } }],

@@ -445,7 +445,7 @@ describe('Nouvelle personne', () => {
     expect(calls('POST /v1/files')).toHaveLength(0);
     expect(calls('people.create')[0]!.input).toEqual({ displayName: 'Salma Comptable', phone: '+212622334455', roleId: ROLE.chef, facePhotoPath: null });
     // a person just added: the next step is asked (give the access, or later)
-    expect(await screen.findByRole('heading', { name: "Enregistré. Comment donner l'accès à Salma Comptable ?" })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: "Accès de Salma Comptable" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/a/parametres/nouvel-utilisateur');
     await user.click(screen.getByRole('button', { name: 'Plus tard' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${uid(101)}`));

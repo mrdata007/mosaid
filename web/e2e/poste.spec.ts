@@ -1,6 +1,6 @@
 // Poste de travail (Mosaid only, no Odoo reference, gate 3 baselines only) in the built app, every op answered by
 // the invented shop-floor server; photos are plain drawn SVGs (no picture of anybody), faces are initials. Phone
-// width first (the shared shop phone), desktop too. Worker day: the tile -> "Qui êtes-vous ?" -> Mon travail ->
+// width first (the shared shop phone), desktop too. Worker day: the tile -> "Sélection du profil" -> Mon travail ->
 // Commencer the next job -> Terminé -> the run -> Matière utilisée (a proposed line) -> back to the run; reload and
 // back keep the worker and the screen (URL).
 import { expect, test, type Page } from './settled';
@@ -42,7 +42,7 @@ test.describe('Poste de travail', () => {
     const seen = await open(page, '/');
     await page.getByRole('link', { name: 'Poste de travail', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/poste\/travail/);
-    await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sélection du profil' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Ouvriers' }).getByRole('button')).toHaveCount(4);
     await settle(page);
     await expect(page).toHaveScreenshot('poste-who.png');

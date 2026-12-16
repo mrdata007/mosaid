@@ -88,7 +88,7 @@ describe('W4-9 OwnerTransferBox & single-owner rule', () => {
     await user.selectOptions(demoteSelect, ROLE.admin);
     await user.click(screen.getByRole('button', { name: 'Proposer le transfert' }));
 
-    const dlg = await screen.findByRole('dialog', { name: 'Transférer la propriété ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Transférer la propriété' });
     expect(within(dlg).getByText(/Karim Exemple/)).toBeInTheDocument();
     await user.click(within(dlg).getByRole('button', { name: "Confirmer l'envoi" }));
 
@@ -169,7 +169,7 @@ describe('W4-9 OwnerTransferBox & single-owner rule', () => {
     await user.selectOptions(screen.getByLabelText('Votre futur rôle'), ROLE.admin);
     await user.click(screen.getByRole('button', { name: 'Proposer le transfert' }));
 
-    const dlg = await screen.findByRole('dialog', { name: 'Transférer la propriété ?' });
+    const dlg = await screen.findByRole('dialog', { name: 'Transférer la propriété' });
     await user.click(within(dlg).getByRole('button', { name: "Confirmer l'envoi" }));
 
     expect(

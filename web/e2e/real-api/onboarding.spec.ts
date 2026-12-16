@@ -169,7 +169,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
     const recoveryPage = await recovered.newPage();
     const recoveryRequests = watchWelcome(recoveryPage);
     await recoveryPage.goto('/');
-    await recoveryPage.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }).click();
+    await recoveryPage.getByRole('button', { name: 'Récupérer l’accès du propriétaire' }).click();
     await recoveryPage.getByLabel('Téléphone ou e-mail').fill(ownerSheet.login);
     await recoveryPage.getByRole('button', { name: 'Recevoir un code' }).click();
     await expect(recoveryPage.getByLabel('Code reçu')).toBeVisible();
@@ -290,7 +290,7 @@ test('a blocked owner can change guide flags and open offers while business writ
 test('shared face selection and a rejected PIN do not welcome, sessions stay distinct when switching people', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto(`/enrol#c=${fixture().shared}`);
-  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sélection du profil' })).toBeVisible();
   for (const name of ['Samira Exemple', 'Yanis Exemple']) {
     const photo = page.getByRole('button', { name }).locator('img');
     await expect(photo).toHaveJSProperty('naturalWidth', 96);

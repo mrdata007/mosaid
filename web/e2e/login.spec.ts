@@ -16,7 +16,7 @@ async function open(page: Page, login: () => { status: number; body: unknown } =
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Connexion à Mosaid' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mot de passe oublié ?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mot de passe oublié' })).toBeVisible();
 }
 
 test('keyboard order: language, identifier, password, show password, Continuer, forgotten password, owner recovery', async ({ page }) => {
@@ -28,8 +28,8 @@ test('keyboard order: language, identifier, password, show password, Continuer, 
     page.getByLabel('Mot de passe', { exact: true }),
     page.getByRole('button', { name: 'Afficher le mot de passe' }),
     page.getByRole('button', { name: 'Continuer' }),
-    page.getByRole('button', { name: 'Mot de passe oublié ?' }),
-    page.getByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }),
+    page.getByRole('button', { name: 'Mot de passe oublié' }),
+    page.getByRole('button', { name: 'Récupérer l’accès du propriétaire' }),
   ];
   await page.getByRole('button', { name: 'العربية' }).focus();
   for (const el of order) {

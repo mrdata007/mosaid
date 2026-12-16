@@ -253,12 +253,12 @@ describe('the AI pop-up', () => {
   }
   const later = (kind: string) => localStorage.setItem('mosaid.v1.terms.aiData.noticeSeen', JSON.stringify([kind + ':1']));
 
-  it('the owner: "Activer l\'assistant IA ?", the version\'s pop-up text; "Plus tard" runs nothing', async () => {
+  it('the owner: "Activation de Mosaid IA", the version\'s pop-up text; "Plus tard" runs nothing', async () => {
     ran = 0;
     later('ai_data');
     const { user, posted } = setup(answer({ docs: [doc('ai_data', 'f', 'owner')] }), ok, <AiButton />);
     await user.click(await screen.findByRole('button', { name: 'Fonction IA' }));
-    const dialog = await screen.findByRole('dialog', { name: "Activer l'assistant IA ?" });
+    const dialog = await screen.findByRole('dialog', { name: "Activation de Mosaid IA" });
     expect(within(dialog).getByText('FIXTURE fenêtre IA')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Plus tard' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -271,20 +271,20 @@ describe('the AI pop-up', () => {
     later('ai_data');
     const { user, posted } = setup(answer({ docs: [doc('ai_data', 'f', 'owner')] }), [pinRequired, ok], <AiButton />);
     await user.click(await screen.findByRole('button', { name: 'Fonction IA' }));
-    await user.click(within(await screen.findByRole('dialog', { name: "Activer l'assistant IA ?" })).getByRole('button', { name: 'Activer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Activation de Mosaid IA" })).getByRole('button', { name: 'Activer' }));
     await typePin(user);
     await waitFor(() => expect(ran).toBe(1));
     expect(posted()).toEqual([{ kind: 'ai_data', version: 1, lang: 'fr', sha256: SHA('f') }, { kind: 'ai_data', version: 1, lang: 'fr', sha256: SHA('f') }]);
     await user.click(screen.getByRole('button', { name: 'Fonction IA' }));
     expect(ran).toBe(2);
-    expect(screen.queryByRole('dialog', { name: "Activer l'assistant IA ?" })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: "Activation de Mosaid IA" })).toBeNull();
   });
 
   it('not the owner: "Demandez au gérant d\'activer l\'assistant IA."', async () => {
     ran = 0;
     const { user } = setup(answer({ isOwner: false, docs: [] }), ok, <AiButton />);
     await user.click(await screen.findByRole('button', { name: 'Fonction IA' }));
-    const dialog = await screen.findByRole('dialog', { name: "Activer l'assistant IA ?" });
+    const dialog = await screen.findByRole('dialog', { name: "Activation de Mosaid IA" });
     expect(within(dialog).getByText("Demandez au gérant d'activer l'assistant IA.")).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Activer' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: "D'accord" }));

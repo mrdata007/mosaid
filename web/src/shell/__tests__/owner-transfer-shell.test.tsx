@@ -93,7 +93,7 @@ describe('W4-9 shell notices + /profil owner transfer confirmation', () => {
     // S2-1: one tap only opens the confirmation; nothing is sent.
     await user.click(screen.getByRole('button', { name: 'Accepter la propriété' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Devenir propriétaire ?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Devenir propriétaire')).toBeInTheDocument();
     expect(within(dialog).getByText(/Samir Démo prendra le rôle/)).toBeInTheDocument();
     expect(transport.calls.filter((c) => c.name === 'company.owner_transfer_confirm')).toHaveLength(0);
     // "Annuler" closes it, still nothing sent.

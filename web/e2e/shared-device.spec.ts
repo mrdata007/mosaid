@@ -40,7 +40,7 @@ test('shared device: faces -> tap -> PIN -> app -> logout -> faces again', async
   });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sélection du profil' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Karim Exemple' })).toBeVisible();
 
   // Wrong person first: back to the faces.
@@ -67,5 +67,5 @@ test('shared device: faces -> tap -> PIN -> app -> logout -> faces again', async
 
   await page.getByRole('button', { name: 'Menu utilisateur' }).click();
   await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
-  await expect(page.getByRole('heading', { name: 'Qui êtes-vous ?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sélection du profil' })).toBeVisible();
 });

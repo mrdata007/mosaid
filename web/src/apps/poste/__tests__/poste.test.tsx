@@ -1,7 +1,7 @@
 // Poste de travail over the invented shop-floor server: the tile by right, the whole flow (face -> next job
 // Commencer -> Pause -> Commencer -> Terminé -> the run -> Matière utilisée sent as a proposed line), a tap already
 // made elsewhere said in words (nothing written), refusals in plain French with the same event id after a network
-// failure, the empty / error states and the return to "Qui êtes-vous ?" after 60 s untouched.
+// failure, the empty / error states and the return to "Sélection du profil" after 60 s untouched.
 import { mePermissions, shopfloorBoard, stepsRecord } from '@erp/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -67,7 +67,7 @@ describe('Poste de travail by right', () => {
 describe('the worker day', () => {
   it('face -> Commencer the next job -> Pause -> Commencer -> Terminé -> the run -> material proposed', async () => {
     const { user, calls, router, s, ops } = renderAt(BASE);
-    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sélection du profil' })).toBeInTheDocument();
     const grid = screen.getByRole('list', { name: 'Ouvriers' });
     expect(within(grid).getAllByRole('button').map((b) => b.textContent)).toEqual(['HHamid Tazi', 'KKhadija Alami', 'RRachid Fassi', 'YYoussef Amrani']);
     await user.click(within(grid).getByRole('button', { name: 'Youssef Amrani' }));
@@ -172,7 +172,7 @@ describe('the worker day', () => {
     await waitFor(() => expect(within(stepRow('Soudure')).getByRole('button', { name: 'Pause' })).toBeInTheDocument());
     expect(within(stepRow('Soudure')).getByText('Youssef')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Changer' }));
-    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sélection du profil' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
   });
 
@@ -254,14 +254,14 @@ describe('states', () => {
     expect(await screen.findByRole('region', { name: 'Prochain travail' })).toBeInTheDocument();
   });
 
-  it('a worker id that is not a face: back to "Qui êtes-vous ?"', async () => {
+  it('a worker id that is not a face: back to "Sélection du profil"', async () => {
     renderAt(`${BASE}?w=00000000-0000-4000-8092-999999999999`);
-    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sélection du profil' })).toBeInTheDocument();
   });
 });
 
 describe('shared phone', () => {
-  it('60 s without a touch -> back to "Qui êtes-vous ?"; a touch starts the 60 s again', async () => {
+  it('60 s without a touch -> back to "Sélection du profil"; a touch starts the 60 s again', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
     vi.setSystemTime(new Date(POSTE_NOW));
     const { router } = renderAt(`${BASE}?w=${ME.id}`);
@@ -271,7 +271,7 @@ describe('shared phone', () => {
     act(() => vi.advanceTimersByTime(IDLE_MS - 5_000));
     expect(router.state.location.search).toBe(`?w=${ME.id}`);
     act(() => vi.advanceTimersByTime(5_000));
-    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sélection du profil' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
   });
 });

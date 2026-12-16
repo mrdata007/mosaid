@@ -4,7 +4,7 @@
     "travail": "Mon travail"
   },
   "who": {
-    "title": "Qui êtes-vous ?",
+    "title": "Sélection du profil",
     "help": "Choisissez votre nom ou votre photo.",
     "grid": "Ouvriers",
     "empty": "Aucun ouvrier.",

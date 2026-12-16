@@ -1,4 +1,4 @@
-// 0194 S4 in the built app, the API answered by fixtures (invented people and passwords): "Mot de passe oublié ?"
+// 0194 S4 in the built app, the API answered by fixtures (invented people and passwords): "Mot de passe oublié"
 // stays hidden unless the server says it can send e-mail codes (today: no provider, hidden), and a signed-in
 // person changes his password from Mon profil (PIN asked again, then the change).
 import { expect, test, type Page } from '@playwright/test';
@@ -19,21 +19,21 @@ async function nothingKept(page: Page, secrets: string[]) {
   }
 }
 
-test('"Mot de passe oublié ?" hidden: no answer (older server) and available: false (no e-mail provider)', async ({ page }) => {
+test('"Mot de passe oublié" hidden: no answer (older server) and available: false (no e-mail provider)', async ({ page }) => {
   for (const routes of [noDevice, { ...noDevice, 'POST /v1/web/password/reset/available': { status: 200, body: { available: false } } }]) {
     const seen = await mockApi(page, { routes });
     await page.goto('/');
     await expect(page.getByLabel('Identifiant')).toBeVisible();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/web/password/reset/available').length).toBe(1);
-    await expect(page.getByRole('button', { name: 'Mot de passe oublié ?' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mot de passe oublié' })).toHaveCount(0);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
 
-test('"Mot de passe oublié ?" shown only when the server says available: true; it opens the reset screen', async ({ page }) => {
+test('"Mot de passe oublié" shown only when the server says available: true; it opens the reset screen', async ({ page }) => {
   await mockApi(page, { routes: { ...noDevice, 'POST /v1/web/password/reset/available': { status: 200, body: { available: true } } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  await page.getByRole('button', { name: 'Mot de passe oublié' }).click();
   await expect(page.getByRole('heading', { name: 'Mot de passe oublié' })).toBeVisible();
   await expect(page.getByLabel('E-mail du compte')).toBeVisible();
 });

@@ -779,7 +779,7 @@ describe('one true reason when writing to Mosaid IA is not possible', () => {
     });
     onlyReason(dialog, 'consent');
     await user.click(within(dialog).getByRole('button', { name: 'Voir le texte' }));
-    expect(await screen.findByRole('dialog', { name: "Activer l'assistant IA ?" })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: "Activation de Mosaid IA" })).toBeInTheDocument();
   });
 
   it('2. switch off (live case: budgetBlocked + 100 % in the status): the switch message, a way to it, no bar', async () => {

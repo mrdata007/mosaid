@@ -25,7 +25,7 @@ test('owner initiates and cancels transfer in Paramètres (with PIN) and cannot 
   await page.getByLabel('Votre futur rôle').selectOption(ROLE.admin);
   await page.getByRole('button', { name: 'Proposer le transfert' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Transférer la propriété ?' });
+  const dialog = page.getByRole('dialog', { name: 'Transférer la propriété' });
   await dialog.getByRole('button', { name: "Confirmer l'envoi" }).click();
 
   const pinDlg = page.getByRole('dialog', { name: 'Confirmez avec votre code PIN' });
@@ -124,7 +124,7 @@ test('nominee sees notice, opens /profil on 375px phone, and accepts ownership w
 
   // One tap only opens the confirmation; the transfer is sent from its primary button.
   await page.getByRole('button', { name: 'Accepter la propriété' }).click();
-  const askDlg = page.getByRole('dialog', { name: 'Devenir propriétaire ?' });
+  const askDlg = page.getByRole('dialog', { name: 'Devenir propriétaire' });
   await expect(askDlg.getByText(/Samir Démo prendra le rôle/)).toBeVisible();
   expect(pinAsked).toBe(false);
   await askDlg.getByRole('button', { name: 'Accepter la propriété' }).click();

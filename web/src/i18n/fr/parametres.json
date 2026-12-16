@@ -5,7 +5,7 @@
   "emptyDocs": "Les documents seront consultables ici dès leur publication dans votre langue.",
   "sheetHelp": "La fiche remplace les identifiants temporaires. Le code sert à inscrire un appareil.",
   "languageScope": "Langue de l’interface Mosaid",
-  "connectHow": "Comment connecter un assistant ?",
+  "connectHow": "Connexion d’un assistant",
   "connectDetails": "Démarrez la connexion depuis votre assistant, puis vérifiez les droits demandés sur la page de consentement Mosaid.",
   "aiEmpty": {
     "mine": "Aucun assistant connecté",
@@ -93,7 +93,7 @@
     "demoteHelp": "Un seul propriétaire à la fois : vous prendrez ce rôle dès la confirmation.",
     "noPinWarn": "Cette personne n'a pas encore choisi son code PIN : elle devra activer son compte avant de confirmer.",
     "submit": "Proposer le transfert",
-    "confirmTitle": "Transférer la propriété ?",
+    "confirmTitle": "Transférer la propriété",
     "confirmBody": "Vous proposez de céder le rôle Propriétaire à {{name}}. Dès sa confirmation (avec son code PIN), vous deviendrez {{role}} et seul {{name}} pourra annuler ou transférer à nouveau.",
     "confirmButton": "Confirmer l'envoi",
     "cancel": "Annuler",
@@ -343,7 +343,7 @@
       "role_inactive": "Ce rôle est archivé."
     },
     "next": {
-      "title": "Enregistré. Comment donner l'accès à {{name}} ?",
+      "title": "Accès de {{name}}",
       "help": "La personne est ajoutée. Il reste à lui donner son accès : une fiche d'accès (identifiant et mot de passe provisoire) à lui remettre en main propre.",
       "give": "Donner l'accès",
       "later": "Plus tard",
@@ -380,7 +380,7 @@
     "forbidden": "Vous ne pouvez pas ajouter d'appareil pour cette personne."
   },
   "pinDialog": {
-    "which": "Sur quel appareil l'utilisateur choisira-t-il le nouveau code ?",
+    "which": "Appareil de création du nouveau code",
     "noDevice": "Aucun téléphone actif pour cette personne : ajoutez d'abord un appareil.",
     "cancel": "Annuler",
     "reset": {
