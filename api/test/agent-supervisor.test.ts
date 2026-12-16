@@ -160,9 +160,9 @@ describe('Mosaid IA supervisor', () => {
     },
   );
 
-  it('requests a missing quantity without allowing a guessed quantity to reach a proposal', async () => {
-    const { ask, events } = transcript([resolve(), quote()]);
-    await expect(planTurn(ask, 'جهّز عرض سعر لأطلس للمنتج S2.', undefined, tools)).rejects.toThrow('quantity');
+  it.each(['S2.', 'B.2+', 'Table Rouge.'])('asks for missing quantity before planning %s', async item => {
+    const { ask, events } = transcript([]);
+    await expect(planTurn(ask, 'جهّز عرض سعر لأطلس للمنتج ' + item, undefined, tools)).rejects.toThrow('quantity');
     expect(events).toEqual([]);
   });
 
