@@ -67,7 +67,7 @@ html[data-customer] .o-settings[data-bureau="settings"] {
   .o-settings__box:has(.o-settings__check:enabled) .o-settings__title { cursor: pointer; }
   .o-settings__desc { margin-block-start: var(--mo-s-2); opacity: 1; color: var(--mo-muted); }
   .o-settings__value { font-variant-numeric: tabular-nums; color: var(--mo-text); }
-  .o-settings__warning { color: var(--mo-warn-ink); }
+  .o-settings__warning { color: var(--o-color-warning-text); }
   .o-settings__link { color: var(--bureau-link); min-block-size: var(--bureau-hit); }
   .o-settings__link-icon { flex: none; }
   &:dir(rtl) .o-settings__link-icon { transform: scaleX(-1); }
