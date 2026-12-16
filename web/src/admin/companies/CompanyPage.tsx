@@ -198,7 +198,7 @@ export function CompanyView({ company, actions, onChanged }: { company: Company;
           </div>
           <div>
             <Field label={t('company.users')}>{formatCount(c.activeUsers)}</Field>
-            <Field label={t('company.logins')}>{t('company.loginsValue', { used: formatCount(c.activeLogins), max: formatCount(c.maxLogins) })}</Field>
+            <Field label={t('company.logins')}>{t('company.loginsValue', { used: formatCount(c.activeLogins), max: c.maxLogins === null ? '∞' : formatCount(c.maxLogins) })}</Field>
             <Field label={t('company.aiDocs')}>
               {c.extraAiDocs > 0
                 ? t('company.aiDocsValueExtra', {

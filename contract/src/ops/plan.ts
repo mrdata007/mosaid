@@ -68,7 +68,7 @@ export const PlanOffer = z.strictObject({
   /** 1518: the one-time setup fee of the tier (HT and TTC), charged on the first quarterly invoice, waived with a yearly one. */
   setupHtCentimes: z.number().int().default(0),
   setupTtcCentimes: z.number().int().default(0),
-  maxLogins: z.number().int(),
+  maxLogins: z.number().int().nullable(),
   monthlyAiDocs: z.number().int(),
 });
 /** setupDue (1518): the caller's company has never paid and is a trial, so its first quarterly invoice would carry the setup fee. */
@@ -196,7 +196,7 @@ export const planSummary = defineOp({
   input: z.strictObject({}),
   output: z.strictObject({
     planTier: PlanTier,
-    maxLogins: z.number().int(),
+    maxLogins: z.number().int().nullable(),
     activeLogins: z.number().int(),
     monthlyAiDocs: z.number().int(),
     extraAiDocs: z.number().int(),

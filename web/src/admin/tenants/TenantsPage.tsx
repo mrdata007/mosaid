@@ -256,7 +256,7 @@ export function TenantsPage() {
                     </span>
                   </td>
                   <td className="mo-tn-num">{r.paidUntil ? formatDay(r.paidUntil) : r.status === 'trial' && r.trialEndsOn ? formatDay(r.trialEndsOn) : ''}</td>
-                  <td data-num>{t('tenants.seatsValue', { used: formatCount(r.activeLogins), max: formatCount(r.maxLogins) })}</td>
+                  <td data-num>{t('tenants.seatsValue', { used: formatCount(r.activeLogins), max: r.maxLogins === null ? '∞' : formatCount(r.maxLogins) })}</td>
                   <td className="mo-tn-num">{r.lastActivityDay ? formatDay(r.lastActivityDay) : t('common.never')}</td>
                   <td>
                     <span className="mo-tn-actions">

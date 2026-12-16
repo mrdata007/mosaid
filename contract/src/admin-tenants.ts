@@ -49,7 +49,7 @@ export const AdminTenantRow = z.strictObject({
   ownerName: z.string().nullable(),
   ownerEmailMasked: z.string().nullable(),
   activeUsers: z.number().int(),
-  maxLogins: z.number().int(),
+  maxLogins: z.number().int().nullable(),
   activeLogins: z.number().int(),
   lastActivityDay: Day.nullable(),
   createdAt: z.string(),
@@ -118,7 +118,7 @@ export const AdminTenantOverviewAnswer = z.strictObject({
   graceUntil: Day.nullable(),
   billing: z.enum(['overdue', 'due_soon']).nullable(),
   seats: z.strictObject({
-    maxLogins: z.number().int(),
+    maxLogins: z.number().int().nullable(),
     activeLogins: z.number().int(),
     activeUsers: z.number().int(),
     totalUsers: z.number().int(),

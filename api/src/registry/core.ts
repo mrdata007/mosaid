@@ -297,7 +297,7 @@ export const CORE_ENTRIES = [
       if (!r) throw new ApiError(403, 'not_member');
       return {
         planTier: r.tier as 'atelier' | 'pro' | 'marches',
-        maxLogins: Number(r.max_logins),
+        maxLogins: r.max_logins === null ? null : Number(r.max_logins),
         activeLogins: Number(r.active_logins),
         monthlyAiDocs: Number(r.monthly_ai_docs),
         extraAiDocs: Number(r.extra_ai_docs),

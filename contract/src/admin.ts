@@ -221,7 +221,7 @@ export const AdminCompanyRow = z.strictObject({
   quotaBytes: z.number().int(),
   // plans
   planTier: PlanTier,
-  maxLogins: z.number().int(),
+  maxLogins: z.number().int().nullable(),
   activeLogins: z.number().int(),
   monthlyAiDocs: z.number().int(),
   extraAiDocs: z.number().int(),

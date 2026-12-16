@@ -46,3 +46,73 @@ it('charges one logical turn and retains costs on both attempts without prompt c
   expect(rows).toEqual([{ units: 1, cost: 6420, prompt: 1200, thoughts: 300 }]);
   await expect(db.asUser(c.as('owner'), q => q('SELECT * FROM app.ai_credit_ledger'))).rejects.toThrow();
 });
+
+it('grants prepaid credits once per admin event and rejects tenant grants', async () => {
+  const c = await seedInvoicing(db, 'Pack');
+  const event = randomUUID();
+  const sql = 'SELECT app.admin_grant_credit_pack($1,$2,$3)::int AS bonus';
+  const grant = (pack: string) => db.asAdmin(q => q(sql,[c.co.companyId,event,pack]));
+  await expect(db.asUser(c.as('owner'),q => q(sql,[c.co.companyId,event,'pack_boost']))).rejects.toThrow();
+  expect(await grant('pack_boost')).toEqual([{ bonus: 1000 }]);
+  expect(await grant('pack_boost')).toEqual([{ bonus: 1000 }]);
+  await expect(grant('pack_pro')).rejects.toThrow('invalid_event');
+});
+
+it('warns at the spend threshold, pauses at the hard cap and reopens on a pack', async () => {
+  const c = await seedInvoicing(db, 'Spend');
+  await db.asAdmin(q => q("UPDATE companies SET plan_state='active',plan_tier='pro' WHERE id=$1",[c.co.companyId]));
+  const status = async () => (await db.asUser(c.as('owner'),q => q<{state: Record<string,unknown>}>(
+    'SELECT app.ai_credits_status() AS state')))[0]!.state;
+  const charge = (n: number) => db.asAdmin(q => q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,
+    output_tokens,cost_micro_usd,outcome) VALUES ($1,$2,'text_chat','gemini-4-hydrogen',1,1,$3,'ok')`,
+    [c.co.companyId,c.co.userIds.owner,n]));
+  expect(await status()).toMatchObject({ currentTier:'pro', baseCredits:5500, xhighAllowed:true });
+  await charge(17_600_000);
+  expect(await status()).toMatchObject({ usedCredits:1, pctUsed:80, throttleState:'warning_80', xhighAllowed:false });
+  await charge(4_400_000);
+  expect(await status()).toMatchObject({ pctUsed:100, throttleState:'exhausted' });
+  await db.asAdmin(q => q("SELECT app.admin_grant_credit_pack($1,$2,'pack_pro')",[c.co.companyId,randomUUID()]));
+  const after = await status();
+  expect(after).toMatchObject({ pctUsed:64, throttleState:'ok', bonusCredits:3000, totalCredits:8500, xhighAllowed:true });
+  expect(JSON.stringify(after)).not.toMatch(/token|usd|cost/i);
+});
+
+it.each(['monthly','annual'])('carries unspent packs and only annual base credits for 30 days (%s)', async cycle => {
+  const c = await seedInvoicing(db, 'Rollover ' + cycle);
+  const id = c.co.companyId;
+  await db.asAdmin(async q => {
+    await q("UPDATE companies SET plan_state='active',plan_tier='atelier' WHERE id=$1",[id]);
+    await q("INSERT INTO app.tenant_subscriptions VALUES ($1,$2,'cmi',$3)",[id,cycle,cycle==='annual'?12:1]);
+    await q(`INSERT INTO app.ai_credit_periods(company_id,starts_on,is_trial,base_credits,bonus_credits,annual)
+      VALUES ($1, (date_trunc('month',app._casablanca_day(now())) - interval '1 month')::date, false,2000,1000,$2)`,[id,cycle==='annual']);
+  });
+  const status = async () => (await db.asUser(c.as('owner'),q => q<{state: Record<string,unknown>}>(
+    'SELECT app.ai_credits_status() AS state')))[0]!.state;
+  const {day} = (await db.asAdmin(q=>q<{day:number}>('SELECT extract(day from app._casablanca_day(now()))::int AS day')))[0]!;
+  expect(await status()).toMatchObject({ currentTier:'basic', baseCredits:2000, bonusCredits:1000,
+    rolloverCredits:cycle==='annual' && day<=30 ? 2000 : 0, xhighAllowed:false });
+  await db.asAdmin(q=>q('SELECT app._credit_period($1)',[id]));
+  await db.asAdmin(q=>q('UPDATE app.ai_credit_periods SET carry_expires_on=app._casablanca_day(now()) WHERE company_id=$1',[id]));
+  expect(await status()).toMatchObject({rolloverCredits:0, bonusCredits:1000});
+});
+
+it('refuses overcommitted units and spend independently and rejects basic xhigh',async () => {
+  const c = await seedInvoicing(db,'Guard');
+  await db.asAdmin(q=>q("UPDATE companies SET plan_state='active',plan_tier='atelier' WHERE id=$1",[c.co.companyId]));
+  const guard = (level:string, units:number, cost:number) => db.asAdmin(q=>q(
+    'SELECT app._credit_guard($1,$2,1,$3,$4) AS level',[c.co.companyId,level,units,cost]));
+  await expect(guard('xhigh',0,0)).rejects.toThrow('ai_xhigh_disabled');
+  await expect(guard('low',2000,0)).rejects.toThrow('ai_budget_exceeded');
+  await expect(guard('low',0,8_000_000)).rejects.toThrow('ai_budget_exceeded');
+  expect(await guard('low',1999,7_999_999)).toEqual([{level:'low'}]);
+});
+
+it('computes a trial balance across calendar boundaries without creating state on a status read', async () => {
+  const c = await seedInvoicing(db,'Trial');
+  const id = c.co.companyId;
+  await db.asAdmin(q => q("UPDATE companies SET plan_state='trial',trial_ends_on=app._casablanca_day(now())+7 WHERE id=$1",[id]));
+  const status = await db.asUser(c.as('owner'),q=>q<{s:unknown}>('SELECT app.ai_credits_status() AS s'));
+  expect(status[0]!.s).toMatchObject({currentTier:'trial',totalCredits:200,xhighAllowed:false,multiUserRolesAllowed:false});
+  expect(await db.asAdmin(q=>q('SELECT * FROM app.ai_credit_periods WHERE company_id=$1',[id]))).toEqual([]);
+  await expect(db.asAdmin(q=>q("SELECT app._credit_guard($1,'xhigh',1,0,0)",[id]))).rejects.toThrow('ai_xhigh_disabled');
+});

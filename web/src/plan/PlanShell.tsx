@@ -356,7 +356,7 @@ export function SubscriptionPage() {
                   </p>
                 )}
                 <ul className="o-offer__included">
-                  <li>{t('offers.logins', { count: o.maxLogins })}</li>
+                  {o.maxLogins !== null && <li>{t('offers.logins', { count: o.maxLogins })}</li>}
                   <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
                 </ul>
                 {href && (
