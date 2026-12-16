@@ -51,6 +51,9 @@ describe('Mosaid IA supervisor', () => {
 
   it.each([
     'Crée le client Atlas en tant que particulier', 'Crée le client Riad tel 0600000000',
+    'Crée le client nommé Léon STP !', 'Crée le client nommé Léon STP  .', 'Crée le client Léon svp !',
+    'Crée le client Riad numéro 06 00 00 00 00', 'Crée le client Riad 06-00-00-00-00',
+    'Crée le client Riad ٠٦ ١٢ ٣٤ ٥٦ ٧٨', 'Crée le client Riad 0 6 0 0 0 0 0 0 0 0',
     'Crée le client nommé Léon STP.', 'Crée le client Atlas ٠٦٠٠٠٠٠٠٠٠', 'Crée le client Riad telephone 123',
     'Crée un client', 'Crée le client Atlas ou Riad', 'Crée le client Atlas puis prépare un devis',
     'Crée le client Atlas à Rabat', 'Crée le client comme le précédent', 'Crée le client Atlas téléphone 0123456789',
