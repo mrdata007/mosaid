@@ -8,7 +8,8 @@ import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
 import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
-import type { RouteTable } from './ai/router/types.js';
+import { ENDPOINT_KEY_ENV_RE, loadEndpoints } from './ai/router/endpoints.js';
+import type { EndpointTable, RouteTable } from './ai/router/types.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -189,8 +190,8 @@ const EnvSchema = z.object({
   PORTAL_PDF_MAX_PER_MIN: z.coerce.number().int().min(1).default(15),
   // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
   // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
-  // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
-  // table yet: no workflow is routed through it before Ali's go after the launch.
+  // it uses today. Checked at start (a bad entry names the workflow, never a value).
+  AI_ENDPOINTS: z.string().optional(),
   AI_ROUTES: z.string().optional(),
   // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
   // prices the database already knows.
@@ -346,8 +347,11 @@ export interface Config {
   portalIpMax?: number;
   /** W5-7 Customer portal: per-session PDF/file downloads per minute; absent = 15. */
   portalPdfMaxPerMin?: number;
-  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
+  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. */
   aiRoutes?: RouteTable;
+  aiEndpoints?: EndpointTable;
+  aiProduction?: boolean;
+  aiEndpointKey?: (name: string) => string | undefined;
   /** AI model router price table (AI_PRICES over the defaults). */
   aiPrices?: Record<string, Price>;
 }
@@ -513,15 +517,22 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   let aiRoutes: RouteTable | undefined;
   let aiPrices: Record<string, Price> | undefined;
+  const production = e.NODE_ENV === 'production';
+  let aiEndpoints: EndpointTable = new Map();
   try {
-    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
+    aiEndpoints = loadEndpoints(e.AI_ENDPOINTS, { production });
   } catch {
-    bad.push('AI_ROUTES');
+    bad.push('AI_ENDPOINTS');
   }
   try {
     aiPrices = loadPrices(e.AI_PRICES);
   } catch {
     bad.push('AI_PRICES');
+  }
+  try {
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production, endpoints: aiEndpoints, ...(aiPrices ? { prices: aiPrices } : {}) });
+  } catch {
+    bad.push('AI_ROUTES');
   }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
@@ -580,6 +591,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(portalPepper !== undefined ? { portalPepper } : {}),
     portalIpMax: e.PORTAL_IP_MAX_PER_MIN,
     portalPdfMaxPerMin: e.PORTAL_PDF_MAX_PER_MIN,
+    aiEndpoints,
+    aiProduction: production,
+    ...(aiEndpoints.size ? {
+      aiEndpointKey: (name: string) => ENDPOINT_KEY_ENV_RE.test(name) && Object.hasOwn(env, name) ? env[name] : undefined,
+    } : {}),
     ...(aiRoutes !== undefined ? { aiRoutes } : {}),
     ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),

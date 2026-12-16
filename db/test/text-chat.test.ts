@@ -1,6 +1,7 @@
 // 0850: Mosaid IA text chat database tests (switch, grants, worst case, immutable tool guard,
 // tool limits, turn limits, budget reserve).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { seedCompany, type SeededCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
@@ -61,7 +62,8 @@ describe('0850 text chat SQL', () => {
 
     const fns = await t.asAdmin((q) =>
       q<{ name: string; app_user: boolean; pub: boolean }>(`
-        SELECT p.proname AS name, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
+        SELECT CASE WHEN p.proname = 'text_chat_begin' THEN p.proname || '(' || oidvectortypes(p.proargtypes) || ')'
+                    ELSE p.proname::text END AS name, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
                EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS pub
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'app' AND p.proname IN ('set_company_text_chat', 'text_chat_status', 'text_chat_begin', 'text_chat_finish')
@@ -69,7 +71,8 @@ describe('0850 text chat SQL', () => {
     );
     expect(fns.map((f) => [f.name, f.app_user, f.pub])).toEqual([
       ['set_company_text_chat', true, false],
-      ['text_chat_begin', true, false],
+      ['text_chat_begin(text, integer, integer)', true, false],
+      ['text_chat_begin(text, integer, integer, uuid)', true, false],
       ['text_chat_finish', true, false],
       ['text_chat_status', true, false],
     ]);
@@ -99,6 +102,25 @@ describe('0850 text chat SQL', () => {
 
     const fin = (await t.asUser(owner(), (q) => q<{ c: string }>(`SELECT app.text_chat_finish($1, 1000, 200, 'ok')::text AS c`, [MODEL])))[0]!;
     expect(Number(fin.c)).toBe(1000 * 3 + 200 * 15);
+
+    // One legacy question and one two-model question must survive a raw migration replay.
+    for (const model of [MODEL, 'gemini-4-hydrogen']) {
+      await t.asAdmin(q => q("SELECT auth.text_chat_finish_by_token($1, $2, 100, 20, 'ok', $3::uuid)", [tokenHash, model, CONV]));
+    }
+    const usage = () => t.asAdmin(q => q("SELECT * FROM public.ai_usage WHERE company_id=$1 AND task='text_chat' ORDER BY id", [A.companyId]));
+    const before = await usage();
+    expect(before).toHaveLength(3);
+    const admission = (limit: number, turn: string | null) => t.asUser(owner(), q =>
+      q("SELECT limited FROM app.text_chat_begin($1, 100, $2, $3::uuid)", [MODEL, limit, turn]));
+    const checkLimits = async () => {
+      expect(await admission(2, null)).toEqual([{ limited: 'rate_limited' }]);
+      expect(await admission(2, CONV)).toEqual([{ limited: null }]);
+      expect(await admission(3, null)).toEqual([{ limited: null }]);
+    };
+    await checkLimits();
+    await t.db.exec(readFileSync(new URL('../migrations/1542_text_chat_turn_accounting.sql', import.meta.url), 'utf8'));
+    expect(await usage()).toEqual(before);
+    await checkLimits();
   });
 
   it('audits text tools in ai_tool_calls, freezes text_conversation_id, and enforces per-minute limit', async () => {

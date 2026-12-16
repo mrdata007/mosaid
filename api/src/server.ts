@@ -171,6 +171,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
   const inboxPublicAvailable = (config.inboxPublic ?? 'off') === 'on' && Boolean(config.inboxLinkSecret);
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
+  const textModel = textChat === 'off' ? null : deps.textChatClient?.modelFor?.([]);
   const registry = withInboxPublic(
     withInstallApp(
       withFinanceAgent(
@@ -181,7 +182,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
             monthMinutes: voiceCaps.monthMinutes,
           }),
           {
-            available: textChat !== 'off',
+            available: textModel !== null,
+            model: textModel,
             inboxReaderAvailable,
           },
         ),
