@@ -44,9 +44,9 @@ const phone = () => size() === 'phone';
 const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`);
 const tab = (page: Page, name: string) => page.getByRole('group', { name: 'Listes d’avis' }).getByRole('button', { name });
 const cards = (page: Page) => page.getByRole('article');
-const why = (page: Page) => page.getByRole('region', { name: 'Pourquoi cet avis vous est recommandé' });
+const why = (page: Page) => page.getByRole('region', { name: 'Motifs de la recommandation' });
 
-test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
+test.describe('M-MP-07 / 08 / 91 Avis recommandés', () => {
   test('profile -> ranked feed -> detail -> Masquer -> Masqués -> Suivre -> Suivis -> Créer l’appel d’offres; an alert shows its count', async ({ page }) => {
     test.setTimeout(150_000);
     const seen = await reco(page, { reco: { noProfile: true, noAlerts: true } });
@@ -73,7 +73,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // the ranked feed
     await page.goto('/a/marches/recommandes');
-    // 0505: Pour vous = très bon and à étudier only (the weak notice stays in Avis publiés)
+    // 0505: Recommandés = très bon and à étudier only (the weak notice stays in Avis publiés)
     await expect(cards(page)).toHaveCount(4);
     expect(await cards(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth]);
     await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bonne correspondance')).toBeVisible();
@@ -88,7 +88,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // Masquer, with a reason
     await page.getByRole('article', { name: RECO_REFS.second }).getByRole('button', { name: 'Masquer' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
+    const dialog = page.getByRole('dialog', { name: 'Masquer l’avis' });
     await dialog.getByLabel('Motif (facultatif)').selectOption('trop_loin');
     await dialog.getByRole('button', { name: 'Masquer' }).click();
     await expect(page.getByRole('article', { name: RECO_REFS.second })).toHaveCount(0);
@@ -97,14 +97,14 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     await expect(page.getByRole('article', { name: RECO_REFS.second })).toContainText('Masqué le 19/11/2026 10:05 · Trop loin');
 
     // Suivre -> Suivis
-    await tab(page, 'Pour vous').click();
+    await tab(page, 'Recommandés').click();
     await page.getByRole('article', { name: RECO_REFS.third }).getByRole('button', { name: 'Suivre' }).click();
     await expect(page.getByRole('article', { name: RECO_REFS.third })).toHaveCount(0);
     await tab(page, 'Suivis').click();
     await expect(page.getByRole('article', { name: RECO_REFS.third }).getByRole('button', { name: 'Ne plus suivre' })).toBeVisible();
 
     // an alert: created, its count shown
-    await tab(page, 'Pour vous').click();
+    await tab(page, 'Recommandés').click();
     await page.locator('.o-mp-reco-options > summary').click();
     const alerts = page.getByRole('region', { name: 'Mes alertes' });
     await alerts.getByRole('button', { name: 'Créer une alerte' }).click();

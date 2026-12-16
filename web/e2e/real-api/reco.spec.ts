@@ -59,11 +59,11 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await expect(other).toBeVisible();
   await expect(top.getByText(/correspondance/i).first()).toBeVisible();
   await expect(top.getByText(/critères sur \d+ correspondent/)).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Pourquoi cet avis vous est recommandé' }).getByText(/^Score \d+ \/ 100/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Motifs de la recommandation' }).getByText(/^Score \d+ \/ 100/)).toBeVisible();
 
   // Masquer with a reason -> Masqués
   await other.getByRole('button', { name: 'Masquer' }).click();
-  const hide = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
+  const hide = page.getByRole('dialog', { name: 'Masquer l’avis' });
   await hide.getByLabel('Motif (facultatif)').selectOption('trop_loin');
   await hide.getByRole('button', { name: 'Masquer' }).click();
   await expect(page.getByRole('article', { name: 'AO 90/2026' })).toHaveCount(0);
@@ -71,7 +71,7 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await expect(page.getByRole('article', { name: 'AO 90/2026' })).toContainText('Trop loin');
 
   // Suivre -> Suivis
-  await tab(page, 'Pour vous').click();
+  await tab(page, 'Recommandés').click();
   await page.getByRole('article', { name: 'AO 52/2026' }).getByRole('button', { name: 'Suivre' }).click();
   await expect(page.getByRole('article', { name: 'AO 52/2026' })).toHaveCount(0);
   await tab(page, 'Suivis').click();

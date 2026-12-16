@@ -301,7 +301,7 @@ describe('M-MP-01 board', () => {
 describe('M-MP-10 form', () => {
   it('owner: Résumé lists what is missing before filing (caution vérifiée, offre vérifiée); bordereau foot = tender_lines.list (14,17)', async () => {
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
-    const gate = await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    const gate = await screen.findByRole('list', { name: 'Prêt à déposer' });
     await within(gate).findByText('1 caution pas encore vérifiée');
     expect(within(gate).getByText('Caution provisoire active')).toBeInTheDocument();
     expect(within(gate).getByText('Offre pas encore vérifiée')).toBeInTheDocument();
@@ -319,7 +319,7 @@ describe('M-MP-10 form', () => {
 
   it('BTP-009: the cost is typed PER UNIT; the line cost and "Coût estimé total" are quantity x unit cost (computed by the server)', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
-    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await screen.findByRole('list', { name: 'Prêt à déposer' });
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
     // 7 lines of 1 x 7,00 DH (unit cost) -> 49,00 DH
@@ -344,7 +344,7 @@ describe('M-MP-10 form', () => {
 
   it('BTP-009: a line saved without touching its cost sends no cost (an older total is kept)', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
-    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await screen.findByRole('list', { name: 'Prêt à déposer' });
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     const table = await screen.findByRole('table', { name: 'Bordereau des prix' });
     await user.click(within(table).getByRole('button', { name: 'Modifier : Prise électrique type 2' }));
@@ -358,7 +358,7 @@ describe('M-MP-10 form', () => {
 
   it('L11: the Caution button opens the cautions of this tender only (search facet on its reference)', async () => {
     const { user, router, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`);
-    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await screen.findByRole('list', { name: 'Prêt à déposer' });
     expect(tenderCautionsPath('AO 14/2026')).toBe('/a/marches/cautions?q=tender%3AAO%2014%2F2026');
     const button = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.startsWith('/a/marches/cautions?'));
     expect(button).toHaveAttribute('href', tenderCautionsPath('AO 14/2026'));
@@ -394,7 +394,7 @@ describe('M-MP-10 form', () => {
 
   it('the Checker reads, edits nothing (no buttons, no line actions)', async () => {
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { role: 'checker' });
-    await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    await screen.findByRole('list', { name: 'Prêt à déposer' });
     for (const b of ['Go', 'Demander la vérification', 'Marquer comme déposé', "Annuler l'appel d'offres"]) expect(screen.queryByRole('button', { name: b })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByRole('table', { name: 'Bordereau des prix' });
@@ -466,14 +466,14 @@ describe('M-MP-10 form', () => {
     expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
   });
 
-  it('after the deadline: "Dépôt déjà fait sur le portail ?" needs the time, a 10..500 note and the receipt', async () => {
+  it('after the deadline: "Confirmer le dépôt déjà effectué sur le portail" needs the time, a 10..500 note and the receipt', async () => {
     const mp = marchesServer({ now: '2026-11-20T15:00' });
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
     await screen.findByText(/La date limite est passée/);
     await user.click(screen.getByRole('button', { name: 'Marquer comme déposé' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer le dépôt déjà effectué sur le portail' });
     await within(dialog).findByText('Offre vérifiée par le Vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
     expect(within(dialog).getByText(/Saisissez l'heure du dépôt/)).toBeInTheDocument();
@@ -529,7 +529,7 @@ describe('M-MP-10 form', () => {
     mp.approveBid(tenderId(3));
     mp.tenders.find((t) => t.id === tenderId(3))!.bidRev += 1;
     renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
-    const gate = await screen.findByRole('list', { name: 'Prêt à déposer ?' });
+    const gate = await screen.findByRole('list', { name: 'Prêt à déposer' });
     expect(within(gate).getByText('Offre modifiée depuis son approbation : vérification à refaire')).toBeInTheDocument();
     expect(screen.getByText("Vérification à refaire (modifiée depuis l'approbation)")).toBeInTheDocument();
     expect(screen.getByText(/L'offre a été modifiée depuis son approbation/)).toBeInTheDocument();

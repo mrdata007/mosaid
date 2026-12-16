@@ -242,11 +242,11 @@
     "createQuote": "Créer le devis"
   },
   "go": {
-    "title": "Répondre à cet appel d'offres ?",
+    "title": "Répondre à l’appel d’offres",
     "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé au maître d'ouvrage."
   },
   "nogo": {
-    "title": "Ne pas répondre ?",
+    "title": "Renoncer à la participation",
     "body": "L'appel d'offres est annulé et ses cautions provisoires sont libérées.",
     "note": "Pourquoi (facultatif)"
   },
@@ -255,7 +255,7 @@
     "reason": "Motif"
   },
   "won": {
-    "title": "Marché gagné ?",
+    "title": "Confirmer l’attribution du marché",
     "body": "Le montant retenu est notre offre TTC, sauf si vous saisissez le montant corrigé par la commission.",
     "bodyLots": "Cochez les lots gagnés ; les autres lots de notre offre passent en « perdu ».",
     "lots": "Lots gagnés",
@@ -290,7 +290,7 @@
     "check": "Vérification de l'offre"
   },
   "ready": {
-    "title": "Prêt à déposer ?",
+    "title": "Prêt à déposer",
     "passed": "La date limite est passée. Si l'offre a été déposée à temps sur le portail, notez-le avec « Marquer comme déposé ».",
     "allOk": "Tout est prêt pour marquer l'offre déposée.",
     "go": {
@@ -337,7 +337,7 @@
   },
   "file": {
     "title": "Marquer l'offre déposée",
-    "lateTitle": "Dépôt déjà fait sur le portail ?",
+    "lateTitle": "Confirmer le dépôt déjà effectué sur le portail",
     "body": "L'offre a été déposée sur le portail avec le certificat de la société.",
     "lateBody": "La date limite ({{deadline}}) est passée. Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de cette saisie tardive et joignez le reçu du portail.",
     "notReady": "Tant qu'une ligne est rouge, l'offre ne peut pas être marquée déposée.",
@@ -572,19 +572,19 @@
     "open": "Document de la banque"
   },
   "gActivate": {
-    "title": "La banque a remis la caution ?",
+    "title": "Confirmer la remise de la caution par la banque",
     "body": "La caution devient active. Il faut la banque, la référence et la date d'émission (enregistrez-les d'abord)."
   },
   "gRelease": {
-    "title": "Demander la mainlevée ?",
+    "title": "Demander la mainlevée",
     "body": "La demande de mainlevée est notée à la date d'aujourd'hui."
   },
   "gReleased": {
-    "title": "Caution libérée ?",
+    "title": "Confirmer la libération de la caution",
     "body": "La banque a libéré l'argent : la caution sort de l'argent bloqué."
   },
   "gCalled": {
-    "title": "Caution saisie par le maître d'ouvrage ?",
+    "title": "Confirmer la saisie de la caution par le maître d’ouvrage",
     "body": "Le maître d'ouvrage a gardé l'argent de la caution. Cela ne peut pas être annulé ici."
   },
   "gBanner": {
@@ -695,7 +695,7 @@
     "invalid": "Indiquez le code du secteur ; les dates s'écrivent ainsi : 31/12/2027.",
     "empty": "Aucune qualification",
     "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
-    "deleteTitle": "Supprimer cette qualification ?",
+    "deleteTitle": "Supprimer la qualification",
     "deleteBody": "La qualification {{name}} sera supprimée."
   },
   "templates": {
@@ -857,7 +857,7 @@
     "resilie": "Marché résilié : {{note}}"
   },
   "cSolde": {
-    "title": "Marquer le marché soldé ?",
+    "title": "Marquer le marché comme soldé",
     "body": "Tout est réglé et les cautions libérées : le marché passe à l'état Soldé."
   },
   "cResilie": {
@@ -946,11 +946,11 @@
     "decompte": "Créer le décompte"
   },
   "aFile": {
-    "title": "Déposer l'attachement ?",
+    "title": "Déposer l’attachement",
     "body": "Il est remis au maître d'ouvrage : ses quantités ne pourront plus être modifiées."
   },
   "aAccept": {
-    "title": "Attachement accepté ?",
+    "title": "Confirmer l’acceptation de l’attachement",
     "body": "Le maître d'ouvrage a signé l'attachement."
   },
   "dec": {
@@ -1029,7 +1029,7 @@
     "invoice": "Facture"
   },
   "dPropose": {
-    "title": "Proposer ce décompte ?",
+    "title": "Proposer le décompte",
     "body": "Il est envoyé pour approbation ; ses quantités ne pourront plus être modifiées."
   },
   "dBanner": {
@@ -1559,10 +1559,10 @@
     "sep": " · "
   },
   "reco": {
-    "title": "Recommandés pour vous",
+    "title": "Avis recommandés",
     "scopes": "Listes d’avis",
     "scope": {
-      "pour_vous": "Pour vous",
+      "pour_vous": "Recommandés",
       "suivis": "Suivis",
       "masques": "Masqués",
       "ecartes": "Écartés"
@@ -1701,7 +1701,7 @@
       "askManager": "Demandez à un responsable des marchés de configurer le profil de recherche."
     },
     "panel": {
-      "title": "Pourquoi cet avis vous est recommandé",
+      "title": "Motifs de la recommandation",
       "close": "Fermer",
       "points": "{{points}} / {{max}}",
       "ignored": "ignoré dans votre profil",
@@ -1893,7 +1893,7 @@
     "count_one": "{{count}} avis",
     "count_other": "{{count}} avis",
     "hide": {
-      "title": "Masquer cet avis ?",
+      "title": "Masquer l’avis",
       "body": "L’avis passe sous « Masqués ». Indiquez pourquoi si vous le souhaitez : Mosaid en tiendra compte pour les avis similaires.",
       "reason": "Motif (facultatif)",
       "none": "Sans motif",
@@ -1902,7 +1902,7 @@
     },
     "detail": {
       "pick": "Choisissez un avis dans la liste pour voir le détail.",
-      "why": "Pourquoi cet avis vous est recommandé",
+      "why": "Motifs de la recommandation",
       "similar": "Avis similaires",
       "similarNone": "Aucun avis similaire ouvert.",
       "shared": "Mots en commun : {{words}}",
@@ -1928,7 +1928,7 @@
       "add": "Créer une alerte",
       "edit": "Modifier l’alerte {{name}}",
       "delete": "Supprimer l’alerte {{name}}",
-      "deleteTitle": "Supprimer cette alerte ?",
+      "deleteTitle": "Supprimer l’alerte",
       "deleteBody": "L’alerte « {{name}} » sera supprimée. Les avis ne changent pas.",
       "open": "Ouvrir l’alerte {{name}}",
       "newCount_one": "{{count}} nouveau",
@@ -2016,7 +2016,7 @@
       "procedureUnknown": "Procédure inconnue"
     },
     "dismiss": {
-      "title": "Pourquoi vous masquez des avis",
+      "title": "Motifs de masquage des avis",
       "none": "Aucun avis masqué pour le moment.",
       "count": "{{reason}} : {{count}}"
     },
@@ -2051,7 +2051,7 @@
       "empty": "Aucun ancien résultat. Ajoutez-les un par un ou collez-les depuis un tableur.",
       "edit": "Modifier le résultat {{name}}",
       "delete": "Supprimer le résultat {{name}}",
-      "deleteTitle": "Supprimer ce résultat ?",
+      "deleteTitle": "Supprimer le résultat",
       "deleteBody": "Le résultat « {{name}} » sera supprimé.",
       "deleted": "Résultat supprimé.",
       "saved": "Résultat enregistré.",
@@ -2200,7 +2200,7 @@
     "tradeLot": "{{trade}} (lot {{lot}})",
     "lotItem": "Lot {{lot}} : {{text}}",
     "report": "Signaler une erreur",
-    "reportTitle": "Pourquoi est-ce faux ?",
+    "reportTitle": "Motif du signalement",
     "reported": "Signalé. Merci.",
     "cancel": "Annuler",
     "reportReason": {

@@ -2,7 +2,7 @@
 // sentence for every reason code of the contract (built in the web from code + data), the inconnu wording by cause,
 // the quick actions by right (nothing that writes without tenders.manage), the feed state in the address, the set-up
 // card when there is no profile, the feed (match badge, Nouveau, "n critères sur m"), marches_reco.seen once, the
-// split detail ("Pourquoi cet avis vous est recommandé", "Avis similaires"), a phone opening one card, Masquer with an
+// split detail ("Motifs de la recommandation", "Avis similaires"), a phone opening one card, Masquer with an
 // optional reason then under Masqués, Suivre then under Suivis, Créer l'appel d'offres, tabs / sort / filters, saved
 // searches (Mes alertes) with their new counts, the completeness meter, Profil de recherche (M-MP-91), the notice
 // sheet's Recommandation tab, the menu badge, and no date maths in the new files (no `new Date(`).
@@ -325,7 +325,7 @@ describe('test report 2026-11-21 §5: card words and buyer names (pure)', () => 
   });
 });
 
-describe('M-MP-07 Recommandés pour vous', () => {
+describe('M-MP-07 Avis recommandés', () => {
   it('R7: Recommandés (with its alerts badge) and Avis publiés are top-level menu entries; the board stays the opening screen', () => {
     expect(MARCHES.menu.slice(0, 3).map((n) => [n.id, n.action ?? null, n.children ?? null])).toEqual([
       ['appels-offres', 'appels-offres', null],
@@ -368,7 +368,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
   it('the feed: cards by pertinence, match badge, Nouveau, "n critères sur m", TTC amounts; seen called once; completeness', async () => {
     const { calls } = renderAt('/a/marches/recommandes');
     const first = await screen.findByRole('article', { name: RECO_REFS.top });
-    // 0505: Pour vous = très bon and à étudier only (the weak notice stays in Avis publiés)
+    // 0505: Recommandés = très bon and à étudier only (the weak notice stays in Avis publiés)
     expect(cardRefs()).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth]);
     expect(within(first).getByText('Très bonne correspondance')).toHaveAttribute('data-tone', 'green');
     expect(within(first).getByText('Nouveau')).toBeInTheDocument();
@@ -383,15 +383,15 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(within(card(RECO_REFS.second)).getByText('✓ Espaces verts : espace vert, éclairage public')).toBeInTheDocument();
     expect(within(card(RECO_REFS.fourth)).getByText('Mots du métier : voirie')).toBeInTheDocument();
     expect(within(within(first).getByRole('group', { name: `Actions sur ${RECO_REFS.top}` })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Suivre', 'Masquer', 'Créer l’appel d’offres']);
-    expect(tab('Pour vous')).toHaveAttribute('aria-pressed', 'true');
+    expect(tab('Recommandés')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('region', { name: 'Profil complété à 90\u00a0%' })).toHaveTextContent('Prochaine étape : ajoutez vos qualifications');
     await waitFor(() => expect(calls('marches_reco.seen')).toHaveLength(1));
     noRawKeys();
   });
 
-  it('desktop: the detail of the first card beside the list, "Pourquoi cet avis vous est recommandé" and "Avis similaires"', async () => {
+  it('desktop: the detail of the first card beside the list, "Motifs de la recommandation" and "Avis similaires"', async () => {
     const { user, router } = renderAt('/a/marches/recommandes');
-    const why = await screen.findByRole('region', { name: 'Pourquoi cet avis vous est recommandé' });
+    const why = await screen.findByRole('region', { name: 'Motifs de la recommandation' });
     expect(card(RECO_REFS.top)).toHaveAttribute('aria-current', 'true');
     const detail = screen.getByRole('region', { name: RECO_REFS.top });
     expect(within(detail).getByText('7 critères sur 8 correspondent')).toBeInTheDocument();
@@ -422,9 +422,9 @@ describe('M-MP-07 Recommandés pour vous', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
     const { user } = renderAt('/a/marches/recommandes');
     await screen.findByRole('article', { name: RECO_REFS.top });
-    expect(screen.queryByRole('region', { name: 'Pourquoi cet avis vous est recommandé' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Motifs de la recommandation' })).toBeNull();
     await user.click(screen.getByRole('button', { name: `Voir le détail de ${RECO_REFS.second}` }));
-    expect(await screen.findByRole('region', { name: 'Pourquoi cet avis vous est recommandé' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Motifs de la recommandation' })).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retour à la liste' }));
     expect(await screen.findByRole('article', { name: RECO_REFS.second })).toBeInTheDocument();
@@ -433,7 +433,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
   it('without tenders.manage: no Suivre, Masquer or Créer anywhere', async () => {
     renderAt('/a/marches/recommandes', { role: 'checker' });
     await screen.findByRole('article', { name: RECO_REFS.top });
-    await screen.findByRole('region', { name: 'Pourquoi cet avis vous est recommandé' });
+    await screen.findByRole('region', { name: 'Motifs de la recommandation' });
     expect(screen.queryByRole('button', { name: 'Suivre' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Masquer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Créer l’appel d’offres' })).toBeNull();
@@ -443,7 +443,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
   it('Masquer (reason optional) moves it under Masqués; "Afficher à nouveau" brings it back', async () => {
     const { user, calls } = renderAt('/a/marches/recommandes');
     await user.click(within(await screen.findByRole('article', { name: RECO_REFS.second })).getByRole('button', { name: 'Masquer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Masquer cet avis ?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Masquer l’avis' });
     await user.selectOptions(within(dialog).getByLabelText('Motif (facultatif)'), 'trop_loin');
     await user.click(within(dialog).getByRole('button', { name: 'Masquer' }));
     await waitFor(() => expect(cardRefs()).not.toContain(RECO_REFS.second));
@@ -474,7 +474,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
     const unfollow = within(followed).getByRole('button', { name: 'Ne plus suivre' });
     expect(unfollow).not.toHaveAttribute('aria-pressed');
     expect(unfollow).toHaveClass('o-mp-reco__following');
-    await user.click(tab('Pour vous'));
+    await user.click(tab('Recommandés'));
     const first = await screen.findByRole('article', { name: RECO_REFS.top });
     await user.click(within(first).getByRole('button', { name: 'Créer l’appel d’offres' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/marches\/appels-offres\/[0-9a-f-]{36}$/));
@@ -539,7 +539,7 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect((calls('marches_reco.alert_save')[0]!.input as { fields: unknown }).fields).toEqual({ label: 'Espaces verts', words: ['espace vert', 'éclairage'], regionCode: null, natures: ['travaux'], estimateMinCentimes: null, estimateMaxCentimes: null });
     await user.click(within(block).getByRole('button', { name: 'Options pour Espaces verts' }));
     await user.click(within(block).getByRole('menuitem', { name: 'Supprimer l’alerte Espaces verts' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer cette alerte ?' })).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer l’alerte' })).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(within(block).queryByRole('button', { name: 'Ouvrir l’alerte Espaces verts' })).toBeNull());
     noRawKeys();
   });

@@ -70,9 +70,9 @@ test.describe('MP3 run path', () => {
     await page.getByRole('button', { name: 'Enregistrer les quantités' }).click();
     await expect.poll(() => ops(seen, 'attachements.save').length).toBe(2);
     await page.getByRole('button', { name: 'Déposer' }).click();
-    await confirm(page, "Déposer l'attachement ?");
+    await confirm(page, "Déposer l’attachement");
     await page.getByRole('button', { name: 'Accepter' }).click();
-    await confirm(page, 'Attachement accepté ?');
+    await confirm(page, 'Confirmer l’acceptation de l’attachement');
 
     // décompte n° 1 from the accepted attachement
     await page.getByRole('button', { name: 'Créer le décompte' }).click();
@@ -87,7 +87,7 @@ test.describe('MP3 run path', () => {
     await expect(totals.getByRole('row').filter({ hasText: 'Retenue de garantie' })).toContainText(/9\s600,00/);
 
     await page.getByRole('button', { name: 'Proposer' }).click();
-    await confirm(page, 'Proposer ce décompte ?');
+    await confirm(page, 'Proposer le décompte');
     await page.getByRole('button', { name: 'Saisir les chiffres approuvés' }).click();
     const appr = page.getByRole('dialog', { name: "Chiffres approuvés par le Maître d'ouvrage" });
     // the buyer's figures, typed from its paper in the same call as the printed net

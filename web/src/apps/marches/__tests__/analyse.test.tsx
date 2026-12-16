@@ -212,7 +212,7 @@ describe('M-MP-60 Analyse', () => {
     // delete
     await user.click(screen.getByRole('button', { name: 'Options pour Objet A' }));
     await user.click(screen.getByRole('menuitem', { name: 'Supprimer le résultat Objet A' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer ce résultat ?' })).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Supprimer le résultat' })).getByRole('button', { name: 'Supprimer' }));
     await waitFor(() => expect(screen.queryByText('Objet A')).toBeNull());
     noRawKeys();
   });

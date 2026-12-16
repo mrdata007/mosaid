@@ -69,7 +69,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await page.locator('.design-back').click();
     await expect(page).toHaveURL(/\/appels-offres\?view=list$/);
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
-    await expect(page.getByRole('list', { name: 'Prêt à déposer ?' }).getByText('Caution provisoire active')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Prêt à déposer' }).getByText('Caution provisoire active')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-10-form-${size()}.png`);
   });
@@ -179,14 +179,14 @@ test.describe('win path', () => {
     await expect(page.getByText('En attente du Vérificateur')).toBeVisible();
     mp.approveBid(id);
     await page.getByRole('button', { name: 'Go', exact: true }).click();
-    await page.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
-    const gate = page.getByRole('list', { name: 'Prêt à déposer ?' });
+    await page.getByRole('dialog', { name: "Répondre à l’appel d’offres" }).getByRole('button', { name: 'Confirmer' }).click();
+    const gate = page.getByRole('list', { name: 'Prêt à déposer' });
     await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
     await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
     const g = mp.guarantees.find((x) => x.tenderId === id)!;
     mp.activateCaution(g.id);
     await page.reload();
-    await expect(page.getByRole('list', { name: 'Prêt à déposer ?' }).getByText(/1 caution pas encore vérifiée/)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Prêt à déposer' }).getByText(/1 caution pas encore vérifiée/)).toBeVisible();
     mp.approveCaution(g.id);
     await page.reload();
     await expect(page.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
@@ -211,7 +211,7 @@ test.describe('win path', () => {
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByText(/La date limite est passée/)).toBeVisible();
     await page.getByRole('button', { name: 'Marquer comme déposé' }).click();
-    const d = page.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
+    const d = page.getByRole('dialog', { name: 'Confirmer le dépôt déjà effectué sur le portail' });
     await expect(d.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
     await d.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
     await expect(d.getByText('Joignez le reçu de dépôt du portail.')).toBeVisible();
@@ -286,7 +286,7 @@ test.describe('W10b cautions, Échéances, Pièces à renouveler, Configuration'
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => ops(seen, 'guarantees.save').length).toBe(1);
     await page.getByRole('button', { name: 'Activer' }).click();
-    await page.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
+    await page.getByRole('dialog', { name: 'Confirmer la remise de la caution par la banque' }).getByRole('button', { name: 'Confirmer' }).click();
     await expect(page.getByText(/Caution pas encore vérifiée/)).toBeVisible();
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
     await expect(page.getByText('En attente du Vérificateur.')).toBeVisible();

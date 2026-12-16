@@ -180,7 +180,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
   await expect(ventes.getByText('En attente du Vérificateur')).toBeVisible();
   await checker.goto(`/a/marches/appels-offres/${id}`);
-  await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
+  await expect(checker.getByRole('list', { name: 'Prêt à déposer' })).toBeVisible();
   for (const b of ['Demander la vérification', 'Marquer comme déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
   await approveOnScreen(checker, id, /AO E2E-1/);
 
@@ -188,8 +188,8 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await owner.goto(`/a/marches/appels-offres/${id}`);
   await expect(owner.getByText('Approuvée', { exact: true })).toBeVisible();
   await owner.getByRole('button', { name: 'Go', exact: true }).click();
-  await owner.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
-  const gate = owner.getByRole('list', { name: 'Prêt à déposer ?' });
+  await owner.getByRole('dialog', { name: "Répondre à l’appel d’offres" }).getByRole('button', { name: 'Confirmer' }).click();
+  const gate = owner.getByRole('list', { name: 'Prêt à déposer' });
   await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
   await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
 
@@ -204,7 +204,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(ventes.getByRole('button', { name: 'Activer' })).toBeVisible();
   await expect.poll(async () => (await ok(op<{ bank: string | null }>(ventes, 'guarantees.get', { guaranteeId: gid }))).bank).toBe('Banque E2E');
   await ventes.getByRole('button', { name: 'Activer' }).click();
-  await ventes.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await ventes.getByRole('dialog', { name: 'Confirmer la remise de la caution par la banque' }).getByRole('button', { name: 'Confirmer' }).click();
   await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
   await expect(ventes.getByText('En attente du Vérificateur.')).toBeVisible();
   await approveOnScreen(checker, gid, /AO E2E-1 — Banque E2E/);
@@ -223,7 +223,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await pinIfAsked(owner);
   await expect(owner.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
   await owner.getByRole('button', { name: 'Gagné' }).click();
-  await owner.getByRole('dialog', { name: 'Marché gagné ?' }).getByRole('button', { name: 'Gagné' }).click();
+  await owner.getByRole('dialog', { name: 'Confirmer l’attribution du marché' }).getByRole('button', { name: 'Gagné' }).click();
   await expect(owner.getByRole('button', { name: 'Gagné' })).toHaveCount(0);
   expect((await ok(op<{ stage: string; winningAmountCentimes: number }>(owner, 'tenders.get', { tenderId: id }))).stage).toBe('gagne');
 
@@ -255,7 +255,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await owner.goto(`/a/marches/appels-offres/${id3}`);
   await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
   await owner.getByRole('button', { name: 'Marquer comme déposé' }).click();
-  const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
+  const late = owner.getByRole('dialog', { name: 'Confirmer le dépôt déjà effectué sur le portail' });
   await expect(late.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
   await late.getByLabel('Heure du dépôt sur le portail').fill(before);
   await late.getByLabel('Motif de la saisie tardive').fill('Déposé à temps sur le portail, saisi le lendemain au bureau.');
@@ -320,7 +320,7 @@ test('real API Marchés BTP-001: décompte 1 -> proposé -> chiffres approuvés 
   await owner.getByRole('button', { name: 'Enregistrer les quantités' }).click();
   await expect.poll(async () => (await ok(op<{ ours: { cumulative: { net: number } } }>(owner, 'decomptes.get', { decompteId: D1 }))).ours.cumulative.net).toBe(3_628_800);
   await owner.getByRole('button', { name: 'Proposer' }).click();
-  await owner.getByRole('dialog', { name: 'Proposer ce décompte ?' }).getByRole('button', { name: 'Confirmer' }).click();
+  await owner.getByRole('dialog', { name: 'Proposer le décompte' }).getByRole('button', { name: 'Confirmer' }).click();
   await expect.poll(async () => (await ok(op<{ status: string }>(owner, 'decomptes.get', { decompteId: D1 }))).status).toBe('propose');
 
   // 3. THE bug: after a reload the next button is there

@@ -76,7 +76,7 @@ describe('notice sheet: "Ce que l\'IA a lu"', () => {
     expect(spans).toEqual(['Travaux de voirie et de chaussée', 'électricité et éclairage public', 'زيارة إجبارية للموقع']);
     const first = block.querySelector('[data-key="trade:voirie:-"]') as HTMLElement;
     await user.click(within(first).getByRole('button', { name: 'Signaler une erreur' }));
-    const reasons = within(first).getByRole('group', { name: 'Pourquoi est-ce faux ?' });
+    const reasons = within(first).getByRole('group', { name: 'Motif du signalement' });
     expect(within(reasons).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mauvais métier', 'Exigence fausse', 'Mauvais lot', 'Autre motif', 'Annuler']);
     await user.click(within(reasons).getByRole('button', { name: 'Mauvais métier' }));
     await waitFor(() => expect(calls('notice_ai.report')).toHaveLength(1));

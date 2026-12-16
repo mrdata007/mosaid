@@ -340,7 +340,7 @@ describe('M-MP-31 décompte', () => {
     const { user } = renderAt(`/a/marches/decomptes/${d2.id}`, { mp, cs, first: [failure(decomptesPropose, 400, 'vat_rate_retired')] });
     await screen.findByLabelText('Notre quantité cumulée — Béton', undefined, { timeout: 15_000 });
     await user.click(await screen.findByRole('button', { name: 'Proposer' }, { timeout: 15_000 }));
-    const ask = await screen.findByRole('dialog', { name: 'Proposer ce décompte ?' });
+    const ask = await screen.findByRole('dialog', { name: 'Proposer le décompte' });
     await user.click(within(ask).getAllByRole('button').find((b) => /Proposer|Confirmer/.test(b.textContent ?? ''))!);
     expect(await screen.findByText(/changez-le dans l'onglet Conditions.*contactez le support Mosaid/)).toBeInTheDocument();
   });
@@ -523,9 +523,9 @@ describe('M-MP-30 attachement', () => {
     await waitFor(() => expect(calls('attachements.save')).toHaveLength(2));
     expect((calls('attachements.save')[1]!.input as { lines: unknown }).lines).toEqual([{ priceLineId: expect.any(String), qtyPeriod: 50 }]);
     await user.click(screen.getByRole('button', { name: 'Déposer' }));
-    await user.click(within(await screen.findByRole('dialog', { name: "Déposer l'attachement ?" })).getByRole('button', { name: 'Confirmer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: "Déposer l’attachement" })).getByRole('button', { name: 'Confirmer' }));
     await user.click(await screen.findByRole('button', { name: 'Accepter' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Attachement accepté ?' })).getByRole('button', { name: 'Confirmer' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer l’acceptation de l’attachement' })).getByRole('button', { name: 'Confirmer' }));
     expect(await screen.findByRole('button', { name: 'Créer le décompte' })).toBeInTheDocument();
   });
 });

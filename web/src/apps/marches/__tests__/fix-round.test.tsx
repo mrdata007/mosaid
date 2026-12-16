@@ -199,7 +199,7 @@ describe('S2-3 Gagné per lot, S2-8 no result before the opening', () => {
     const mp = filedWithLots(null);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Gagné' }));
-    const d = await screen.findByRole('dialog', { name: 'Marché gagné ?' });
+    const d = await screen.findByRole('dialog', { name: 'Confirmer l’attribution du marché' });
     const lot2 = within(d).getByRole('checkbox', { name: 'Lot 2 — Chaises' });
     expect(lot2).toBeChecked();
     await user.click(lot2);
@@ -218,7 +218,7 @@ describe('S2-3 Gagné per lot, S2-8 no result before the opening', () => {
     const mp = filedWithLots('2099-01-07T10:00');
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Gagné' }));
-    const d = await screen.findByRole('dialog', { name: 'Marché gagné ?' });
+    const d = await screen.findByRole('dialog', { name: 'Confirmer l’attribution du marché' });
     expect(within(d).getByRole('status')).toHaveTextContent("l'ouverture des plis est prévue le 07/01/2099 10:00");
     await user.click(within(d).getByRole('button', { name: 'Gagné' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent("Les plis ne sont pas encore ouverts (ouverture le 07/01/2099 10:00). Corrigez la date d'ouverture si elle a changé.");
