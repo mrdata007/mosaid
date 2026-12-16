@@ -105,6 +105,16 @@ describe('ERP proposals and approval-bound commits',()=>{
     await expect(replay(randomUUID(),input.name)).rejects.toThrow('duplicate_partner');
   });
 
+  it('checks canonical names at preview and under the write lock without banning legacy namesakes', async()=>{
+    const {tools}=fixture();
+    const create=(id:string|null,name:string)=>db.asUser(company.as('owner'),q=>
+      q("SELECT app.create_customer_once($1,$2,$3,'{}'::jsonb) AS id",[id,name,'file:'+randomUUID()]));
+    await create(null,'Cafe\u0301 Vert');
+    await expect(tools.createCustomer.propose(context,{name:'Café Vert'})).rejects.toThrow('customer_exists');
+    await expect(create(randomUUID(),'Café Vert')).rejects.toThrow('duplicate_partner');
+    await create(null,'Café Vert');
+  });
+
   it('checks stored preview, source fingerprint and server pricing before the quote write', async()=>{
     const {tools,writes,approve,commit}=fixture();
     const tool=tools.createQuote;
