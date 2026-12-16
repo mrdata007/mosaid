@@ -435,6 +435,10 @@ export const DB_CODES = [
   'already_in_letter',
   // 1483: a reprint when the debit account's RIB is no longer the one the letter was made with (409; the account label is the detail).
   'rib_changed',
+  // 0550: test companies cannot enable live ledger, outbound delivery, or external AI/voice connectors.
+  'test_company_ledger_disabled',
+  'test_company_delivery_disabled',
+  'test_company_connectors_disabled',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

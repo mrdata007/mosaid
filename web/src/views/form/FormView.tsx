@@ -111,6 +111,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     if (refused > 0) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [refused]);
   const [busy, setBusy] = useState(false);
+  // Synchronous re-entry lock so rapid double-clicks / Enter presses cannot start a second mutation before React commits `busy`.
+  const actionBusyRef = useRef(false);
   const [failure, setFailure] = useState<unknown>(null);
   // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
   const [failureText, setFailureText] = useState<string | null>(null);
@@ -150,14 +152,13 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setErrors({});
   };
 
-  async function save(): Promise<boolean> {
+  async function saveCore(): Promise<boolean> {
     const errs = def.validate(current, rec);
     if (Object.keys(errs).length) {
       setErrors(errs);
       setRefused((n) => n + 1);
       return false;
     }
-    setBusy(true);
     setFailure(null);
     setFailureText(null);
     try {
@@ -174,7 +175,17 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       setFailureText(def.saveErrorText?.(e) ?? (known ? label(known) : null));
       setFailure(e);
       return false;
+    }
+  }
+
+  async function save(): Promise<boolean> {
+    if (actionBusyRef.current) return false;
+    actionBusyRef.current = true;
+    setBusy(true);
+    try {
+      return await saveCore();
     } finally {
+      actionBusyRef.current = false;
       setBusy(false);
     }
   }
@@ -189,18 +200,20 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   }
 
   async function run(action: FormAction<unknown>) {
+    if (actionBusyRef.current) return;
+    actionBusyRef.current = true;
     // PDF: the tab is opened now, inside the click, before any await; popup blockers let a tab opened by a
     // click through but eat one opened after a network wait (W10c-7). It gets its address when the server
     // answers, and is closed again if the request fails.
     const tab = action.pdf && rec ? openBlankTab() : null;
-    if (dirty && !(await save())) {
-      tab?.close();
-      return;
-    }
     setBusy(true);
     setFailure(null);
     setFailureText(null);
     try {
+      if (dirty && !(await saveCore())) {
+        tab?.close();
+        return;
+      }
       if (action.opens === 'duplicate' && rec && (def.duplicate || def.duplicateDialog)) {
         navigate(`${listPath}/new`, { state: { duplicate: { form: def.key, id: def.recordId(rec) } } });
       } else if (action.opens === 'preview' && rec) {
@@ -251,6 +264,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       else if (known) setFailureText(label(known));
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
     } finally {
+      actionBusyRef.current = false;
       setBusy(false);
     }
   }
@@ -261,18 +275,20 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const steps = [...(serverSteps ?? def.steps), ...def.extraSteps.filter((s) => s.id === status)];
   const stepRun = rec && def.stepTo && editable ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
-    if (!stepRun) return;
-    if (dirty && !(await save())) return;
+    if (!stepRun || actionBusyRef.current) return;
+    actionBusyRef.current = true;
     setBusy(true);
     setFailure(null);
     setFailureText(null);
     try {
+      if (dirty && !(await saveCore())) return;
       await stepRun(client, stepId);
       await refreshAfterWrite(queryClient, def.refresh);
     } catch (e) {
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
       await refreshAfterWrite(queryClient, def.refresh);
     } finally {
+      actionBusyRef.current = false;
       setBusy(false);
     }
   }
@@ -301,7 +317,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     if (x) void run(x);
   };
   // the click on a button: its own dialog, a question first, or run it
-  const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current))) ? setAsking(x) : void run(x));
+  const press = (x: FormAction<unknown>) => {
+    if (actionBusyRef.current) return;
+    if (x.dialog) setDialogFor(x);
+    else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
+    else void run(x);
+  };
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
@@ -691,18 +712,19 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       {asking && (
         <Dialog
           title={ask(asking.confirm!.titleKey)}
+          busy={busy}
           onClose={() => setAsking(null)}
           // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
           // never destroys; the action second, in the danger style. Otherwise the action is the default one.
           buttons={
             asking.destructive
               ? [
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, onClick: () => setAsking(null) },
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, onClick: () => answerYes() },
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, disabled: busy, onClick: () => setAsking(null) },
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, disabled: busy, onClick: () => answerYes() },
                 ]
               : [
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, onClick: () => answerYes() },
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, disabled: busy, onClick: () => answerYes() },
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
                 ]
           }
         >
@@ -716,11 +738,13 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       {blocker.state === 'blocked' && (
         <Dialog
           title={t('leave.title')}
+          busy={busy}
           onClose={() => blocker.reset()}
           buttons={[
             {
               label: createLabel ?? t('leave.save'),
               primary: true,
+              disabled: busy,
               onClick: () =>
                 void save().then((ok) => {
                   if (ok) blocker.proceed();
@@ -729,13 +753,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             },
             {
               label: t('leave.discard'),
+              disabled: busy,
               onClick: () => {
                 dirtyRef.current = false;
                 setDraft(null);
                 blocker.proceed();
               },
             },
-            { label: t('leave.stay'), onClick: () => blocker.reset() },
+            { label: t('leave.stay'), disabled: busy, onClick: () => blocker.reset() },
           ]}
         >
           <p>{t('leave.body')}</p>

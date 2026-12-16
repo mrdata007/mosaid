@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { usePermissions } from '../../shell/context';
+import { tabStops } from '../dialog/Dialog';
 import { parseQty } from '../form/parse';
 import { CloseIcon } from '../icons';
 import { BidiText, iso } from './bidi';
@@ -107,9 +108,9 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
   const [busy, setBusy] = useState(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const closed = useRef(false);
-  const latest = useRef({ apply, typeQty, closeOnHit, onClose });
+  const latest = useRef({ apply, typeQty, closeOnHit, onClose, asking, linking });
   useLayoutEffect(() => {
-    latest.current = { apply, typeQty, closeOnHit, onClose };
+    latest.current = { apply, typeQty, closeOnHit, onClose, asking, linking };
   });
 
   const say = useCallback((s: Shown) => {
@@ -168,7 +169,30 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
     box.current?.querySelector<HTMLElement>('.o-scan__close')?.focus();
     const html = document.documentElement;
     html.classList.add('o-scan-open');
+    // Trap Tab inside the full-screen modal and keep Escape working even if focus lands on the sheet container.
+    const onWindowKey = (e: globalThis.KeyboardEvent) => {
+      const root = box.current;
+      if (!root) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (latest.current.asking) return setAsking(null);
+        if (latest.current.linking) return setLinking(null);
+        latest.current.onClose();
+        return;
+      }
+      if (e.defaultPrevented || e.key !== 'Tab') return;
+      const items = tabStops(root);
+      const index = items.findIndex((el) => el === document.activeElement);
+      if (index < 0 || index === (e.shiftKey ? 0 : items.length - 1)) {
+        e.preventDefault();
+        e.stopPropagation();
+        ((e.shiftKey ? items.at(-1) : items[0]) ?? root).focus();
+      }
+    };
+    window.addEventListener('keydown', onWindowKey, true);
     return () => {
+      window.removeEventListener('keydown', onWindowKey, true);
       closed.current = true;
       html.classList.remove('o-scan-open');
       if (before instanceof HTMLElement) before.focus();
@@ -178,18 +202,13 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
   // the sheet is a portal: its keys and taps must not reach the screen under it (React bubbles them up the tree)
   function onKey(e: KeyboardEvent) {
     e.stopPropagation();
-    if (e.key === 'Escape') {
-      if (asking) return setAsking(null);
-      if (linking) return setLinking(null);
-      onClose();
-    }
   }
 
   const live = camera.status === 'live';
   const problem = camera.status !== 'live' && camera.status !== 'starting';
 
   return createPortal(
-    <div ref={box} className="o-scan" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
+    <div ref={box} tabIndex={-1} className="o-scan" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
       <header className="o-scan__bar">
         <h2 id={titleId} className="o-scan__title">{title}</h2>
         {camera.torch.supported && (

@@ -31,3 +31,9 @@
   outline: none;
   box-shadow: var(--o-focus);
 }
+
+.mo-guide-return__link svg {
+  inline-size: var(--o-icon, 1rem);
+  block-size: var(--o-icon, 1rem);
+  flex: none;
+}

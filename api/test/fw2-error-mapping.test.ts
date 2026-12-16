@@ -13,6 +13,9 @@ describe('FW2: the blocking refusals keep their code and status', () => {
     ['delivery_required', 400],
     ['missing_mentions', 400],
     ['insufficient_stock', 409],
+    ['test_company_ledger_disabled', 409],
+    ['test_company_delivery_disabled', 409],
+    ['test_company_connectors_disabled', 409],
   ] as const)('%s -> %i', (code, status) => {
     expect(mapDbError(raised(code))).toEqual({ status, code });
   });

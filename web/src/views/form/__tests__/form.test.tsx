@@ -1,5 +1,5 @@
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -577,5 +577,28 @@ describe('form: many2one as the reference (W10c-7)', () => {
     renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Devis' });
     expect(document.activeElement?.getAttribute('role')).not.toBe('combobox');
+  });
+});
+
+describe('form: synchronous re-entry guard (BUG-011)', () => {
+  it('blocks duplicate Enregistrer calls on two synchronous clicks and still saves before running a dirty action', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    const saveBtn = screen.getByRole('button', { name: 'Enregistrer' });
+    fireEvent.click(saveBtn);
+    fireEvent.click(saveBtn);
+    await waitFor(() => expect(saveBtn).toBeDisabled());
+    expect(calls('quotes.update')).toHaveLength(1);
+
+    // Dirty action (`run()` calling `saveCore()`) must still save once without deadlocking on actionBusyRef.
+    const qtyAfterSave = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await waitFor(() => expect(qtyAfterSave).toBeEnabled());
+    await user.clear(qtyAfterSave);
+    await user.type(qtyAfterSave, '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }));
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(2));
   });
 });
