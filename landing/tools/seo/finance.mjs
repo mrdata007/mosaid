@@ -69,7 +69,7 @@ function forecast(t, money, rtl) {
       </svg>
       <i class="mf-dot"></i><span class="mf-zero-label">0</span>
     </div>
-    <div class="mf-ticks" aria-hidden="true">${balances.map((_, i) => `<span>${rtl ? 'أ' : 'S'}${i + 1}</span>`).join('')}</div>
+    <div class="mf-ticks" aria-hidden="true">${balances.map((_, i) => `<span>${rtl ? ltr(i + 1) : 'S' + (i + 1)}</span>`).join('')}</div>
     <ul class="mf-slips">${slips.map(([label, amount, sign]) => `<li>${label}<strong>${money(amount, sign)}</strong></li>`).join('')}</ul>`;
 }
 
@@ -77,7 +77,7 @@ function citations(t) {
   const survey = 'https://h24info.ma/economie/tpme-enquete-impe-difficultes-structurelles/';
   const bank = 'https://ecoactu.ma/wp-content/uploads/2025/11/DSSMP-2024-.pdf#page=53';
   return `<aside class="mf-sources" aria-label="${t('Repères au Maroc', 'أرقام من المغرب')}">
-    <p>${t('En 2025, 70 % des 670 entreprises interrogées ont signalé des retards de paiement.', 'في 2025، أفادت 70٪ من أصل 670 مقاولة شملها الاستطلاع بتأخّر الأداء.')} <a href="${survey}" hreflang="fr">${t('Enquête IMPE, H24Info', 'استطلاع الهيئة المغربية للمقاولات الصغرى جدًا، H24Info')}</a></p>
+    <p>${t('En 2025, 70 % des 670 entreprises interrogées ont signalé des retards de paiement.', 'في 2025، أفادت 70٪ من أصل 670 مقاولة شملها الاستطلاع بتأخّر الأداء.')} <a href="${survey}" hreflang="fr">${t('Enquête IMPE, H24Info', 'استطلاع الهيئة المغربية للمقاولات <span>الصغرى جدًا، <bdi dir="ltr">H24Info</bdi></span>')}</a></p>
     <p>${t('En compensation interbancaire en 2024, 3,23 % des chèques et 12,96 % des LCN ont été rejetés.', 'في 2024، بلغت نسبة الرفض في المقاصة بين البنوك 3,23٪ للشيكات و12,96٪ للكمبيالات.')} <a href="${bank}" hreflang="fr">${t('Bank Al‑Maghrib, p. 53', 'بنك المغرب، ص. 53')}</a></p>
   </aside>`;
 }
@@ -87,12 +87,15 @@ export function renderFinance(lang, dedicated) {
   const t = (f, a) => rtl ? a : f;
   const page = t(fr, ar);
   const pitch = t(frPitch, arPitch);
-  const money = (amount, sign = '') => ltr((amount < 0 ? '−' : sign) + group(Math.abs(amount)) + ' DH');
+  const money = (amount, sign = '') => {
+    const value = (amount < 0 ? '−' : sign) + group(Math.abs(amount));
+    return rtl ? `<span class="mf-amount">${ltr(value)} درهم</span>` : ltr(value + ' DH');
+  };
   const tag = dedicated ? 'h1' : 'h2';
   const heading = (dedicated ? page.h1 : pitch.title).replace(t('dans votre poche.', 'في جيبك.'), '<em>$&</em>');
-  const labels = t(['Synthèse', 'Créances', 'Chèques et LCN', '13 semaines'], ['الملخص', 'الذمم', 'الشيكات والكمبيالات', '13 أسبوعًا']);
+  const labels = t(['Synthèse', 'Créances', 'Chèques et LCN', '13 semaines'], ['الملخص', 'مستحقات الزبناء', 'الشيكات والكمبيالات', '13 أسبوعًا']);
   const titles = t(['Synthèse hebdomadaire', 'Créances clients', 'Chèques et LCN', 'Prévision de trésorerie (13 semaines)'],
-                   ['ملخص أسبوعي', 'ذمم العملاء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']);
+                   ['ملخص أسبوعي', 'مستحقات الزبناء', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']);
   const notes = [
     t('Du 14 au 20 décembre 2026', 'من 14 إلى 20 دجنبر 2026'),
     t('Factures classées par jours de retard', 'الفواتير حسب عدد أيام التأخّر'),
@@ -138,7 +141,7 @@ export function renderFinance(lang, dedicated) {
   return `<section id="mosaid-finance" class="mf" aria-labelledby="mf-title">
   <div class="mf-inner">
     <div class="mf-copy">
-      <div class="mf-brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M0 13 8 5v21H0zm10-5 8-8v26h-8zm10 9 8-8v17h-8z"/></svg><bdi dir="ltr">Mosaid Finance</bdi><small>${t('Beta', 'تجريبي')}</small></div>
+      <div class="mf-brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M0 13 8 5v21H0zm10-5 8-8v26h-8zm10 9 8-8v17h-8z"/></svg><bdi dir="ltr">Mosaid Finance</bdi><small>Beta</small></div>
       <${tag} id="mf-title">${heading}</${tag}>
       <p class="mf-lead">${dedicated ? page.lead : pitch.lead}</p>
       <ul class="mf-proofs">${pitch.proofs.map((text, i) => `<li>${icon(['invoice','message','curve'][i])}${text}</li>`).join('')}</ul>

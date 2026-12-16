@@ -32,7 +32,9 @@ async function checkLayout(page, lang) {
   assert.equal(await page.locator('.mf-actions .btn').getAttribute('href'), lang === 'fr' ? 'inscription/' : 'inscription/ar.html');
   assert.equal(await page.locator(`#mega-produit a[href="${home}"], #mpanel a[href="${home}"]`).count(), 2);
   await waitFor(page, 'curve');
-  for (const width of [390, 768, 1280, 1440]) {
+  const widths = [360, 390, 480, 520, 768, 1024, 1280, 1440];
+  if (lang === 'ar') widths.unshift(320);
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     const { overflow, running, hidden } = await page.locator('.mf-demo').evaluate(el => ({
       overflow: Math.max(document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
@@ -43,11 +45,42 @@ async function checkLayout(page, lang) {
     assert.ok(overflow <= 1, `${page.url()} ${width}px overflow ${overflow}px`);
     assert.equal(running, 0);
     assert.equal(hidden, 'hidden');
+    if (lang === 'ar') {
+      const geometry = await page.locator('#mosaid-finance').evaluate(section => {
+        const get = selector => section.querySelector(selector);
+        const stage = get('.mf-stage');
+        const edge = stage.getBoundingClientRect().bottom - parseFloat(getComputedStyle(stage, '::before').bottom);
+        const source = get('.mf-sources a span');
+        return {
+          clear: get('.mf-example').getBoundingClientRect().top - edge,
+          source: source.offsetHeight <= parseFloat(getComputedStyle(source).lineHeight) * 1.5,
+          tabs: get('.mf-tabs').scrollWidth - get('.mf-tabs').clientWidth,
+          weeks: [...section.querySelectorAll('.mf-ticks span')].map(s => s.getBoundingClientRect().x),
+        };
+      });
+      assert.ok(geometry.clear >= 4, `Arabic caption overlaps the mosaic at ${width}px`);
+      assert.ok(geometry.source, `Arabic citation split at ${width}px`);
+      assert.ok(geometry.tabs <= 1, `Arabic tab strip overflow at ${width}px`);
+      assert.ok(geometry.weeks.every((x, i, xs) => !i || x < xs[i - 1]));
+    }
   }
   assert.equal(await page.locator('.mf-example').count(), 1);
   assert.equal(await page.locator('.mf-demo .mf-example').count(), 0);
   assert.equal(await page.locator('#mf-curve .mf-slips li').count(), 3);
-  assert.match(await page.locator('.mf-trough strong').innerText(), /−4\s600\sDH/);
+  assert.equal(await page.locator('.mf-brand small').textContent(), 'Beta');
+  assert.equal(await page.locator('#mf-title').textContent(), lang === 'ar' ? 'مديرك المالي في جيبك.' : 'Votre directeur financier, dans votre poche.');
+  assert.match(await page.locator('.mf-trough strong').innerText(), lang === 'ar' ? /−4\s600\sدرهم/ : /−4\s600\sDH/);
+  if (lang === 'ar') {
+    assert.equal(await page.locator('#mt-invoice').textContent(), 'مستحقات الزبناء');
+    assert.equal(await page.locator('#mt-invoice').getAttribute('aria-label'), 'مستحقات الزبناء');
+    assert.equal(await page.locator('.mf-actions .btn').textContent(), 'أنشئ حسابي');
+    assert.deepEqual(await page.locator('a[href="ar-mosaid-finance.html"] small').allTextContents(), ['Beta', 'Beta']);
+    assert.deepEqual(await page.locator('.mf-ticks span').allTextContents(), Array.from({ length: 13 }, (_, i) => String(i + 1)));
+    assert.deepEqual((await page.locator('.mf-slips strong').allTextContents()).map(s => s.replace(/\s/g, ' ')),
+      ['14 000 درهم', '+7 200 درهم', '−25 800 درهم']);
+    assert.equal(await page.locator('.mf-demo .mf-amount').count(), 16);
+    assert.doesNotMatch(await page.locator('.mf-demo').textContent(), /DH|[٠-٩۰-۹]/);
+  }
 }
 
 async function sequence(page, lang) {
@@ -57,6 +90,11 @@ async function sequence(page, lang) {
   const timer = demo.locator('.mf-progress');
   const state = () => timer.evaluate(el => el.getAnimations()[0]?.playState);
   await waitFor(page, 'week');
+  if (lang === 'ar') {
+    assert.equal(await demo.locator('.mf-wheel').count(), 4);
+    assert.doesNotMatch(await demo.textContent(), /DH|[٠-٩۰-۹]/);
+    assert.equal((await demo.locator('.mf-totals').textContent()).match(/درهم/g)?.length, 4);
+  }
   await page.waitForFunction(() => document.querySelector('.mf-progress').getAnimations()[0]?.playState === 'paused');
   await demo.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector('.mf-progress').getAnimations()[0]?.playState === 'running');

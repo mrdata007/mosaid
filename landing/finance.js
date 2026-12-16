@@ -65,7 +65,8 @@
       accessible.textContent = amount;
       tape.textContent = Array.from({ length: 11 }, (_, n) => {
         const value = Math.round(target * n / 10);
-        return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' DH';
+        // Arabic keeps the unit outside the rolling, left-to-right digits.
+        return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (rtl ? '' : ' DH');
       }).join('\n');
       frame.append(tape);
       line.replaceChildren(accessible, frame);

@@ -40,7 +40,7 @@
 .mf .mf-lead { max-width: 46ch; margin-block-start: 22px; font-size: clamp(17px, 1.34vw, 21px); line-height: 1.42; text-wrap: pretty; color: var(--indigo-100); }
 .mf ul, .mf ol { padding: 0; margin: 0; list-style: none; }
 .mf .mf-proofs { display: grid; gap: 10px; margin-block: 26px 32px; font-size: clamp(14px, 1.08vw, 17px); }
-.mf-proofs li, .mf-more, .mf-actions, .mf-toolbar strong, .mf-trough span, .mf-draft strong { display: flex; align-items: center; gap: 10px; }
+.mf-proofs li, .mf-more, .mf-actions, .mf-toolbar strong, .mf-trough > span, .mf-draft strong { display: flex; align-items: center; gap: 10px; }
 .mf-proofs .mf-icon { color: var(--indigo-300); width: 20px; height: 20px; }
 .mf-actions { flex-wrap: wrap; gap: 12px 24px; }
 .mf-actions .btn { min-height: 52px; padding-inline: 24px; font-weight: 610; }
@@ -122,7 +122,7 @@
 /* One dip below the dashed zero line. The marker stays at week 7 in both directions. */
 .mf-trough { display: flex; align-items: center; justify-content: space-between; gap: 4px; color: var(--mf-warn-text); }
 .mf-trough > span { background: var(--mf-warn-bg); font-size: 14px; font-weight: 660; border-radius: 6px; padding: 6px 10px; gap: 7px; }
-.mf-trough bdi { font-weight: 450; }
+.mf-trough > span bdi, .mf-trough > strong > bdi { font-weight: 450; }
 .mf-trough > strong { font-size: clamp(22px, 2.2vw, 34px); letter-spacing: -.04em; line-height: 1.2; }
 .mf-plot { position: relative; height: clamp(142px, 12vw, 208px); margin: 16px 10px 0; }
 .mf-chart { width: 100%; height: 100%; overflow: visible; }
@@ -156,6 +156,11 @@
 [lang="ar"] .mf :is(.mf-brand, .mf-scene h2, .mf-scene h3) { letter-spacing: 0; line-height: 1.4; }
 [lang="ar"] .mf-lead, [lang="ar"] .mf-proofs { line-height: 1.7; }
 [lang="ar"] .mf-tabs a, [lang="ar"] .mf-note { font-size: 16px; }
+.mf-amount, .mf-sources a span { white-space: nowrap; }
+.mf-amount { display: inline-block; letter-spacing: normal; }
+[lang="ar"] .mf-ticks { font-size: 13px; }
+[lang="ar"] .mf-stage { padding-block-end: 40px; }
+[lang="ar"] .mf-example { line-height: 22px; bottom: 2px; }
 @media (max-width: 1170px) {
   .mf-tabs .mf-icon { display: none; }
   .mf-tabs { justify-content: space-between; }
@@ -216,6 +221,12 @@
   .mf-slips li strong { font-size: clamp(11px, 3.4vw, 15px); }
   .mf-future, .mf-sources { flex-direction: column; gap: 10px; padding-inline: 4px; }
   .mf-future { font-size: 15px; }
+}
+/* Keep the Arabic caption on the dark surface below the mosaic at every width. */
+[dir="rtl"] .mf-stage::before, [dir="rtl"] .mf-stage::after { inset-block-end: 32px; }
+@media (max-width: 480px) {
+  [lang="ar"] .mf-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; padding-inline: 8px; }
+  [lang="ar"] .mf-tabs a { text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mf *, .mf *::after, .mf *::before { transition: none; animation: none; }
