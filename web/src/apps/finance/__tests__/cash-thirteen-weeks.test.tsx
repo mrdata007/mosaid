@@ -123,6 +123,7 @@ it('accepts keyboard input and opens the proof, excludes past and undated entrie
   await user.tab();
   await user.tab();
   expect(amount).toHaveFocus();
+  expect(panel.getByText('5 février 2026')).toBeVisible();
   await user.keyboard('12,34');
   const after = panel.getAllByText(/^Après/)[0]!;
   expect(after).toHaveTextContent('-12,35 DH');
@@ -163,7 +164,13 @@ it('accepts Arabic digits while rendering the simulation with Western digits in 
   const toggle = await screen.findByText('محاكاة شراء أو توظيف');
   await user.click(toggle);
   const panel = within(toggle.closest('details')!);
-  await user.type(panel.getByRole('textbox'), '\u0661\u0662\u066b\u0663\u0664');
+  expect(panel.getByText('5 فبراير 2026')).toBeVisible();
+  const amount = panel.getByRole('textbox');
+  const typed = '\u0661\u0662\u066b\u0663\u0664';
+  await user.type(amount, typed);
+  expect(amount).toHaveValue(typed);
+  await user.tab();
+  expect(amount).toHaveValue('12,34');
   expect(panel.getAllByText(/^بعد المحاكاة/)[0]).toHaveTextContent('-12,35 DH');
   expect(panel.getByText(/^مجموع الدفعات/)).toHaveTextContent('12,34 DH');
   expect(document.documentElement.dir).toBe('rtl');

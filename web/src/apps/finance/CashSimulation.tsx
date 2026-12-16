@@ -1,11 +1,13 @@
 import { cashSimulationInput, simulateCash, type CashProjection } from '@erp/contract';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { normalizeNumberText } from '../../views/form/parse';
+import { formatLongDate } from '../../i18n/format';
+import { normalizeDigits, normalizeNumberText } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { Amount, Opening, Proof } from './CashProof';
 
 const separator = ' · ';
+const range = ' – ';
 const frequencies = cashSimulationInput.shape.frequency.options;
 
 function toCentimes(value: string) {
@@ -50,7 +52,8 @@ function Minimum({ data, mode, point, dates, centimes, phase }: {
 }
 
 export function CashSimulation({ data }: { data: CashProjection }) {
-  const { t } = useTranslation('accueil');
+  const { t, i18n } = useTranslation('accueil');
+  const dateHint = useId();
   const from = data.weeks[0]!.from;
   const to = data.weeks.at(-1)!.to;
   const [date, setDate] = useState(from);
@@ -70,12 +73,16 @@ export function CashSimulation({ data }: { data: CashProjection }) {
         <div className="cash-weeks-pair">
           <label>{t('cashSimulation.date')}
             <input className="o-field__input" type="date" dir="ltr" min={from} max={to} value={date}
-              aria-invalid={invalidDate} onChange={e => setDate(e.target.value)} />
-            <small><bdi dir="ltr">{formatDateValue(from)} – {formatDateValue(to)}</bdi></small>
+              aria-describedby={dateHint} aria-invalid={invalidDate} onChange={e => setDate(e.target.value)} />
+            <small id={dateHint}>
+              {!invalidDate && <time dateTime={date}>{normalizeDigits(formatLongDate(new Date(date), i18n.language))}</time>}
+              <bdi dir="ltr">{formatDateValue(from)}{range}{formatDateValue(to)}</bdi>
+            </small>
           </label>
           <label>{t('cashSimulation.amount')}
             <input className="o-field__input" inputMode="decimal" dir="ltr" autoComplete="off" maxLength={32}
-              aria-invalid={invalidAmount} value={amount} onChange={e => setAmount(e.target.value)} />
+              aria-invalid={invalidAmount} value={amount} onChange={e => setAmount(e.target.value)}
+              onBlur={e => setAmount(normalizeNumberText(e.target.value, ','))} />
           </label>
           <label>{t('cashSimulation.frequency')}
             <select className="o-field__input" value={frequency} onChange={e => setFrequency(e.target.value)}>
