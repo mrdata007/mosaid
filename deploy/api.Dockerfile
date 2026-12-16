@@ -8,8 +8,8 @@
 
 # Base images: pinned (version + digest). docker-compose.prod.yml passes the same values as build
 # args (x-image-* at its top = the one place to bump; docs/deploy/README.md "Images de base").
-ARG NODE_IMAGE=node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
-ARG PG_IMAGE=postgres:16.16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f
+ARG NODE_IMAGE=public.ecr.aws/docker/library/node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+ARG PG_IMAGE=public.ecr.aws/docker/library/postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
 
 # ---- api -------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS api
