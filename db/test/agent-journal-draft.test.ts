@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
@@ -37,7 +38,12 @@ const list = (ctx: UserCtx) => db.asUser(ctx, q => q('SELECT id, amount_centimes
 it('replays the draft without posting and isolates it from other companies and non-accountants', async () => {
   const key = randomUUID();
   const id = await draft(as(a), key);
+  await db.db.exec(readFileSync(new URL('../migrations/1553_ledger_od_draft_once.sql', import.meta.url), 'utf8'));
   expect(await draft(as(a), key)).toBe(id);
+  expect(await db.asUser(as(a), q => q(
+    "SELECT user_id::text AS actor FROM audit_log WHERE company_id=$1 AND table_name='ledger_od_drafts' AND row_id=$2",
+    [a.companyId, id],
+  ))).toEqual([{ actor: a.userIds.owner }]);
   await expect(draft(as(a), key, 23456)).rejects.toThrow('invalid_event');
   await expect(draft(as(a, 'office'), key)).rejects.toThrow();
   expect(await list(as(a))).toEqual([{ id, amount: '12345' }]);

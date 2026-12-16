@@ -1,6 +1,6 @@
 -- A balanced OD suggestion has one shared amount. Only the existing manual
 -- entry command may post it, using the draft id as its separate client event.
-CREATE TABLE public.ledger_od_drafts (
+CREATE TABLE IF NOT EXISTS public.ledger_od_drafts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL REFERENCES public.companies(id),
   created_by uuid NOT NULL,
@@ -13,11 +13,12 @@ CREATE TABLE public.ledger_od_drafts (
   FOREIGN KEY (company_id, debit_account_id) REFERENCES public.ledger_accounts(company_id, id),
   FOREIGN KEY (company_id, credit_account_id) REFERENCES public.ledger_accounts(company_id, id)
 );
-CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.ledger_od_drafts
+CREATE OR REPLACE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.ledger_od_drafts
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
-CREATE INDEX ledger_od_drafts_recent ON public.ledger_od_drafts(company_id, created_at DESC, id);
+CREATE INDEX IF NOT EXISTS ledger_od_drafts_recent ON public.ledger_od_drafts(company_id, created_at DESC, id);
 ALTER TABLE public.ledger_od_drafts OWNER TO app_owner;
 ALTER TABLE public.ledger_od_drafts ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ledger_od_drafts_select ON public.ledger_od_drafts;
 CREATE POLICY ledger_od_drafts_select ON public.ledger_od_drafts FOR SELECT TO app_user
   USING (company_id = (SELECT app.current_company_id())
     AND (SELECT app.has_permission('ledger.view'))
@@ -25,7 +26,7 @@ CREATE POLICY ledger_od_drafts_select ON public.ledger_od_drafts FOR SELECT TO a
 REVOKE ALL ON public.ledger_od_drafts FROM PUBLIC, app_user;
 GRANT SELECT ON public.ledger_od_drafts TO app_user;
 
-CREATE FUNCTION app.ledger_od_draft_once(p_event uuid, p_date date, p_debit uuid, p_credit uuid, p_amount bigint)
+CREATE OR REPLACE FUNCTION app.ledger_od_draft_once(p_event uuid, p_date date, p_debit uuid, p_credit uuid, p_amount bigint)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = app, public, pg_temp
 AS $$
