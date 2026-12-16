@@ -18,6 +18,7 @@ import {
   type AgentRecordTouched,
   type z,
 } from '@erp/contract';
+import type { BatchTx } from '../executor.js';
 import type { DbConn } from '../db.js';
 
 export { AGENT_NAMES, AGENT_RUN_STATES, AGENT_STEP_KINDS, PENDING_ACTION_STATES };
@@ -71,9 +72,20 @@ export interface CommitContext extends Omit<ToolContext, 'aiChannel'> {
   readonly aiChannel: false;
   /** One connection inside runBatch when several actions commit in order. */
   readonly conn?: DbConn;
+  /** Set exclusively by the commit route after _commit_begin inside the caller transaction. */
+  readonly approved?: {
+    readonly actionId: string;
+    readonly tool: string;
+    readonly clientEventId: string;
+    readonly stored: { readonly logicalInput: unknown; readonly sourceDigest: string; readonly lang: 'fr' | 'ar' };
+    readonly preview: Preview;
+    readonly tx: BatchTx;
+    readonly eventIdFor: (index: number) => string;
+  };
 }
 
 export interface ProposeResult {
+  readonly sourceDigest?: string;
   /** Built by server code from the typed input (never by the model). */
   readonly preview: Preview;
 }
@@ -111,6 +123,7 @@ interface ToolBase<I extends z.ZodType> {
 
 export interface ReadToolDef<I extends z.ZodType = z.ZodType> extends ToolBase<I> {
   readonly kind: 'read';
+  readonly run?: (ctx: ToolContext, input: z.output<I>) => Promise<{ rows: readonly Record<string, unknown>[]; resultRefs: readonly RecordRef[] }>;
 }
 
 /**

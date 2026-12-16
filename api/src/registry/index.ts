@@ -46,6 +46,7 @@ import { STOCK_ENTRIES } from './stock.js';
 import { WHOLESALE_ENTRIES } from './wholesale.js';
 import { PORTFOLIO_ENTRIES } from './portfolio.js';
 import { WEEKLY_MONEY_ENTRIES } from './weekly-money.js';
+import { INSTRUMENT_EXPOSURE_ENTRIES } from './instrument-exposure.js';
 import { ISSUED_INSTRUMENT_ENTRIES } from './issued-instruments.js';
 import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
@@ -82,12 +83,14 @@ import { COMPANY_INDUSTRY_ENTRIES } from './company-industry.js';
 import { FINANCE_ENTRIES } from './finance.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_ENTRIES } from './cash-forecast.js';
+import { cashThirteenWeeksEntry } from './cash-thirteen-weeks.js';
 // Installable web app / PWA (0790)
 import { INSTALL_APP_ENTRIES } from './install-app.js';
 // W5-7 Customer portal company-side ops (1250-1255)
 import { PORTAL_ENTRIES } from './portal.js';
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js';
+import { MONEY_RECEIVABLE_ENTRIES } from './money-receivables.js';
 // 1452: send a quote / invoice by e-mail (POST /v1/sales/send-document)
 import { SALES_SEND_INTERNAL_ENTRIES } from './sales-send.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals)
@@ -127,6 +130,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...WHOLESALE_ENTRIES,
   ...PORTFOLIO_ENTRIES,
   ...WEEKLY_MONEY_ENTRIES,
+  ...INSTRUMENT_EXPOSURE_ENTRIES,
   ...ISSUED_INSTRUMENT_ENTRIES,
   ...RETURNS_ENTRIES,
   ...CREDIT_ENTRIES,
@@ -172,12 +176,14 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...FINANCE_ENTRIES,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_ENTRIES,
+  cashThirteenWeeksEntry,
   // Installable web app / PWA (0790)
   ...INSTALL_APP_ENTRIES,
   // W5-7 Customer portal company-side ops (1250-1255)
   ...PORTAL_ENTRIES,
   // W5-3 Debt collection reminders (1200-1203)
   ...COLLECTION_ENTRIES,
+  ...MONEY_RECEIVABLE_ENTRIES,
   // 1310: Mosaid IA drafts
   ...AI_DRAFTS_ENTRIES,
   // 1535: Mosaid IA agent runtime
