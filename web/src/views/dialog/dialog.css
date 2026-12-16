@@ -6,12 +6,19 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  overflow: auto;
   padding: var(--o-dialog-top) var(--o-cp-pad-inline);
   background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
 }
 
 .o-dialog-backdrop[data-centered] {
-  align-items: center;
+  align-items: safe center;
+}
+
+@media (height < 34rem) {
+  .o-dialog-backdrop {
+    --o-dialog-top: var(--mo-s-3);
+  }
 }
 
 .o-dialog {
@@ -70,6 +77,7 @@
 
 .o-dialog__body {
   min-inline-size: 0;
+  min-block-size: min(var(--mo-s-11), 25dvh);
   overflow: auto;
   padding: var(--o-dialog-pad);
 }

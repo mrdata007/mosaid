@@ -1,5 +1,5 @@
 import { meCompany } from '@erp/contract';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../api/query';
@@ -81,48 +81,40 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             : t('apps'));
   const [folded, setFolded] = useState(false);
   const destinationsRef = useRef<HTMLElement>(null);
-  const [scrollCue, setScrollCue] = useState({ top: false, bottom: false });
-  const syncScrollCue = useCallback(() => {
-    const el = destinationsRef.current;
-    if (!el) return;
-    const top = el.scrollTop > 2;
-    const last = el.lastElementChild;
-    const elRect = el.getBoundingClientRect();
-    const bottom =
-      last && elRect.height > 0
-        ? last.getBoundingClientRect().bottom - elRect.bottom > 2
-        : el.scrollHeight - el.scrollTop - el.clientHeight > 2;
-    setScrollCue((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
-  }, []);
   useEffect(() => {
     const nav = destinationsRef.current;
     if (!nav || grid || !app?.id) return;
     const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (active && active === nav.lastElementChild) {
-      nav.scrollTop = nav.scrollHeight;
-    } else {
-      active?.scrollIntoView?.({ block: 'center' });
-    }
-    syncScrollCue();
-    const raf = window.requestAnimationFrame(syncScrollCue);
-    const timer = window.setTimeout(syncScrollCue, 350);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
-    };
-  }, [grid, app?.id, syncScrollCue]);
+    if (active && active === nav.lastElementChild) nav.scrollTop = nav.scrollHeight;
+    else active?.scrollIntoView?.({ block: 'center' });
+  }, [grid, app?.id]);
+
+  // Keep the edge fades in sync after navigation and after the rail finishes resizing.
+  // Scrolling changes only these two attributes, without rendering the whole shell.
   useEffect(() => {
     const nav = destinationsRef.current;
-    if (!nav) return;
-    const raf = window.requestAnimationFrame(syncScrollCue);
-    if (typeof ResizeObserver === 'undefined') return () => window.cancelAnimationFrame(raf);
-    const ro = new ResizeObserver(syncScrollCue);
-    ro.observe(nav);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      ro.disconnect();
+    const wrap = nav?.parentElement;
+    if (!nav || !wrap) return;
+    const update = () => {
+      const last = nav.lastElementChild;
+      const box = nav.getBoundingClientRect();
+      const remaining = last && box.height ? last.getBoundingClientRect().bottom - box.bottom : nav.scrollHeight - nav.scrollTop - nav.clientHeight;
+      wrap.toggleAttribute('data-scroll-top', nav.scrollTop > 2);
+      wrap.toggleAttribute('data-scroll-more', remaining > 2);
     };
-  }, [syncScrollCue, allowed.length, folded]);
+    update();
+    const frame = requestAnimationFrame(update);
+    const timer = setTimeout(update, 350);
+    const observer = typeof ResizeObserver !== 'undefined' && new ResizeObserver(update);
+    if (observer) observer.observe(nav);
+    nav.addEventListener('scroll', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      if (observer) observer.disconnect();
+      nav.removeEventListener('scroll', update);
+    };
+  }, [grid, app?.id, allowed.length, folded]);
   const base = app && action ? `/a/${app.id}/${action}` : '/apps';
   const from = loc.state?.from;
   // A smart button can open a record from a different app. Check its origin against current grants.
@@ -226,7 +218,12 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
               // the "up" address above only when this tab has no in-app page behind (fresh tab, deep link, reload
               // of the first page) and for a new tab / middle click
               if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              if (!inAppBack()) return;
+              // A record PUSH updates the browser URL before a suspended form replaces the list.
+              // During that window the visible chevron still belongs to the list. Only go back
+              // early if the newly pushed record names this exact list (including its filters).
+              const openingRecord = !record && loc.pathname === base && window.location.pathname.startsWith(base + '/')
+                && window.history.state?.usr?.from === loc.pathname + loc.search;
+              if (!openingRecord && !inAppBack()) return;
               event.preventDefault();
               void navigate(-1);
             }}
@@ -258,12 +255,8 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
             <SidebarIcon />
           </button>
         </div>
-        <div
-          className="design-destinations-wrap"
-          data-scroll-top={scrollCue.top || undefined}
-          data-scroll-more={scrollCue.bottom || undefined}
-        >
-          <nav ref={destinationsRef} className="design-destinations" aria-label={t('sections')} onScroll={syncScrollCue}>
+        <div className="design-destinations-wrap">
+          <nav ref={destinationsRef} className="design-destinations" aria-label={t('sections')}>
             {allowed.filter((a) => a.id !== 'parametres').map(renderApp)}
           </nav>
         </div>
