@@ -3,7 +3,7 @@ import { fixture } from '../src/api/transport';
 import { mockApi } from './mock-api';
 import { expect, test, type Page } from './settled';
 
-async function open(page: Page, lang: TermsLangValue, isOwner = true, empty = false) {
+async function open(page: Page, lang: TermsLangValue, isOwner = true, empty = false, acceptedLang = lang) {
   const doc = {
     kind: 'ai_data', version: 2, lang, title: 'TEST', requiredFor: 'owner',
     draft: false, publishedAt: '2026-12-10T10:00:00Z',
@@ -16,7 +16,7 @@ async function open(page: Page, lang: TermsLangValue, isOwner = true, empty = fa
         documents: [{ ...doc, latest: true }],
         acceptances: empty ? [] : [{
           userId: '00000000-0000-4000-8000-000000000001', name: 'Salma El Amrani',
-          kind: doc.kind, version: doc.version, lang, acceptedAt: '2026-12-14T10:12:00Z',
+          kind: doc.kind, version: doc.version, lang: acceptedLang, acceptedAt: '2026-12-14T10:12:00Z',
         }],
       }),
       fixture(termsText, { ...doc, summary: 'TEST', checkbox: 'TEST', popup: null, body: 'TEST', sha256: 'a'.repeat(64) }),
@@ -66,6 +66,19 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(page.locator('.mo-terms__accept')).toHaveCount(0);
   });
 }
+
+test('Arabic history and reader name the French language in Arabic, with the date first', async ({ page }) => {
+  await open(page, 'ar', true, false, 'fr');
+  await expect(page.locator('.mo-docs__table td[data-rank="4"]')).toHaveText('الفرنسية');
+  const date = page.locator('.mo-docs__table td[data-rank="5"] bdi');
+  await expect(date).toHaveAttribute('dir', 'ltr');
+  await expect(date).toHaveText('14/12/2026 10:12');
+  await page.getByRole('button', { name: 'قراءة', exact: true }).click();
+  const french = page.locator('.mo-docs__langs').getByRole('button', { name: 'الفرنسية', exact: true });
+  await expect(french).toBeVisible();
+  await expect(french).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.mo-docs__doc')).toHaveAttribute('lang', 'ar');
+});
 
 test('empty owner history keeps the consent action available', async ({ page }) => {
   await open(page, 'fr', true, true);

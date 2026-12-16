@@ -174,7 +174,7 @@ function TextView({ open, onClose }: { open: Open; onClose: () => void }) {
         </button>
         <div className="mo-docs__langs" role="group" aria-label={t('terms.colLang')}>
           {(['fr', 'ar'] as const).map((l) => (
-            <button key={l} type="button" lang={l} className="o-btn o-btn--link" aria-pressed={lang === l} onClick={() => setLang(l)}>
+            <button key={l} type="button" lang={l === 'ar' ? 'ar' : undefined} className="o-btn o-btn--link" aria-pressed={lang === l} onClick={() => setLang(l)}>
               {t(`terms.lang.${l}`)}
             </button>
           ))}
