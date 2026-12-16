@@ -16,7 +16,7 @@ import {
 } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
 import type { DbPool } from '../db.js';
-import { ApiError } from '../errors.js';
+import { ApiError, mapDbError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, cookieValue, type WebCookies } from '../http.js';
 import { sha256hex } from '../auth/session.js';
@@ -35,7 +35,7 @@ import {
   type VoiceLimits,
 } from '../voice-chat/tools.js';
 import { textSystemPrompt, type TextLanguage } from './prompt.js';
-import type { TextChatModelClient, TextChatTurnMessage } from './client.js';
+import type { TextChatModelClient, TextChatModelUsage, TextChatTurnMessage } from './client.js';
 
 export const TEXT_CHAT_MESSAGE_PATH = '/v1/text-chat/message';
 export type TextChatMode = 'off' | 'fake' | 'gemini';
@@ -50,14 +50,14 @@ const MAX_LINKS = 6;
 /** text_chat.status and company.enable_text_chat bound to this server's flags. */
 export function withTextChatStatus(
   registry: ReadonlyMap<string, RegistryEntry>,
-  o: { available: boolean; inboxReaderAvailable: boolean },
+  o: { available: boolean; inboxReaderAvailable: boolean; model?: string | null | undefined },
 ): ReadonlyMap<string, RegistryEntry> {
   const status = registry.get('text_chat.status');
   const enable = registry.get('company.enable_text_chat');
   const statusEntry = textChatStatusEntry({
     available: o.available,
     inboxReaderAvailable: o.inboxReaderAvailable,
-    model: TEXT_CHAT_MODEL,
+    model: o.model ?? TEXT_CHAT_MODEL,
   });
   const enableEntry = companyEnableTextChatEntry(o.available);
   const swapStatus = status !== undefined && status.op === statusEntry.op;
@@ -211,11 +211,14 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
 
     // 1. Read company name & check role / plan / switch / turn limits / AI budget.
     const co = (await runOp(exec, companyEntry, token, {})) as { name: string };
-    const begin = (await runOp(exec, beginEntry, token, {
-      model: TEXT_CHAT_MODEL,
+    const reserve = async (model: string) => (await runOp(exec, beginEntry, token, {
+      model,
       perMinute: turnLimits.perMinute,
       companyPerDay: turnLimits.companyPerDay,
     })) as { companyId: string; limited: 'rate_limited' | null };
+    const initialModel = deps.client.modelFor ? deps.client.modelFor([]) : TEXT_CHAT_MODEL;
+    if (!initialModel) return reply.code(403).send({ code: 'text_chat_off' });
+    const begin = await reserve(initialModel);
     if (begin.limited === 'rate_limited') return reply.code(429).send({ code: 'rate_limited' });
 
     if (activeCompanies.has(begin.companyId)) return reply.code(409).send({ code: 'ai_busy' });
@@ -249,15 +252,56 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
 
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), MODEL_TIMEOUT_MS);
+    // begin reserves a whole turn (four rounds) at one model's price. Close that
+    // reservation before a different model or an extra fallback attempt is paid.
+    let pending: (TextChatModelUsage & { model: string }) | undefined =
+      { model: initialModel, inputTokens: 0, outputTokens: 0 };
+    let costMicroUsd = 0;
+    async function settle(result: 'ok' | 'echec') {
+      if (!pending) return;
+      const row = pending;
+      pending = undefined; // Never retry a settlement with an uncertain commit.
+      const aborted = result === 'echec' && ac.signal.aborted;
+      const inputTokens = row.inputTokens || (aborted ? 4000 : 0);
+      const outputTokens = row.outputTokens || (aborted ? 500 : 0);
+      totalIn += inputTokens;
+      totalOut += outputTokens;
+      const rows = await authTx(deps.pool, c =>
+        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5)::text AS cost', [
+          tokenHash, row.model, inputTokens, outputTokens, result,
+        ]),
+      );
+      costMicroUsd += Number(rows[0]?.cost ?? 0);
+    }
+    async function reserveAttempt(model: string, fallback: boolean) {
+      if (pending?.model === model && !fallback) return;
+      await settle(fallback ? 'echec' : 'ok');
+      const next = await reserve(model).catch(error => {
+        // A denied fallback is a local policy decision, not an upstream outage.
+        const mapped = mapDbError(error);
+        if (mapped) throw new ApiError(mapped.status, mapped.code);
+        throw error;
+      });
+      if (next.limited) throw new ApiError(429, 'rate_limited');
+      if (next.companyId !== begin.companyId) throw new ApiError(401, 'no_session');
+      pending = { model, inputTokens: 0, outputTokens: 0 };
+    }
     try {
       let finalReply = '';
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        let metered = false;
+        const meter = (usage: TextChatModelUsage) => {
+          if (!pending) throw new Error('missing_reservation');
+          pending.inputTokens += usage.inputTokens;
+          pending.outputTokens += usage.outputTokens;
+          metered = true;
+        };
         const answer = await deps.client.complete(
-          { model: TEXT_CHAT_MODEL, systemText, messages, tools: declarations, language: input.language },
+          { model: deps.client.modelFor?.(messages) ?? initialModel, systemText, messages, tools: declarations,
+            language: input.language, accounting: { reserve: reserveAttempt, meter } },
           ac.signal,
         );
-        totalIn += answer.usage.inputTokens;
-        totalOut += answer.usage.outputTokens;
+        if (!metered) meter(answer.usage); // Fake or injected client without a router.
 
         if (answer.toolCalls.length === 0) {
           finalReply = answer.text;
@@ -323,28 +367,16 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       return reply.code(503).send({ code: 'ai_unavailable' });
     } finally {
       clearTimeout(timer);
-      activeCompanies.delete(begin.companyId);
-      // Always book real token cost (or a conservative estimate if aborted mid-flight).
-      const bookedIn = totalIn > 0 ? totalIn : outcome === 'echec' && ac.signal.aborted ? 4000 : 0;
-      const bookedOut = totalOut > 0 ? totalOut : outcome === 'echec' && ac.signal.aborted ? 500 : 0;
-      let costMicroUsd = 0;
       try {
-        const rows = await authTx(deps.pool, (c) =>
-          c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5)::text AS cost', [
-            tokenHash,
-            TEXT_CHAT_MODEL,
-            bookedIn,
-            bookedOut,
-            outcome,
-          ]),
-        );
-        costMicroUsd = Number(rows[0]?.cost ?? 0);
+        await settle(outcome);
       } catch {
         /* session purged or db down: logged below */
+      } finally {
+        activeCompanies.delete(begin.companyId);
       }
       // Log counts and tool names only: NEVER message text, reply text, tool output or keys.
       req.log.info(
-        { outcome, toolCount, tools: toolNames, inputTokens: bookedIn, outputTokens: bookedOut, costMicroUsd },
+        { outcome, toolCount, tools: toolNames, inputTokens: totalIn, outputTokens: totalOut, costMicroUsd },
         'text_chat_turn',
       );
     }

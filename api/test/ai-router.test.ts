@@ -66,6 +66,32 @@ describe('route defaults = what each workflow uses today', () => {
   });
 });
 
+describe('server endpoint configuration', () => {
+  const endpoint = { name: 'gpu1', baseUrl: 'https://inference.example.test/v1/', apiKeyEnv: 'AI_ENDPOINT_GPU1_KEY',
+    kind: 'self_hosted', zeroRetention: true };
+  const env = { ...ENV, AI_ENDPOINTS: JSON.stringify([endpoint]), AI_ENDPOINT_GPU1_KEY: 'test-only-not-a-real-key' };
+
+  it('loads an idle endpoint without approving a workflow or copying the key into configuration', () => {
+    const config = loadConfig(env);
+    expect(config.aiEndpoints?.get('gpu1')?.baseUrl).toBe('https://inference.example.test/v1');
+    expect(config.aiEndpointKey?.('AI_ENDPOINT_GPU1_KEY')).toBe(env.AI_ENDPOINT_GPU1_KEY);
+    expect(config.aiEndpointKey?.('PIN_PEPPER')).toBeUndefined();
+    expect(JSON.stringify(config)).not.toContain(env.AI_ENDPOINT_GPU1_KEY);
+    expect(config.aiRoutes).toEqual(DEFAULT_ROUTES);
+    expect(loadConfig(ENV).aiEndpointKey).toBeUndefined();
+    const route = { provider: 'openai_compat', endpoint: 'gpu1', model: 'test-model' };
+    const prices = { 'test-model': { input: 1, output: 2, cachedInput: 0.1 } };
+    expect(() => loadConfig({ ...env, AI_ROUTES: JSON.stringify({ agent_route: route }), AI_PRICES: JSON.stringify(prices) }))
+      .toThrow(/config_invalid: .*AI_ROUTES/);
+  });
+
+  it.each(['http://localhost:8080/v1', 'https://example.test/v1?', 'https://example.test/v1#'])(
+    'rejects unsafe endpoint URLs at production startup (%s)', baseUrl => {
+      expect(() => loadConfig({ ...ENV, NODE_ENV: 'production', AI_ENDPOINTS: JSON.stringify([{ ...endpoint, baseUrl }]) }))
+        .toThrow(/config_invalid: .*AI_ENDPOINTS/);
+    });
+});
+
 describe('AI_ROUTES overrides', () => {
   it('changes only what it names; a named model wins over the switch', () => {
     // Since 2026-12-14 the default is Hydrogen at thinking level low: the override names another model and level.
