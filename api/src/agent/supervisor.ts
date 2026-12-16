@@ -1,3 +1,4 @@
+import { parseSiteRequest } from './site-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
@@ -69,6 +70,7 @@ function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
     case 'achats/bons': return 'purchase_order';
+    case 'chantiers/chantiers': return 'site';
     case 'achats/fournisseurs': return 'supplier';
     case 'ventes/clients': return 'customer';
     case 'ventes/devis': return 'quote';
@@ -212,6 +214,13 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (parseSiteRequest(message)) {
+    if (!page?.recordId || pageKind(page) !== 'site') return stop('record');
+    const tool = tools.get('erp.draft_site_request');
+    if (tool?.name !== 'erp.draft_site_request' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { projectId: page.recordId, request: message } }] };
+  }
   if (isInboxBillRequest(message)) {
     if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');

@@ -137,6 +137,12 @@ function Proposal({ id, preview, onResolved, onPending }: Props) {
         {pending ? t('pending') : result && result.state !== 'committing' ? <strong>{t(result.state)}</strong> : null}
       </div>
       {result?.resultRefs.map(ref => {
+        if (ref.type === 'site_request') {
+          const target = findAction(apps, 'chantiers', 'demandes');
+          if (!target || !grantsApp(granted, target.app) || !grantsAction(granted, target.action)) return null;
+          return <Link className="mo-asst-budget__cta" key={ref.type + ref.id}
+            to={'/a/chantiers/demandes/' + encodeURIComponent(ref.id)}>{t('open')}</Link>;
+        }
         if (ref.type === 'payment_proposal') {
           const queue = findAction(apps, 'comptabilite', 'paiements-proposes');
           if (!queue || !grantsApp(granted, queue.app) || !grantsAction(granted, queue.action)) return null;
