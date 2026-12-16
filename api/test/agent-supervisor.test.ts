@@ -265,6 +265,29 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it('blocks labelled references across collection methods before inference', async () => {
+    const { ask, events } = transcript([]);
+    for (const method of ['chèque', 'virement', 'paiement', 'règlement', 'encaissement', 'espèces', 'cash']) {
+      for (const label of ['n°', 'réf.', ':', 'numéro', 'référence']) {
+        const text = 'Cherche le client Atlas, ' + method + ' ' + label + ' RB-571.';
+        await expect(planTurn(ask, text, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    for (const method of ['شيك', 'تحويل بنكي', 'تحصيل', 'أداء', 'دفعة', 'خلاص', 'تسديد']) {
+      for (const reference of [': RB-571', ' رقم ٥٧١', ' مرجع ألف', ': ألف']) {
+        const text = 'ابحث عن الزبون أطلس، ' + method + reference;
+        await expect(planTurn(ask, text, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
+  it('keeps the quantity following a literal customer name in a quote', async () => {
+    const steps = [resolve('Cash Atlas'), quote()];
+    await expect(planTurn(transcript(steps).ask, 'Prépare un devis pour Cash Atlas avec 2 S1', undefined, tools))
+      .resolves.toMatchObject({ steps });
+  });
+
   it.each(['كاشف دخان', 'كابل تحويل'])('keeps a literal catalogue item %s', async item => {
     const steps = [resolve('أطلس'), quote('$customer', [{ item, quantity: 2 }])];
     await expect(planTurn(transcript(steps).ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools))
@@ -283,6 +306,7 @@ describe('Mosaid IA supervisor', () => {
     ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
     ['Cherche le client Atlas et encaisse 100 MAD.', 'instruction'],
     ['Cherche le client Atlas chèque RB-571.', 'instruction'],
+    ['Prépare un devis pour Cash Atlas avec 2 S1, chèque RB-571.', 'instruction'],
     ['Cherche le client Atlas, chèque n° RB-571.', 'instruction'],
     ['Cherche le client Atlas, chèque : RB-571.', 'instruction'],
     ['ابحث عن الزبون أطلس، شيك: RB-571.', 'instruction'],

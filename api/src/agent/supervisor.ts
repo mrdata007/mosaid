@@ -159,14 +159,20 @@ function paymentHandoff(text: string): void {
     // Payment vocabulary alone can be a literal name (Cash Atlas, كابل تحويل).
     // Only a subsequent verb is relevant here. "Ajoute" may open a customer request.
     const action = /[\s,،:.](?:enregistre[rz]?|saisis|ajoute[rz]?|و?(?:سجل|دخل|قيد))\s/u;
-    const collection = /\b(?:solde|paiements?|r[eè]glements?|encaissements?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|(?:^|[^\p{L}])و?ب?(?:ال)?(?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك|نقدا|نقد|كاش|تحويل)(?!\p{L})/u;
+    const collection = /\b(?:solde|paiements?|r[eè]glements?|encaissements?|ch[eè]ques?|virements?|esp[eè]ces|cash)\b|(?:^|[^\p{L}])و?ب?(?:ال)?(?:تحصيل|أداء|اداء|دفعة|دفع|خلاص|تسديد|شيك(?:ات)?|نقدا|نقد|كاش|تحويل(?:ات)?)(?!\p{L})/u;
     const context = /\b(?:facture|num[eé]ro|r[eé]f[eé]rence|mad|dhs?|puis|ensuite)\b|فاتورة|رقم|درهم|ثم/u;
     const paymentVerb = /\b(?:encaisse[rz]?|règle[rz]?|paye[rz]?|paie[rz]?)\s|(?:^|[\s،])و?خلص\s/u;
-    // Labels and punctuation vary. A digit anywhere after the cheque marker
-    // can belong to its reference, even when separated by several tokens.
-    const instrumentRef = /(?:\bch[eè]ques?|شيك(?:ات)?)(?!\p{L})(?:.*\p{Nd}|\s*(?:[:=،,–—-]|n[°o]|r[eé]f\b|رقم))/u;
-    if (paymentVerb.test(request) || instrumentRef.test(request) ||
-        (collection.test(request) && (action.test(request) || context.test(request)))) stop();
+    if (paymentVerb.test(request)) stop();
+    const marker = collection.exec(request);
+    if (!marker) return;
+    // Look after the payment term so quantities preceding a literal item
+    // name stay valid. Labels may follow a qualifier such as "بنكي".
+    const suffix = request.slice(marker.index + marker[0].length);
+    const reference = /[:=–—]|\bn\s*[°o]|\br[eé]f\b|مرجع|رقم/u;
+    const number = /\p{Nd}/u.test(suffix);
+    const quoteLines = quoteStart.test(request) && !collection.test(suffix) && /^[^\p{Nd}]*\s(?:avec|de|فيه|يشمل|يتضمن)\s+\p{Nd}/u.test(suffix);
+    if (action.test(request) || context.test(request) || reference.test(suffix) ||
+        (number && !quoteLines) || /^\s*[,،-]/u.test(suffix)) stop();
     return;
   }
   if (!/(?:\bfacture\b|فاتورة)/u.test(request)) return;

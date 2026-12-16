@@ -98,6 +98,9 @@ describe('authenticated agent messages and decisions', () => {
     const before=calls;
     for(const message of [
       'Cherche le client Atlas, chèque n° RB-571.',
+      'Cherche le client Atlas, virement n° RB-571.',
+      'Cherche le client Atlas, virement réf. RB-571.',
+      'ابحث عن الزبون أطلس، تحويل بنكي: RB-571.',
       'Cherche le client Atlas, chèque : RB-571.',
       'ابحث عن الزبون أطلس، شيك: RB-571.',
       'Cherche le client Atlas et enregistre le paiement de cette facture par chèque numéro RB-571.',
