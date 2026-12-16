@@ -1,3 +1,4 @@
+import { prepareTransfer } from './transfer.js';
 import { prepareInboxBill } from './inbox-bill.js';
 import { prepareReceipt } from './receipt.js';
 import { paymentTool } from './payment.js';
@@ -29,7 +30,7 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
     if (!entry || entry.op !== op || !permitsSalesOp(tool, 'propose', entry)) throw new ToolStop('op_not_allowed');
     const result = op.output.parse(await tx.run(entry, input));
     // Bind the complete document for mutations whose payload contains only an ID.
-    if (op.name === 'inbox.get' || op.name === 'quotes.get' || op.name === 'invoices.get' || op.name === 'orders.get')
+    if (op.name === 'items.get' || op.name === 'stock.by_location' || op.name === 'inbox.get' || op.name === 'quotes.get' || op.name === 'invoices.get' || op.name === 'orders.get')
       snapshot?.push(fingerprint(op.name, result));
     return result as OpOutput<T>;
   };
@@ -38,6 +39,7 @@ function reader(tool: SalesTool, tx: Pick<BatchTx,'run'>, signal: AbortSignal, s
 async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadOp, lang: Lang, now: Date): Promise<Prepared> {
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
+  if (command.kind === 'draftTransfer') return prepareTransfer(read, lang, command.input);
   if (command.kind === 'draftInboxBill') return prepareInboxBill(read, lang, command.input.itemId);
   if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
   if (command.kind === 'draftPurchaseOrder') {
@@ -48,11 +50,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'draftTransfer' | 'draftPurchaseOrder' | 'draftInboxBill' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'draftTransfer' || kind === 'draftInboxBill' ? 'purchases.draft' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -92,6 +94,10 @@ function writeTool<K extends 'draftPurchaseOrder' | 'draftInboxBill' | 'draftRec
           fingerprint(name, {...current.preview, needsPin}) !== fingerprint(name, preview)) throw new ToolStop('stale_proposal');
       ctx.signal.throwIfAborted();
       const answer = await tx.run(entry, {...current.payload, clientEventId:event});
+      if (kind === 'draftTransfer') {
+        const { id } = z.strictObject({ id: z.uuid() }).parse(answer);
+        return { resultRefs: [{ type: 'ai_draft', id }] };
+      }
       if (kind === 'acceptQuote') {
         const {orderId} = z.object({orderId:z.uuid()}).parse(answer);
         return {resultRefs:[{type:'sales_order',id:orderId}]};
@@ -153,6 +159,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
+  draftTransfer:writeTool('draftTransfer', runtime),
   draftPurchaseOrder:writeTool('draftPurchaseOrder', runtime),
   draftInboxBill:writeTool('draftInboxBill', runtime),
   draftReceipt:writeTool('draftReceipt', runtime),
