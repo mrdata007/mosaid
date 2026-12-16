@@ -556,7 +556,7 @@ describe('configuration', () => {
 
   it('an empty stage list has one creation action and requires the name before saving', async () => {
     const { user, calls } = renderAt('/a/crm/etapes', { first: [fixture(crmStagesList, [])] });
-    const empty = (await screen.findByText('Aucune étape')).closest('.o-state')!;
+    const empty = (await screen.findByText('Aucune étape')).closest<HTMLElement>('.o-state')!;
     const create = within(empty).getByRole('button', { name: 'Nouveau' });
     expect(screen.getAllByRole('button', { name: 'Nouveau' })).toEqual([create]);
     await user.click(create);
