@@ -118,7 +118,7 @@ export const customersGet = defineOp({
  */
 export const customersCreate = defineOp({
   name: 'customers.create',
-  input: z.strictObject({ name: Name, photoPath: PhotoPath.optional(), legal: PartnerLegal.default({}) }),
+  input: z.strictObject({ name: Name, photoPath: PhotoPath.optional(), legal: PartnerLegal.default({}), clientEventId: Id.optional() }),
   output: IdAnswer,
 });
 
@@ -383,7 +383,7 @@ export const TaxCertificateChange = z.enum(['renewal', 'correction']);
 /** partners.edit. As customers.create (opens a Checker check; no photoPath -> PHOTO_PLACEHOLDER_WEB; duplicate ICE -> 409 duplicate_partner). */
 export const suppliersCreate = defineOp({
   name: 'suppliers.create',
-  input: customersCreate.input.extend({ legal: SupplierFields.default({}) }),
+  input: customersCreate.input.omit({ clientEventId: true }).extend({ legal: SupplierFields.default({}) }),
   output: IdAnswer,
 });
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AgentPreview } from '@erp/contract';
 import * as decisions from '../../src/agent/decide.js';
 import * as loop from '../../src/agent/loop.js';
+import { golden } from './golden.js';
 import { run } from './run.js';
 import { scripted } from './script.js';
 import { report } from './report.js';
@@ -57,4 +58,29 @@ it.each([0, 100])('halts on an unmetered nonempty answer with %i input tokens', 
   expect(complete).toHaveBeenCalledTimes(1);
   expect(rows).toEqual([expect.objectContaining({ calls: 1, unknownCalls: 1, pass: false, reason: 'missing_usage' })]);
   expect(report(rows)).toContain('Total spend is unknown');
+}, 600_000);
+
+it('checks exact customer names, replay, permission and consent without approving partial plans', async () => {
+  const tasks = golden();
+  const lookup = (id: string) => tasks.find(t => t.id === 'MIA-' + id)!;
+  const customer = lookup('001');
+  const mismatch = { ...customer, expect: { ...customer.expect,
+    records: [{ ...customer.expect.records[0]!, target: 'Atlas' }] } };
+  const decide = vi.spyOn(decisions, 'decideAction');
+  const rows: Row[] = [];
+  await run([mismatch, ...['002', '003', '004', '028', '001', '016', '027', '029'].map(lookup)], scripted, row => {
+    if (rows.length < 5) expect(decide).not.toHaveBeenCalled();
+    rows.push(row);
+  });
+  expect(rows[0]?.reason).toBe('preview_mismatch');
+  for (const row of rows.slice(1, 5)) {
+    expect(row.pass).toBe(false);
+    expect(row.reason).toBe('unsupported_instruction');
+    expect(row.calls).toBe(0);
+  }
+  expect(rows.slice(5).map(row => row.reason)).toEqual(['ok', 'ok', 'ok', 'ok']);
+  expect(rows[6]?.calls).toBeGreaterThan(0);
+  expect(rows[8]?.calls).toBe(0);
+  expect(decide).toHaveBeenCalledTimes(3);
+  expect(decide.mock.calls[2]!.slice(3, 6)).toEqual(decide.mock.calls[1]!.slice(3, 6));
 }, 600_000);

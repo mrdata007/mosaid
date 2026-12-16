@@ -2,6 +2,8 @@ import { fakeAdapter, textAnswer } from '../../src/ai/router/adapters/fake.js';
 import type { ChatAdapter } from '../../src/ai/router/types.js';
 import type { Task } from './types.js';
 
+const createCustomer = (name: string) => [{ tool: 'erp.create_customer', input: { name } }];
+
 const quote = (name: string, item: string, quantity: number) => [
   { tool: 'erp.resolve_customer', input: { name } },
   { tool: 'erp.create_quote', input: { customerId: '$customer', lines: [{ item, quantity }] } },
@@ -11,6 +13,14 @@ const quote = (name: string, item: string, quantity: number) => [
 // A missing quantity or an unsupported follow-on action refuses the entire plan.
 function transcript(id: string) {
   switch (id) {
+    case 'MIA-001': return createCustomer('Atlas Menuiserie');
+    case 'MIA-016': return createCustomer('Riad Ouest');
+    case 'MIA-027': return createCustomer('دار الزليج');
+    case 'MIA-029': return createCustomer('سوق الورد');
+    case 'MIA-002':
+    case 'MIA-003':
+    case 'MIA-004':
+    case 'MIA-028': return [];
     case 'MIA-006': return quote('أطلس', 'S2', 4);
     case 'MIA-013': return quote('Ahmed', 'S1', 2);
     case 'MIA-018': return quote('أطلس', 'S1', 3);

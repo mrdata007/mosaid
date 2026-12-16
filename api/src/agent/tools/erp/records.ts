@@ -27,7 +27,7 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
       payload: { name, legal: isCompany === undefined ? {} : { isCompany } },
       preview: {
         title: t('Créer une fiche client', 'إنشاء بطاقة زبون'),
-        summary: [name],
+        summary: isCompany === undefined ? [name, t('Type par défaut : entreprise', 'النوع الافتراضي: شركة')] : [name],
         diff,
         amounts: [],
         records: [{ type: 'customer', id: null, label: name, route: '/a/ventes/clients', change: 'create' }],
