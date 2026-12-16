@@ -134,6 +134,17 @@ describe('Finance and inbox tool boundaries', () => {
 });
 
 describe('follow-up draft', () => {
+  it('only links to the matching row for e-mail review, without addresses, approval or send access', async () => {
+    const { tools: { draftFollowUp }, row, calls } = fixture();
+    const input = { ...selection, channel: 'email' as const };
+    await expect(draftFollowUp.propose(model, input)).rejects.toThrow('manual_only');
+    expect(draftFollowUp.input.safeParse({ ...input, confirm: true }).success).toBe(false);
+    const proposal = await draftFollowUp.propose(person, input);
+    expect(proposal.preview.records[0]?.route).toBe('/a/finance/creances?reminder=' + row.revision);
+    expect(JSON.stringify(proposal.preview)).not.toContain(row.customer);
+    expect(calls).toEqual(['money.receivables', 'money.receivable_check']);
+  });
+
   it('uses the partial remainder and persists only the approval receipt, never a contact or a send', async () => {
     const { tools: { draftFollowUp: tool }, calls, row, tx } = fixture();
     const event = randomUUID();
