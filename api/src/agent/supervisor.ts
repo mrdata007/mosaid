@@ -173,11 +173,18 @@ function paymentHandoff(text: string): void {
     // A quote separator followed by a quantity and item starts a new line.
     // Never hide a second collection term behind the first literal name.
     let tail = suffix;
-    const prefix = request.slice(0, marker.index);
-    const inQuote = /(?:\b(?:pour|à) |(?:^| )ل|(?:^| )\d+\s+)[^,،+:]*$/u.test(prefix);
-    if (quoteStart.test(request) && inQuote && !collection.test(suffix)) {
-      const line = /(?:\s(?:avec|de|pour|فيه|يشمل|يتضمن|من|ديال|في|et|و)\s+|[:,،+]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u.exec(suffix);
-      if (line && !/[:=–—]/u.test(suffix.slice(line.index + 1))) tail = suffix.slice(0, line.index);
+    if (quoteStart.test(request) && !collection.test(suffix)) {
+      // A customer separator belongs before the first line only. An item
+      // can lead into another quantity, never a colon and a reference.
+      const prefix = request.slice(0, marker.index).replace(quoteStart, '').trim() + ' ';
+      const customer = /^(?:pour |à |ل|ديال )(?:(?!et |و )\p{L}+ )*$/u.test(prefix) &&
+        !marker[0].trim().startsWith('و');
+      const item = /(?:^|[ ,،+])\d+\s+(?:(?!et |و )[\p{L}\p{Nd}]+\s+)*$/u.test(prefix);
+      const line = customer
+        ? /(?:\s(?:avec|de|pour|فيه|يشمل|يتضمن|من|ديال|في)\s+|[:,،]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u
+        : /(?:\s(?:et|و)\s+|[,،+]\s*)[1-9]\d*(?:\s+|[x×]\s*)\S/u;
+      const next = line.exec(suffix);
+      if ((customer || item) && next && !/[:=–—]/u.test(suffix.slice(next.index + 1))) tail = suffix.slice(0, next.index);
     }
     if (/[\p{Nd}:=–—]/u.test(tail) || /^\s*[,،-]/u.test(tail)) stop();
     return;

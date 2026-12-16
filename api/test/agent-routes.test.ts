@@ -97,6 +97,9 @@ describe('authenticated agent messages and decisions', () => {
   it('blocks payment details appended to lookups or quotes before any model request',async()=>{
     const before=calls;
     for(const message of [
+      'Prépare un devis pour Atlas avec 2 S1 et chèque : 123 ABC.',
+      'Prépare un devis pour Atlas avec 2 S1 et virement : 123 ABC.',
+      'جهّز عرض سعر لأطلس فيه 2 S1 وشيك: 123 ABC.',
       'Cherche le client Atlas, chèque n° RB-571.',
       'Cherche le client Atlas, virement n° RB-571.',
       'Cherche le client Atlas, virement réf. RB-571.',

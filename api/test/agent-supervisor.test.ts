@@ -266,6 +266,17 @@ describe('Mosaid IA supervisor', () => {
     expect(events).toEqual([]);
   });
 
+  it('keeps collection clauses after a quote line out of inference', async () => {
+    const { ask, events } = transcript([]);
+    for (const clause of ['et chèque', 'et virement', 'et paiement', 'et règlement', 'و شيك', 'وشيك', 'وتحويل بنكي', 'و تحصيل']) {
+      const start = clause.startsWith('et') ? 'Prépare un devis pour Atlas avec 2 S1 ' : 'جهّز عرض سعر لأطلس فيه 2 S1 ';
+      for (const reference of [': 123 ABC.', ' : 12345678 Banque Atlas.']) {
+        await expect(planTurn(ask, start + clause + reference, undefined, tools)).rejects.toThrow('instruction');
+      }
+    }
+    expect(events).toEqual([]);
+  });
+
   it('blocks labelled references across collection methods before inference', async () => {
     const { ask, events } = transcript([]);
     for (const method of ['chèque', 'virement', 'paiement', 'règlement', 'encaissement', 'espèces', 'cash']) {
