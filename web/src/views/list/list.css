@@ -7,6 +7,21 @@
   min-block-size: 0;
 }
 
+/* Landscape: filters and totals can leave less than a row under the sticky
+   header. Let the toolbar scroll away with the list. The table headings stay
+   sticky in this single scrollport and the app navbar stays outside it. */
+@media (height < 34rem) {
+  [data-customer] .o-list-view[data-list],
+  [data-customer] .o-list-view.o-mp-reco {
+    overflow: auto;
+
+    > .o-content {
+      flex: 1 0 auto;
+      overflow: visible;
+    }
+  }
+}
+
 /* ---------- search box (G-10) ---------- */
 .o-searchview {
   position: relative;
@@ -846,6 +861,13 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   inset-block-start: var(--o-help-top);
   display: flex;
   justify-content: center;
+}
+
+/* Keep the following related-action links below the help text, even when
+   the example is expanded or translated onto multiple lines. */
+[data-customer] .o-list--help .o-list-help {
+  position: static;
+  padding-block: var(--mo-s-5);
 }
 
 .o-list-help__box {

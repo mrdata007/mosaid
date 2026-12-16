@@ -27,6 +27,9 @@ export const erpSales = {
   createQuote: { input: z.strictObject({ customerId: z.uuid(), catalogueOnly: z.literal(true).optional(), lines: z.array(line).min(1).max(12) }),
     reads: ['customers.get','me.company','items.list','prices.for_line'], write: 'quotes.create' },
   acceptQuote: { input: quote, reads: ['quotes.get'], write: 'quotes.confirm' },
+  draftReceipt: { input: z.strictObject({ purchaseOrderId: z.uuid() }),
+    reads: ['me.permissions','purchase_orders.get','suppliers.get','locations.list','items.list','units.list'],
+    write: 'receipts.draft' },
   draftInvoice: { input: z.strictObject({ orderId: z.uuid() }),
     reads: ['orders.get'], write: 'invoices.create' },
   inspectInvoice: { input: invoice,
@@ -45,5 +48,5 @@ export function permitsSalesOp(tool: SalesTool, phase: 'propose' | 'commit', ent
   const name = entry.op.name;
   if (REGISTRY.get(name) !== entry || pinOp(name, entry) || isPayrollOp(name)) return false;
   if (isPlanReadOp(name)) return (spec.reads as readonly string[]).includes(name);
-  return phase === 'commit' && (tool === 'createProjectTask' || tool === 'draftPurchaseOrder' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
+  return phase === 'commit' && (tool === 'createProjectTask' || tool === 'draftPurchaseOrder' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
 }

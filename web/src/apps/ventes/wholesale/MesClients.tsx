@@ -410,7 +410,7 @@ export function MesClientsPage() {
     return <CustomerCards onOpen={(id) => go({ c: id })} />;
   };
   return (
-    <div>
+    <div className="o-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content">
         <div className="o-rep">

@@ -58,7 +58,7 @@ export function AnalysePage() {
       </div>
     );
   return (
-    <div className="o-pj-page" data-bureau="list" data-std="">
+    <div className="o-view o-pj-page" data-bureau="list" data-std="">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content">{body}</div>
     </div>
@@ -155,7 +155,7 @@ export function TagsPage() {
       </table>
     );
   return (
-    <div className="o-pj-page" data-bureau="list" data-std="">
+    <div className="o-view o-pj-page" data-bureau="list" data-std="">
       <ControlPanel
         start={
           <>

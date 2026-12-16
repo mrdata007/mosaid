@@ -114,7 +114,8 @@
   position: fixed;
   inset: 0;
   display: grid;
-  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: safe center;
   padding: var(--mo-s-5);
   background: rgb(14 14 20 / 45%);
   /* above the app's dialogs (300): the PIN is asked over the dialog whose op needs it (W3 money dialogs, Avoir) */
@@ -122,6 +123,8 @@
 }
 
 .mo-dialog {
+  max-block-size: 100%;
+  overflow: auto;
   inline-size: min(100%, 400px);
   padding: var(--mo-s-7);
   background: var(--o-color-surface);

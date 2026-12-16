@@ -3,7 +3,7 @@
 // never shown; kanban / list / form on workers.list / workers.save; a new employee needs a name, the face is optional
 // (without one: PHOTO_PLACEHOLDER_FACE, the server's silhouette, "Photo à prendre").
 import { mePermissions, PHOTO_PLACEHOLDER_FACE, workersList, workersSave } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -263,6 +263,31 @@ describe('Employés screens', () => {
     const fileId = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query).get('id');
     expect(calls('workers.save')[0]!.input).toEqual({ id: null, displayName: 'Nouvel Ouvrier', trade: 'Ferrailleur', workerKind: 'tacheron', facePhotoPath: `file:${fileId}` });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\/00000000-0000-4000-8000-0000000079\d\d$/));
+  });
+
+  it('a double click before React repaints creates just one employee', async () => {
+    const { user, calls, router } = renderAt('/a/employes/nouveau');
+    await user.type(await screen.findByLabelText("Nom de l'employé"), 'Employé Unique');
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    act(() => {
+      save.click();
+      save.click();
+    });
+    expect(save).toBeDisabled();
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/employes\/employes\//));
+    expect(calls('workers.save')).toHaveLength(1);
+  });
+
+  it('a refused creation leaves the employee draft available for a retry', async () => {
+    const { user, calls } = renderAt('/a/employes/nouveau', RH, [failure(workersSave, 409, 'employee_already_active')]);
+    const name = await screen.findByLabelText("Nom de l'employé");
+    await user.type(name, 'Employé à corriger');
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    await user.click(save);
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(name).toHaveValue('Employé à corriger');
+    await user.click(save);
+    await waitFor(() => expect(calls('workers.save')).toHaveLength(2));
   });
 
   it('new employee without a photo (office PC): saved with the silhouette, "Photo à prendre" on the form and the list', async () => {
