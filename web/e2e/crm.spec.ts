@@ -164,6 +164,38 @@ test.describe('CR-02 list', () => {
 });
 
 for (const lang of ['fr', 'ar']) {
+  test(`CRM settings keep both stage arrows reachable and every color selectable in ${lang}`, async ({ page, isMobile }) => {
+    await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    const seen = await crm(page);
+    await page.goto(`/a/crm/etapes?lang=${lang}`);
+    const up = page.getByRole('button', { name: lang === 'ar' ? 'تحريك مؤهّل للأعلى' : 'Monter Qualifié' });
+    const down = page.getByRole('button', { name: lang === 'ar' ? 'تحريك مؤهّل للأسفل' : 'Descendre Qualifié' });
+    for (const move of [up, down]) {
+      await expect(move).toBeInViewport({ ratio: 1 });
+      const size = await move.boundingBox();
+      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    }
+    await up.click();
+    await expect(up).toBeDisabled();
+    await expect(down).toBeEnabled();
+    await down.click();
+    await expect(up).toBeEnabled();
+    expect(ops(seen, 'crm_stages.reorder')).toHaveLength(2);
+
+    await page.goto(`/a/crm/etiquettes?lang=${lang}`);
+    await page.getByRole('button', { name: 'Bureau', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('radio')).toHaveCount(12);
+    const green = dialog.getByRole('radio', { name: lang === 'ar' ? 'أخضر' : 'Vert' });
+    await green.check();
+    await expect(green).toBeChecked();
+    expect(ops(seen, 'crm_tags.save')).toHaveLength(0);
+    await dialog.locator('.o-btn--primary').click();
+    await expect(dialog).toBeHidden();
+    expect(ops(seen, 'crm_tags.save')).toHaveLength(1);
+    expect(ops(seen, 'crm_tags.save')[0]!.body).toMatchObject({ name: 'Bureau', color: 10 });
+  });
+
   test(`Save stays clickable beside the quote counter in ${lang}`, async ({ page, isMobile }) => {
     await page.setViewportSize({ width: isMobile ? 375 : 1440, height: isMobile ? 812 : 900 });
     const seen = await crm(page);

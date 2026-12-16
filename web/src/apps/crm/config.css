@@ -1,0 +1,377 @@
+/* One scroll container under the fixed action bar, including on short screens. */
+html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
+  --config-pad: max(var(--bureau-pad), (100% - 16 * var(--mo-s-11)) / 2);
+  --config-cell: var(--mo-s-6);
+
+  > .o-cp {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    block-size: auto;
+    padding: var(--mo-s-5) var(--config-pad) var(--mo-s-3);
+    background: transparent;
+    border: none;
+  }
+  .o-cp__start, .o-cp__end {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--mo-s-3);
+    min-inline-size: 0;
+    inline-size: auto;
+  }
+  .o-cp__start { min-block-size: var(--crm-hit); }
+  .o-cp__middle, .o-cp__end:empty { display: none; }
+  .o-cp .o-breadcrumbs { margin: 0; }
+  .o-cp__end .o-btn { display: inline-flex; align-items: center; gap: var(--mo-s-3); }
+  .o-cp__end svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+
+  .o-crm-config-count, .o-crm-config-index {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: var(--mo-s-8);
+    padding-inline: var(--mo-s-3);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--mo-weight-bold);
+  }
+  .o-crm-config-count {
+    min-block-size: var(--mo-s-7);
+    border-radius: var(--mo-r-full);
+    color: var(--bureau-link);
+    background: var(--bureau-selection);
+  }
+  .o-crm-config-index {
+    min-block-size: var(--mo-s-8);
+    border-radius: var(--mo-r-md);
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+  }
+
+  > .o-content {
+    padding: var(--mo-s-1) var(--config-pad) calc(var(--mo-s-11) + var(--mo-s-7) + env(safe-area-inset-bottom));
+    scroll-padding-block: var(--mo-s-11) calc(var(--mo-s-11) + var(--mo-s-7));
+  }
+  .o-crm-config-help {
+    margin: 0 0 var(--bureau-gap);
+    color: var(--mo-muted);
+  }
+  .o-crm-refusal { color: var(--o-color-text-danger); }
+
+  .o-crm-table {
+    inline-size: 100%;
+    max-inline-size: none;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--bureau-card);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+  }
+  .o-crm-table :is(td, th) {
+    padding: var(--mo-s-3) var(--config-cell);
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  .o-crm-table thead { background: transparent; position: sticky; inset-block-start: 0; z-index: 1; }
+  .o-crm-table th {
+    block-size: var(--mo-s-10);
+    text-align: start;
+    font-size: var(--bureau-small);
+    color: var(--mo-muted);
+    font-weight: var(--mo-weight-bold);
+    background: var(--bureau-wash);
+  }
+  .o-crm-table th:first-child { border-start-start-radius: var(--bureau-radius); }
+  .o-crm-table th:last-child { border-start-end-radius: var(--bureau-radius); }
+  .o-crm-table td { border-block-start: var(--bureau-border); }
+  .o-crm-table th:first-child { inline-size: 42%; }
+  &[data-config="reasons"] .o-crm-table th:first-child { inline-size: 60%; }
+  &:not([data-config="stages"]) .o-crm-table tr:has(.o-link) { cursor: pointer; }
+  .o-crm-table tbody tr:has(.o-link):is(:hover, :focus-within) { background: var(--bureau-wash); }
+  .o-crm-table tbody tr:last-child td:first-child { border-end-start-radius: var(--bureau-radius); }
+  .o-crm-table tbody tr:last-child td:last-child { border-end-end-radius: var(--bureau-radius); }
+  .o-crm-table .o-crm-num { text-align: end; font-variant-numeric: tabular-nums; }
+  .o-crm-num bdi {
+    font-family: var(--bureau-numbers);
+    font-size: var(--bureau-section);
+    font-weight: var(--mo-weight-bold);
+  }
+  .o-crm-config-name, .o-crm-table .o-link {
+    display: flex;
+    align-items: center;
+    gap: var(--mo-s-4);
+    min-inline-size: 0;
+    min-block-size: var(--crm-hit);
+    font-size: var(--mo-text-md);
+    font-weight: var(--mo-weight-bold);
+    color: var(--mo-text);
+  }
+  .o-crm-table .o-link {
+    flex: 1;
+    padding: 0;
+    text-align: start;
+    justify-content: flex-start;
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .o-crm-table .o-link svg {
+    flex: none;
+    inline-size: var(--mo-s-5);
+    block-size: var(--mo-s-5);
+    color: var(--mo-muted);
+  }
+  .o-crm-table .o-link:is(:hover, :focus-visible), .o-crm-table .o-link:is(:hover, :focus-visible) svg {
+    color: var(--bureau-link);
+  }
+
+  .o-crm-config-status, .o-crm-table td > .o-crm-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-3);
+    min-block-size: var(--mo-s-7);
+    padding: var(--mo-s-2) var(--mo-s-4);
+    border-radius: var(--mo-r-full);
+    font-size: var(--bureau-small);
+    font-weight: var(--mo-weight-bold);
+    line-height: var(--mo-leading-tight);
+  }
+  .o-crm-config-status {
+    background: var(--bureau-page);
+    color: var(--mo-muted);
+  }
+  .o-crm-config-status::before {
+    content: "";
+    flex: none;
+    inline-size: var(--mo-s-3);
+    block-size: var(--mo-s-3);
+    background: currentColor;
+    border-radius: var(--mo-r-full);
+  }
+  .o-crm-config-status[data-positive] { background: var(--design-positive-bg); color: var(--design-positive-ink); }
+  .o-crm-config-caption { display: none; }
+
+  &[data-config="tags"] {
+    .o-crm-table th:first-child { inline-size: auto; }
+    .o-crm-table :is(td, th):last-child { text-align: end; }
+    .o-crm-config-swatch {
+      flex: none;
+      position: relative;
+      inline-size: var(--mo-s-7);
+      block-size: var(--mo-s-7);
+      padding: 0;
+      border-radius: var(--mo-s-2);
+      clip-path: polygon(0 0, 60% 0, 100% 50%, 60% 100%, 0 100%);
+    }
+    .o-crm-config-swatch::after {
+      content: "";
+      position: absolute;
+      inset-block: var(--mo-s-3);
+      inset-inline: var(--mo-s-3);
+      border-radius: var(--mo-r-full);
+      background: var(--bureau-card);
+    }
+    &:dir(rtl) .o-crm-config-swatch { transform: scaleX(-1); }
+  }
+
+  .o-crm-table .o-crm-config-order { text-align: end; inline-size: 1%; }
+  .o-crm-config-arrows {
+    display: inline-flex;
+    vertical-align: middle;
+    border-radius: var(--mo-r-md);
+    border: var(--bureau-border);
+    background: var(--bureau-card);
+  }
+  .o-crm-config-arrows button {
+    display: grid;
+    place-items: center;
+    inline-size: var(--crm-hit);
+    block-size: var(--crm-hit);
+    padding: 0;
+    border: 0;
+    border-radius: var(--mo-r-md);
+    color: var(--mo-text);
+    background: transparent;
+    cursor: pointer;
+  }
+  .o-crm-config-arrows button:disabled { opacity: .38; cursor: default; }
+  .o-crm-config-arrows button:enabled:hover { background: var(--bureau-tint); color: var(--bureau-link); }
+  .o-crm-config-arrows button:focus-visible { z-index: 1; }
+  .o-crm-config-arrows svg {
+    inline-size: var(--mo-s-6);
+    block-size: var(--mo-s-6);
+    transform: rotate(-90deg);
+  }
+  .o-crm-config-arrows button:last-child svg { transform: rotate(90deg); }
+
+  .o-dialog:has(.o-crm-palette) { --o-dialog-w: calc(8 * var(--mo-s-11)); }
+  .o-dialog .o-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-3);
+    margin: 0;
+  }
+  .o-dialog .o-field__label { color: var(--mo-text); font-weight: var(--mo-weight-bold); }
+  .o-field:has(:required) .o-field__label::after { content: " *"; color: var(--bureau-link); }
+  .o-dialog .o-field:has(.o-check) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--mo-s-3);
+    .o-field__label {
+      display: flex;
+      align-items: center;
+      min-block-size: var(--crm-hit);
+      cursor: pointer;
+    }
+  }
+  .o-dialog .o-check {
+    display: grid;
+    align-items: center;
+    appearance: none;
+    inline-size: var(--mo-s-10);
+    block-size: var(--crm-hit);
+    margin: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: var(--mo-r-md);
+  }
+  .o-dialog .o-check::before, .o-dialog .o-check::after {
+    content: "";
+    grid-area: 1 / 1;
+    border-radius: var(--mo-r-full);
+    background: var(--mo-muted);
+    block-size: var(--mo-s-7);
+  }
+  .o-dialog .o-check::after {
+    inline-size: var(--mo-s-5);
+    block-size: var(--mo-s-5);
+    margin-inline-start: var(--mo-s-2);
+    background: var(--design-on-ink);
+  }
+  .o-dialog .o-check:checked::before { background: var(--mo-indigo); }
+  .o-dialog .o-check:checked::after { margin-inline-start: calc(var(--mo-s-7) + var(--mo-s-2)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .o-dialog .o-check::after { transition: margin-inline-start var(--mo-slow); }
+  }
+  @media (forced-colors: active) {
+    .o-dialog .o-check { appearance: auto; }
+    .o-dialog .o-check::before, .o-dialog .o-check::after { content: none; }
+  }
+  .o-crm-palette {
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+    legend { font-weight: var(--mo-weight-bold); padding: 0; margin-block-end: var(--mo-s-3); }
+    > div {
+      display: grid;
+      gap: var(--mo-s-3);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(2 * var(--mo-s-11))), 1fr));
+    }
+    label {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-block-size: var(--crm-hit);
+      gap: var(--mo-s-3);
+      padding: var(--mo-s-2) var(--mo-s-3);
+      border: var(--bureau-border);
+      border-radius: var(--mo-r-md);
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      opacity: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+    label:has(:checked) {
+      border-color: var(--bureau-link);
+      background: var(--bureau-tint);
+      color: var(--bureau-link);
+      font-weight: var(--mo-weight-bold);
+    }
+    label:has(:focus-visible) { outline: var(--mo-s-1) solid var(--bureau-link); outline-offset: var(--mo-s-1); }
+    .o-crm-tag {
+      display: grid;
+      flex: none;
+      place-items: center;
+      inline-size: var(--mo-s-7);
+      block-size: var(--mo-s-7);
+      padding: 0;
+      border-radius: var(--mo-r-full);
+      border: var(--bureau-border);
+    }
+    svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  }
+  .o-dialog .o-crm-muted { margin: 0; color: var(--mo-muted); }
+
+  @media (width < 48em) {
+    --config-cell: var(--mo-s-4);
+    --config-pad: var(--mo-s-3);
+    --bureau-gap: var(--mo-s-4);
+    .o-cp { flex-wrap: nowrap; }
+    .o-cp__start { flex: 1; }
+    .o-cp__end { flex: none; }
+    .o-breadcrumbs__title { font-size: var(--mo-text-title-mobile); white-space: normal; }
+    .o-cp__end .o-btn { padding-inline: var(--mo-s-4); }
+    .o-crm-config-name, .o-crm-table .o-link { gap: var(--mo-s-3); }
+
+    &:not([data-config="tags"]) {
+      .o-crm-table, .o-crm-table tbody { display: block; }
+      .o-crm-table thead {
+        position: absolute;
+        inline-size: var(--o-hairline);
+        block-size: var(--o-hairline);
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .o-crm-table tbody tr {
+        display: grid;
+        align-items: center;
+        gap: var(--mo-s-2) var(--mo-s-3);
+        padding: var(--mo-s-3) var(--config-cell) var(--mo-s-4);
+      }
+      .o-crm-table tbody tr + tr { border-block-start: var(--bureau-border); }
+      .o-crm-table td { border: none; min-inline-size: 0; padding: 0; }
+    }
+    &[data-config="stages"] {
+      .o-crm-table tbody tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+      .o-crm-table td:first-child { grid-area: 1 / 1 / 2 / 3; }
+      .o-crm-table td:nth-child(2) { font-size: var(--mo-text-sm); color: var(--mo-muted); }
+      .o-crm-table .o-crm-config-order { grid-area: 1 / 3 / 3; inline-size: auto; }
+    }
+    &[data-config="reasons"] {
+      .o-crm-table tbody tr { grid-template-columns: auto minmax(0, 1fr); }
+      .o-crm-table td:first-child { grid-column: 1 / -1; }
+      .o-crm-config-caption { display: inline; font-size: var(--bureau-small); color: var(--mo-muted); margin-inline-end: var(--mo-s-3); }
+      .o-crm-num bdi { font-size: var(--mo-text-lg); }
+    }
+  }
+  @media (height < 34rem) {
+    > .o-cp { padding-block: var(--mo-s-3); }
+  }
+}
+
+html[data-customer][data-theme="dark"] .o-crm-page[data-bureau="crm-settings"] {
+  .o-dialog-backdrop { background: color-mix(in srgb, var(--mo-ink) 72%, transparent); }
+  .o-check:not(:checked)::after { background: var(--mo-ink); }
+}
+
+/* Keep the action aligned with the last column and leave the launcher edge free. */
+@media (width >= 48em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) .o-crm-page[data-bureau] > :is(.o-cp, .o-content) {
+    padding-inline-end: max(var(--config-pad), var(--mo-s-11) + var(--mo-s-5));
+  }
+}
+@media (48em <= width < 64em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="start"]) .o-crm-page[data-bureau] > :is(.o-cp, .o-content) {
+    padding-inline-start: max(var(--config-pad), var(--mo-s-11) + var(--mo-s-5));
+  }
+}
