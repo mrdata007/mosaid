@@ -8,7 +8,8 @@ import {
   aiDraftsList, calcHome, calcAiDrafts, calcAiState, calcRatesAmounts, calcUnvaluedItems, calcPriceLists, calcSettingsGet, stockCountsAreaOptions,
   mailOutboxList, mailSettingsGet, mailPrefsGet, payrollOccasionalRate, payrollDtsYear, payrollDtsDeclarant, payrollDtsIdentities, payrollIrRemittances,
   ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerPeriods, ledgerSettings, ledgerTrialBalance, ledgerVatHistory, ledgerVatReview,
-  moneyDirectorAccess, moneyCashThirteenWeeks, moneyFinanceWeekly, moneyInstrumentExposure, moneyReceivables, moneyWeeklyEmail,
+  moneyDirectorAccess, moneyCashThirteenWeeks, moneyFinanceWeekly, moneyInstrumentExposure, moneyMargins, moneyReceivables, moneyWeeklyEmail,
+  moneyBankGaps, moneyTaxSocial,
   textChatStatus, voiceChatStatus, payrollCnssMonth, payrollOccasionalList, payrollOpeningYtdList, payrollRubricsList, payrollSettingsList,
   quotesCreate, quotesUpdate, termsOverview,
 } from '@erp/contract';
@@ -70,6 +71,12 @@ export async function scrollFixtures(page: Page) {
     fixture(voiceChatStatus, { available: false, on: false, isOwner: true, monthSecondsLeft: 0, daySecondsLeft: 0, busy: false, budgetBlocked: false }),
     fixture(moneyFinanceWeekly, { state: 'quiet', today, monday: '2026-12-14', facts: [] }),
     fixture(moneyWeeklyEmail, { state: 'unavailable' }),
+    fixture(moneyMargins, {
+      state: 'list', scopes: ['site', 'price', 'product'], more: false,
+      items: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Chantier TEST' }],
+    }),
+    fixture(moneyBankGaps, { state: 'ready', today, ledgerLive: true, sales: true, accounts: [], totals: [], rows: [] }),
+    fixture(moneyTaxSocial, { state: 'ready', today, vat: null, cnss: [] }),
     fixture(moneyInstrumentExposure, { state: 'empty', today }),
     fixture(moneyReceivables, { state: 'empty', today, totalCentimes: null, count: 0, rows: [], next: null }),
     fixture(moneyCashThirteenWeeks, {

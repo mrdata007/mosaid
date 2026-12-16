@@ -147,6 +147,11 @@ for (let i = 0; i < paths.length; i += 10) {
           await expect(page.locator('main .mo-setnav__item[aria-current="page"]')).toHaveAttribute('href', path);
         }
         await expect(page.locator('main .o-state--error, [data-not-found], [data-no-access]')).toHaveCount(0);
+        if (path === '/a/inventaire/stock') {
+          // Device enumeration can finish after the rows. Wait for the actual toolbar
+          // (scanner or install hint) so its height is included in the hit test.
+          await expect(page.locator('.o-stock-scan :is(.o-scan__open, [data-phone-hint])')).toBeVisible();
+        }
         const result = await page.evaluate(reachEnd);
         expect(result.count, path).toBeGreaterThan(0);
         expect(result.failures, path).toEqual([]);
