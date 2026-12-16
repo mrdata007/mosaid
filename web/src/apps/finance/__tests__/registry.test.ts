@@ -22,6 +22,28 @@ describe('Mosaid Finance navigation', () => {
     expect(visibleMenu(FINANCE, allowed).map(n => n.action)).toEqual(['resume']);
   });
 
+  it('opens the cash page directly when it is the only permitted page', () => {
+    const cash = new Set(['finance:enabled', 'finance:cash']);
+    expect(visibleApps(APPS, cash)).toContain(FINANCE);
+    expect(firstAction(FINANCE, cash)).toBe('tresorerie');
+    expect(visibleMenu(FINANCE, cash).map(n => n.action)).toEqual(['tresorerie']);
+    expect(grantsAction(allowed, FINANCE.actions.tresorerie!)).toBe(false);
+    expect(grantsAction(cash, resume)).toBe(false);
+    expect(visibleApps(APPS, new Set(['finance:enabled']))).not.toContain(FINANCE);
+  });
+
+  it('keeps permitted pages in order and outside the replica', () => {
+    const full = new Set([...allowed, 'finance:cash']);
+    expect(visibleMenu(FINANCE, full).map(n => n.action)).toEqual(['resume', 'tresorerie']);
+    full.add('finance:receivables');
+    full.add('finance:exposure');
+    const actions = ['resume', 'creances', 'instruments', 'tresorerie'];
+    expect(visibleMenu(FINANCE, full).map(n => n.action)).toEqual(actions);
+    expect(firstAction(FINANCE, full)).toBe('resume');
+    for (const action of actions) expect(findAction(APPS, 'finance', action, true)).toBeNull();
+    expect(visibleMenu(FINANCE, full, true)).toEqual([]);
+  });
+
   it('requires the receivables grant even for a user with a weekly summary', () => {
     const action = FINANCE.actions.creances!;
     expect(grantsAction(allowed, action)).toBe(false);
