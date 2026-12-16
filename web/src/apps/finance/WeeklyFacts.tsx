@@ -1,4 +1,4 @@
-import { moneyFinanceWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey, type WeeklyMoneyRow } from '@erp/contract';
+import { moneyFinanceWeeklyRows, type WeeklyMoneyFact, type WeeklyMoneyKey } from '@erp/contract';
 import { useQueries } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,15 +35,18 @@ function Deadline({ today, date }: { today: string; date: string }) {
   return <span className="o-weekly-when" data-urgent={days <= 0 || undefined}>{when}</span>;
 }
 
-function Proof({ fact, today, changed }: { fact: WeeklyMoneyFact; today: string; changed: Changed }) {
+function proofInput({ key, revision }: WeeklyMoneyFact, cursor: string | null, canDraft: boolean) {
+  return { key, revision, cursor, ...(key === 'late' && canDraft && { includeReminders: true }) };
+}
+
+function Proof({ fact, today, changed, canDraft }: { fact: WeeklyMoneyFact; today: string; changed: Changed; canDraft: boolean }) {
   const { t } = useTranslation('accueil');
   const granted = usePermissions();
   const location = useLocation();
-  const [draft, setDraft] = useState<WeeklyMoneyRow | null>(null);
   const [pages, setPages] = useState<(string | null)[]>([null]);
   const cursor = pages.at(-1) ?? null;
   // Page one is shared with the priority list. Only fetch another page after an explicit request.
-  const query = useOp(moneyFinanceWeeklyRows, { key: fact.key, revision: fact.revision, cursor }, { enabled: cursor !== null, retry: false });
+  const query = useOp(moneyFinanceWeeklyRows, proofInput(fact, cursor, canDraft), { enabled: cursor !== null, retry: false });
   const stale = !query.isFetching && (query.data?.stale || query.error?.status === 403);
   useEffect(() => {
     if (stale && cursor !== null) changed(fact.revision);
@@ -57,7 +60,6 @@ function Proof({ fact, today, changed }: { fact: WeeklyMoneyFact; today: string;
     const panel = link.closest('.o-finance');
     if (panel) rememberScroll(location.key, 'o-finance', panel.scrollTop);
   }
-  const canDraft = granted.has('finance:receivables') && granted.has('collection.view') && granted.has('collection.send');
   return (
     <div className="o-weekly-proof">
       <ul aria-label={t(`weekly.${fact.key}`)}>
@@ -73,9 +75,8 @@ function Proof({ fact, today, changed }: { fact: WeeklyMoneyFact; today: string;
                 <Deadline today={today} date={row.dueDate} />
               </div>
               <bdi dir="ltr">{formatBigIntMoney(row.centimes)}</bdi>
-              {canDraft && href && row.source === 'invoice' && (
-                <button type="button" className="o-weekly-draft" onClick={() => setDraft(row)}
-                  aria-label={t('weekly.draft.forInvoice', { reference: row.reference })}>{t('weekly.draft.title')}</button>
+              {canDraft && href && row.source === 'invoice' && row.reminderRevision && (
+                <ReminderDraft key={row.reminderRevision} row={row} revision={row.reminderRevision} />
               )}
             </li>
           );
@@ -83,7 +84,6 @@ function Proof({ fact, today, changed }: { fact: WeeklyMoneyFact; today: string;
       </ul>
       {pages.length > 1 && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages(pages.slice(0, -1))}>{t('weekly.previous')}</button>}
       {nextCursor && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPages([...pages, nextCursor])}>{t('weekly.next')}</button>}
-      {draft && canDraft && <ReminderDraft row={draft} close={() => setDraft(null)} />}
     </div>
   );
 }
@@ -95,10 +95,12 @@ export function WeeklyFacts({ facts, today, changed }: { facts: WeeklyMoneyFact[
   const location = useLocation();
   const navigation = useNavigationType();
   const client = useApiClient();
+  const granted = usePermissions();
+  const canDraft = granted.has('finance:receivables') && granted.has('collection.view') && granted.has('collection.send');
   // The server returns only authorized groups, ordered by due date within each one.
   // Never infer a total from the first 50 rows or include a rejected revision.
   const pages = useQueries({ queries: facts.map(fact => {
-    const input = { key: fact.key, revision: fact.revision, cursor: null };
+    const input = proofInput(fact, null, canDraft);
     return {
       queryKey: opKey(moneyFinanceWeeklyRows, input),
       queryFn: ({ signal }: { signal: AbortSignal }) => client.callOp(moneyFinanceWeeklyRows, input, signal),
@@ -173,7 +175,7 @@ export function WeeklyFacts({ facts, today, changed }: { facts: WeeklyMoneyFact[
             </span>
             <strong><bdi dir="ltr">{formatBigIntMoney(fact.centimes)}</bdi></strong>
           </button>
-          {open === fact.key && <Proof key={fact.revision} fact={fact} today={today} changed={changed} />}
+          {open === fact.key && <Proof key={fact.revision} fact={fact} today={today} changed={changed} canDraft={canDraft} />}
         </div>
       ))}
     </>
