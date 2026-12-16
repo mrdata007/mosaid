@@ -2,7 +2,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { euroBudgeted, euroTotals } from './euro-budget.js';
+import { EURO_PRICES, euroBudgeted, euroTotals } from './euro-budget.js';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'offline-euro-test-')); });
@@ -35,7 +35,7 @@ it('flushes the reservation before the send, prevents overlap and prices cache a
   await euroBudgeted(async () => reply(), dir, models)(url, input({ model: models.glm }));
   const totals = euroTotals(dir);
   expect(totals).toMatchObject({ calls: 2, unknownCalls: 0 });
-  expect(totals.spentEur).toBeCloseTo((60 * (.0655 + .119) + 40 * (.0119 + .0298) + 20 * (.3927 + .476)) / 1e6, 12);
+  expect(totals.spentEur).toBeCloseTo((60 * (.055 + .100) + 40 * (.010 + .025) + 20 * (.330 + .400)) / 1e6, 12);
   expect(totals.reservedEur).toBeGreaterThan(totals.spentEur);
   expect(readFileSync(join(dir, 'euro-budget.jsonl'), 'utf8')).not.toContain('marker');
 });
@@ -89,4 +89,10 @@ it('allows one bounded inline PNG and refuses unknown targets, media or generati
   const req = input(images(png));
   await call(url, req);
   expect(euroTotals(dir).reservedEur).toBe(((2 * Buffer.byteLength(req.body) + 4096 + 64 + 16384) * 655 + 4096 * 3927) / 1e10);
+});
+
+it('reports one million of each token class at published ex-VAT rates', () => {
+  const total = (p: typeof EURO_PRICES[keyof typeof EURO_PRICES]) => p.input + p.cachedInput + p.output;
+  expect(total(EURO_PRICES.qwen)).toBeCloseTo(0.395, 10);
+  expect(total(EURO_PRICES.glm)).toBeCloseTo(0.525, 10);
 });
