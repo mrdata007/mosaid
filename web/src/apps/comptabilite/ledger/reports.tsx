@@ -286,7 +286,9 @@ export function LedgerReports() {
   const report = action.actionId;
   const settings = useOp(ledgerSettings, {});
   const current = useRef<HTMLAnchorElement>(null);
-  useEffect(() => current.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }), [report]);
+  useEffect(() => {
+    current.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [report]);
   const asOf = report === 'bilan-cgnc';
   const valid = !!to && (asOf || (!!from && from <= to));
   const range = { from: asOf && (!from || from > to) ? to.slice(0, 7) + '-01' : from, to };

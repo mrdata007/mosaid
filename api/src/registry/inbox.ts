@@ -26,6 +26,7 @@ import {
   z,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
+import { checkedInboxItem } from '../agent/verify/inbox.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH, signInboxLinkToken } from '../inbox/link-token.js';
 import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { idOf, int, ok, str } from '../rows.js';
@@ -100,10 +101,29 @@ export const INBOX_ENTRIES = [
   }),
   // inbox.submit or inbox.view: an item the caller may not see is not_found (same answer as an unknown id).
   registerOp(inboxGet, {
-    sql: `SELECT app.inbox_get($1) AS item`,
-    params: (i) => [i.id],
+    // Keep both RLS policies, including ai_log.view. Never select raw page
+    // text or return a proposal. Old readings can lack the printed HT.
+    sql: `WITH doc AS MATERIALIZED (SELECT app.inbox_get($1) AS item)
+          SELECT item, $2::boolean AS requested,
+            CASE WHEN $2 AND item->>'full' = 'true' AND item->>'hrGate' = 'clear'
+                   AND item->>'class' = 'supplier_invoice' THEN (
+              SELECT jsonb_build_object('ht', p.payload #> '{fields,htCentimes}',
+                'vat', p.payload #> '{fields,vatCentimes}', 'lines', (
+                SELECT coalesce(jsonb_agg(jsonb_build_object(
+                  'ht', l->'htCentimes', 'unit', l->'unitHtCentimes', 'rate', l->'vatRateBp',
+                  'allowed', CASE WHEN l->>'vatRateBp' ~ '^[0-9]{1,5}$'
+                    THEN app.vat_2026_rate_ok((l->>'vatRateBp')::integer) ELSE false END
+                ) ORDER BY n), '[]'::jsonb)
+                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.payload->'lines') = 'array'
+                  THEN p.payload->'lines' ELSE '[]'::jsonb END) WITH ORDINALITY AS e(l,n) WHERE n <= 200
+              ))
+              FROM public.inbox_items i JOIN public.ai_proposals p ON p.company_id = i.company_id AND p.id = i.ai_proposal_id
+              WHERE i.company_id = app.current_company_id() AND i.id = $1 AND p.kind = 'inbox_read'
+                AND p.source_ref = 'inbox:' || i.id::text
+            ) END AS evidence FROM doc`,
+    params: (i) => [i.id, i.includeArithmetic === true],
     guard: { permission: 'inbox.submit' },
-    map: (rows) => json(rows[0]?.item),
+    map: ([r]) => json(r?.requested === true ? checkedInboxItem(r.item, r.evidence) : r?.item),
   }),
   registerOp(inboxUpload, {
     sql: `SELECT app.inbox_upload_once($1, $2::uuid[], $3)::text AS id`,

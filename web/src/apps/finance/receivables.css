@@ -1,0 +1,72 @@
+.o-receivables {
+  min-inline-size: 0;
+  padding: var(--mo-s-5);
+  background: var(--mo-surface);
+  border-radius: var(--mo-r-lg);
+  border: var(--o-hairline) solid var(--mo-line);
+  color: var(--mo-text);
+  overflow-wrap: anywhere;
+  line-height: var(--mo-leading);
+  font-variant-numeric: tabular-nums;
+
+  h2, p, ul { margin: 0; }
+  h2 { font-size: var(--mo-text-lg); }
+  header, p { padding-block-end: var(--mo-s-3); }
+  ul { list-style: none; padding: 0; }
+  li {
+    display: grid;
+    gap: var(--mo-s-2);
+    border-block-start: var(--o-hairline) solid var(--mo-line);
+    margin-block-start: var(--mo-s-4);
+    padding-block: var(--mo-s-4) var(--mo-s-2);
+    color: var(--mo-text-2);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  li > button { justify-self: start; margin-block-start: var(--mo-s-3); }
+  .o-receivables__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mo-s-2) var(--mo-s-4);
+    color: var(--mo-text);
+  }
+  .o-receivables__total {
+    font: var(--mo-weight-display) var(--mo-text-title-mobile)/var(--mo-leading) var(--mo-font-display);
+  }
+  .o-receivables__contact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--mo-s-4);
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--mo-s-4);
+    border: 0;
+    border-radius: var(--mo-r-md);
+    background: var(--mo-surface-2);
+  }
+  .o-receivables__contact p {
+    padding-block: var(--mo-s-4) 0;
+    border-block-start: var(--o-hairline) solid var(--mo-line);
+  }
+  :is(button, input, select, textarea) {
+    min-block-size: var(--mo-s-10);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    block-size: auto;
+  }
+  :is(input, select, textarea) {
+    display: block;
+    inline-size: 100%;
+    box-sizing: border-box;
+    padding: var(--mo-s-3);
+    margin-block-start: var(--mo-s-2);
+    background: var(--mo-surface);
+    color: var(--mo-text);
+    border: var(--o-hairline) solid var(--mo-line-strong);
+    border-radius: var(--mo-r-sm);
+    font: inherit;
+    font-size: var(--mo-text-lg);
+  }
+}

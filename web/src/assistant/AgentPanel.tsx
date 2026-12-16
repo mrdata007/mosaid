@@ -1,0 +1,200 @@
+import '../i18n/ns/assistant';
+import { AgentPreview, agentThreadGet, agentThreadsList, TEXT_CHAT_MAX_MESSAGE, type OpOutput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router';
+import { ApiFailure } from '../api/errors';
+import { useApiClient } from '../api/query';
+import { grantedRecordPath } from '../apps/record-links';
+import { usePermissions, useShellConfig } from '../shell/context';
+import { currentLanguage } from '../i18n';
+import { pageContext } from './page-context';
+import { streamAgent, type AgentEvent } from './AgentStream';
+
+const AgentProposal = lazy(() => import('./AgentProposal'));
+type Message = Parameters<typeof streamAgent>[0];
+type Proposal = Extract<AgentEvent, { kind: 'proposal' }>;
+type Citation = Extract<AgentEvent, { kind: 'citation' }>['recordRefs'][number];
+type Props = {
+  threads: OpOutput<typeof agentThreadsList>;
+  onBack: () => void;
+  onLink: () => void;
+};
+
+function statusKey(state: string, code?: string) {
+  if (code === 'ai_budget_exceeded') return 'budgetReached';
+  if (code === 'payment_handoff') return 'agent.paymentHandoff';
+  if (code === 'instrument_required') return 'agent.instrumentRequired';
+  if (code === 'order_required') return 'agent.orderRequired';
+  if (code?.includes('customer')) return 'agent.customer';
+  if (code?.includes('item') || code === 'price_required') return 'agent.item';
+  switch (state) {
+    case 'received': return 'agent.received';
+    case 'routed':
+    case 'planning': return 'agent.planning';
+    case 'tool_read': return 'agent.reading';
+    case 'proposing': return 'agent.proposing';
+    case 'awaiting_approval': return 'agent.review';
+    case 'done': return 'agent.done';
+    case 'expired': return 'agentCard.expired';
+    case 'blocked': return 'agent.blocked';
+    default: return 'agent.failed';
+  }
+}
+
+export default function AgentPanel({ threads, onBack, onLink }: Props) {
+  const { t } = useTranslation('assistant');
+  const { apps } = useShellConfig();
+  const granted = usePermissions();
+  const { pathname } = useLocation();
+  const client = useApiClient();
+  const cache = useQueryClient();
+  const active = useRef<AbortController | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState('');
+  const [message, setMessage] = useState<Message>();
+  const [threadId, setThreadId] = useState<string>();
+  const [proposal, setProposal] = useState<Proposal>();
+  const [refs, setRefs] = useState<Citation[]>([]);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const [deciding, setDeciding] = useState(false);
+  const [resolvedId, setResolvedId] = useState<string>();
+  const resolved = proposal && proposal.id === resolvedId;
+  const pending = threads.filter(row => row.waitingActions > 0);
+
+  useEffect(() => {
+    input.current?.focus();
+    return () => active.current?.abort();
+  }, []);
+
+  function clear() {
+    setMessage(undefined);
+    setThreadId(undefined);
+    setProposal(undefined);
+    setResolvedId(undefined);
+    setRefs([]);
+    setStatus('');
+    setRetry(false);
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }
+
+  async function run(task: Message | string) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    clear();
+    setBusy(true);
+    setStatus(t('agent.reading'));
+    try {
+      if (typeof task === 'string') {
+        const thread = await client.callOp(agentThreadGet, { id: task }, controller.signal);
+        const action = thread?.actions.find(a => a.state === 'awaiting_user_approval' && !a.expired && a.canDecide);
+        const preview = AgentPreview.safeParse(action?.preview);
+        if (!thread || thread.id !== task || !action || !preview.success) {
+          setStatus(t('agent.unavailable'));
+          return;
+        }
+        setThreadId(task);
+        setProposal({ kind: 'proposal', id: action.id, preview: preview.data });
+        setStatus(t('agent.review'));
+        return;
+      }
+      setMessage(task);
+      setDraft('');
+      await streamAgent(task, controller.signal, event => {
+        if (event.kind === 'proposal') setProposal(event);
+        else if (event.kind === 'citation') setRefs(previous => [...previous, ...event.recordRefs]);
+        else {
+          setThreadId(event.threadId);
+          setStatus(t(statusKey(event.state, event.kind === 'result' ? event.code : undefined)));
+          if (event.kind === 'result' && event.replay &&
+              !['awaiting_approval', 'done', 'blocked', 'failed', 'expired'].includes(event.state)) setRetry(true);
+        }
+      });
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiFailure && error.code === 'network' && typeof task !== 'string') {
+        setRetry(true);
+        setStatus(t('agent.interrupted'));
+      } else {
+        setStatus(t(statusKey('failed', error instanceof ApiFailure ? error.code : undefined)));
+      }
+    } finally {
+      active.current = null;
+      setBusy(false);
+      void cache.invalidateQueries({ queryKey: [agentThreadsList.name] });
+    }
+  }
+
+  return (
+    <>
+      <div className="mo-asst-thread" ref={scroll} data-testid="agent-turn" data-thread-id={threadId}>
+        {message && <div className="mo-asst-msg mo-asst-msg--user"><bdi className="mo-asst-msg__text">{message.message}</bdi></div>}
+        {!resolved && <div role="status" className="mo-asst-msg__text">{status || t('agent.intro')}</div>}
+        {refs.map(({ type, id }) => {
+          const invoice = type === 'invoice';
+          const path = grantedRecordPath(apps, granted, type, id);
+          if (!path || (!invoice && type !== 'customer')) return null;
+          return (
+            <div key={id}>
+              {invoice && <p>{t('agent.manual')}</p>}
+              <Link className="mo-asst-link" to={path} onClick={onLink}>
+                {invoice ? t('agent.invoiceLink') : t('agent.customerLink')}
+              </Link>
+            </div>
+          );
+        })}
+        {proposal && (
+          <Suspense fallback={<span>{t('thinking')}</span>}>
+            <AgentProposal key={proposal.id} id={proposal.id} preview={proposal.preview} onPending={setDeciding} onResolved={() => {
+              setResolvedId(proposal.id);
+              void cache.invalidateQueries({ queryKey: [agentThreadsList.name] });
+            }} />
+          </Suspense>
+        )}
+        {!proposal && retry && message && (
+          <button className="mo-asst-suggestion" type="button" disabled={busy} onClick={() => void run(message)}>{t('agent.retry')}</button>
+        )}
+        {!status && pending.length > 0 && (
+          <>
+            <strong>{t('agent.pending')}</strong>
+            {pending.map(row => (
+              <button key={row.id} type="button" className="mo-asst-suggestion" onClick={() => void run(row.id)}>
+                {t('agent.resume', { date: row.lastActivityAtLocal })}
+              </button>
+            ))}
+          </>
+        )}
+      </div>
+      <form className="mo-asst-dock" onSubmit={e => {
+        e.preventDefault();
+        if (!draft.trim() || busy || proposal) return;
+        const page = pageContext(pathname);
+        void run({ message: draft.trim(), messageId: crypto.randomUUID(), language: currentLanguage(), ...(page && { page }) });
+      }}>
+        <div className="mo-asst-composer">
+          {!proposal && (
+            <textarea ref={input} className="mo-asst-input" rows={2} data-testid="agent-message" aria-label={t('agent.label')}
+              placeholder={t('agent.example')} maxLength={Math.min(1000, TEXT_CHAT_MAX_MESSAGE)} value={draft}
+              disabled={busy} onChange={e => setDraft(e.target.value)} />
+          )}
+          <div className="mo-asst-composer__bar" style={{ flexWrap: 'wrap' }}>
+            <button type="button" className="mo-asst-suggestion" disabled={deciding} onClick={onBack}>{t('agent.back')}</button>
+            {proposal ? (
+              <button type="button" className="mo-asst-suggestion" disabled={busy || deciding} onClick={() => {
+                clear();
+                requestAnimationFrame(() => input.current?.focus());
+              }}>{t('agent.new')}</button>
+            ) : (
+              <button type="submit" className="mo-asst-send" data-testid="agent-send" disabled={busy || !draft.trim()}>{t('send')}</button>
+            )}
+          </div>
+        </div>
+      </form>
+    </>
+  );
+}
