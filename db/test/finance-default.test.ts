@@ -7,7 +7,7 @@ import { createTestDb, MIGRATIONS_DIR } from '../src/testing.js';
 it('rolls out Finance once, preserves disabled pilots and leaves owner email consent alone', async () => {
   const db = await createTestDb();
   try {
-    const migration = await readFile(join(MIGRATIONS_DIR, '1545_finance_default.sql'), 'utf8');
+    const migration = await readFile(join(MIGRATIONS_DIR, '1544_finance_default.sql'), 'utf8');
     const flag = async (c: SeededCompany) => (await db.db.query<{ enabled: boolean }>(
       'SELECT weekly_money_brief AS enabled FROM companies WHERE id=$1', [c.companyId]))[0]!.enabled;
     const set = (c: SeededCompany, enabled: boolean) => db.db.query(
