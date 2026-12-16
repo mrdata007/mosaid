@@ -1,0 +1,32 @@
+.o-finance .o-tax-social {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mo-s-4);
+  overflow-wrap: anywhere;
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-3);
+    flex-wrap: wrap;
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--mo-surface);
+    padding: var(--mo-s-4);
+    gap: var(--mo-s-2);
+    border-radius: var(--mo-s-3);
+  }
+
+  summary {
+    padding-block: var(--mo-s-3);
+    font-weight: var(--mo-weight-bold);
+    color: var(--design-selected-ink);
+  }
+
+  ul { padding-inline-start: var(--mo-s-4); }
+  details > * + * { margin-block-start: var(--mo-s-2); }
+}

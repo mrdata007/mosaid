@@ -224,10 +224,10 @@ function TileView({ tile }: { tile: Tile }) {
                   <tr key={d.id}>
                     <th scope="row">
                       <Link to={'/a/marches/appels-offres/' + d.id}>
-                        <bdi>{d.reference}</bdi>
+                        <bdi dir="ltr">{d.reference}</bdi>
                       </Link>
                     </th>
-                    <td>{d.buyerName}</td>
+                    <td title={d.buyerName}>{d.buyerName}</td>
                     <td>
                       <Chip d={d} />
                     </td>
