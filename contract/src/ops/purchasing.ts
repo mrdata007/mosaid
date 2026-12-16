@@ -15,7 +15,7 @@ export const suppliersList = defineOp({
     searchFields: ['all', 'name', 'phone', 'city', 'ice'],
     sortFields: ['name', 'city'],
     defaultSort: { field: 'name', dir: 'asc' },
-  }).extend(GroupKey),
+  }).extend(GroupKey).extend({ exactName: z.boolean().optional() }),
   output: listPage(
     z.strictObject({
       id: Id,
@@ -493,6 +493,9 @@ export const receiptsDraft = defineOp({
     purchaseOrderId: Id.nullable().default(null),
     photoPath: PhotoPath.nullable().default(null),
     lines: z.array(ReceiptLineIn).max(200),
+    // Optional pair binds a full remaining-quantity proposal to the preview.
+    expectedLocationId: Id.optional(),
+    expectedDate: IsoDate.optional(),
   }),
   output: IdAnswer,
   // Shop phones send goods-in drafts (Magasin role holds purchases.draft; the worker template does not).

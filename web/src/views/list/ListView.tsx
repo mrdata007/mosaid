@@ -3,7 +3,7 @@
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
 import type { OpInput } from '@erp/contract';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
@@ -136,6 +136,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const a = useAction();
+  const [openingRecord, startOpeningRecord] = useTransition();
   const query = { ...toListQuery(def.search, a.state, def), ...def.useInput?.() };
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
@@ -350,6 +351,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-list__scroll o-list--help">
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
           phoneOrder={def.phoneOrder}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
@@ -415,6 +417,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
           phoneOrder={def.phoneOrder}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
@@ -451,7 +454,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           }}
           onOpen={(id, row) => {
             if (def.rowOpens === false) return;
-            if (!def.rowPath) return a.openRecord(id, rows.map(def.rowId));
+            // The URL changes before a lazy record replaces its list. Keep the old
+            // controls inert during that transition, with Retour still available in the shell.
+            if (!def.rowPath) return startOpeningRecord(() => a.openRecord(id, rows.map(def.rowId)));
             const to = openable(def.rowPath(row));
             if (to) void navigate(to, { state: { from: `${location.pathname}${location.search}` } });
           }}
@@ -466,6 +471,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const search = <SearchBar searchCaption={location.state?.searchCaption} def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
     <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}
+      inert={openingRecord} aria-hidden={openingRecord || undefined}
       data-panel={panel ? true : undefined} data-documents={bureau && def.bureauList ? true : undefined}>
       <ControlPanel
         start={

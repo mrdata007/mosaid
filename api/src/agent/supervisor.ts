@@ -1,3 +1,6 @@
+import { isFullReceiptDraftRequest } from './receipt-request.js';
+import { requestedSupplier } from './supplier-request.js';
+import { parsePurchaseRequest } from './purchase-request.js';
 import { parsePaymentRequest } from './payment-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
 import { AGENT_BUDGETS, type AgentName, type ToolDef } from './types.js';
@@ -64,6 +67,8 @@ function command(message: string): string {
 function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
+    case 'achats/bons': return 'purchase_order';
+    case 'achats/fournisseurs': return 'supplier';
     case 'ventes/clients': return 'customer';
     case 'ventes/devis': return 'quote';
     case 'ventes/commandes': return 'order';
@@ -206,6 +211,28 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (isFullReceiptDraftRequest(message)) {
+    if (!page?.recordId || pageKind(page) !== 'purchase_order') return stop('record');
+    const tool = tools.get('erp.draft_receipt');
+    if (tool?.name !== 'erp.draft_receipt' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { purchaseOrderId: page.recordId } }] };
+  }
+  const supplier = requestedSupplier(message);
+  if (supplier) {
+    const tool = tools.get('erp.create_supplier');
+    if (tool?.name !== 'erp.create_supplier' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { name: supplier } }] };
+  }
+  const purchase = parsePurchaseRequest(message);
+  if (purchase) {
+    if (!page?.recordId || pageKind(page) !== 'supplier') return stop('record');
+    const tool = tools.get('erp.draft_purchase_order');
+    if (tool?.name !== 'erp.draft_purchase_order' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { supplierId: page.recordId, request: message } }] };
+  }
   // Keep collection details local. A model cannot select this tool or its arguments.
   const payment = parsePaymentRequest(message);
   if (payment) {

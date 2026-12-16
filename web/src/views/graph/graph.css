@@ -2,7 +2,7 @@
 .o-graph-content {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .o-graph-content .o-analysis__toolbar {
@@ -11,8 +11,7 @@
 
 .o-graph {
   position: relative;
-  flex: 1;
-  min-block-size: 0;
+  flex: 1 0 auto;
   margin-block-start: var(--o-analysis-toolbar-pad-block);
   background: var(--o-color-surface);
 }

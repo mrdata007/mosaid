@@ -1,7 +1,7 @@
-// Writes the topic pages of the public site and sitemap.xml. The HTML it writes is committed:
+// Writes the topic pages, home Finance sections, sitemap and feed. The HTML it writes is committed:
 // the server still copies landing/ as it is (no build step in deploy/web.Dockerfile).
-//   node landing/tools/seo/build.mjs          (rewrites the pages and sitemap.xml)
-//   node landing/tools/seo/build.mjs --check  (exit 1 if a page or the sitemap is not what the sources give)
+//   node landing/tools/seo/build.mjs          (rewrite changed files)
+//   node landing/tools/seo/build.mjs --check  (exit 1 if any generated output is stale)
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -9,6 +9,9 @@ import { plain, renderPage, urlOf } from './template.mjs';
 import fr from './pages/fr.mjs';
 import ar from './pages/ar.mjs';
 import en from './pages/en.mjs';
+import financeFr from './pages/finance-fr.mjs';
+import financeAr from './pages/finance-ar.mjs';
+import { renderFinance } from './finance.mjs';
 import { STATIC_PAGES } from './pages/static.mjs';
 import articles from './articles/pages.mjs';
 import outils from './outils/pages.mjs';
@@ -25,7 +28,26 @@ const read = (f) => lf(readFileSync(join(root, f), 'utf8'));
 // Same stamp as tools/version-assets.mjs.
 const stamp = (f) => createHash('sha256').update(read(f)).digest('hex').slice(0, 8);
 
-export const PAGES = [...fr, ...ar, ...en, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites];
+const finance = [financeFr, financeAr].map((page) => ({
+  ...page,
+  hero: renderFinance(page.lang, true),
+  extraCss: ['finance.css'],
+  extraJs: ['finance.js'],
+}));
+export const PAGES = [...fr, ...ar, ...en, ...finance, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites];
+
+// Only this section of the two hand-written home pages belongs to the generator.
+function homeWithFinance(file, lang) {
+  const html = read(file);
+  const start = '<!-- finance:start -->';
+  const end = '<!-- finance:end -->';
+  const first = html.indexOf(start);
+  const last = html.indexOf(end);
+  if (first < 0 || last < first || first !== html.lastIndexOf(start) || last !== html.lastIndexOf(end)) {
+    throw new Error(`${file}: expected one ordered pair of finance:start / finance:end markers`);
+  }
+  return [file, `${html.slice(0, first + start.length)}\n${renderFinance(lang, false)}\n${html.slice(last)}`];
+}
 
 function sitemap() {
   // noSitemap: a page whose address has no content of its own (actualites/article.html needs ?slug=).
@@ -96,7 +118,13 @@ const dialogOf = (file) => {
   return found[0];
 };
 const dialogs = { fr: dialogOf('index.html'), ar: dialogOf('ar.html') };
-const outputs = [...PAGES.map((p) => [p.file, renderPage(p, PAGES, stamp, dialogs)]), ['sitemap.xml', sitemap()], ['feed.json', feedJson()]];
+const outputs = [
+  homeWithFinance('index.html', 'fr'),
+  homeWithFinance('ar.html', 'ar'),
+  ...PAGES.map((p) => [p.file, renderPage(p, PAGES, stamp, dialogs)]),
+  ['sitemap.xml', sitemap()],
+  ['feed.json', feedJson()],
+];
 const check = process.argv.includes('--check');
 let stale = 0;
 for (const [file, content] of outputs) {
@@ -115,4 +143,4 @@ for (const [file, content] of outputs) {
   console.log(`${check ? 'STALE' : 'wrote'} ${file}`);
 }
 if (check && stale) process.exit(1);
-console.log(check ? 'topic pages and sitemap are up to date' : `done (${stale} file(s) changed)`);
+console.log(check ? 'generated pages, home sections, sitemap and feed are up to date' : `done (${stale} file(s) changed)`);
