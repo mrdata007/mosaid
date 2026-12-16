@@ -43,6 +43,9 @@
   },
   "books": {
     "manual": {
+      "drafts": "Brouillons OD de Mosaid IA",
+      "loadDraft": "Reprendre",
+      "draftLoaded": "Vérifiez le brouillon et saisissez un libellé avant de confirmer avec votre PIN.",
       "guide": "Saisissez au moins 2 lignes. Les comptes de stock et de caisse se mettent à jour depuis leurs pièces. Confirmez l’écriture avec votre PIN après avoir vérifié les montants.",
       "ref": "Référence de la pièce (facultative)",
       "line": "Ligne",

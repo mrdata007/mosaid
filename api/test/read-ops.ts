@@ -25,6 +25,7 @@ export const READ_OPS = new Set([
   'ledger.vat_review',
   'ledger.vat_deductions',
   'ledger.vat_deductions_csv',
+  'ledger.od_drafts',
   'ledger.periods',
   'ledger.checks',
   'ledger.partner_checks',

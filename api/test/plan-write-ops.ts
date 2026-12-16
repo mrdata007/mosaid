@@ -261,6 +261,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'ledger.document_option_set',
   'ledger.item_nature_set',
   'ledger.opening_vat_set',
+  'ledger.od_draft_create',
   'ledger.pause',
   'ledger.period_lock',
   'ledger.period_unlock',

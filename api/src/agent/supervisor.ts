@@ -1,3 +1,4 @@
+import { parseJournalRequest } from './journal-request.js';
 import { parseTransferRequest } from './transfer-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
@@ -217,10 +218,16 @@ export async function planTurn(
   // Stop before routing, even for a compound request containing a label.
   const bankText = message.normalize('NFKD').toLowerCase()
     .replace(/[\p{M}\p{Cf}ـ]/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const reconciliation = /\brapproch(?:e|er|ez|ement|ements)\b/u.test(bankText) &&
-    /\b(?:banque|bancaires?|releves?|lignes?|virements?)\b/u.test(bankText);
+  const reconciliation = /\b(?:rapproch|reconcili)[a-z]*\b/u.test(bankText) &&
+    /\b(?:banques?|bancaires?|releves?|lignes?|virements?|transactions?|ecritures?|comptes?)\b/u.test(bankText);
   if (reconciliation || /\b(?:releves?(?: de comptes?(?: bancaires?)?| de banque| bancaires?)|lignes? bancaires?)\b|كشف (?:ال)?حساب|كشف (?:ال)?بنكي|كشف (?:ال)?مصرفي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
     return stop('bank_handoff');
+  if (parseJournalRequest(message)) {
+    const tool = tools.get('erp.draft_journal');
+    if (tool?.name !== 'erp.draft_journal' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { request: message } }] };
+  }
   if (parseTransferRequest(message)) {
     if (page?.app !== 'inventaire' || page.action !== 'produits' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
       return stop('record');

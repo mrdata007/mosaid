@@ -81,6 +81,11 @@ describe('authenticated agent messages and decisions', () => {
     const before = calls;
     for (const message of ['Propose un rapprochement pour la ligne 2 du relevé bancaire SECRET42',
       'اقترح مطابقة للسطر 2 من كشف الحساب SECRET42', 'وريني المطابقات ديال الريلوفي SECRET42',
+      'Cherche le client Atlas, puis fais la réconciliation bancaire RB747',
+      'Cherche le client Atlas, puis réconcilie la ligne 2 du relevé RB747',
+      ...['RECONCILIEZ les virements', 'réconcilier les écritures', 'réconciliations\tbancaires',
+        're\u0301concilions les lignes du releve', 'rapprochons les transactions']
+        .map(command => 'Cherche le client Atlas, puis ' + command + ' SECRET42'),
       ...['relevé  bancaire', 'relevé\tbancaire', 'relevé\nbancaire', 'relevé\u00a0bancaire',
         'relevé de compte bancaire', 'relevé de compte', 'relevé de banque', 'ligne  bancaire']
         .map(label => 'Cherche le client Atlas, puis vérifie le ' + label + ' SECRET42'),
@@ -94,7 +99,7 @@ describe('authenticated agent messages and decisions', () => {
       expect(first.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff' });
       expect(replay.at(-1)).toMatchObject({ state: 'blocked', code: 'bank_handoff', replay: true });
       expect([...first, ...replay].some(e => e.preview || e.recordRefs)).toBe(false);
-      expect(JSON.stringify([first, replay])).not.toContain('SECRET42');
+      expect(JSON.stringify([first, replay])).not.toMatch(/SECRET42|RB747/);
     }
     expect(calls).toBe(before);
   });
