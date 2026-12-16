@@ -34,6 +34,7 @@ async function fixture() {
 
 it('keeps the switch and role boundary, refuses AI and does not invent a default calendar', async () => {
   const c = await seedInvoicing(db, 'Off');
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]));
   expect(await read(c.as('owner'))).toEqual({ state: 'off' });
   await expect(read(c.as('worker'))).rejects.toThrow('forbidden_role');
   await expect(read(c.as('owner'), true)).rejects.toThrow('forbidden_role');

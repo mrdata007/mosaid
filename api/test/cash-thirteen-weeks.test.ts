@@ -59,6 +59,7 @@ async function invoice(c: InvoicingCo, amount: number, due: number) {
 it('requires both switches, all three cash rights and a non-AI principal', async () => {
   await db.db.exec(readFileSync(new URL('../../db/migrations/1539_cash_thirteen_weeks.sql', import.meta.url), 'utf8'));
   const c = await seedInvoicing(db, 'Disabled forecast');
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]));
   expect(await read(c.as('owner'))).toEqual({ state: 'off' });
   await enable(c);
   expect(await read(c.as('owner'))).toEqual({ state: 'disabled' });

@@ -47,6 +47,7 @@ async function invoice() {
 
 it('rejects foreign keys, shop or AI contexts and respects company, plan and document rights', async () => {
   const other = await seedContractsCo(db, 'Other');
+  await admin('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [other.co.companyId]);
   expect(await read('site', null, other.as('owner'))).toEqual({ state: 'off' });
   expect(await read('product')).toMatchObject({ state: 'list', items: [{ id: c.prod.product }] });
   await admin("UPDATE enrolled_devices SET kind='shop' WHERE id=$1", [other.co.deviceId]);

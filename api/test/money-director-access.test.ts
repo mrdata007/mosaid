@@ -60,6 +60,7 @@ it('registers a strict non-shop read on every tier and never accepts a requested
 it('uses only this company and makes a switched-off rollout indistinguishable from insufficient rights', async () => {
   const a = await seedCompany(db, 'Director A');
   const b = await seedCompany(db, 'Director B');
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id IN ($1,$2)', [a.companyId, b.companyId]));
   expect(await read(as(a, 'owner'))).toEqual(denied);
   await enable(a, 'pro');
   expect(await read(as(a, 'owner'))).toEqual(full);
@@ -110,6 +111,7 @@ it('blocks AI and shared devices even when the user is the owner', async () => {
 
 it('gives finance its own live proofs without granting the owner reads or email', async () => {
   const c = await seedCompany(db, 'Finance proofs');
+  await db.asAdmin(q => q('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.companyId]));
   const { customer } = await seedPartners(db, c);
   const owner = as(c, 'owner');
   const who = as(c, 'finance');
