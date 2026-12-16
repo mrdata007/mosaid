@@ -64,7 +64,11 @@ function checkQuote(text: string, lines: z.output<typeof quoteInput>['lines'], c
   let rest = text.replace(quoteStart, '').replace(/^ *: */u, '').trim();
   for (const { item, quantity } of lines) {
     const count = quantity === 2 ? '(?:2|لوحدتين|وحدتين)' : String(quantity);
-    const pair = new RegExp('(^|[ ,،+]| و)' + count + '(?: +(?:(?:unités? de|من|ديال) +)?| *(?:x|×) *)' +
+    // Tokenize the separator independently of the proposed item. An X after
+    // whitespace belongs to X500, but stands alone in "2 x 500". The lookahead
+    // commits to one separator so the model cannot force a shorter match.
+    const separator = /(?=(?<sep>[x×] *| +(?:(?:[x×]|unités? de|من|ديال) +)?))/.source;
+    const pair = new RegExp('(^|[ ,،+]| و)' + count + separator + '\\k<sep>' +
       escaped(item) + '(?=$|[ ,،+])', 'u');
     if (!pair.test(rest)) stop('quantity');
     rest = rest.replace(pair, '$1#');

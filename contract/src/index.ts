@@ -39,6 +39,7 @@ import { NOTICE_AI_OPS } from './ops/notice-ai.js';
 import { WHOLESALE_OPS } from './ops/wholesale.js';
 import { MAIL_OPS } from './ops/mail.js';
 import { PORTFOLIO_OPS } from './ops/portfolio.js';
+import { moneyInstrumentExposure } from './ops/instrument-exposure.js';
 import { ISSUED_INSTRUMENT_OPS } from './ops/issued-instruments.js';
 import { CREDIT_OPS } from './ops/credit.js';
 import { REPS_OPS } from './ops/reps.js';
@@ -97,6 +98,7 @@ export * from './ops/reco-geo.js';
 export * from './ops/wholesale.js';
 export * from './ops/mail.js';
 export * from './ops/portfolio.js';
+export * from './ops/instrument-exposure.js';
 export * from './ops/issued-instruments.js';
 export * from './ops/bank-letters.js';
 export * from './ops/returns.js';
@@ -170,6 +172,8 @@ export * from './ops/cash-forecast.js';
 import { COLLECTION_OPS } from './ops/collection.js';
 export * from './ops/collection.js';
 export * from './collection-template.js';
+import { MONEY_RECEIVABLE_OPS } from './ops/money-receivables.js';
+export * from './ops/money-receivables.js';
 // 1452: send a quote or a confirmed invoice by e-mail (routes, not ops)
 export * from './ops/sales-send.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
@@ -217,6 +221,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PAYROLL_OPS,
   // Payroll C4 (0956-0958): pay runs
   ...PAY_RUN_OPS,
+  moneyInstrumentExposure,
   ...ISSUED_INSTRUMENT_OPS,
   // Payroll C6 (0959-0961): post (PIN), reverse (owner, PIN), payslips
   ...PAYSLIP_OPS,
@@ -249,6 +254,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PORTAL_OPS,
   // W5-3 Debt collection reminders (1200-1203)
   ...COLLECTION_OPS,
+  ...MONEY_RECEIVABLE_OPS,
   // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
   ...TERMS_OPS,
   // 1310: Mosaid IA drafts (ai_drafts.*)
