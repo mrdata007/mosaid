@@ -1,5 +1,5 @@
 import {
-  cashSimulationInput, simulateCash, cashForecastGet, moneyCashThirteenWeeks, moneyInstrumentExposure, moneyReceivables, moneyWeekly, moneyWeeklyRows,
+  cashSimulationInput, simulateCash, cashForecastGet, moneyCashThirteenWeeks, moneyInstrumentExposure, moneyMargins, moneyReceivables, moneyWeekly, moneyWeeklyRows,
   type CashProjectionLine, type OpDef, type OpOutput, type z,
 } from '@erp/contract';
 import { isAiChannel } from '../../../ai/channel.js';
@@ -65,6 +65,14 @@ export function financeTools(runtime: FinanceRuntime) {
         ({ invoiceId, kind, dueDate, daysLate, openCentimes, action, promiseOn }));
       return answer('/a/finance/creances', { state, today, count, totalCentimes, next, rows },
         rows.map(r => ({ type: 'invoice', id: r.invoiceId })));
+    }),
+    margins: read('finance.margins', moneyMargins, '/a/finance/marges', data => {
+      const route = '/a/finance/marges';
+      if (data.state !== 'detail') return answer(route, data.state === 'off' ? data : { state: data.state, scopes: data.scopes });
+      // Never return names, staff time or wage-related proof through an agent.
+      if (data.rows.some(r => r.kind === 'labour' || r.kind === 'runTime')) return manual(route);
+      return answer(route, { basis: data.basis, sales: data.sales, costs: data.costs, margin: data.margin, issues: data.issues },
+        data.rows.filter(r => r.kind === 'sale' || r.kind === 'credit').map(r => ({ type: 'invoice', id: r.id })));
     }),
     instruments: read('finance.instruments', moneyInstrumentExposure, '/a/finance/instruments', data => {
       if (data.state !== 'ready') return answer('/a/finance/instruments', data);

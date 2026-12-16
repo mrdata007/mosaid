@@ -21,6 +21,8 @@ import { IMPORTS_OPS } from './ops/imports.js';
 import { INVENTORY_OPS } from './ops/inventory.js';
 import { INVOICING_OPS } from './ops/invoicing.js';
 import { PARTNERS_OPS } from './ops/partners.js';
+import { moneyMargins } from './ops/finance-margins.js';
+export * from './ops/finance-margins.js';
 import { PEOPLE_OPS } from './ops/people.js';
 import { PACK_OPS } from './ops/pack.js';
 import { PLAN_OPS } from './ops/plan.js';
@@ -225,6 +227,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // Payroll C4 (0956-0958): pay runs
   ...PAY_RUN_OPS,
   moneyInstrumentExposure,
+  moneyMargins,
   ...ISSUED_INSTRUMENT_OPS,
   // Payroll C6 (0959-0961): post (PIN), reverse (owner, PIN), payslips
   ...PAYSLIP_OPS,

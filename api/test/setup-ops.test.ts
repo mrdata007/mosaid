@@ -1157,6 +1157,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
   // Wholesale G5 (0167) + W4-7b (1185-1187)
   'money.instrument_exposure': async () => ({}),
+  'money.margins': async () => ({ scope: 'site', id: null, search: '' }),
   'instruments.list': async () => ({}),
   'instruments.rejection_reasons': async () => ({}),
   'instruments.totals': async () => ({}),

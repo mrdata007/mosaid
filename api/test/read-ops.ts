@@ -352,6 +352,7 @@ export const READ_OPS = new Set([
   'discount_limits.list',
   // Wholesale G5 (0167)
   'money.instrument_exposure',
+  'money.margins',
   'instruments.list',
   'instruments.rejection_reasons', // W4-7b (1185)
   'instruments.totals', // 1486
