@@ -42,7 +42,22 @@ it('limits the tenant status to public fields even when provider spend triggers 
   expect(aiCreditsStatus.name).toBe('ai.credits_status');
   expect(aiCreditsStatus.input.safeParse({ companyId: 'other' }).success).toBe(false);
   expect(aiCreditsStatus.output.parse(status)).toEqual(status);
-  for (const change of [{ promptTokens: 2 }, { actualUsdCostMicroUsd: 1 }, { xhighAllowed: true }, { usedCredits: -1 },
+  expect(aiCreditsStatus.output.safeParse({ ...status, usedCredits: 5500, pctUsed: 100, throttleState: 'exhausted' }).success).toBe(true);
+  for (const change of [
+    { usedCredits: 5500, pctUsed: 100, throttleState: 'ok' },
+    { usedCredits: 5500, pctUsed: 0, throttleState: 'ok' },
+    { usedCredits: 4400, pctUsed: 79, throttleState: 'ok' },
+    { pctUsed: 80, throttleState: 'ok', xhighAllowed: true },
+    { pctUsed: 100, throttleState: 'warning_80' },
+    ...(['basic','trial'] as const).flatMap(currentTier => {
+      const baseCredits = PRICING_TIERS[currentTier].baseCredits;
+      const limited = { currentTier, baseCredits, totalCredits: baseCredits, usedCredits: 0, pctUsed: 0,
+        throttleState: 'ok', multiUserRolesAllowed: false, xhighAllowed: false, upgradeOptions: ['pro','marches'] };
+      expect(aiCreditsStatus.output.safeParse({ ...status, ...limited }).success).toBe(true);
+      return [{ ...limited, xhighAllowed: true, multiUserRolesAllowed: true },
+        { ...limited, xhighAllowed: true }, { ...limited, multiUserRolesAllowed: true }];
+    }),
+    { promptTokens: 2 }, { actualUsdCostMicroUsd: 1 }, { xhighAllowed: true }, { usedCredits: -1 },
     { currentTier: 'atelier' }, { totalCredits: 1 }, { upgradeOptions: ['trial'] }, { topupPacks: [{ ...TOPUP_PACKS[0], cap: 4 }] },
     { topupPacks: [{ ...TOPUP_PACKS[0], credits: 99999 }] }])
     expect(aiCreditsStatus.output.safeParse({ ...status, ...change }).success).toBe(false);

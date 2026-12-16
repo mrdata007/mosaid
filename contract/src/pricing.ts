@@ -53,8 +53,20 @@ export const AiCreditStatus = z.strictObject({
   throttleState: z.enum(['ok', 'warning_80', 'exhausted']),
   xhighAllowed: z.boolean(), multiUserRolesAllowed: z.boolean(),
   topupPacks: z.array(pack), upgradeOptions: z.array(PaidPricingTier),
-}).refine(s => s.totalCredits === s.baseCredits + s.bonusCredits + s.rolloverCredits &&
-  s.usedCredits <= s.totalCredits && (!s.xhighAllowed || s.throttleState === 'ok'));
+}).superRefine((s, ctx) => {
+  const tier = PRICING_TIERS[s.currentTier];
+  const state = s.pctUsed === 100 ? 'exhausted' : s.pctUsed >= PRICING_TERMS.warningPercent ? 'warning_80' : 'ok';
+  // The private spend cap can advance the public meter, never lower it.
+  const minimum = s.totalCredits === 0 ? 100 : Number(100n * BigInt(s.usedCredits) / BigInt(s.totalCredits));
+  const reject = (field: string) => ctx.addIssue({ code: 'custom', path: [field], message: 'Inconsistent credit status' });
+  if (s.baseCredits !== tier.baseCredits) reject('baseCredits');
+  if (s.totalCredits !== s.baseCredits + s.bonusCredits + s.rolloverCredits) reject('totalCredits');
+  if (s.usedCredits > s.totalCredits) reject('usedCredits');
+  if (s.pctUsed < minimum) reject('pctUsed');
+  if (s.throttleState !== state) reject('throttleState');
+  if (s.xhighAllowed && (!tier.xhighAllowed || state !== 'ok')) reject('xhighAllowed');
+  if (s.multiUserRolesAllowed && !tier.multiUserRolesAllowed) reject('multiUserRolesAllowed');
+});
 export type AiCreditStatus = z.infer<typeof AiCreditStatus>;
 
 // Register with the protected database reader when metering lands.
