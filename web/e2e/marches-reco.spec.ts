@@ -240,6 +240,9 @@ test('Marchés configuration shortcuts preserve the draft and keep the save acti
   await expect(days).not.toHaveAttribute('aria-invalid', 'true');
   await save.click();
   await expect.poll(() => ops(seen, 'marches_reco.profile_save').length).toBe(1);
+  await expect(page.getByText(mobile ? 'تم حفظ الملف.' : 'Profil enregistré.', { exact: true })).toBeVisible();
+  await settle(page);
+  expect(ops(seen, 'marches_reco.profile_save')).toHaveLength(1);
 });
 
 test('#122: Marchés search profile fields fit in a 375 px viewport', async ({ page }) => {
