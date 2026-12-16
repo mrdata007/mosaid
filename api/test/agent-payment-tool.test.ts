@@ -29,7 +29,7 @@ const input = (): Input => ({ invoiceId, method: 'cash', amountCentimes: 'balanc
 const context = () => ({ token: 'owner', threadId: randomUUID(), aiChannel: true, signal, now: exec.now, lang: 'fr' as const });
 
 beforeAll(async () => {
-  if (process.env.TEST_DATABASE_URL) throw new Error('PGlite only');
+  // Offline fixtures only. createTestDb isolates each suite on PGlite or disposable CI Postgres.
   db = await createTestDb();
   company = await seedInvoicing(db, 'Payment proposals');
   const other = await seedCompany(db, 'Other');

@@ -11,7 +11,7 @@ import { paymentCases } from './payment-cases.js';
 
 let db: TestDb;
 beforeAll(async () => {
-  if (process.env.TEST_DATABASE_URL) throw new Error('PGlite only');
+  // Offline fixtures only. createTestDb isolates each suite on PGlite or disposable CI Postgres.
   db = await createTestDb();
 }, 600_000);
 afterAll(async () => { await db?.db.close(); });
