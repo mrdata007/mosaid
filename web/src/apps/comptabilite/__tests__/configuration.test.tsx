@@ -146,6 +146,9 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.clear(format);
     await user.type(format, '{{kind_prefix}/{{year}/{{number:00000}');
+    const example = screen.getByRole('status', { name: 'Aperçu' });
+    expect(example).toHaveAttribute('for', format.id);
+    expect(example).toHaveTextContent('FA/2026/00001');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(companySetInvoiceNumberFormat.name).map((c) => c.input)).toEqual([{ format: '{kind_prefix}/{year}/{number:00000}' }]));
     expect(calls('company.set_invoicing_live')).toHaveLength(0);

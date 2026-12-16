@@ -47,7 +47,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
   const { t } = useTranslation('assistant');
   const { apps } = useShellConfig();
   const granted = usePermissions();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const client = useApiClient();
   const cache = useQueryClient();
   const active = useRef<AbortController | null>(null);
@@ -174,6 +174,15 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
         e.preventDefault();
         if (!draft.trim() || busy || proposal) return;
         const page = pageContext(pathname);
+        // The inbox opens its document by query string. Forward only one UUID.
+        if (page?.app === 'inbox' && page.action === 'boite') {
+          delete page.recordId;
+          if (pathname === '/a/inbox/boite') {
+            const items = new URLSearchParams(search).getAll('item');
+            if (items.length === 1 && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(items[0]!))
+              page.recordId = items[0]!.toLowerCase();
+          }
+        }
         void run({ message: draft.trim(), messageId: crypto.randomUUID(), language: currentLanguage(), ...(page && { page }) });
       }}>
         <div className="mo-asst-composer">

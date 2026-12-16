@@ -38,6 +38,20 @@ const dataRows = () => screen.getAllByRole('row').filter((r) => r.classList.cont
 beforeEach(() => localStorage.clear());
 
 describe('list view: loading, rows, pager', () => {
+  it('keeps dates and issued references tabular without treating them as amounts', async () => {
+    renderList();
+    await screen.findByText('1-80 / 95');
+    const rows = dataRows();
+    const issued = rows.find(row => /DV-\d/.test(row.querySelector('[data-col="number"]')?.textContent ?? ''))!;
+    const number = issued.querySelector('[data-col="number"]')!;
+    expect(number).toHaveAttribute('data-tabular');
+    expect(number).not.toHaveAttribute('data-num');
+    expect(number.querySelector('bdi')).toHaveAttribute('dir', 'ltr');
+    expect(issued.querySelector('[data-col="createdAt"]')).toHaveAttribute('data-tabular');
+    expect(issued.querySelector('[data-col="customer"]')).not.toHaveAttribute('data-tabular');
+    expect(issued.querySelector('[data-col="total"]')).toHaveAttribute('data-num');
+  });
+
   it('keeps the personal quote filter for a salesperson', async () => {
     const { lastQuery } = renderList('/a/ventes/devis', [quotesFixture()], false);
     await screen.findByText('1-80 / 95');
@@ -102,7 +116,7 @@ describe('list view: loading, rows, pager', () => {
     await screen.findByText('81-95 / 95');
     await user.click(dataRows()[0]!);
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
-    expect(screen.getByRole('link', { name: 'Devis et commandes' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
+    expect(await screen.findByRole('link', { name: 'Devis et commandes' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
   });
 });
 

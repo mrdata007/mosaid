@@ -13,6 +13,7 @@ const invoice = z.strictObject({ invoiceId: z.uuid() });
 // and client event key. Neither may be supplied as model input.
 export const erpSales = {
   resolveCustomer: { input: customer, reads: ['customers.list'] },
+  createSupplier: { input: z.strictObject({ name: label }), reads: ['suppliers.list'], write: 'suppliers.create' },
   createCustomer: { input: customer.extend({ isCompany: z.boolean().optional() }),
     reads: ['customers.list'], write: 'customers.create' },
   draftTransfer: { input: z.strictObject({ itemId: z.uuid(), request: z.string().min(1).max(320) }),
@@ -24,6 +25,11 @@ export const erpSales = {
   createQuote: { input: z.strictObject({ customerId: z.uuid(), catalogueOnly: z.literal(true).optional(), lines: z.array(line).min(1).max(12) }),
     reads: ['customers.get','me.company','items.list','prices.for_line'], write: 'quotes.create' },
   acceptQuote: { input: quote, reads: ['quotes.get'], write: 'quotes.confirm' },
+  draftInboxBill: { input: z.strictObject({ itemId: z.uuid() }),
+    reads: ['me.permissions','inbox.get','suppliers.get'], write: 'inbox.create_draft' },
+  draftReceipt: { input: z.strictObject({ purchaseOrderId: z.uuid() }),
+    reads: ['me.permissions','purchase_orders.get','suppliers.get','locations.list','items.list','units.list'],
+    write: 'receipts.draft' },
   draftInvoice: { input: z.strictObject({ orderId: z.uuid() }),
     reads: ['orders.get'], write: 'invoices.create' },
   inspectInvoice: { input: invoice,
@@ -42,5 +48,5 @@ export function permitsSalesOp(tool: SalesTool, phase: 'propose' | 'commit', ent
   const name = entry.op.name;
   if (REGISTRY.get(name) !== entry || pinOp(name, entry) || isPayrollOp(name)) return false;
   if (isPlanReadOp(name)) return (spec.reads as readonly string[]).includes(name);
-  return phase === 'commit' && (tool === 'draftTransfer' || tool === 'draftPurchaseOrder' || tool === 'acceptQuote' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
+  return phase === 'commit' && (tool === 'draftTransfer' || tool === 'draftPurchaseOrder' || tool === 'draftInboxBill' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
 }

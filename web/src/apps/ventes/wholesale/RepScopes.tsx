@@ -145,7 +145,7 @@ export function RepScopesPage() {
   };
 
   return (
-    <div>
+    <div className="o-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content">{body()}</div>
     </div>

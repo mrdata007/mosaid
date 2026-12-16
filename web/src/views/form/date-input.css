@@ -55,6 +55,8 @@
   z-index: 70;
   inline-size: 17.5rem;
   max-inline-size: calc(100vw - var(--mo-s-5));
+  max-block-size: calc(100dvh - 2 * var(--mo-s-3));
+  overflow: auto;
   padding: var(--mo-s-4);
   border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--o-dropdown-radius);
