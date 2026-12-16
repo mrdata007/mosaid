@@ -450,6 +450,7 @@
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",
+    "locked": "Lecture seule",
     "readOnly": "Ne peut pas encore être modifié depuis cette page.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."
   },
