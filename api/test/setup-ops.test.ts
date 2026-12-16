@@ -1241,6 +1241,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.enable_voice_chat': async () => ({ noticeVersion: '2026-11-21' }),
   'company.disable_voice_chat': async () => ({}),
   // Mosaid IA text chat (0850)
+  'ai.credits_status': async () => ({}),
   'text_chat.status': async () => ({}),
   // 1130: the sign-in gate, one text (the draft CGU of 1132), Paramètres > Documents acceptés
   'terms.pending': async () => ({}),

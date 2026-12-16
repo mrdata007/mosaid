@@ -338,6 +338,7 @@ describe('text chat server & database rules', () => {
 
   beforeAll(async () => {
     t = await createTestDb();
+  await t.db.exec(await (await import('node:fs/promises')).readFile(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
     C = await seedInvoicing(t, 'Atlas Négoce');
     other = await seedInvoicing(t, 'Autre Société Rif');
     pool = poolFor(t, 8);
@@ -642,7 +643,7 @@ describe('text chat server & database rules', () => {
     }
   });
 
-  it('AI budget stops it (409 ai_budget_exceeded) and rate limits stop excess turns (429 rate_limited)', async () => {
+  it('AI budget stops it (402 AI_CREDITS_EXHAUSTED) and rate limits stop excess turns (429 rate_limited)', async () => {
     // 1. Monthly AI budget exhausted -> refused with ai_budget_exceeded & status shows budgetBlocked
     await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, 0)`, [C.co.companyId]));
     try {
@@ -657,8 +658,15 @@ describe('text chat server & database rules', () => {
         message: 'Bonjour',
         language: 'fr',
       });
-      expect(blocked.status).toBe(409);
-      expect(blocked.body).toEqual({ code: 'ai_budget_exceeded' });
+      expect(blocked.status).toBe(402);
+      const balance = await ownerWeb.post('/v1/op/ai.credits_status', {});
+      expect(balance.status).toBe(200);
+      const data = (balance.body as { data: { upgradeOptions: string[]; topupPacks: object[] } }).data;
+      expect(data).toMatchObject({ throttleState: 'exhausted', pctUsed: 100, xhighAllowed: false });
+      expect(blocked.body).toEqual({
+        code: 'AI_CREDITS_EXHAUSTED', upgrade_options: data.upgradeOptions, topup_packs: data.topupPacks,
+      });
+      expect(JSON.stringify(blocked.body)).not.toMatch(/token|usd|cost/i);
     } finally {
       // Restore generous budget for rate-limit check
       await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, 50000000)`, [C.co.companyId]));

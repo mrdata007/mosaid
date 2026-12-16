@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from '../ai/credits.js';
 import { PassThrough } from 'node:stream';
 import { isPayrollOp, isPlanReadOp, WEB_HEADER, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -78,8 +79,10 @@ export function registerAgentRoutes(app:FastifyInstance,exec:ExecDeps,config:Con
     if(!parsed.success) throw new ApiError(400,'invalid_input');
     const cancelled=new AbortController();
     const signal=AbortSignal.any([cancelled.signal,AbortSignal.timeout(AGENT_BUDGETS.turnTimeoutMs)]);
+    const balance = await creditStatus({ ...exec, aiChannel: true }, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const claim=await claimTurn(exec,token,parsed.data);
-    const {ask,takeMetrics}=createAgentGateway(config,exec,token,signal,testRouter);
+    const {ask,takeMetrics}=createAgentGateway(config,exec,token,signal,testRouter,balance);
     const stream=new PassThrough();
     reply.raw.once('close',()=>cancelled.abort());
     const emit:Emit=(event,data)=>{

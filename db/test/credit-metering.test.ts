@@ -82,10 +82,14 @@ it.each(['monthly','annual'])('carries unspent packs and only annual base credit
   const id = c.co.companyId;
   await db.asAdmin(async q => {
     await q("UPDATE companies SET plan_state='active',plan_tier='atelier' WHERE id=$1",[id]);
-    await q("INSERT INTO app.tenant_subscriptions VALUES ($1,$2,'cmi',$3)",[id,cycle,cycle==='annual'?12:1]);
     await q(`INSERT INTO app.ai_credit_periods(company_id,starts_on,is_trial,base_credits,bonus_credits,annual)
       VALUES ($1, (date_trunc('month',app._casablanca_day(now())) - interval '1 month')::date, false,2000,1000,$2)`,[id,cycle==='annual']);
+    await q("INSERT INTO app.tenant_subscriptions VALUES ($1,$2,'cmi',$3)",[id,cycle,cycle==='annual'?12:1]);
   });
+  if (cycle === 'annual') {
+    const periods = await db.asAdmin(q => q('SELECT starts_on FROM app.ai_credit_periods WHERE company_id=$1',[id]));
+    expect(periods).toHaveLength(2);
+  }
   const status = async () => (await db.asUser(c.as('owner'),q => q<{state: Record<string,unknown>}>(
     'SELECT app.ai_credits_status() AS state')))[0]!.state;
   const {day} = (await db.asAdmin(q=>q<{day:number}>('SELECT extract(day from app._casablanca_day(now()))::int AS day')))[0]!;
@@ -115,4 +119,13 @@ it('computes a trial balance across calendar boundaries without creating state o
   expect(status[0]!.s).toMatchObject({currentTier:'trial',totalCredits:200,xhighAllowed:false,multiUserRolesAllowed:false});
   expect(await db.asAdmin(q=>q('SELECT * FROM app.ai_credit_periods WHERE company_id=$1',[id]))).toEqual([]);
   await expect(db.asAdmin(q=>q("SELECT app._credit_guard($1,'xhigh',1,0,0)",[id]))).rejects.toThrow('ai_xhigh_disabled');
+});
+
+it('prices six prepaid months without changing historical quarterly periods', async () => {
+  const rows = await db.asAdmin(q => q(`SELECT app._subscription_months('semiannual') AS months,
+    app._subscription_price_centimes('atelier','semiannual')::int AS ht,
+    app._subscription_price_centimes('pro','yearly')::int AS annual,
+    app._subscription_period_end('2026-01-01','semiannual')::text AS finish,
+    app._subscription_period_end('2026-01-01','quarterly')::text AS legacy`));
+  expect(rows).toEqual([{months:6,ht:179400,annual:799000,finish:'2026-06-30',legacy:'2026-03-31'}]);
 });

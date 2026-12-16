@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from '../ai/credits.js';
 // Mosaid IA text chat routes (0850): POST /v1/text-chat/message.
 //
 // Reuses the voice assistant's read-only brain:
@@ -220,6 +221,8 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
     })) as { companyId: string; limited: 'rate_limited' | null };
     const initialModel = deps.client.modelFor ? deps.client.modelFor([]) : TEXT_CHAT_MODEL;
     if (!initialModel) return reply.code(403).send({ code: 'text_chat_off' });
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const begin = await reserve(initialModel);
     if (begin.limited === 'rate_limited') return reply.code(429).send({ code: 'rate_limited' });
 
@@ -304,7 +307,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
         };
         const answer = await deps.client.complete(
           { model: deps.client.modelFor?.(messages) ?? initialModel, systemText, messages, tools: declarations,
-            language: input.language, accounting: { reserve: reserveAttempt, meter } },
+            language: input.language, accounting: { reserve: reserveAttempt, meter, credits: balance } },
           ac.signal,
         );
         if (!metered) meter(answer.usage); // Fake or injected client without a router.

@@ -1,4 +1,4 @@
-import { AgentToken, type z } from '@erp/contract';
+import { AgentToken, type AiCreditStatus, type z } from '@erp/contract';
 import {
   completeStructured, createRouter, DEFAULT_PRICES, DEFAULT_ROUTES, RouterError, type ModelRouter,
 } from '../ai/router/index.js';
@@ -21,7 +21,7 @@ type Reservation = { model: string; hash: string; usage?: Usage; ok: boolean };
 // One instance per message. The router invokes reserve for every physical call,
 // including a repair or fallback hidden inside one structured request.
 export function createAgentGateway(
-  config: Config, exec: ExecDeps, token: string, signal: AbortSignal, routerOverride?: ModelRouter,
+  config: Config, exec: ExecDeps, token: string, signal: AbortSignal, routerOverride?: ModelRouter, credits?: AiCreditStatus,
 ) {
   let attempts = 0;
   let metrics:Record<string,unknown> = {};
@@ -114,7 +114,7 @@ export function createAgentGateway(
         system, cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text }] }],
       }, schema, deadline, {
         policy: {
-          aiOn: true,
+          aiOn: true, credits,
           async reserve({ model }) {
             try {
               // The next budget check must include what the previous attempt spent.

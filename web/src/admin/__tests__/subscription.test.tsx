@@ -14,14 +14,14 @@ const PAYMENT_ID = '44444444-4444-4444-8444-444444444444';
 const plan = {
   planTier: 'atelier',
   planLabel: 'Atelier',
-  period: 'quarterly',
+  period: 'semiannual',
   status: 'active',
-  listHtCentimes: 89700,
+  listHtCentimes: 179400,
   discountReason: null,
-  amountHtCentimes: 89700,
+  amountHtCentimes: 179400,
   vatBp: 2000,
-  vatCentimes: 17940,
-  amountTtcCentimes: 107640,
+  vatCentimes: 35880,
+  amountTtcCentimes: 215280,
   paymentRef: 'MOS-1111-2703',
   chosenAt: '2026-12-01T10:00:00.000Z',
 };
@@ -76,8 +76,8 @@ describe('company page: subscription section', () => {
       expect(await within(section).findByText('Payé')).toBeInTheDocument();
       expect(within(section).getByText('28/02/2027')).toBeInTheDocument();
       expect(within(section).getByText('10/03/2027')).toBeInTheDocument();
-      expect(within(section).getByText('Atelier, Trimestrielle')).toBeInTheDocument();
-      expect(within(section).getByText(/897,00 DH HT, soit 1 076,40 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
+      expect(within(section).getByText('Atelier, Semestrielle')).toBeInTheDocument();
+      expect(within(section).getByText(/1 794,00 DH HT, soit 2 152,80 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
       expect(within(section).getByText('MOS-1111-2703')).toBeInTheDocument();
       expect(within(section).getByText('VIR 4411')).toBeInTheDocument();
       expect(within(section).getByText('du 01/12/2026 au 28/02/2027')).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('company page: subscription section', () => {
     }
   });
 
-  it('1518: a first quarter shows the total with the setup fee and the fee on its own row; an old monthly row stays readable', async () => {
+  it('1518: a first semester shows the total with the setup fee and the fee on its own row; an old monthly row stays readable', async () => {
     const first = sub({
       planState: 'trial',
       phase: 'pending',
@@ -95,11 +95,11 @@ describe('company page: subscription section', () => {
       graceUntil: null,
       payments: [],
       setupDue: true,
-      subscription: { ...plan, status: 'pending', setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 },
+      subscription: { ...plan, status: 'pending', setupHtCentimes: 99000, vatCentimes: 55680, amountTtcCentimes: 334080 },
     });
     renderAdmin({ 'GET /session': [sessionAs('lecture')], [GET]: [ok(companyPage({ planState: 'trial', status: 'active' }))], [SUB]: [ok(first)] }, PAGE);
     const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
-    expect(await within(section).findByText(/1 887,00 DH HT, soit 2 264,40 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
+    expect(await within(section).findByText(/2 784,00 DH HT, soit 3 340,80 DH TTC \(TVA 20 %\)/)).toBeInTheDocument();
     expect(within(section).getByText('Frais de mise en service')).toBeInTheDocument();
     expect(within(section).getByText(/^990,00 DH HT, une seule fois/)).toBeInTheDocument();
   });
@@ -111,34 +111,34 @@ describe('company page: subscription section', () => {
     expect(within(section).queryByText('Frais de mise en service')).toBeNull();
   });
 
-  it('1518 review B: admin, an old monthly row takes no new payment; the note says to choose quarterly or yearly; old invoices stay printable', async () => {
+  it('1518 review B: admin, an old monthly row takes no new payment; the note says to choose semiannual or yearly; old invoices stay printable', async () => {
     const monthly = sub({ subscription: { ...plan, period: 'monthly', amountHtCentimes: 29900, listHtCentimes: 29900, vatCentimes: 5980, amountTtcCentimes: 35880 } });
     const { user } = renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage({ planState: 'active', status: 'active' }))], [SUB]: [ok(monthly)] }, PAGE);
     const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
-    expect(await within(section).findByText(/Ancienne formule mensuelle : aucun nouveau paiement/)).toBeInTheDocument();
+    expect(await within(section).findByText(/Ancienne formule : aucun nouveau paiement/)).toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'Paiement reçu' })).toBeNull();
     expect(within(section).getByRole('button', { name: /FAC-2026-0001/ })).toBeEnabled();
-    // the way out: record a quarterly or yearly choice (monthly is not in the list)
+    // the way out: record a semiannual or yearly choice (monthly is not in the list)
     await user.click(within(section).getByRole('button', { name: 'Enregistrer la formule choisie' }));
     const d = await screen.findByRole('dialog');
     const period = within(d).getByLabelText('Période de paiement') as HTMLSelectElement;
-    expect(period.value).toBe('quarterly');
-    expect(within(period).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['quarterly', 'yearly']);
+    expect(period.value).toBe('semiannual');
+    expect(within(period).getAllByRole('option').map((o) => (o as HTMLOptionElement).value)).toEqual(['semiannual', 'yearly']);
   });
 
-  it('review C of #646: an old monthly row shows the next payment (quarter or year of its tier), never its monthly amount as « à payer »', async () => {
+  it('review C of #646: an old monthly row shows the next payment (semester or year of its tier), never its monthly amount as « à payer »', async () => {
     const monthly = sub({
       subscription: {
         ...plan, period: 'monthly', amountHtCentimes: 29900, listHtCentimes: 29900, vatCentimes: 5980, amountTtcCentimes: 35880, monthlyClosed: true,
         nextOptions: [
-          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+          { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 },
           { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
         ],
       },
     });
     renderAdmin({ 'GET /session': [sessionAs('lecture')], [GET]: [ok(companyPage({ planState: 'active', status: 'active' }))], [SUB]: [ok(monthly)] }, PAGE);
     const section = (await screen.findByRole('heading', { level: 2, name: 'Abonnement payant' })).closest('section') as HTMLElement;
-    expect(await within(section).findByText(/Trimestriel 1\s076,40 DH TTC ou annuel 3\s588,00 DH TTC \(le mensuel est terminé\)/)).toBeInTheDocument();
+    expect(await within(section).findByText(/Semestriel 2\s152,80 DH TTC ou annuel 3\s588,00 DH TTC/)).toBeInTheDocument();
     expect(within(section).getByText('Prochain paiement')).toBeInTheDocument();
     expect(within(section).queryByText('Montant à payer')).toBeNull();
     // the old payment row in the history may still say 358,80 (it is history); the plan block above never does
@@ -156,7 +156,7 @@ describe('company page: subscription section', () => {
     const d = await screen.findByRole('dialog');
     await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
     await user.click(within(d).getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByText(/La formule mensuelle n'est plus proposée : enregistrez d'abord une formule trimestrielle ou annuelle/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cette formule ne permet plus les virements : enregistrez d'abord une formule semestrielle ou annuelle/)).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/payment'))).toBe(true);
   });
 
@@ -184,7 +184,7 @@ describe('company page: subscription section', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer la formule choisie' }));
     const d = await screen.findByRole('dialog');
     const options = within(within(d).getByLabelText('Période de paiement')).getAllByRole('option').map((o) => o.textContent);
-    expect(options).toEqual(['Trimestrielle', 'Annuelle (12 mois pour le prix de 10)']);
+    expect(options).toEqual(['Semestrielle', 'Annuelle (12 mois pour le prix de 10)']);
   });
 
   it('a price below the grid asks for the reason of the discount; sent in centimes', async () => {
@@ -200,7 +200,7 @@ describe('company page: subscription section', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer la formule choisie' }));
     const d = await screen.findByRole('dialog');
     await user.selectOptions(within(d).getByLabelText('Formule'), 'pro');
-    expect(within(d).getByText(/Prix de la grille : 2.397,00.DH HT/)).toBeInTheDocument();
+    expect(within(d).getByText(/Prix de la grille : 4.794,00.DH HT/)).toBeInTheDocument();
     await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
     const go = () => within(d).getByRole('button', { name: 'Continuer' });
     expect(go()).toBeEnabled();
@@ -211,7 +211,7 @@ describe('company page: subscription section', () => {
     expect(go()).toBeEnabled();
     await user.click(go());
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/plan-choice'))).toBe(true));
-    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/plan-choice'))!.body).toMatchObject({ tier: 'pro', period: 'quarterly', amountHtCentimes: 120000, discountReason: 'Remise de lancement' });
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/plan-choice'))!.body).toMatchObject({ tier: 'pro', period: 'semiannual', amountHtCentimes: 120000, discountReason: 'Remise de lancement' });
   });
 
   it("« Corriger la date payé jusqu'au »: admin, an active company, the date and a reason", async () => {
@@ -300,7 +300,7 @@ describe('company page: subscription section', () => {
     );
     await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
     const d = await screen.findByRole('dialog');
-    expect(within(d).getByLabelText('Montant reçu (DH TTC)')).toHaveValue('1076,40');
+    expect(within(d).getByLabelText('Montant reçu (DH TTC)')).toHaveValue('2152,80');
     const go = () => within(d).getByRole('button', { name: 'Continuer' });
     await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
     expect(go()).toBeEnabled();
@@ -309,14 +309,14 @@ describe('company page: subscription section', () => {
     await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), 'abc');
     expect(go()).toBeDisabled();
     await user.clear(within(d).getByLabelText('Montant reçu (DH TTC)'));
-    await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), '1076,40');
+    await user.type(within(d).getByLabelText('Montant reçu (DH TTC)'), '2152,80');
     await user.clear(within(d).getByLabelText('Date de réception du virement'));
     await user.type(within(d).getByLabelText('Date de réception du virement'), '2026-12-01');
     await user.type(within(d).getByLabelText('Référence du virement'), 'VIR 4411');
     await user.click(go());
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/payment'))).toBe(true));
     const body = calls.find((c) => c.method === 'POST' && c.path.endsWith('/payment'))!.body as Record<string, unknown>;
-    expect(body).toMatchObject({ receivedOn: '2026-12-01', amountTtcCentimes: 107640, reference: 'VIR 4411', reason: REASON });
+    expect(body).toMatchObject({ receivedOn: '2026-12-01', amountTtcCentimes: 215280, reference: 'VIR 4411', reason: REASON });
   });
 
   it('an unclear failure (server error): the payments are read again first, then the retry reuses the SAME clientEventId', async () => {

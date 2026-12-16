@@ -13,7 +13,7 @@ export const PlanState = z.enum(['trial', 'active', 'locked']);
 export const PlanAccess = z.enum(['full', 'read_only', 'blocked']);
 
 /** 1391: how often a company pays (yearly = 12 months for the price of 10), and where its subscription stands. */
-export const PlanPeriod = z.enum(['quarterly', 'yearly']);
+export const PlanPeriod = z.enum(['quarterly', 'semiannual', 'yearly']);
 export const SubscriptionPhaseValue = z.enum(['none', 'pending', 'paid', 'grace', 'read_only', 'blocked']);
 /**
  * Owner only (1391). paidUntil = the last day paid; graceUntil = the last day of full access (paidUntil + 10 days,
@@ -41,7 +41,7 @@ export const PlanSubscription = z.strictObject({
   daysToPaidUntil: z.number().int().nullable(),
   planTier: PlanTier,
   /** A period stored before the quarterly / yearly rule (monthly) stays readable. */
-  period: z.enum(['monthly', 'quarterly', 'yearly']),
+  period: z.enum(['monthly', 'quarterly', 'semiannual', 'yearly']),
   paymentRef: z.string(),
   /** Null on an old monthly choice (review C): nothing can be paid under it; see nextOptions. */
   amountHtCentimes: z.number().int().nullable(),
@@ -128,7 +128,7 @@ export const planInvoicePrint = defineOp({
     reference: z.string(),
     planTier: PlanTier,
     planLabel: z.string(),
-    period: z.enum(['monthly', 'quarterly', 'yearly']),
+    period: z.enum(['monthly', 'quarterly', 'semiannual', 'yearly']),
     periodStart: z.iso.date(),
     periodEnd: z.iso.date(),
     listHtCentimes: z.number().int(),
@@ -753,6 +753,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'terms.overview',
   'terms.pending',
   'terms.text',
+  'ai.credits_status',
   'text_chat.status',
   'timesheets.aggregate',
   'timesheets.list',

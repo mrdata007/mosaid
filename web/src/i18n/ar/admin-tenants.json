@@ -10,11 +10,13 @@
     "marches": "Marchés"
   },
   "period": {
+    "semiannual": "نصف سنوي",
     "quarterly": "كل ثلاثة أشهر",
     "yearly": "سنوي (12 شهراً بثمن 10 أشهر)",
     "monthly": "شهري (صيغة قديمة)"
   },
   "periodShort": {
+    "semiannual": "نصف سنوي",
     "quarterly": "فصلي",
     "yearly": "سنوي",
     "monthly": "شهري"
@@ -113,7 +115,7 @@
     "graceUntil": "ولوج كامل إلى غاية",
     "subscription": "الاشتراك المختار",
     "subscriptionValue": "{{plan}}، {{period}}، {{amount}} شامل للضريبة",
-    "subscriptionMonthlyClosed": "{{plan}}، انتهى الدفع الشهري. الأداء القادم: فصلي {{quarter}} شامل للضريبة أو سنوي {{year}} شامل للضريبة",
+    "subscriptionMonthlyClosed": "{{plan}}، الأداء القادم نصف سنوي {{quarter}} شامل للضريبة أو سنوي {{year}} شامل للضريبة",
     "noSubscription": "لم يتم اختيار أي اشتراك",
     "reference": "المرجع الواجب كتابته على التحويل",
     "timeline": "السجل",
@@ -169,7 +171,7 @@
     "kind_paid": "اشتراك",
     "kind_trial": "تجربة",
     "monthlyClosed": "انتهى الدفع الشهري",
-    "amountMonthlyClosed": "فصلي {{quarter}} أو سنوي {{year}}",
+    "amountMonthlyClosed": "نصف سنوي {{quarter}} أو سنوي {{year}}",
     "in": "بعد {{count}} يوماً",
     "in_zero": "اليوم",
     "in_one": "بعد يوم واحد",

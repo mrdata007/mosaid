@@ -66,6 +66,7 @@ async function postedCredit(inv: string, qty: number, returnTo?: 'stock' | 'dama
 
 beforeAll(async () => {
   t = await createTestDb();
+  await t.db.exec(await (await import('node:fs/promises')).readFile(new URL('../../db/test/fixtures/credit-metering.sql', import.meta.url), 'utf8')); // LOCAL_CREDITS_FIXTURE
   L = await seedInvoicing(t, 'Epicerie Accueil', { live: true });
   await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [L.co.companyId]));
   await t.asUser(L.as('owner'), async (q) => {
@@ -111,4 +112,20 @@ describe('UBL export of credit notes', () => {
     expect(res.statusCode).toBe(422);
     expect(res.json()).toEqual({ code: 'einvoice_not_posted' });
   });
+});
+
+it('manual invoice posting and UBL export still work with exhausted AI credits', async () => {
+  await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1,0)', [L.co.companyId]));
+  try {
+    const balance = () => data<{ throttleState: string; usedCredits: number }>('ai.credits_status', tok(L, 'owner'));
+    const before = await balance();
+    expect(before.throttleState).toBe('exhausted');
+    const { inv } = await invoicedOrder(1);
+    const xml = await ubl(inv);
+    expect(xml.statusCode).toBe(200);
+    expect(xml.body).toContain('<Invoice');
+    expect((await balance()).usedCredits).toBe(before.usedCredits);
+  } finally {
+    await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1,NULL)', [L.co.companyId]));
+  }
 });

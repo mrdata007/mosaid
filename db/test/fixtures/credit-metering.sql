@@ -338,3 +338,623 @@ BEGIN
   INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro)
     VALUES(c,app.current_user_id(),p_task,p_model,lvl,app._credit_units(lvl),worst);
 END $$;
+
+-- A quarterly row remains a historical record. All new manual transfers
+-- require an explicit six- or twelve-month choice.
+ALTER TABLE app.company_subscriptions DROP CONSTRAINT company_subscriptions_period_check;
+ALTER TABLE app.company_subscriptions ADD CONSTRAINT company_subscriptions_period_check
+  CHECK (period IN ('monthly','quarterly','semiannual','yearly'));
+ALTER TABLE app.subscription_payments DROP CONSTRAINT subscription_payments_period_check;
+ALTER TABLE app.subscription_payments ADD CONSTRAINT subscription_payments_period_check
+  CHECK (period IN ('monthly','quarterly','semiannual','yearly'));
+
+CREATE OR REPLACE FUNCTION app._subscription_months(p_period text) RETURNS integer LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT CASE p_period WHEN 'monthly' THEN 1 WHEN 'semiannual' THEN 6 WHEN 'quarterly' THEN 3 WHEN 'yearly' THEN 12 END
+$$;
+
+CREATE OR REPLACE FUNCTION app._subscription_price_centimes(p_tier text, p_period text) RETURNS bigint
+  LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+    SELECT CASE p_period
+             WHEN 'monthly' THEN t.price_month_dh::bigint * 100
+             WHEN 'semiannual' THEN t.price_month_dh::bigint * 600
+             WHEN 'quarterly' THEN t.price_month_dh::bigint * 300
+             WHEN 'yearly' THEN t.price_year_dh::bigint * 100
+           END
+      FROM public.plan_tiers t WHERE t.code = p_tier
+  $$;
+
+CREATE OR REPLACE FUNCTION app._subscription_period_end(p_start date, p_period text) RETURNS date LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT (p_start + make_interval(months => CASE p_period WHEN 'monthly' THEN 1 WHEN 'semiannual' THEN 6 WHEN 'quarterly' THEN 3 WHEN 'yearly' THEN 12 END))::date - 1
+$$;
+
+CREATE OR REPLACE FUNCTION app._subscription_due_ht(p_company uuid) RETURNS bigint
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT s.amount_ht_centimes + app._subscription_due_setup(p_company)
+      FROM app.company_subscriptions s WHERE s.company_id = p_company AND s.period IN ('semiannual', 'yearly')
+  $$;
+
+CREATE OR REPLACE FUNCTION app._subscription_next_options(p_company uuid) RETURNS jsonb
+  LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+    SELECT jsonb_build_array(app._subscription_option(s.company_id, s.plan_tier, 'semiannual'),
+                             app._subscription_option(s.company_id, s.plan_tier, 'yearly'))
+      FROM app.company_subscriptions s WHERE s.company_id = p_company AND s.period NOT IN ('semiannual', 'yearly')
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.record_plan_choice_once(p_token_hash text, p_event uuid, p_company uuid, p_tier text, p_period text,
+                                                         p_amount_ht_centimes bigint, p_discount_reason text, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'admin');
+    h text := staff._sha256(jsonb_build_object('company', p_company, 'tier', p_tier, 'period', p_period, 'ht', p_amount_ht_centimes,
+                                               'discount', p_discount_reason, 'reason', p_reason)::text);
+    r jsonb;
+    c public.companies;
+    s app.company_subscriptions;
+    v_had boolean;
+    v_list bigint;
+    v_ht bigint;
+    v_setup bigint;
+    v_vat bigint;
+    v_ref text;
+    v_why text := nullif(btrim(p_discount_reason), '');
+    v_before jsonb;
+    today date := app._casablanca_day(now());
+  BEGIN
+    r := staff._event_begin(p_event, 'record_plan_choice', h, v);
+    IF r IS NOT NULL THEN
+      RETURN r;
+    END IF;
+    IF p_company IS NULL OR p_tier IS NULL OR p_period IS NULL OR p_period NOT IN ('semiannual', 'yearly')
+       OR NOT EXISTS (SELECT 1 FROM public.plan_tiers t WHERE t.code = p_tier) THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF c.plan_state = 'locked' THEN
+      RAISE EXCEPTION 'company_locked';
+    END IF;
+    v_list := app._subscription_price_centimes(p_tier, p_period);
+    v_ht := coalesce(p_amount_ht_centimes, v_list);
+    IF v_ht <= 0 OR v_ht > v_list THEN
+      RAISE EXCEPTION 'invalid_input'; -- a discount only: never above the grid
+    END IF;
+    IF v_ht < v_list THEN
+      IF v_why IS NULL OR length(v_why) NOT BETWEEN 3 AND 120 OR v_why ~ '[[:cntrl:]]' THEN
+        RAISE EXCEPTION 'invalid_input'; -- the reason of a discount is printed on the invoice
+      END IF;
+    ELSE
+      v_why := NULL;
+    END IF;
+
+    v_setup := app._subscription_setup_due_centimes(p_company, p_tier, p_period);
+    v_vat := app._vat_centimes(v_ht + v_setup, app._platform_vat_bp());
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company FOR UPDATE;
+    v_had := FOUND;
+    IF v_had THEN
+      v_before := jsonb_build_object('planTier', s.plan_tier, 'period', s.period, 'amountHtCentimes', s.amount_ht_centimes,
+                                     'listHtCentimes', s.list_ht_centimes, 'discountReason', s.discount_reason, 'paymentRef', s.payment_ref,
+                                     'setupHtCentimes', s.setup_ht_centimes);
+    END IF;
+
+    v_ref := app._subscription_next_ref(p_company); -- review C: the same reference the owner and the e-mails of an old monthly row show
+    INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, discount_reason, payment_ref, status, chosen_by,
+                                           setup_ht_centimes)
+    VALUES (p_company, p_tier, p_period, v_ht, v_list, v_why, v_ref, 'pending', v, v_setup)
+    ON CONFLICT (company_id) DO UPDATE
+       SET plan_tier = excluded.plan_tier, period = excluded.period, amount_ht_centimes = excluded.amount_ht_centimes,
+           list_ht_centimes = excluded.list_ht_centimes, discount_reason = excluded.discount_reason,
+           payment_ref = excluded.payment_ref, chosen_at = clock_timestamp(), chosen_by = excluded.chosen_by,
+           setup_ht_centimes = excluded.setup_ht_centimes;
+    r := jsonb_build_object('companyId', p_company, 'planTier', p_tier, 'period', p_period, 'amountHtCentimes', v_ht, 'listHtCentimes', v_list,
+                            'discountReason', v_why, 'setupHtCentimes', v_setup, 'vatCentimes', v_vat,
+                            'amountTtcCentimes', v_ht + v_setup + v_vat, 'paymentRef', v_ref);
+    PERFORM staff._audit('staff', v, 'company.record_plan_choice', p_company, NULL, p_reason, v_before, r, p_event);
+    RETURN staff._event_done(p_event, 'record_plan_choice', h, v, r);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.record_payment_once(p_token_hash text, p_event uuid, p_company uuid, p_received_on date, p_amount_ttc_centimes bigint,
+                                                     p_reference text, p_seller jsonb, p_reason text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'admin');
+    h text := staff._sha256(jsonb_build_object('company', p_company, 'on', p_received_on, 'amount', p_amount_ttc_centimes, 'ref', p_reference,
+                                               'seller', p_seller, 'reason', p_reason)::text);
+    r jsonb;
+    c public.companies;
+    s app.company_subscriptions;
+    t public.plan_tiers;
+    today date := app._casablanca_day(now());
+    v_given text := nullif(btrim(p_reference), '');
+    v_ref text;
+    v_setup bigint;
+    v_ht bigint;
+    v_vat bigint;
+    v_start date;
+    v_end date;
+    v_grace date;
+    v_year integer := extract(year FROM app._casablanca_day(now()))::integer;
+    v_n integer;
+    v_number text;
+    v_buyer jsonb;
+    v_id uuid;
+    v_before jsonb;
+    v_note text;
+  BEGIN
+    r := staff._event_begin(p_event, 'record_payment', h, v);
+    IF r IS NOT NULL THEN
+      RETURN r;
+    END IF;
+    IF p_company IS NULL OR p_received_on IS NULL OR p_amount_ttc_centimes IS NULL OR p_amount_ttc_centimes <= 0
+       OR p_received_on > today OR p_received_on < today - 31
+       OR (v_given IS NOT NULL AND v_given !~ '^[A-Za-z0-9][A-Za-z0-9 ._/-]{2,39}$') THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+
+    IF p_seller IS NULL OR jsonb_typeof(p_seller) <> 'object'
+       OR nullif(btrim(p_seller->>'legal_name'), '') IS NULL OR nullif(btrim(p_seller->>'ice'), '') IS NULL
+       OR nullif(btrim(p_seller->>'tax_id'), '') IS NULL OR nullif(btrim(p_seller->>'trade_register'), '') IS NULL THEN
+      RAISE EXCEPTION 'seller_identity_incomplete';
+    END IF;
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF c.plan_state = 'locked' THEN
+      RAISE EXCEPTION 'company_locked';
+    END IF;
+    IF EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = p_company) THEN
+      RAISE EXCEPTION 'test_company';
+    END IF;
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'no_plan_choice';
+    END IF;
+
+    IF s.period NOT IN ('semiannual', 'yearly') THEN
+      RAISE EXCEPTION 'monthly_closed';
+    END IF;
+    SELECT * INTO t FROM public.plan_tiers x WHERE x.code = s.plan_tier;
+
+    v_setup := app._subscription_due_setup(p_company);
+    v_ht := s.amount_ht_centimes + v_setup;
+    v_vat := app._vat_centimes(v_ht, app._platform_vat_bp());
+    IF p_amount_ttc_centimes <> v_ht + v_vat THEN
+      RAISE EXCEPTION 'amount_mismatch';
+    END IF;
+    v_ref := coalesce(v_given, s.payment_ref);
+
+    IF EXISTS (SELECT 1 FROM app.subscription_payments p
+                WHERE p.company_id = p_company AND p.received_on = p_received_on
+                  AND (v_given IS NULL OR p.reference = v_ref)) THEN
+      RAISE EXCEPTION 'duplicate_payment';
+    END IF;
+
+
+    IF c.paid_until IS NOT NULL AND c.grace_until >= p_received_on THEN
+      v_start := c.paid_until + 1;
+    ELSIF c.plan_state = 'trial' AND c.trial_ends_on IS NOT NULL AND c.trial_ends_on > p_received_on THEN
+      v_start := c.trial_ends_on;
+    ELSE
+      v_start := p_received_on;
+    END IF;
+    v_end := app._subscription_period_end(v_start, s.period);
+    IF v_end < today THEN
+      RAISE EXCEPTION 'invalid_input'; -- F2: never a period that is already over
+    END IF;
+    v_grace := v_end + app._subscription_grace_days();
+
+    INSERT INTO app.platform_invoice_counters (year, last_number) VALUES (v_year, 1)
+    ON CONFLICT (year) DO UPDATE SET last_number = app.platform_invoice_counters.last_number + 1
+    RETURNING last_number INTO v_n;
+    v_number := 'FAC-' || v_year::text || '-' || lpad(v_n::text, 4, '0');
+
+    SELECT jsonb_strip_nulls(jsonb_build_object(
+             'legal_name', nullif(btrim(d.legal_name), ''), 'legal_form', nullif(btrim(d.legal_form), ''),
+             'capital_text', nullif(btrim(d.capital_text), ''), 'ice', nullif(btrim(d.ice), ''), 'tax_id', nullif(btrim(d.tax_id), ''),
+             'trade_register', nullif(btrim(d.trade_register), ''), 'address', nullif(btrim(d.address), ''), 'city', nullif(btrim(d.city), ''),
+             'phone', nullif(btrim(d.phone), ''), 'email', nullif(btrim(d.email), '')))
+      INTO v_buyer FROM public.company_legal_details d WHERE d.company_id = p_company;
+    v_buyer := coalesce(v_buyer, '{}'::jsonb) || jsonb_build_object('company_name', c.name);
+
+    v_before := jsonb_build_object('planState', c.plan_state::text, 'planTier', c.plan_tier, 'paidUntil', c.paid_until, 'graceUntil', c.grace_until);
+    v_note := left('Paiement ' || v_number, 500);
+    IF c.plan_state = 'trial' THEN
+      PERFORM app.admin_set_plan(p_company, 'active', NULL, v_note);
+    END IF;
+    IF c.plan_tier <> s.plan_tier THEN
+      PERFORM app.admin_set_plan_tier(p_company, s.plan_tier, v_note, v);
+    END IF;
+    INSERT INTO app.tenant_subscriptions(company_id,billing_cycle,payment_method,prepaid_months)
+      VALUES (p_company,CASE s.period WHEN 'yearly' THEN 'annual' ELSE 'monthly' END,'virement',app._subscription_months(s.period))
+      ON CONFLICT (company_id) DO UPDATE SET billing_cycle=excluded.billing_cycle,
+        payment_method=excluded.payment_method,prepaid_months=excluded.prepaid_months;
+    UPDATE public.companies SET paid_until = v_end, grace_until = v_grace WHERE id = p_company;
+
+    INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
+                                           list_ht_centimes, discount_reason, ht_centimes, vat_bp, vat_centimes, ttc_centimes,
+                                           invoice_number, invoice_date, buyer, seller, setup_ht_centimes)
+    VALUES (p_company, v, p_received_on, v_ref, s.plan_tier, t.label_fr, s.period, v_start, v_end,
+            s.list_ht_centimes + v_setup, s.discount_reason, v_ht, app._platform_vat_bp(), v_vat, v_ht + v_vat,
+            v_number, today, v_buyer, p_seller, v_setup)
+    RETURNING id INTO v_id;
+
+    UPDATE app.company_subscriptions
+       SET status = 'active', payment_ref = app._subscription_ref(p_company, to_char(v_end + 1, 'YYMM')), setup_ht_centimes = 0
+     WHERE company_id = p_company;
+
+    r := jsonb_build_object('companyId', p_company, 'paymentId', v_id, 'invoiceNumber', v_number, 'planTier', s.plan_tier, 'period', s.period,
+                            'periodStart', v_start, 'paidUntil', v_end, 'graceUntil', v_grace,
+                            'htCentimes', v_ht, 'setupHtCentimes', v_setup, 'vatCentimes', v_vat, 'ttcCentimes', v_ht + v_vat, 'reference', v_ref,
+                            'nextPaymentRef', (SELECT x.payment_ref FROM app.company_subscriptions x WHERE x.company_id = p_company));
+    PERFORM staff._audit('staff', v, 'company.record_payment', p_company, v_number, p_reason, v_before,
+                         jsonb_build_object('planState', 'active', 'planTier', s.plan_tier, 'paidUntil', v_end, 'graceUntil', v_grace,
+                                            'paymentId', v_id, 'invoiceNumber', v_number, 'ttcCentimes', v_ht + v_vat, 'reference', v_ref,
+                                            'receivedOn', p_received_on, 'discountReason', s.discount_reason, 'setupHtCentimes', v_setup), p_event);
+    RETURN staff._event_done(p_event, 'record_payment', h, v, r);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.activate_virement_once(p_token_hash text, p_event uuid, p_company uuid, p_tier text, p_period text, p_received_on date,
+                                                        p_amount_ttc_centimes bigint, p_reference text, p_seller jsonb, p_note text)
+  RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'admin');
+    h text := staff._sha256(jsonb_build_object('company', p_company, 'tier', p_tier, 'period', p_period, 'on', p_received_on,
+                                               'amount', p_amount_ttc_centimes, 'ref', p_reference,
+                                               'seller', p_seller, 'note', p_note)::text);
+    r jsonb;
+    pay jsonb;
+    c public.companies;
+    s app.company_subscriptions;
+    v_note text := nullif(btrim(coalesce(p_note, '')), '');
+    v_reason text;
+    v_due bigint;
+    v_ttc bigint;
+    v_choice uuid := md5(p_event::text || ':choice')::uuid;
+    v_pay uuid := md5(p_event::text || ':pay')::uuid;
+  BEGIN
+    r := staff._event_begin(p_event, 'activate_virement', h, v);
+    IF r IS NOT NULL THEN
+      RETURN r;
+    END IF;
+    IF p_company IS NULL OR p_tier IS NULL OR p_period IS NULL OR p_period NOT IN ('semiannual', 'yearly') OR p_received_on IS NULL
+       OR length(coalesce(v_note, '')) > 300 OR v_note ~ '[[:cntrl:]]' THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    v_reason := 'Activation par virement' || coalesce(' : ' || v_note, '');
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company FOR UPDATE;
+    IF NOT FOUND OR s.plan_tier <> p_tier OR s.period <> p_period THEN
+      PERFORM staff.record_plan_choice_once(p_token_hash, v_choice, p_company, p_tier, p_period, NULL, NULL, v_reason);
+      SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
+    END IF;
+    v_due := app._subscription_due_ht(p_company);
+    v_ttc := v_due + app._vat_centimes(v_due, app._platform_vat_bp());
+    pay := staff.record_payment_once(p_token_hash, v_pay, p_company, p_received_on, coalesce(p_amount_ttc_centimes, v_ttc), p_reference, p_seller, v_reason);
+    IF pay->>'planTier' IS DISTINCT FROM p_tier OR pay->>'period' IS DISTINCT FROM p_period THEN
+      RAISE EXCEPTION 'invalid_input'; -- the payment must be for the plan asked for: all rolled back
+    END IF;
+    r := pay;
+
+    PERFORM staff._audit('staff', v, 'company.activate_virement', p_company, pay->>'invoiceNumber', v_reason, NULL,
+                         jsonb_build_object('planTier', p_tier, 'period', p_period, 'paidUntil', pay->>'paidUntil', 'invoiceNumber', pay->>'invoiceNumber',
+                                            'reference', pay->>'reference', 'ttcCentimes', (pay->>'ttcCentimes')::bigint), p_event);
+    RETURN staff._event_done(p_event, 'activate_virement', h, v, r);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.renewals_list(p_token_hash text, p_days integer)
+  RETURNS TABLE (id uuid, name text, kind text, due_on date, days_left integer, grace_until date, status text, plan_tier text, city text,
+                 owner_name text, owner_email_masked text, period text, amount_ttc_centimes bigint, last_payment_on date, total bigint,
+                 monthly_closed boolean, yearly_ttc_centimes bigint)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'lecture');
+    n integer := coalesce(p_days, 14);
+    today date := app._casablanca_day(now());
+  BEGIN
+    IF n < 1 OR n > 90 THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    RETURN QUERY
+      WITH due AS (
+        SELECT c.id, c.name,
+               CASE WHEN c.plan_state = 'active' THEN 'paid' ELSE 'trial' END AS kind,
+               CASE WHEN c.plan_state = 'active' THEN c.paid_until ELSE c.trial_ends_on END AS due_on,
+               c.grace_until, c.plan_tier, c.plan_state, c.trial_ends_on
+          FROM public.companies c
+         WHERE NOT EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = c.id)
+           AND ((c.plan_state = 'active' AND c.paid_until IS NOT NULL AND c.paid_until <= today + n)
+             OR (c.plan_state = 'trial' AND c.trial_ends_on IS NOT NULL AND c.trial_ends_on <= today + n AND c.trial_ends_on >= today - 90))
+      )
+      SELECT x.id, x.name, x.kind, x.due_on, (x.due_on - today)::integer, x.grace_until,
+             staff._tenant_status(staff._company_status(x.plan_state, x.trial_ends_on, x.grace_until)),
+             x.plan_tier, nullif(btrim(d.city), ''), (SELECT o.owner_name FROM staff._tenant_owner(x.id) o),
+             staff._mask_email((SELECT o.owner_email FROM staff._tenant_owner(x.id) o)),
+             s.period,
+             CASE WHEN s.company_id IS NULL THEN NULL
+                  WHEN s.period NOT IN ('semiannual', 'yearly') THEN (app._subscription_next_options(x.id)->0->>'amountTtcCentimes')::bigint
+                  ELSE app._subscription_due_ht(x.id) + app._vat_centimes(app._subscription_due_ht(x.id), app._platform_vat_bp()) END,
+             (SELECT max(p.received_on) FROM app.subscription_payments p WHERE p.company_id = x.id),
+             count(*) OVER (),
+             coalesce(s.period NOT IN ('semiannual', 'yearly'), false),
+             (app._subscription_next_options(x.id)->1->>'amountTtcCentimes')::bigint
+        FROM due x
+        LEFT JOIN public.company_legal_details d ON d.company_id = x.id
+        LEFT JOIN app.company_subscriptions s ON s.company_id = x.id
+       WHERE x.plan_state <> 'locked'
+       ORDER BY x.due_on, lower(x.name), x.id
+       LIMIT 200;
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff._mrr_at(p_day date) RETURNS TABLE (mrr bigint, payers integer)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+    SELECT coalesce(sum(round(x.ht::numeric / x.months)), 0)::bigint, count(*)::integer
+      FROM (SELECT DISTINCT ON (p.company_id) p.company_id, p.ht_centimes - p.setup_ht_centimes AS ht,
+                   CASE p.period WHEN 'monthly' THEN 1 WHEN 'quarterly' THEN 3 WHEN 'semiannual' THEN 6 ELSE 12 END AS months
+              FROM app.subscription_payments p
+              JOIN public.companies c ON c.id = p.company_id
+             WHERE p.period_start <= p_day AND p.received_on <= p_day
+               AND c.plan_state <> 'locked'
+               AND CASE WHEN p_day >= app._casablanca_day(now())
+                        THEN c.plan_state = 'active' AND c.paid_until IS NOT NULL AND c.paid_until + app._subscription_grace_days() >= p_day
+                        ELSE p.period_end + app._subscription_grace_days() >= p_day END
+               AND NOT EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = p.company_id)
+             ORDER BY p.company_id, p.period_start DESC, p.received_on DESC, p.recorded_at DESC) x
+  $$;
+
+CREATE OR REPLACE FUNCTION app.subscription_status() RETURNS jsonb
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+    SELECT jsonb_build_object(
+             'phase', app._subscription_phase(c.plan_state, c.trial_ends_on, app._casablanca_day(now()), c.paid_until, c.grace_until, true),
+             'paidUntil', c.paid_until,
+             'graceUntil', c.grace_until,
+             'daysToPaidUntil', CASE WHEN c.plan_state = 'active' AND c.paid_until IS NOT NULL THEN c.paid_until - app._casablanca_day(now()) END,
+             'planTier', s.plan_tier,
+             'period', s.period,
+
+
+             'monthlyClosed', s.period NOT IN ('semiannual', 'yearly'),
+             'nextOptions', app._subscription_next_options(c.id),
+             'paymentRef', CASE WHEN s.period IN ('semiannual', 'yearly') THEN s.payment_ref ELSE app._subscription_next_ref(c.id) END,
+             'amountHtCentimes', CASE WHEN s.period IN ('semiannual', 'yearly') THEN s.amount_ht_centimes END,
+             'setupHtCentimes', CASE WHEN s.period IN ('semiannual', 'yearly') THEN app._subscription_due_setup(c.id) END,
+             'amountTtcCentimes', app._subscription_due_ht(c.id) + app._vat_centimes(app._subscription_due_ht(c.id), app._platform_vat_bp()))
+      FROM public.companies c
+      JOIN app.company_subscriptions s ON s.company_id = c.id
+     WHERE c.id = app.current_company_id() AND app.is_owner()
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.subscription_get(p_token_hash text, p_company uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'lecture');
+    c public.companies;
+    s app.company_subscriptions;
+    t public.plan_tiers;
+    v_has boolean;
+    today date := app._casablanca_day(now());
+    v_setup bigint;
+    v_vat bigint;
+  BEGIN
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
+    v_has := FOUND;
+    IF v_has THEN
+      SELECT * INTO t FROM public.plan_tiers x WHERE x.code = s.plan_tier;
+      v_setup := app._subscription_due_setup(p_company);
+      v_vat := app._vat_centimes(s.amount_ht_centimes + v_setup, app._platform_vat_bp());
+    END IF;
+    RETURN jsonb_build_object(
+      'companyId', c.id,
+      'planState', c.plan_state::text,
+      'access', app._plan_access(c.plan_state, c.trial_ends_on, today, c.grace_until),
+      'paidUntil', c.paid_until,
+      'graceUntil', c.grace_until,
+      'billing', staff._billing(c.plan_state, c.paid_until, today),
+      'phase', app._subscription_phase(c.plan_state, c.trial_ends_on, today, c.paid_until, c.grace_until, v_has),
+      'buyerHasIce', EXISTS (SELECT 1 FROM public.company_legal_details d WHERE d.company_id = p_company AND nullif(btrim(d.ice), '') IS NOT NULL),
+      'testCompany', EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = p_company),
+      'setupDue', app._subscription_setup_due_centimes(p_company, 'atelier', 'quarterly') > 0,
+      'priceGrid', (SELECT jsonb_agg(jsonb_build_object('planTier', g.code, 'quarterlyHtCentimes', app._subscription_price_centimes(g.code, 'quarterly'),
+                                                         'yearlyHtCentimes', app._subscription_price_centimes(g.code, 'yearly'),
+                                                         'setupHtCentimes', g.setup_fee_dh::bigint * 100) ORDER BY g.sort_order)
+                      FROM public.plan_tiers g),
+      'subscription', CASE WHEN v_has THEN jsonb_build_object(
+          'planTier', s.plan_tier, 'planLabel', t.label_fr, 'period', s.period, 'status', s.status,
+          'listHtCentimes', s.list_ht_centimes, 'discountReason', s.discount_reason,
+          'amountHtCentimes', s.amount_ht_centimes, 'setupHtCentimes', v_setup, 'vatBp', app._platform_vat_bp(), 'vatCentimes', v_vat,
+          'amountTtcCentimes', s.amount_ht_centimes + v_setup + v_vat,
+
+          'paymentRef', CASE WHEN s.period IN ('semiannual', 'yearly') THEN s.payment_ref ELSE app._subscription_next_ref(p_company) END,
+          'chosenAt', s.chosen_at,
+
+          'monthlyClosed', s.period NOT IN ('semiannual', 'yearly'), 'nextOptions', app._subscription_next_options(p_company)) END,
+      'payments', coalesce((
+        SELECT jsonb_agg(jsonb_build_object(
+                 'id', p.id, 'receivedOn', p.received_on, 'reference', p.reference, 'planTier', p.plan_tier, 'planLabel', p.plan_label,
+                 'period', p.period, 'periodStart', p.period_start, 'periodEnd', p.period_end,
+                 'listHtCentimes', p.list_ht_centimes, 'discountReason', p.discount_reason, 'setupHtCentimes', p.setup_ht_centimes,
+                 'htCentimes', p.ht_centimes, 'vatCentimes', p.vat_centimes, 'ttcCentimes', p.ttc_centimes,
+                 'invoiceNumber', p.invoice_number, 'invoiceDate', p.invoice_date, 'recordedAt', p.recorded_at)
+               ORDER BY p.received_on DESC, p.recorded_at DESC, p.id)
+          FROM (SELECT * FROM app.subscription_payments y WHERE y.company_id = p_company
+                 ORDER BY y.received_on DESC, y.recorded_at DESC, y.id LIMIT 100) p), '[]'::jsonb)
+    );
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.tenant_overview(p_token_hash text, p_company uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'lecture');
+    c public.companies;
+    t public.plan_tiers;
+    d public.company_legal_details;
+    o record;
+    s app.company_subscriptions;
+    today date := app._casablanca_day(now());
+    v_tstatus text;
+    v_setup bigint;
+  BEGIN
+    SELECT * INTO c FROM public.companies x WHERE x.id = p_company;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO t FROM public.plan_tiers x WHERE x.code = c.plan_tier;
+    SELECT * INTO d FROM public.company_legal_details x WHERE x.company_id = c.id;
+    SELECT * INTO o FROM staff._tenant_owner(c.id);
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = c.id;
+    v_setup := coalesce(app._subscription_due_setup(c.id), 0);
+    v_tstatus := staff._tenant_status(staff._company_status(c.plan_state, c.trial_ends_on, c.grace_until));
+    RETURN jsonb_build_object(
+      'id', c.id,
+      'name', c.name,
+      'status', v_tstatus,
+      'planState', c.plan_state::text,
+      'access', app._plan_access(c.plan_state, c.trial_ends_on, today, c.grace_until),
+      'planTier', c.plan_tier,
+      'planLabel', t.label_fr,
+      'city', nullif(btrim(d.city), ''),
+      'hasIce', nullif(btrim(d.ice), '') IS NOT NULL,
+      'ownerName', o.owner_name,
+      'ownerEmailMasked', staff._mask_email(o.owner_email),
+      'createdAt', c.created_at,
+      'lastActivityDay', (SELECT app._casablanca_day(max(x.created_at)) FROM auth.sessions x WHERE x.company_id = c.id),
+      'testCompany', EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = c.id),
+      'trialEndsOn', c.trial_ends_on,
+      'paidUntil', c.paid_until,
+      'graceUntil', c.grace_until,
+      'billing', staff._billing(c.plan_state, c.paid_until, today),
+      'seats', jsonb_build_object(
+        'maxLogins', t.max_logins,
+        'activeLogins', app._plan_active_logins(c.id),
+        'activeUsers', (SELECT count(*)::integer FROM public.memberships m JOIN public.users u ON u.id = m.user_id
+                         WHERE m.company_id = c.id AND m.active AND u.active),
+        'totalUsers', (SELECT count(*)::integer FROM public.memberships m WHERE m.company_id = c.id),
+        'byRole', coalesce((
+          SELECT jsonb_agg(jsonb_build_object('role', z.name, 'owner', z.is_owner, 'active', z.n) ORDER BY z.is_owner DESC, z.name)
+            FROM (SELECT r.name, r.is_owner, count(*)::integer AS n
+                    FROM public.memberships m
+                    JOIN public.users u ON u.id = m.user_id
+                    JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+                   WHERE m.company_id = c.id AND m.active AND u.active
+                   GROUP BY r.name, r.is_owner) z), '[]'::jsonb)),
+      'modules', jsonb_build_object(
+        'sectors', coalesce((SELECT jsonb_agg(x.sector ORDER BY x.sector) FROM public.company_sectors x WHERE x.company_id = c.id), '[]'::jsonb),
+        'industries', coalesce((SELECT jsonb_agg(i.industry ORDER BY i.is_primary DESC, i.industry)
+                                  FROM public.company_industries i WHERE i.company_id = c.id), '[]'::jsonb),
+        'constructionPack', c.construction_pack,
+        'extraAiDocs', app._plan_extra_ai_packs(c.id) * t.extra_pack_docs,
+        'monthlyAiDocs', t.monthly_ai_docs,
+        'usedAiDocs', app._plan_used_ai_docs(c.id),
+        'aiSwitchesOn', (SELECT count(*)::integer FROM public.ai_doc_switches a WHERE a.company_id = c.id AND a.enabled),
+        'aiSwitchesTotal', (SELECT count(*)::integer FROM public.ai_doc_switches a WHERE a.company_id = c.id)),
+      'subscription', CASE WHEN s.company_id IS NULL THEN NULL ELSE jsonb_build_object(
+        'planTier', s.plan_tier, 'period', s.period, 'status', s.status,
+
+        'paymentRef', CASE WHEN s.period IN ('semiannual', 'yearly') THEN s.payment_ref ELSE app._subscription_next_ref(c.id) END,
+        'amountHtCentimes', s.amount_ht_centimes,
+        'setupHtCentimes', v_setup,
+        'amountTtcCentimes', s.amount_ht_centimes + v_setup + app._vat_centimes(s.amount_ht_centimes + v_setup, app._platform_vat_bp()),
+        'monthlyClosed', s.period NOT IN ('semiannual', 'yearly'), 'nextOptions', app._subscription_next_options(c.id)) END,
+      'setupDue', app._subscription_setup_due_centimes(c.id, 'atelier', 'quarterly') > 0,
+      'priceGrid', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('planTier', g.code, 'label', g.label_fr,
+                                            'quarterlyHtCentimes', app._subscription_price_centimes(g.code, 'quarterly'),
+                                            'yearlyHtCentimes', app._subscription_price_centimes(g.code, 'yearly'),
+                                            'setupHtCentimes', g.setup_fee_dh::bigint * 100) ORDER BY g.sort_order)
+          FROM public.plan_tiers g), '[]'::jsonb),
+      'vatBp', app._platform_vat_bp(),
+      'graceDays', app._subscription_grace_days(),
+      'payments', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('id', p.id, 'receivedOn', p.received_on, 'reference', p.reference, 'planTier', p.plan_tier,
+                                            'period', p.period, 'periodStart', p.period_start, 'periodEnd', p.period_end,
+                                            'ttcCentimes', p.ttc_centimes, 'invoiceNumber', p.invoice_number)
+                         ORDER BY p.received_on DESC, p.recorded_at DESC)
+          FROM (SELECT * FROM app.subscription_payments y WHERE y.company_id = c.id ORDER BY y.received_on DESC, y.recorded_at DESC LIMIT 20) p),
+        '[]'::jsonb),
+      'planEvents', coalesce((
+        SELECT jsonb_agg(jsonb_build_object('at', e.at, 'fromState', e.from_state::text, 'toState', e.to_state::text, 'note', e.note)
+                         ORDER BY e.at DESC, e.id)
+          FROM (SELECT * FROM public.company_plan_events y WHERE y.company_id = c.id ORDER BY y.at DESC, y.id LIMIT 10) e), '[]'::jsonb)
+    );
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION staff.activation_ref_get(p_token_hash text, p_company uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  DECLARE
+    v uuid := staff._require(p_token_hash, 'lecture');
+    s app.company_subscriptions;
+    v_has boolean;
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.companies x WHERE x.id = p_company) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT * INTO s FROM app.company_subscriptions x WHERE x.company_id = p_company;
+    v_has := FOUND;
+    RETURN jsonb_build_object(
+      'companyId', p_company,
+      'planTier', CASE WHEN v_has THEN s.plan_tier END,
+      'period', CASE WHEN v_has THEN s.period END,
+      'paymentRef', CASE WHEN NOT v_has THEN NULL
+                         WHEN s.period IN ('semiannual', 'yearly') THEN s.payment_ref
+                         ELSE app._subscription_next_ref(p_company) END,
+      'nextPaymentRef', app._subscription_next_ref(p_company),
+      'amountHtCentimes', CASE WHEN v_has THEN s.amount_ht_centimes END,
+      'listHtCentimes', CASE WHEN v_has THEN s.list_ht_centimes END,
+      'discountReason', CASE WHEN v_has THEN s.discount_reason END);
+  END
+  $$;
+
+-- Start an annual period even if the customer makes no requests in month one.
+-- Otherwise the first read in month two has no unused base to carry forward.
+CREATE FUNCTION app._start_annual_credits() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog AS $$
+BEGIN
+  IF NEW.billing_cycle='annual' THEN
+    PERFORM app._credit_period(NEW.company_id);
+  END IF;
+  RETURN NEW;
+END $$;
+ALTER FUNCTION app._start_annual_credits() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._start_annual_credits() FROM PUBLIC;
+CREATE TRIGGER start_annual_credits AFTER INSERT OR UPDATE OF billing_cycle ON app.tenant_subscriptions
+  FOR EACH ROW EXECUTE FUNCTION app._start_annual_credits();
+
+DO $$
+DECLARE company uuid;
+BEGIN
+  FOR company IN SELECT company_id FROM app.tenant_subscriptions WHERE billing_cycle='annual' ORDER BY company_id LOOP
+    PERFORM app._credit_period(company);
+  END LOOP;
+END $$;
