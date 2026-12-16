@@ -50,8 +50,9 @@ export function scripted(task: Task): ChatAdapter {
     const text = part?.kind === 'text' ? part.text : '';
     const matches = steps !== undefined && text === task.prompt;
     if (fields && typeof fields === 'object') {
-      if ('agent' in fields) return textAnswer(JSON.stringify({ agent: matches ? 'accounting_clerk' : 'supervisor' }));
-      if ('steps' in fields) return textAnswer(JSON.stringify({ steps: matches ? steps : [] }));
+      if ('agent' in fields && 'steps' in fields) {
+        return textAnswer(JSON.stringify({ agent: matches ? 'accounting_clerk' : 'supervisor', steps: matches ? steps : [] }));
+      }
       if ('outcome' in fields) return textAnswer(JSON.stringify({ outcome: text.includes('"proposed"') ? 'approval_required' : 'read_complete' }));
     }
     return textAnswer('{"steps":[]}');
