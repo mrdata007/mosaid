@@ -11,7 +11,7 @@ let db: TestDb;
 const today = '2026-12-16';
 beforeAll(async () => {
   db = await createTestDb();
-  await db.db.exec(readFileSync(new URL('../../db/migrations/1544_finance_bank_gaps.sql', import.meta.url), 'utf8'));
+  await db.db.exec(readFileSync(new URL('../../db/migrations/1546_finance_bank_gaps.sql', import.meta.url), 'utf8'));
   await db.db.exec("CREATE OR REPLACE FUNCTION app.today() RETURNS date LANGUAGE sql STABLE AS $$ SELECT date '2026-12-16' $$");
 }, 300_000);
 afterAll(async () => { await db?.db.close(); });
@@ -131,6 +131,34 @@ it('retains the bank assigned by direct clearance without a deposit slip', async
   await one(c, 'SELECT app.bank_confirm_once($1,$2,$3) AS id', [randomUUID(), line,
     JSON.stringify([{ kind: 'payment', id: cheque, amount: '103', action: 'clear' }])]);
   expect((await report(c, 'unallocated')).rows).toMatchObject([{ id: cheque, bank: 'Compte essai', centimes: '103' }]);
+}, 120_000);
+
+it('keeps a transfer unmatched until the linked statement is in scope', async () => {
+  const c = await fixture();
+  const bank = await instrumentAccount(db, c);
+  const payment = await transfer(c, 331);
+  const statement = await grid(c, bank, '2026-12-17', [['FUTURE', '331', '331']], '331');
+  const line = await one(c, 'SELECT id FROM app.bank_lines($1)', [statement]);
+  await one(c, 'SELECT app.bank_confirm_once($1,$2,$3) AS id', [randomUUID(), line,
+    JSON.stringify([{ kind: 'payment', id: payment, amount: '331', action: 'link' }])]);
+
+  const before = await report(c, 'incoming');
+  expect(before.accounts[0]?.statement).toBeNull();
+  expect(before.rows).toMatchObject([{ id: payment, centimes: '331' }]);
+  expect(before.totals).toMatchObject([
+    { bucket: 'unallocated', count: 1, centimes: '331' },
+    { bucket: 'incoming', count: 1, centimes: '331' },
+  ]);
+  try {
+    await db.db.exec("CREATE OR REPLACE FUNCTION app.today() RETURNS date LANGUAGE sql STABLE AS $$ SELECT date '2026-12-17' $$");
+    const after = await report(c, 'incoming');
+    expect(after.accounts[0]?.statement?.id).toBe(statement);
+    expect(after.rows).toEqual([]);
+    expect(after.totals).toMatchObject([{ bucket: 'unallocated', count: 1, centimes: '331' }]);
+    expect(await read(c.as('owner'), 'incoming', 1, false, before.totals[1]!.revision)).toEqual({ state: 'changed' });
+  } finally {
+    await db.db.exec("CREATE OR REPLACE FUNCTION app.today() RETURNS date LANGUAGE sql STABLE AS $$ SELECT date '2026-12-16' $$");
+  }
 }, 120_000);
 
 it('only includes the unapplied portion of an incoming transfer', async () => {

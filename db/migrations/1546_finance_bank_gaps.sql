@@ -43,7 +43,16 @@ CREATE OR REPLACE FUNCTION app.money_bank_gaps(p_bucket text, p_page integer, p_
              s.period_end, app._bank_line_remaining(c, l.id) AS remaining
         FROM banks b JOIN public.bank_statements s ON s.company_id = c AND s.account_id = b.id
         JOIN public.bank_statement_lines l ON l.company_id = c AND l.statement_id = s.id
-       WHERE s.status IN ('balanced','reconciled') AND s.period_end <= d AND NOT l.personal
+       WHERE s.status IN ('balanced','reconciled') AND s.period_end <= d AND l.booked_on <= d AND NOT l.personal
+    ), matched AS (
+      -- Match only against the same dated statement lines as the proofs.
+      -- Include fully matched lines too, even when their own remainder is zero.
+      SELECT m.payment_id, sum(m.amount_centimes) AS amount,
+             (array_agg(l.bank ORDER BY m.confirmed_at DESC, m.id DESC)
+               FILTER (WHERE m.action = 'clear'))[1] AS cleared_bank
+        FROM public.bank_matches m JOIN lines l ON l.id = m.line_id
+       WHERE m.company_id = c AND m.payment_id IS NOT NULL AND m.undone_at IS NULL AND m.action <> 'bounce'
+       GROUP BY m.payment_id
     ), accounts AS (
       SELECT b.id, b.label, jsonb_build_object(
         'id', b.id, 'label', b.label, 'active', (a->>'active')::boolean,
@@ -65,25 +74,19 @@ CREATE OR REPLACE FUNCTION app.money_bank_gaps(p_bucket text, p_page integer, p_
       -- 1180 excludes bounce matches. 1538 allocates the net, never the fiscal gross.
       SELECT p.id, p.direction, p.status, p.paid_on, p.amount_centimes AS amount, b.label,
              p.year::text || '/' || lpad(p.number::text, greatest(4, length(p.number::text)), '0') AS ref,
-             p.amount_centimes - coalesce((SELECT sum(m.amount_centimes) FROM public.bank_matches m
-               WHERE m.company_id = c AND m.payment_id = p.id AND m.undone_at IS NULL AND m.action <> 'bounce'),0) AS unmatched,
+             p.amount_centimes - coalesce(mt.amount, 0) AS unmatched,
              CASE WHEN p.direction = 'in' AND p.status = 'cleared' AND p.status_changed_on <= d
                AND app.has_permission('sales.view') THEN p.amount_centimes - coalesce((
                  SELECT sum(x.amount_centimes) FROM public.payment_allocations x
                   WHERE x.company_id = c AND x.payment_id = p.id AND x.released_at IS NULL),0) END AS unallocated
         FROM public.payments p
+        LEFT JOIN matched mt ON mt.payment_id = p.id
         LEFT JOIN banks b ON b.id = coalesce(p.bank_account_id, (
           SELECT bd.bank_account_id FROM public.bank_deposit_lines dl
             JOIN public.bank_deposits bd ON bd.company_id = c AND bd.id = dl.bank_deposit_id
            WHERE dl.company_id = c AND dl.payment_id = p.id AND NOT dl.released AND bd.status = 'done'
-           ORDER BY bd.deposited_on DESC, bd.id LIMIT 1), (
-          -- Direct cheque clearance can assign the bank without a deposit slip (1165).
-          SELECT s.account_id FROM public.bank_matches m
-            JOIN public.bank_statement_lines l ON l.company_id = c AND l.id = m.line_id
-            JOIN public.bank_statements s ON s.company_id = c AND s.id = l.statement_id
-           WHERE m.company_id = c AND m.payment_id = p.id AND m.action = 'clear' AND m.undone_at IS NULL
-             AND s.status IN ('balanced','reconciled') AND s.period_end <= d
-           ORDER BY m.confirmed_at DESC, m.id DESC LIMIT 1))
+             AND bd.deposited_on <= d
+           ORDER BY bd.deposited_on DESC, bd.id LIMIT 1), mt.cleared_bank)
        WHERE p.company_id = c AND p.method <> 'cash' AND p.paid_on <= d
          AND p.status NOT IN ('cancelled','bounced')
          AND app._finance_payment_visible(c,d,p.id,hidden)
