@@ -1,3 +1,4 @@
+import { isInboxBillRequest } from './inbox-bill-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
 import { AGENT_BUDGETS, type AgentName, type ToolDef } from './types.js';
 import { erpSales } from './tools/erp/catalogue.js';
@@ -205,6 +206,14 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  if (isInboxBillRequest(message)) {
+    if (page?.app !== 'inbox' || page.action !== 'boite' || !page.recordId || !z.uuid().safeParse(page.recordId).success)
+      return stop('record');
+    const tool = tools.get('erp.draft_inbox_bill');
+    if (tool?.name !== 'erp.draft_inbox_bill' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { itemId: page.recordId } }] };
+  }
   const direct = command(message);
   paymentHandoff(direct);
   const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;

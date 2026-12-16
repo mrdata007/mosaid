@@ -138,8 +138,8 @@ export const INBOX_ENTRIES = [
     map: ok,
   }),
   registerOp(inboxCreateDraft, {
-    sql: `SELECT app.inbox_create_draft($1, $2)::text AS id`,
-    params: (i) => [i.id, i.supplierId],
+    sql: `SELECT app.inbox_create_draft_once($1, $2, $3, $4::jsonb)::text AS id`,
+    params: (i) => [i.id, i.supplierId, i.clientEventId ?? null, i.expected ? JSON.stringify(i.expected) : null],
     guard: { permission: 'inbox.process' },
     map: idOf,
   }),
