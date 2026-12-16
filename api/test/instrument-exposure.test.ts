@@ -55,6 +55,7 @@ function status(c: InvoicingCo, id: string, state: 'deposited' | 'bounced' | 'ca
 
 it('checks the switch, plan, finance rights and company on every page', async () => {
   const c = await seedInvoicing(db, 'Portfolio gates');
+  await admin('UPDATE companies SET weekly_money_brief=false WHERE id=$1', [c.co.companyId]);
   const other = await seedInvoicing(db, 'Another company');
   await enable(other);
   await pay(other, 'cheque', 99999);
