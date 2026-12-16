@@ -147,10 +147,12 @@ const day = (v: unknown): string | undefined => {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? v : undefined;
 };
 const centimes = (v: unknown): number | undefined => {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return undefined;
-  // Avoid binary floating point at half-centime boundaries (e.g. 1.005).
-  const [whole, fraction = ''] = String(v).split('.');
-  if (!whole || !/^\d{1,11}$/.test(whole)) return undefined;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 99_999_999_999.99) return undefined;
+  // Match the entire decimal before rounding it. At this bound any remaining
+  // exponential form is below the supported precision. Drop it like other unreadable fields.
+  const match = /^(\d{1,11})(?:\.(\d+))?$/.exec(String(v));
+  if (!match) return undefined;
+  const [, whole, fraction = ''] = match;
   const c = Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0);
   return Number.isSafeInteger(c) && c <= 9_999_999_999_999 ? c : undefined;
 };

@@ -30,6 +30,33 @@ function round(n: bigint, d: bigint): bigint {
   return n < 0n ? -round(-n, d) : (n + d / 2n) / d;
 }
 
+const abs = (n: bigint) => n < 0n ? -n : n;
+
+type TaxLine = { index: number; base: bigint; tax: bigint; printed: bigint | null };
+
+// 0735, HT mode. Round VAT once per rate, then assign each one-centime
+// difference from line rounding in descending HT order (position breaks ties).
+// Missing printed TTC does not remove a line from that allocation.
+function checkGroup(rate: number, lines: TaxLine[], complete: boolean, mismatches: Set<number>): bigint {
+  const base = lines.reduce((sum, l) => sum + l.base, 0n);
+  const target = round(base * BigInt(rate), 10000n);
+  const delta = target - lines.reduce((sum, l) => sum + l.tax, 0n);
+  lines.sort((a, b) => abs(a.base) === abs(b.base) ? a.index - b.index : abs(a.base) > abs(b.base) ? -1 : 1);
+  for (const [rank, line] of lines.entries()) {
+    if (line.printed === null) continue;
+    const difference = line.printed - line.base - line.tax;
+    // With unknown bases or rates, the exact assignment can still change by
+    // at most one centime per taxable line. Never call this invoice valid.
+    if (!complete) {
+      if (abs(difference) > (rate === 0 ? 0n : 1n)) mismatches.add(line.index);
+      continue;
+    }
+    const adjustment = BigInt(rank) >= abs(delta) ? 0n : delta < 0n ? -1n : 1n;
+    if (difference !== adjustment) mismatches.add(line.index);
+  }
+  return target;
+}
+
 function thousandths(value: number): bigint | null {
   const parts = /^(\d{1,15})(?:\.(\d{1,3}))?$/.exec(String(value));
   if (!parts || value <= 0) return null;
@@ -61,7 +88,8 @@ export function verifyInvoice(invoice: InvoiceEvidence, allowedRates: ReadonlySe
     issue('total_mismatch', 'totalCentimes');
   }
 
-  const groups = new Map<number, bigint>();
+  const groups = new Map<number, TaxLine[]>();
+  const badGross = new Set<number>();
   let sum = 0n;
   let gross = 0n;
   let allBases = true;
@@ -78,25 +106,29 @@ export function verifyInvoice(invoice: InvoiceEvidence, allowedRates: ReadonlySe
     }
     if (base === null) allBases = false;
     else sum += base;
+    const printed = line.totalCentimes == null ? null : amount(line.totalCentimes, 'lines', index, 'totalCentimes');
+    if (printed === null) allGross = false;
+    else {
+      gross += printed;
+      if ((total !== null && abs(printed) > abs(total)) || (base !== null && abs(printed) < abs(base))) badGross.add(index);
+    }
     const rate = line.vatRateBp;
     if (rate == null || !Number.isSafeInteger(rate) || rate < 0 || !allowedRates.has(rate)) {
       issue(rate == null ? 'missing' : 'invalid_rate', 'lines', index, 'vatRateBp');
       allRates = false;
     } else if (base !== null) {
-      groups.set(rate, (groups.get(rate) ?? 0n) + base);
+      const group = groups.get(rate) ?? [];
+      group.push({ index, base, printed, tax: round(base * BigInt(rate), 10000n) });
+      groups.set(rate, group);
     }
-    const lineGross = line.totalCentimes == null ? null : amount(line.totalCentimes, 'lines', index, 'totalCentimes');
-    if (lineGross === null) allGross = false;
-    else gross += lineGross;
   }
   if (invoice.lines.length) {
     if (allBases && ht !== null && ht !== sum) issue('subtotal_mismatch', 'htCentimes');
-    if (allGross && total !== null && gross !== total) issue('lines_total_mismatch', 'totalCentimes');
-    if (allRates && allBases && vat !== null) {
-      let computed = 0n;
-      for (const [rate, base] of groups) computed += round(base * BigInt(rate), 10000n);
-      if (computed !== vat) issue('vat_mismatch', 'vatCentimes');
-    }
+    if (total !== null && (allGross ? gross !== total : abs(gross) > abs(total))) issue('lines_total_mismatch', 'totalCentimes');
+    let computed = 0n;
+    for (const [rate, lines] of groups) computed += checkGroup(rate, lines, allRates && allBases, badGross);
+    for (const index of badGross) issue('line_mismatch', 'lines', index, 'totalCentimes');
+    if (allRates && allBases && vat !== null && computed !== vat) issue('vat_mismatch', 'vatCentimes');
   }
   const status = issues.some(i => i.code !== 'missing') ? 'mismatch' : issues.length ? 'incomplete' : 'valid';
   return { status, issues };

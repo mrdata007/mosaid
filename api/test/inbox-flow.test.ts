@@ -161,6 +161,26 @@ describe('upload of a page', () => {
 });
 
 describe('item -> worker -> draft', () => {
+  it('reports inconsistent line TTC and suppressed VAT only on the opt-in read', async () => {
+    const line = (ttc?: number) => ({ qty: 1, unitHtCentimes: 100, htCentimes: 100, totalCentimes: ttc, vatRateBp: 2000 });
+    for (const lines of [[line(1), line(239)], [line(999900), line()], [line(110)]]) {
+      const droppedVat = lines.length === 1;
+      const { item } = await send('rep', {
+        class: 'supplier_invoice', lines, fields: droppedVat
+          ? { totalCentimes: 110, htCentimes: 100, vatCentimes: 120 }
+          : { totalCentimes: 240, htCentimes: 200, vatCentimes: 40 },
+      });
+      await worker();
+      const legacy = await op<{ fields: { vatCentimes: number | null } }>('inbox.get', tok('owner'), { id: item });
+      expect(legacy.data.fields.vatCentimes).toBe(droppedVat ? null : 40);
+      expect(legacy.data).not.toHaveProperty('arithmetic');
+      const checked = await op('inbox.get', tok('owner'), { id: item, includeArithmetic: true });
+      const codes = droppedVat ? ['line_mismatch', 'total_mismatch', 'vat_mismatch'] : ['line_mismatch'];
+      expect(checked.data).toEqual({ ...legacy.data, arithmetic: { status: 'mismatch', codes: expect.arrayContaining(codes) } });
+      expect((await op('inbox.get', tok('owner', 'Z'), { id: item, includeArithmetic: true })).status).toBe(404);
+    }
+  });
+
   it('checks printed amounts only on request, through the scoped proposal and SQL VAT rule', async () => {
     for (const rate of [2000, 1400]) {
       const doc = invoiceReading('F-' + randomUUID().slice(0, 8));
@@ -364,7 +384,9 @@ it('keeps hostile extraction separate from approval and links a manually request
   expect(await approve()).toEqual(result);
   const linked = (await row(item)).linked_id;
   expect(result.resultRefs).toContainEqual({ type: 'supplier_invoice', id: linked });
-  const [stored] = await t.asAdmin(q => q<{ client_event_id: string }>('SELECT client_event_id FROM agent_pending_actions WHERE id=$1', [id]));
+  const [stored] = await t.asAdmin(q => q<{ client_event_id: string }>(
+    'SELECT client_event_id FROM agent_pending_actions WHERE company_id=$1 AND id=$2', [C.co.companyId, id]));
   const billEvent = deriveOpEventId(stored!.client_event_id, 0);
-  expect(await t.asAdmin(q => q('SELECT id FROM supplier_invoices WHERE client_event_id=$1', [billEvent]))).toEqual([{ id: linked }]);
+  expect(await t.asAdmin(q => q('SELECT id FROM supplier_invoices WHERE company_id=$1 AND client_event_id=$2',
+    [C.co.companyId, billEvent]))).toEqual([{ id: linked }]);
 });

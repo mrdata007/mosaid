@@ -16,6 +16,46 @@ const mixed: InvoiceEvidence = {
 };
 
 describe('invoice arithmetic', () => {
+  it('rejects scientific notation outside the supported range without slicing off the exponent', () => {
+    for (const value of [1.23e21, 1.23e-7, 1e11, 99_999_999_999.991]) {
+      const doc = toInboxReading({ doc_type: 'facture', total_ttc: value, total_ht: value, total_tva: 0,
+        lines: [{ qty: 1, unit_ht: value, total_ht: value, total_ttc: value, vat_percent: 0 }] })!;
+      expect(doc.fields).toEqual({ vatCentimes: 0 });
+      expect(doc.lines).toEqual([{ qty: 1, vatRateBp: 0 }]);
+      expect(verifyInvoice({ ...doc.fields, lines: doc.lines }, rates).status).toBe('incomplete');
+    }
+    expect(toInboxReading({ doc_type: 'facture', total_ttc: 99_999_999_999.99 })?.fields.totalCentimes).toBe(9_999_999_999_999);
+  });
+
+  it('checks each printed gross, even when another TTC is missing or compensates for the error', () => {
+    const line = { qty: 1, unitHtCentimes: 100, htCentimes: 100, vatRateBp: 2000 };
+    for (const [first, second] of [[1, 239], [999900, undefined], [119, 121], [120, 119]]) {
+      const res = verifyInvoice({ htCentimes: 200, vatCentimes: 40, totalCentimes: 240,
+        lines: [{ ...line, totalCentimes: first }, { ...line, totalCentimes: second }] }, rates);
+      expect(res.status).toBe('mismatch');
+      expect(res.issues.some(i => i.code === 'line_mismatch' && i.path?.[2] === 'totalCentimes')).toBe(true);
+    }
+    expect(verifyInvoice({ htCentimes: 200, vatCentimes: 40, totalCentimes: 240,
+      lines: [{ totalCentimes: 241 }, {}] }, rates).status).toBe('mismatch');
+  });
+
+  it('allocates each per-rate rounding remainder to the largest HT, breaking ties by position (0735)', () => {
+    // Each 3-centime base rounds to one centime of VAT. Together they owe one, taken off the first line.
+    // The second rate's 1 + 4 rounds up to one, added to the larger base.
+    const line = (base: number, rate: number, ttc: number) => ({
+      qty: 1, unitHtCentimes: base, htCentimes: base, vatRateBp: rate, totalCentimes: ttc,
+    });
+    for (const sign of [1, -1]) {
+      const doc: InvoiceEvidence = { kind: sign === -1 ? 'credit_note' : 'invoice',
+        htCentimes: 11 * sign, vatCentimes: 2 * sign, totalCentimes: 13 * sign, lines: [
+          line(3 * sign, 2000, 3 * sign), line(3 * sign, 2000, 4 * sign),
+          line(1 * sign, 1000, sign), line(4 * sign, 1000, 5 * sign),
+        ] };
+      expect(verifyInvoice(doc, rates)).toEqual({ status: 'valid', issues: [] });
+      expect(verifyInvoice({ ...doc, lines: [doc.lines[1]!, doc.lines[0]!, ...doc.lines.slice(2)] }, rates).status).toBe('mismatch');
+    }
+  });
+
   it('rounds extended lines, then each rate bucket, including a zero rate', () => {
     // 2.5 -> 3. 20% of (3 + 3) -> 1, not the two rounded line taxes. 10% of 5 -> 1.
     expect(verifyInvoice(mixed, rates)).toEqual({ status: 'valid', issues: [] });

@@ -107,7 +107,8 @@ export const INBOX_ENTRIES = [
           SELECT item, $2::boolean AS requested,
             CASE WHEN $2 AND item->>'full' = 'true' AND item->>'hrGate' = 'clear'
                    AND item->>'class' = 'supplier_invoice' THEN (
-              SELECT jsonb_build_object('ht', p.payload #> '{fields,htCentimes}', 'lines', (
+              SELECT jsonb_build_object('ht', p.payload #> '{fields,htCentimes}',
+                'vat', p.payload #> '{fields,vatCentimes}', 'lines', (
                 SELECT coalesce(jsonb_agg(jsonb_build_object(
                   'ht', l->'htCentimes', 'unit', l->'unitHtCentimes', 'rate', l->'vatRateBp',
                   'allowed', CASE WHEN l->>'vatRateBp' ~ '^[0-9]{1,5}$'
