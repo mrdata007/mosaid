@@ -1,3 +1,4 @@
+import { requestedSupplier } from './supplier-request.js';
 import { AgentNameSchema, z } from '@erp/contract';
 import { AGENT_BUDGETS, type AgentName, type ToolDef } from './types.js';
 import { erpSales } from './tools/erp/catalogue.js';
@@ -205,6 +206,13 @@ export async function planTurn(
   ask: Ask, message: string, page: Page | undefined, tools: ReadonlyMap<string, ToolDef<any>>,
   onRoute?: (agent: AgentName) => Promise<void>,
 ): Promise<Plan> {
+  const supplier = requestedSupplier(message);
+  if (supplier) {
+    const tool = tools.get('erp.create_supplier');
+    if (tool?.name !== 'erp.create_supplier' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { name: supplier } }] };
+  }
   const direct = command(message);
   paymentHandoff(direct);
   const text = quoteStart.test(direct) ? direct.replace(catalogueSuffix, '') : direct;

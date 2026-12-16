@@ -63,7 +63,7 @@ afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
 describe('ERP proposals and approval-bound commits',()=>{
   it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
     const {tools,writes}=fixture();
-    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','inspectInvoice','resolveCustomer']);
+    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','createSupplier','draftInvoice','inspectInvoice','resolveCustomer']);
     const tool=tools.createQuote;
     expect(tool.requiredPermission).toBe('sales.manage');
     expect(tool.needsPin).toBe(false);
@@ -73,6 +73,31 @@ describe('ERP proposals and approval-bound commits',()=>{
     await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
     await expect(aiChannel(()=>tool.commit(person,input,id))()).rejects.toThrow('approval_required');
     expect(writes).toEqual([]);
+  });
+
+  it('binds supplier creation to the preview and invalidates competing approvals', async()=>{
+    const {tools,approve,commit,writes}=fixture();
+    const tool=tools.createSupplier;
+    expect(tool.requiredPermission).toBe('partners.edit');
+    expect(tool.ops).toEqual(['suppliers.list','suppliers.create']);
+    const input={name:'Atelier du Zellige'};
+    const id=randomUUID();
+    await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
+    const proposed=await tool.propose(context,input);
+    expect(proposed.preview.records).toMatchObject([{type:'supplier',id:null,label:input.name}]);
+    expect(proposed.preview.summary[1]).toContain('vérification');
+    const row={...proposed,input,tool:tool.name,ops:tool.ops,clientEventId:id,lang:'fr' as const};
+    approve({...row,preview:{...row.preview,summary:['Autre fournisseur']}});
+    await expect(commit(ctx=>tool.commit(ctx,input,id))).rejects.toThrow('stale_proposal');
+    expect(writes).toEqual([]);
+    approve(row);
+    const {resultRefs}=await commit(ctx=>tool.commit(ctx,input,id));
+    expect(resultRefs).toEqual([{type:'supplier',id:expect.any(String)}]);
+    const other=randomUUID();
+    approve({...row,clientEventId:other});
+    await expect(commit(ctx=>tool.commit(ctx,input,other))).rejects.toThrow('stale_proposal');
+    await expect(tool.propose(context,input)).rejects.toThrow('supplier_exists');
+    expect(writes).toEqual(['suppliers.create']);
   });
 
   it('creates a customer only under approval and makes a competing proposal stale', async()=>{

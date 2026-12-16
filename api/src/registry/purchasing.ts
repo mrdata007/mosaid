@@ -73,7 +73,7 @@ export const PURCHASING_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'all' AND (s.search_text LIKE ALL ((SELECT sq.p FROM sq)::text[])
                          OR (length((SELECT sq.d FROM sq)) >= 6 AND strpos(s.phone_key, (SELECT sq.d FROM sq)) > 0)))
-                    OR ($3::text = 'name' AND strpos(app.search_fold(s.name), (SELECT sq.t FROM sq)) > 0)
+                    OR ($3::text = 'name' AND strpos(app.search_fold(normalize(s.name, NFC)), app.search_fold(normalize($4::text, NFC))) > 0)
                     OR ($3::text = 'phone' AND (SELECT sq.d FROM sq) <> '' AND strpos(s.phone_key, (SELECT sq.d FROM sq)) > 0)
                     OR ($3::text = 'city' AND strpos(app.search_fold(s.city), (SELECT sq.t FROM sq)) > 0)
                     OR ($3::text = 'ice' AND s.ice = $4::text))

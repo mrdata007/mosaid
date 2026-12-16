@@ -1,7 +1,7 @@
-import { customersList, invoicesGet, quotesGet } from '@erp/contract';
+import { suppliersList, customersList, invoicesGet, quotesGet } from '@erp/contract';
 import { ToolStop, type Command, type Lang, type Prepared, type ReadOp } from './shared.js';
 
-type RecordCommand = Command<'createCustomer' | 'acceptQuote' | 'cancelQuote' | 'cancelDraft'>;
+type RecordCommand = Command<'createSupplier' | 'createCustomer' | 'acceptQuote' | 'cancelQuote' | 'cancelDraft'>;
 
 export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCommand): Promise<Prepared> {
   const t = (fr: string, ar: string) => lang === 'ar' ? ar : fr;
@@ -9,6 +9,25 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
   const status = t('Statut', 'الحالة');
   const cancelled = t('Annulé', 'ملغى');
   const total = t('Total TTC', 'المجموع شامل الضريبة');
+
+  if (command.kind === 'createSupplier') {
+    const name = command.input.name.normalize('NFC');
+    const matches = await read(suppliersList, { search: { field: 'name', text: name }, limit: 2 });
+    if (matches.total) throw new ToolStop('supplier_exists');
+    return {
+      requiredPermission: 'partners.edit',
+      payload: { name, legal: {} },
+      preview: {
+        title: t('Créer une fiche fournisseur', 'إنشاء بطاقة مورد'),
+        summary: [name, t('Entreprise par défaut. La fiche sera en attente de vérification.',
+          'شركة بشكل افتراضي. ستبقى البطاقة في انتظار التحقق.')],
+        diff: [{ field: 'name', label: t('Nom', 'الاسم'), before: null, after: name }],
+        amounts: [],
+        records: [{ type: 'supplier', id: null, label: name, route: '/a/achats/fournisseurs', change: 'create' }],
+        needsPin: false, reversible: false,
+      },
+    };
+  }
 
   if (command.kind === 'createCustomer') {
     const { name, isCompany } = command.input;

@@ -296,8 +296,8 @@ export const PARTNERS_ENTRIES = [
     map: (rows) => col(rows, 'supplier') as never,
   }),
   registerOp(suppliersCreate, {
-    sql: `SELECT app.create_supplier($1, $2, $3::jsonb)::text AS id`,
-    params: (i) => [i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
+    sql: `SELECT app.create_supplier_once($1::uuid, $2, $3, $4::jsonb)::text AS id`,
+    params: (i) => [i.clientEventId ?? null, i.name, i.photoPath ?? PHOTO_PLACEHOLDER_WEB, JSON.stringify(snakeKeys(i.legal))],
     guard: { permission: 'partners.edit' },
     map: idOf,
   }),

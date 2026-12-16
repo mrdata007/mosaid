@@ -36,11 +36,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'createCustomer' || kind === 'createSupplier' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -85,7 +85,7 @@ function writeTool<K extends 'acceptQuote' | 'createCustomer' | 'createQuote' | 
         return {resultRefs:[{type:'sales_order',id:orderId}]};
       }
       const result = z.object({id:z.uuid()}).parse(answer);
-      return {resultRefs:[{type:kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
+      return {resultRefs:[{type:kind === 'createSupplier' ? 'supplier' : kind === 'createCustomer' ? 'customer' : kind === 'createQuote' ? 'quote' : 'invoice',id:result.id}]};
     },
   };
   return defineTool(definition);
@@ -125,6 +125,7 @@ function readTool<K extends ReadTool>(kind: K, runtime: SalesRuntime) {
 
 export const salesTools = (runtime: SalesRuntime) => ({
   resolveCustomer:readTool('resolveCustomer', runtime),
+  createSupplier:writeTool('createSupplier', runtime),
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),

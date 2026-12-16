@@ -438,3 +438,16 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(transcript([resolve(), quote()]).ask, message, undefined, restricted)).rejects.toThrow('op_not_allowed');
   });
 });
+
+it.each([
+  ['Crée le fournisseur Atlas Menuiserie.', 'Atlas Menuiserie'],
+  ['أنشئ مورداً باسم سوق الورد.', 'سوق الورد'],
+  ['زيد مورد سميتو دار الزليج.', 'دار الزليج'],
+])('binds only the explicitly named supplier without model input (%s)', async (text, name) => {
+  const { ask, events } = transcript([]);
+  expect(await planTurn(ask, text, undefined, tools)).toEqual({
+    agent: 'accounting_clerk', steps: [{ tool: 'erp.create_supplier', input: { name } }],
+  });
+  expect(events).toEqual([]);
+  await expect(planTurn(ask, text, undefined, new Map())).rejects.toThrow('op_not_allowed');
+});
