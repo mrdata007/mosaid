@@ -153,14 +153,10 @@ describe('authenticated agent messages and decisions', () => {
     const before=await count();
     calls=0;
     item='Chaise';
-    const explicit=async()=>{
-      const n=calls;
-      const events=await stream({...request(),message:request().message+' au tarif du catalogue.'});
-      expect(events.some(e=>e.preview)).toBe(false);
-      expect(events.at(-1)).toMatchObject({state:'blocked',code:'price_required'});
-      expect(calls).toBe(n);
-    };
-    await explicit();
+    await db.asAdmin(q=>q("UPDATE ai_usage SET created_at=created_at-interval '2 minutes' WHERE company_id=$1 AND task='text_chat'",[company.co.companyId]));
+    const explicit=()=>stream({...request(),message:request().message+' au tarif du catalogue.'});
+    const proposal=(await explicit()).find(e=>e.preview);
+    expect(proposal.preview.summary).toContain('Prix du catalogue');
     await db.asUser(company.as('owner'),async q=>{
       const [list]=await q<{id:string}>('SELECT app.save_price_list($1::jsonb)::text AS id',[JSON.stringify({name:'Gros'})]);
       await q('SELECT app.save_price_list_rule($1::jsonb)',[JSON.stringify({
@@ -170,7 +166,11 @@ describe('authenticated agent messages and decisions', () => {
     });
     const ordinary=await stream(request());
     expect(ordinary.find(e=>e.preview)?.preview.amounts.at(-1).centimes).toBe(300000);
-    await explicit();
+    const stale=await browser.post('/v1/agent/actions/'+proposal.id+'/approve',{agentVersion:1,clientEventId:randomUUID()});
+    expect(stale.body).toMatchObject({state:'stale'});
+    const blocked=await explicit();
+    expect(blocked.some(e=>e.preview)).toBe(false);
+    expect(blocked.at(-1)).toMatchObject({state:'blocked',code:'price_required'});
     expect(await count()).toEqual(before);
   });
 });

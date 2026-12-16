@@ -154,10 +154,28 @@ describe('Mosaid IA supervisor', () => {
   );
 
   it.each(['au tarif du catalogue', 'à partir du catalogue', 'au prix catalogue'])(
-    'refuses unsupported pricing instructions before inference (%s)', async suffix => {
-      const { ask, events } = transcript([resolve(), quote()]);
-      await expect(planTurn(ask, message + ' ' + suffix, undefined, tools)).rejects.toThrow('price_required');
+    'binds the requested catalogue condition outside the model schema (%s)', async suffix => {
+      const { ask } = transcript([resolve(), quote()]);
+      const plan = await planTurn(ask, message + ' ' + suffix, undefined, tools);
+      expect(plan.steps[1]!.input.catalogueOnly).toBe(true);
+      const injected = { ...quote(), input: { ...quote().input, catalogueOnly: true } };
+      await expect(planTurn(transcript([resolve(), injected]).ask, message, undefined, tools)).rejects.toThrow();
+    },
+  );
+
+  it.each(['S2.', 'B.2+', 'Table Rouge.'])('asks for missing quantity before planning %s', async item => {
+    for (const name of ['أطلس', 'أطلس 2', 'Atlas-Nord', 'Atlas & Fils']) {
+      const { ask, events } = transcript([]);
+      await expect(planTurn(ask, 'جهّز عرض سعر ل' + name + ' للمنتج ' + item, undefined, tools)).rejects.toThrow('quantity');
       expect(events).toEqual([]);
+    }
+  });
+
+  it.each(['للمنتج X500', 'غطاء للمنتج X500', 'لاصق للمنتج 21', 'غطاء خاص بالمنتج X500'])(
+    'preserves explicit quantities when product words occur inside %s', async item => {
+      const steps = [resolve('أطلس'), quote('$customer', [{item, quantity: 2}])];
+      const { ask } = transcript(steps);
+      await expect(planTurn(ask, 'جهّز عرض سعر لأطلس فيه 2 ' + item, undefined, tools)).resolves.toMatchObject({steps});
     },
   );
 
