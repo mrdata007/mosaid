@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id } from './common.js';
 
-export const marginPermissions = ['cash.view', 'payments.view', 'supplier_payments.view', 'sales.view', 'sale_prices.view', 'purchases.view', 'purchase_prices.view', 'expenses.view', 'costs.view'] as const;
 const scope = z.enum(['site','contract','product','price']);
 const cents = z.string().regex(/^-?[0-9]+$/).nullable();
 const decimal = z.string().regex(/^[0-9]+(?:\.[0-9]+)?$/).nullable();

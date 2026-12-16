@@ -23,6 +23,7 @@ import { INVOICING_OPS } from './ops/invoicing.js';
 import { PARTNERS_OPS } from './ops/partners.js';
 import { moneyMargins } from './ops/finance-margins.js';
 export * from './ops/finance-margins.js';
+export { marginPermissions } from './ops/finance-margin-permissions.js';
 import { PEOPLE_OPS } from './ops/people.js';
 import { PACK_OPS } from './ops/pack.js';
 import { PLAN_OPS } from './ops/plan.js';
