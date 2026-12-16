@@ -18,6 +18,7 @@ export async function checkJournalDraft(read: ReadOp, request: string, now: Date
   if (!rights.includes('ledger.view') || !rights.includes('ledger.post_manual')) throw new ToolStop('denied');
   const settings = await read(ledgerSettings, {});
   if (!settings.live || settings.paused) throw new ToolStop('not_live');
+  if (!settings.booksStart || parsed.date < settings.booksStart) throw new ToolStop('invalid_date');
   const accounts = await read(ledgerAccounts, {});
   const rules = await read(ledgerRules, {});
   function resolve(code: string) {

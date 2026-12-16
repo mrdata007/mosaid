@@ -10,7 +10,7 @@ const chart = ['61254','61251'].map(code => ({
 }));
 const values: Record<string, unknown> = {
   'me.permissions': ['ledger.view','ledger.post_manual'],
-  'ledger.settings': { live: true, paused: false },
+  'ledger.settings': { live: true, paused: false, booksStart: '2026-01-01' },
   'ledger.accounts': chart,
   'ledger.rules': [],
   'ledger.journals': [{ code: 'OD' }],
@@ -29,6 +29,8 @@ it('resolves the two seeded accounts without calling a posting operation', async
 });
 it.each([
   { 'me.permissions': ['ledger.view'] }, { 'ledger.settings': { live: false } },
+  { 'ledger.settings': { live: true, booksStart: '2026-12-01' } },
+  { 'ledger.settings': { live: true, booksStart: null } },
   { 'ledger.accounts': [...chart, chart[0]] }, { 'ledger.periods': [] }, { 'ledger.journals': [] },
   { 'ledger.rules': [{ key: 'cash', accountId: 'id-61251' }] },
 ])('rejects inaccessible or invalid ledgers (%#)', async patch => {
