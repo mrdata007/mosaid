@@ -155,6 +155,26 @@
     "report": "Signaler une erreur",
     "unavailable": "Ce résumé est indisponible pour votre compte."
   },
+  "cashSimulation": {
+    "title": "Simuler un achat ou une embauche",
+    "hint": "Saisissez la sortie totale à chaque échéance, charges comprises. Cette estimation ne crée aucune dépense.",
+    "date": "Premier paiement",
+    "amount": "Montant par paiement en DH",
+    "frequency": "Fréquence",
+    "once": "Une seule fois",
+    "weekly": "Chaque semaine",
+    "monthly": "Chaque mois",
+    "monthEnd": "Si le jour choisi manque, le paiement tombe le dernier jour du mois. Le mois suivant reprend le jour choisi si possible.",
+    "invalidDate": "Choisissez une date dans les 13 semaines affichées.",
+    "invalidAmount": "Saisissez un montant positif avec 16 chiffres maximum avant la virgule et 2 après.",
+    "missing": "Le minimum ne peut pas être estimé sans soldes journaliers complets.",
+    "total": "Sorties simulées sur 13 semaines",
+    "added": "Sortie simulée",
+    "minimum": "Solde de fin de journée le plus bas",
+    "first": "Première date du minimum sur les 13 semaines. Ouvrez un montant pour voir le détail.",
+    "before": "Avant",
+    "after": "Après"
+  },
   "cashWeeks": {
     "title": "Trésorerie sur 13 semaines",
     "disabled": "La prévision de trésorerie est désactivée pour cette entreprise.",

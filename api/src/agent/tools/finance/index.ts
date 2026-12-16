@@ -1,5 +1,5 @@
 import {
-  cashForecastGet, moneyCashThirteenWeeks, moneyInstrumentExposure, moneyReceivables, moneyWeekly, moneyWeeklyRows,
+  cashSimulationInput, simulateCash, cashForecastGet, moneyCashThirteenWeeks, moneyInstrumentExposure, moneyReceivables, moneyWeekly, moneyWeeklyRows,
   type CashProjectionLine, type OpDef, type OpOutput, type z,
 } from '@erp/contract';
 import { isAiChannel } from '../../../ai/channel.js';
@@ -86,6 +86,28 @@ export function financeTools(runtime: FinanceRuntime) {
       const weeks = data.weeks.map(({ days: _days, ...week }) => week);
       return answer(treasury, { basis, firstWith, firstWithout, bankDay, weeks, excludedCount: data.excluded.length },
         lines.flatMap(projectionRef));
+    }),
+    cashSimulation: defineTool({
+      name: 'finance.cash_simulation', agent: 'treasury_forecast', kind: 'read',
+      ops: Object.freeze([moneyCashThirteenWeeks.name]), input: cashSimulationInput,
+      async run(ctx, raw) {
+        ctx.signal.throwIfAborted();
+        const assumption = cashSimulationInput.parse(raw);
+        if (ctx.aiChannel || isAiChannel()) return manual(treasury);
+        return runtime.read(ctx, async tx => {
+          const data = await reader(tx, [moneyCashThirteenWeeks.name], ctx.signal)(moneyCashThirteenWeeks, {});
+          if (data.state !== 'ready') return answer(treasury, data);
+          const days = data.weeks.flatMap(w => w.days);
+          const lines = days.flatMap(d => d.rows);
+          if (data.payroll || lines.concat(data.excluded).some(l => l.kind.startsWith('payroll_'))) return manual(treasury);
+          const result = simulateCash(data, assumption);
+          if (result.state !== 'ready') return answer(treasury, { state: result.state, basis: data.basis });
+          return answer(treasury, {
+            ...result, assumption, estimate: true, bankDay: data.bankDay, vat: data.vat,
+            from: days[0]!.day, to: days.at(-1)!.day, excludedCount: data.excluded.length,
+          }, lines.flatMap(projectionRef));
+        });
+      },
     }),
     draftFollowUp: followUpTool(runtime),
   };
