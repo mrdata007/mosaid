@@ -19,6 +19,7 @@ import {
   opportunitiesCreate,
   opportunitiesCreateQuote,
   opportunitiesGet,
+  opportunitiesRemind,
   opportunitiesList,
   opportunitiesMarkLost,
   opportunitiesMarkWon,
@@ -224,6 +225,12 @@ export const CRM_ENTRIES = [
     map: (rows) => col(rows, 'opportunity') as never,
   }),
 
+  registerOp(opportunitiesRemind, {
+    sql: 'SELECT app.crm_reminder_once($1, $2, $3, $4::date)::text AS id',
+    params: i => [i.clientEventId, i.opportunityId, i.activityTypeId, i.dueDate],
+    guard: { allOf: ['crm.view', 'chatter.post'] },
+    map: idOf,
+  }),
   registerOp(opportunitiesCreate, {
     sql: `SELECT app.opportunity_create_once($1, $2, $3, $4::jsonb)::text AS id`,
     params: (i) => [

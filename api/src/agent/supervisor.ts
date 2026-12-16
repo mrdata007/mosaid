@@ -1,3 +1,4 @@
+import { reminderDate } from './crm-reminder-request.js';
 import { isFullReceiptDraftRequest } from './receipt-request.js';
 import { requestedSupplier } from './supplier-request.js';
 import { parsePurchaseRequest } from './purchase-request.js';
@@ -68,6 +69,7 @@ function pageKind(page?: Page) {
   if (!page?.recordId || !z.uuid().safeParse(page.recordId).success) return 'none';
   switch (page.app + '/' + page.action) {
     case 'achats/bons': return 'purchase_order';
+    case 'crm/pipeline': return 'opportunity';
     case 'achats/fournisseurs': return 'supplier';
     case 'ventes/clients': return 'customer';
     case 'ventes/devis': return 'quote';
@@ -217,6 +219,13 @@ export async function planTurn(
     if (tool?.name !== 'erp.draft_receipt' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
     await onRoute?.(tool.agent);
     return { agent: tool.agent, steps: [{ tool: tool.name, input: { purchaseOrderId: page.recordId } }] };
+  }
+  if (reminderDate(message)) {
+    if (!page?.recordId || pageKind(page) !== 'opportunity') return stop('record');
+    const tool = tools.get('erp.plan_crm_reminder');
+    if (tool?.name !== 'erp.plan_crm_reminder' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');
+    await onRoute?.(tool.agent);
+    return { agent: tool.agent, steps: [{ tool: tool.name, input: { opportunityId: page.recordId, request: message } }] };
   }
   const supplier = requestedSupplier(message);
   if (supplier) {

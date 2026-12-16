@@ -15,7 +15,7 @@ describe('ERP sales tool boundaries', () => {
         .map(entry => entry.op.name).sort();
       expect(allowed('propose')).toEqual([...spec.reads].sort());
       expect(allowed('propose').every(name => isRead(name) && isPlanReadOp(name))).toBe(true);
-      expect(allowed('commit')).toEqual([...spec.reads, ...('write' in spec && ['acceptQuote','createCustomer','createQuote','createSupplier','draftInvoice','draftPurchaseOrder','draftReceipt'].includes(tool) ? [spec.write] : [])].sort());
+      expect(allowed('commit')).toEqual([...spec.reads, ...('write' in spec && ['acceptQuote','createCustomer','createQuote','createSupplier','draftInvoice','draftPurchaseOrder','draftReceipt','planCrmReminder'].includes(tool) ? [spec.write] : [])].sort());
       for (const entry of INTERNAL_REGISTRY.values()) expect(permitsSalesOp(tool, 'commit', entry)).toBe(false);
     });
   }

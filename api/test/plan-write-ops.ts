@@ -297,6 +297,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'notes.post',
   'notices.read',
   'opportunities.archive',
+  'opportunities.remind',
   'opportunities.create',
   'opportunities.create_quote',
   'opportunities.create_calc',

@@ -1,8 +1,9 @@
+import { prepareCrmReminder } from './crm-reminder.js';
 import { prepareReceipt } from './receipt.js';
 import { paymentTool } from './payment.js';
 import { parsePurchaseRequest } from '../../purchase-request.js';
 import { preparePurchase } from './purchase.js';
-import { purchaseOrdersGet, AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
+import { activitiesForRecord, purchaseOrdersGet, AgentPreview, customersList, invoicesGet, invoicesMissingChecks, invoicesMissingMentions, meCompany, mePermissions, z, type OpDef, type OpOutput } from '@erp/contract';
 import { defineTool, deriveOpEventId, opsNeedPin, type ToolContext as Context, type CommitContext, type ReadToolDef, type WriteToolDef } from '../../types.js';
 import { isAiChannel } from '../../../ai/channel.js';
 import type { BatchTx } from '../../../executor.js';
@@ -38,6 +39,7 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   const command = {kind: tool, input: erpSales[tool].input.parse(input)} as Command<WriteTool>;
   if (command.kind === 'createQuote' || command.kind === 'draftInvoice') return prepareLines(read, lang, command);
   if (command.kind === 'draftReceipt') return prepareReceipt(read, lang, command.input, now);
+  if (command.kind === 'planCrmReminder') return prepareCrmReminder(read, lang, command.input, now);
   if (command.kind === 'draftPurchaseOrder') {
     const parsed = parsePurchaseRequest(command.input.request);
     if (!parsed) throw new ToolStop('invalid_input');
@@ -46,11 +48,11 @@ async function prepare<K extends WriteTool>(tool: K, input: unknown, read: ReadO
   return prepareRecord(read, lang, command);
 }
 
-function writeTool<K extends 'draftPurchaseOrder' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
+function writeTool<K extends 'planCrmReminder' | 'draftPurchaseOrder' | 'draftReceipt' | 'acceptQuote' | 'createSupplier' | 'createCustomer' | 'createQuote' | 'draftInvoice'>(kind: K, runtime: SalesRuntime) {
   const spec = erpSales[kind];
   const name = 'erp.' + kind.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
   const ops = Object.freeze([...spec.reads, spec.write]);
-  const requiredPermission = kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
+  const requiredPermission = kind === 'planCrmReminder' ? 'chatter.post' : kind === 'draftReceipt' || kind === 'draftPurchaseOrder' ? 'purchases.manage' : kind === 'createSupplier' || kind === 'createCustomer' ? 'partners.edit' : 'sales.manage';
   const needsPin = opsNeedPin(ops);
   if (needsPin) throw new ToolStop('op_not_allowed');
   const definition: Omit<WriteToolDef<(typeof erpSales)[K]['input']>, 'needsPin'> = {
@@ -95,6 +97,15 @@ function writeTool<K extends 'draftPurchaseOrder' | 'draftReceipt' | 'acceptQuot
         return {resultRefs:[{type:'sales_order',id:orderId}]};
       }
       const result = z.object({id:z.uuid()}).parse(answer);
+      if (kind === 'planCrmReminder') {
+        const { opportunityId } = erpSales.planCrmReminder.input.parse(stored.logicalInput);
+        const activities = await reader(kind, tx, ctx.signal)(activitiesForRecord, { recordType: 'opportunity', recordId: opportunityId });
+        const saved = activities.find(a => a.id === result.id);
+        if (!saved || saved.typeKey !== 'reminder' || saved.activityTypeId !== current.payload.activityTypeId ||
+            saved.dueDate !== current.payload.dueDate || saved.assignedUserId !== saved.createdBy || saved.note || saved.summary)
+          throw new ToolStop('stale_proposal');
+        return { resultRefs: [{ type: 'opportunity', id: opportunityId }] };
+      }
       if (kind === 'draftPurchaseOrder') {
         const args = erpSales.draftPurchaseOrder.input.parse(stored.logicalInput);
         const parsed = parsePurchaseRequest(args.request);
@@ -151,6 +162,7 @@ export const salesTools = (runtime: SalesRuntime) => ({
   createCustomer:writeTool('createCustomer', runtime),
   acceptQuote:writeTool('acceptQuote', runtime),
   createQuote:writeTool('createQuote', runtime),
+  planCrmReminder:writeTool('planCrmReminder', runtime),
   draftPurchaseOrder:writeTool('draftPurchaseOrder', runtime),
   draftReceipt:writeTool('draftReceipt', runtime),
   draftInvoice:writeTool('draftInvoice', runtime),
