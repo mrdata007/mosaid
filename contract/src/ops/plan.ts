@@ -577,6 +577,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'ledger.journals',
   'ledger.partner_checks',
   'ledger.partner_ledger',
+  'ledger.od_drafts',
   'ledger.periods',
   'ledger.rules',
   'ledger.settings',

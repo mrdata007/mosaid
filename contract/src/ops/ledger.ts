@@ -8,7 +8,7 @@
 // withholding; contracts.post releases a holdback (contracts.holdback_release, in ops/contracts.ts). None is a shop op
 // and none is open to the AI connector.
 //
-// EVERY write is a step-up op (fresh PIN): the database does not check a PIN. Writes whose function is an `_once`
+// Posting requires a fresh PIN, saving an OD draft does not: the database does not check a PIN. Writes whose function is an `_once`
 // carry clientEventId (same id + same content = the same answer, nothing done twice; other content = invalid_event);
 // account / rule / settings saves and pause take none (the same input twice gives the same state).
 //
@@ -390,6 +390,21 @@ export const ledgerVatWithholdingCancel = defineOp({
   stepUp: true,
 });
 
+const odFields = {
+  date: IsoDate, debitAccountId: Id, creditAccountId: Id,
+  amountCentimes: z.number().int().positive().max(9_999_999_999_999),
+};
+export const ledgerOdDraftCreate = defineOp({
+  name: 'ledger.od_draft_create',
+  input: z.strictObject({ clientEventId: Id, ...odFields }),
+  output: IdAnswer,
+});
+export const ledgerOdDrafts = defineOp({
+  name: 'ledger.od_drafts',
+  input: z.strictObject({}),
+  output: z.array(z.strictObject({ id: Id, ...odFields })),
+});
+
 // ---- manual entries (ledger.post_manual, PIN) -----------------------------------------------------
 
 export const LedgerManualLine = z
@@ -708,6 +723,8 @@ export const LEDGER_OPS = [
   ledgerDocumentOptionSet,
   ledgerVatWithholdingRecord,
   ledgerVatWithholdingCancel,
+  ledgerOdDraftCreate,
+  ledgerOdDrafts,
   ledgerPostManual,
   ledgerReverse,
   ledgerVatDeclare,

@@ -1,4 +1,4 @@
-import type { ledgerAccounts, ledgerPostManual, ledgerRules, OpInput, OpOutput } from '@erp/contract';
+import type { ledgerAccounts, ledgerOdDrafts, ledgerPostManual, ledgerRules, OpInput, OpOutput } from '@erp/contract';
 import { parseMoney } from '../../../views/form/parse';
 import { day } from './model';
 
@@ -16,6 +16,19 @@ export function manualAccounts(chart: Chart, rules: Rules, partners: boolean) {
     || (r.key === 'cheques_issued' && !bank.has(r.accountId))).map(r => r.accountId));
   return new Map(chart.filter(a => a.active && !a.isGroup && (partners || !a.partnerKind) && !controls.has(a.id))
     .map(a => [a.code, a]));
+}
+
+export type OdSuggestion = OpOutput<typeof ledgerOdDrafts>[number];
+
+export function suggestionLines(draft: OdSuggestion, accounts: ReturnType<typeof manualAccounts>): DraftLine[] | null {
+  const resolve = (id: string) => [...accounts.values()].find(a => a.id === id && a.fromTemplate && !a.technical && !a.partnerKind
+    && /^(6125[1-4]|6131[1-6])$/.test(a.code));
+  const debit = resolve(draft.debitAccountId);
+  const credit = resolve(draft.creditAccountId);
+  if (!debit || !credit || debit.id === credit.id) return null;
+  const digits = String(draft.amountCentimes).padStart(3, '0');
+  const value = digits.slice(0, -2) + ',' + digits.slice(-2);
+  return [{ ...blankLine(1), account: debit.code, debit: value }, { ...blankLine(2), account: credit.code, credit: value }];
 }
 
 export type Draft = { date: string | null; label: string; ref: string; lines: DraftLine[] };

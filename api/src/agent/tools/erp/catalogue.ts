@@ -16,6 +16,11 @@ export const erpSales = {
   createSupplier: { input: z.strictObject({ name: label }), reads: ['suppliers.list'], write: 'suppliers.create' },
   createCustomer: { input: customer.extend({ isCompany: z.boolean().optional() }),
     reads: ['customers.list'], write: 'customers.create' },
+  draftJournal: {
+    input: z.strictObject({ request: z.string().min(1).max(280) }),
+    reads: ['me.permissions','ledger.settings','ledger.accounts','ledger.rules','ledger.journals','ledger.periods','ledger.od_drafts'],
+    write: 'ledger.od_draft_create',
+  },
   draftTransfer: { input: z.strictObject({ itemId: z.uuid(), request: z.string().min(1).max(320) }),
     reads: ['me.permissions','items.get','locations.list','stock.by_location'], write: 'ai_drafts.transfer_create' },
   draftPurchaseOrder: {
@@ -48,5 +53,5 @@ export function permitsSalesOp(tool: SalesTool, phase: 'propose' | 'commit', ent
   const name = entry.op.name;
   if (REGISTRY.get(name) !== entry || pinOp(name, entry) || isPayrollOp(name)) return false;
   if (isPlanReadOp(name)) return (spec.reads as readonly string[]).includes(name);
-  return phase === 'commit' && (tool === 'draftTransfer' || tool === 'draftPurchaseOrder' || tool === 'draftInboxBill' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
+  return phase === 'commit' && (tool === 'draftJournal' || tool === 'draftTransfer' || tool === 'draftPurchaseOrder' || tool === 'draftInboxBill' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
 }

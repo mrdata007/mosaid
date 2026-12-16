@@ -349,6 +349,7 @@ describe('sensitive columns', () => {
       'item_sale_prices',
       'ledger_entries',
       'ledger_lines',
+      'ledger_od_drafts', // ledger.view and ledger.post_manual
       'ledger_opening_vat',
       'ledger_settings',
       'ledger_source_line_postings',

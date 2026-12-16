@@ -37,7 +37,7 @@ let app: ReturnType<typeof buildServer>;
 const LEDGER_OPS = ALL_OPS.filter((o) => o.name.startsWith('ledger.') || o.name === 'contracts.holdback_release');
 const LEDGER_WRITES = LEDGER_OPS.filter((o) => !isRead(o.name));
 /** PIN reduction 2026-12-04: the ledger writes that no longer ask the PIN (coding of items / bill lines / documents, the dry run). */
-const LEDGER_NO_PIN = ['ledger.item_nature_set', 'ledger.bill_line_account_set', 'ledger.document_option_set', 'ledger.activate_check'];
+const LEDGER_NO_PIN = ['ledger.od_draft_create', 'ledger.item_nature_set', 'ledger.bill_line_account_set', 'ledger.document_option_set', 'ledger.activate_check'];
 const LEDGER_READS = LEDGER_OPS.filter((o) => isRead(o.name));
 
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
@@ -101,6 +101,7 @@ afterAll(async () => {
 });
 
 const readBodies = (): Record<string, object> => ({
+  'ledger.od_drafts': ({}),
   'ledger.accounts': {},
   'ledger.journals': {},
   'ledger.entries': { from: '2025-01-01', to: '2025-12-31' },
@@ -132,6 +133,7 @@ const writeBodies = (): Record<string, object> => ({
   'ledger.document_option_set': { clientEventId: randomUUID(), targetType: 'invoice', targetId: randomUUID(), option: 'credit_note_reason', value: 'return' },
   'ledger.vat_withholding_record': { clientEventId: randomUUID(), invoiceId: randomUUID(), amountCentimes: 100, withheldOn: '2025-02-01', certificateRef: 'C-1' },
   'ledger.vat_withholding_cancel': { clientEventId: randomUUID(), id: randomUUID(), reason: 'test' },
+  'ledger.od_draft_create': ({ clientEventId: randomUUID(), date: '2025-03-11', debitAccountId: randomUUID(), creditAccountId: randomUUID(), amountCentimes: 100 }),
   'ledger.post_manual': { clientEventId: randomUUID(), journal: 'OD', date: '2025-03-11', label: 'x', lines: [{ account: accountCode, debit: 1 }, { account: '7111', credit: 1 }] },
   'ledger.reverse': { clientEventId: randomUUID(), entryId: randomUUID(), date: '2025-03-12', reason: 'test' },
   'ledger.vat_declare': { clientEventId: randomUUID(), year: 2025, period: 1, kind: 'monthly', revision: 'a'.repeat(64) },
@@ -148,15 +150,15 @@ const writeBodies = (): Record<string, object> => ({
 });
 
 describe('the contract: what is a ledger op', () => {
-  it('22 reads and 21 writes (the VAT return, history, review, relevé, CSV, declaration, opening VAT and bank reports included)', () => {
+  it('23 reads and 22 writes (the VAT return, history, review, relevé, CSV, declaration, opening VAT and bank reports included)', () => {
     expect(LEDGER_READS.map((o) => o.name).sort()).toEqual(
       [
-        'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.bank_lines', 'ledger.bank_reconciliation', 'ledger.trial_balance',
+        'ledger.od_drafts', 'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.bank_lines', 'ledger.bank_reconciliation', 'ledger.trial_balance',
         'ledger.partner_ledger', 'ledger.balance_sheet', 'ledger.cpc', 'ledger.vat_return', 'ledger.vat_deductions', 'ledger.vat_deductions_csv', 'ledger.periods', 'ledger.checks', 'ledger.partner_checks',
         'ledger.close_checklist', 'ledger.rules', 'ledger.settings', 'ledger.vat_review', 'ledger.vat_history',
       ].sort(),
     );
-    expect(LEDGER_WRITES).toHaveLength(21);
+    expect(LEDGER_WRITES).toHaveLength(22);
     expect(LEDGER_WRITES.map((o) => o.name)).toContain('ledger.activate_check');
     expect(LEDGER_WRITES.map((o) => o.name)).toContain('contracts.holdback_release');
   });
@@ -237,7 +239,31 @@ describe('reads: finance ok, office 403, and nothing is written', () => {
 
 describe('writes: PIN, roles, replay', () => {
 
-  it('a PIN checked 120 minutes ago -> 401 pin_required on every ledger write that keeps the PIN (owner, no ONCE grant), nothing written; the four without a PIN are not asked', async () => {
+  it('keeps OD drafts separate until a PIN-confirmed manual entry consumes the draft id', async () => {
+    const c = await seedInvoicing(t, 'Atelier OD draft', { live: true });
+    await ledgerOn(t, c.co.companyId, '2025-01-01');
+    const stale = tok(c, 'finance', false);
+    const accounts = await data<{ id: string; code: string }[]>('ledger.accounts', stale);
+    const debitAccountId = accounts.find(a => a.code === '61254')!.id;
+    const creditAccountId = accounts.find(a => a.code === '61251')!.id;
+    const fields = { date: '2025-03-12', debitAccountId, creditAccountId, amountCentimes: 12345 };
+    const draft = { ...fields, clientEventId: randomUUID() };
+    expect(await op('ledger.od_draft_create', tok(c, 'office'), draft)).toEqual(forbidden);
+    const { id } = await data<{ id: string }>('ledger.od_draft_create', stale, draft);
+    expect(await data('ledger.od_draft_create', stale, draft)).toEqual({ id });
+    expect(await data('ledger.od_drafts', stale)).toEqual([{ id, ...fields }]);
+    expect(await data('ledger.od_drafts', tok(L, 'finance'))).toEqual([]);
+    const manual = { clientEventId: id, date: fields.date, journal: 'OD', label: 'Reclassement',
+      lines: [{ accountId: debitAccountId, debit: 12345 }, { accountId: creditAccountId, credit: 12345 }] };
+    expect(await op('ledger.post_manual', stale, manual)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await data('ledger.od_drafts', stale)).toEqual([{ id, ...fields }]);
+    const fresh = tok(c, 'finance');
+    const posted = await data<{ id: string }>('ledger.post_manual', fresh, manual);
+    expect(await data('ledger.post_manual', fresh, manual)).toEqual(posted);
+    expect(await data('ledger.od_drafts', fresh)).toEqual([]);
+  });
+
+  it('a PIN checked 120 minutes ago -> 401 pin_required on every ledger write that keeps the PIN (owner, no ONCE grant), nothing written; the five without a PIN are not asked', async () => {
     await t.asAdmin((q) => q('DELETE FROM public.pin_grants WHERE company_id = $1', [L.co.companyId]));
     const before = await n('SELECT count(*)::int AS n FROM client_events');
     const b = writeBodies();
