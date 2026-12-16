@@ -90,7 +90,7 @@ html[data-customer] .mo-general[data-bureau] [data-section="recovery"] {
     padding-inline: var(--mo-s-4);
     min-inline-size: 0;
     inline-size: 100%;
-    min-block-size: var(--bureau-hit);
+    min-block-size: var(--settings-hit);
     border: var(--o-hairline) solid var(--recovery-edge);
     border-radius: var(--mo-r-md);
     background: var(--bureau-card);
@@ -116,8 +116,8 @@ html[data-customer] .mo-general[data-bureau] [data-section="recovery"] {
     gap: var(--mo-s-3);
     align-items: center;
     justify-content: center;
-    min-block-size: var(--bureau-hit);
-    min-inline-size: var(--bureau-hit);
+    min-block-size: var(--settings-hit);
+    min-inline-size: var(--settings-hit);
     white-space: normal;
     text-align: center;
   }
@@ -221,8 +221,7 @@ html[data-customer] .mo-general[data-bureau] [data-section="recovery"] {
     .mo-recovery__channels legend { padding-block-start: var(--mo-s-5); }
   }
   @media (pointer: coarse), (width < 56em) {
-    .o-field__input, .o-btn { min-block-size: var(--mo-s-10); }
-    .o-btn { min-inline-size: var(--mo-s-10); }
+    --settings-hit: var(--mo-s-10);
     .o-field__input { font-size: var(--mo-text-lg); }
   }
   @media (forced-colors: active) {

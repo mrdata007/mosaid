@@ -91,6 +91,10 @@ test.describe('Owner recovery', () => {
     await expect(code).toHaveAccessibleDescription(phone ? 'أدخل الرمز المكوّن من 6 أرقام المرسل إلى بريدك الإلكتروني.' : 'Saisissez les 6 chiffres reçus dans votre boîte mail.');
     await code.fill('12');
     await expect(root.getByRole('button', { name: phone ? 'تحقق' : 'Vérifier' })).toBeDisabled();
+    if (phone) await page.setViewportSize({ width: 844, height: 390 });
+    for (const control of await root.locator('input, button').all()) {
+      await expect.poll(() => control.evaluate((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(phone ? 48 : 44);
+    }
     expect(bodies(seen, '/v1/web/recovery/email/start')).toHaveLength(1);
     expect(bodies(seen, '/v1/web/recovery/email/finish')).toHaveLength(0);
     expect(bodies(seen, '/v1/op/recovery.set_channel')).toHaveLength(0);
