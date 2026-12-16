@@ -35,9 +35,5 @@
 }
 .o-status-tabs__n { opacity: 0.8; font-variant-numeric: tabular-nums; }
 
-.o-status-tabs .o-tab-picker { display: none; }
+.o-status-tabs .o-tab-picker { inline-size: 100%; min-block-size: var(--mo-tap-min); }
 .o-status-tabs .o-tab-more { inline-size: auto; max-inline-size: 100%; }
-@media (width < 48em) {
-  .o-status-tabs .o-tab-picker { display: block; min-block-size: var(--mo-tap-min); }
-  .o-status-tabs:has(.o-tab-picker) .o-status-tabs__chip { display: none; }
-}

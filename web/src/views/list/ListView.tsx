@@ -350,6 +350,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <div className="o-list__scroll o-list--help">
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
           phoneOrder={def.phoneOrder}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
@@ -415,6 +416,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
+          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
           phoneOrder={def.phoneOrder}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}

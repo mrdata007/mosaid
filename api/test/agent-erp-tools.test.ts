@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isPlanReadOp } from '@erp/contract';
+import { isPlanReadOp, suppliersList } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { salesTools, type SalesRuntime } from '../src/agent/tools/erp/index.js';
 import { deriveOpEventId, type CommitContext, type Preview } from '../src/agent/types.js';
 import { aiChannel } from '../src/ai/channel.js';
-import { runBatch, type ExecDeps } from '../src/executor.js';
+import { REGISTRY } from '../src/registry/index.js';
+import { runOp, runBatch, type ExecDeps } from '../src/executor.js';
 import { fakeSessions, poolFor } from './helpers.js';
 
 type Approval = {tool:string;input:unknown;clientEventId:string;preview:Preview;sourceDigest?:string;lang:'fr'|'ar';ops:readonly string[]};
@@ -63,7 +64,7 @@ afterAll(async()=>{await exec?.pool.end();await db?.db.close();});
 describe('ERP proposals and approval-bound commits',()=>{
   it('exposes only replay-safe writes and refuses model or unbound execution', async()=>{
     const {tools,writes}=fixture();
-    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','draftInvoice','draftPurchaseOrder','draftReceipt','inspectInvoice','proposePayment','resolveCustomer']);
+    expect(Object.keys(tools).sort()).toEqual(['acceptQuote','createCustomer','createQuote','createSupplier','draftInvoice','draftPurchaseOrder','draftReceipt','inspectInvoice','proposePayment','resolveCustomer']);
     expect(tools.proposePayment.ops).toEqual(['me.permissions', 'invoices.get', 'payments.propose']);
     expect(tools.proposePayment.needsPin).toBe(false);
     const tool=tools.createQuote;
@@ -75,6 +76,36 @@ describe('ERP proposals and approval-bound commits',()=>{
     await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
     await expect(aiChannel(()=>tool.commit(person,input,id))()).rejects.toThrow('approval_required');
     expect(writes).toEqual([]);
+  });
+
+  it('binds supplier creation to the preview and invalidates competing approvals', async()=>{
+    const {tools,approve,commit,writes}=fixture();
+    const tool=tools.createSupplier;
+    expect(tool.requiredPermission).toBe('partners.edit');
+    expect(tool.ops).toEqual(['suppliers.list','suppliers.create']);
+    await db.asUser(company.as('owner'),q=>q("SELECT app.create_supplier('Madrasa Equipement','placeholder:web','{}'::jsonb)"));
+    const input={name:'Rasa'};
+    const list = REGISTRY.get('suppliers.list')!;
+    const search = { field: 'name', text: input.name };
+    expect(await runOp(exec, list, 'owner', suppliersList.input.parse({ search }))).toMatchObject({ total: 1 });
+    expect(await runOp(exec, list, 'owner', suppliersList.input.parse({ search, exactName: true }))).toMatchObject({ total: 0 });
+    const id=randomUUID();
+    await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
+    const proposed=await tool.propose(context,input);
+    expect(proposed.preview.records).toMatchObject([{type:'supplier',id:null,label:input.name}]);
+    expect(proposed.preview.summary[1]).toContain('vérification');
+    const row={...proposed,input,tool:tool.name,ops:tool.ops,clientEventId:id,lang:'fr' as const};
+    approve({...row,preview:{...row.preview,summary:['Autre fournisseur']}});
+    await expect(commit(ctx=>tool.commit(ctx,input,id))).rejects.toThrow('stale_proposal');
+    expect(writes).toEqual([]);
+    approve(row);
+    const {resultRefs}=await commit(ctx=>tool.commit(ctx,input,id));
+    expect(resultRefs).toEqual([{type:'supplier',id:expect.any(String)}]);
+    const other=randomUUID();
+    approve({...row,clientEventId:other});
+    await expect(commit(ctx=>tool.commit(ctx,input,other))).rejects.toThrow('stale_proposal');
+    await expect(tool.propose(context,input)).rejects.toThrow('supplier_exists');
+    expect(writes).toEqual(['suppliers.create']);
   });
 
   it('creates a customer only under approval and makes a competing proposal stale', async()=>{

@@ -439,6 +439,19 @@ describe('Mosaid IA supervisor', () => {
   });
 });
 
+it.each([
+  ['Crée le fournisseur Atlas Menuiserie.', 'Atlas Menuiserie'],
+  ['أنشئ مورداً باسم سوق الورد.', 'سوق الورد'],
+  ['زيد مورد سميتو دار الزليج.', 'دار الزليج'],
+])('binds only the explicitly named supplier without model input (%s)', async (text, name) => {
+  const { ask, events } = transcript([]);
+  expect(await planTurn(ask, text, undefined, tools)).toEqual({
+    agent: 'accounting_clerk', steps: [{ tool: 'erp.create_supplier', input: { name } }],
+  });
+  expect(events).toEqual([]);
+  await expect(planTurn(ask, text, undefined, new Map())).rejects.toThrow('op_not_allowed');
+});
+
 it('binds an explicit purchase request only to the current supplier, without model planning', async () => {
   const text = 'Prépare une demande de prix pour ce fournisseur avec 2 S1 à 15,50 DH HT par unité TVA 20%.';
   const { ask, events } = transcript([]);

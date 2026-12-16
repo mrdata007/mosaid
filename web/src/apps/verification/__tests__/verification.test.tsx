@@ -187,7 +187,8 @@ describe('À vérifier', () => {
     await user.click(old);
     expect(await waitingRows()).toHaveLength(2);
     expect(old).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('combobox', { name: 'Ancienneté' })).toHaveValue('over7');
+    expect(screen.queryByRole('combobox', { name: 'Ancienneté' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Ancienneté' })).getByRole('button', { pressed: true })).toBe(old);
     expect(router.state.location.search).toBe('?lang=fr&sort=asc&age=over7');
     await user.click(screen.getByRole('button', { name: 'Toutes' }));
     expect(router.state.location.search).toBe('?lang=fr&sort=asc');
@@ -201,7 +202,8 @@ describe('À vérifier', () => {
     expect(await waitingRows()).toHaveLength(1);
     expect(router.state.location.search).toBe('?type=worker_identity');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'all');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Ancienneté' }), 'over7');
+    await user.click(screen.getByRole('button', { name: 'Plus de 7 jours' }));
+    expect(router.state.location.search).toContain('age=over7');
     expect(await waitingRows()).toHaveLength(2);
     await user.selectOptions(screen.getByRole('combobox', { name: 'Demandé par' }), PEOPLE.hassan.id);
     expect(router.state.location.search).toContain('by=' + PEOPLE.hassan.id);
@@ -636,6 +638,17 @@ describe('review and decide', () => {
 });
 
 describe('Historique and systray', () => {
+  it('shows one decision control and keeps the selected sort on desktop', async () => {
+    const { user, router } = renderAt('/a/verification/historique?sort=asc');
+    await waitingRows();
+    const decisions = screen.getByRole('group', { name: 'Statut' });
+    expect(screen.queryByRole('combobox', { name: 'Statut' })).not.toBeInTheDocument();
+    await user.click(within(decisions).getByRole('button', { name: 'Approuvées' }));
+    expect(within(decisions).getByRole('button', { pressed: true })).toHaveTextContent('Approuvées');
+    expect(router.state.location.search).toBe('?sort=asc&decision=approved');
+    expect(await waitingRows()).toHaveLength(1);
+  });
+
   it('lists server decisions on a fresh mount and opens the read-only detail', async () => {
     const { user, router } = renderAt('/a/verification/historique');
     const rows = await waitingRows();
