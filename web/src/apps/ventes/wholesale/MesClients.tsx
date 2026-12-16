@@ -241,6 +241,9 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const [picking, setPicking] = useState(initial.length === 0 && editable);
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  // The create can succeed even when the subsequent submit response is lost.
+  // Remember the saved draft until navigation replaces this editor.
+  const [draftId, setDraftId] = useState(quoteId);
   const [error, setError] = useState<string | null>(null);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
@@ -254,7 +257,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, quoteId !== null) : null;
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId !== null) : null;
   const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
   const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
@@ -281,11 +284,12 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   /** Saves the lines (create or update); the quote's id, or null when refused. */
   async function save(): Promise<string | null> {
     if (!input) return null;
-    if (quoteId && !dirty) return quoteId;
-    const r = quoteId
-      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', quoteId), quoteId, lines: input, deviceAt: deviceNow() })
+    if (draftId && !dirty) return draftId;
+    const r = draftId
+      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', draftId), quoteId: draftId, lines: input, deviceAt: deviceNow() })
       : await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() });
     pending.current = null;
+    setDraftId(r.id);
     setDirty(false);
     return r.id;
   }
@@ -445,7 +449,7 @@ export function MesClientsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const go = (next: Record<string, string>) => (setNotice(null), setParams(next));
   const body = () => {
-    if (quote === 'new' && customerId) return <NewDraft customerId={customerId} onDone={setNotice} onCreated={(id) => setParams({ c: customerId, q: id }, { replace: true })} />;
+    if (quote === 'new' && customerId) return <NewDraft key={customerId} customerId={customerId} onDone={setNotice} onCreated={(id) => setParams({ c: customerId, q: id }, { replace: true })} />;
     if (quote) return <SavedDraft quoteId={quote} onDone={setNotice} />;
     if (customerId) return <CustomerPage customerId={customerId} onNew={() => go({ c: customerId, q: 'new' })} onQuote={(id) => go({ c: customerId, q: id })} />;
     return <CustomerCards onOpen={(id) => go({ c: id })} />;
