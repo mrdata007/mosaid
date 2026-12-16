@@ -189,3 +189,15 @@ html[data-customer] .o-settings[data-bureau="settings"] {
 html[data-customer][data-theme="dark"] .o-settings[data-bureau="settings"] .o-settings__check:is(:not(:checked), :disabled)::after {
   background: var(--mo-ink);
 }
+
+/* Keep the action bar and the settings aligned, clear of either assistant position. */
+@media (width >= 48em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) .o-settings[data-bureau="settings"] :is(.o-cp, .o-settings__main) {
+    padding-inline-end: max(var(--settings-gutter), var(--mo-s-11));
+  }
+}
+@media (48em <= width < 64em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="start"]) .o-settings[data-bureau="settings"] :is(.o-cp, .o-settings__main) {
+    padding-inline-start: max(var(--settings-gutter), var(--mo-s-11));
+  }
+}
