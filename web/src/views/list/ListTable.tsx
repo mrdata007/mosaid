@@ -28,7 +28,7 @@ export interface ListGroupData {
 export interface ListTableProps<Row> {
   phoneCards?: boolean;
   /** The active order, including the default, to display in a compact phone menu. */
-  phoneSortMenu?: { field: string; dir: 'asc' | 'desc' };
+  phoneSortMenu?: { field: string; dir: 'asc' | 'desc'; columns: ColumnDef<Row>[] };
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
   /** Preserve the metadata of a document when the panel reduces the space for columns. */
@@ -100,10 +100,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const index = priority?.indexOf(c.id) ?? -1;
     return index < 0 ? p.columns.length + (priority?.length ?? 0) : index;
   };
-  const ordered = priority ? [...p.columns].sort((a, b) => rank(a) - rank(b)) : phone && !showStubs() && p.columns.length
-    ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
-       ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
-    : p.columns;
+  const orderForScreen = (cols: ColumnDef<Row>[]) => priority ? [...cols].sort((a, b) => rank(a) - rank(b)) : phone && !showStubs() && cols.length
+    ? [cols[0]!, ...cols.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
+       ...cols.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
+    : cols;
+  const ordered = orderForScreen(p.columns);
   const cards = phone && !showStubs() && p.phoneCards && !p.groups;
   const narrow = compact && !cards && !showStubs();
   const firstColumn = ordered[0]?.id;
@@ -159,7 +160,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       )
     : null;
   const columns = fit ? candidates.filter((c) => fit.shown.includes(c.id)) : candidates;
-  const sortOptions = cards && p.phoneSortMenu ? columns.filter(c => c.sort) : [];
+  // Display preferences hide cells. The menu keeps every permitted sort, including the active one.
+  const sortOptions = cards && p.phoneSortMenu ? orderForScreen(p.phoneSortMenu.columns).filter(c => c.sort) : [];
   const sortedColumn = sortOptions.find(c => c.sort === p.phoneSortMenu?.field);
   const ascending = p.phoneSortMenu?.dir === 'asc';
   const SortIcon = ascending ? SortAscIcon : SortDescIcon;

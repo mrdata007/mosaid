@@ -203,7 +203,9 @@ function NoteComposer({ record, author, onPosted }: { record: ChatterRecord; aut
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  useEffect(() => {
+    box.current?.focus();
+  }, []);
   const empty = body.trim() === '';
 
   const publish = async () => {

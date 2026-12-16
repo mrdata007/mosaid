@@ -24,6 +24,22 @@ async function open(page: Page, path: string, permissions: string[] = OFFICE): P
 
 const opBodies = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path === `/v1/op/${name}`).map((r) => r.body);
 
+test('Inbox categories keep their logical start and end padding in both directions', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, '/a/inbox/boite?lang=fr');
+  for (const lang of ['fr', 'ar']) {
+    if (lang === 'ar') await page.goto('/a/inbox/boite?lang=ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    const filters = page.locator('.o-inbox__filter');
+    await expect(filters.first()).toBeVisible();
+    for (const filter of await filters.all()) {
+      await expect(filter).toHaveCSS('padding-inline-start', '16px');
+      await expect(filter).toHaveCSS('padding-inline-end', '8px');
+      await expect(filter).toHaveCSS(lang === 'fr' ? 'padding-left' : 'padding-right', '16px');
+    }
+  }
+});
+
 test('Inbox categories are touch sized with a visible current choice', async ({ page, isMobile }) => {
   await open(page, '/a/inbox/boite');
   const choices = page.locator(isMobile ? '.o-inbox__choose' : '.o-inbox__filter');

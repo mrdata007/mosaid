@@ -6,6 +6,8 @@ import { issueRegisterHealth } from './issue-register-health.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { registerAgentRoutes } from './agent/routes.js';
+import type { ModelRouter } from './ai/router/index.js';
 import { aiChannel } from './ai/channel.js';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
@@ -136,6 +138,8 @@ export interface ServerDeps {
    * TEXT_CHAT=gemini. Default: the fake when TEXT_CHAT=fake, none otherwise. Tests pass a fake.
    */
   textChatClient?: TextChatModelClient | null;
+  /** Scripted gateway for local agent integration tests only. */
+  agentTestRouter?: ModelRouter;
   /** Tests only: override turn & tool limits for text chat. */
   textChatLimits?: { turnLimits?: { perMinute: number; companyPerDay: number }; toolLimits?: VoiceLimits };
   /** W5-5c: optional ClamAV scanner override (defaults to config.clamav or disabled). */
@@ -696,6 +700,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ...(deps.textChatLimits ?? {}),
     });
   });
+
+  registerAgentRoutes(app, { pool: deps.db, sessions, now }, config, cookies,
+    textChat === 'fake' ? deps.agentTestRouter : undefined);
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
   // never read cookies; the consent routes take the browser's session cookie only.
