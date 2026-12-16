@@ -8,7 +8,7 @@ import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './AppIcon';
-import { FinanceName } from './FinanceName';
+import { FinanceName, financeLabel } from './FinanceName';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
@@ -161,11 +161,11 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       key={a.id}
       to={`/a/${a.id}/${firstAction(a, granted)}`}
       title={label(a.nameKey)}
-      aria-label={t('openApp', { name: label(a.nameKey) })}
+      aria-label={t('openApp', { name: a.id === 'finance' ? financeLabel(label) : label(a.nameKey) })}
       aria-current={!grid && a.id === app?.id ? 'page' : undefined}
     >
       <AppIcon app={a} />
-      <span>{a.id === 'finance' && app?.id !== 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
+      {a.id === 'finance' ? <FinanceName /> : <span>{label(a.nameKey)}</span>}
     </Link>
   );
   const heading = (
