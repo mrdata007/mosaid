@@ -60,6 +60,15 @@ describe('0850 text chat SQL', () => {
     const neon = await t.asAdmin((q) => q<{ i: string; o: string }>(`SELECT usd_in::text AS i, usd_out::text AS o FROM app._ai_price('gemini-4-neon', 0)`));
     expect(neon[0]!).toMatchObject({ i: '3', o: '15' });
 
+    await t.db.exec(readFileSync(new URL('../migrations/1545_hetzner_model_prices.sql', import.meta.url), 'utf8'));
+    for (const [model, i, o, r] of [
+      ['Qwen/Qwen4-35B-A3B', '0.075325', '0.451605', '0.013685'],
+      ['zai-org/GLM-5.3-Flash', '0.13685', '0.5474', '0.03427'],
+    ] as const) {
+      expect(await t.asAdmin(q => q('SELECT usd_in::text AS i, usd_out::text AS o, usd_cache_read::text AS r FROM app._ai_price($1, 0)', [model])))
+        .toEqual([{ i, o, r }]);
+    }
+
     const fns = await t.asAdmin((q) =>
       q<{ name: string; app_user: boolean; pub: boolean }>(`
         SELECT CASE WHEN p.proname = 'text_chat_begin' THEN p.proname || '(' || oidvectortypes(p.proargtypes) || ')'
