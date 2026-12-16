@@ -187,6 +187,22 @@ export function modulesOf(names: readonly string[], moduleOf: (n: string) => str
 }
 
 export function createRouter(deps: RouterDeps): ModelRouter {
+  return buildRouter(deps, false);
+}
+
+// Ali's 2026-12-16 synthetic evaluation only. A server route or an environment
+// override cannot select this constructor. Never widen production approvals.
+export function createSyntheticHetznerRouter(deps: RouterDeps): ModelRouter {
+  if (process.env.NODE_ENV !== 'test' || process.env.TEST_DATABASE_URL) throw new Error('synthetic_only');
+  const endpoint = deps.endpoints?.get('hetzner');
+  if (!endpoint || endpoint.baseUrl !== 'https://inference.hetzner.com/v1' || endpoint.name !== 'hetzner' ||
+      !endpoint.zeroRetention || endpoint.kind !== 'provider' || endpoint.apiKeyEnv !== 'AI_ENDPOINT_HETZNER_KEY') {
+    throw new Error('evaluation_endpoint');
+  }
+  return buildRouter(deps, true);
+}
+
+function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
   const now = deps.now ?? (() => Date.now());
   const endpoints: EndpointTable = deps.endpoints ?? new Map();
   const mayLeave = (w: WorkflowName): boolean => MAY_LEAVE[w] === true && deps.mayLeave?.[w] !== false;
@@ -222,7 +238,11 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     if (!adapter) throw new AdapterError('unsupported');
     if (!LOCAL_PROVIDERS.includes(target.provider)) {
       if (!mayLeave(workflow)) throw new Blocked('not_allowed_to_leave');
-      if (!targetApproved(workflow, target)) throw new Blocked('provider_not_approved');
+      const approved = synthetic
+        ? (workflow === 'agent_plan' || workflow === 'agent_summary' || workflow === 'agent_route') &&
+          target.provider === 'openai_compat' && target.endpoint === 'hetzner'
+        : targetApproved(workflow, target);
+      if (!approved) throw new Blocked('provider_not_approved');
       // Bedrock for company data: Claude only (a switch-named model is checked here too).
       if (target.provider === 'bedrock' && !BEDROCK_COMPANY_MODEL_RE.test(target.model)) throw new Blocked('provider_not_approved');
       // A named endpoint must be declared (a hand-built route table is checked here too).
