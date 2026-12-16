@@ -274,6 +274,7 @@ describe('Mosaid IA supervisor', () => {
   it.each([
     ['Cherche le client Cash Atlas', resolve('Cash Atlas')],
     ['Crée le client Cash Atlas', create('Cash Atlas')],
+    ['Ajoute le client Cash Atlas', create('Cash Atlas')],
   ] as const)('keeps literal customer names in %s', async (text, step) => {
     await expect(planTurn(transcript([step]).ask, text, undefined, tools)).resolves.toMatchObject({ steps: [step] });
   });
@@ -282,6 +283,11 @@ describe('Mosaid IA supervisor', () => {
     ['Enregistre le solde de cette facture en espèces aujourd’hui à la caisse Centrale.', 'payment_handoff'],
     ['Cherche le client Atlas et encaisse 100 MAD.', 'instruction'],
     ['Cherche le client Atlas chèque RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque n° RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque : RB-571.', 'instruction'],
+    ['ابحث عن الزبون أطلس، شيك: RB-571.', 'instruction'],
+    ['Cherche le client Atlas, chèque n° ALPHA.', 'instruction'],
+    ['Cherche le client Atlas, ajoute un paiement.', 'instruction'],
     ['Cherche le client Atlas et enregistre le solde de cette facture référence RB-571.', 'instruction'],
     ['Saisis le règlement de cette facture par virement.', 'payment_handoff'],
     ['سجّل تحصيل هذه الفاتورة نقداً.', 'payment_handoff'],
