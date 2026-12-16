@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from '../ai/credits.js';
 // POST /v1/voice/name   body JSON { text, lang }   -> 200 audio/mpeg (the clip) or { code }
 // Voice slice 6 (plan docs/superpowers/plans/2026-11-18-voice-slice-6-names.md; spec §5, §6.4, §9).
 // Same order of checks as the file routes: per-IP limit -> session BEFORE the body is read (401: an
@@ -183,6 +184,8 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: VoiceDeps): void
       if (look.status === 'stored') return send(reply, await stored(req, look));
       if (!deps.speech) throw new ApiError(503, 'voice_off');
 
+      const balance = await creditStatus(exec, token);
+      if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
       const key = `${look.companyId}|${look.nameHash}`;
       let job = making.get(key);
       if (!job) {

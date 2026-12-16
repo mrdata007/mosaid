@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from './credits.js';
 // POST /v1/ai/calc-run  { clientEventId, task: 'suggest' | 'bordereau' | 'prices', ... }  -> { runId, status, draftId, errorCode, replay }
 // (1440-1442, Calculateur de devis phase 4a, Mosaid IA; REVIEW STOP: AI path + company data + outside text.)
 //
@@ -145,6 +146,8 @@ export function registerCalcAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     const client = deps.client;
     if (!client) return reply.code(503).send({ code: 'ai_unavailable' });
     const b = body.data;
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const b0 = (await runOp(exec, ops.begin, token, {
       clientEventId: b.clientEventId,
       task: b.task,

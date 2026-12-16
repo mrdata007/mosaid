@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from '../ai/credits.js';
 // "Parler à Said" routes (plan 2026-11-21-voice-chat-gemini-live.md §3.1, §3.7; slice S3). Registered
 // only when VOICE_CHAT is not 'off' (off: every /v1/voice-chat/* answers 404).
 //
@@ -308,6 +309,8 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
     // Read as the caller before anything is reserved (any refusal here reserves nothing).
     const co = (await runOp(exec, company, token, {})) as { name: string };
     const vs = (await runOp(exec, voiceStatus, token, {})) as { voice: 'badr'; language: AppLanguage };
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const b = (await runOp(exec, beginEntry, token, {
       model: VOICE_CHAT_MODEL,
       sessionSeconds: d.caps.sessionSeconds,
