@@ -17,8 +17,8 @@ const reject = 'POST /v1/agent/actions/' + id + '/reject';
 const done = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'quote', id: quoteId }] } };
 const pin = { status: 401, body: { code: 'pin_required' } };
 
-function show(routes: RouteFixtures, canRead = true, payments = false) {
-  const transport = fixtureTransport([fixture(mePermissions, payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
+function show(routes: RouteFixtures, canRead = true, payments = false, sites = false) {
+  const transport = fixtureTransport([fixture(mePermissions, sites ? ['sites.view'] : payments ? ['sales.view', 'payments.view'] : canRead ? ['sales.view'] : [])], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
     ...routes,
@@ -181,5 +181,14 @@ it.each([true, false])('links the pending queue only with payment rights (%s)', 
   fireEvent.click(await screen.findByRole('button', { name: 'Approuver' }));
   await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
   if (allowed) expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/comptabilite/paiements-proposes');
+  else expect(screen.queryByRole('link')).toBeNull();
+});
+
+it.each([true, false])('opens the saved site request only with site visibility (%s)', async allowed => {
+  const request = { status: 200, body: { state: 'executed', resultRefs: [{ type: 'site_request', id: quoteId }] } };
+  const { onResolved } = show({ [approve]: request }, true, false, allowed);
+  fireEvent.click(await screen.findByRole('button', { name: 'Approuver' }));
+  await waitFor(() => expect(onResolved).toHaveBeenCalledWith('executed'));
+  if (allowed) expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/chantiers/demandes/' + quoteId);
   else expect(screen.queryByRole('link')).toBeNull();
 });
