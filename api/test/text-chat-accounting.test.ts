@@ -12,7 +12,12 @@ import { codeFor, countingHasher, ownerPhone, PEPPER, post } from './auth-helper
 import { poolFor, testConfig } from './helpers.js';
 import { Browser, ORIGIN } from './mcp-helpers.js';
 
-it('reserves and settles routed chat, tool reads and fallback at their own model prices', async () => {
+it.each([
+  { perMinute: 12, companyPerDay: 300 },
+  { perMinute: 1, companyPerDay: 300 },
+  { perMinute: 12, companyPerDay: 1 },
+  { perMinute: 2, companyPerDay: 2 },
+])('reserves and settles routed chat, tool reads and fallback at their own model prices %j', async (turnLimits) => {
   const t = await createTestDb();
   const { co } = await seedInvoicing(t, 'Atelier routage');
   const db = poolFor(t, 8);
@@ -34,7 +39,7 @@ it('reserves and settles routed chat, tool reads and fallback at their own model
     };
   }, 'fake', { routes });
   const app = buildServer({
-    db, textChatClient: client,
+    db, textChatClient: client, textChatLimits: { turnLimits },
     config: testConfig({ pinPepper: PEPPER, webOrigins: [ORIGIN], textChat: 'fake' }),
     pins: countingHasher(makePinHasher(PEPPER, { cost: 1024 })),
   });
@@ -59,8 +64,9 @@ it('reserves and settles routed chat, tool reads and fallback at their own model
     expect(calls).toBe(0);
     await budget(50_000_000);
     expect((await ask()).status).toBe(200);
-    expect((await ask()).status).toBe(200);
-    expect(calls).toBe(4);
+    const limit = Math.min(turnLimits.perMinute, turnLimits.companyPerDay);
+    if (limit > 1) expect((await ask()).status).toBe(200);
+    expect(calls).toBe(limit === 1 ? 2 : 4);
     const usage = () => t.asAdmin(q => q(
       "SELECT model, outcome, cost_micro_usd::int AS cost FROM ai_usage WHERE company_id=$1 AND task='text_chat' ORDER BY created_at",
       [co.companyId],
@@ -70,7 +76,15 @@ it('reserves and settles routed chat, tool reads and fallback at their own model
       { model: TEXT_CHAT_MODEL, outcome: 'ok', cost: 300 },
       { model: neon, outcome: 'echec', cost: 0 },
       { model: TEXT_CHAT_MODEL, outcome: 'ok', cost: 300 },
-    ]);
+    ].slice(0, limit * 2));
+    if (limit <= 2) {
+      const blocked = await ask();
+      expect(blocked.status).toBe(429);
+      expect(blocked.body).toEqual({ code: 'rate_limited' });
+      expect(calls).toBe(limit * 2);
+      expect(await usage()).toHaveLength(limit * 2);
+      return;
+    }
 
     // A refused, more expensive fallback never runs and cannot book a phantom row.
     routes.text_chat.model = TEXT_CHAT_MODEL;
