@@ -169,6 +169,7 @@ import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
 export * from './ops/cash-forecast.js';
 import { moneyCashThirteenWeeks } from './ops/cash-thirteen-weeks.js';
 export * from './ops/cash-thirteen-weeks.js';
+export * from './cash-simulation.js';
 
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_OPS } from './ops/collection.js';
