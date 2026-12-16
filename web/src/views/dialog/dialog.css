@@ -88,6 +88,17 @@
   border-color: var(--o-color-danger);
 }
 
+/* Keep the editable controls above the compact page and inventory row minima,
+   including dialogs opened inside a record instead of a portal. */
+html[data-customer] .o-dialog :is(.o-field__input, .o-date__btn):enabled:not([readonly]) {
+  min-block-size: var(--design-target);
+}
+/* The lines scroll inside the dialog. Keep the selected destination readable in RTL. */
+html[data-customer] .o-dialog .o-lines__table select.o-field__input:enabled {
+  inline-size: max(100%, var(--design-target));
+  min-inline-size: max-content;
+}
+
 /* Short creation forms use the same field and button sizes inside a page or a portal. */
 html[data-customer] .o-dialog[data-bureau="dialog"] {
   --o-dialog-w: 32rem;
@@ -127,10 +138,6 @@ html[data-customer] .o-dialog[data-bureau="dialog"] {
 
   .o-m2o .o-field__input {
     padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
-  }
-
-  select.o-field__input:enabled {
-    border-color: var(--o-color-border-strong);
   }
 
   .o-field__input::placeholder {

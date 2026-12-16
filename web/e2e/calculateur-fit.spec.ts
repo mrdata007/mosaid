@@ -76,6 +76,13 @@ for (const lang of ['fr', 'ar'] as const) {
     await open(page, lang === 'ar' ? '&lang=ar' : '');
     await toLines(page);
 
+    const target = page.viewportSize()!.width < 768 ? 48 : 44;
+    for (const selector of ['input.o-calc-title', '.o-calc-section__head input']) {
+      const field = page.locator(selector).first();
+      await expect(field).toBeVisible();
+      expect((await field.boundingBox())!.height, selector).toBeGreaterThanOrEqual(target);
+    }
+
     // human words, never an internal key
     const lines = page.locator('.o-calc-lines, .o-calc-lcs').first();
     const text = (await lines.innerText()).normalize('NFC');
