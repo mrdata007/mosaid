@@ -22,13 +22,14 @@ describe('authenticated agent messages and decisions', () => {
     message:'Fais un devis de 2 Chaise pour ce client',
     page:{app:'ventes',action:'clients',recordId:company.p.customer}});
   let item='Chaise';
-  const transcript=()=>[
-    {agent:'accounting_clerk'},
-    {steps:[{tool:'erp.create_quote',input:{customerId:'$page',lines:[{item,quantity:2}]}}]},
-    {outcome:'approval_required'},
-  ];
   let calls=0;
-  const fake=fakeAdapter(()=>textAnswer(JSON.stringify(transcript()[calls++ % 3])));
+  const fake=fakeAdapter(({req})=>{
+    calls++;
+    const fields=req.jsonSchema?.properties;
+    if(fields && typeof fields==='object' && 'outcome' in fields) return textAnswer('{"outcome":"approval_required"}');
+    return textAnswer(JSON.stringify({agent:'accounting_clerk',
+      steps:[{tool:'erp.create_quote',input:{customerId:'$page',lines:[{item,quantity:2}]}}]}));
+  });
   const target={provider:'fake' as const,model:TEXT_CHAT_MODEL,modelSource:'fixed' as const,options:{},fallback:null};
   const headers=()=>({[WEB_HEADER]:'1',origin:ORIGIN,cookie:[...browser.jar].map(([k,v])=>k+'='+v).join('; ')});
   const count=()=>db.asAdmin(q=>q('SELECT count(*)::int AS n FROM quotes WHERE customer_id=$1',[company.p.customer]));
@@ -133,7 +134,7 @@ describe('authenticated agent messages and decisions', () => {
     expect(replay).toContainEqual(proposal);
     expect(replay.at(-1)).toMatchObject({replay:true});
     expect((await browser.post(path,{...payload,message:'Autre demande'})).status).toBe(409);
-    expect(calls-n).toBe(3);
+    expect(calls-n).toBe(2);
     expect(JSON.stringify(fake.calls)).not.toContain(company.p.customer);
     const url='/v1/agent/actions/'+proposal.id+'/approve';
     const decision={agentVersion:1,clientEventId:randomUUID()};
@@ -143,7 +144,7 @@ describe('authenticated agent messages and decisions', () => {
     expect((await browser.post(url,decision)).body).toEqual(approved.body);
     expect(await count()).toEqual([{n:1}]);
     const thread=await app.inject({method:'GET',url:'/v1/agent/threads/'+events.at(-1).threadId,headers:headers()});
-    expect(thread.json().steps.filter((step:{provider:string})=>step.provider==='fake')).toHaveLength(3);
+    expect(thread.json().steps.filter((step:{provider:string})=>step.provider==='fake')).toHaveLength(2);
     expect(thread.json().runState).toBe('done');
     expect(thread.json().actions[0].state).toBe('executed');
     expect(thread.body).not.toMatch(/sourceDigest|logicalInput/);
@@ -191,7 +192,7 @@ describe('authenticated agent messages and decisions', () => {
     const changed=await stream({...request(),message});
     expect(changed.some(e=>e.preview)).toBe(false);
     expect(changed.at(-1)).toMatchObject({state:'blocked',code:'quantity'});
-    expect(calls).toBe(5);
+    expect(calls).toBe(3);
     expect(await count()).toEqual(before);
   });
   it('never substitutes customer-specific pricing for an explicit catalogue price',async()=>{
