@@ -207,11 +207,13 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
 /** Workflow approval remains in the router. Never redirect prompts or credentials. */
 export function realOpenAiCompatAdapter(
   endpoints: EndpointTable, env: Record<string, string | undefined> | OpenAiCompatDeps['readKey'], production: boolean,
+  meter?: (send: HttpFetch) => HttpFetch,
 ): ChatAdapter {
+  const send: HttpFetch = (url, init) => fetch(url, { ...init, redirect: 'error' });
   return openAiCompatAdapter({
     endpoints,
     production: production !== false,
     readKey: typeof env === 'function' ? env : name => Object.hasOwn(env, name) ? env[name] : undefined,
-    fetchFn: (url, init) => fetch(url, { ...init, redirect: 'error' }),
+    fetchFn: meter ? meter(send) : send,
   });
 }

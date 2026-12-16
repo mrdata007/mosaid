@@ -24,6 +24,7 @@ import { CRM_ENTRIES } from './crm.js';
 import { DOCUMENTS_INTERNAL_ENTRIES } from './documents.js';
 import { DRIVE_ENTRIES, DRIVE_INTERNAL_ENTRIES } from './drive.js';
 import { FILES_INTERNAL_ENTRIES } from './files.js';
+import { marginEntry } from './finance-margins.js';
 import { IMPORTS_ENTRIES, IMPORTS_INTERNAL_ENTRIES } from './imports.js';
 import { INBOX_ENTRIES, INBOX_INTERNAL_ENTRIES } from './inbox.js';
 import { INVENTORY_ENTRIES } from './inventory.js';
@@ -46,6 +47,7 @@ import { STOCK_ENTRIES } from './stock.js';
 import { WHOLESALE_ENTRIES } from './wholesale.js';
 import { PORTFOLIO_ENTRIES } from './portfolio.js';
 import { WEEKLY_MONEY_ENTRIES } from './weekly-money.js';
+import { taxSocialEntry } from './tax-social.js';
 import { INSTRUMENT_EXPOSURE_ENTRIES } from './instrument-exposure.js';
 import { ISSUED_INSTRUMENT_ENTRIES } from './issued-instruments.js';
 import { CREDIT_ENTRIES } from './credit.js';
@@ -83,6 +85,7 @@ import { COMPANY_INDUSTRY_ENTRIES } from './company-industry.js';
 import { FINANCE_ENTRIES } from './finance.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_ENTRIES } from './cash-forecast.js';
+import { bankGapsEntry } from './bank-gaps.js';
 import { cashThirteenWeeksEntry } from './cash-thirteen-weeks.js';
 // Installable web app / PWA (0790)
 import { INSTALL_APP_ENTRIES } from './install-app.js';
@@ -130,7 +133,9 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...WHOLESALE_ENTRIES,
   ...PORTFOLIO_ENTRIES,
   ...WEEKLY_MONEY_ENTRIES,
+  taxSocialEntry,
   ...INSTRUMENT_EXPOSURE_ENTRIES,
+  marginEntry,
   ...ISSUED_INSTRUMENT_ENTRIES,
   ...RETURNS_ENTRIES,
   ...CREDIT_ENTRIES,
@@ -176,6 +181,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...FINANCE_ENTRIES,
   // W5-2 Cash forecast (1190-1192)
   ...CASH_FORECAST_ENTRIES,
+  bankGapsEntry,
   cashThirteenWeeksEntry,
   // Installable web app / PWA (0790)
   ...INSTALL_APP_ENTRIES,
