@@ -1,9 +1,9 @@
 -- One server-generated turn ID per question. Every model remains separately priced.
 -- Legacy usage without a turn ID continues to count once per row.
-ALTER TABLE public.ai_usage ADD COLUMN text_turn_id uuid;
-CREATE INDEX ai_usage_text_turn ON public.ai_usage(company_id,user_id,text_turn_id) WHERE text_turn_id IS NOT NULL;
+ALTER TABLE public.ai_usage ADD COLUMN IF NOT EXISTS text_turn_id uuid;
+CREATE INDEX IF NOT EXISTS ai_usage_text_turn ON public.ai_usage(company_id,user_id,text_turn_id) WHERE text_turn_id IS NOT NULL;
 
-CREATE FUNCTION app.text_chat_begin(p_model text, p_per_minute integer, p_company_per_day integer, p_turn uuid)
+CREATE OR REPLACE FUNCTION app.text_chat_begin(p_model text, p_per_minute integer, p_company_per_day integer, p_turn uuid)
   RETURNS TABLE (company_id uuid, limited text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -62,7 +62,7 @@ CREATE OR REPLACE FUNCTION app.text_chat_begin(p_model text, p_per_minute intege
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp
   AS $$ SELECT * FROM app.text_chat_begin(p_model, p_per_minute, p_company_per_day, NULL::uuid) $$;
 
-CREATE FUNCTION auth.text_chat_finish_by_token(p_token_hash text, p_model text, p_in bigint, p_out bigint, p_outcome text, p_turn uuid)
+CREATE OR REPLACE FUNCTION auth.text_chat_finish_by_token(p_token_hash text, p_model text, p_in bigint, p_out bigint, p_outcome text, p_turn uuid)
   RETURNS bigint
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = auth, app, public, pg_temp
