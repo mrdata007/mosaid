@@ -2,6 +2,7 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import { currentLanguage, loadArabicNamespace } from '../../i18n';
 import type { AppScreens } from '../registry';
+import { Margins } from './Margins';
 import { FinanceHome, financePage } from './home';
 import { BankGaps } from './BankGaps';
 import { CashThirteenWeeks } from './CashThirteenWeeks';
@@ -16,6 +17,7 @@ export const SCREENS: AppScreens = {
   instruments: { page: financePage(InstrumentExposure) },
   rapprochement: { page: financePage(BankGaps) },
   tresorerie: { page: financePage(CashThirteenWeeks) },
+  marges: { page: financePage(Margins) },
 };
 
 export async function financeScreens(): Promise<AppScreens> {

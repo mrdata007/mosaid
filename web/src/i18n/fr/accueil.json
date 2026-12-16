@@ -536,6 +536,66 @@
     "indicative": "Indicatif",
     "open": "Voir la prévision"
   },
+  "margins": {
+    "title": "Marges et prix d’achat",
+    "scope": {
+      "site": "Chantier",
+      "contract": "Marché",
+      "product": "Produit",
+      "price": "Prix d’achat"
+    },
+    "filter": "Rechercher par nom ou référence",
+    "go": "Rechercher",
+    "lineTotal": "Montant de la ligne",
+    "more": "Précisez votre recherche pour voir les autres résultats.",
+    "empty": "Aucun résultat visible.",
+    "retry": "Réessayer",
+    "back": "Changer de sélection",
+    "hint": "Depuis le début. Ventes facturées HT moins les avoirs comptabilisés. Seuls les coûts enregistrés sont déduits.",
+    "basis": {
+      "ht": "Coûts HT",
+      "ttc": "Coûts TTC"
+    },
+    "margin": "Marge sur le facturé",
+    "sales": "Ventes nettes HT",
+    "costs": "Coûts documentés",
+    "missing": "Non disponible",
+    "proof": "Justificatifs",
+    "product": "La marge déduit la valeur des livraisons facturées et tient compte des retours liés aux avoirs. Les coûts de fabrication sont présentés à part. La sous-traitance sans lien direct reste hors du calcul.",
+    "price": "Prix pour 100 unités de base sur les factures fournisseurs confirmées, de la plus récente à la plus ancienne.",
+    "minutes": "minutes",
+    "hours": "h",
+    "run": "Fabrication · hors calcul",
+    "time": "Temps validé et production. Les jours de présence valorisés remplacent les coûts qui se chevauchent, sans ajouter d’heures.",
+    "none": "Aucune ligne enregistrée",
+    "kind": {
+      "sale": "Facture",
+      "credit": "Avoir",
+      "material": "Matières et ajustements",
+      "labour": "Main-d’œuvre",
+      "subcontract": "Sous-traitance",
+      "other": "Autres charges",
+      "steps": "Fabrication",
+      "sheets": "Feuilles de temps",
+      "days": "Présence valorisée",
+      "sold": "Stock vendu net des retours",
+      "price": "Prix pour 100 unités",
+      "runMaterial": "Matières consommées",
+      "runTime": "Temps de fabrication"
+    },
+    "issue": {
+      "conversion": "Quantité comparable ou prix manquant sur certaines lignes.",
+      "unlinked": "Aucun article de stock lié à ce produit.",
+      "unmatched": "Livraison, retour ou coût non rapproché. Seuls les coûts justifiés sont affichés.",
+      "restricted": "Données incomplètes avec vos droits. Marge indisponible.",
+      "shared": "Les coûts de ce projet ne peuvent pas être attribués à ce seul marché.",
+      "pending": "Temps, fabrication ou tarif à vérifier.",
+      "unpriced": "Des mouvements de stock sont sans valeur.",
+      "noSales": "Aucune vente facturée visible.",
+      "noCosts": "Aucun coût vérifiable.",
+      "unreconciled": "Les coûts détaillés ne correspondent pas au total du projet."
+    }
+  },
   "exposure": {
     "menu": "Chèques et LCN",
     "title": "Chèques et LCN",

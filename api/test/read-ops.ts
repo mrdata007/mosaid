@@ -354,6 +354,7 @@ export const READ_OPS = new Set([
   // Wholesale G5 (0167)
   'money.tax_social',
   'money.instrument_exposure',
+  'money.margins',
   'instruments.list',
   'instruments.rejection_reasons', // W4-7b (1185)
   'instruments.totals', // 1486
