@@ -49,7 +49,7 @@ afterEach(async () => {
 
 it('opens the first negative day, isolates late and undated evidence and labels the tax estimate', async () => {
   const { user, transport } = show(fixture(op, scenario()));
-  const card = await screen.findByRole('region', { name: 'Trésorerie sur 13 semaines' });
+  const card = await screen.findByRole('region', { name: 'Prévision de trésorerie (13 semaines)' });
   const first = within(card).getAllByRole('button', { name: /Semaine 4.*28\/02\/2026.*-0,01\sDH/ });
   expect(first).toHaveLength(2);
   await user.click(first[0]!);
@@ -84,7 +84,7 @@ it('shows dated movements without projecting a starting balance from missing ban
 it('keeps Western digits and exact centimes in the Arabic proof', async () => {
   await setLanguage('ar');
   const { user } = show(fixture(op, scenario()));
-  const card = await screen.findByRole('region', { name: 'السيولة خلال 13 أسبوعًا' });
+  const card = await screen.findByRole('region', { name: 'توقعات الخزينة (13 أسبوعًا)' });
   expect(document.documentElement.dir).toBe('rtl');
   await user.click(screen.getByText(/مبالغ متأخرة/));
   expect(screen.getByText('90 071 992 547 409,93 DH')).toBeVisible();
