@@ -16,6 +16,7 @@ afterAll(async () => { await db?.db.close(); });
 
 const fr = 'Prépare une demande de prix pour ce fournisseur avec 2 S1 à 15,50 DH HT par unité TVA 20%.';
 const cases = [
+  { lang: 'ar', message: fr, expected: 'blocked' },
   { lang: 'fr', message: fr, expected: 'executed' },
   { lang: 'ar', message: 'حضّر مسودة طلب شراء لهذا المورد فيها 2 من S1 بسعر 15,50 درهم للوحدة دون الضريبة وضريبة القيمة المضافة 20%.', expected: 'executed' },
   { lang: 'ary', message: 'صاوب ليا مسودة طلب شراء لهاد المورد فيها 2 ديال S1 بثمن 15,50 درهم للوحدة HT TVA 20%.', expected: 'executed' },
@@ -35,7 +36,7 @@ it.each(cases)('supplier draft $lang — $expected', async ({ lang, message, exp
     await q(`UPDATE companies SET agent_actions=true, text_chat=true, text_chat_notice='2026-11-28',
       prices_include_vat=false WHERE id=$1`, [companyId]);
     return q<{ id: string }>(`INSERT INTO items(company_id, code, name, photo_path, base_unit_id, item_type)
-      VALUES ($1, 'S1', 'S1', 'test/item.jpg', $2, 'stockable') RETURNING id`, [companyId, c.cat.piece]);
+      VALUES ($1, 'S1', $3, 'test/item.jpg', $2, 'stockable') RETURNING id`, [companyId, c.cat.piece, expected === 'blocked' ? 'LotRB٢' : 'S1']);
   });
   const input = AgentMessage.parse({
     agentVersion: 1, messageId: randomUUID(), message, language: lang === 'fr' ? 'fr' : 'ar',
@@ -57,6 +58,13 @@ it.each(cases)('supplier draft $lang — $expected', async ({ lang, message, exp
       if (event === 'result') results.push({ state: data.state, code: data.code });
     });
   })();
+  if (expected === 'blocked') {
+    expect(results).toEqual([{ state: 'blocked', code: 'invalid_input' }]);
+    expect(actions).toEqual([]);
+    expect(asks).toEqual([]);
+    expect(await db.asAdmin(q => q('SELECT id FROM purchase_orders WHERE company_id=$1', [companyId]))).toEqual([]);
+    return;
+  }
   expect(results).toEqual([{ state: 'awaiting_approval', code: 'approval_required' }]);
   expect(asks).toEqual([['agent_summary', '["proposed"]']]);
   expect(actions).toHaveLength(1);

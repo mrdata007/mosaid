@@ -9,6 +9,12 @@ type PurchaseLine = {
   pricesIncludeVat: boolean;
 };
 
+// Display catalogue identifiers verbatim or decline. Transliteration could make
+// two distinct catalogue codes indistinguishable to the approver.
+function checkDisplay(value: string) {
+  if (/\p{Nd}/u.test(value.replace(/[0-9]/g, ''))) throw new ToolStop('invalid_input');
+}
+
 const key = (value: string) => value.trim().normalize('NFC').toLowerCase();
 const requiredPermission = 'purchases.manage';
 
@@ -32,6 +38,7 @@ export async function preparePurchase(
     throw new ToolStop('denied');
   const supplier = await read(suppliersGet, { supplierId: input.supplierId });
   if (!supplier?.active || supplier.id !== input.supplierId) throw new ToolStop('supplier_not_found');
+  checkDisplay(supplier.name);
   const { pricesIncludeVat } = await read(meCompany, {});
   const items = await read(itemsList, {});
   const units = await read(unitsList, {});
@@ -60,6 +67,7 @@ export async function preparePurchase(
     const unit = units.find(u => u.id === item.baseUnitId);
     if (!unit?.code.trim()) throw new ToolStop('item_not_found');
 
+    for (const value of [item.code, item.name, unit.code]) checkDisplay(value);
     const amounts = lineAmounts(line);
     ht += amounts.ht;
     vat += amounts.vat;
