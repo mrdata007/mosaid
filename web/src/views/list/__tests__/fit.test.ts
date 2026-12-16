@@ -71,6 +71,16 @@ describe('column needs', () => {
     expect(columnNeeds(col('total', 'money', { width: 200 }), sample(['1,00 DH']), opts)).toMatchObject({ pref: 200 });
   });
 
+  it('reserves space for the buyer label and name together when folded into the supplier cell', () => {
+    const buyer = col('buyer', 'avatar');
+    const name = 'Samir Démo';
+    const withLabel = columnNeeds(buyer, sample([name], 'Acheteur'), opts);
+    const withoutLabel = columnNeeds(buyer, sample([name], ''), opts);
+    expect(withLabel.piece).toBeGreaterThanOrEqual(withoutLabel.piece + textWidth('Acheteur', opts.fontPx));
+    const long = columnNeeds(buyer, sample([name.repeat(20)], 'Acheteur'), opts);
+    expect(long.piece).toBeLessThan(textWidth(name.repeat(20), opts.fontPx));
+  });
+
   it('a name wraps on two lines: its floor is about half the text, never under the longest word', () => {
     const name = 'IT-0101 Carreau 60x60 gris anthracite';
     const n = columnNeeds(col('item', 'text', { grow: true }), sample([name], 'Article'), { ...opts, grow: true });

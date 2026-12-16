@@ -93,6 +93,10 @@ export function cellText<Row>(col: ColumnDef<Row>, row: Row, label: (key: LabelK
   }
 }
 
+export function isReferenceColumn<Row>(col: ColumnDef<Row>) {
+  return col.widget === 'text' && (col.id === 'number' || col.id === 'reference');
+}
+
 export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
   const label = useLabel();
   if (col.links) return <CellLinks links={col.links(row)} />;
@@ -147,8 +151,12 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       return <ActivityClock written={col.phoneLabel} state={v} />;
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
-    case 'text':
-      // G1: isolated, so a code that wraps (BCF-2026-0044) keeps its order on an Arabic screen
-      return v === null ? null : col.id === 'phone' ? <bdi dir="ltr">{String(v)}</bdi> : <span><bdi>{String(v)}</bdi></span>;
+    case 'text': {
+      if (v === null) return null;
+      if (col.id === 'phone') return <bdi dir="ltr">{String(v)}</bdi>;
+      // Keep numeric references in reading order. A translated draft label still sets its own direction.
+      const reference = isReferenceColumn(col) && /[0-9]/.test(String(v));
+      return <span><bdi dir={reference ? 'ltr' : undefined}>{String(v)}</bdi></span>;
+    }
   }
 }

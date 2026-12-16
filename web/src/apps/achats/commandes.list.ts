@@ -86,6 +86,7 @@ const statusCol: ColumnDef<PoRow> = {
   id: 'status',
   labelKey: k('columns.status'),
   widget: 'badge',
+  singleLineBadge: true,
   value: (r) => r.status,
   badge: (r) => PO_STATUS[r.status] ?? null,
   sort: 'status',

@@ -596,6 +596,15 @@
   text-align: end;
 }
 
+/* Dates and document identifiers align with their headings. Keep the reading order of phone cards. */
+html[data-customer] .o-list [data-tabular] {
+  font-variant-numeric: tabular-nums;
+}
+html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
+  text-align: end;
+  .o-list__sort { justify-content: end; text-align: end; }
+}
+
 .o-list [data-strong],
 .o-list [data-emphasis] > * {
   font-weight: var(--o-font-weight-strong);
