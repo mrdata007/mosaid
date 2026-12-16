@@ -8,6 +8,8 @@ import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { aiChannel } from '../src/ai/channel.js';
+import { catalog } from '../src/cli/company-copy-data.js';
+import { copyTables, skippedTables } from '../src/cli/company-copy-policy.js';
 
 const from = 'finance@sender.test';
 const to = 'client@recipient.test';
@@ -73,6 +75,16 @@ async function openItem() {
   expect(row.action).toBe('allowed');
   return { invoiceId, revision: row.revision };
 }
+
+it('excludes delivery claims and their associated outbox and contact history from company copies', async () => {
+  const schema = await catalog(db.db);
+  const skipped = Object.values(skippedTables).flat();
+  for (const table of ['app.money_email_claims', 'mail_outbox', 'collection_reminders', 'collection_reminder_invoices']) {
+    expect(schema.has(table)).toBe(true);
+    expect(skipped).toContain(table);
+    expect(copyTables).not.toContain(table);
+  }
+});
 
 it('reviews one proof, rejects tampering, stale recipients and non-owners, sends only once and logs the reviewed contact', async () => {
   for (const name of ['review','claim','finish']) expect(REGISTRY.has('money._email_' + name)).toBe(false);
