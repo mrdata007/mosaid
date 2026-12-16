@@ -7,6 +7,7 @@ import {
   OpportunitiesQuery,
   opportunitiesAggregate,
   opportunitiesCreate,
+  opportunitiesRemind,
   opportunitiesMarkLost,
   opportunitiesUpdate,
   crmStagesReorder,
@@ -17,8 +18,9 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('crm contract', () => {
-  it('18 ops, all in ALL_OPS, none for the shop phone, none step-up, names in the four families', () => {
-    expect(CRM_OPS.length).toBe(18);
+  it('19 ops, all in ALL_OPS, none for the shop phone, none step-up, names in the four families', () => {
+    expect(CRM_OPS.length).toBe(19);
+    expect(CRM_OPS).toContain(opportunitiesRemind);
     for (const o of CRM_OPS) {
       expect(ALL_OPS).toContain(o);
       expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, false]);
@@ -27,6 +29,13 @@ describe('crm contract', () => {
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
     expect(API_ERROR_CODES).toContain('customer_required');
     expect(RecordType.options).toContain('opportunity');
+  });
+
+  it('limits reminders to a card, date, reminder type and event key', () => {
+    const input = { opportunityId: ID, activityTypeId: ID, dueDate: '2027-01-02', clientEventId: ID };
+    expect(opportunitiesRemind.input.parse(input)).toEqual(input);
+    for (const extra of [{ assignedUserId: ID }, { note: 'other' }, { summary: 'other' }, { companyId: ID }])
+      expect(opportunitiesRemind.input.safeParse({ ...input, ...extra }).success).toBe(false);
   });
 
   it('list and aggregate queries: defaults, enums only', () => {

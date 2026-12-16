@@ -120,6 +120,7 @@ export const TEXT_CHAT_PAGES: Readonly<Record<string, { fr: string; ar: string }
   'fabrication/ordres': { fr: 'Ordres de fabrication', ar: 'أوامر التصنيع' },
   'chantiers/chantiers': { fr: 'Chantiers', ar: 'الأوراش' },
   'chantiers/demandes': { fr: 'Demandes de chantier', ar: 'طلبات الأوراش' },
+  'crm/pipeline': { fr: 'Opportunités', ar: 'الفرص' },
   'projet/projets': { fr: 'Projets', ar: 'المشاريع' },
   'marches/appels-offres': { fr: "Appels d'offres", ar: 'طلبات العروض' },
   'marches/cautions': { fr: 'Cautions', ar: 'الكفالات' },

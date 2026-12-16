@@ -1371,6 +1371,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // past the guard (the row rule), which the matrix counts as allowed by the guard.
   'opportunities.list': async () => ({ filters: ['open', 'mine'], groupBy: 'stage', search: { field: 'contact', text: 'probe' } }),
   'opportunities.aggregate': async () => ({ filters: ['overdue'] }),
+  'opportunities.remind': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard(), activityTypeId: randomUUID(), dueDate: '2030-01-01' }),
   'opportunities.get': async () => ({ opportunityId: await crmCard() }),
   'opportunities.create': async () => ({ clientEventId: randomUUID(), name: 'Probe', contactName: 'Contact', expectedRevenueCentimes: 100_00, priority: 2 }),
   'opportunities.update': async () => ({ opportunityId: await crmCard(), fields: { probabilityBp: 5000, city: 'Fès' } }),

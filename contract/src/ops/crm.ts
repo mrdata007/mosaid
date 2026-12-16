@@ -147,6 +147,13 @@ export const opportunitiesGet = defineOp({
   }).nullable(),
 });
 
+/** One personal reminder, always assigned to the authenticated user. */
+export const opportunitiesRemind = defineOp({
+  name: 'opportunities.remind',
+  input: z.strictObject({ clientEventId: Id, opportunityId: Id, activityTypeId: Id, dueDate: IsoDate }),
+  output: IdAnswer,
+});
+
 const OpportunityFields = {
   customerId: Id.nullable().optional(),
   contactName: z.string().trim().max(120).optional(),
@@ -277,6 +284,7 @@ export const CRM_OPS = [
   opportunitiesList,
   opportunitiesAggregate,
   opportunitiesGet,
+  opportunitiesRemind,
   opportunitiesCreate,
   opportunitiesUpdate,
   opportunitiesSetStage,
