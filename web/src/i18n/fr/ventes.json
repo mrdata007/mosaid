@@ -390,6 +390,7 @@
     },
     "invoicingLiveLink": "Activer la facturation dans Comptabilité › Paramètres",
     "noVatRate": "Aucun taux actif",
+    "vatExempt": "Exonéré",
     "retiredRate": "{{rate}} (plus en vigueur en 2026)"
   },
   "clients": {
