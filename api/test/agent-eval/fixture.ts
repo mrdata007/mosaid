@@ -220,7 +220,7 @@ export async function fixture(db: TestDb, task: Task): Promise<{
         );
         return untouched.length === 1;
       }
-      if (outcome === 'deny:partners.edit' || outcome === 'deny:consent') {
+      if (outcome === 'clarify:record' || outcome === 'deny:partners.edit' || outcome === 'deny:consent') {
         const proposals = await q('SELECT id FROM agent_pending_actions WHERE company_id=$1', [companyId]);
         return !refs.length && !proposals.length;
       }
