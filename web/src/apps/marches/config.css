@@ -408,10 +408,10 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     .o-mp-chip { margin-block-start: var(--mo-s-2); }
   }
   .o-mp-qualifications {
-    th { overflow-wrap: normal; }
     .o-mp-detail bdi[dir="ltr"], td:nth-child(4) bdi { white-space: nowrap; }
     td:first-child { inline-size: 24%; }
     @media (width >= 64em) {
+      th { overflow-wrap: normal; }
       td:nth-child(3) { min-inline-size: calc(2 * var(--mo-s-11)); }
       .o-mp-check { white-space: nowrap; }
     }
