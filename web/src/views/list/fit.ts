@@ -165,8 +165,10 @@ export function columnNeeds<Row>(
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
-  // said under the record, the longest word still fits (a very long one may break)
-  const piece = Math.ceil(badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
+  // A person moved under the record shares a line with the field label and avatar.
+  // Reserve that line when possible, keeping the same cap for unusually long names.
+  const detail = c.widget === 'avatar' && longest ? whole + m(sample.header, fontPx, false) : word;
+  const piece = Math.ceil(badge ? word : Math.min(detail, MAX_TEXT_FLOOR * scale));
   return { min: Math.ceil(min), pref: Math.ceil(pref), piece };
 }
 

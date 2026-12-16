@@ -697,6 +697,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
   // Ledger Task 14 (0230-0243): reads, and writes on unknown ids (not_found / invalid_event past the permission check).
+  'ledger.od_drafts': async () => ({}),
   'ledger.accounts': async () => ({}),
   'ledger.journals': async () => ({}),
   'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
@@ -729,6 +730,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.document_option_set': async () => ({ clientEventId: randomUUID(), targetType: 'invoice', targetId: randomUUID(), option: 'credit_note_reason', value: 'return' }),
   'ledger.vat_withholding_record': async () => ({ clientEventId: randomUUID(), invoiceId: randomUUID(), amountCentimes: 100, withheldOn: '2026-01-15', certificateRef: 'CERT-1' }),
   'ledger.vat_withholding_cancel': async () => ({ clientEventId: randomUUID(), id: randomUUID(), reason: 'test' }),
+  'ledger.od_draft_create': async () => ({ clientEventId: randomUUID(), date: '2025-03-11', debitAccountId: randomUUID(), creditAccountId: randomUUID(), amountCentimes: 100 }),
   'ledger.post_manual': async () => ({
     clientEventId: randomUUID(),
     journal: 'OD',
@@ -1156,7 +1158,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
   // Wholesale G5 (0167) + W4-7b (1185-1187)
+  'money.tax_social': async () => ({}),
   'money.instrument_exposure': async () => ({}),
+  'money.margins': async () => ({ scope: 'site', id: null, search: '' }),
   'instruments.list': async () => ({}),
   'instruments.rejection_reasons': async () => ({}),
   'instruments.totals': async () => ({}),
@@ -1541,6 +1545,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
   // W5-2 Cash forecast (1190-1192)
   'cash_forecast.get': async () => ({ days: 30 }),
+  'money.bank_gaps': async () => ({}),
   'money.cash_thirteen_weeks': async () => ({}),
   'cash_recurring.list': async () => ({ includeInactive: false }),
   'cash_recurring.create': async () => ({

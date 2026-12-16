@@ -1,7 +1,7 @@
 // The general ledger ops (Task 14, plan 2026-11-20-plan-ledger-cgnc.md D8 / D9; database 0230-0243). Reads: fixed SELECTs on the
 // ledger tables (row security: ledger.view) or on the database's own report functions (each runs app.require_permission
 // itself); the tables are read behind a MATERIALIZED require_permission CTE so a role without ledger.view gets
-// forbidden_role, not an empty answer. NO read writes. Writes: one app.* call each; every one is stepUp in the contract (the
+// forbidden_role, not an empty answer. NO read writes. Writes: one app.* call each; manual posting requires stepUp in the contract (the
 // database does not check a PIN); the `_once` ones carry clientEventId. Every figure comes from the database, nothing is
 // computed here. The VAT return / relevé / declaration and the opening VAT credit wait for Task 13's functions.
 import {
@@ -28,6 +28,8 @@ import {
   ledgerPeriodLock,
   ledgerPeriods,
   ledgerPeriodUnlock,
+  ledgerOdDraftCreate,
+  ledgerOdDrafts,
   ledgerPostManual,
   ledgerResume,
   ledgerReverse,
@@ -380,6 +382,30 @@ export const LEDGER_ENTRIES = [
     params: (i) => [i.clientEventId, i.id, i.reason],
     guard: { permission: 'payments.record' },
     map: idOf,
+  }),
+
+  registerOp(ledgerOdDraftCreate, {
+    sql: `SELECT app.ledger_od_draft_once($1, $2::date, $3, $4, $5::bigint)::text AS id`,
+    params: i => [i.clientEventId, i.date, i.debitAccountId, i.creditAccountId, i.amountCentimes],
+    guard: { permission: 'ledger.post_manual' },
+    map: idOf,
+  }),
+  registerOp(ledgerOdDrafts, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('ledger.view'), app.require_permission('ledger.post_manual'))
+          SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object(
+            'id', d.id, 'date', d.entry_date, 'debit_account_id', d.debit_account_id,
+            'credit_account_id', d.credit_account_id, 'amount_centimes', d.amount_centimes
+          ) ORDER BY d.created_at DESC, d.id), '[]'::jsonb)
+          FROM (
+            SELECT x.* FROM public.ledger_od_drafts x
+            WHERE x.company_id = app.current_company_id() AND NOT EXISTS (
+              SELECT 1 FROM public.ledger_entries e WHERE e.company_id = x.company_id
+                AND e.source_type = 'ledger_manual' AND e.source_id = x.id)
+            ORDER BY x.created_at DESC, x.id LIMIT 50
+          ) d) AS rows FROM g`,
+    params: () => [],
+    guard: { permission: 'ledger.post_manual' },
+    map: rowsOf,
   }),
 
   // ---- manual entries (ledger.post_manual) ---------------------------------------------------------

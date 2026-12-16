@@ -19,9 +19,9 @@ name: mosaid
 # defaults of the FROM lines in deploy/api.Dockerfile and deploy/web.Dockerfile; compose passes these
 # as build args, so this block is the one place to change. How to bump: docs/deploy/README.md
 # (section "Images de base").
-x-image-postgres: &image_postgres postgres:16.16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f
-x-image-node: &image_node node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
-x-image-caddy: &image_caddy caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+x-image-postgres: &image_postgres public.ecr.aws/docker/library/postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+x-image-node: &image_node public.ecr.aws/docker/library/node:24.22.3-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+x-image-caddy: &image_caddy public.ecr.aws/docker/library/caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
 # n8n (docs/deploy/n8n.md): the multi-architecture index digest of tag 3.4.4 (Docker Hub n8nio/n8n, the
 # "stable" tag on 2026-12-05). Used by the n8n service only: it is not a build argument of any Dockerfile.
 x-image-n8n: &image_n8n n8nio/n8n:3.4.4@sha256:239af82b5092901ccf086942e1312a535faf6e329053ba653dad310eba119d19
@@ -166,6 +166,8 @@ services:
       SELF_SIGNUP_ENABLED: ${SELF_SIGNUP_ENABLED:-false}
       SELF_SIGNUP_DAILY_MAX: ${SELF_SIGNUP_DAILY_MAX:-20}
       SELF_SIGNUP_PENDING_MAX: ${SELF_SIGNUP_PENDING_MAX:-200}
+      # Enable the Finance preference only after the lifecycle workflow has a working weekly template.
+      WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       # 1459 « Actualités » blog: the n8n workflow 11 posts the weekly product posts with this key (header X-Mosaid-Key). NOT the lifecycle key. Empty = POST /v1/public/site-posts answers 404.
       N8N_SITE_POSTS_KEY: ${N8N_SITE_POSTS_KEY:-}
       # 1481 Ops status: the n8n workflow 16 polls GET /v1/public/ops-status with this key (header X-Mosaid-Key). Separate from N8N_LIFECYCLE_KEY and N8N_SITE_POSTS_KEY. Empty = route answers 404.
@@ -213,6 +215,9 @@ services:
       # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
+      MAIL_PUBLIC_URL: ${MAIL_PUBLIC_URL:-}
+      # Only operator-verified company addresses. Empty disables Finance reminder delivery.
+      MONEY_EMAIL_SENDERS: ${MONEY_EMAIL_SENDERS:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ISSUE_REGISTER_HEALTH_DIR: /data/issue-register-health
     volumes:
@@ -590,6 +595,8 @@ services:
       N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
       N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
       N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}
+      # Same switch as api. The sender also requires the lifecycle webhook and owner consent.
+      WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).

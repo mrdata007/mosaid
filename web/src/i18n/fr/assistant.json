@@ -84,6 +84,9 @@
     "generic": "Mosaid IA n'a pas pu répondre. Réessayez."
   },
   "agentCard": {
+    "openOdDrafts": "Ouvrir les brouillons OD",
+    "openProposals": "Ouvrir les propositions de Mosaid IA",
+    "openPayments": "Ouvrir les paiements proposés",
     "approve": "Approuver",
     "reject": "Refuser",
     "pending": "En cours…",

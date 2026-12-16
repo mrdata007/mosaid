@@ -564,7 +564,8 @@ describe('DO-10 / DO-11 Espaces de travail', () => {
     expect(await screen.findByRole('row', { name: /Projets \/ Chantier Démo/ })).toBeInTheDocument();
     await user.click(screen.getByRole('row', { name: /Direction/ }));
     await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
-    expect(await screen.findByRole('button', { name: `Retirer ${ROLES.admin}` })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Retirer Administrateur' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: new RegExp(ROLES.admin) })).toBeNull();
     // the second "Ajouter" box is Groupes de lecture (right column)
     await user.selectOptions(screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!, ROLES.ventes);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));

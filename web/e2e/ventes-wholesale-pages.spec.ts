@@ -1,0 +1,115 @@
+import { expect, test, type Page } from './settled';
+import { creditRepsServer, REP_CUSTOMERS } from '../src/apps/ventes/wholesale/credit-reps.fixtures';
+import { quotesCreate, quotesUpdate } from '@erp/contract';
+import { TABLE, wholesaleServer } from '../src/apps/ventes/wholesale/fixtures';
+import { defaultOps, mockApi } from './mock-api';
+
+const office = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'partners.edit', 'payments.view', 'credit.manage', 'pricelists.manage', 'catalog.edit'];
+
+async function open(page: Page, route: string, language = 'fr') {
+  await page.goto(`/a/ventes/${route}?lang=${language}`);
+  const content = page.locator('[data-bureau="wholesale"] > .o-content');
+  await expect(content).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  return content;
+}
+
+async function fits(page: Page) {
+  await page.evaluate(() => document.fonts.ready);
+  const overflow = await page.locator('.mo-ws, .mo-ws-panel, .mo-ws-customer, .mo-ws-table').evaluateAll((els) =>
+    els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className),
+  );
+  expect(overflow).toEqual([]);
+}
+
+test('delivery zones: add with Enter, edit and toggle without leaving the list', async ({ page, isMobile }) => {
+  const credit = creditRepsServer();
+  await mockApi(page, { permissions: office, first: credit.entries });
+  const body = await open(page, 'zones-livraison');
+  const add = body.getByRole('textbox', { name: 'Nouvelle zone' });
+  await add.fill('Agdal');
+  await add.press('Enter');
+  const zone = body.getByRole('textbox', { name: 'Zone 3' });
+  await expect(zone).toHaveValue('Agdal');
+  await expect(add).toHaveValue('');
+  await zone.fill('Agdal nord');
+  await fits(page);
+  await body.getByRole('button', { name: 'Enregistrer' }).click();
+  const active = body.getByRole('checkbox', { name: 'Active Agdal nord' });
+  await expect(active).toBeChecked();
+  expect(await active.locator('..').evaluate((label) => label.clientHeight)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+  await active.click();
+  await expect(active).not.toBeChecked();
+  expect(credit.zones.at(-1)).toMatchObject({ name: 'Agdal nord', active: false, position: 3 });
+});
+
+test('credit: reject an invalid threshold, preserve the saved value and submit the correction', async ({ page }) => {
+  const credit = creditRepsServer();
+  await mockApi(page, { permissions: office, first: credit.entries });
+  const body = await open(page, 'alerte-credit');
+  const field = body.getByRole('textbox', { name: 'Orange à partir de' });
+  await expect(field).toHaveValue('80');
+  await field.fill('101');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(field).toHaveAccessibleDescription(/1 à 100/);
+  await expect(body.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await expect(body.getByText('80 %', { exact: true })).toBeVisible();
+  await field.fill('75');
+  await field.press('Enter');
+  await expect(body.getByText('75 %', { exact: true })).toBeVisible();
+  expect(credit.warnPct()).toBe(75);
+  await expect(body.getByRole('status')).toHaveText('Enregistré');
+  await fits(page);
+});
+
+test('scope: own settings stay read-only, inherited access reflects the server response', async ({ page }) => {
+  const credit = creditRepsServer();
+  await mockApi(page, { permissions: office, first: credit.entries });
+  const body = await open(page, 'portee-vendeurs');
+  await expect(body.getByRole('combobox')).toHaveCount(2);
+  const row = body.locator('tr').filter({ hasText: 'Karim Terrain' });
+  await expect(row.locator('td:last-child').getByText('Ses clients', { exact: true })).toBeVisible();
+  await body.getByRole('combobox', { name: 'Clients vus Vendeur terrain' }).selectOption('all');
+  await expect(row.locator('td:last-child').getByText('Tous les clients', { exact: true })).toBeVisible();
+  await expect(row.getByRole('combobox')).toHaveValue('');
+  await fits(page);
+});
+
+for (const lang of ['fr', 'ar']) {
+  test(`customer directory (${lang}): search by zone, clear, and start an order`, async ({ page }) => {
+    const credit = creditRepsServer();
+    const permissions = ['sales.own', 'sale_prices.view', 'chatter.post'];
+    const base = defaultOps({ permissions });
+    const sales = wholesaleServer({ create: base.find((e) => e.op === quotesCreate)!, update: base.find((e) => e.op === quotesUpdate)! });
+    const seen = await mockApi(page, { permissions, first: [...credit.entries, ...sales.entries] });
+    const body = await open(page, 'mes-clients', lang);
+    const name = REP_CUSTOMERS[0]!.name;
+    const customer = body.getByRole('button', { name, exact: true });
+    await expect(customer).toBeVisible();
+    await expect(customer).toHaveAccessibleDescription(lang === 'ar' ? /^قريب من السقف الرصيد المفتوح 800,00\u00a0DH$/ : /^Proche de la limite Solde ouvert 800,00\u00a0DH$/);
+    await expect(customer.locator('.mo-money')).toHaveAttribute('dir', 'ltr');
+    await expect(customer.locator('.mo-money')).toHaveText('800,00 DH');
+    await fits(page);
+    const search = body.getByRole('searchbox');
+    await search.fill('Maârif');
+    await expect(customer).toBeVisible();
+    await expect(body.getByRole('button', { name: REP_CUSTOMERS[1]!.name })).toHaveCount(0);
+    await search.fill('NOMATCH');
+    await body.getByRole('button', { name: lang === 'ar' ? 'مسح البحث' : 'Effacer la recherche' }).click();
+    await expect(search).toHaveValue('');
+    await customer.click();
+    await body.getByRole('button', { name: lang === 'ar' ? 'طلبية جديدة' : 'Nouvelle commande' }).click();
+    await body.getByRole('searchbox').fill(TABLE.code);
+    await body.getByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }).click();
+    await expect(body.getByTestId('rep-price')).toHaveText('100,00 DH');
+    await fits(page);
+    await body.getByRole('button', { name: lang === 'ar' ? 'إرسال إلى المكتب' : 'Envoyer au bureau' }).click();
+    // The confirmation and loading live regions coexist until the submitted draft reopens.
+    await expect(body.getByText(lang === 'ar' ? 'مرسل إلى المكتب' : 'Envoyé au bureau', { exact: true })).toBeVisible();
+    await expect(body.getByRole('status')).toHaveText(lang === 'ar' ? 'تم الإرسال إلى المكتب لتأكيده.' : 'Envoyé au bureau : il le confirmera.');
+    await expect(body.getByTestId('rep-line')).toHaveCount(1);
+    await expect(body.getByRole('button', { name: lang === 'ar' ? 'إرسال إلى المكتب' : 'Envoyer au bureau' })).toHaveCount(0);
+    expect(seen.filter((r) => r.path === '/v1/op/rep.quote_submit')).toHaveLength(1);
+    expect(seen.filter((r) => /customers\.(list|exposure)|quotes\.(confirm|send)/.test(r.path))).toEqual([]);
+  });
+}

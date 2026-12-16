@@ -82,6 +82,14 @@ html[data-customer] [data-form="employes.form"] {
   .o-field__label { font-weight: var(--mo-weight-bold); }
 }
 
+/* The desktop launcher already has an inline gutter. Avoid a second blank
+   space below the sheet so the last label and its field stay together. */
+@media (width >= 48em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="end"]) .o-employee-new > .o-content {
+    padding-block-end: 0;
+  }
+}
+
 /* the face is optional (tester 2026-12-14): only the name carries the required mark */
 .o-employee-new .o-field:has(input:required) .o-field__label::after {
   content: "*";

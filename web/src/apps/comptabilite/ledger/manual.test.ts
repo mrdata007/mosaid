@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankLine, manualAccounts, manualReview, type Draft } from './manual';
+import { blankLine, manualAccounts, manualReview, suggestionLines, type Draft } from './manual';
 
 const detail = { id: 'd', code: '6111', name: 'TEST', active: true, isGroup: false, technical: false,
   fromTemplate: true, parentId: null, isNonDeductible: false, partnerKind: null };
@@ -18,6 +18,22 @@ const check = (patch: Partial<Draft>) => manualReview({ ...draft, ...patch }, ac
 const first = draft.lines[0]!, second = draft.lines[1]!;
 
 describe('OD authoring', () => {
+  it('loads only eligible draft accounts and keeps exact centimes for manual review', () => {
+    const odChart = [{ ...detail, code: '61254' }, { ...detail, code: '61251', id: 'c' }];
+    const od = manualAccounts(odChart, [], true);
+    const proposal = { id: 'draft', date: today, debitAccountId: 'd', creditAccountId: 'c', amountCentimes: 1 };
+    const lines = suggestionLines(proposal, od)!;
+    expect(lines.map(x => [x.account, x.debit, x.credit])).toEqual([['61254', '0,01', ''], ['61251', '', '0,01']]);
+    expect(manualReview({ ...draft, lines, label: '' }, od, today, null).input).toBeNull();
+    expect(manualReview({ ...draft, lines }, od, today, null).input?.lines).toEqual([
+      { accountId: 'd', debit: 1 }, { accountId: 'c', credit: 1 },
+    ]);
+    expect(suggestionLines(proposal, accounts)).toBeNull();
+    expect(suggestionLines(proposal, manualAccounts(odChart, [rule], true))).toBeNull();
+    expect(suggestionLines({ ...proposal, debitAccountId: 'other' }, od)).toBeNull();
+    expect(suggestionLines({ ...proposal, amountCentimes: 9999999999999 }, od)?.[0]?.debit).toBe('99999999999,99');
+  });
+
   it('matches integer centimes, sends only the populated side, trims the reference and posts by account id', () => {
     expect(check({}).input).toEqual({
       date: today, label: 'Écart', ref: 'OD-1', journal: 'OD', cashCountId: null,

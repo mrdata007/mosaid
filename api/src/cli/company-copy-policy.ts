@@ -90,6 +90,7 @@ export const skippedTables = {
     'collection_reminders',
     'collection_reminder_invoices',
     'app.money_contacts', // Private conversations and promises never follow a company copy.
+    'app.money_email_claims', // A one-use approval and its outbox receipt stay in the source company.
     'demo_requests',
     // 1457: e-mail events waiting for n8n (welcome, payment, new device, demo lead ...): one person's and one company's mail trail; never copied
     'app.lifecycle_event_outbox',
@@ -117,6 +118,8 @@ export const skippedTables = {
     'inbox_upload_links',
     // 1310: Mosaid IA proposals wait for a person of the live company; a test copy starts with none
     'ai_drafts',
+    // 1553: only the live company reviews OD suggestions. Posted entries are copied separately.
+    'ledger_od_drafts',
     // 1535: Mosaid IA agent threads, traces and pending actions belong to the live company's users; a test copy starts with none
     'agent_threads',
     'agent_steps',

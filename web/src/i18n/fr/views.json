@@ -117,6 +117,7 @@
     "groupRow": "{{label}} ({{count}})",
     "noGroup": "Aucun",
     "activity": "Activités",
+    "sortBy": "Trier par",
     "sortAsc": "Trier par ordre croissant",
     "sortDesc": "Trier par ordre décroissant",
     "emptyStart": "Ajoutez le premier enregistrement.",
@@ -193,6 +194,7 @@
     "tabs": "Onglets",
     "more": "Plus",
     "removeTag": "Retirer {{tag}}",
+    "unnamedTag": "Étiquette {{position}}",
     "addTag": "Ajouter",
     "datePlaceholder": "jj/mm/aaaa",
     "chooseFile": "Choisir un fichier",
@@ -448,6 +450,7 @@
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",
+    "locked": "Lecture seule",
     "readOnly": "Ne peut pas encore être modifié depuis cette page.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."
   },

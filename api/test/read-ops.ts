@@ -25,6 +25,7 @@ export const READ_OPS = new Set([
   'ledger.vat_review',
   'ledger.vat_deductions',
   'ledger.vat_deductions_csv',
+  'ledger.od_drafts',
   'ledger.periods',
   'ledger.checks',
   'ledger.partner_checks',
@@ -101,6 +102,7 @@ export const READ_OPS = new Set([
   'install_app.status',
   // W5-2 (1190-1192) cash forecast reads
   'cash_forecast.get',
+  'money.bank_gaps',
   'money.cash_thirteen_weeks',
   'cash_recurring.list',
   'roles.list',
@@ -351,7 +353,9 @@ export const READ_OPS = new Set([
   'prices.for_line',
   'discount_limits.list',
   // Wholesale G5 (0167)
+  'money.tax_social',
   'money.instrument_exposure',
+  'money.margins',
   'instruments.list',
   'instruments.rejection_reasons', // W4-7b (1185)
   'instruments.totals', // 1486

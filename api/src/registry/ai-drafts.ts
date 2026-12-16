@@ -19,7 +19,7 @@ const legalJson = (o: Record<string, unknown>): string =>
 
 export const AI_DRAFTS_ENTRIES: readonly RegistryEntry[] = [
   registerOp(aiDraftsTransferCreate, {
-    sql: `SELECT app.ai_draft_transfer_create($1, $2, $3, $4::jsonb, $5)::text AS id`,
+    sql: `SELECT app.ai_draft_transfer_create_once($1, $2, $3, $4::jsonb, $5)::text AS id`,
     params: (i) => [
       i.clientEventId,
       i.fromLocationId,

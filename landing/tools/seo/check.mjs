@@ -150,6 +150,12 @@ for (const p of indexable) {
     if (!graphTypes.has('Article')) fail(p.file, 'article structured data missing Article');
     if (!graphTypes.has('BreadcrumbList')) fail(p.file, 'article structured data missing BreadcrumbList');
   }
+  if (p.file === 'mosaid-finance.html' || p.file === 'ar-mosaid-finance.html') {
+    if (!graphTypes.has('FAQPage')) fail(p.file, 'Mosaid Finance structured data missing FAQPage');
+    for (const [lang, file] of [['fr', 'mosaid-finance.html'], ['ar', 'ar-mosaid-finance.html']]) {
+      if (!p.alternates.some(([l, href]) => l === lang && href === urlOf(file))) fail(p.file, `missing Mosaid Finance hreflang ${lang}`);
+    }
+  }
 }
 
 // Every local link and picture leads somewhere.

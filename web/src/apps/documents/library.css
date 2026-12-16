@@ -332,6 +332,30 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
   }
 }
 
+/* In landscape the file grid needs its full height. Keep the launcher beside
+   the panes instead of taking a row from every one of them. */
+@media (width >= 48em) and (height < 36em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root) .o-action-manager:has(.o-docs[data-bureau="library"]) {
+    padding-block-end: 0;
+  }
+
+  html[data-customer] .o-docs[data-bureau="library"] {
+    --bureau-gap: var(--mo-s-3);
+    > .o-cp { padding-block: var(--mo-s-3); }
+    .o-docs__body { padding-block-end: var(--mo-s-3); }
+    .o-docs__card { gap: var(--mo-s-3); padding: var(--mo-s-4); }
+  }
+
+  html[data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) .o-docs[data-bureau="library"] .o-docs__body {
+    padding-inline-end: var(--mo-scroll-clearance);
+  }
+  @media (width < 64em) {
+    html[data-customer] .o-webclient:has(.mo-asst-root[data-side="start"]) .o-docs[data-bureau="library"] .o-docs__body {
+      padding-inline-start: var(--mo-scroll-clearance);
+    }
+  }
+}
+
 html[data-customer] [data-bureau="list"][data-list^="documents."] {
   .o-searchview__box { min-block-size: var(--bureau-hit); }
   .o-status-tabs .o-status-tabs__chip {

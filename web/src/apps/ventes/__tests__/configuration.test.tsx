@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { i18n } from '../../../i18n';
+import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -75,6 +75,46 @@ describe('values', () => {
     expect(unitSaveInput({ code: ' kg ' }, null)).toEqual({ code: 'kg' });
     expect(unitSaveInput({ code: 'kg' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id });
     expect(unitSaveInput({ code: 'Kilogramme ' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id, code: 'Kilogramme' });
+  });
+
+  it('isolates percentages within the Arabic rate list and preserves company labels', async () => {
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      expect(vatRatesText([
+        { rateBp: 0, label: 'Exonéré', active: true },
+        { rateBp: 1000, label: 'Réduit', active: true },
+        { rateBp: 1400, label: null, active: true },
+        { rateBp: 2000, label: null, active: true },
+      ])).toBe('\u206620 %\u2069، \u206614 %\u2069 (غير معمول بها في 2026)، Réduit (\u206610 %\u2069)، معفى (\u20660 %\u2069)');
+    } finally {
+      await setLanguage(initial);
+    }
+  });
+
+  it('keeps the actual rate when a company label contains a different whole or decimal percentage', () => {
+    const zero = (label: string) => vatRatesText([{ rateBp: 0, label, active: true }]);
+    expect(zero('Remise 20 %')).toBe('Remise 20 % (0 %)');
+    expect(zero('Remise 10,0 %')).toBe('Remise 10,0 % (0 %)');
+    expect(zero('Remise 10.0%')).toBe('Remise 10.0% (0 %)');
+    expect(zero('Exonération 0\u00a0%')).toBe('Exonération 0\u00a0%');
+    expect(vatRatesText([{ rateBp: 1000, label: 'TVA 10%', active: true }])).toBe('TVA 10%');
+  });
+
+  it('uses Western digits in company labels for both languages without changing the original label', async () => {
+    const initial = currentLanguage();
+    const custom = { rateBp: 1000, label: 'قطاع \u0662', active: true };
+    try {
+      await setLanguage('fr');
+      expect(vatRatesText([custom])).toBe('\u2068قطاع 2\u2069 (10 %)');
+      await setLanguage('ar');
+      expect(vatRatesText([custom])).toBe('قطاع 2 (\u206610 %\u2069)');
+      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('\u2068Remise 20 %\u2069 (\u20660 %\u2069)');
+      expect(vatRatesText([{ rateBp: 1000, label: 'نسبة \u06f1\u06f0\u066a', active: true }])).toBe('\u2068نسبة 10\u066a\u2069');
+      expect(custom.label).toBe('قطاع \u0662');
+    } finally {
+      await setLanguage(initial);
+    }
   });
 
   it('vatRatesText: active rates only, highest first, the label with its rate', () => {
@@ -223,7 +263,9 @@ describe('Paramètres › Facturation (V8, read-only)', () => {
     const live = screen.getByRole('checkbox', { name: 'Facturation en service' });
     expect(live).not.toBeChecked();
     expect(live).toBeDisabled();
-    expect(screen.getAllByText('Ne peut pas encore être modifié depuis cette page.')).toHaveLength(2);
+    expect(screen.getAllByText('Lecture seule')).toHaveLength(2);
+    expect(ttc).toHaveAccessibleDescription(/Lecture seule/);
+    expect(live).toHaveAccessibleDescription(/Lecture seule/);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);

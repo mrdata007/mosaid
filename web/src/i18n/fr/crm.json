@@ -186,6 +186,12 @@
     "newStage": "+ Étape"
   },
   "stages": {
+    "description": "L’ordre des étapes détermine celui des colonnes du tableau des opportunités.",
+    "loadFailed": "Impossible de charger les étapes.",
+    "display": "Affichage",
+    "expanded": "Dépliée",
+    "outcome": "Opportunité",
+    "order": "Déplacer",
     "name": "Nom de l'étape",
     "folded": "Repliée",
     "isWon": "Étape gagnée",
@@ -201,14 +207,18 @@
     "downGlyph": "↓"
   },
   "tags": {
+    "description": "Les étiquettes permettent de repérer et de regrouper les opportunités.",
+    "loadFailed": "Impossible de charger les étiquettes.",
     "name": "Nom de l'étiquette",
     "color": "Couleur",
     "edit": "Modifier l'étiquette",
     "new": "Nouvelle étiquette",
     "emptyTitle": "Aucune étiquette",
-    "emptyHelp": "Les étiquettes classent vos opportunités."
+    "emptyHelp": "Créez une étiquette pour regrouper vos opportunités."
   },
   "reasons": {
+    "description": "Seuls les motifs actifs sont proposés quand vous marquez une opportunité comme perdue.",
+    "loadFailed": "Impossible de charger les motifs de perte.",
     "name": "Motif",
     "active": "Actif",
     "useCount": "Opportunités",
@@ -217,7 +227,7 @@
     "yes": "Oui",
     "no": "Non",
     "emptyTitle": "Aucun motif de la perte",
-    "emptyHelp": "Les motifs expliquent pourquoi une opportunité a été perdue."
+    "emptyHelp": "Ajoutez un motif pour indiquer pourquoi une opportunité a été perdue."
   },
   "colors": {
     "0": "Sans couleur",

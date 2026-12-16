@@ -31,24 +31,25 @@
 }
 
 .mo-asst-root {
+  --asst-button-size: calc(var(--mo-s-10) + var(--mo-s-3));
   position: fixed;
-  inset-block-end: calc(20px + env(safe-area-inset-bottom, 0px));
-  inset-inline-end: 16px;
+  inset-block-end: calc(var(--mo-s-6) + env(safe-area-inset-bottom, 0rem));
+  inset-inline-end: var(--mo-s-5);
   z-index: 250;
   pointer-events: none;
 }
 
 .mo-asst-root[data-side="start"] {
   inset-inline-end: auto;
-  inset-inline-start: 16px;
+  inset-inline-start: var(--mo-s-5);
 }
 
 .mo-asst-fab {
   position: relative;
   display: inline-grid;
   place-items: center;
-  inline-size: 56px;
-  block-size: 56px;
+  inline-size: var(--asst-button-size);
+  block-size: var(--asst-button-size);
   padding: 0;
   border: 2px solid var(--mo-indigo-100, #e0ddff);
   border-radius: 50%;
@@ -114,17 +115,35 @@
   background: var(--mo-ok, #16a34a);
 }
 
-/* The button is mounted (Shell Frame): every screen's scroller ends with the reserved room. */
-.o-webclient:has(.mo-asst-root) :is(.o-content, .o-home, .o-offers) {
-  padding-block-end: calc(20px + 56px + 12px + env(safe-area-inset-bottom, 0px));
+/* Reserve the edge in use. On a wide screen the start edge belongs to the rail. */
+@media (width >= 48em) {
+  .o-webclient:has(.mo-asst-root) :is(.o-content, .o-home, .o-offers) {
+    padding-block-end: calc(var(--mo-s-11) + var(--mo-s-7) + env(safe-area-inset-bottom, 0rem));
+  }
+  [data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) :is(.o-content, .o-home, .o-offers) {
+    padding-inline-end: calc(var(--mo-s-11) + var(--mo-s-5) + var(--mo-s-1));
+  }
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="end"]) [data-bureau="form"][data-form] > .o-content {
+    padding-inline-end: var(--mo-s-11);
+  }
 }
 
-/* UI-05: on desktop, keep a dedicated inline-end lane on the content scroller for the floating FAB so it never
-   covers right-aligned amounts, sliders, status badges, or the last table column (FR right edge, AR left edge),
-   while leaving the top header and app section bar at full width. */
-@media (width >= 48em) {
-  [data-customer] .o-webclient:has(.mo-asst-root:not([data-side="start"])) :is(.o-content, .o-home, .o-offers) {
-    padding-inline-end: calc(16px + 56px + 10px);
+@media (48em <= width < 64em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="start"]) :is(.o-content, .o-home, .o-offers) {
+    padding-inline-start: var(--mo-s-11);
+  }
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="end"]) .o-list-view[data-bureau] > .o-content {
+    padding-inline-end: var(--mo-s-11);
+  }
+}
+
+@media (width >= 64em) {
+  [data-customer] .o-webclient:has(.mo-asst-root[data-side="start"]) .design-rail {
+    padding-block-end: calc(var(--mo-s-11) + var(--mo-s-4) + env(safe-area-inset-bottom, 0rem));
+  }
+  [data-customer] .o-webclient:has(.design-rail) .mo-asst-root[data-side="start"] {
+    inset-inline-start: calc(var(--design-gap) + (var(--design-rail) - var(--asst-button-size)) / 2);
+    inset-block-end: calc(var(--design-gap) + var(--mo-s-2) + env(safe-area-inset-bottom, 0rem));
   }
 }
 
@@ -171,38 +190,27 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   50% { transform: translateY(-4px); }
 }
 
-/* UX-04: On phone (< 48em):
-   - Hide the floating Mosaid IA FAB on screens with a sticky bottom action bar (Pointage roll call,
-     record forms with a pinned primary action, Calculateur wizard, Vérification bulk bar, or any
-     open modal dialog) so it never covers Signer / Enregistrer / Confirmer / modal actions.
-   - On all other scrollable phone screens (lists, Accueil, Balance âgée, /apps, /abonnement, /profil),
-     keep the FAB tucked in the bottom-end corner and reserve 84 px + safe-area bottom clearance so
-     scrolling reveals every last money figure and KPI card cleanly above the FAB. */
+/* Keep the phone button outside the scroller, on the logical side chosen by the user. */
 @media (width < 48em) {
   .o-assistant-shortcut svg { display: none; }
 
-  .mo-asst-root {
-    inset-block-end: calc(16px + env(safe-area-inset-bottom, 0px));
-    inset-inline-end: 14px;
-  }
-
-  .o-webclient:has(.mo-asst-root) :is(.o-content, .o-home, .o-offers) {
-    padding-block-end: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* The inset, button and gap are shared by the panel and the page behind it. */
+  /* The last flex item reserves space even when a nested list scrolls independently.
+     A dialog or pinned save bar hides the button and releases its space automatically. */
   .o-webclient:has(.mo-asst-root) {
-    --asst-phone-clearance: calc(var(--mo-s-5) + var(--mo-s-10) + 2 * var(--mo-s-3) + env(safe-area-inset-bottom, 0rem));
+    --asst-phone-clearance: calc(var(--mo-s-11) + var(--mo-s-6) + env(safe-area-inset-bottom, 0rem));
   }
-
-  /* Nested lists scroll independently. Keep their viewport clear until the closing panel unmounts. */
-  [data-customer] .o-webclient:has(.mo-asst-panel) .o-action-manager {
-    margin-block-end: var(--asst-phone-clearance);
+  .mo-asst-root {
+    position: relative;
+    inset: auto;
+    flex: 0 0 var(--asst-phone-clearance);
+    align-self: flex-end;
+    padding-block-start: var(--mo-s-4);
+    margin-inline: var(--mo-s-3);
   }
 
   .mo-asst-root[data-side="start"] {
-    inset-inline-end: auto;
-    inset-inline-start: 14px;
+    inset-inline: auto;
+    align-self: flex-start;
   }
 
   body:has(
@@ -214,6 +222,17 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   ) :is(.mo-asst-root, .o-assistant-slot),
   body:has(.o-dialog) .mo-asst-root:not(:has(.o-dialog)) {
     display: none;
+  }
+}
+
+/* On short phones use the header launcher. A second button can leave only the
+   sticky table header visible. Keep the safe area and the panel in the DOM. */
+@media (width < 48em) and (height < 34rem) {
+  .o-webclient:has(.o-assistant-shortcut) {
+    --asst-phone-clearance: env(safe-area-inset-bottom, 0rem);
+
+    .mo-asst-root { padding-block-start: 0; }
+    .mo-asst-fab { display: none; }
   }
 }
 

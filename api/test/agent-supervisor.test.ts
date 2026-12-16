@@ -438,3 +438,52 @@ describe('Mosaid IA supervisor', () => {
     await expect(planTurn(transcript([resolve(), quote()]).ask, message, undefined, restricted)).rejects.toThrow('op_not_allowed');
   });
 });
+
+it.each([
+  ['Crée le fournisseur Atlas Menuiserie.', 'Atlas Menuiserie'],
+  ['أنشئ مورداً باسم سوق الورد.', 'سوق الورد'],
+  ['زيد مورد سميتو دار الزليج.', 'دار الزليج'],
+])('binds only the explicitly named supplier without model input (%s)', async (text, name) => {
+  const { ask, events } = transcript([]);
+  expect(await planTurn(ask, text, undefined, tools)).toEqual({
+    agent: 'accounting_clerk', steps: [{ tool: 'erp.create_supplier', input: { name } }],
+  });
+  expect(events).toEqual([]);
+  await expect(planTurn(ask, text, undefined, new Map())).rejects.toThrow('op_not_allowed');
+});
+
+it('binds an explicit purchase request only to the current supplier, without model planning', async () => {
+  const text = 'Prépare une demande de prix pour ce fournisseur avec 2 S1 à 15,50 DH HT par unité TVA 20%.';
+  const { ask, events } = transcript([]);
+  const page = { app: 'achats', action: 'fournisseurs', recordId };
+  for (const other of [undefined, invoice, customer, { ...page, recordId: 'invalid' }]) {
+    await expect(planTurn(ask, text, other, tools)).rejects.toThrow('record');
+  }
+  await expect(planTurn(ask, text, page, new Map())).rejects.toThrow('op_not_allowed');
+  expect(await planTurn(ask, text, page, tools)).toEqual({
+    agent: 'accounting_clerk', steps: [{ tool: 'erp.draft_purchase_order', input: { supplierId: recordId, request: text } }],
+  });
+  expect(events).toEqual([]);
+});
+
+describe('payment proposals on the current invoice', () => {
+  const message = 'Propose un encaissement de 125,50 DH en espèces pour cette facture.';
+  it('binds the amount and current record without sending details for planning', async () => {
+    const { ask, events } = transcript([]);
+    const routes: string[] = [];
+    expect(await planTurn(ask, message, invoice, tools, async agent => { routes.push(agent); })).toEqual({
+      agent: 'accounting_clerk', steps: [{ tool: 'erp.propose_payment',
+        input: { invoiceId: recordId, method: 'cash', amountCentimes: 12550, paidOn: 'today' } }],
+    });
+    expect(events).toEqual([]);
+    expect(routes).toEqual(['accounting_clerk']);
+  });
+  it('fails closed for other pages, missing invoice or unavailable tool', async () => {
+    const { ask, events } = transcript([]);
+    for (const page of [customer, order, undefined, { ...invoice, recordId: 'bad' }]) {
+      await expect(planTurn(ask, message, page, tools)).rejects.toThrow('record');
+    }
+    await expect(planTurn(ask, message, invoice, new Map())).rejects.toThrow('op_not_allowed');
+    expect(events).toEqual([]);
+  });
+});

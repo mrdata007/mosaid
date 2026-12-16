@@ -1,4 +1,4 @@
-import { ledgerAccounts, ledgerPostManual, ledgerRules } from '@erp/contract';
+import { ledgerAccounts, ledgerOdDrafts, ledgerPostManual, ledgerRules } from '@erp/contract';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate } from 'react-router';
 import { useOp } from '../../../api/query';
@@ -11,13 +11,15 @@ import { PartnerPicker } from '../../partner-pick';
 import type { LabelKey } from '../../registry';
 import { todayIso } from '../money';
 import { messageKey, useLedgerCommand } from './commands';
-import { blankLine, manualAccounts, manualReview, type DraftLine } from './manual';
+import { blankLine, manualAccounts, manualReview, suggestionLines, type DraftLine } from './manual';
 import { reportUrl, type Range } from './model';
 
 const k = (key: string) => ('compta:books.manual.' + key) as LabelKey;
 const amount = (value: bigint) => <bdi dir="ltr">{formatBigIntMoney(value)}</bdi>;
 
 export function ManualEntry({ start, range }: { start: string | null; range: Range }) {
+  const drafts = useOp(ledgerOdDrafts, {});
+  const [draftId, setDraftId] = useState<string | null>(null);
   const chart = useOp(ledgerAccounts, {});
   const rules = useOp(ledgerRules, {});
   const partners = usePermissions().has('partners.view');
@@ -35,7 +37,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
   const [lines, setLines] = useState(() => [blankLine(1), blankLine(2)]);
   const next = useRef(3);
   const [tried, setTried] = useState(false);
-  const dirty = typed !== initialDay || !!title || !!reference || lines.some(r => r.account || r.debit || r.credit);
+  const dirty = !!draftId || typed !== initialDay || !!title || !!reference || lines.some(r => r.account || r.debit || r.credit);
   const blocker = useBlocker(() => !submitted.current && (dirty || cmd.busy));
   const review = manualReview({ date: typed, ref: reference, label: title, lines }, accounts, todayIso(), start);
   const refusal = messageKey(cmd.error);
@@ -49,7 +51,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
     const input = review.input;
     if (!input || cmd.busy || submitted.current) return;
     await cmd.run(JSON.stringify(input), k('done'), async clientEventId => {
-      const entry = await cmd.client.callOp(ledgerPostManual, { ...input, clientEventId });
+      const entry = await cmd.client.callOp(ledgerPostManual, { ...input, clientEventId: draftId ?? clientEventId });
       submitted.current = true;
       const month = { from: input.date.slice(0, 7) + '-01', to: input.date };
       void nav(reportUrl('journal-cgnc', month, { entry: entry.id }), { replace: true });
@@ -62,6 +64,30 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
     <section className="mo-od">
       <h2>{[label('compta:dashboard.newEntry'), label('compta:dashboard.misc')].join(' · ')}</h2>
       <p>{label(k('guide'))}</p>
+      {draftId ? <p role="status">{label(k('draftLoaded'))}</p> : !dirty && lines.length === 2 && <>
+        {drafts.isError && <ErrorState error={drafts.error} onRetry={() => void drafts.refetch()} />}
+        {!!drafts.data?.length && <details>
+          <summary>{label(k('drafts'))}</summary>
+          {drafts.data.map(d => {
+            const rows = suggestionLines(d, accounts);
+            if (!rows) return null;
+            return <div key={d.id} className="o-pf-bar">
+              <bdi dir="ltr">{d.date}</bdi>
+              <span>{label('compta:books.debit')} <bdi dir="ltr">{rows[0]!.account}</bdi></span>
+              <span>{label('compta:books.credit')} <bdi dir="ltr">{rows[1]!.account}</bdi></span>
+              {amount(BigInt(d.amountCentimes))}
+              <button type="button" className="o-btn o-btn--secondary" disabled={cmd.busy} onClick={() => {
+                setDraftId(d.id);
+                setDate(d.date);
+                setTyped(d.date);
+                setLines(rows);
+                setTried(false);
+                cmd.clearError();
+              }}>{label(k('loadDraft'))}</button>
+            </div>;
+          })}
+        </details>}
+      </>}
       <datalist id={id + '-chart'}>
         {[...accounts.values()].map(a => <option key={a.id} value={a.code}>{a.name}</option>)}
       </datalist>

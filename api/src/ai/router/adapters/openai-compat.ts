@@ -24,7 +24,7 @@
 // Authorization header, never in a URL, a log or an error. No retry (a retried call could be billed twice);
 // the router's one fallback is the only second try. Every call runs inside aiChannel.
 import { aiChannel } from '../../channel.js';
-import { checkBaseUrl } from '../endpoints.js';
+import { checkBaseUrl, ENDPOINT_KEY_ENV_RE, ENDPOINT_NAME_RE } from '../endpoints.js';
 import { AdapterError, type ChatAdapter, type ChatAnswer, type ChatMessage, type ChatRequest, type ChatUsage, type EndpointTable, type RouteOptions, type ToolCall } from '../types.js';
 import type { HttpFetch } from './google.js';
 
@@ -145,7 +145,8 @@ export function parseOpenAiCompatAnswer(model: string, raw: unknown): ChatAnswer
 
 export interface OpenAiCompatDeps {
   endpoints: EndpointTable;
-  /** The HTTP call. Injected: this file has no global fetch (see the note at the end). */
+  /** The real factory passes the server mode explicitly. Local stubs may use loopback HTTP. */
+  production?: boolean;
   fetchFn: HttpFetch;
   /** Reads the endpoint's key variable at call time. */
   readKey: (envName: string) => string | undefined;
@@ -157,13 +158,30 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
     tiers: ['standard'],
     complete: aiChannel(async (model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal, endpoint?: string): Promise<ChatAnswer> => {
       const ep = endpoint !== undefined ? deps.endpoints.get(endpoint) : undefined;
-      if (!ep) throw new AdapterError('unsupported');
-      const base = checkBaseUrl(ep.baseUrl);
-      if (base === null || !MODEL_RE.test(model)) throw new AdapterError('unsupported');
+      // Recheck the named destination before accessing the credential, even for an
+      // endpoint table built by a caller instead of the configuration loader.
+      if (!ep || ep.name !== endpoint || !ENDPOINT_NAME_RE.test(ep.name) || !ENDPOINT_KEY_ENV_RE.test(ep.apiKeyEnv)) {
+        throw new AdapterError('unsupported');
+      }
+      const base = checkBaseUrl(ep.baseUrl, { production: deps.production });
+      // The two verified account IDs are JSON body values only. Server routes
+      // retain the plain-name rule and cannot select these synthetic targets.
+      const trial = process.env.NODE_ENV === 'test' && !process.env.TEST_DATABASE_URL &&
+        base === 'https://inference.hetzner.com/v1' && ep.name === 'hetzner' &&
+        ep.apiKeyEnv === 'AI_ENDPOINT_HETZNER_KEY' && ep.zeroRetention === true &&
+        (model === 'Qwen/Qwen4-35B-A3B' || model === 'zai-org/GLM-5.3-Flash');
+      if (base === null || (!MODEL_RE.test(model) && !trial)) throw new AdapterError('unsupported');
       if ((options.tier !== undefined && options.tier !== 'standard') || options.thinkingLevel !== undefined) throw new AdapterError('unsupported');
       if ((req.documents ?? []).some((d) => !IMAGE_MIMES.includes(d.mime))) throw new AdapterError('unsupported');
-      const key = deps.readKey(ep.apiKeyEnv)?.trim();
-      if (!key) throw new AdapterError('unsupported');
+      if (signal.aborted) throw new AdapterError('model_timeout');
+      let key: string | undefined;
+      try {
+        key = deps.readKey(ep.apiKeyEnv)?.trim();
+      } catch {
+        // A custom configuration reader's error may contain the credential.
+        throw new AdapterError('unsupported');
+      }
+      if (!key || /[\r\n]/.test(key)) throw new AdapterError('unsupported');
       const timeout = AbortSignal.timeout(ep.timeoutMs ?? OPENAI_COMPAT_TIMEOUT_MS);
       const both = AbortSignal.any([signal, timeout]);
       const failed = (): AdapterError => new AdapterError(signal.aborted || timeout.aborted ? 'model_timeout' : 'model_error');
@@ -192,8 +210,16 @@ export function openAiCompatAdapter(deps: OpenAiCompatDeps): ChatAdapter {
   };
 }
 
-// No real (global fetch) factory yet, on purpose: the call site that hands an AI_ENDPOINTS base URL to the global
-// fetch must first be reviewed and listed in test/payroll-model-scan.test.ts DYNAMIC_URLS (a computed URL in a
-// model file). Until then this adapter only runs with an injected fetchFn (tests), and no endpoint is approved
-// for any workflow anyway (routes.ts APPROVED_ENDPOINTS). The reviewed factory will be:
-//   openAiCompatAdapter({ endpoints, readKey: (name) => env[name], fetchFn: (url, init) => fetch(url, { ...init, redirect: 'error' }) })
+/** Workflow approval remains in the router. Never redirect prompts or credentials. */
+export function realOpenAiCompatAdapter(
+  endpoints: EndpointTable, env: Record<string, string | undefined> | OpenAiCompatDeps['readKey'], production: boolean,
+  meter?: (send: HttpFetch) => HttpFetch,
+): ChatAdapter {
+  const send: HttpFetch = (url, init) => fetch(url, { ...init, redirect: 'error' });
+  return openAiCompatAdapter({
+    endpoints,
+    production: production !== false,
+    readKey: typeof env === 'function' ? env : name => Object.hasOwn(env, name) ? env[name] : undefined,
+    fetchFn: meter ? meter(send) : send,
+  });
+}

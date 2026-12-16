@@ -3,6 +3,8 @@ import { moneyReceivables, moneyReceivableCheck, moneyRecordContact, type Receiv
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { usePermissions } from '../../shell/context';
+import { EmailReminder } from './EmailReminder';
 import { formatBigIntMoney, formatNumber0 } from '../../i18n/format';
 import { normalizeDigits } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
@@ -12,7 +14,7 @@ import './receivables.css';
 
 const DOT = ' · ';
 const SP = ' ';
-type Notice = 'saved' | 'unconfirmed' | 'changed' | 'error';
+type Notice = 'saved' | 'unconfirmed' | 'changed' | 'error' | 'sent' | 'unknown' | 'failed';
 
 // Imported contacts can contain free text. Never extract a number from that text or
 // infer a foreign dialling code from ambiguous digits.
@@ -25,11 +27,12 @@ function destination(phone: string | null) {
   return '+' + digits;
 }
 
-function Contact({ row, today, reload }: { row: ReceivableRow; today: string; reload: (notice: Notice) => void }) {
+function Contact({ row, today, reload, email }: { row: ReceivableRow; today: string; reload: (notice: Notice) => void; email: boolean }) {
   const { t } = useTranslation('accueil');
   const client = useApiClient();
   const phone = destination(row.phone);
-  const [channel, setChannel] = useState<'call' | 'whatsapp'>('call');
+  const owner = usePermissions().has('finance:owner');
+  const [channel, setChannel] = useState<'call' | 'whatsapp' | 'email'>(email && owner ? 'email' : 'call');
   const [text, setText] = useState(() => t('moneyReceivables.script', {
     reference: '\u2068' + (row.reference || t(`moneyReceivables.${row.kind}`)) + '\u2069',
     amount: '\u2066' + formatBigIntMoney(row.openCentimes) + '\u2069',
@@ -41,6 +44,7 @@ function Contact({ row, today, reload }: { row: ReceivableRow; today: string; re
   useEffect(() => () => pending.current?.abort(), []);
 
   async function act(action: 'open' | 'copy' | 'record') {
+    if (channel === 'email') return;
     if (pending.current || (action === 'record' && !date.current?.reportValidity())) return;
     const check = new AbortController();
     pending.current = check;
@@ -81,11 +85,13 @@ function Contact({ row, today, reload }: { row: ReceivableRow; today: string; re
   return (
     <fieldset disabled={busy} className="o-receivables__contact" aria-busy={busy}>
       <label>{t('moneyReceivables.method')}
-        <select value={channel} onChange={e => setChannel(e.currentTarget.value === 'call' ? 'call' : 'whatsapp')}>
+        <select value={channel} onChange={e => setChannel(e.currentTarget.value === 'email' ? 'email' : e.currentTarget.value === 'call' ? 'call' : 'whatsapp')}>
           <option value="call">{t('moneyReceivables.channel.call')}</option>
           <option value="whatsapp">{t('moneyReceivables.channel.whatsapp')}</option>
+          {owner && <option value="email">{t('moneyReceivables.channel.email')}</option>}
         </select>
       </label>
+      {channel === 'email' ? owner && <EmailReminder row={row} reload={reload} /> : <>
       <label>{t('moneyReceivables.draft')}
         <textarea dir="auto" rows={4} value={text} onChange={e => { setText(e.currentTarget.value); setFeedback(null); }} />
       </label>
@@ -101,15 +107,25 @@ function Contact({ row, today, reload }: { row: ReceivableRow; today: string; re
       <button type="button" className="o-btn o-btn--secondary" onClick={() => void act('record')}>
         {t(channel === 'call' ? 'moneyReceivables.recordCall' : 'moneyReceivables.recordMessage')}
       </button>
+      </>}
     </fieldset>
   );
 }
 
 export function Receivables() {
   const { t, i18n } = useTranslation('accueil');
-  const [pages, setPages] = useState<(string | null)[]>([null]);
-  const [expanded, setExpanded] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  // A proposal can select an existing visible row. It cannot request or confirm a send.
+  const [proposal] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = (key: string) => {
+      const value = params.get(key);
+      return value && /^[a-f0-9]{64}$/.test(value) ? value : null;
+    };
+    return { revision: token('reminder'), after: token('after') };
+  });
+  const [pages, setPages] = useState<(string | null)[]>(proposal.revision && proposal.after ? [null, proposal.after] : [null]);
+  const [expanded, setExpanded] = useState(!!proposal.revision);
+  const [editing, setEditing] = useState<string | null>(proposal.revision);
   const [notice, setNotice] = useState<Notice | null>(null);
   const after = pages.at(-1) ?? null;
   const { data, isFetching, isPaused, error, refetch } = useOp(moneyReceivables, { after }, { retry: false });
@@ -144,7 +160,7 @@ export function Receivables() {
         <h2>{t('moneyReceivables.title')}</h2>
         <button className="o-btn o-btn--secondary" type="button" onClick={() => reload(null)}>{t('weekly.refresh')}</button>
       </header>
-      {notice && <p role={notice === 'saved' ? 'status' : 'alert'}>{t(`moneyReceivables.${notice}`)}</p>}
+      {notice && <p role={notice === 'saved' || notice === 'sent' ? 'status' : 'alert'}>{t(`moneyReceivables.${notice}`)}</p>}
       {data.state === 'empty' || data.totalCentimes === null ? <p>{t('moneyReceivables.empty')}</p> : <>
         <div className="o-receivables__bar">
           <div>
@@ -181,7 +197,7 @@ export function Receivables() {
                     <button type="button" className="o-btn o-btn--secondary" aria-expanded={active} onClick={() => setEditing(active ? null : row.revision)}>
                       {t(active ? 'moneyReceivables.close' : 'moneyReceivables.prepare')}
                     </button>
-                    {active && <Contact key={row.revision + i18n.language} row={row} today={data.today} reload={reload} />}
+                    {active && <Contact key={row.revision + i18n.language} row={row} today={data.today} reload={reload} email={row.revision === proposal.revision} />}
                   </>}
                 </li>
               );
