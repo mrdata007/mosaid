@@ -60,6 +60,18 @@ describe('0850 text chat SQL', () => {
     const neon = await t.asAdmin((q) => q<{ i: string; o: string }>(`SELECT usd_in::text AS i, usd_out::text AS o FROM app._ai_price('gemini-4-neon', 0)`));
     expect(neon[0]!).toMatchObject({ i: '3', o: '15' });
 
+    await t.db.exec(readFileSync(new URL('../migrations/1545_hetzner_model_prices.sql', import.meta.url), 'utf8'));
+    for (const [model, i, o, r] of [
+      ['Qwen/Qwen4-35B-A3B', '0.06325', '0.3795', '0.0115'],
+      ['zai-org/GLM-5.3-Flash', '0.115', '0.46', '0.02875'],
+    ] as const) {
+      expect(await t.asAdmin(q => q('SELECT usd_in::text AS i, usd_out::text AS o, usd_cache_read::text AS r FROM app._ai_price($1, 0)', [model])))
+        .toEqual([{ i, o, r }]);
+      const publishedEur = model === 'Qwen/Qwen4-35B-A3B' ? 0.055 + 0.01 + 0.33 : 0.10 + 0.025 + 0.40;
+      expect(await t.asAdmin(q => q('SELECT app._ai_cost_micro($1,1000000,1000000,0,1000000)::int AS cost', [model])))
+        .toEqual([{ cost: Math.round(publishedEur * 1.15 * 1_000_000) }]);
+    }
+
     const fns = await t.asAdmin((q) =>
       q<{ name: string; app_user: boolean; pub: boolean }>(`
         SELECT CASE WHEN p.proname = 'text_chat_begin' THEN p.proname || '(' || oidvectortypes(p.proargtypes) || ')'
