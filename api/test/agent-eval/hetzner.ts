@@ -8,7 +8,7 @@ import { DEFAULT_PRICES, DEFAULT_ROUTES } from '../../src/ai/router/routes.js';
 import type { UsageLogger } from '../../src/ai/router/cost.js';
 import type { ChatAdapter } from '../../src/ai/router/types.js';
 import { comparison, type ModelRun } from './comparison.js';
-import { EURO_PRICES, euroBudgeted, euroTotals, type EuroModel } from './euro-budget.js';
+import { EURO_PRICES, euroBudgeted, euroTotals } from './euro-budget.js';
 import { golden } from './golden.js';
 import { run } from './run.js';
 import { smoke, type SmokeResult } from './smoke.js';
@@ -22,9 +22,11 @@ const endpoints = loadEndpoints(JSON.stringify([{
 }]), { production: true });
 const order = ['qwen', 'glm'] as const;
 
-// Bind these to the reviewed price migration after account model discovery.
-// Never accept a CLI model ID at another model's price.
-export const reviewed: { models: Record<EuroModel, string>; usdPerEur: number } | undefined = undefined;
+// Account discovery 2026-12-16. No caller-selected model or rate overrides.
+export const reviewed = {
+  models: { qwen: 'Qwen/Qwen4-35B-A3B', glm: 'zai-org/GLM-5.3-Flash' },
+  usdPerEur: 1.15,
+} as const;
 
 export function evaluationRouter(model: string, adapter: ChatAdapter, log: UsageLogger) {
   if (adapter.provider !== 'openai_compat' || !Object.hasOwn(DEFAULT_PRICES, model)) throw new Error('configuration');
@@ -53,8 +55,14 @@ function history(usdPerEur: number): ModelRun {
 const goldenTasks = golden();
 export async function evaluateHetzner() {
   if (process.env.NODE_ENV !== 'test' || process.env.TEST_DATABASE_URL || !process.env[keyName]?.trim() ||
-      !reviewed || !Number.isFinite(reviewed.usdPerEur) || reviewed.usdPerEur <= 0) throw new Error('configuration');
+      !Number.isFinite(reviewed.usdPerEur) || reviewed.usdPerEur <= 0) throw new Error('configuration');
   const { models, usdPerEur } = reviewed;
+  for (const key of order) {
+    const price = DEFAULT_PRICES[models[key]];
+    for (const field of ['input', 'output', 'cachedInput'] as const) {
+      if (!price || Math.abs(price[field] - EURO_PRICES[key][field] * usdPerEur) > 1e-12) throw new Error('configuration');
+    }
+  }
   const runs: ModelRun[] = [history(usdPerEur)];
   const adapter = realOpenAiCompatAdapter(endpoints, process.env, true, send => euroBudgeted(send, directory, models));
   for (const key of order) evaluationRouter(models[key], adapter, () => {});
