@@ -170,6 +170,7 @@
           <button type="button" aria-expanded="false" aria-controls="mega-produit">المنتج <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           <div class="mega mega--wide" id="mega-produit">
             <div><p class="menu-label">التسيير</p><ul>
+              <li><a href="ar-mosaid-finance.html"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><strong><bdi dir="ltr">Mosaid Finance</bdi> <small>تجريبي</small></strong><span>الذمم ومواعيد الأداء وتوقعات الخزينة</span></a></li>
               <li><a href="ar-mabiate-tijara.html"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><strong>المبيعات والتجارة</strong><span>عروض الأثمان، الفواتير، لوائح الأثمان</span></a></li>
               <li><a href="ar-moushtarayat-makhzoun.html"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><strong>المشتريات والمخزون</strong><span>أوامر الشراء، المستودعات، الدُّفعات</span></a></li>
               <li><a href="ar-oujour-paie.html"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><strong>الأجور والرواتب</strong><span>بيانات الأجور، CNSS، الضريبة</span></a></li>
@@ -215,6 +216,7 @@
 
 <div class="mpanel" id="mpanel">
   <details><summary>المنتج <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><ul>
+    <li><a href="ar-mosaid-finance.html"><bdi dir="ltr">Mosaid Finance</bdi> <small>تجريبي</small></a></li>
     <li><a href="ar-mabiate-tijara.html">المبيعات والتجارة</a></li><li><a href="ar-moushtarayat-makhzoun.html">المشتريات والمخزون</a></li><li><a href="ar-oujour-paie.html">الأجور والرواتب</a></li>
     <li><a href="ar-safaqat-oumoumia.html">الصفقات العمومية</a></li><li><a href="ar-cheques-lcn.html">الشيكات والكمبيالات</a></li><li><a href="ar-awrach-btp.html">الأوراش والبناء</a></li>
     <li><a href="ar-tasnii-warcha.html">التصنيع والورشة</a></li><li><a href="ar-mouhasaba-fawtara.html">الفوترة والضريبة</a></li><li><a href="ar-erp.html">برنامج ERP</a></li><li><a href="#assistant">صندوق الوارد</a></li>
@@ -282,6 +284,104 @@
       </div>
     </div>
   </section>
+
+  <link rel="stylesheet" href="finance.css?v=92ee262f" fetchpriority="low">
+  <script src="finance.js?v=5c98ca91" defer fetchpriority="low"></script>
+  <!-- finance:start -->
+<section id="mosaid-finance" class="mf" aria-labelledby="mf-title">
+  <div class="mf-inner">
+    <div class="mf-copy">
+      <div class="mf-brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M0 13 8 5v21H0zm10-5 8-8v26h-8zm10 9 8-8v17h-8z"/></svg><bdi dir="ltr">Mosaid Finance</bdi><small>تجريبي</small></div>
+      <h2 id="mf-title">مديرك المالي <em>في جيبك.</em></h2>
+      <p class="mf-lead">صباح الاثنين، هل يكفي رصيدك لأداء فواتير الجمعة؟ اكتشف أيّ فاتورة ستغيّر حساباتك، واستبق حركة الخزينة على مدى 13 أسبوعًا.</p>
+      <ul class="mf-proofs"><li><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 5h4"/></svg>افتح وثائق كل مبلغ في الملخص</li><li><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>عدّل رسالة التذكير بالأداء وأرسلها بنفسك</li><li><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M5 12l5-5 5 8 6-9"/></svg>قارن رصيدك مع التحصيل ومن دونه</li></ul>
+      <div class="mf-actions">
+        <a class="btn btn--primary btn--lg" href="inscription/ar.html">إنشاء حسابي</a><a class="mf-more" href="ar-mosaid-finance.html">اكتشف كيف يعمل Mosaid Finance <svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+      </div>
+      <p class="mf-access">حسب تفعيل الخدمة والاشتراك والصلاحيات.</p>
+    </div>
+    <div class="mf-stage">
+      <div class="mf-demo" role="group" aria-label="عرض توضيحي لتطبيق Mosaid Finance" aria-describedby="mf-alt">
+        <p id="mf-alt" class="sr-only">مستحقّات الأسبوع، ثم ثلاث فواتير متأخّرة مع مسوّدة تذكير، ثم أثر رفض شيك، ثم رصيد تقديري سالب قدره 4 600 درهم في الأسبوع 7.</p>
+        <div class="mf-toolbar">
+          <strong><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v15H4zM8 3v5m8-5v5M4 11h16M8 15h2m3 0h2"/></svg>الاثنين 14 دجنبر</strong>
+          <span>2026</span>
+          <button type="button" class="mf-toggle" aria-label="إيقاف مؤقت" data-pause="إيقاف مؤقت" data-play="متابعة" data-repeat="إعادة العرض"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l11-7z"/></svg><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+        </div>
+        <div class="mf-tabs" aria-label="شاشات العرض"><a href="#mf-week" id="mt-week" aria-label="ملخص أسبوعي"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v15H4zM8 3v5m8-5v5M4 11h16M8 15h2m3 0h2"/></svg>الملخص</a><a href="#mf-invoice" id="mt-invoice" aria-label="ذمم العملاء المدينة"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 5h4"/></svg>الذمم</a><a href="#mf-cheque" id="mt-cheque" aria-label="الشيكات والكمبيالات"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9h4m-4 5h2m4 1 4-4m-1 4h2"/></svg>الشيكات والكمبيالات</a><a href="#mf-curve" id="mt-curve" aria-label="توقعات الخزينة (13 أسبوعًا)"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M5 12l5-5 5 8 6-9"/></svg>13 أسبوعًا</a></div>
+        <div class="mf-scenes"><div class="mf-scene" id="mf-week">
+        <h3>ملخص أسبوعي</h3>
+        <p class="mf-note">من 14 إلى 20 دجنبر 2026</p>
+        <ul class="mf-totals"><li><span>مستحقات متأخّرة بأكثر من 45 يومًا<small><bdi dir="ltr">15/10 – 28/10</bdi></small></span><strong data-total="24600"><bdi dir="ltr">24 600 DH</bdi></strong></li><li><span>فواتير المورّدين للأداء<small><bdi dir="ltr">18/12</bdi></small></span><strong data-total="18600"><bdi dir="ltr">18 600 DH</bdi></strong></li><li><span>شيكات وكمبيالات للتحصيل<small><bdi dir="ltr">17/12 – 18/12</bdi></small></span><strong data-total="15000"><bdi dir="ltr">15 000 DH</bdi></strong></li><li><span>كمبيالات صادرة للأداء<small><bdi dir="ltr">16/12</bdi></small></span><strong data-total="4200"><bdi dir="ltr">4 200 DH</bdi></strong></li></ul>
+      </div>
+      <div class="mf-scene" id="mf-invoice">
+        <h3>ذمم العملاء المدينة</h3>
+        <p class="mf-note">الفواتير حسب عدد أيام التأخّر</p>
+        <ol class="mf-bills"><li><bdi dir="ltr">FA-104</bdi><small><bdi dir="ltr">15/10</bdi></small><span>60 يومًا</span><strong><bdi dir="ltr">12 400 DH</bdi></strong></li><li><bdi dir="ltr">FA-119</bdi><small><bdi dir="ltr">22/10</bdi></small><span>53 يومًا</span><strong><bdi dir="ltr">7 800 DH</bdi></strong></li><li><bdi dir="ltr">FA-127</bdi><small><bdi dir="ltr">28/10</bdi></small><span>47 يومًا</span><strong><bdi dir="ltr">4 400 DH</bdi></strong></li></ol>
+    <div class="mf-draft"><strong><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>مسوّدة تذكير بالأداء</strong>
+      <p>السلام عليكم، تبقّى <bdi dir="ltr">12 400 DH</bdi> من الفاتورة <bdi dir="ltr">FA-104</bdi> المستحقّة يوم <bdi dir="ltr">15/10</bdi>. متى تتوقّعون أداء هذا المبلغ؟</p>
+    </div>
+      </div>
+      <div class="mf-scene" id="mf-cheque">
+        <h3>الشيكات والكمبيالات</h3>
+        <p class="mf-note">تتبّع الأوراق التجارية الواردة المستحقة هذا الأسبوع</p>
+        <ol class="mf-timeline">
+      <li><span><bdi dir="ltr">17/12</bdi> · شيك <bdi dir="ltr">CH-817</bdi></span><strong><bdi dir="ltr">8 400 DH</bdi></strong>
+        <span class="mf-flip"><span class="mf-old" aria-hidden="true">مودَع</span><span class="mf-rejected"><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4m0 3v.3"/></svg>مرفوض</span></span>
+      </li>
+      <li><span><bdi dir="ltr">18/12</bdi> · كمبيالة <bdi dir="ltr">LC-28</bdi></span><strong><bdi dir="ltr">6 600 DH</bdi></strong><span>قيد الانتظار</span></li>
+    </ol>
+    <div class="mf-balance">
+      <p>المتبقّي من الفاتورة <bdi dir="ltr">FA-150</bdi></p>
+      <div><bdi dir="ltr">1 600 DH</bdi> <svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> <strong><bdi dir="ltr">10 000 DH</bdi></strong></div>
+      <small>بعد تسجيل رفض الشيك <bdi dir="ltr">CH-817</bdi>.</small>
+    </div>
+      </div>
+      <div class="mf-scene" id="mf-curve">
+        <h3>توقعات الخزينة (13 أسبوعًا)</h3>
+        <p class="mf-note">تقدير مبني على الوثائق المسجّلة</p>
+        <div class="mf-trough">
+      <span><svg class="mf-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20ZM12 9v4m0 3v.3"/></svg>الأسبوع 7 <bdi dir="ltr">25/01 – 31/01</bdi></span>
+      <strong><bdi dir="ltr">−4 600 DH</bdi></strong>
+    </div>
+    <div class="mf-plot" aria-hidden="true">
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" class="mf-chart">
+        <defs>
+          <linearGradient id="mf-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="160">
+            <stop offset=".75" class="mf-blue"/><stop offset=".75" class="mf-orange"/>
+          </linearGradient>
+          <linearGradient id="mf-volume" x1="0" y1="0" x2="0" y2="1">
+            <stop class="mf-blue" stop-opacity=".22"/><stop offset="1" class="mf-blue" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path class="mf-guide" d="M0 20H600M0 70H600"/>
+        <rect class="mf-alert-zone" x="275" width="50" height="160" rx="5"/>
+        <path class="mf-zero" d="M0 120H600"/>
+        <g transform="translate(600 0) scale(-1 1)">
+          <path class="mf-fill" fill="url(#mf-volume)" d="M0 56 C20 56 30 26 50 26 C70 26 80 48 100 48 C120 48 130 38 150 38 C170 38 180 74 200 74 C220 74 230 64 250 64 C270 64 280 138.4 300 138.4 C320 138.4 330 88.8 350 88.8 C370 88.8 380 60.8 400 60.8 C420 60.8 430 70.8 450 70.8 C470 70.8 480 27.200000000000003 500 27.200000000000003 C520 27.200000000000003 530 36.400000000000006 550 36.400000000000006 C570 36.400000000000006 580 9.200000000000003 600 9.200000000000003 V120 H0 Z"/>
+          <path class="mf-line" stroke="url(#mf-ink)" pathLength="1" d="M0 56 C20 56 30 26 50 26 C70 26 80 48 100 48 C120 48 130 38 150 38 C170 38 180 74 200 74 C220 74 230 64 250 64 C270 64 280 138.4 300 138.4 C320 138.4 330 88.8 350 88.8 C370 88.8 380 60.8 400 60.8 C420 60.8 430 70.8 450 70.8 C470 70.8 480 27.200000000000003 500 27.200000000000003 C520 27.200000000000003 530 36.400000000000006 550 36.400000000000006 C570 36.400000000000006 580 9.200000000000003 600 9.200000000000003"/>
+        </g>
+      </svg>
+      <i class="mf-dot"></i><span class="mf-zero-label">0</span>
+    </div>
+    <div class="mf-ticks" aria-hidden="true"><span>أ1</span><span>أ2</span><span>أ3</span><span>أ4</span><span>أ5</span><span>أ6</span><span>أ7</span><span>أ8</span><span>أ9</span><span>أ10</span><span>أ11</span><span>أ12</span><span>أ13</span></div>
+    <ul class="mf-slips"><li>رصيد الأسبوع 6<strong><bdi dir="ltr">14 000 DH</bdi></strong></li><li><bdi dir="ltr">FA-208</bdi><strong><bdi dir="ltr">+7 200 DH</bdi></strong></li><li><bdi dir="ltr">FF-91</bdi><strong><bdi dir="ltr">−25 800 DH</bdi></strong></li></ul>
+      </div></div>
+        <div class="mf-progress" aria-hidden="true"></div>
+      </div>
+      <p class="mf-example">بيانات توضيحية</p>
+    </div>
+    <div class="mf-future">
+      <strong>قريبًا</strong>
+      <p>سيحضّر Mosaid IA الوثائق ورسائل التذكير لتراجعها وتوافق عليها. ونعمل أيضًا على المطابقة البنكية، ومواعيد الضريبة على القيمة المضافة والضمان الاجتماعي، وهامش كل ورش.</p>
+    </div>
+    <aside class="mf-sources" aria-label="أرقام من المغرب">
+    <p>في 2025، أفادت 70٪ من أصل 670 مقاولة شملها الاستطلاع بتأخّر الأداء. <a href="https://h24info.ma/economie/tpme-enquete-impe-difficultes-structurelles/" hreflang="fr">استطلاع الهيئة المغربية للمقاولات الصغرى جدًا، H24Info</a></p>
+    <p>في 2024، بلغت نسبة الرفض في المقاصة بين البنوك 3,23٪ للشيكات و12,96٪ للكمبيالات. <a href="https://ecoactu.ma/wp-content/uploads/2025/11/DSSMP-2024-.pdf#page=53" hreflang="fr">بنك المغرب، ص. 53</a></p>
+  </aside>
+  </div>
+</section>
+<!-- finance:end -->
 
   <!-- 1b. Video -->
   <section class="sec vid tone-sand" id="video" aria-labelledby="t-video">
