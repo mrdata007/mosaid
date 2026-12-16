@@ -96,3 +96,11 @@ it('requires partner editing rights before fresh writes, event lookup and legacy
   await expect(create(worker, randomUUID(), 'Nouveau')).rejects.toThrow('forbidden_role');
   await expect(create(worker, null, 'Ancien')).rejects.toThrow('forbidden_role');
 });
+
+it('distinguishes full names from substring matches', async () => {
+  const actor = as(a);
+  await create(actor, randomUUID(), 'Madrasa Equipement');
+  const id = await create(actor, randomUUID(), 'Rasa');
+  await expect(create(actor, randomUUID(), 'RÁSA')).rejects.toThrow('duplicate_partner');
+  expect(id).toBeTruthy();
+});

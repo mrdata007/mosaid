@@ -15,7 +15,7 @@ export const suppliersList = defineOp({
     searchFields: ['all', 'name', 'phone', 'city', 'ice'],
     sortFields: ['name', 'city'],
     defaultSort: { field: 'name', dir: 'asc' },
-  }).extend(GroupKey),
+  }).extend(GroupKey).extend({ exactName: z.boolean().optional() }),
   output: listPage(
     z.strictObject({
       id: Id,

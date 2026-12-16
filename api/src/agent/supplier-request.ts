@@ -36,7 +36,7 @@ export function requestedSupplier(message: string): string | undefined {
   for (const pattern of requests) {
     const name = pattern.exec(direct)?.[1];
     if (!name) continue;
-    if (name.length > 100 || !/^\p{L}[\p{L}\p{M}\p{Nd}]*(?:[ '’-]\p{L}[\p{L}\p{M}\p{Nd}]*)*$/u.test(name)) return;
+    if (name.length > 100 || !/^\p{L}[\p{L}\p{M}0-9]*(?:[ '’-]\p{L}[\p{L}\p{M}0-9]*)*$/u.test(name)) return;
     const folded = fold(name);
     if (/\p{Nd}{5}/u.test(folded.replace(/[ '’-]/gu, ''))) return;
     const words = folded.split(/[ '’-]/u);

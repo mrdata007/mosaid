@@ -12,7 +12,7 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
 
   if (command.kind === 'createSupplier') {
     const name = command.input.name.normalize('NFC');
-    const matches = await read(suppliersList, { search: { field: 'name', text: name }, limit: 2 });
+    const matches = await read(suppliersList, { exactName: true, search: { field: 'name', text: name }, limit: 2 });
     if (matches.total) throw new ToolStop('supplier_exists');
     return {
       requiredPermission: 'partners.edit',

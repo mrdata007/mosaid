@@ -17,7 +17,7 @@ it.each([
 });
 
 it.each([
-  'Crée un fournisseur', 'Crée un fournisseur nommé', 'Crée le client Atlas', 'Modifie le fournisseur Atlas',
+  'زيد مورد سميتو أطلس٢', 'Crée le fournisseur Alpha２', 'Crée un fournisseur', 'Crée un fournisseur nommé', 'Crée le client Atlas', 'Modifie le fournisseur Atlas',
   'Cherche le fournisseur Atlas', 'Ne crée pas le fournisseur Atlas', 'Ajoute ce fournisseur',
   'Crée le fournisseur de cette facture', 'Crée le fournisseur comme le précédent',
   'Crée le fournisseur de la photo', 'Crée le fournisseur de la liste', 'Crée le fournisseur Atlas en tant que SARL',

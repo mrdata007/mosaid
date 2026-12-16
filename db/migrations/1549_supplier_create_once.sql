@@ -22,7 +22,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.suppliers c
              WHERE c.company_id = app.current_company_id()
-               AND strpos(app.search_fold(normalize(c.name, NFC)), app.search_fold(normalize(btrim(p_name), NFC))) > 0) THEN
+               AND app.search_fold(normalize(btrim(c.name), NFC)) = app.search_fold(normalize(btrim(p_name), NFC))) THEN
     RAISE EXCEPTION 'duplicate_partner';
   END IF;
   v := app.create_supplier(p_name, p_photo_path, p_legal);

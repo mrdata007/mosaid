@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isPlanReadOp } from '@erp/contract';
+import { isPlanReadOp, suppliersList } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { salesTools, type SalesRuntime } from '../src/agent/tools/erp/index.js';
 import { deriveOpEventId, type CommitContext, type Preview } from '../src/agent/types.js';
 import { aiChannel } from '../src/ai/channel.js';
-import { runBatch, type ExecDeps } from '../src/executor.js';
+import { REGISTRY } from '../src/registry/index.js';
+import { runOp, runBatch, type ExecDeps } from '../src/executor.js';
 import { fakeSessions, poolFor } from './helpers.js';
 
 type Approval = {tool:string;input:unknown;clientEventId:string;preview:Preview;sourceDigest?:string;lang:'fr'|'ar';ops:readonly string[]};
@@ -80,7 +81,12 @@ describe('ERP proposals and approval-bound commits',()=>{
     const tool=tools.createSupplier;
     expect(tool.requiredPermission).toBe('partners.edit');
     expect(tool.ops).toEqual(['suppliers.list','suppliers.create']);
-    const input={name:'Atelier du Zellige'};
+    await db.asUser(company.as('owner'),q=>q("SELECT app.create_supplier('Madrasa Equipement','placeholder:web','{}'::jsonb)"));
+    const input={name:'Rasa'};
+    const list = REGISTRY.get('suppliers.list')!;
+    const search = { field: 'name', text: input.name };
+    expect(await runOp(exec, list, 'owner', suppliersList.input.parse({ search }))).toMatchObject({ total: 1 });
+    expect(await runOp(exec, list, 'owner', suppliersList.input.parse({ search, exactName: true }))).toMatchObject({ total: 0 });
     const id=randomUUID();
     await expect(tool.commit(person,input,id)).rejects.toThrow('approval_required');
     const proposed=await tool.propose(context,input);
