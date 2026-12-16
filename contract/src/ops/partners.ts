@@ -402,7 +402,22 @@ export const suppliersUpdate = defineOp({
   output: Ok,
 });
 
+/** A phone-only edit bound to the identity and value in the approved preview. */
+export const contactPhoneUpdate = defineOp({
+  name: 'partners.update_phone',
+  input: z.strictObject({
+    clientEventId: Id,
+    kind: z.enum(['customer', 'supplier']),
+    partnerId: Id,
+    expectedName: z.string().min(1).max(300),
+    previousPhone: z.string().max(40).nullable(),
+    phone: PartnerPhone.refine(value => /^(0|([+]|00)212)[567][0-9]{8}$/.test(value)),
+  }),
+  output: IdAnswer,
+});
+
 export const PARTNERS_OPS = [
+  contactPhoneUpdate,
   customersList,
   customersGet,
   customersCreate,

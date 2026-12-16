@@ -13,6 +13,10 @@ const invoice = z.strictObject({ invoiceId: z.uuid() });
 // and client event key. Neither may be supplied as model input.
 export const erpSales = {
   resolveCustomer: { input: customer, reads: ['customers.list'] },
+  updateContactPhone: {
+    input: z.strictObject({ partnerId: z.uuid(), request: z.string().min(1).max(160) }),
+    reads: ['me.permissions','customers.get','suppliers.get'], write: 'partners.update_phone',
+  },
   createSupplier: { input: z.strictObject({ name: label }), reads: ['suppliers.list'], write: 'suppliers.create' },
   createCustomer: { input: customer.extend({ isCompany: z.boolean().optional() }),
     reads: ['customers.list'], write: 'customers.create' },
@@ -46,5 +50,5 @@ export function permitsSalesOp(tool: SalesTool, phase: 'propose' | 'commit', ent
   const name = entry.op.name;
   if (REGISTRY.get(name) !== entry || pinOp(name, entry) || isPayrollOp(name)) return false;
   if (isPlanReadOp(name)) return (spec.reads as readonly string[]).includes(name);
-  return phase === 'commit' && (tool === 'draftPurchaseOrder' || tool === 'draftInboxBill' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
+  return phase === 'commit' && (tool === 'draftPurchaseOrder' || tool === 'draftInboxBill' || tool === 'draftReceipt' || tool === 'acceptQuote' || tool === 'updateContactPhone' || tool === 'createSupplier' || tool === 'createCustomer' || tool === 'createQuote' || tool === 'draftInvoice') && 'write' in spec && spec.write === name;
 }

@@ -310,6 +310,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'orders.lock',
   'orders.unlock',
   'payment_clocks.save',
+  'partners.update_phone',
   'payments.allocate',
   'payments.confirm_proposal',
   'payments.endorse',
