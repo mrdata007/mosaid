@@ -2,7 +2,7 @@ import { inboxGet, mePermissions, suppliersGet } from '@erp/contract';
 import { verifyLegalIds } from '../../verify/legal-ids.js';
 import { ToolStop, type Lang, type Prepared, type ReadOp } from './shared.js';
 
-// The model may choose a visible item, never the supplier or the extracted values.
+// Only the current selection supplies the item. Never substitute digits in a supplier identity.
 export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string): Promise<Prepared> {
   const rights = await read(mePermissions, {});
   if (!['inbox.process', 'purchases.view', 'purchases.draft', 'partners.view'].every(p => rights.includes(p)))
@@ -22,7 +22,7 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
   const supplier = await read(suppliersGet, { supplierId });
   if (!supplier?.active || supplier.id !== supplierId) throw new ToolStop('supplier_not_found');
   const label = supplier.legalName || supplier.name;
-  if (!label.trim() || label.length > 200 || /[\p{Cc}\p{Cf}]/u.test(label)
+  if (!label.trim() || label.length > 200 || /\p{Nd}/u.test(label.replace(/[0-9]/g, '')) || /[\p{Cc}\p{Cf}]/u.test(label)
       || (item.matchBasis === 'ice' && !f.partnerIce)
       || (f.partnerIce !== null && (supplier.ice !== f.partnerIce || verifyLegalIds({ ice: f.partnerIce }).issues.length))
       || (item.matchBasis === 'name' && (!f.partnerName || ![supplier.name, supplier.legalName].includes(f.partnerName))))

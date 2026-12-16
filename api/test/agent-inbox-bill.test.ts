@@ -62,3 +62,13 @@ it.each([{ hrGate: 'pending' }, { full: false }, { external: true }, { linkedId:
 it('rejects a changed supplier', async () => {
   await expect(prepareInboxBill(readDoc({}, { name: 'Other' }), 'fr', itemId)).rejects.toThrow('manual_only');
 });
+
+it.each(['Atlas٢', 'Atlas۲', 'Atlas２'])('rejects non-Western digits in either supplier label (%#)', async label => {
+  const matched = { fields: { ...fields, partnerName: label } };
+  await expect(prepareInboxBill(readDoc({}, { legalName: label }), 'ar', itemId)).rejects.toThrow('manual_only');
+  await expect(prepareInboxBill(readDoc(matched, { name: label, legalName: null }), 'fr', itemId)).rejects.toThrow('manual_only');
+});
+it('preserves Western digits in the legal name', async () => {
+  const { preview } = await prepareInboxBill(readDoc({}, { legalName: 'Atlas2' }), 'ar', itemId);
+  expect(preview.diff[0]?.after).toBe('Atlas2');
+});
