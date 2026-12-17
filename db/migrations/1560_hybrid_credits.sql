@@ -183,6 +183,25 @@ END $$;
 ALTER FUNCTION app._credit_period(uuid,boolean) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._credit_period(uuid,boolean) FROM PUBLIC;
 
+-- Surface the new trial allowance and purchased credit packs in legacy
+-- budget reads. A staff override is still recorded independently from the
+-- hard commercial ceiling in _credit_balance.
+CREATE OR REPLACE FUNCTION app._ai_limit(p_company uuid) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM app.test_companies tc WHERE tc.company_id = p_company)
+      THEN coalesce(b.monthly_limit_micro_usd,0)
+    ELSE coalesce(b.monthly_limit_micro_usd,
+      CASE WHEN c.plan_state='trial' THEN 800000 ELSE t.monthly_ai_budget_micro_usd END
+      + (app._credit_period(p_company,false)).bonus_credits * 4000)
+      + app._plan_extra_ai_packs(p_company)::bigint * t.extra_pack_budget_micro_usd
+    END
+  FROM public.companies c
+  JOIN public.plan_tiers t ON t.code=c.plan_tier
+  LEFT JOIN public.ai_budgets b ON b.company_id=c.id
+  WHERE c.id=p_company
+$$;
+
 CREATE FUNCTION app._credit_record_usage() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = app, public, pg_temp AS $$
 DECLARE
@@ -334,16 +353,29 @@ BEGIN
   DELETE FROM app.ai_credit_holds WHERE company_id=c AND expires_at<=now();
   SELECT coalesce(sum(units),0),coalesce(sum(worst_micro),0) INTO held_units,held_cost
     FROM app.ai_credit_holds WHERE company_id=c;
-  -- Tender begin inserts an in-flight proposal under this same lock. Count
-  -- that row directly so even a cancellation with no usage releases the hold.
-  SELECT held_units + coalesce(sum(app._credit_units(app._credit_level(p.task))),0),
-         held_cost + coalesce(sum(app._ai_worst_case(p.task,p.model)),0)
+  -- These routes create their own in-flight row under this same company
+  -- lock. Settlement or cancellation removes the reservation even when
+  -- the provider received no tokens and no ai_usage row is written.
+  SELECT held_units + coalesce(sum(app._credit_units(app._credit_level(r.task))),0),
+         held_cost + coalesce(sum(app._ai_worst_case(r.task,r.model)),0)
     INTO held_units,held_cost
-    FROM public.tender_ai_proposals p
-    WHERE p.company_id=c AND p.status='en_cours';
+    FROM (
+      SELECT p.task,p.model FROM public.tender_ai_proposals p
+       WHERE p.company_id=c AND p.status='en_cours' AND p.created_at>=now()-interval '15 minutes'
+      UNION ALL
+      SELECT 'inbox_read',i.ai_reserved_model FROM public.inbox_items i
+       WHERE i.company_id=c AND i.ai_reserved_at>=now()-interval '15 minutes'
+      UNION ALL
+      SELECT 'voice_chat',s.model FROM public.voice_chat_sessions s
+       WHERE s.company_id=c AND s.ended_at IS NULL AND s.started_at>=now()-interval '15 minutes'
+      UNION ALL
+      SELECT CASE a.task WHEN 'prices' THEN 'calc_prices' ELSE 'calc_lines' END,a.model
+        FROM public.calc_ai_runs a
+       WHERE a.company_id=c AND a.status='en_cours' AND a.created_at>=now()-interval '15 minutes'
+    ) r;
   worst := app._ai_worst_case(p_task,p_model);
   PERFORM app._credit_guard(c,lvl,worst,held_units,held_cost);
-  IF p_task IN ('tender_read','tender_go') THEN RETURN; END IF;
+  IF p_task IN ('tender_read','tender_go','voice_chat','inbox_read','calc_lines','calc_prices') THEN RETURN; END IF;
   INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro)
     VALUES(c,app.current_user_id(),p_task,p_model,lvl,app._credit_units(lvl),worst);
 END $$;
@@ -967,3 +999,51 @@ BEGIN
     PERFORM app._credit_period(company);
   END LOOP;
 END $$;
+
+CREATE OR REPLACE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_owner uuid;
+    v_lang text;
+    v_ht bigint;
+    v_vat bigint;
+    pa app.platform_payment_account;
+  BEGIN
+    BEGIN
+      v_owner := app._lifecycle_owner(NEW.company_id);
+      IF v_owner IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.chosen_at IS DISTINCT FROM OLD.chosen_at) THEN
+        v_lang := app._lifecycle_lang(v_owner);
+        -- 1518: the transfer covers the plan and the setup fee still due, by the one rule (0 once paid, 0 for a pilot)
+        v_ht := NEW.amount_ht_centimes
+                + least(NEW.setup_ht_centimes, app._subscription_setup_due_centimes(NEW.company_id, NEW.plan_tier, NEW.period));
+        v_vat := app._vat_centimes(v_ht, app._platform_vat_bp());
+        SELECT * INTO pa FROM app.platform_payment_account x LIMIT 1;
+        PERFORM app._lifecycle_enqueue(NEW.company_id, v_owner, 'plan_chosen_transfer',
+          'plan_chosen_transfer:' || NEW.company_id::text || ':' || extract(epoch FROM NEW.chosen_at)::text,
+          jsonb_strip_nulls(jsonb_build_object(
+            'NOM', (SELECT u.display_name FROM public.users u WHERE u.id = v_owner),
+            'ENTREPRISE', (SELECT c.name FROM public.companies c WHERE c.id = NEW.company_id),
+            'PLAN', (SELECT t.label_fr FROM public.plan_tiers t WHERE t.code = NEW.plan_tier),
+            'PERIODE', CASE NEW.period
+                         WHEN 'yearly' THEN CASE WHEN v_lang = 'ar' THEN 'سنوية (12 شهرًا)' ELSE 'Annuelle (12 mois)' END
+                         WHEN 'semiannual' THEN CASE WHEN v_lang = 'ar' THEN 'نصف سنوية (6 أشهر)' ELSE 'Semestrielle (6 mois)' END
+                         WHEN 'quarterly' THEN CASE WHEN v_lang = 'ar' THEN 'فصلية (3 أشهر)' ELSE 'Trimestrielle (3 mois)' END
+                         ELSE CASE WHEN v_lang = 'ar' THEN 'شهرية' ELSE 'Mensuelle' END END,
+            'MONTANT_TTC', app._lifecycle_mad(v_ht + v_vat),
+            'MONTANT_HT', app._lifecycle_mad(v_ht),
+            'MONTANT_TVA', app._lifecycle_mad(v_vat),
+            'PAYMENT_REF', NEW.payment_ref,
+            'BENEFICIAIRE', coalesce(pa.account_holder, 'RISMA Technologies SASU'),
+            'RIB', CASE WHEN pa.rib IS NOT NULL THEN
+                     CASE WHEN pa.rib ~ '^[0-9]{24}$' THEN substr(pa.rib, 1, 3) || ' ' || substr(pa.rib, 4, 3) || ' ' || substr(pa.rib, 7, 16) || ' ' || substr(pa.rib, 23)
+                          ELSE pa.rib END END,
+            'BANQUE', CASE WHEN pa.rib IS NOT NULL THEN pa.bank_name END)));
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      NULL;
+    END;
+    RETURN NULL;
+  END
+  $$;

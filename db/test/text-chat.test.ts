@@ -122,6 +122,9 @@ describe('0850 text chat SQL', () => {
     const usage = () => t.asAdmin(q => q("SELECT * FROM public.ai_usage WHERE company_id=$1 AND task='text_chat' ORDER BY id", [A.companyId]));
     const before = await usage();
     expect(before).toHaveLength(3);
+    // The replay probe leaves four worst-case Neon calls open. Use a paid plan
+    // for this rate-limit check so the separate trial spend cap cannot mask it.
+    await t.asAdmin(q => q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [A.companyId]));
     const admission = (limit: number, turn: string | null) => t.asUser(owner(), q =>
       q("SELECT limited FROM app.text_chat_begin($1, 100, $2, $3::uuid)", [MODEL, limit, turn]));
     const checkLimits = async () => {

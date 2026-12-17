@@ -67,22 +67,22 @@ afterAll(async () => {
 describe('pricing plans catalog & defaults (0420)', () => {
   it('stores the three tiers as data (5/12/25 logins, 100/300/600 docs, 5/12/24 USD) and defaults new companies to pro', async () => {
     const rows = await t.asAdmin((q) =>
-      q<{ code: string; max_logins: number; monthly_ai_docs: number; monthly_ai_budget_micro_usd: string; extra_pack_docs: number; extra_pack_budget_micro_usd: string }>(
+      q<{ code: string; max_logins: number | null; monthly_ai_docs: number; monthly_ai_budget_micro_usd: string; extra_pack_docs: number; extra_pack_budget_micro_usd: string }>(
         `SELECT code, max_logins, monthly_ai_docs, monthly_ai_budget_micro_usd::text, extra_pack_docs, extra_pack_budget_micro_usd::text
            FROM public.plan_tiers ORDER BY max_logins`,
       ),
     );
     expect(rows).toEqual([
-      { code: 'atelier', max_logins: 5, monthly_ai_docs: 100, monthly_ai_budget_micro_usd: '5000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
-      { code: 'pro', max_logins: 12, monthly_ai_docs: 300, monthly_ai_budget_micro_usd: '12000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
-      { code: 'marches', max_logins: 25, monthly_ai_docs: 600, monthly_ai_budget_micro_usd: '24000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
+      { code: 'atelier', max_logins: 2, monthly_ai_docs: 100, monthly_ai_budget_micro_usd: '8000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
+      { code: 'pro', max_logins: 8, monthly_ai_docs: 300, monthly_ai_budget_micro_usd: '22000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
+      { code: 'marches', max_logins: null, monthly_ai_docs: 600, monthly_ai_budget_micro_usd: '44000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
     ]);
 
     const co = await createMinimalCompany('Default Pro SARL');
     const summary = await t.asUser(co.ownerCtx, (q) => q('SELECT * FROM app.plan_summary()'));
     expect(summary[0]).toMatchObject({
       tier: 'pro',
-      max_logins: 12,
+      max_logins: 8,
       active_logins: 1,
       monthly_ai_docs: 300,
       extra_ai_docs: 0,
@@ -109,20 +109,20 @@ describe('pricing plans catalog & defaults (0420)', () => {
 describe('login limit enforcement (0421)', () => {
   it('enforces max_logins on create_member and set_member_active; excludes shop accounts; downgrade never deletes or deactivates existing logins', async () => {
     const co = await createMinimalCompany('Atelier Limit SARL');
-    // Set tier to atelier (max 5 personal logins; owner is #1).
+    // Set tier to atelier (max 2 personal logins; owner is #1).
     await asStaff((q) =>
       q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'passage en formule atelier']),
     );
 
     const created: string[] = [];
-    for (let i = 2; i <= 5; i++) {
+    for (let i = 2; i <= 2; i++) {
       const r = await t.asUser(co.ownerCtx, (q) =>
         q<{ id: string }>('SELECT app.create_member($1, $2, $3, $4)::text AS id', [`User ${i}`, `+21261111000${i}`, co.workerRoleId, `file:${randomUUID()}`]),
       );
       created.push(r[0]!.id);
     }
 
-    // 6th personal login is refused with login_limit_reached.
+    // 3rd personal login is refused with login_limit_reached.
     await expect(
       t.asUser(co.ownerCtx, (q) => q('SELECT app.create_member($1, $2, $3, $4)', ['User 6', '+212611110006', co.workerRoleId, `file:${randomUUID()}`])),
     ).rejects.toThrow('login_limit_reached');
@@ -132,8 +132,8 @@ describe('login limit enforcement (0421)', () => {
       const shop = (await q<{ id: string }>(`INSERT INTO users (display_name, is_shop_account) VALUES ('Shop', true) RETURNING id::text AS id`))[0]!.id;
       await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, shop, co.workerRoleId]);
     });
-    const summaryAt5 = await t.asUser(co.ownerCtx, (q) => q<{ active_logins: number }>('SELECT active_logins FROM app.plan_summary()'));
-    expect(summaryAt5[0]!.active_logins).toBe(5);
+    const summaryAt2 = await t.asUser(co.ownerCtx, (q) => q<{ active_logins: number }>('SELECT active_logins FROM app.plan_summary()'));
+    expect(summaryAt2[0]!.active_logins).toBe(2);
 
     // Deactivating one member frees a slot -> creating a new member succeeds.
     await t.asUser(co.ownerCtx, (q) => q('SELECT app.set_member_active($1, false)', [created[0]]));
@@ -144,11 +144,11 @@ describe('login limit enforcement (0421)', () => {
     )[0]!.id;
     expect(user6).toBeTruthy();
 
-    // Reactivating the deactivated member while at 5 is refused with login_limit_reached.
+    // Reactivating the deactivated member while at 2 is refused with login_limit_reached.
     await expect(t.asUser(co.ownerCtx, (q) => q('SELECT app.set_member_active($1, true)', [created[0]]))).rejects.toThrow('login_limit_reached');
 
-    // Upgrade to pro -> add 2 more logins (total 7) -> downgrade back to atelier:
-    // none of the 7 logins are deleted or deactivated, but creating an 8th is refused.
+    // Upgrade to pro -> add 2 more logins (total 4) -> downgrade back to atelier:
+    // none of the 4 logins are deleted or deactivated, but creating a fifth is refused.
     await asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'pro', 'upgrade pro pour équipe']));
     for (let i = 7; i <= 8; i++) {
       await t.asUser(co.ownerCtx, (q) => q('SELECT app.create_member($1, $2, $3, $4)', [`User ${i}`, `+21261111000${i}`, co.workerRoleId, `file:${randomUUID()}`]));
@@ -157,7 +157,7 @@ describe('login limit enforcement (0421)', () => {
       q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'retour atelier demande client']),
     );
     const summaryAfterDowngrade = await t.asUser(co.ownerCtx, (q) => q<{ active_logins: number; max_logins: number }>('SELECT active_logins, max_logins FROM app.plan_summary()'));
-    expect(summaryAfterDowngrade[0]).toEqual({ active_logins: 7, max_logins: 5 });
+    expect(summaryAfterDowngrade[0]).toEqual({ active_logins: 4, max_logins: 2 });
     await expect(
       t.asUser(co.ownerCtx, (q) => q('SELECT app.create_member($1, $2, $3, $4)', ['User 9', '+212611110009', co.workerRoleId, `file:${randomUUID()}`])),
     ).rejects.toThrow('login_limit_reached');
@@ -167,13 +167,14 @@ describe('login limit enforcement (0421)', () => {
 describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () => {
   it('enforces monthly AI doc quota in intake.read_reserve and lifts both quota and USD cap when staff adds a pack', async () => {
     const co = await createMinimalCompany('Quota AI SARL');
+    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=const co = await createMinimalCompany('Quota AI SARL');", [co.companyId]));
     // 1131: this test is about quotas, not terms: the owner has accepted the AI data text (the wall is open)
     await t.asAdmin((q) => acceptTestAiData(q, co.companyId, co.ownerId));
     await asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'client en formule atelier']));
 
-    // Default AI budget cap on atelier = 5 USD (5_000_000 micro-USD, raised from 4 USD by 0912).
+    // Default AI budget cap on atelier = 8 USD (8_000_000 micro-USD).
     const limitBefore = await t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [co.companyId]));
-    expect(limitBefore[0]!.l).toBe('5000000');
+    expect(limitBefore[0]!.l).toBe('8000000');
 
     // Simulate 100 completed inbox_read documents this month + 1 pending inbox item claimed by worker.
     const itemId = await t.asAdmin(async (q) => {
@@ -223,9 +224,9 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
     )[0]!.r;
     expect(packReplay.extraAiDocs).toBe(100);
 
-    // Budget cap is now 5 + 4 = 9 USD (plan default after 0912 + one 4 USD pack).
+    // Budget cap is now 0.80 + 4 = 4.80 USD (plan default after 0912 + one 4 USD pack).
     const limitAfter = await t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [co.companyId]));
-    expect(limitAfter[0]!.l).toBe('9000000');
+    expect(limitAfter[0]!.l).toBe('12000000');
 
     // Re-claiming the item now succeeds in intake.read_reserve!
     await t.asAdmin((q) =>
@@ -240,90 +241,91 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
   });
 });
 
-describe('Atelier AI budget is 5 USD (0912)', () => {
+describe('Atelier AI budget is 8 USD (0912)', () => {
   const limit = (companyId: string) => t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
   const setTier = (companyId: string, tier: string) =>
     asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 0912']));
 
-  it('gives an Atelier company 5000000 micro-USD, leaves Pro and Marches as they were, and keeps the extra pack at 4 USD', async () => {
+  it('gives an Atelier company 8000000 micro-USD, updates Pro and Marches, and keeps the extra pack at 4 USD', async () => {
     const at = await createMinimalCompany('Atelier Budget SARL');
     const pro = await createMinimalCompany('Pro Budget SARL');
     const ma = await createMinimalCompany('Marches Budget SARL');
-    // 1482: paid/active companies use their own tier's monthly AI budget (trials use Atelier's cap).
+    // 1482: paid/active companies use their own tier's monthly AI budget (trials use their own cap).
     await t.asAdmin((q) =>
       q(`UPDATE public.companies SET plan_state = 'active' WHERE id = ANY($1::uuid[])`, [[at.companyId, pro.companyId, ma.companyId]]),
     );
     await setTier(at.companyId, 'atelier');
     await setTier(ma.companyId, 'marches');
-    expect(await limit(at.companyId)).toBe('5000000');
-    expect(await limit(pro.companyId)).toBe('12000000');
-    expect(await limit(ma.companyId)).toBe('24000000');
+    expect(await limit(at.companyId)).toBe('8000000');
+    expect(await limit(pro.companyId)).toBe('22000000');
+    expect(await limit(ma.companyId)).toBe('44000000');
     const tiers = await t.asAdmin((q) =>
       q<{ code: string; b: string; p: string }>('SELECT code, monthly_ai_budget_micro_usd::text AS b, extra_pack_budget_micro_usd::text AS p FROM public.plan_tiers ORDER BY sort_order'),
     );
     expect(tiers).toEqual([
-      { code: 'atelier', b: '5000000', p: '4000000' },
-      { code: 'pro', b: '12000000', p: '4000000' },
-      { code: 'marches', b: '24000000', p: '4000000' },
+      { code: 'atelier', b: '8000000', p: '4000000' },
+      { code: 'pro', b: '22000000', p: '4000000' },
+      { code: 'marches', b: '44000000', p: '4000000' },
     ]);
   });
 
   it('never touches a manual per-company budget (ai_budgets row stays as staff set it)', async () => {
     const co = await createMinimalCompany('Atelier Override SARL');
+    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=const co = await createMinimalCompany('Atelier Override SARL');", [co.companyId]));
     await setTier(co.companyId, 'atelier');
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 3000000)', [co.companyId]));
     expect(await limit(co.companyId)).toBe('3000000');
     const row = await t.asAdmin((q) => q<{ m: string }>('SELECT monthly_limit_micro_usd::text AS m FROM public.ai_budgets WHERE company_id = $1', [co.companyId]));
     expect(row).toEqual([{ m: '3000000' }]);
-    // Back to the default: the plan's 5 USD applies.
+    // Back to the default: the plan's 8 USD applies.
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [co.companyId]));
-    expect(await limit(co.companyId)).toBe('5000000');
+    expect(await limit(co.companyId)).toBe('8000000');
   });
 });
 
-describe('Trial AI budget matches Atelier plan (1482)', () => {
+describe('Trial AI budget (1560)', () => {
   const limit = (companyId: string) =>
     t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
   const setTier = (companyId: string, tier: string) =>
     asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 1482']));
 
-  it('gives real trial companies Atelier budget (5 USD) regardless of plan_tier, while active companies keep their tier budget', async () => {
+  it('gives real trial companies a fixed budget (0.80 USD) regardless of plan_tier, while active companies keep their tier budget', async () => {
     const trialPro = await createMinimalCompany('Trial Pro SARL');
     const trialMarches = await createMinimalCompany('Trial Marches SARL');
     await setTier(trialMarches.companyId, 'marches');
 
-    // Real trial companies (plan_state = 'trial', not in app.test_companies) get Atelier's 5 000 000 micro-USD.
-    expect(await limit(trialPro.companyId)).toBe('5000000');
-    expect(await limit(trialMarches.companyId)).toBe('5000000');
+    // Real trial companies (plan_state = 'trial', not in app.test_companies) get Atelier's 800 000 micro-USD.
+    expect(await limit(trialPro.companyId)).toBe('800000');
+    expect(await limit(trialMarches.companyId)).toBe('800000');
 
-    // Downstream consumers (plan_summary, text_chat_status) see 5 000 000 and budget_blocked = false.
+    // Downstream consumers (plan_summary, text_chat_status) see 800 000 and budget_blocked = false.
     const summary = await t.asUser(trialPro.ownerCtx, (q) => q<{ ai_budget_micro_usd: string }>('SELECT ai_budget_micro_usd::text FROM app.plan_summary()'));
-    expect(summary[0]!.ai_budget_micro_usd).toBe('5000000');
+    expect(summary[0]!.ai_budget_micro_usd).toBe('800000');
     const chatStatus = await t.asUser(trialPro.ownerCtx, (q) =>
       q<{ budget_blocked: boolean }>(`SELECT budget_blocked FROM app.text_chat_status('gemini-4-neon')`),
     );
     expect(chatStatus[0]!.budget_blocked).toBe(false);
 
-    // Extra AI packs still add on top of the trial Atelier cap (5 + 4 = 9 USD).
+    // Extra AI packs still add on top of the trial cap (0.80 + 4 = 4.80 USD).
     await asStaff((q) =>
       q('SELECT staff.add_ai_doc_pack_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), trialPro.companyId, 1, 'pack essai 100 docs']),
     );
-    expect(await limit(trialPro.companyId)).toBe('9000000');
+    expect(await limit(trialPro.companyId)).toBe('4800000');
 
-    // Explicit staff ai_budgets override still takes precedence on trial companies, and NULL reverts to Atelier (5 USD).
+    // Explicit staff ai_budgets override still takes precedence on trial companies, and NULL reverts to Atelier (0.80 USD).
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 8000000)', [trialMarches.companyId]));
     expect(await limit(trialMarches.companyId)).toBe('8000000');
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 0)', [trialMarches.companyId]));
     expect(await limit(trialMarches.companyId)).toBe('0');
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [trialMarches.companyId]));
-    expect(await limit(trialMarches.companyId)).toBe('5000000');
+    expect(await limit(trialMarches.companyId)).toBe('800000');
 
-    // Moving a company from trial to active unlocks its own plan tier budget (pro = 12 USD, marches = 24 USD).
+    // Moving a company from trial to active unlocks its own plan tier budget (pro = 22 USD, marches = 44 USD).
     await t.asAdmin((q) => q(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [trialMarches.companyId]));
-    expect(await limit(trialMarches.companyId)).toBe('24000000');
+    expect(await limit(trialMarches.companyId)).toBe('44000000');
     const activePro = await createMinimalCompany('Active Pro SARL');
     await t.asAdmin((q) => q(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [activePro.companyId]));
-    expect(await limit(activePro.companyId)).toBe('12000000');
+    expect(await limit(activePro.companyId)).toBe('22000000');
   });
 
   it('keeps app.test_companies capped at 0 unless an explicit ai_budgets override is set, and keeps _ai_limit owned by app_owner / revoked from PUBLIC', async () => {
@@ -392,8 +394,8 @@ describe('staff-only access, audit, and tenant isolation (0420 / 0423)', () => {
 
     const sumA = await t.asUser(A.ownerCtx, (q) => q('SELECT * FROM app.plan_summary()'));
     const sumB = await t.asUser(B.ownerCtx, (q) => q('SELECT * FROM app.plan_summary()'));
-    expect(sumA[0]).toMatchObject({ tier: 'marches', max_logins: 25, monthly_ai_docs: 600, extra_ai_docs: 200 });
-    expect(sumB[0]).toMatchObject({ tier: 'pro', max_logins: 12, monthly_ai_docs: 300, extra_ai_docs: 0 });
+    expect(sumA[0]).toMatchObject({ tier: 'marches', max_logins: null, monthly_ai_docs: 600, extra_ai_docs: 200 });
+    expect(sumB[0]).toMatchObject({ tier: 'pro', max_logins: 8, monthly_ai_docs: 300, extra_ai_docs: 0 });
 
     // Both actions are recorded in staff.audit_log.
     const audit = await t.asAdmin((q) =>

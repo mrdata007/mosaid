@@ -89,7 +89,7 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
     // plan.summary reflects atelier.
     const sumAtelier = await op('plan.summary', ownerA);
     expect(sumAtelier.status).toBe(200);
-    expect(sumAtelier.body.data).toMatchObject({ planTier: 'atelier', maxLogins: 5, monthlyAiDocs: 100, extraAiDocs: 0 });
+    expect(sumAtelier.body.data).toMatchObject({ planTier: 'atelier', maxLogins: 2, monthlyAiDocs: 100, extraAiDocs: 0 });
 
     // Atelier modules work; Pro and Marchés modules: reads still run, writes return 403 plan_module_locked.
     expect((await op('quotes.list', ownerA, {})).status).toBe(200);
@@ -147,7 +147,7 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
 
   it('refuses creating a login beyond maxLogins with 409 login_limit_reached', async () => {
     const ownerA = tok(A, 'owner');
-    // Seeded company A already has 14 active users; on atelier (max 5), creating a new login fails with 409 login_limit_reached.
+    // Seeded company A already has 14 active users; on atelier (max 2), creating a new login fails with 409 login_limit_reached.
     await adminCall(adm.app, 'POST', `/admin/v1/companies/${A.companyId}/plan-tier`, {
       cookie: explCookie,
       body: { clientEventId: randomUUID(), reason: 'test limite connexions atelier', tier: 'atelier' },
@@ -200,6 +200,6 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
     // GET /admin/v1/companies/:id shows the updated tier and +100 extra docs.
     const detail = await adminCall(adm.app, 'GET', `/admin/v1/companies/${A.companyId}`, { cookie: explCookie });
     expect(detail.status).toBe(200);
-    expect(detail.body).toMatchObject({ planTier: 'atelier', maxLogins: 5, monthlyAiDocs: 100, extraAiDocs: 100 });
+    expect(detail.body).toMatchObject({ planTier: 'atelier', maxLogins: 2, monthlyAiDocs: 100, extraAiDocs: 100 });
   });
 });

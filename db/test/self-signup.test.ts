@@ -250,7 +250,7 @@ describe('blocking rules (live pending / verified block; expired unverified does
 });
 
 describe('verification, 1380 activation outbox, VERIFY_URL scrub, and 1457 lifecycle events', () => {
-  it('verifies once, creates company in 30-day trial, queues 1380 activation_outbox, scrubs VERIFY_URL on done, and fires 1457 lifecycle events', async () => {
+  it('verifies once, creates company in 7-day trial, queues 1380 activation_outbox, scrubs VERIFY_URL on done, and fires 1457 lifecycle events', async () => {
     const s = uniqueSignup({ lang: 'ar', trade: 'atelier' });
     const sub = await submit(s);
     expect(sub.outcome).toBe('pending');
@@ -283,12 +283,12 @@ describe('verification, 1380 activation outbox, VERIFY_URL scrub, and 1457 lifec
     // Single use: second verify returns 'invalid'
     expect((await verify(s.tokenHash)).outcome).toBe('invalid');
 
-    // Company is in 30-day trial (0060) with sector 'fabrication'
+    // Company is in 7-day trial (1560) with sector 'fabrication'
     const coRow = await sql<{ plan_state: string; days_diff: number }>(
       `SELECT plan_state::text, (trial_ends_on - app._casablanca_day(now()))::int AS days_diff FROM public.companies WHERE id = $1`,
       [ver.company_id],
     );
-    expect(coRow[0]).toEqual({ plan_state: 'trial', days_diff: 30 });
+    expect(coRow[0]).toEqual({ plan_state: 'trial', days_diff: 7 });
 
     const sectors = await sql<{ sector: string }>(`SELECT sector FROM public.company_sectors WHERE company_id = $1`, [ver.company_id]);
     expect(sectors.map((x) => x.sector)).toContain('fabrication');
