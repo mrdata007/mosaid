@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '../../i18n';
@@ -83,5 +85,15 @@ describe('Bureau', () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('textbox')).toBe(input);
+  });
+
+  it('BUG-048/BUG-049/BUG-052/BUG-055: hides unmeasured fitting tables, un-gates phone form breadcrumbs for /new, spaces summary toggle button, and avoids nested Bureau empty card borders', () => {
+    const bureauCss = readFileSync(resolve(__dirname, 'bureau.css'), 'utf8');
+    const listCss = readFileSync(resolve(__dirname, '../list/list.css'), 'utf8');
+    expect(listCss).toMatch(/\.o-list\[data-measuring\]\s*\{\s*visibility:\s*hidden;/);
+    expect(bureauCss).toMatch(/\[data-bureau="form"\]\s*\{[\s\S]*?>\s*\.o-cp[\s\S]*?\.o-form-crumbs:has\(\.o-form-crumbs__parent\)/);
+    expect(bureauCss).not.toMatch(/\[data-bureau="form"\]:has\(\.o-sheet__saved\)\s*\{[\s\S]*?\.o-form-crumbs:has\(\.o-form-crumbs__parent\)/);
+    expect(bureauCss).toMatch(/\.o-bureau-summary\s*>\s*\.o-btn\s*\{[^}]*margin-block-start:\s*var\(--mo-s-4\)/s);
+    expect(bureauCss).toMatch(/\[data-bureau\]\s+\.o-list-empty\s*>\s*\.o-state--empty\s*\{[^}]*border:\s*0/s);
   });
 });

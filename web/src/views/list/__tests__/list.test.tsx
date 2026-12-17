@@ -329,4 +329,31 @@ describe('error', () => {
     await user.click(screen.getByRole('button', { name: 'Réessayer' }));
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
   });
+
+  it('BUG-048: marks table data-measuring while scroll container width is 0 under ResizeObserver and clears it once measured', async () => {
+    let width = 0;
+    let notify: (() => void) | null = null;
+    const origDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const origRO = globalThis.ResizeObserver;
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { notify = () => cb([], this as unknown as ResizeObserver); }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      renderList();
+      await screen.findByText('1-80 / 95');
+      const table = document.querySelector('table.o-list')!;
+      expect(table).toHaveAttribute('data-measuring', '');
+      width = 390;
+      notify!();
+      await waitFor(() => expect(table).not.toHaveAttribute('data-measuring'));
+    } finally {
+      if (origDesc) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origDesc);
+      else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+      globalThis.ResizeObserver = origRO;
+    }
+  });
 });

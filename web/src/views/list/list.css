@@ -459,6 +459,7 @@
   font-size: var(--o-list-font);
   line-height: var(--o-line-height);
 }
+.o-list[data-measuring] { visibility: hidden; }
 
 .o-list__col-check {
   inline-size: var(--o-list-check-col);

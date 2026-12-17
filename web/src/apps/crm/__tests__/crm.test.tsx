@@ -205,6 +205,17 @@ describe('CRM sales teams', () => {
     expect(calls('opportunities.update')).toHaveLength(0);
   });
 
+  it('REG-005: separates team member <bdi> names with an inline text separator instead of pseudo-element before second bdi', async () => {
+    renderAt('/a/crm/equipes', {
+      codes, first: [fixture(crmTeamsList, () => ({ members, teams: [team] }))],
+    });
+    const card = await screen.findByRole('region', { name: team.name });
+    const dds = card.querySelectorAll('dd');
+    const membersDd = dds[1]!;
+    expect(membersDd.querySelectorAll('bdi')).toHaveLength(2);
+    expect(membersDd.textContent).toBe('Sana TEST · Amine TEST');
+  });
+
   it('retains the team revision during an archive and explains a stale write', async () => {
     const { user, calls } = renderAt('/a/crm/equipes', {
       codes, first: [fixture(crmTeamsList, { teams: [team], members }), failure(crmTeamsSave, 409, 'stale')],

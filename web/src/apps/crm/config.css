@@ -68,7 +68,6 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
   }
   .o-crm-team-summary dt { color: var(--mo-muted); }
   .o-crm-team-summary dd { margin: 0; text-align: start; }
-  .o-crm-team-summary dd bdi + bdi::before { content: " · "; }
 
   .o-crm-settings-row {
     display: flex;
