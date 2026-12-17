@@ -12,6 +12,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
+import { DEPOSIT_TAG } from '../ventes/deposit-tag';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
@@ -86,6 +87,8 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
       info: draftRow,
     },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
+    // 1568: the Facture d'acompte tag (invoices.list isDeposit), from the optional columns menu
+    { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), optional: 'hide', width: 150 },
     { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 116, danger: late, info: draftRow },
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },

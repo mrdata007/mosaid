@@ -48,6 +48,7 @@ import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { buyerText, localText } from './logic';
 import { FollowButton, ImportStatus, TENDERS_BASE } from './notices';
+import { stripNoticeHtml } from './notice-text';
 import {
   alertDraft,
   alertInput,
@@ -288,7 +289,7 @@ function HideDialog({ row, onClose }: { row: NoticeLike; onClose: () => void }) 
     >
       <p className="o-mp-dialog__text o-mp-reco__dialog-notice">
         <strong>{row.reference}</strong>
-        <span>{row.object}</span>
+        <span>{row.object ? stripNoticeHtml(row.object) : ''}</span>
       </p>
       <p className="o-mp-muted">{label(rk('hide.body'))}</p>
       <Row labelKey={rk('hide.reason')}>
@@ -316,7 +317,8 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
   const r = row.reco;
   const line = matchLine(r);
   const trade = tradeLine(r);
-  const ref = row.reference ?? row.object ?? '';
+  const cleanObject = row.object ? stripNoticeHtml(row.object) : null;
+  const ref = row.reference ?? cleanObject ?? '';
   return (
     <article className="o-mp-reco__card" aria-label={ref} aria-current={selected || undefined} data-selected={selected || undefined}>
       <div className="o-mp-reco__card-top">
@@ -331,7 +333,7 @@ function RecoCard({ row, selected, canManage, onOpen, onHide }: { row: RecoRow; 
       </div>
       <button type="button" className="o-mp-reco__card-open" aria-label={mt('reco.buttons.open', { ref })} onClick={onOpen}>
         <span className="o-mp-reco__card-buyer">{buyerText(row) ?? label(rk('missing'))}</span>
-        <span className="o-mp-reco__card-object">{row.object ?? label(rk('missing'))}</span>
+        <span className="o-mp-reco__card-object">{cleanObject ?? label(rk('missing'))}</span>
       </button>
       <p className="o-mp-reco__card-facts">
         <span>{row.reference}</span>
@@ -404,8 +406,9 @@ function Detail({ noticeId, canManage, wide, onBack, onOpen, onHide }: { noticeI
   // the summary fields the actions read (mark, status) come from the detail; the rest is the notice
   const row = { ...n, reco: { ...d, topReasons: [], matchedWords: [] } } as NoticeLike;
   const line = matchLine(d);
+  const cleanObject = n.object ? stripNoticeHtml(n.object) : null;
   return (
-    <section className="o-mp-reco__detail" aria-label={n.reference ?? n.object ?? label(rk('title'))}>
+    <section className="o-mp-reco__detail" aria-label={n.reference ?? cleanObject ?? label(rk('title'))}>
       {back}
       <header className="o-mp-reco__detail-head">
         <div className="o-mp-reco__scoreline">
@@ -416,7 +419,7 @@ function Detail({ noticeId, canManage, wide, onBack, onOpen, onHide }: { noticeI
           <DeadlineChip daysLeft={n.daysLeft} chip={n.deadlineChip} local={n.submissionDeadlineLocal} />
         </div>
         {line && <p className="o-mp-reco__card-line">{line}</p>}
-        <h2 className="o-mp-reco__detail-title">{n.object ?? label(rk('missing'))}</h2>
+        <h2 className="o-mp-reco__detail-title">{cleanObject ?? label(rk('missing'))}</h2>
         <p className="o-mp-reco__detail-buyer">{[buyerText(n), n.reference].filter(Boolean).join(' · ')}</p>
       </header>
       <dl className="o-mp-reco__facts">
@@ -451,19 +454,22 @@ function Similar({ noticeId, onOpen }: { noticeId: string; onOpen: (id: string) 
   else
     body = (
       <ul className="o-mp-reco__similar">
-        {q.data.rows.map((s) => (
-          <li key={s.id}>
-            <button type="button" className="o-mp-reco__similar-item" aria-label={mt('reco.buttons.open', { ref: s.reference ?? s.object ?? '' })} onClick={() => onOpen(s.id)}>
-              <span className="o-mp-reco__card-top">
-                <MatchBadge reco={s.reco} />
-                <DeadlineChip daysLeft={s.daysLeft} chip={s.deadlineChip} />
-              </span>
-              <span className="o-mp-reco__card-object">{s.object}</span>
-              <span className="o-mp-muted">{[buyerText(s), s.place].filter(Boolean).join(' · ')}</span>
-              <span className="o-mp-muted">{mt('reco.detail.shared', { words: s.sharedWords.join(', ') })}</span>
-            </button>
-          </li>
-        ))}
+        {q.data.rows.map((s) => {
+          const cleanObj = s.object ? stripNoticeHtml(s.object) : '';
+          return (
+            <li key={s.id}>
+              <button type="button" className="o-mp-reco__similar-item" aria-label={mt('reco.buttons.open', { ref: s.reference ?? cleanObj })} onClick={() => onOpen(s.id)}>
+                <span className="o-mp-reco__card-top">
+                  <MatchBadge reco={s.reco} />
+                  <DeadlineChip daysLeft={s.daysLeft} chip={s.deadlineChip} />
+                </span>
+                <span className="o-mp-reco__card-object">{cleanObj}</span>
+                <span className="o-mp-muted">{[buyerText(s), s.place].filter(Boolean).join(' · ')}</span>
+                <span className="o-mp-muted">{mt('reco.detail.shared', { words: s.sharedWords.join(', ') })}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     );
   return (

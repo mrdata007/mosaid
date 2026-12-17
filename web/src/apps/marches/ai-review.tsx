@@ -21,7 +21,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { AdviceCard, AiRefusal, Outcome, statusTone } from './ai';
-import { aiCanRun, buildSelection, HEADER_KIND, headerKeys, initialReview, knownFlags, selectionEmpty, type HeaderKey, type ReviewState } from './ai-logic';
+import { aiCanRun, aiModelLabel, buildSelection, HEADER_KIND, headerKeys, initialReview, knownFlags, selectionEmpty, type HeaderKey, type ReviewState } from './ai-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { localText, type Tender } from './logic';
 import { LocalInput, mk, mt, Row } from './ui';
@@ -85,7 +85,7 @@ function Meta({ p }: { p: Proposal }) {
         <span className="o-mp-muted">{mt('ai.review.decided', { status: mt(`ai.status.${p.status}`), date: localText(p.decidedAtLocal), who: p.decidedByName ?? mt('ai.review.someone') })}</span>
       )}
       {p.rejectReason && <span className="o-mp-muted">{mt('ai.review.reason', { reason: p.rejectReason })}</span>}
-      <span className="o-mp-muted">{mt('ai.review.model', { model: p.model })}</span>
+      <span className="o-mp-muted">{mt('ai.review.model', { model: aiModelLabel(p.model) })}</span>
     </div>
   );
 }

@@ -415,6 +415,19 @@
   --o-plan-strip-phone-line: 20px;
   --o-plan-strip-tap: 44px;
   --o-plan-strip-tap-pull: -12px;
+  /* trial tone = the site's announcement bar (landing/styles.css .announce a): its height, padding, gap, radius,
+     arrow and nudge; the bar sits a gutter below the top edge (customer.css: the page gap) */
+  --o-plan-strip-trial-min-h: 32px;
+  --o-plan-strip-trial-phone-min-h: 28px; /* the site's phone bar is 30: 2 px less keeps the FW3 first face above 45 % */
+  --o-plan-strip-trial-pad-block: 4px;
+  --o-plan-strip-trial-pad-inline: 12px;
+  --o-plan-strip-trial-gap: 6px;
+  --o-plan-strip-trial-radius: 10px;
+  --o-plan-strip-trial-inset: 8px;
+  --o-plan-strip-trial-phone-inset: 4px;
+  --o-plan-strip-arrow: 16px;
+  --o-plan-strip-nudge: 4px;
+  --o-plan-strip-focus: 2px;
   --o-plan-card-max: 480px;
   --o-plan-lock-icon: 48px;
   --o-plan-offers-max: 1040px;

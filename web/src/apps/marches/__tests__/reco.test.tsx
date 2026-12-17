@@ -65,11 +65,12 @@ const VIEWS: ViewRenderers = {
 type Role = keyof typeof ROLE_CODES;
 const flat = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
 
-function renderAt(path: string, opts: { role?: Role; reco?: Omit<RecoOptions, 'codes' | 'ns'> } = {}) {
+function renderAt(path: string, opts: { role?: Role; reco?: Omit<RecoOptions, 'codes' | 'ns'>; prepare?: (rs: ReturnType<typeof recoServer>) => void } = {}) {
   const codes = ROLE_CODES[opts.role ?? 'owner'];
   const mp = marchesServer({ codes });
   const ns = noticesServer({ codes, mp });
   const rs = recoServer({ codes, ns, ...opts.reco });
+  opts.prepare?.(rs);
   const transport = fixtureTransport([fixture(mePermissions, [...codes]), ...companyServer(), ...rs.entries, ...ns.entries, ...mp.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
@@ -607,5 +608,20 @@ describe('M-MP-91 Profil de recherche', () => {
     await user.click(within(section).getByRole('button', { name: 'Recharger' }));
     await waitFor(() => expect((within(section).getByLabelText('Préparation (jours)') as HTMLInputElement).value).toBe('5'));
     expect(within(section).queryByText('Le profil a été modifié : rechargez la page.')).toBeNull();
+  });
+
+  it('strips portal HTML tags from recommended notice cards and detail headings (BUG-043)', async () => {
+    const { user } = renderAt('/a/marches/recommandes', {
+      prepare: (rs) => {
+        const target = rs.ns.notices.find((n) => n.reference === RECO_REFS.top)!;
+        target.object = 'Travaux <br>de <b>voirie</b> < 50 000 DH';
+      },
+    });
+    const c = await screen.findByRole('article', { name: RECO_REFS.top });
+    expect(c.textContent).toContain('Travaux de voirie < 50 000 DH');
+    expect(c.textContent).not.toContain('<b>');
+    await user.click(within(c).getByRole('button', { name: new RegExp(RECO_REFS.top) }));
+    const detail = await screen.findByRole('heading', { level: 2, name: 'Travaux de voirie < 50 000 DH' });
+    expect(detail).toBeInTheDocument();
   });
 });

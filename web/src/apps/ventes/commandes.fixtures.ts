@@ -198,6 +198,10 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
     lines,
     deliveries: fresh ? [] : [{ id: demoDeliveryId(FORM_ORDERS[kind]), displayNumber: kind === 'cancelled' ? null : 'BL-2026-0031', status: kind === 'cancelled' ? 'cancelled' : 'posted' }],
     invoices: invoiced ? [{ id: uuid(3960), kind: 'invoice', displayNumber: 'FA-2026-0012', status: 'posted' }] : [],
+    // 1568 (orders.get): no deposit yet; the room is the largest TTC a new deposit may have (strictly under the TTC)
+    depositsLiveCentimes: 0,
+    depositsAvailableCentimes: 0,
+    depositRoomCentimes: invoiced || kind === 'cancelled' ? 0 : 1704000 - 1,
   };
 }
 

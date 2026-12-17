@@ -30,7 +30,7 @@ import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type Bord
 import { registerPayslipPdfRoute } from './payslip-route.js';
 import { registerPlanInvoicePdfRoute } from './plan-invoice-route.js';
 import { renderRemittanceSlip, type RemittanceSlipLine } from './remittance-slip.js';
-import { legalLines, partyOf, renderPdf, type PdfDoc, type PdfLang } from './render.js';
+import { CURRENCY_LABEL, legalLines, money, partyOf, renderPdf, type PdfDoc, type PdfLang } from './render.js';
 
 export interface PdfDeps {
   pool: DbPool;
@@ -93,11 +93,23 @@ export interface Header {
   displayNumber?: string | null;
   kind?: string;
   /** invoices.get on a credit note: the invoice it corrects (FIN-05.2, CGI art. 145). */
-  corrects?: { displayNumber: string | null; invoiceDate: string | null } | null;
+  corrects?: { displayNumber: string | null; invoiceDate: string | null; isDeposit?: boolean } | null;
   /** invoices.get (W3-A1): stated payment terms, printed beside the due date. */
   paymentTermsText?: string | null;
   /** invoices.get (W3-A1): base HT and VAT per rate, summed by the database from the stored lines. */
   vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
+  /** invoices.get (1568): a facture d'acompte, and the order it is a deposit on. */
+  isDeposit?: boolean;
+  depositOf?: { displayNumber: string | null; orderDate: string; orderTtcCentimes: number; percentBp: number | null } | null;
+  /** invoices.get (1568): the deposits this document deducts (sums of its deduction lines, negative). */
+  deductions?: {
+    displayNumber: string | null;
+    invoiceDate: string | null;
+    htCentimes: number;
+    vatCentimes: number;
+    ttcCentimes: number;
+    vatBreakdown: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
+  }[];
   lines: {
     description: string;
     qty: string;
@@ -109,6 +121,8 @@ export interface Header {
     vatExemptionArticle?: string | null;
     vatOutOfScope?: boolean;
     vatExemptionNote?: string | null;
+    /** invoices.get (1568): set on a deduction line (printed in its deposit's block, not among the lines). */
+    deductsInvoiceId?: string | null;
   }[];
 }
 
@@ -195,12 +209,49 @@ const QUOTE_WORDS = {
   ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية', due: 'تاريخ الاستحقاق' },
 } as const;
 
+/**
+ * 1570: words of a facture d'acompte and of the deposit blocks of a final invoice. The Arabic words are suggestions
+ * awaiting the owner's review (lead decision 3, 2026-12-17). Today the route prints every invoice in French; the
+ * Arabic words are used only when a caller passes 'ar' for a deposit document.
+ */
+const DEPOSIT_WORDS = {
+  fr: {
+    title: "Facture d'acompte",
+    invoice: 'Facture',
+    paymentTerms: 'Conditions de paiement',
+    order: 'Bon de commande',
+    orderTtc: 'Montant TTC du bon de commande',
+    rate: "Taux de l'acompte",
+    of: 'du',
+    block: (number: string, date: string | null) => (date ? `Acompte ${number} du ${date}` : `Acompte ${number}`),
+  },
+  ar: {
+    title: 'فاتورة دفعة مسبقة',
+    invoice: 'فاتورة',
+    paymentTerms: 'شروط الأداء',
+    order: 'الطلبية',
+    orderTtc: 'مبلغ الطلبية (TTC)',
+    rate: 'نسبة الدفعة المسبقة',
+    of: 'بتاريخ',
+    block: (number: string, date: string | null) => (date ? `دفعة مسبقة ${number} بتاريخ ${date}` : `دفعة مسبقة ${number}`),
+  },
+} as const;
+const DEPOSIT_PCT = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',')} %`;
+
 export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice' | 'order_proforma' | 'quote_proforma';
 
 /** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
 export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date, lang: PdfLang = 'fr'): { doc: PdfDoc; posted: boolean } {
   const proForma = kind === 'order_proforma' || kind === 'quote_proforma';
-  const bilingual = kind === 'quote' || kind === 'order' || proForma;
+  // 1570: a facture d'acompte, or a document deducting deposits (final invoice; credit note giving one back).
+  const deductions = kind === 'invoice' ? (h.deductions ?? []) : [];
+  const deposit = kind === 'invoice' && h.kind === 'invoice' && h.isDeposit === true;
+  // 1570: a credit note with deposit content (on a deposit invoice, or giving deductions back) -> "Net à rembourser".
+  const refund = kind === 'invoice' && h.kind === 'credit_note' && (h.corrects?.isDeposit === true || deductions.length > 0);
+  const depositDoc = deposit || deductions.length > 0 || refund;
+  // Ordinary invoices stay French (their bytes as before); the deposit documents can print in Arabic (renderer ready).
+  const bilingual = kind === 'quote' || kind === 'order' || proForma || depositDoc;
+  const dw = DEPOSIT_WORDS[lang];
   const qw = QUOTE_WORDS[bilingual ? lang : 'fr'];
   const posted = kind === 'invoice' && h.status === 'posted';
 
@@ -219,7 +270,11 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
           ? (lang === 'ar' ? 'طلبية' : 'Bon de commande')
           : h.kind === 'credit_note'
             ? 'Avoir'
-            : 'Facture';
+            : deposit
+              ? dw.title
+              : depositDoc && lang === 'ar'
+                ? dw.invoice
+                : 'Facture';
   // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
   // DV- / BL-YYYY-NNNN); the PDF never builds it.
   // A pro forma only references its source. It never carries an invoice number.
@@ -241,10 +296,32 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     const of = frDate(h.corrects.invoiceDate);
     dates.push(['Facture corrigée', of ? `${h.corrects.displayNumber} du ${of}` : h.corrects.displayNumber]);
   }
+  // 1568 (CGI art. 145 mentions of a deposit): the order (number and date) and the percentage or the amount asked.
+  if (deposit && h.depositOf) {
+    const od = frDate(h.depositOf.orderDate);
+    const on = h.depositOf.displayNumber ?? '';
+    dates.push([dw.order, od ? `${on} ${dw.of} ${od}` : on]);
+    // The deposit itself is the document's Total TTC; the percentage when the database gives it (the lines name it too).
+    dates.push([dw.orderTtc, `${money(h.depositOf.orderTtcCentimes)} ${CURRENCY_LABEL}`]);
+    if (h.depositOf.percentBp !== null) dates.push([dw.rate, DEPOSIT_PCT(h.depositOf.percentBp)]);
+  }
   add(qw.validUntil, h.validUntil);
   add(qw.due, h.dueDate);
   // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
-  if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
+  if (kind === 'invoice' && h.paymentTermsText) dates.push([depositDoc ? dw.paymentTerms : 'Conditions de paiement', h.paymentTermsText]);
+
+  // 1570: with deductions, the totals and VAT per rate printed above the deposit blocks are the document's own lines
+  // before deduction = the stored header (net) minus the deduction sums the database gave (per rate likewise).
+  const sumOf = (k: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => deductions.reduce((t, x) => t + x[k], 0);
+  const before = { ht: (h.htCentimes ?? 0) - sumOf('htCentimes'), vat: (h.vatCentimes ?? 0) - sumOf('vatCentimes'), ttc: (h.ttcCentimes ?? 0) - sumOf('ttcCentimes') };
+  const beforeBreakdown = (h.vatBreakdown ?? []).map((r) => {
+    const taken = deductions.flatMap((x) => x.vatBreakdown).filter((x) => x.vatRateBp === r.vatRateBp);
+    return {
+      rateBp: r.vatRateBp,
+      htCentimes: r.htCentimes - taken.reduce((t, x) => t + x.htCentimes, 0),
+      vatCentimes: r.vatCentimes - taken.reduce((t, x) => t + x.vatCentimes, 0),
+    };
+  });
 
   const doc: PdfDoc = {
     title,
@@ -257,8 +334,9 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     buyer: partyOf(buyer, h.customerName, bilingual ? lang : undefined),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
     legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
-    // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
-    lines: h.lines.map((l) => ({
+    // Order lines: the ordered quantity in the line unit (qty), not the progress fields. 1570: deduction lines are
+    // printed in their deposit's block below the totals, not here.
+    lines: (deductions.length > 0 ? h.lines.filter((l) => !l.deductsInvoiceId) : h.lines).map((l) => ({
       description: l.description,
       qty: l.qty,
       unitPriceCentimes: l.unitPriceCentimes,
@@ -269,10 +347,32 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
       vatEvidence: l.vatExemptionArticle || l.vatOutOfScope ? l.vatExemptionNote : null,
     })),
     totals:
-      kind === 'delivery_note' || kind === 'delivery_return' ? null : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
+      kind === 'delivery_note' || kind === 'delivery_return'
+        ? null
+        : deductions.length > 0
+          ? before
+          : { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
     // W3-A1: invoices and credit notes print the VAT per rate (display of what the database summed).
     vatBreakdown:
-      kind === 'invoice' ? (h.vatBreakdown ?? []).map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes })) : null,
+      kind === 'invoice'
+        ? deductions.length > 0
+          ? beforeBreakdown
+          : (h.vatBreakdown ?? []).map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes }))
+        : null,
+    ...(deductions.length > 0
+      ? {
+          deductions: deductions.map((x) => ({
+            label: dw.block(x.displayNumber ?? '', frDate(x.invoiceDate)),
+            vatBreakdown: x.vatBreakdown.map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes })),
+            ht: x.htCentimes,
+            vat: x.vatCentimes,
+            ttc: x.ttcCentimes,
+          })),
+          ...(h.kind === 'credit_note' ? { deductionsRestored: true } : {}),
+          // The stored header: what is left to pay after the deductions.
+          net: { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
+        }
+      : {}),
     // Fixed for a posted invoice and for an order, so the same content gives the same bytes.
     creationDate:
       posted && h.invoiceDate
@@ -280,6 +380,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : kind === 'order' && h.createdAt
           ? new Date(h.createdAt)
           : now,
+    ...(refund ? { refund: true } : {}),
     ...(bilingual && lang === 'ar' ? { lang } : {}),
   };
   return { doc, posted };

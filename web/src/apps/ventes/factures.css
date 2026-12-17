@@ -49,6 +49,64 @@
   font-style: italic;
 }
 
+/* 1568 Facture d'acompte: the reason the two Acompte choices are disabled (one line under them), then the figure
+   asked (percentage or TTC amount) in the label / field columns, the order TTC, the deposit TTC and any problem. */
+.o-invoice-choice__options > .o-invoice-choice__soon {
+  margin-inline-start: 0;
+  padding-inline-start: var(--o-invoice-choice-indent);
+  color: var(--o-color-muted);
+  line-height: 1.4;
+}
+
+.o-invoice-deposit__label {
+  margin-block-start: var(--mo-s-3);
+}
+
+.o-invoice-deposit {
+  display: grid;
+  gap: var(--mo-s-1);
+  margin-block-start: var(--mo-s-3);
+  min-inline-size: 0;
+}
+
+.o-invoice-deposit__input {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  max-inline-size: 14rem;
+}
+
+.o-invoice-deposit__input .o-field__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.o-invoice-deposit__unit,
+.o-invoice-deposit__hint {
+  color: var(--o-color-muted);
+}
+
+.o-invoice-deposit__ttc {
+  color: var(--o-color-text-strong);
+}
+
+.o-invoice-deposit__problem {
+  color: var(--o-color-danger);
+}
+
+/* Phone: the label above its field (no 138 px label column on a narrow dialog). */
+@media (width < 30em) {
+  .o-invoice-deposit__label,
+  .o-invoice-deposit {
+    grid-column: 1 / -1;
+  }
+
+  .o-invoice-deposit {
+    margin-block-start: var(--mo-s-1);
+  }
+}
+
 .o-invoice-choice__count {
   grid-column: 1 / -1;
   margin: var(--mo-s-3) 0 0;
@@ -319,4 +377,76 @@
   margin: var(--mo-s-1) 0 0;
   color: var(--o-color-muted);
   font-size: 0.9em;
+}
+
+/* 1568: a final invoice's deposits deducted, read-only under its lines (number and date, HT, TVA, TTC, negative). */
+.o-deposit-deductions {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin-block-start: var(--mo-s-4);
+  min-inline-size: 0;
+  overflow-x: auto;
+}
+
+.o-deposit-deductions__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: inherit;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-deposit-deductions__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.o-deposit-deductions__table :is(th, td) {
+  padding: var(--mo-s-1) var(--mo-s-2);
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  text-align: start;
+  font-weight: normal;
+}
+
+.o-deposit-deductions__table thead th {
+  color: var(--o-color-muted);
+}
+
+.o-deposit-deductions__table [data-num] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* 1568: on the order, its deposit invoices, the deposit still to deduct and the left-over warning. */
+.o-order-deposits {
+  display: grid;
+  gap: var(--mo-s-1);
+}
+
+.o-order-deposits__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-1) var(--mo-s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-order-deposits__state {
+  color: var(--o-color-muted);
+}
+
+.o-order-deposits__warning {
+  margin: 0;
+  font-weight: var(--o-font-weight-strong);
+}
+
+/* 1568: a deposit or deduction line in the Avoir dialog: the money said in place of the quantity (spans the row). */
+.o-delivery-lines__money {
+  grid-column: 2 / -1;
+  color: var(--o-color-muted);
+}
+
+/* 1568: phone cards of the invoice lists: the Type cell takes a line only when it holds the Facture d'acompte tag. */
+.o-list[data-phone-cards] td[data-col="type"]:not(:has(.o-badge)) {
+  display: none;
 }

@@ -4,10 +4,12 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { itemsList, receiptsSetAllocation, deliveriesSetAllocation, deliveriesCreate, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockByLocation, stockMoves, stockReorder, stockTransferBatch, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { itemsList, receiptsList, receiptsSetAllocation, deliveriesSetAllocation, deliveriesCreate, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, deliveryReturnsList, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockByLocation, stockMoves, stockReorder, stockTransferBatch, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { ApiFailure } from '../../../api/errors';
@@ -200,6 +202,24 @@ describe('overview cards', () => {
     renderAt('/a/inventaire/apercu', { permissions: ['stock.view_movements', 'purchases.view'] });
     await screen.findByRole('article', { name: 'Réceptions' });
     expect(screen.queryByRole('article', { name: 'Livraisons' })).toBeNull();
+  });
+
+  it('zero backlog leaves operation cards secondary when FirstCountHeader holds the primary CTA, and uses >= 40px buttons (BUG-032)', async () => {
+    renderAt('/a/inventaire/apercu', {
+      overrides: [
+        fixture(receiptsList, { rows: [], total: 0, groups: [], totals: null }),
+        fixture(deliveriesList, { rows: [], total: 0, groups: [], totals: null }),
+        fixture(deliveryReturnsList, { rows: [], total: 0, groups: [], totals: null }),
+      ],
+    });
+    const receipts = await screen.findByRole('article', { name: 'Réceptions' });
+    const cardBtn = within(receipts).getByRole('link', { name: 'Voir les réceptions' });
+    expect(cardBtn).not.toHaveClass('o-btn--primary');
+    expect(cardBtn).toHaveClass('o-btn--secondary');
+    const firstBtn = screen.getByRole('link', { name: 'Compter une zone' });
+    expect(firstBtn).toHaveClass('o-btn--primary');
+    const css = readFileSync(join(process.cwd(), 'src/apps/inventaire/inventaire.css'), 'utf8');
+    expect(css).toMatch(/\.o-opcard__btn\s*\{[^}]*min-block-size:\s*var\(--mo-s-9\)/);
   });
 });
 

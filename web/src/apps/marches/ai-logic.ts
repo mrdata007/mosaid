@@ -28,6 +28,24 @@ export const HEADER_KIND: Record<HeaderKey, HeaderKind> = {
 /** Longest text the server takes per text field (contract AiTenderHeader). */
 const TEXT_MAX: Partial<Record<HeaderKey, number>> = { reference: 100, buyer_name: 200, object: 2000, place: 200, qualification_text: 1000 };
 
+const AI_MODEL_FAMILIES: readonly [RegExp, string][] = [
+  [/(?:^|[./-])claude(?=$|[.\d/-])/i, 'Claude'],
+  [/(?:^|[./-])gemini(?=$|[.\d/-])/i, 'Gemini'],
+  [/(?:^|[./-])gpt(?=$|[.\d/-])/i, 'GPT'],
+  [/(?:^|[./-])qwen(?=$|[.\d/-])/i, 'Qwen'],
+  [/(?:^|[./-])glm(?=$|[.\d/-])/i, 'GLM'],
+  [/(?:^|[./-])ergo(?=$|[.\d/-])/i, 'Ergo'],
+];
+
+/** Human-friendly AI family label so internal model IDs (e.g. claude-sonnet-5-5, Qwen/Qwen4-35B-A3B) never show raw in UI. */
+export function aiModelLabel(raw: string): string {
+  const s = raw.trim();
+  for (const [pattern, label] of AI_MODEL_FAMILIES) {
+    if (pattern.test(s)) return label;
+  }
+  return s;
+}
+
 /** The proposed value as the person sees it in the input. */
 export function headerInput(key: HeaderKey, value: unknown): string {
   if (value === undefined || value === null) return '';

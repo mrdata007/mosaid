@@ -11,7 +11,7 @@ import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { usdText } from './ai-logic';
+import { aiModelLabel, usdText } from './ai-logic';
 import { localText } from './logic';
 import { mk, mt } from './ui';
 
@@ -69,7 +69,7 @@ export function AiCostsPage() {
                     <tr key={`${m.month}-${m.task}-${m.model}`}>
                       <td dir="ltr">{m.month}</td>
                       <td>{label(mk(`ai.task.${m.task}`))}</td>
-                      <td dir="ltr">{m.model}</td>
+                      <td dir="ltr">{aiModelLabel(m.model)}</td>
                       <td className="o-mp-num">{int(m.calls)}</td>
                       <td className="o-mp-num">{int(m.inputTokens)}</td>
                       <td className="o-mp-num">{int(m.outputTokens)}</td>
@@ -105,7 +105,7 @@ export function AiCostsPage() {
                     <tr key={r.id}>
                       <td dir="ltr">{localText(r.atLocal)}</td>
                       <td>{label(mk(`ai.task.${r.task}`))}</td>
-                      <td dir="ltr">{r.model}</td>
+                      <td dir="ltr">{aiModelLabel(r.model)}</td>
                       <td>{r.userName ?? ''}</td>
                       <td>{label(mk(`ai.costs.outcomes.${r.outcome}`))}</td>
                       <td className="o-mp-num">{int(r.inputTokens)}</td>
