@@ -1,0 +1,59 @@
+/* Use the extra desktop width for a single row per choice while keeping the phone footer reachable. */
+html[data-customer] .o-dialog[data-bureau="dialog"]:has(.mo-credit-choices) {
+  inline-size: min(100%, calc(var(--o-dialog-w) * 1.5));
+  border-radius: var(--bureau-radius);
+
+  .o-dialog__body > p { margin: 0; }
+  .mo-credit-choices li { padding-block: var(--mo-s-3); }
+  .mo-credit-choices li:last-child { padding-block-end: 0; }
+}
+
+html[data-customer] .mo-credit-choices {
+  container-type: inline-size;
+  min-inline-size: 0;
+  color: var(--mo-text);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+
+  h2 { margin: 0; font-size: var(--bureau-section); }
+  ul { margin: var(--mo-s-3) 0 0; padding: 0; list-style: none; }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--mo-s-3) var(--mo-s-7);
+    padding-block: var(--mo-s-4);
+
+    + li { border-block-start: var(--bureau-border); }
+    &:last-child { padding-block-end: 0; }
+    > div { display: grid; gap: var(--mo-s-2); }
+    span { color: var(--mo-muted); }
+    b { font-size: var(--mo-text-lg); text-align: end; text-wrap: balance; }
+  }
+  .o-credit-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--mo-s-3);
+    min-block-size: var(--mo-s-10);
+    padding-inline: var(--mo-s-4);
+    white-space: normal;
+    text-align: center;
+    text-decoration: none;
+    border-radius: var(--mo-r-md);
+    border: var(--bureau-border);
+    background: var(--bureau-card);
+    color: var(--bureau-link);
+    font-weight: var(--mo-weight-bold);
+
+    svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+    &:hover { background: var(--bureau-wash); }
+  }
+  @container (inline-size < 34em) {
+    li { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--mo-s-3); }
+    li > b { font-size: var(--mo-text-md); }
+    .o-credit-contact { grid-column: 1 / -1; }
+  }
+}

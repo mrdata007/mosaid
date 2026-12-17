@@ -1,8 +1,8 @@
 // Plan 4b Brief W (trial screens): the gold trial strip (owner only, N = 30 / 7 / 1 / 0, hidden for the day
 // only above 7, never a negative N), the red read-only strip per role, the lock page with sign-out, the
-// /abonnement cards (no digits, contact link only when configured) and the two account_* codes handled in
+// /abonnement cards (Western digits, contact link only when configured) and the two account_* codes handled in
 // one place (client hook -> plan.status read again, toast with the plain sentence, never a code).
-import { mePermissions, ordersCancel, planStatus } from '@erp/contract';
+import { aiCreditsStatus, mePermissions, ordersCancel, planStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -24,7 +24,7 @@ import { FormView } from '../../views/form/FormView';
 import { contactHref, CONTACT_PLACEHOLDER } from '../contact';
 import { trialKey } from '../context';
 import { todayKey } from '../PlanShell';
-import { withOffers } from './offers.fixtures';
+import { creditFixture, withOffers } from './offers.fixtures';
 
 const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
@@ -38,6 +38,7 @@ function renderAt(path: string, plans: DemoPlan[], opts: { ops?: FixtureEntry[];
       fixture(mePermissions, opts.permissions ?? ['sales.view', 'sales.manage']),
       ...plans.map((p) => fixture(planStatus, p)),
       ...(opts.ops ?? []),
+      fixture(aiCreditsStatus, creditFixture()),
       ...companyServer(),
       ...ordersServer(),
       ...salesServer().entries,
@@ -248,24 +249,52 @@ describe('lock page (blocked)', () => {
 });
 
 describe('/abonnement', () => {
-  it('three cards of the price grid: the grid\'s names, the TTC price first, HT and VAT under it; no "Prix sur demande"; no link while the contact is not configured', async () => {
+  it('three catalogue cards show HT per month, VAT and allowances, without a placeholder or unconfigured contact', async () => {
     renderAt('/abonnement', [withOffers(demoPlan({ daysLeft: 20 }))]);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nos offres' })).toBeInTheDocument();
     const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
-    expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['Atelier', 'Pro', 'Marchés']);
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['Basic', 'Pro', 'Marchés']);
     expect(screen.queryByText(/Prix sur demande/)).toBeNull();
     // the amounts are isolated left-to-right (U+2066 / U+2069) and may carry a narrow no-break space
     const text = (c: HTMLElement) => c.textContent!.replace(/[\u2066\u2069]/g, '').replace(/[\s\u202f]+/g, ' ');
-    expect(text(cards[0]!)).toContain('2 152,80 DH TTC pour 6 mois');
-    expect(text(cards[0]!)).toContain('soit 1 794,00 DH HT + TVA 20 %');
-    expect(text(cards[0]!)).toContain('Ou 3 588,00 DH TTC par an (2 990,00 DH HT) : 12 mois pour le prix de 10.');
-    expect(text(cards[1]!)).toContain('5 752,80 DH TTC pour 6 mois');
-    expect(text(cards[2]!)).toContain('10 792,80 DH TTC pour 6 mois');
-    expect(text(cards[2]!)).toContain('Jusqu\'à 25 utilisateurs');
-    expect(text(cards[2]!)).toContain('600 documents lus par Mosaid IA par mois');
+    expect(text(cards[0]!)).toContain('299 DH HT/mois');
+    expect(text(cards[0]!)).toContain('De 1 à 2 utilisateurs');
+    expect(text(cards[0]!)).toContain('2 000 Crédits IA par mois');
+    expect(text(cards[1]!)).toContain('799 DH HT/mois');
+    expect(text(cards[1]!)).toContain('De 3 à 8 utilisateurs');
+    expect(text(cards[1]!)).toContain('Le plus choisi');
+    expect(text(cards[1]!)).toContain('5 500 Crédits IA par mois');
+    expect(text(cards[2]!)).toContain('1 600 DH HT/mois');
+    expect(text(cards[2]!)).toContain('Utilisateurs illimités');
+    expect(text(cards[2]!)).toContain('11 000 Crédits IA par mois');
+    expect(screen.getByText(/TVA de 20 % en sus/)).toBeVisible();
+    expect(screen.getByRole('button', { name: /Annuel.*2 mois offerts/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(document.querySelector('.o-offer__current')).toBeNull();
     for (const c of cards) expect(within(c).queryByRole('link')).toBeNull();
     // the navbar stays for a company that is not blocked
     expect(document.querySelector('.o-navbar')).not.toBeNull();
+  });
+
+  it('a failed balance can be retried without inventing a tier or offering unavailable packs', async () => {
+    const status = creditFixture('basic', { usedCredits: 1240, pctUsed: 62 });
+    const { user, calls } = renderAt('/abonnement', [withOffers(demoPlan({ state: 'active' }), { tier: 'marches' })], {
+      ops: [
+        failure(aiCreditsStatus, 503, 'unavailable'),
+        fixture(aiCreditsStatus, { ...status, topupPacks: status.topupPacks.slice(0, 1) }),
+      ],
+    });
+    expect(await screen.findByText('Impossible de charger vos Crédits IA.')).toBeVisible();
+    expect(screen.queryByRole('progressbar', { name: 'Crédits IA utilisés' })).toBeNull();
+    expect(screen.queryByText('Votre formule actuelle')).toBeNull();
+    expect(document.querySelector('#recharges')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    const bar = await screen.findByRole('progressbar', { name: 'Crédits IA utilisés' });
+    expect(bar).toHaveAttribute('aria-valuenow', '62');
+    expect(calls(aiCreditsStatus.name)).toHaveLength(2);
+    expect(document.querySelector('[data-current]')).toHaveAttribute('data-card', 'basic');
+    expect(screen.getByText('Pack Boost')).toBeVisible();
+    expect(screen.queryByText('Pack Pro')).toBeNull();
+    expect(screen.queryByText('Pack Marchés')).toBeNull();
   });
 
   it('without the grid (an older answer): a plain sentence, no card, no invented price', async () => {

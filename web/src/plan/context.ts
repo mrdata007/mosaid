@@ -67,6 +67,13 @@ export function paidDaysUntilBlock(plan: PlanStatus | null): number | null {
   return s.daysToPaidUntil + daysBetween(s.paidUntil, s.graceUntil) + 31;
 }
 
+/** The bank transfer selector only lists prepaid terms. Other period codes belong to history. */
+export function transferOptionLabel(period: string): 'transfer.optionSemiannual' | 'transfer.optionYearly' | null {
+  if (period === 'semiannual') return 'transfer.optionSemiannual';
+  if (period === 'yearly') return 'transfer.optionYearly';
+  return null;
+}
+
 /** The gold strip's sentence, or null when there is none to show (never a negative day count). */
 export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'warning.beforeEdit' | 'warning.tomorrowEdit'; n: number } | null {
   if (!plan || !plan.isOwner || plan.state !== 'trial' || plan.access !== 'full') return null;

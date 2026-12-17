@@ -58,11 +58,11 @@ function paying(over: { access?: DemoPlan['access']; days: number; isOwner?: boo
             graceUntil: '2027-04-10',
             daysToPaidUntil: over.days,
             planTier: 'atelier',
-            period: 'quarterly',
+            period: 'yearly',
             paymentRef: 'MOS-ab12-2612',
-            amountHtCentimes: 89700,
+            amountHtCentimes: 299000,
             setupHtCentimes: 0, // a renewal: no setup fee
-            amountTtcCentimes: 107640,
+            amountTtcCentimes: 358800,
           },
         }
       : {}),
@@ -113,7 +113,7 @@ describe('renewal strip (owner, paid, full access)', () => {
     await screen.findByText(/se termine dans 3 jours/);
     const area = strip() as HTMLElement;
     await user.click(within(area).getByText('Paiement par virement bancaire'));
-    expect(plain(area.textContent)).toContain('Montant à virer : 1 076,40 DH TTC (897,00 DH HT)');
+    expect(plain(area.textContent)).toContain('Montant à virer : 3 588,00 DH TTC (2 990,00 DH HT)');
     expect(plain(area.textContent)).toContain('Référence à écrire sur le virement : MOS-ab12-2612');
   });
 

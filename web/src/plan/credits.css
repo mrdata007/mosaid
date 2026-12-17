@@ -1,0 +1,69 @@
+.mo-asst-credits {
+  min-block-size: 0;
+  max-block-size: 40%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-block-end: var(--o-hairline) solid var(--mo-line);
+}
+
+.mo-credits {
+  display: grid;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+  color: var(--mo-text);
+  font-size: var(--mo-text-md);
+  line-height: var(--mo-leading);
+  overflow-wrap: anywhere;
+
+  p { margin: 0; }
+  .mo-credits__summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--mo-s-2) var(--mo-s-4);
+    font-weight: var(--mo-weight-bold);
+    bdi { font-variant-numeric: tabular-nums; }
+    strong { font-size: var(--mo-text-lg); font-weight: var(--mo-weight-wordmark); }
+  }
+  .mo-credits__warning {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    border-radius: var(--mo-r-md);
+    color: var(--mo-warn-ink);
+    background: var(--mo-warn-bg);
+    p { padding-block: var(--mo-s-4); padding-inline-start: var(--mo-s-4); }
+    :is(button, a) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: var(--mo-s-10);
+      min-inline-size: var(--mo-s-10);
+      padding-inline: var(--mo-s-3);
+      background: transparent;
+      color: inherit;
+      border: 0;
+      border-radius: var(--mo-r-md);
+      cursor: pointer;
+      font-weight: var(--mo-weight-bold);
+      text-align: center;
+      &:focus-visible { outline: var(--mo-s-1) solid currentColor; outline-offset: calc(-1 * var(--mo-s-1)); }
+      &:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+    }
+    svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  }
+  .mo-credits__actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-inline: var(--mo-s-2);
+    a { text-decoration: underline; text-underline-offset: var(--mo-s-1); }
+  }
+  @media (forced-colors: active) {
+    .mo-usage__track { border: var(--o-hairline) solid CanvasText; }
+    .mo-usage__fill { background: Highlight; }
+  }
+}

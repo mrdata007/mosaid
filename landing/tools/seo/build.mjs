@@ -58,7 +58,7 @@ function sitemap() {
       .concat(alternates.length ? [['x-default', p.alternates.fr ?? p.file]] : [])
       .map(([l, f]) => `\n    <xhtml:link rel="alternate" hreflang="${l}" href="${urlOf(f)}"/>`)
       .join('');
-    return `  <url>\n    <loc>${urlOf(p.file)}</loc>\n    <lastmod>${p.updated}</lastmod>${links}\n  </url>`;
+    return `  <url>\n    <loc>${urlOf(p.file)}</loc>\n    <lastmod>${p.modified ?? p.updated}</lastmod>${links}\n  </url>`;
   };
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${all.map(entry).join('\n')}\n</urlset>\n`;
 }
