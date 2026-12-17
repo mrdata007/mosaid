@@ -80,11 +80,12 @@ describe('renewal strip (owner, paid, full access)', () => {
     [4, true],
     [3, false],
     [1, false],
-  ])('%i days before paid_until: gold strip with the date; hideable for the day only above 3: %s', async (n, hideable) => {
+  ])('%i days before paid_until: warning band with the date (never the indigo trial bar); hideable for the day only above 3: %s', async (n, hideable) => {
     renderAt('/', paying({ days: n }));
     const text = n === 1 ? 'se termine dans 1 jour (31/03/2027)' : `se termine dans ${n} jours (31/03/2027)`;
     await screen.findByText((_c, el) => el?.classList.contains('o-plan-strip__text') === true && plain(el.textContent).includes(text));
-    expect(strip()).toHaveAttribute('data-tone', 'trial');
+    expect(strip()).toHaveAttribute('data-tone', 'renewal');
+    expect(strip()!.querySelector('.o-plan-strip__arrow')).toBeNull();
     expect(!!within(strip() as HTMLElement).queryByRole('button', { name: "Masquer pour aujourd'hui" })).toBe(hideable);
     // the contact stays (when configured); the trial's "Voir les offres" does not belong to a paying company
     expect(within(strip() as HTMLElement).queryByRole('link', { name: 'Voir les offres' })).toBeNull();

@@ -72,6 +72,29 @@ describe('trial strip = the site announcement bar', () => {
     expect(rule).toMatch(/animation: none;/);
   });
 
+  for (const [theme, map] of [['plain', plain], ['light', light], ['dark', dark]] as const) {
+    it(`${theme}: the paid renewal keeps the former warning colours, not the indigo`, () => {
+      const old = theme === 'plain' ? ['#895928', '#ffffff'] : [value(map, '--mo-warn-bg'), value(map, '--mo-warn-ink')];
+      expect([value(map, '--o-color-plan-renewal-bg'), long(value(map, '--o-color-plan-renewal-text'))]).toEqual(old);
+      expect(value(map, '--o-color-plan-renewal-bg')).not.toBe(value(map, '--o-color-plan-trial-bg'));
+      expect(ratio(long(value(map, '--o-color-plan-renewal-text')), value(map, '--o-color-plan-renewal-bg'))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it('the renewal tone gets none of the indigo rules: only its two colours, no shape, no sheen, no arrow', () => {
+    const rules = [...plan.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1]!.includes("data-tone='renewal'"));
+    expect(rules).toHaveLength(1);
+    expect(rules[0]![2]!.trim().split(/;\s*/).filter(Boolean)).toEqual([
+      'background: var(--o-color-plan-renewal-bg)',
+      'color: var(--o-color-plan-renewal-text)',
+    ]);
+    // every indigo rule is keyed on the trial tone, never on a bare .o-plan-strip
+    for (const m of plan.matchAll(/([^{}]+)\{[^}]*(?:plan-trial|o-plan-strip-sweep|border-radius|box-shadow)[^}]*\}/g)) {
+      if (m[1]!.includes('o-plan-lock')) continue;
+      expect(m[1]).toMatch(/data-tone='trial'|@keyframes/);
+    }
+  });
+
   it('the read-only tone keeps its red', () => {
     expect(plan).toMatch(/\.o-plan-strip\[data-tone='read-only'\] \{\s*background: var\(--o-color-plan-read-only-bg\);\s*color: var\(--o-color-plan-read-only-text\);\s*\}/);
   });

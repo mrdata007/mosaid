@@ -107,6 +107,12 @@
   }
 }
 
+/* a paying company's renewal: a pay-now reminder, not a promotion; it keeps the warning band (no indigo, no motion) */
+.o-plan-strip[data-tone='renewal'] {
+  background: var(--o-color-plan-renewal-bg);
+  color: var(--o-color-plan-renewal-text);
+}
+
 .o-plan-strip[data-tone='read-only'] {
   background: var(--o-color-plan-read-only-bg);
   color: var(--o-color-plan-read-only-text);

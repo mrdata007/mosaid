@@ -105,6 +105,8 @@
      white on #3b2bf5 = 7.37:1 (WCAG AA and AAA), the same sheen and shadow */
   --o-color-plan-trial-bg: var(--mo-indigo);
   --o-color-plan-trial-text: #ffffff;
+  --o-color-plan-renewal-bg: #895928; /* the paid renewal keeps the former trial banner: white on it passes WCAG AA */
+  --o-color-plan-renewal-text: #ffffff;
   --o-color-plan-trial-sheen: rgba(255, 255, 255, .28);
   --o-shadow-plan-trial: 0 6px 18px rgba(59, 43, 245, .28);
   --o-color-plan-read-only-bg: #8d2122; /* provisional: J01b-38 red box (sampled from the JPEG) */

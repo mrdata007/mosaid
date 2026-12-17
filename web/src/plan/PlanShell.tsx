@@ -1,5 +1,5 @@
 // The company's plan in the shell (plan 4b Brief T, web part): plan.status is read once with the session and
-// again after any account_* refusal (session.onAccountRefused). Indigo bar (the site's announcement bar) = the owner's trial days; red strip
+// again after any account_* refusal (session.onAccountRefused). Indigo bar (the site's announcement bar) = the owner's trial days; warning band = a paid plan's renewal; red strip
 // = read-only, for everyone; lock page = blocked (replaces the shell; /abonnement stays reachable).
 // Plain Mosaid wording; the read-only red is provisional (J01b screenshot, not measured).
 import { planStatus } from '@erp/contract';
@@ -194,7 +194,7 @@ export function PlanStrip() {
     const hideable = paid.kind === 'renewal' && !paid.urgent;
     if (hideable && paidHiddenOn === todayKey()) return null;
     return (
-      <div className="o-plan-strip" data-tone={paid.kind === 'overdue' ? 'read-only' : 'trial'} data-owner-warning={!hideable || undefined} role="status">
+      <div className="o-plan-strip" data-tone={paid.kind === 'overdue' ? 'read-only' : 'renewal'} data-owner-warning={!hideable || undefined} role="status">
         <span className="o-plan-strip__text">
           {paid.kind === 'overdue'
             ? t('overdue.text', { paidUntil: ltr(frDay(paid.paidUntil)), graceUntil: ltr(frDay(paid.graceUntil)) })

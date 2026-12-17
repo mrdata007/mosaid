@@ -68,7 +68,7 @@ const strip = () => document.querySelector('.o-plan-strip');
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllEnvs());
 
-describe('gold trial strip (owner, trial, full access)', () => {
+describe('indigo trial bar (owner, trial, full access)', () => {
   it.each([
     [30, 'Essai gratuit : il vous reste 30 jours.', true],
     [8, 'Essai gratuit : il vous reste 8 jours.', true],
