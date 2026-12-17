@@ -49,6 +49,7 @@ import { CREDIT_OPS } from './ops/credit.js';
 import { REPS_OPS } from './ops/reps.js';
 import { VOICE_OPS } from './ops/voice.js';
 import { VOICE_CHAT_OPS } from './ops/voice-chat.js';
+import { aiCreditsStatus } from './pricing.js';
 import { TEXT_CHAT_OPS } from './ops/text-chat.js';
 import { LEDGER_OPS } from './ops/ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
@@ -263,6 +264,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   moneyBankGaps,
   moneyCashThirteenWeeks,
   // Mosaid IA text chat (0850)
+  aiCreditsStatus,
   ...TEXT_CHAT_OPS,
   // W5-7 Customer portal company-side ops (1250-1255)
   ...PORTAL_OPS,

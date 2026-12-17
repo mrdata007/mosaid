@@ -119,7 +119,7 @@ function TransferInstructions() {
       </details>
     );
   }
-  return (
+  const instructions = (
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
       {sub && closed ? (
@@ -134,10 +134,10 @@ function TransferInstructions() {
           </ul>
           <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
           <p>{t('transfer.optionProof')}</p>
-          {historical && <p><strong>{t('transfer.closed')}</strong> <TransferTotal figures={historical} label="transfer.optionQuarterly" /></p>}
         </>
       ) : sub && sub.amountTtcCentimes !== null && sub.amountHtCentimes !== null ? (
         <>
+          <p><strong>{t(sub.period === 'semiannual' ? 'transfer.sixMonths' : 'transfer.twelveMonths')}</strong></p>
           <p><TransferTotal figures={sub} label="transfer.amountLine" /></p>
           <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
         </>
@@ -152,6 +152,17 @@ function TransferInstructions() {
       <p>{t('transfer.proof')}</p>
       {href && <a href={href} target="_blank" rel="noopener noreferrer">{t('transfer.send')}</a>}
     </details>
+  );
+  if (!closed || !historical) return instructions;
+  // A legacy price can accompany the new options. Keep it outside the bank instructions.
+  return (
+    <>
+      {instructions}
+      <details className="o-plan-history">
+        <summary>{t('transfer.history')}</summary>
+        <p><strong>{t('transfer.closed')}</strong> <TransferTotal figures={historical} label="transfer.optionQuarterly" /></p>
+      </details>
+    </>
   );
 }
 

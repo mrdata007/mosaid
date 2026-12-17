@@ -40,12 +40,12 @@ html[data-customer] .o-offers[data-bureau="offers"] {
     padding-inline: var(--mo-s-4);
     &:hover { background: var(--bureau-tint); }
   }
-  .o-offer, .o-offers__packs, .o-plan-transfer, .o-invoices, .o-offers__empty, .o-offers__terms {
+  .o-offer, .o-offers__packs, .o-plan-transfer, .o-plan-history, .o-invoices, .o-offers__empty, .o-offers__terms {
     background: var(--bureau-card);
     border-radius: var(--bureau-radius);
     box-shadow: var(--bureau-shadow);
   }
-  > .o-plan-transfer {
+  > :is(.o-plan-transfer, .o-plan-history) {
     padding-inline: var(--mo-s-5);
     > summary {
       display: flex;

@@ -26,6 +26,9 @@ test('trial home: the gold strip above the navbar with the days left and the off
   // The catalogue is HT per month. The payment accordion and invoices keep the exact server TTC.
   await expect(page.locator('.o-offer__name')).toHaveText(['Basic', 'Pro', 'Marchés']);
   await expect(page.locator('.o-offer').first()).toContainText('HT/mois');
+  await expect(page.locator('.o-offer__price').first()).not.toContainText('par trimestre');
+  await page.getByRole('button', { name: '6 mois', exact: true }).click();
+  await expect(page.locator('.o-offer').first()).toContainText('6 mois payés d’avance par virement');
   await expect(page.locator('.o-offers__terms')).toContainText('TVA de 20 %');
   await expect(page.locator('.o-offer__current')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Crédits IA utilisés' })).toHaveAttribute('aria-valuenow', '0');

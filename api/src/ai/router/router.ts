@@ -1,3 +1,4 @@
+import type { AiCreditStatus } from '@erp/contract';
 // The model router (the inference gateway): one call = one workflow name + a provider-neutral request. It
 // picks the route (routes.ts), calls the adapter, tries the fallback once on a provider error or a timeout
 // (or, for a structured call, an answer still invalid after its one repair: structured.ts), and for
@@ -80,6 +81,7 @@ export type ReserveResult = 'ok' | 'budget_exceeded' | 'ai_data_not_accepted';
 
 /** The company's rules for one call, read by the caller from the database just before (the router has no database). */
 export interface CallPolicy {
+  credits?: Pick<AiCreditStatus, 'currentTier' | 'throttleState' | 'xhighAllowed'>;
   /** The server switch AND the company's AI switch for this workflow are on. false = no model call at all. */
   aiOn: boolean;
   /**
@@ -118,6 +120,9 @@ export interface CompleteOptions {
 
 /** One attempt as metered (failed ones included: they may have been billed). */
 export interface AttemptMeter {
+  thoughtsTokens?: number;
+  cachedTokens?: number;
+  cacheWriteTokens?: number;
   provider: ProviderName;
   model: string;
   endpoint: string | null;
@@ -175,6 +180,7 @@ export interface ModelRouter {
 const addUsage = (a: ChatUsage, b: ChatUsage): ChatUsage => ({
   inputTokens: a.inputTokens + b.inputTokens,
   outputTokens: a.outputTokens + b.outputTokens,
+  ...(a.thoughtsTokens || b.thoughtsTokens ? { thoughtsTokens: (a.thoughtsTokens ?? 0) + (b.thoughtsTokens ?? 0) } : {}),
   cachedTokens: a.cachedTokens + b.cachedTokens,
   cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
 });
@@ -250,12 +256,27 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
       // No price, no call: the cost could not be settled (the database refuses an unpriced model too).
       if (deps.prices[target.model] === undefined) throw new Blocked('unpriced_model');
     }
+    const credits = policy.credits;
+    const level = target.options.thinkingLevel;
+    if (credits?.throttleState === 'exhausted' ||
+        (level === 'xhigh' && (!credits?.xhighAllowed || credits.throttleState !== 'ok')))
+      throw new Blocked('budget_exceeded');
+    if (target.provider === 'google' && credits) {
+      const chat = workflow === 'text_chat' || workflow === 'actions_read' || workflow.startsWith('agent_');
+      const limited = credits.currentTier === 'basic' || credits.currentTier === 'trial';
+      const thinkingLevel = chat && credits.throttleState === 'warning_80' ? 'low'
+        : limited && level === 'high' ? 'medium' : level ?? 'low';
+      target = { ...target, options: { ...target.options, thinkingLevel } };
+    }
     await reserveOnce(policy, { workflow, provider: target.provider, model: target.model, attempt });
     const started = now();
     const endpoint = target.provider === 'openai_compat' ? (target.endpoint ?? null) : null;
     const record = (outcome: string, u: ChatUsage, model: string) => {
       const ms = Math.max(0, now() - started);
-      meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms });
+      meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms,
+        ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
+        ...(u.cachedTokens ? { cachedTokens: u.cachedTokens } : {}),
+        ...(u.cacheWriteTokens ? { cacheWriteTokens: u.cacheWriteTokens } : {}) });
       deps.log({
         workflow,
         provider: target.provider,
@@ -266,6 +287,7 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
         reason,
         inputTokens: u.inputTokens,
         outputTokens: u.outputTokens,
+        ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
         cachedTokens: u.cachedTokens,
         cacheWriteTokens: u.cacheWriteTokens,
         latencyMs: ms,

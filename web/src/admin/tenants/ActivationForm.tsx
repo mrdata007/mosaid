@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { activationRef, type ActivationRefAnswer, addDays, centimesField, discountDroppedBy, gridTtc, periodEnd, periodStart, PLAN_TIERS, setupHt, type TenantOverview } from './model';
 import { useLabels, useTn } from './parts';
 
-type Period = 'quarterly' | 'yearly';
+type Period = 'semiannual' | 'yearly';
 
 const casablanca = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -35,7 +35,7 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
   const sending = useRef(false);
 
   const [tier, setTier] = useState<string>(overview.subscription?.planTier ?? overview.planTier);
-  const [period, setPeriod] = useState<Period>(overview.subscription?.period === 'yearly' ? 'yearly' : 'quarterly');
+  const [period, setPeriod] = useState<Period>(overview.subscription?.period === 'yearly' ? 'yearly' : 'semiannual');
   const [receivedOn, setReceivedOn] = useState(todayIso());
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -135,7 +135,7 @@ export function ActivationForm({ overview, onDone, onCancel, onRecheck }: { over
       <div className="mo-tn-field">
         <label htmlFor={f('period')}>{t('activate.period')}</label>
         <select id={f('period')} value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
-          <option value="quarterly">{t('period.quarterly')}</option>
+          <option value="semiannual">{t('period.semiannual')}</option>
           <option value="yearly">{t('period.yearly')}</option>
         </select>
       </div>

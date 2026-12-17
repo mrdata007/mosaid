@@ -116,14 +116,23 @@ async function checkPage(b, url, out, lang) {
     ok('billing toggle switches to annual', await p.evaluate(() => document.getElementById('bill-y').checked));
   }
 
-  // The English overview has no request dialog: its buttons open demo.html.
-  if ((await p.locator('#demo').count()) > 0) {
-  await p.click('a.nav__cta, .nav__cta a'); await p.waitForTimeout(300);
-  ok('demo dialog opens on the chat (one question, its field focused)', (await p.isVisible('#demo .chat')) && (await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'cf-entreprise');
-  await p.fill('#cf-entreprise', 'Exemple SARL'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-  ok('demo chat moves to the next question (ICE)', ((await p.textContent('#chat-q')) || '').includes('ICE'));
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  ok('dialog closes with Escape', !(await p.isVisible('#demo')));
+  // Signup is the primary navigation action. Some older pages also expose a demo trigger.
+  const signup = p.locator('.nav__cta a[data-cta="signup"]');
+  const destination = lang === 'ar' ? '/inscription/ar.html' : '/inscription/';
+  ok('signup links to the localized registration page', await signup.isVisible()
+    && await signup.evaluate((a, suffix) => a.origin === location.origin && a.pathname.endsWith(suffix), destination));
+  const demo = p.locator('[data-demo]:visible').first();
+  if (await demo.count()) {
+    await demo.click();
+    ok('demo dialog focuses company name', await p.isVisible('#demo .chat')
+      && await p.evaluate(() => document.activeElement?.id === 'cf-entreprise'));
+    await p.fill('#cf-entreprise', 'Exemple SARL');
+    await p.keyboard.press('Enter');
+    await p.locator('#cf-ice').waitFor({ state: 'visible' });
+    ok('demo chat moves to the next question (ICE)', ((await p.textContent('#chat-q')) || '').includes('ICE'));
+    await p.keyboard.press('Escape');
+    await p.locator('#demo').waitFor({ state: 'hidden' });
+    ok('dialog closes with Escape', !(await p.isVisible('#demo')));
   }
 
   // a11y basics

@@ -8,7 +8,7 @@ const dlBox = (file, label, details) => `<div class="calc">
   <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable. Ce modèle est un point de départ à adapter à votre situation.</p>
   <div class="calc__actions">
     <a class="btn btn--primary btn--lg" href="modeles/files/${file}" download>Télécharger le fichier Excel (.xlsx)</a>
-    <a class="btn btn--ghost btn--lg" href="inscription/" data-cta="signup">Essayer Mosaid 30 jours</a>
+    <a class="btn btn--ghost btn--lg" href="inscription/" data-cta="signup">Essayer Mosaid 7 jours</a>
   </div>
 </div>`;
 
@@ -74,6 +74,7 @@ const MODELES = [
         h2: 'Comment remplir une situation de travaux sans erreur de cumul',
         toc: 'Mode d’emploi',
         body: `<ol><li>Renseignez en haut de feuille le montant total TTC du marché et la retenue de garantie déjà prélevée sur les décomptes précédents.</li><li>Saisissez par ligne les quantités antérieures et les quantités exécutées sur la période.</li><li>Le fichier calcule automatiquement le cumul HT, le montant de la période, la TVA à 20 %, la retenue de garantie plafonnée à 7 % et le net à payer.</li></ol>
+<p>Si votre marché est à prix révisables, calculez la révision du mois avec nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026 et le calculateur</a>, puis reportez le montant sur le décompte.</p>
 <p>Pour suivre vos chantiers, vos attachements et vos décomptes sans multiplier les onglets Excel, découvrez le <a href="logiciel-btp-suivi-chantier.html">logiciel de suivi de chantier BTP Mosaid</a>.</p>`,
       },
     ],

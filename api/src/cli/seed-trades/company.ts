@@ -35,7 +35,8 @@ export async function bootstrap(db: Db, trade: Trade, base: string, name: string
     const role = await id(db, `SELECT r.id FROM public.company_roles r
       JOIN app.test_companies t USING (company_id)
       JOIN public.companies c ON c.id = t.company_id JOIN public.plan_tiers p ON p.code = c.plan_tier
-      WHERE r.company_id = $1 AND r.template_key = $2 AND r.active AND app._plan_active_logins(c.id) < p.max_logins`,
+      WHERE r.company_id = $1 AND r.template_key = $2 AND r.active
+        AND (p.max_logins IS NULL OR app._plan_active_logins(c.id) < p.max_logins)`,
       [companyId, template]);
     const user = await id(db, 'INSERT INTO public.users(display_name) VALUES ($1) RETURNING id', [displayName]);
     await db.query('INSERT INTO public.memberships(company_id, user_id, role_id) VALUES ($1, $2, $3)', [companyId, user, role]);

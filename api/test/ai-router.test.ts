@@ -567,3 +567,35 @@ describe('cost estimate', () => {
     expect(estimateCostUsd(DEFAULT_PRICES, 'global.amazon.ergo-1.0', { inputTokens: 2_500_000, outputTokens: 1_000_000, cachedTokens: 2_000_000, cacheWriteTokens: 0 })).toBeCloseTo(0.5 + 0.06 + 3, 6);
   });
 });
+
+describe('Mosaid IA tier and spend guard', () => {
+  it('lowers chat at 80% without changing the configured route, then stops at 100%', async () => {
+    const google = fakeAdapter(() => textAnswer('ok'), 'google');
+    const routes = table({});
+    routes.text_chat.options = { ...routes.text_chat.options, thinkingLevel: 'high' };
+    const reserve = vi.fn(OPEN.policy.reserve);
+    const router = createRouter({ routes, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+    const credits = { currentTier: 'pro', throttleState: 'warning_80', xhighAllowed: false } as const;
+    await router.complete('text_chat', ask('hello'), sig(), { policy: { aiOn: true, reserve, credits } });
+    expect(google.calls[0]?.options.thinkingLevel).toBe('low');
+    expect(routes.text_chat.options.thinkingLevel).toBe('high');
+    await expect(router.complete('text_chat', ask('hello'), sig(), {
+      policy: { aiOn: true, reserve, credits: { ...credits, throttleState: 'exhausted' } },
+    })).rejects.toMatchObject({ code: 'budget_exceeded' });
+    expect(google.calls).toHaveLength(1);
+    expect(reserve).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['basic', 'trial', 'pro'] as const)('stops disallowed xhigh on %s before reserving', async currentTier => {
+    const google = fakeAdapter(() => textAnswer('unexpected'), 'google');
+    const routes = table({});
+    routes.text_chat.options = { thinkingLevel: 'xhigh' };
+    const reserve = vi.fn(OPEN.policy.reserve);
+    const router = createRouter({ routes, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+    await expect(router.complete('text_chat', ask('test'), sig(), { policy: {
+      aiOn: true, reserve, credits: { currentTier, xhighAllowed: false, throttleState: currentTier === 'pro' ? 'warning_80' : 'ok' },
+    } })).rejects.toMatchObject({ code: 'budget_exceeded' });
+    expect(google.calls).toHaveLength(0);
+    expect(reserve).not.toHaveBeenCalled();
+  });
+});

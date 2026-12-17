@@ -430,7 +430,7 @@ export function PlanSection() {
   return (
     <Section id="plan" title={t('general.planSection')}>
       <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} desc={t('general.planHelp')}>
-        <div className="o-settings__desc">{t('general.planLogins', { used: activeLogins, max: maxLogins })}</div>
+        <div className="o-settings__desc">{t('general.planLogins', { used: activeLogins, max: maxLogins ?? '∞' })}</div>
         <div className="o-settings__desc">
           {t('general.planAiDocs', { used: usedAiDocs, quota: totalQuota })}
           {extraAiDocs > 0 ? ` (${t('general.planAiDocsExtra', { extra: extraAiDocs })})` : ''}

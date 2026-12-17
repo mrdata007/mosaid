@@ -122,7 +122,7 @@
     "seller_identity_incomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : aucun paiement ne peut être enregistré (la facture serait invalide).",
     "test_company": "Entreprise de test : aucun paiement ne peut y être enregistré.",
     "no_payment_yet": "Enregistrez d'abord un paiement : cette entreprise n'a pas encore de date « payé jusqu'au » à corriger.",
-    "monthly_closed": "La formule mensuelle n'est plus proposée : enregistrez d'abord une formule trimestrielle ou annuelle, puis le paiement. Les anciennes factures restent consultables.",
+    "monthly_closed": "Cette formule ne permet plus les virements : enregistrez d'abord une formule semestrielle ou annuelle, puis le paiement. Les anciennes factures restent consultables.",
     "pin_required": "Cette action demande votre code PIN. Saisissez-le puis recommencez.",
     "pin_not_set": "Créez d'abord votre code PIN (page Équipe) pour faire cette action.",
     "pin_locked": "Trop d'essais : votre code PIN est bloqué pour un moment. Réessayez plus tard.",
@@ -568,12 +568,13 @@
     "planValue": "{{plan}}, {{period}}",
     "noPlan": "Aucune formule enregistrée.",
     "period": "Période",
+    "period_semiannual": "Semestrielle",
     "period_quarterly": "Trimestrielle",
     "period_yearly": "Annuelle (12 mois pour le prix de 10)",
     "amount": "Montant à payer",
     "amountValue": "{{ht}} HT, soit {{ttc}} TTC (TVA 20 %)",
     "nextPayment": "Prochain paiement",
-    "nextPaymentValue": "Trimestriel {{quarter}} TTC ou annuel {{year}} TTC (le mensuel est terminé)",
+    "nextPaymentValue": "Semestriel {{quarter}} TTC ou annuel {{year}} TTC",
     "reference": "Référence à écrire sur le virement",
     "paidUntil": "Payé jusqu'au",
     "graceUntil": "Accès complet jusqu'au",
@@ -620,7 +621,7 @@
     "period_monthly": "Mensuelle (ancienne formule, n’est plus proposée)",
     "setup": "Frais de mise en service",
     "setupValue": "{{fee}} HT, une seule fois, compris dans le montant à payer",
-    "monthlyClosed": "Ancienne formule mensuelle : aucun nouveau paiement ne peut y être enregistré. Au prochain renouvellement, choisissez une formule trimestrielle ou annuelle (sans frais de mise en service si l'entreprise a déjà payé)."
+    "monthlyClosed": "Ancienne formule : aucun nouveau paiement ne peut y être enregistré. Au prochain renouvellement, choisissez une formule semestrielle ou annuelle (sans frais de mise en service si l'entreprise a déjà payé)."
   },
   "auditAction": {
     "company": {

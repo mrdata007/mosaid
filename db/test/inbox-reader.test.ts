@@ -64,6 +64,8 @@ const leaseOver = (id: string) => admin(`UPDATE inbox_items SET next_attempt_at 
 beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'Inbox Reader Co');
+  // Multiple concurrent worst-case reservations exceed the entire trial allowance.
+  await t.asAdmin(q => q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [C.co.companyId]));
   await admin(
     `INSERT INTO role_permissions (company_id, role_id, permission_code)
      SELECT r.company_id, r.id, tp.permission_code FROM company_roles r

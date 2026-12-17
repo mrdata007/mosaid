@@ -39,10 +39,10 @@ async function company(o: { state?: 'trial' | 'active'; trialEnd?: string; paidU
   if (o.lang) await sql(`UPDATE public.users SET preferred_language = $2 WHERE id = $1`, [co.userIds.owner, o.lang]);
   if (o.test) await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [id]);
   if (state === 'active') {
-    const ht = (await sql<{ v: string }>(`SELECT app._subscription_price_centimes($1, 'quarterly')::text AS v`, [o.tier ?? 'pro']))[0]!.v;
+    const ht = (await sql<{ v: string }>(`SELECT app._subscription_price_centimes($1, 'semiannual')::text AS v`, [o.tier ?? 'pro']))[0]!.v;
     await sql(
       `INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
-       VALUES ($1, $2, 'quarterly', $3::bigint, $3::bigint, $4, 'active')`,
+       VALUES ($1, $2, 'semiannual', $3::bigint, $3::bigint, $4, 'active')`,
       [id, o.tier ?? 'pro', ht, `MOS-${id.replaceAll('-', '').slice(0, 4)}-2612`],
     );
   }
@@ -131,9 +131,9 @@ describe('the job', () => {
     expect(mail.params).toMatchObject({
       PLAN: 'Pro',
       DAYS_LEFT: 10,
-      MONTANT_TTC: '2 876,40 MAD',
-      MONTANT_HT: '2 397,00 MAD',
-      MONTANT_TVA: '479,40 MAD',
+      MONTANT_TTC: '5 752,80 MAD',
+      MONTANT_HT: '4 794,00 MAD',
+      MONTANT_TVA: '958,80 MAD',
       PAYMENT_REF: `MOS-${co.companyId.replaceAll('-', '').slice(0, 4)}-2612`,
       PAID_UNTIL: addDays(d, 10).split('-').reverse().join('/'),
       BENEFICIAIRE: 'RISMA Technologies SASU',
@@ -157,7 +157,7 @@ describe('the job', () => {
     expect((await logRows(last.companyId)).map((r) => r.kind)).toEqual(['grace_end']);
   });
 
-  it('review C of #646: every paid e-mail of a legacy monthly company asks for the quarter or the year of its tier, never the monthly amount', async () => {
+  it('review C of #646: every paid e-mail of a legacy monthly company asks for the semester or the year of its tier, never the monthly amount', async () => {
     const d = await today();
     // one company per paid event: renewal_10, renewal_3, overdue_3 (Arabic owner), grace_end
     const cases = [['renewal_10', 10, 'renewal-reminder', undefined], ['renewal_3', 3, 'renewal-reminder', undefined],
@@ -184,16 +184,17 @@ describe('the job', () => {
       const mail = m.sent.find((x) => x.to === c.email)!;
       expect([c.kind, mail.template, mail.lang]).toEqual([c.kind, c.template, c.lang]);
       expect(mail.params, c.kind).toMatchObject({
-        MONTANT_TTC: madText(107640), // Atelier quarter, no setup fee (it already paid)
-        MONTANT_HT: madText(89700),
-        MONTANT_TVA: madText(17940),
+        MONTANT_TTC: madText(215280), // Atelier semester, no setup fee (it already paid)
+        MONTANT_HT: madText(179400),
+        MONTANT_TVA: madText(35880),
         MONTANT_ANNUEL_TTC: madText(358800),
         MONTANT_ANNUEL_HT: madText(299000),
         MONTANT_ANNUEL_TVA: madText(59800),
       });
       const all = JSON.stringify(mail.params).replace(/\s/g, ' ');
-      expect(all, c.kind).not.toMatch(/358,80|299,00|59,80/); // the monthly TTC, HT and VAT appear nowhere
-      expect(String(mail.params.FORMULE), c.kind).toContain(c.lang === 'ar' ? 'انتهى الدفع الشهري' : 'Le paiement mensuel a pris fin');
+      expect(all, c.kind).not.toMatch(/299,00|59,80/); // six months' VAT equals one month's TTC, so assert TTC separately
+      expect(mail.params.MONTANT_TTC).not.toBe(madText(35880));
+      expect(String(mail.params.FORMULE), c.kind).toContain(c.lang === 'ar' ? 'دفعتكم القادمة نصف سنوية' : 'Votre prochain règlement est semestriel');
       expect(String(mail.params.FORMULE).replace(/\s/g, ' '), c.kind).toContain('3 588,00 MAD');
       expect(String(mail.params.FORMULE), c.kind).not.toMatch(/[\u0660-\u0669]/); // Western digits only
       expect(mail.params.PAYMENT_REF, c.kind).not.toBe('VIR MENSUEL');
@@ -308,17 +309,17 @@ describe('pure pieces', () => {
   });
 
   it('review C of #646: a legacy monthly row adds the year and the « monthly has ended » sentence, French and Arabic; an ordinary row does not', () => {
-    const closed = { monthly_closed: true, period: 'quarterly', ht_centimes: '89700', vat_centimes: '17940', ttc_centimes: '107640',
+    const closed = { monthly_closed: true, period: 'semiannual', ht_centimes: '179400', vat_centimes: '35880', ttc_centimes: '215280',
       yearly_ht_centimes: '299000', yearly_vat_centimes: '59800', yearly_ttc_centimes: '358800' };
     for (const kind of ['renewal_10', 'renewal_3', 'overdue_3', 'grace_end'] as const) {
       const fr = billingParams(row(kind, closed), '2027-03-29');
-      expect(fr, kind).toMatchObject({ MONTANT_TTC: madText(107640), MONTANT_ANNUEL_TTC: madText(358800), PERIODE: 'Trimestrielle (3 mois)' });
+      expect(fr, kind).toMatchObject({ MONTANT_TTC: madText(215280), MONTANT_ANNUEL_TTC: madText(358800), PERIODE: 'Semestrielle (6 mois)' });
       expect(String(fr.FORMULE).replace(/\s/g, ' '), kind).toBe(
-        'Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel (1 076,40 MAD TTC) ou annuel (3 588,00 MAD TTC), par virement bancaire.');
+        'Votre prochain règlement est semestriel (2 152,80 MAD TTC) ou annuel (3 588,00 MAD TTC), par virement bancaire.');
       const ar = billingParams(row(kind, { ...closed, lang: 'ar' }), '2027-03-29');
       expect(String(ar.FORMULE).replace(/\s/g, ' '), kind).toBe(
-        'انتهى الدفع الشهري. دفعتكم القادمة فصلية (1 076,40 MAD شاملة للضريبة) أو سنوية (3 588,00 MAD شاملة للضريبة)، عن طريق تحويل بنكي.');
-      expect(ar.PERIODE, kind).toBe('فصلية (3 أشهر)');
+        'دفعتكم القادمة نصف سنوية (2 152,80 MAD شاملة للضريبة) أو سنوية (3 588,00 MAD شاملة للضريبة)، عن طريق تحويل بنكي.');
+      expect(ar.PERIODE, kind).toBe('نصف سنوية (6 أشهر)');
       const plain = billingParams(row(kind), '2027-03-29');
       for (const k of ['FORMULE', 'PERIODE', 'MONTANT_ANNUEL_TTC']) expect(plain, `${kind} ${k}`).not.toHaveProperty(k);
     }
@@ -447,7 +448,7 @@ describe('the owner\'s invoice PDF and the plan page data', () => {
 
   it('plan.status carries the price grid (TTC) for everyone and the invoices for the owner only', async () => {
     const owner = (await status('aOwner')).data;
-    expect(owner.offers.tiers.map((x: { label: string; quarterlyTtcCentimes: number }) => [x.label, x.quarterlyTtcCentimes])).toEqual([['Atelier', 107640], ['Pro', 287640], ['Marchés', 539640]]);
+    expect(owner.offers.tiers.map((x: { label: string; quarterlyTtcCentimes: number }) => [x.label, x.quarterlyTtcCentimes])).toEqual([['Atelier', 107640], ['Pro', 287640], ['Marchés', 576000]]);
     expect(owner.invoices).toEqual([expect.objectContaining({ id: payA, invoiceNumber: 'FAC-2026-9101', ttcCentimes: 287640 })]);
     const worker = (await status('aWorker')).data;
     expect(worker.offers.tiers).toHaveLength(3);

@@ -221,7 +221,7 @@ export const AdminCompanyRow = z.strictObject({
   quotaBytes: z.number().int(),
   // plans
   planTier: PlanTier,
-  maxLogins: z.number().int(),
+  maxLogins: z.number().int().nullable(),
   activeLogins: z.number().int(),
   monthlyAiDocs: z.number().int(),
   extraAiDocs: z.number().int(),
@@ -627,11 +627,11 @@ export const AdminSleepingOwnersAnswer = z.strictObject({
 // centimes (HT from the price grid, VAT 20 %, TTC). The invoice is the RISMA invoice of one payment (PDF).
 // ---------------------------------------------------------------------------------------------
 
-/** The approved rule: quarterly in advance, or yearly (12 months for the price of 10). Monthly is not offered. */
-export const SUBSCRIPTION_PERIODS = ['quarterly', 'yearly'] as const;
+/** The approved rule: six months in advance, or yearly (12 months for the price of 10). Monthly is not offered. */
+export const SUBSCRIPTION_PERIODS = ['semiannual', 'yearly'] as const;
 export const SubscriptionPeriod = z.enum(SUBSCRIPTION_PERIODS);
 /** Reading only: a period stored before the rule (1391 allowed monthly) stays readable; it can never be chosen again. */
-export const SubscriptionPeriodRead = z.enum(['monthly', 'quarterly', 'yearly']);
+export const SubscriptionPeriodRead = z.enum(['monthly', 'quarterly', 'semiannual', 'yearly']);
 export const SUBSCRIPTION_PHASES = ['none', 'pending', 'paid', 'grace', 'read_only', 'blocked'] as const;
 export const SubscriptionPhase = z.enum(SUBSCRIPTION_PHASES);
 

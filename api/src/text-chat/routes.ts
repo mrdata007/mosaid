@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from '../ai/credits.js';
 // Mosaid IA text chat routes (0850): POST /v1/text-chat/message.
 //
 // Reuses the voice assistant's read-only brain:
@@ -220,6 +221,8 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
     })) as { companyId: string; limited: 'rate_limited' | null };
     const initialModel = deps.client.modelFor ? deps.client.modelFor([]) : TEXT_CHAT_MODEL;
     if (!initialModel) return reply.code(403).send({ code: 'text_chat_off' });
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const begin = await reserve(initialModel);
     if (begin.limited === 'rate_limited') return reply.code(429).send({ code: 'rate_limited' });
 
@@ -269,8 +272,9 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       totalIn += inputTokens;
       totalOut += outputTokens;
       const rows = await authTx(deps.pool, c =>
-        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid)::text AS cost', [
+        c.query<{ cost: string }>('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid, $7, $8, $9)::text AS cost', [
           tokenHash, row.model, inputTokens, outputTokens, result, turnId,
+          row.cachedTokens ?? 0, row.cacheWriteTokens ?? 0, row.thoughtsTokens ?? 0,
         ]),
       );
       costMicroUsd += Number(rows[0]?.cost ?? 0);
@@ -296,11 +300,14 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
           if (!pending) throw new Error('missing_reservation');
           pending.inputTokens += usage.inputTokens;
           pending.outputTokens += usage.outputTokens;
+          pending.cachedTokens = (pending.cachedTokens ?? 0) + (usage.cachedTokens ?? 0);
+          pending.cacheWriteTokens = (pending.cacheWriteTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+          pending.thoughtsTokens = (pending.thoughtsTokens ?? 0) + (usage.thoughtsTokens ?? 0);
           metered = true;
         };
         const answer = await deps.client.complete(
           { model: deps.client.modelFor?.(messages) ?? initialModel, systemText, messages, tools: declarations,
-            language: input.language, accounting: { reserve: reserveAttempt, meter } },
+            language: input.language, accounting: { reserve: reserveAttempt, meter, credits: balance } },
           ac.signal,
         );
         if (!metered) meter(answer.usage); // Fake or injected client without a router.

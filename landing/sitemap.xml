@@ -220,7 +220,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/"/>
@@ -473,7 +473,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/suivi-commandes-fournisseurs.html</loc>
@@ -782,7 +782,17 @@
   </url>
   <url>
     <loc>https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/guides/ar-revision-prix-marches-btp-index-bat6.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/guides/ar-revision-prix-marches-btp-index-bat6.html</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/guides/ar-revision-prix-marches-btp-index-bat6.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html</loc>

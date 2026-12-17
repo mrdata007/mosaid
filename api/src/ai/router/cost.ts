@@ -18,6 +18,7 @@ export type Attempt = 'primary' | 'fallback' | 'escalation' | 'repair';
 
 /** One line per model call. Nothing here can hold company text. */
 export interface UsageRecord {
+  thoughtsTokens?: number;
   workflow: WorkflowName;
   provider: string;
   model: string;

@@ -86,9 +86,9 @@ afterAll(async () => {
 });
 
 describe('plan.status', () => {
-  it('trial day one: owner sees 30 days and the end date; admin / worker / shop phone see the access only', async () => {
+  it('trial day one: owner sees 7 days and the end date; admin / worker / shop phone see the access only', async () => {
     const owner = (await call('plan.status', tok(R, 'owner'))).body.data as { trialEndsOn: string };
-    expect(owner).toMatchObject({ state: 'trial', access: 'full', daysLeft: 30, isOwner: true });
+    expect(owner).toMatchObject({ state: 'trial', access: 'full', daysLeft: 7, isOwner: true });
     expect(owner.trialEndsOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     for (const k of [tok(R, 'admin'), tok(R, 'worker'), tok(R, 'worker', true)]) {
       expect((await call('plan.status', k)).body.data).toMatchObject({ state: 'trial', access: 'full', daysLeft: null, trialEndsOn: null });
@@ -264,9 +264,9 @@ describe('applyPlanGate (runOp)', () => {
 });
 
 describe('admin CLI', () => {
-  it('create-company: the new company is in trial, read-only from Casablanca-today + 30', async () => {
+  it('create-company: the new company is in trial, read-only from Casablanca-today + 7', async () => {
     const c = await createCompany(t.db, { name: 'Essai CLI', ownerName: 'Patron', ownerPhone: '+212600099001' });
-    const want = (await t.asAdmin((q) => q<{ e: string }>('SELECT (app._casablanca_day(now()) + 30)::text AS e')))[0]!.e;
+    const want = (await t.asAdmin((q) => q<{ e: string }>('SELECT (app._casablanca_day(now()) + 7)::text AS e')))[0]!.e;
     expect(c.trialEndsOn).toBe(want);
     const s = await t.asAdmin((q) => q<{ s: string }>('SELECT plan_state::text AS s FROM companies WHERE id = $1', [c.companyId]));
     expect(s[0]!.s).toBe('trial');

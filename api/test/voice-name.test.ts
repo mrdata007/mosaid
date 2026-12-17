@@ -164,6 +164,19 @@ describe('a new name, then the same name again', () => {
     await clearCalls(B);
   });
 
+  it('a shop phone keeps stored names but cannot generate a new one at the credit cap', async () => {
+    await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1, 0)', [A.companyId]));
+    try {
+      expect((await say(SHOP, { text: 'Benali', lang: 'ary' })).status).toBe(200);
+      const blocked = await say(SHOP, { text: 'Maison Nora', lang: 'fr' });
+      expect(blocked).toMatchObject({ status: 402, body: { code: 'AI_CREDITS_EXHAUSTED' } });
+      expect(Object.keys(blocked.body as object).sort()).toEqual(['code', 'topup_packs', 'upgrade_options']);
+      expect(speech.calls).toEqual([]);
+    } finally {
+      await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1, NULL)', [A.companyId]));
+    }
+  });
+
   it('the shop phone may make a new name', async () => {
     expect((await say(SHOP, { text: 'Hôtel Atlas', lang: 'fr' })).status).toBe(200);
     expect(speech.calls).toEqual([{ text: 'Hôtel Atlas', voice: 'badr', lang: 'fr' }]);
