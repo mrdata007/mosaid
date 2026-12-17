@@ -1,5 +1,17 @@
 // 1455: the price grid and the RISMA invoices as plan.status answers them (the same figures as db/test/billing-mails.test.ts).
+import { PRICING_TIERS, TOPUP_PACKS, type AiCreditStatus } from '@erp/contract';
 import type { DemoPlan } from '../../apps/fixtures';
+
+/** Local TEST balances. The older plan.status grid below deliberately disagrees with the catalogue. */
+export function creditFixture(currentTier: AiCreditStatus['currentTier'] = 'trial', overrides: Partial<AiCreditStatus> = {}): AiCreditStatus {
+  const { baseCredits, xhighAllowed, multiUserRolesAllowed } = PRICING_TIERS[currentTier];
+  return {
+    currentTier, usedCredits: 0, totalCredits: baseCredits, baseCredits, bonusCredits: 0, rolloverCredits: 0,
+    pctUsed: 0, throttleState: 'ok', xhighAllowed, multiUserRolesAllowed, topupPacks: [...TOPUP_PACKS],
+    upgradeOptions: currentTier === 'marches' ? [] : currentTier === 'pro' ? ['marches'] : ['pro', 'marches'],
+    ...overrides,
+  };
+}
 
 export const OFFERS: NonNullable<DemoPlan['offers']> = {
   vatBp: 2000,

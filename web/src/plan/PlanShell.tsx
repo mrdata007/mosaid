@@ -2,11 +2,10 @@
 // again after any account_* refusal (session.onAccountRefused). Gold strip = the owner's trial days; red strip
 // = read-only, for everyone; lock page = blocked (replaces the shell; /abonnement stays reachable).
 // Plain Mosaid wording; colours provisional (J01-06 / J01b screenshots, not measured).
-import { PlanInvoicePdfAnswer, planStatus } from '@erp/contract';
-import { useEffect, useState, type ReactNode } from 'react';
+import { planStatus } from '@erp/contract';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { request } from '../api/client';
 import { useOp } from '../api/query';
 import { useSession } from '../auth/session';
 import { readPref, writePref } from '../lib/prefs';
@@ -14,7 +13,7 @@ import { CloseIcon, LockIcon } from '../views/icons-shell';
 import { Loading, useToast } from '../views/states/states';
 import { contactHref } from './contact';
 import { formatMoney } from '../i18n/format';
-import { frDay, HIDE_ABOVE_DAYS, PlanContext, paidDaysUntilBlock, paidNotice, readOnlyKey, trialKey, usePlan } from './context';
+import { frDay, HIDE_ABOVE_DAYS, PlanContext, paidDaysUntilBlock, paidNotice, readOnlyKey, transferOptionLabel, trialKey, usePlan, type PlanStatus } from './context';
 
 /** Loads plan.status; the shell waits for it (a blocked company must never flash the app). No answer = as today. */
 export function PlanProvider({ children }: { children: ReactNode }) {
@@ -76,6 +75,23 @@ function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
 /** An amount or a reference inside a sentence: kept left-to-right so it never mirrors in Arabic text. */
 const ltr = (s: string) => `\u2066${s}\u2069`;
 
+type TransferLabel = 'transfer.amountLine' | 'transfer.optionQuarterly' | 'transfer.optionSemiannual' | 'transfer.optionYearly';
+type TransferFigures = Pick<NonNullable<PlanStatus['subscription']>, 'amountTtcCentimes' | 'amountHtCentimes' | 'setupHtCentimes'>;
+
+/** The server supplies the amount due. Preserve the old setup breakdown on historical records. */
+function TransferTotal({ figures, label }: { figures: TransferFigures; label: TransferLabel }) {
+  const { t } = useTranslation('plan');
+  const { amountTtcCentimes, amountHtCentimes, setupHtCentimes } = figures;
+  if (amountTtcCentimes === null || amountHtCentimes === null) return null;
+  const setup = setupHtCentimes ?? 0;
+  return (
+    <>
+      {t(label, { ttc: ltr(formatMoney(amountTtcCentimes)), ht: ltr(formatMoney(amountHtCentimes + setup)) })}
+      {setup > 0 && <> {t('transfer.setupLine', { ht: ltr(formatMoney(setup)) })}</>}
+    </>
+  );
+}
+
 function TransferInstructions() {
   const { t } = useTranslation('plan');
   const plan = usePlan();
@@ -83,22 +99,36 @@ function TransferInstructions() {
   const sub = plan?.subscription ?? null;
   // trial (before the first payment), or a paying company (the plan chosen says what to pay and with which reference)
   if (!plan?.isOwner || !(plan.state === 'trial' || (plan.state === 'active' && sub))) return null;
-  return (
+  // A stored quarterly amount remains visible for reference only. Only show payment instructions
+  // for periods returned by the server, never infer a transfer from the catalogue.
+  const options = sub?.nextOptions ?? [];
+  const payable = options.flatMap((option) => {
+    const label = transferOptionLabel(option.period);
+    return label ? [{ option, label }] : [];
+  });
+  const historical = options.find((option) => option.period === 'quarterly');
+  const closed = sub?.period === 'quarterly' || sub?.period === 'monthly' || sub?.monthlyClosed;
+  if (sub && closed && !payable.length) {
+    return (
+      <details className="o-plan-transfer">
+        <summary>{t(sub.period === 'quarterly' ? 'transfer.history' : 'transfer.method')}</summary>
+        {sub.period === 'quarterly' && <p><TransferTotal figures={sub} label="transfer.optionQuarterly" /></p>}
+        <p>{t('transfer.historyRef', { ref: ltr(sub.paymentRef) })}</p>
+        <p>{t('transfer.historyNote')}</p>
+        {href && <a href={href} target="_blank" rel="noopener noreferrer">{t('links.contact')}</a>}
+      </details>
+    );
+  }
+  const instructions = (
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
-      {sub && sub.monthlyClosed && sub.nextOptions && sub.nextOptions.length > 0 ? (
-        // review C of #646: an old monthly choice takes no payment. Never its monthly amount: the next payment, semiannual or
-        // yearly, with the database's figures (the very amounts staff can record), and the reference a new choice gets.
+      {sub && closed ? (
         <>
-          <p data-testid="plan-monthly-ended">{t('transfer.monthlyEnded')}</p>
+          <p data-testid="plan-monthly-ended">{t(sub.period === 'quarterly' ? 'transfer.quarterlyEnded' : 'transfer.monthlyEnded')}</p>
           <ul className="o-plan-transfer__options">
-            {sub.nextOptions.filter(o => o.period === 'semiannual' || o.period === 'yearly').map((o) => (
-              <li key={o.period}>
-                {t(o.period === 'yearly' ? 'transfer.optionYearly' : 'transfer.optionSemiannual', {
-                  ttc: ltr(formatMoney(o.amountTtcCentimes)),
-                  ht: ltr(formatMoney(o.amountHtCentimes + o.setupHtCentimes)),
-                })}
-                {o.setupHtCentimes > 0 && <> {t('transfer.setupLine', { ht: ltr(formatMoney(o.setupHtCentimes)) })}</>}
+            {payable.map(({ option, label }) => (
+              <li key={option.period}>
+                <TransferTotal figures={option} label={label} />
               </li>
             ))}
           </ul>
@@ -107,8 +137,8 @@ function TransferInstructions() {
         </>
       ) : sub && sub.amountTtcCentimes !== null && sub.amountHtCentimes !== null ? (
         <>
-          <p>{t('transfer.amountLine', { ttc: ltr(formatMoney(sub.amountTtcCentimes)), ht: ltr(formatMoney(sub.amountHtCentimes + (sub.setupHtCentimes ?? 0))) })}</p>
-          {(sub.setupHtCentimes ?? 0) > 0 && <p>{t('transfer.setupLine', { ht: ltr(formatMoney(sub.setupHtCentimes ?? 0)) })}</p>}
+          <p><strong>{t(sub.period === 'semiannual' ? 'transfer.sixMonths' : 'transfer.twelveMonths')}</strong></p>
+          <p><TransferTotal figures={sub} label="transfer.amountLine" /></p>
           <p>{t('transfer.referenceLine', { ref: ltr(sub.paymentRef) })}</p>
         </>
       ) : null}
@@ -122,6 +152,17 @@ function TransferInstructions() {
       <p>{t('transfer.proof')}</p>
       {href && <a href={href} target="_blank" rel="noopener noreferrer">{t('transfer.send')}</a>}
     </details>
+  );
+  if (!closed || !historical) return instructions;
+  // A legacy price can accompany the new options. Keep it outside the bank instructions.
+  return (
+    <>
+      {instructions}
+      <details className="o-plan-history">
+        <summary>{t('transfer.history')}</summary>
+        <p><strong>{t('transfer.closed')}</strong> <TransferTotal figures={historical} label="transfer.optionQuarterly" /></p>
+      </details>
+    </>
   );
 }
 
@@ -240,149 +281,14 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
   );
 }
 
-/** Saves the PDF the server sent ("FAC-2026-0001.pdf"). A download is not a popup. */
-function savePdf(answer: { fileName: string; pdfBase64: string }): void {
-  const raw = atob(answer.pdfBase64);
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = answer.fileName;
-  a.rel = 'noopener';
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+const SubscriptionLayout = lazy(() => import('./SubscriptionLayout'));
 
-/** The owner's RISMA invoices (1455): one line each, one button to download the PDF. Owner only (the list is empty for others). */
-function InvoicesList() {
-  const { t } = useTranslation('plan');
-  const plan = usePlan();
-  const session = useSession();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  if (!plan?.isOwner) return null;
-  const invoices = plan.invoices ?? [];
-  async function download(id: string) {
-    if (busy) return;
-    setBusy(id);
-    setFailed(false);
-    try {
-      savePdf(await request(() => session.transport.post(`/v1/plan/invoices/${id}/pdf`, {}), PlanInvoicePdfAnswer, false));
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(null);
-    }
-  }
-  return (
-    <section className="o-invoices" aria-labelledby="o-invoices-title">
-      <h2 className="o-invoices__title" id="o-invoices-title">{t('invoices.title')}</h2>
-      {invoices.length === 0 ? (
-        <p className="o-invoices__empty">{t('invoices.empty')}</p>
-      ) : (
-        <ul className="o-invoices__list">
-          {invoices.map((inv) => (
-            <li key={inv.id} className="o-invoices__row">
-              <span className="o-invoices__number">{ltr(inv.invoiceNumber)}</span>
-              <span>{t('invoices.period', { from: ltr(frDay(inv.periodStart)), to: ltr(frDay(inv.periodEnd)) })}</span>
-              <span>{t('invoices.total', { ttc: ltr(formatMoney(inv.ttcCentimes)) })}</span>
-              <button
-                type="button"
-                className="o-btn o-btn--secondary"
-                disabled={busy !== null}
-                aria-label={t('invoices.downloadFor', { number: inv.invoiceNumber })}
-                onClick={() => void download(inv.id)}
-              >
-                {t('invoices.download')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {failed && <p className="o-invoices__error" role="alert">{t('invoices.error')}</p>}
-    </section>
-  );
-}
-
-/**
- * /abonnement: one card per plan of the price grid (plan.status offers: the grid's own names and prices). The TTC price is the
- * big figure (the amount to pay: RISMA invoices at 20 % VAT), HT and VAT under it; per six months, and per year (12 months for the
- * price of 10), the one-time setup fee (1518: first quarterly invoice only, waived with a yearly one; shown while the company has
- * never paid), and the terms (semiannual or yearly in advance, bank transfer only). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
- * the RISMA invoices to download. Mosaid layer: no reference, no gate.
- */
 export function SubscriptionPage() {
-  const { t, i18n } = useTranslation('plan');
-  const plan = usePlan();
-  const href = contactHref();
-  const availability = useOp(planStatus, {}, { enabled: false });
-  const offers = plan?.offers;
-  const arabic = i18n.language.startsWith('ar');
   return (
-    <main className="o-offers">
-      <div className="o-offers__head">
-        <h1 className="o-offers__title">{t('offers.title')}</h1>
-        <Link className="o-offers__back" to="/">
-          {t('offers.back')}
-        </Link>
-      </div>
-      <TransferInstructions />
-      {offers && offers.tiers.length > 0 ? (
-        <div className="o-offers__cards">
-          {offers.tiers.map((o) => {
-            const vat = ltr(`${offers.vatBp / 100} %`);
-            const isCurrent = plan?.tier === o.tier;
-            return (
-              <article key={o.tier} className="o-offer" data-card={o.tier} data-current={isCurrent || undefined} aria-labelledby={`offer-${o.tier}`}>
-                <h2 className="o-offer__name" id={`offer-${o.tier}`}>
-                  {arabic ? t(`offers.tier.${o.tier}`) : o.label}
-                </h2>
-                {isCurrent && <p className="o-offer__current">{t('offers.current')}</p>}
-                <p className="o-offer__price">
-                  <strong>{ltr(formatMoney(o.quarterlyTtcCentimes * 2))}</strong> {t('offers.perSixMonthsTtc')}
-                </p>
-                <p className="o-offer__ht">{t('offers.htLine', { ht: ltr(formatMoney(o.quarterlyHtCentimes * 2)), vat })}</p>
-                <p className="o-offer__year">
-                  {t('offers.yearLine', { ttc: ltr(formatMoney(o.yearlyTtcCentimes)), ht: ltr(formatMoney(o.yearlyHtCentimes)) })}
-                </p>
-                {(o.setupHtCentimes ?? 0) > 0 && (
-                  <p className="o-offer__setup">
-                    {offers.setupDue
-                      ? t('offers.setupLine', { ht: ltr(formatMoney(o.setupHtCentimes)), ttc: ltr(formatMoney(o.setupTtcCentimes)) })
-                      : t('offers.setupDone')}
-                  </p>
-                )}
-                <ul className="o-offer__included">
-                  {o.maxLogins !== null && <li>{t('offers.logins', { count: o.maxLogins })}</li>}
-                  <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
-                </ul>
-                {href && (
-                  <a className={`o-btn ${isCurrent ? 'o-btn--secondary' : 'o-btn--primary'} o-offer__button`} href={href} target="_blank" rel="noopener noreferrer">
-                    {t('links.contact')}
-                  </a>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <section className="o-offers__empty">
-          <p>{t('offers.unavailable')}</p>
-          {href && <a className="o-btn o-btn--primary" href={href} target="_blank" rel="noopener noreferrer">{t('links.contact')}</a>}
-          <button className="o-btn o-btn--secondary" type="button" disabled={availability.isFetching} onClick={() => void availability.refetch()}>{t('retryOffers')}</button>
-        </section>
-      )}
-      {offers && offers.tiers.length > 0 && (
-        <ul className="o-offers__terms">
-          <li>{t('offers.terms.periods')}</li>
-          <li>{t('offers.terms.transfer')}</li>
-          {offers.setupDue && <li>{t('offers.terms.setup')}</li>}
-        </ul>
-      )}
-      <InvoicesList />
-    </main>
+    <Suspense fallback={<Loading rows={6} />}>
+      <SubscriptionLayout>
+        <TransferInstructions />
+      </SubscriptionLayout>
+    </Suspense>
   );
 }
