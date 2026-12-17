@@ -83,6 +83,55 @@ describe('dashboardCards', () => {
 });
 
 describe('Tableau de bord screen', () => {
+  it('BUG-029 gives the person who can enter a missing bank balance the next action', async () => {
+    const d = demoDashboard(['cash']);
+    d.cash = { cashCentimes: 0, bankCentimes: null, bankAsOf: null };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['cash.view', 'cash.manage']);
+    const bank = within(await screen.findByRole('article', { name: 'Banque' }));
+    expect(bank.getByText('Saisissez le solde et la date de votre dernier relevé bancaire.')).toBeVisible();
+    expect(bank.getByRole('button', { name: 'Saisir le solde bancaire' })).toBeEnabled();
+    expect(bank.queryByText(/responsable de trésorerie/)).toBeNull();
+  });
+
+  it('BUG-029 keeps the treasurer guidance for view-only staff when an account lacks a closing', async () => {
+    const d = demoDashboard(['cash']);
+    d.cash = {
+      cashCentimes: 0, bankCentimes: null, bankAsOf: null,
+      bankAccounts: [{ id: '70000000-0000-4000-8000-000000000001', name: 'TEST Banque', closingCentimes: null, asOf: null }],
+    };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['cash.view']);
+    const bank = within(await screen.findByRole('article', { name: 'Banque' }));
+    expect(bank.getByText(/responsable de trésorerie/)).toBeVisible();
+    expect(bank.queryByRole('button', { name: 'Saisir le solde bancaire' })).toBeNull();
+  });
+
+  it('treats a reported zero bank balance as known', async () => {
+    const d = demoDashboard(['cash']);
+    d.cash = { cashCentimes: 0, bankCentimes: 0, bankAsOf: '2026-12-16' };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['cash.view', 'cash.manage']);
+    const bank = within(await screen.findByRole('article', { name: 'Banque' }));
+    expect(bank.getByText('Solde au 16/12/2026')).toBeVisible();
+    expect(bank.queryByText(/Saisissez le solde|responsable de trésorerie/)).toBeNull();
+  });
+
+  it('opens the journal shortcuts with the keyboard, honors destination rights and restores focus', async () => {
+    const user = userEvent.setup();
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view']);
+    const trigger = await screen.findByRole('button', { name: 'Actions du journal · Factures clients' });
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const menu = within(screen.getByRole('menu', { name: 'Actions du journal · Factures clients' }));
+    expect(menu.getByRole('menuitem', { name: 'Balance âgée des clients' })).toHaveFocus();
+    expect(menu.getByRole('menuitem', { name: 'Paiements clients' })).toHaveAttribute('href', '/a/comptabilite/paiements');
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Actions du journal · Factures fournisseurs' }));
+    const bills = within(screen.getByRole('menu', { name: 'Actions du journal · Factures fournisseurs' }));
+    expect(bills.getByRole('menuitem', { name: 'Remboursements' })).toHaveAttribute('href', '/a/comptabilite/remboursements');
+    expect(bills.queryByRole('menuitem', { name: 'Paiements fournisseurs' })).toBeNull();
+    expect(bills.queryByRole('menuitem', { name: 'Balance âgée des fournisseurs' })).toBeNull();
+  });
+
   it('reviews numbering only on request, with both source documents and a bounded next page', async () => {
     const user = userEvent.setup();
     const id = (n: number) => `70000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -125,6 +174,41 @@ describe('Tableau de bord screen', () => {
     expect(within(draft).getByRole('searchbox', { name: 'Client' })).toBeVisible();
   });
 
+  it('keeps missing bank observations as gaps and shows the source dates and signed amounts for each week', async () => {
+    const d = demoDashboard(['cash']);
+    d.charts = { sales: null, bills: null, positions: [
+      { asOf: '2026-11-26', bankAsOf: null, bankCentimes: null, cashCentimes: '0' },
+      { asOf: '2026-12-03', bankAsOf: '2026-12-01', bankCentimes: '-50', cashCentimes: '0' },
+      { asOf: '2026-12-10', bankAsOf: '2026-12-08', bankCentimes: '2366231245', cashCentimes: '0' },
+      { asOf: '2026-12-17', bankAsOf: '2026-12-08', bankCentimes: '2366231245', cashCentimes: '0' },
+    ] };
+    const user = userEvent.setup();
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['cash.view']);
+    const bank = within(await screen.findByRole('article', { name: 'Banque' }));
+    expect(bank.getByText('Évolution du solde par semaine')).toBeVisible();
+    await user.click(bank.getByText('Dates et soldes'));
+    expect(bank.queryByText('26/11/2026')).toBeNull();
+    expect(bank.getByText('03/12/2026')).toBeVisible();
+    expect(bank.getByText('Solde au 01/12/2026')).toBeVisible();
+    expect(bank.getByText('-0,50 DH')).toBeVisible();
+    expect(bank.getAllByText('23 662 312,45 DH')).toHaveLength(2);
+    const cash = within(screen.getByRole('article', { name: 'Espèces' }));
+    await user.click(cash.getByText('Dates et soldes'));
+    expect(cash.getByText('26/11/2026')).toBeVisible();
+    expect(cash.getAllByText('0,00 DH')).toHaveLength(4);
+  });
+
+  it('does not turn a single bank observation carried forward into a trend', async () => {
+    const d = demoDashboard(['cash']);
+    d.charts = { sales: null, bills: null, positions: [
+      { asOf: '2026-12-10', bankAsOf: '2026-12-08', bankCentimes: '17050', cashCentimes: null },
+      { asOf: '2026-12-17', bankAsOf: '2026-12-08', bankCentimes: '17050', cashCentimes: '3200' },
+    ] };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['cash.view']);
+    expect(await screen.findByRole('article', { name: 'Banque' })).toBeVisible();
+    expect(screen.queryByText('Dates et soldes')).toBeNull();
+  });
+
   it('shows the cards with the server figures, and Créer manuellement only with purchases.draft', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
     const sales = await screen.findByRole('article', { name: 'Factures clients' });
@@ -135,6 +219,37 @@ describe('Tableau de bord screen', () => {
     // No numbering.view or sales.manage in this session.
     expect(screen.queryByText('Trous dans la numérotation')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
+  });
+
+  it('labels non-empty due periods with exact centimes and keeps customer and supplier balances separate', async () => {
+    const d = demoDashboard();
+    const empty = { earlier: '0', lastWeek: '0', thisWeek: '0', nextWeek: '0', week2: '0', later: '0', undated: '0' };
+    d.charts = {
+      sales: { ...empty, thisWeek: '2366231245', undated: '50' },
+      bills: { ...empty, nextWeek: '17050' },
+    };
+    const { calls } = renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)],
+      ['sales.view', 'payments.view', 'purchases.view', 'supplier_payments.view']);
+    const sales = within(await screen.findByRole('article', { name: 'Factures clients' }));
+    expect(calls('accounting.dashboard')).toHaveLength(1);
+    expect(sales.getByText('Restant dû par échéance')).toBeVisible();
+    expect(plain(sales.getByText('Cette semaine').nextElementSibling!.textContent)).toBe('23 662 312,45 DH');
+    expect(plain(sales.getByText('Sans échéance').nextElementSibling!.textContent)).toBe('0,50 DH');
+    expect(sales.queryByText('Semaine prochaine')).toBeNull();
+    const bills = within(screen.getByRole('article', { name: 'Factures fournisseurs' }));
+    expect(plain(bills.getByText('Semaine prochaine').nextElementSibling!.textContent)).toBe('170,50 DH');
+    expect(bills.queryByText('Sans échéance')).toBeNull();
+  });
+
+  it('omits charts with no unpaid amounts or no supplier payment access', async () => {
+    const d = demoDashboard();
+    d.charts = {
+      sales: { earlier: '0', lastWeek: '0', thisWeek: '0', nextWeek: '0', week2: '0', later: '0', undated: '0' },
+      bills: null,
+    };
+    renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['sales.view', 'payments.view', 'purchases.view']);
+    expect(await screen.findByRole('article', { name: 'Factures clients' })).toBeVisible();
+    expect(screen.queryByText('Restant dû par échéance')).toBeNull();
   });
 
   it('8-digit totals keep their thousands separators (23 663 512,45 DH, never 23663512,45)', async () => {
