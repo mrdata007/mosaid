@@ -622,7 +622,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
         { rateBp: 0, label: 'Exonéré (0 %)', active: true },
       ];
       const local = TAXES_LIST.source as { kind: 'local'; page: (all: DemoVatRate[], q: { filters: []; groupBy: null; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number }) => { rows: DemoVatRate[]; total: number } };
-      for (const qText of ['ضريبة 10 %', 'ضريبة 10', 'TVA 20 %', 'معفى (0 %)']) {
+      for (const qText of ['ضريبة 10 %', 'ضريبة \u206610 %\u2069', 'ضريبة 10', 'TVA 20 %', 'معفى (0 %)']) {
         const res = local.page(sample, { filters: [], groupBy: null, search: { field: 'name', text: qText }, sort: { field: 'rate', dir: 'desc' }, offset: 0, limit: 80 });
         expect(res.total, `TAXES_LIST.source.page("${qText}")`).toBe(1);
       }

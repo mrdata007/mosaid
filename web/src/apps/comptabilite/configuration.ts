@@ -229,7 +229,8 @@ function taxDisplayName(r: Rate): string {
   return r.label;
 }
 
-const taxSearchName = (r: Rate) => taxDisplayName(r).replace(/[\u2066-\u2069]/gu, '');
+const stripBidi = (s: string) => s.replace(/[\u2066-\u2069]/gu, '');
+const taxSearchName = (r: Rate) => stripBidi(taxDisplayName(r));
 
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
@@ -253,5 +254,9 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   createNeeds: ['company.edit'],
   createDialog: NewTaxDialog,
   rowOpens: false,
-  page: (all, q) => localPage(all, q, { search: { name: taxSearchName }, sort: { name: taxSearchName, rate: (r) => r.rateBp } }),
+  page: (all, q) => localPage(
+    all,
+    q.search ? { ...q, search: { ...q.search, text: stripBidi(q.search.text) } } : q,
+    { search: { name: taxSearchName }, sort: { name: taxSearchName, rate: (r) => r.rateBp } },
+  ),
 });
