@@ -531,3 +531,4 @@
 .o-calc .o-calc-num { text-align: end; font-variant-numeric: tabular-nums; }
 .o-calc .o-calc-form { max-inline-size: 40rem; }
 .o-calc-header__customer .o-calc-customer > .o-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mo-s-3); }
+.o-calc-editor[data-phone] > .o-calc-panel > div:first-of-type > .o-calc-section { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
