@@ -12,9 +12,9 @@ export type PdfLang = 'fr' | 'ar';
 
 /** The fixed words of the page (the document's own title and date labels are chosen where the PdfDoc is made). */
 export const PDF_WORDS = {
-  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits', depositsRestored: 'Acomptes rétablis' },
+  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits', depositsRestored: 'Acomptes rétablis', netToRefund: 'Net à rembourser' },
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
-  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ شامل الضريبة (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة', depositsRestored: 'الدفعات المسبقة المسترجعة' },
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ شامل الضريبة (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة', depositsRestored: 'الدفعات المسبقة المسترجعة', netToRefund: 'الصافي للاسترداد' },
 } as const;
 /** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
 const LEGAL_AR = { capital: 'رأس المال', ice: 'التعريف الموحد للمقاولة (ICE)', if: 'التعريف الضريبي (IF)', rc: 'السجل التجاري (RC)', patente: 'الرسم المهني (TP)', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
@@ -72,6 +72,11 @@ export interface PdfDoc {
   deductions?: PdfDeduction[] | null;
   /** 1569: a credit note giving deductions back heads the blocks "Acomptes rétablis" instead of "Acomptes déduits". */
   deductionsRestored?: boolean;
+  /**
+   * 1569 (owner decision): a credit note with deposit content (on a deposit invoice, or giving deductions back) labels
+   * its amount "Net à rembourser": the Total TTC row (no deduction block) or the net row. Absent: the bytes as before.
+   */
+  refund?: boolean;
   /** 1569: printed after the deduction blocks: Net HT, TVA, Net à payer (the document's stored header). Absent: nothing. */
   net?: { ht: number; vat: number; ttc: number } | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
@@ -302,7 +307,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       const rows: [string, number, boolean][] = [
         [w.totalHt, d.totals.ht, false],
         [w.vat, d.totals.vat, false],
-        [w.totalTtc, d.totals.ttc, true],
+        [d.refund && !d.net ? w.netToRefund : w.totalTtc, d.totals.ttc, true],
       ];
       for (const [k, v, bold] of rows) {
         // 350 + 130 and 480 + (W - 520): the label box ends where the value box starts.
@@ -362,7 +367,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
         fits(15 * 3 + 12);
         y += 8;
         doc.moveTo(rtl ? 40 : 350, y - 3).lineTo(rtl ? W - 350 : W - 40, y - 3).stroke('#999999');
-        y = totalRows([[w.netHt, d.net.ht, false], [w.vat, d.net.vat, false], [w.netToPay, d.net.ttc, true]], y);
+        y = totalRows([[w.netHt, d.net.ht, false], [w.vat, d.net.vat, false], [d.refund ? w.netToRefund : w.netToPay, d.net.ttc, true]], y);
       }
     }
 

@@ -93,7 +93,7 @@ export interface Header {
   displayNumber?: string | null;
   kind?: string;
   /** invoices.get on a credit note: the invoice it corrects (FIN-05.2, CGI art. 145). */
-  corrects?: { displayNumber: string | null; invoiceDate: string | null } | null;
+  corrects?: { displayNumber: string | null; invoiceDate: string | null; isDeposit?: boolean } | null;
   /** invoices.get (W3-A1): stated payment terms, printed beside the due date. */
   paymentTermsText?: string | null;
   /** invoices.get (W3-A1): base HT and VAT per rate, summed by the database from the stored lines. */
@@ -246,7 +246,9 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
   // 1569: a facture d'acompte, or a document deducting deposits (final invoice; credit note giving one back).
   const deductions = kind === 'invoice' ? (h.deductions ?? []) : [];
   const deposit = kind === 'invoice' && h.kind === 'invoice' && h.isDeposit === true;
-  const depositDoc = deposit || deductions.length > 0;
+  // 1569: a credit note with deposit content (on a deposit invoice, or giving deductions back) -> "Net à rembourser".
+  const refund = kind === 'invoice' && h.kind === 'credit_note' && (h.corrects?.isDeposit === true || deductions.length > 0);
+  const depositDoc = deposit || deductions.length > 0 || refund;
   // Ordinary invoices stay French (their bytes as before); the deposit documents can print in Arabic (renderer ready).
   const bilingual = kind === 'quote' || kind === 'order' || proForma || depositDoc;
   const dw = DEPOSIT_WORDS[lang];
@@ -378,6 +380,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : kind === 'order' && h.createdAt
           ? new Date(h.createdAt)
           : now,
+    ...(refund ? { refund: true } : {}),
     ...(bilingual && lang === 'ar' ? { lang } : {}),
   };
   return { doc, posted };
