@@ -5,6 +5,8 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { count, tokens } from './match.mjs';
+import { SKIP as SIGNUP_SKIP, optedIn } from './signup.mjs';
+import { productOf } from './product-links.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const docs = resolve(root, '../docs/seo');
@@ -156,6 +158,33 @@ for (const p of indexable) {
       if (!p.alternates.some(([l, href]) => l === lang && href === urlOf(file))) fail(p.file, `missing Mosaid Finance hreflang ${lang}`);
     }
   }
+}
+
+// Sign-up blocks of the articles, guides and the template / tool pages listed in tools/seo/signup.mjs: one compact block
+// right after the first section, one at the end, and every sign-up link of the page's content says which page it came
+// from (?source=<file name>).
+for (const p of pages.values()) {
+  const m = /^(?:articles|guides|modeles|outils)\/([a-z0-9-]+)\.html$/.exec(p.file);
+  if (!m || m[1] === 'index' || m[1] === 'ar' || SIGNUP_SKIP.has(p.file)) continue;
+  if (/^(?:modeles|outils)\//.test(p.file) && !optedIn(p.file)) continue;
+  const main = p.body.slice(p.body.indexOf('<main'), p.body.indexOf('</main>'));
+  const blocks = main.split('<aside class="sgn"').length - 1;
+  if (blocks !== 1) fail(p.file, `${blocks} sign-up blocks (want 1 after the first section)`);
+  const firstEnd = main.indexOf('</section>');
+  const block = main.indexOf('<aside class="sgn"');
+  if (blocks === 1 && main.slice(firstEnd, block).includes('<section')) fail(p.file, 'sign-up block is not right after the first section');
+  const want = `${p.lang === 'ar' ? '../inscription/ar.html' : '../inscription/'}?source=${m[1]}`;
+  const hrefs = [...main.matchAll(/href="([^"]*inscription\/[^"]*)"/g)].map((x) => decode(x[1]));
+  if (hrefs.length < 3 || hrefs.some((h) => h !== want)) fail(p.file, `sign-up links should all be ${want}: ${hrefs.join(', ')}`);
+  if (!/<aside class="doc__end">/.test(main)) fail(p.file, 'no sign-up block at the end');
+}
+
+// Every guide and article links to its matching "logiciel" page from its "À lire aussi" cards (tools/seo/product-links.mjs).
+for (const p of pages.values()) {
+  const product = productOf({ file: p.file, article: true, lang: p.lang });
+  if (!product) continue;
+  const cards = /<ul class="related">([\s\S]*?)<\/ul>/.exec(p.body)?.[1] ?? '';
+  if (!cards.includes(`href="../${product}"`)) fail(p.file, `no related link to its product page ${product}`);
 }
 
 // Every local link and picture leads somewhere.

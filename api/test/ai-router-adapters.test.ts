@@ -69,7 +69,7 @@ describe('google (generateContent, any Gemini model)', () => {
       toolCalls: [{ id: 'g1', name: 'stock', args: { recherche: 'ciment' } }],
       stopReason: 'tool_use',
       model: 'gemini-4-hydrogen',
-      usage: { inputTokens: 1200, outputTokens: 340, cachedTokens: 800, cacheWriteTokens: 0 },
+      usage: { inputTokens: 1200, outputTokens: 340, thoughtsTokens: 300, cachedTokens: 800, cacheWriteTokens: 0 },
     });
   });
 

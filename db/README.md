@@ -81,6 +81,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `inbox_upload` (`app.inbox_upload_once`) | 0115 (inbox S1). The draft an item becomes uses its own deterministic id (`app._inbox_draft_event(item)` = md5 of the item id) as the bill's / receipt's `client_event_id`, not a client_events row: a second "Créer le brouillon" returns the same draft |
 | `inbox_bin` (`app.inbox_bin_once`), `inbox_restore` (`app.inbox_restore_once`) | 0116 (inbox bin): result = the item id |
 | `run_create`, `product_save`, `delivery_create`, `delivery_post`, `delivery_cancel`, `stock_count` (a count that moved nothing stores the location id as its result) | 0102 (SP1) |
+| `draft_order_allocation` (`app.set_draft_allocation_once`) | 1561. A release or reallocation applies to the full receipt or delivery selection. A replay returns the first selected id. |
 | `site_receipt_cancel` (`app.cancel_direct_receipt_once`; result = the receipt id) | 0104 |
 | `tender_submit` (`app.tender_mark_submitted_once`; result = the tender id), `guarantee_save` (`app.guarantee_save_once`; result = the guarantee id) | 0114 |
 | `contract_create` (`app.contract_create_once`), `contract_from_tender` (`app.contract_create_from_tender_once`); result = the contract id | 0130 (MP3) |

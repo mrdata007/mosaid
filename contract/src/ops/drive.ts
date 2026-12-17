@@ -100,6 +100,43 @@ export const driveFoldersGet = defineOp({
   }).nullable(),
 });
 
+/** Explicit per-document workflows. Configuration is for managers, execution is
+ * restricted to actions whose source and destination the operator can write. */
+export const DriveWorkspaceAction = z.strictObject({
+  id: Id,
+  folderId: Id,
+  label: z.string().trim().min(1).max(80),
+  destinationId: Id.nullable(),
+  tagId: Id.nullable(),
+  revision: z.number().int().positive().max(2_147_483_647),
+  enabled: z.boolean(),
+});
+
+export const driveActionsList = defineOp({
+  name: 'drive_actions.list',
+  input: z.strictObject({ folderId: Id, config: z.boolean().default(false) }),
+  output: z.array(DriveWorkspaceAction),
+});
+
+export const driveActionsSave = defineOp({
+  name: 'drive_actions.save',
+  input: z.strictObject({
+    ...ClientEvent,
+    ...DriveWorkspaceAction.shape,
+    id: Id.nullable().default(null),
+    revision: z.number().int().nonnegative().max(2_147_483_647).default(0),
+    enabled: z.boolean().default(true),
+  }).refine(i => (i.id === null) === (i.revision === 0)
+    && (i.destinationId !== null || i.tagId !== null) && i.destinationId !== i.folderId),
+  output: IdAnswer,
+});
+
+export const driveActionsRun = defineOp({
+  name: 'drive_actions.run',
+  input: z.strictObject({ ...ClientEvent, documentId: Id, actionId: Id, revision: DriveWorkspaceAction.shape.revision }),
+  output: IdAnswer,
+});
+
 /** Create (id null, under parentId) or update name / description / position (drive.manage). */
 export const driveFoldersSave = defineOp({
   name: 'drive_folders.save',
@@ -405,6 +442,9 @@ export const driveRecordDocuments = defineOp({
 
 export const DRIVE_OPS = [
   driveFoldersList,
+  driveActionsList,
+  driveActionsSave,
+  driveActionsRun,
   driveFoldersGet,
   driveFoldersSave,
   driveFoldersMove,

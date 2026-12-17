@@ -1,12 +1,13 @@
 export default [
   {
     slug: 'revision-prix-marches-publics-travaux',
-    title: 'Révision des prix des marchés publics de travaux au Maroc',
-    description: 'Lisez la formule du CPS, retrouvez les index de référence et calculez la révision d’un décompte de travaux. Exemple détaillé en dirhams.',
-    h1: 'Calcul de la révision des prix des marchés publics au Maroc',
-    lead: 'Votre chantier avance et les prix des intrants ont bougé depuis l’offre. Pour estimer la révision d’un décompte, partez de la formule de votre marché, des index qu’elle désigne et des prestations constatées sur la période.',
-    crumb: 'Révision des prix des marchés',
-    card: ['Révision des prix de travaux publics', 'Lire le CPS, retrouver l’index du mois et chiffrer la variation sur un décompte.'],
+    published: '2026-12-05',
+    title: 'Réviser un décompte de travaux : lire la formule du CPS',
+    description: 'Méthode pas à pas pour lire la clause de révision des prix du CPS et réviser un décompte de travaux : mois de référence, index définitifs, exemple en DH.',
+    h1: 'Méthode : réviser les prix d’un décompte de travaux à partir du CPS',
+    lead: 'Votre chantier avance et les prix des intrants ont bougé depuis l’offre. Cet article donne la méthode de calcul de la révision des prix des marchés publics au Maroc, décompte par décompte. Les valeurs des index du mois (BAT6, TR, OA…), un calculateur et un modèle Excel sont sur notre <a href="guides/revision-prix-marches-btp-index-bat6.html">page de référence des index de révision des prix 2026</a>.',
+    crumb: 'Méthode de révision d’un décompte',
+    card: ['Méthode de révision d’un décompte', 'Lire la formule du CPS, choisir les mois et suivre la révision d’un décompte à l’autre.'],
     keywords: [
       { k: 'calcul révision des prix marchés publics Maroc', intent: 'informationnel' },
       { k: 'formule de révision des prix du CPS', intent: 'informationnel' },
@@ -28,9 +29,9 @@ export default [
       },
       {
         id: 'index', h2: '3. Relever l’index de référence du marché et celui du mois', toc: 'Choisir les index',
-        body: `<p>Dans le cas d’un appel d’offres à prix révisables, l’article 4 prend comme référence les valeurs du mois de la date limite de remise des offres. Le même article prévoit une référence propre aux marchés négociés. Récupérez la date dans les pièces du marché, puis cherchez la série indiquée dans les publications du ministère chargé de l’Équipement. Le portail marocain des marchés publics oriente vers ces publications.</p>
+        body: `<p>Dans le cas d’un appel d’offres à prix révisables, l’article 4 prend comme référence les valeurs du mois de la date limite de remise des offres. Le même article prévoit une référence propre aux marchés négociés. Récupérez la date dans les pièces du marché, puis cherchez la série indiquée dans les publications du ministère chargé de l’Équipement. Le portail marocain des marchés publics oriente vers ces publications, et notre <a href="guides/revision-prix-marches-btp-index-bat6.html">tableau des index 2026</a> renvoie à chaque barème officiel.</p>
 <p>L’article 12 vise les index définitifs du mois de réalisation des prestations. Pour préparer le calcul, conservez le code de série, le mois, la valeur et la référence du bulletin à côté des montants. Lorsqu’un décompte couvre des prestations réalisées sur plusieurs mois, ventilez les montants par période avant de les rapprocher des index. Si la période de réalisation est discutée, comparez vos relevés aux attachements et aux instructions reçues.</p>
-<p>Lorsque les valeurs définitives tardent à paraître, suivez la révision encore à traiter. L’arrêté distingue la régularisation après publication à l’article 12 et un cas de retard prolongé à l’article 14. Gardez le statut de la valeur utilisée et la date de publication pour faciliter la revue des décomptes suivants.</p>`,
+<p>Lorsque les valeurs définitives tardent à paraître, suivez la révision encore à traiter. L’article 12 de l’arrêté traite de la régularisation après publication : relisez-le, ainsi que l’article 14, avant toute régularisation. Gardez le statut de la valeur utilisée et la date de publication pour faciliter la revue des décomptes suivants.</p>`,
       },
       {
         id: 'calcul', h2: '4. Calculer le coefficient de révision du décompte', toc: 'Exemple en DH',

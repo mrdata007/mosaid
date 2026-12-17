@@ -3,7 +3,7 @@
 // (RH for the ventes role, a folder with a rule), cards never fetch a file, upload -> tag -> move -> new version ->
 // restore a version -> bin -> restore, the 25 MB refusal before any byte, the same ids on "Réessayer", a
 // read-only company keeps download only, the meter equals drive.usage; Pièces de la société; the workspace form.
-import { customersList, driveDocumentsCreate, driveDocumentsDeletePermanently, driveDocumentsGet, driveDocumentsLock, LIST_MAX, mePermissions, portalSharedDocumentsList, portalShareDocument, type OpInput } from '@erp/contract';
+import { customersList, driveActionsList, driveActionsRun, driveActionsSave, driveDocumentsCreate, driveDocumentsDeletePermanently, driveDocumentsGet, driveDocumentsLock, LIST_MAX, mePermissions, portalSharedDocumentsList, portalShareDocument, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -61,6 +61,66 @@ const inspector = () => screen.getByRole('complementary', { name: 'Infos et éti
 const pdf = (name: string, size = 1200) => new File([new Uint8Array(size)], name, { type: 'application/pdf', lastModified: 1_700_000_000_000 });
 
 beforeEach(() => resetPending());
+
+describe('Workspace actions', () => {
+  const action = {
+    id: '00000000-0000-4000-8000-000000001562', folderId: FOLDERS.societe, destinationId: FOLDERS.achats,
+    label: 'Classer les justificatifs', tagId: null, revision: 1, enabled: true,
+  };
+
+  it('opens the workspace’s own actions, creates a button, then disables and enables it by revision', async () => {
+    let rows: (typeof action)[] = [];
+    const { user, router, calls } = renderAt(`/a/documents/espaces/${FOLDERS.societe}`, { first: [
+      fixture(driveActionsList, () => rows),
+      fixture(driveActionsSave, i => {
+        rows = [{ ...action, enabled: i.enabled, revision: i.revision + 1 }];
+        return { id: action.id };
+      }),
+    ] });
+    await user.click(await screen.findByRole('link', { name: 'Actions' }));
+    expect(router.state.location.pathname).toBe('/a/documents/actions');
+    expect(router.state.location.search).toContain(FOLDERS.societe);
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle action' }));
+    const editor = within(await screen.findByRole('dialog'));
+    expect(editor.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+    await user.type(editor.getByRole('textbox', { name: 'Nom du bouton' }), action.label);
+    await user.selectOptions(editor.getByRole('combobox', { name: 'Déplacer vers' }), FOLDERS.achats);
+    await user.click(editor.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(await screen.findByRole('button', { name: 'Désactiver' }));
+    await user.click(await screen.findByRole('button', { name: 'Activer' }));
+    expect(calls('drive_actions.list')[0]?.input).toEqual({ folderId: FOLDERS.societe, config: true });
+    expect(calls('drive_actions.save').map(c => c.input)).toMatchObject([
+      { ...action, id: null, revision: 0 },
+      { ...action, enabled: false },
+      { ...action, revision: 2 },
+    ]);
+    expect(calls('drive_actions.run')).toHaveLength(0);
+  });
+
+  it('shows the destination and runs the chosen action on the displayed document only after confirmation', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`, {
+      first: [fixture(driveActionsList, [action]), fixture(driveActionsRun, { id: DOCS.attestation })],
+    });
+    await user.click(await screen.findByRole('button', { name: action.label }));
+    const dialog = within(await screen.findByRole('dialog', { name: action.label }));
+    expect(dialog.getByText(/Achats/)).toBeVisible();
+    expect(calls('drive_actions.run')).toHaveLength(0);
+    await user.click(dialog.getByRole('button', { name: 'Appliquer' }));
+    await waitFor(() => expect(calls('drive_actions.run')).toHaveLength(1));
+    expect(calls('drive_actions.run')[0]!.input).toEqual({
+      documentId: DOCS.attestation, actionId: action.id, revision: 1, clientEventId: expect.any(String),
+    });
+    expect(calls('drive_documents.move')).toHaveLength(0);
+  });
+
+  it('does not fetch document workflows for read-only companies', async () => {
+    const { calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`, {
+      plan: [demoPlan({ access: 'read_only', state: 'locked' })],
+    });
+    await waitFor(() => expect(inspector()).toHaveAttribute('data-doc', DOCS.attestation));
+    expect(calls('drive_actions.list')).toHaveLength(0);
+  });
+});
 
 describe('Documents app by right', () => {
   it('the tile needs drive.view; Documents is the first screen; configuration needs drive.manage; stubs replica only', () => {

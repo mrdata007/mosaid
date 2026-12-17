@@ -579,6 +579,57 @@
   margin-inline-start: 8px;
 }
 
+.o-docs-workflow {
+  padding: var(--mo-s-6);
+  display: grid;
+  align-content: start;
+  gap: var(--mo-s-4);
+  min-inline-size: 0;
+}
+
+.o-docs-workflow h2,
+.o-docs-workflow p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-docs-workflow-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+  padding-block: var(--mo-s-4);
+  border-block-start: var(--bureau-border);
+}
+
+.o-docs-workflow-row .o-badge {
+  margin-inline-start: var(--mo-s-2);
+}
+
+.o-docs-workflow-row > div {
+  flex: 1 1 calc(var(--mo-s-11) * 4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-docs-workflow .o-btn,
+.o-docs-workflow select,
+.o-docs-workflow > a,
+.o-docs__actions .o-docs-workflow-btn {
+  min-block-size: max(var(--mo-s-10), var(--mo-tap-min));
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-docs-workflow > .o-btn,
+.o-docs-workflow > a {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+}
+
 .o-docs__actions {
   display: flex;
   flex-wrap: wrap;

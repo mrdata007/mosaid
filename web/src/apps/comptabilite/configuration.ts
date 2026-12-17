@@ -215,13 +215,30 @@ export const PARAMETRES: SettingsDef = {
 
 type Rate = OpOutput<typeof vatRates>[number];
 
+function taxDisplayName(r: Rate): string {
+  if (r.rateBp === 0 && r.label === 'Exonéré') return i18n.t('parametres.vatExempt', { ns: 'ventes' });
+  if (r.rateBp === 0 && r.label === 'Exonéré (0 %)') {
+    return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct(0)})`;
+  }
+  if (!r.label) return pct(r.rateBp);
+  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(r.label)) {
+    return /\p{Script=Arabic}/u.test(r.label)
+      ? r.label.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
+      : `\u2066${r.label}\u2069`;
+  }
+  return r.label;
+}
+
+const stripBidi = (s: string) => s.replace(/[\u2066-\u2069]/gu, '');
+const taxSearchName = (r: Rate) => stripBidi(taxDisplayName(r));
+
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
   key: 'compta.taxes.list',
   phoneOrder: ['name', 'rate', 'active', 'available'],
   rowId: (r) => String(r.rateBp),
   columns: [
-    { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: (r) => r.label ?? pct(r.rateBp), sort: 'name', grow: true },
+    { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: taxDisplayName, sort: 'name', grow: true },
     // Atelier Bois FIN-05.4: 7 % / 14 % (any rate outside 0 / 10 / 20 %) marked as gone since 2026
     { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.taxes.retiredRate', { ns: 'compta', rate: pct(r.rateBp) }) : pct(r.rateBp)), sort: 'rate', width: 220 },
     { id: 'active', labelKey: 'compta:enabledSetting', widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 160 },
@@ -237,5 +254,9 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   createNeeds: ['company.edit'],
   createDialog: NewTaxDialog,
   rowOpens: false,
-  page: (all, q) => localPage(all, q, { search: { name: (r) => r.label ?? pct(r.rateBp) }, sort: { name: (r) => r.label ?? pct(r.rateBp), rate: (r) => r.rateBp } }),
+  page: (all, q) => localPage(
+    all,
+    q.search ? { ...q, search: { ...q.search, text: stripBidi(q.search.text) } } : q,
+    { search: { name: taxSearchName }, sort: { name: taxSearchName, rate: (r) => r.rateBp } },
+  ),
 });

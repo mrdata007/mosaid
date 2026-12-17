@@ -225,3 +225,37 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
   expect(french).toEqual({ panel: padding, row: padding, caretRow: padding });
   expect(arabic).toEqual(french);
 });
+
+for (const [lang, title, prompt, expand, collapse] of [
+  ['fr', 'Espace de travail', 'Choisir un espace', 'Plus d’espaces et de filtres', 'Réduire les espaces et les filtres'],
+  ['ar', 'مساحة العمل', 'اختيار مساحة', 'المزيد من المساحات والفلاتر', 'طيّ المساحات والفلاتر'],
+] as const) {
+  test(`Documents: one chooser prompt and reachable workspaces in ${lang}`, async ({ page, isMobile }) => {
+    await mockApi(page, { permissions: OWNER });
+    await page.goto(`/a/documents/documents?lang=${lang}`);
+    const nav = page.getByRole('navigation', { name: title });
+    const picker = page.getByRole('combobox', { name: prompt });
+    await expect(picker).toBeVisible();
+    await expect(picker.locator('option:checked')).toHaveText(prompt);
+    await expect(page.getByText(prompt, { exact: true })).toHaveCount(1);
+    await expect(nav.getByRole('button', { name: expand })).toHaveCount(isMobile ? 1 : 0);
+    if (isMobile) {
+      const more = nav.getByRole('button', { name: expand });
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+      const body = nav.locator('.o-docs__panel-body');
+      await expect.poll(() => body.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+      await more.press('Enter');
+      const less = nav.getByRole('button', { name: collapse });
+      await expect(less).toHaveAttribute('aria-expanded', 'true');
+      await expect(nav.getByRole('checkbox')).toHaveCount(2);
+      await expect(nav.getByRole('meter')).toBeVisible();
+      expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+      await less.press('Space');
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+    }
+    await picker.selectOption(FOLDERS.achats);
+    await expect(page).toHaveURL(new RegExp('ws=' + FOLDERS.achats));
+    await expect(nav.locator('[data-level][aria-current]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Notes fournisseur.txt/ })).toBeVisible();
+  });
+}

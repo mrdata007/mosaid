@@ -258,6 +258,13 @@ export const cashSetDefaultRegister = defineOp({
 });
 
 const CountSum = z.strictObject({ count: z.number().int(), centimes: z.number().int() });
+// Unpaid centimes by due date. The first six buckets use Monday boundaries in Casablanca.
+// A document without a due date belongs only to undated. Decimal strings keep sums exact.
+const DueCentimes = z.string().regex(/^(0|[1-9]\d*)$/);
+const DashboardDue = z.strictObject({
+  earlier: DueCentimes, lastWeek: DueCentimes, thisWeek: DueCentimes,
+  nextWeek: DueCentimes, week2: DueCentimes, later: DueCentimes, undated: DueCentimes,
+});
 
 /**
  * Every member but the shop phone. The Comptabilité home cards (C-01), today (Casablanca). Each
@@ -271,8 +278,19 @@ const CountSum = z.strictObject({ count: z.number().int(), centimes: z.number().
  */
 export const accountingDashboard = defineOp({
   name: 'accounting.dashboard',
-  input: z.strictObject({}),
+  input: z.strictObject({ includeCharts: z.boolean().optional() }),
   output: z.strictObject({
+    charts: z.strictObject({
+      sales: DashboardDue.nullable(),
+      bills: DashboardDue.nullable(),
+      // Snapshots seven days apart. A bank amount carries the date of the underlying observation.
+      positions: z.array(z.strictObject({
+        asOf: IsoDate,
+        cashCentimes: z.string().regex(/^-?\d+$/).nullable(),
+        bankCentimes: z.string().regex(/^-?\d+$/).nullable(),
+        bankAsOf: IsoDate.nullable(),
+      })).max(6).nullable().optional(),
+    }).optional(),
     sales: z.strictObject({ draft: CountSum, unpaid: CountSum, overdue: CountSum }).nullable(),
     bills: z.strictObject({ toValidate: CountSum, unpaid: CountSum.nullable(), overdue: CountSum.nullable() }).nullable(),
     cash: z.strictObject({ cashCentimes: z.number().int(), bankCentimes: z.number().int().nullable(), bankAsOf: IsoDate.nullable(),

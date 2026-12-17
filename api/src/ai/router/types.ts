@@ -58,7 +58,7 @@ export type Tier = (typeof TIERS)[number];
 export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-export const THINKING_LEVELS = ['minimal', 'low', 'medium', 'high'] as const;
+export const THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
 export interface RouteOptions {
@@ -156,6 +156,8 @@ export interface ChatRequest {
 }
 
 export interface ChatUsage {
+  /** Included in outputTokens. Never bill these tokens twice. */
+  thoughtsTokens?: number;
   inputTokens: number;
   outputTokens: number;
   /** Input tokens read from a provider cache (billed lower). */

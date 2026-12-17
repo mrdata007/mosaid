@@ -48,6 +48,14 @@ export function ProjectsFilters() {
       <button
         type="button"
         className="o-bureau-filterbar__toggle"
+        aria-pressed={active.includes('archived')}
+        onClick={() => a.setState({ ...a.state, ...toggleFilter(search, a.state, 'archived'), page: 1 })}
+      >
+        {label(pk('filters.archived'))}
+      </button>
+      <button
+        type="button"
+        className="o-bureau-filterbar__toggle"
         data-end=""
         aria-pressed={a.state.groupBy.includes('status')}
         onClick={() => a.setState({ ...a.state, ...toggleGroupBy(search, a.state, 'status'), page: 1 })}
@@ -85,7 +93,7 @@ export function ProjectCard({ row, initials, onOpen }: {
           </span>
           <span className="o-badge o-kanban__badge" data-tone={tone} data-s={shape}>
             <Shape s={shape} />
-            {label(statusKey(row.status))}
+            {row.filingState === 'removed' ? t('filing.deleted') : label(statusKey(row.status))}
           </span>
         </span>
         <span className="o-pj-project-card__kpi">
@@ -123,9 +131,11 @@ export function ProjectCard({ row, initials, onOpen }: {
         )}
       </button>
       <div className="o-pj-project-card__foot">
-        <Link to={boardPath(row.id)}>
-          {t('smart.tasks')} <bdi dir="ltr">{row.openTaskCount}</bdi>
-        </Link>
+        {row.filingState !== 'removed' && (
+          <Link to={boardPath(row.id)}>
+            {t('smart.tasks')} <bdi dir="ltr">{row.openTaskCount}</bdi>
+          </Link>
+        )}
         <Link to={`/a/projet/projets/${row.id}`}>
           {t('directory.sheet')}
         </Link>

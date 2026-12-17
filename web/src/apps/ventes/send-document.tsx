@@ -5,13 +5,14 @@
 // One send at a time: the button is blocked from the first tap (a ref, not only state) and the server refuses a
 // second send of the same document that is running or has just left. A draft quote is marked "Envoyé" and numbered
 // by the send itself.
-import { SalesSendOutput, SalesSendPrepared, salesMailSubject, salesPdfName } from '@erp/contract';
+import { SalesSendOutput, SalesSendPrepared, isProForma, salesMailSubject, salesPdfName } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
 import { openPdf } from '../../views/preview/pdf';
@@ -24,7 +25,7 @@ export const SEND_URL = '/v1/sales/send-document';
 
 const ADDRESS = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
-type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
+type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'failedMarked' | 'unknownDelivery' | 'unknownMarked' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
 
 function errorKeyOf(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'generic';
@@ -71,8 +72,13 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
   const [error, setError] = useState<ErrorKey | null>(null);
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(true);
+  const canEditCustomer = usePermissions().has('partners.edit');
   const sending = useRef(false);
-  const title = credit ? t('factureForm.actions.sendPrint') : t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
+  const proForma = isProForma(kind);
+  const title = credit ? t('factureForm.actions.sendPrint')
+    : proForma ? t('devisForm.actions.proforma')
+    : kind === 'order' ? t('send.titleOrder')
+    : t(kind === 'quote' ? 'send.titleQuote' : 'send.titleInvoice');
   const [printError, setPrintError] = useState<unknown>(null);
   const print = credit ? [{
     label: t('factureForm.gear.print'), disabled: busy, onClick: () => {
@@ -131,31 +137,44 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     sending.current = true;
     setBusy(true);
     setError(null);
+    let marked: boolean | undefined;
+    let unknown = false;
     try {
-      await client.route(() => transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: noCardEmail && save }), SalesSendOutput);
+      await client.route(async () => {
+        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save });
+        if (res.status >= 400 && res.body && typeof res.body === 'object') {
+          if ('markedSent' in res.body && typeof res.body.markedSent === 'boolean') marked = res.body.markedSent;
+          unknown = 'deliveryUnknown' in res.body && res.body.deliveryUnknown === true;
+        }
+        return res;
+      }, SalesSendOutput);
       await qc.invalidateQueries();
       toast.success(t('send.sent', { to: address }));
       onClose();
     } catch (e) {
       const key = errorKeyOf(e);
-      setError(key);
-      // a draft quote was already marked sent before the provider refused: show it as it now is
-      if (key === 'failed') await qc.invalidateQueries();
-      // keep the lock after "in progress": a second tap must not start another send
-      sending.current = key === 'inProgress';
+      // Save the confirmed state before invalidating the preview. A refetch now shows a sent
+      // quote, even when no PDF was delivered. Older API responses lack markedSent.
+      const numbered = marked ?? (draftQuote && key === 'failed');
+      const uncertain = unknown || (e instanceof ApiFailure && e.code === 'network');
+      const warning = uncertain ? (marked ? 'unknownMarked' : 'unknownDelivery')
+        : numbered ? 'failedMarked' : key;
+      setError(warning);
+      sending.current = key === 'inProgress' || uncertain;
+      if (numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
     } finally {
       setBusy(false);
     }
   }
 
-  const failedKey = error === 'failed' && draftQuote ? 'send.errors.failedMarked' : error ? `send.errors.${error}` : null;
+  const failedKey = error ? `send.errors.${error}` : null;
 
   return (
     <Dialog
       title={title}
       onClose={onClose}
       buttons={[
-        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress', onClick: () => void send() },
+        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
         ...print,
         { label: t('send.cancel'), onClick: onClose },
       ]}
@@ -164,6 +183,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       <div className="o-send">
         {printError != null && <ErrorState error={printError} />}
         <p className="o-send__note">{t('send.intro')}</p>
+        {proForma && <p className="o-send__note">{t('send.proformaNote')}</p>}
         {draftQuote && <p className="o-send__note">{t('send.draftNote')}</p>}
         {noCardEmail && <p className="o-send__note">{t('send.noCardEmail')}</p>}
         {p.lastSentAt && (
@@ -193,7 +213,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
               {t('send.errors.badAddress')}
             </span>
           )}
-          {noCardEmail && (
+          {canEditCustomer && noCardEmail && (
             <label className="o-send__check">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> {t('send.saveToCustomer')}
             </label>
@@ -251,7 +271,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
           </div>
           <div className="o-send__row">
             <dt>{t('send.attachment')}</dt>
-            <dd dir="ltr">{p.displayNumber ? salesPdfName(kind, p.displayNumber) : t('send.attachmentAfterNumber')}</dd>
+            <dd dir="ltr">{draftQuote ? t('send.attachmentAfterNumber') : salesPdfName(kind, p.displayNumber)}</dd>
           </div>
           {attachmentLang !== language && (
             <div className="o-send__row" data-testid="send-attachment-lang">
@@ -276,18 +296,4 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       </div>
     </Dialog>
   );
-}
-
-/** The quote form's "Envoyer par e-mail" (FormAction.dialog). */
-export function QuoteSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="quote" id={rec.id} onClose={onClose} />;
-}
-
-/** The confirmed invoice's "Envoyer par e-mail". */
-export function InvoiceSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} />;
-}
-
-export function CreditSendDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
-  return <SendDocumentDialog kind="invoice" id={rec.id} onClose={onClose} credit />;
 }

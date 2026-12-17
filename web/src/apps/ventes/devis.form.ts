@@ -21,7 +21,7 @@ import {
 import { QuoteGuideHint } from './QuoteGuideHint';
 import { QuoteInvoiceDialog } from './factures.dialog';
 import { markDone, QuoteNextStep } from './next-step';
-import { QuoteSendDialog } from './send-document';
+import { QuoteProFormaDialog, QuoteSendDialog } from './sales-mail-dialog';
 import { CopyToQuoteDialog } from './order-copy';
 import { shareRecord } from '../../views/form/share-record';
 import { QuoteCalcLink } from './calc-link';
@@ -175,11 +175,26 @@ export function useUnitOptions(): Option[] {
   return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
 }
 
+export function formatVatOptionLabel(r: { rateBp: number; label: string | null }): string {
+  if (r.rateBp === 0 && r.label === 'Exonéré') return i18n.t('parametres.vatExempt', { ns: 'ventes' });
+  if (r.rateBp === 0 && r.label === 'Exonéré (0 %)') {
+    const pct0 = i18n.dir() === 'rtl' ? '\u20660 %\u2069' : '0 %';
+    return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct0})`;
+  }
+  const raw = r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') });
+  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(raw)) {
+    return /\p{Script=Arabic}/u.test(raw)
+      ? raw.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
+      : `\u2066${raw}\u2069`;
+  }
+  return raw;
+}
+
 export function useVatOptions(): Option[] {
   const q = useOp(vatRates, {});
   return (q.data ?? [])
     .filter((r) => r.active)
-    .map((r) => ({ value: String(r.rateBp), label: r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') }) }));
+    .map((r) => ({ value: String(r.rateBp), label: formatVatOptionLabel(r) }));
 }
 
 /** VAT 2026: the rates a NEW sales line may take (7 % / 14 % hidden from 2026; the document is dated today). */
@@ -351,7 +366,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
-  title: (r) => (r ? titleNumber(r) : null),
+  title: (r) => (r ? titleNumber(r) : i18n.t('devisForm.newTitle', { ns: 'ventes' })),
   savedDraft: (r) => r.status === 'draft' ? {
     status: 'ventes:devisForm.savedDraft', total: 'ventes:devisForm.savedTotal', centimes: r.ttcCentimes,
   } : null,
@@ -432,20 +447,20 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
     });
     const email = (primary: boolean) => a('email', { primary, needs: MANAGE, dialog: QuoteSendDialog });
-    const proforma = (primary: boolean) => a('proforma', { primary, stub: true });
-    if (!r) return [a('email', { primary: true, stub: true }), proforma(true), a('confirm', { stub: true }), a('preview', { stub: true })];
+    const proforma = (primary: boolean) => a('proforma', { primary, needs: MANAGE, dialog: QuoteProFormaDialog });
+    if (!r) return [a('email', { primary: true, stub: true }), a('confirm', { stub: true }), a('preview', { stub: true })];
     switch (r.status) {
       case 'draft':
         return [email(true), proforma(true), confirm(false), preview, cancel];
       case 'sent':
-        return [email(false), confirm(true), preview, cancel];
+        return [email(false), confirm(true), proforma(false), preview, cancel];
       case 'accepted':
         // « Créer la facture »: the accepted quote's order, through the existing order -> invoice dialog (no accounting here).
         // cancelling an order is not quotes.cancel: stub
         return [...(r.orderId ? [a('invoice', { primary: true, needs: MANAGE, dialog: QuoteInvoiceDialog })] : []), proforma(false), preview, a('cancel', { stub: true })];
       case 'cancelled':
         // read-only; no "Mettre en devis" (Fable ruling, task D)
-        return [proforma(false), preview];
+        return [preview];
       default:
         return [preview];
     }

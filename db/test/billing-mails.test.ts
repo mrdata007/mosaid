@@ -35,7 +35,7 @@ interface Opts {
   verified?: boolean;
   test?: boolean;
   tier?: string;
-  period?: 'quarterly' | 'yearly';
+  period?: 'semiannual' | 'yearly';
   subscription?: boolean;
 }
 
@@ -67,7 +67,7 @@ async function company(o: Opts): Promise<string> {
   if (o.test) await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [id]);
   if (o.subscription ?? state === 'active') {
     const tier = o.tier ?? 'pro';
-    const period = o.period ?? 'quarterly';
+    const period = o.period ?? 'semiannual';
     const ht = (await sql<{ v: string }>(`SELECT app._subscription_price_centimes($1, $2)::text AS v`, [tier, period]))[0]!.v;
     await sql(
       `INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
@@ -178,9 +178,9 @@ describe('each trigger day', () => {
 
 describe('amounts: TTC first, VAT 20 %, to the centime', () => {
   it.each([
-    ['atelier', 'quarterly', 89700, 17940, 107640],
-    ['pro', 'quarterly', 239700, 47940, 287640],
-    ['marches', 'yearly', 1499000, 299800, 1798800],
+    ['atelier', 'semiannual', 179400, 35880, 215280],
+    ['pro', 'semiannual', 479400, 95880, 575280],
+    ['marches', 'yearly', 1600000, 320000, 1920000],
   ] as const)('%s %s: HT %i, VAT %i, TTC %i centimes, with the reference of the plan choice', async (tier, period, ht, vat, ttc) => {
     const d = await today();
     const P = await plus(d, 10);
@@ -191,21 +191,21 @@ describe('amounts: TTC first, VAT 20 %, to the centime', () => {
     expect(row.payment_ref).toBe(`MOS-${id.replaceAll('-', '').slice(0, 4)}-2612`);
   });
 
-  it('1518: a trial e-mail with a first quarterly choice states the quarter + the setup fee; a renewal e-mail never does', async () => {
+  it('1518: a trial e-mail with a first semiannual choice and a renewal both have zero setup fee', async () => {
     const d = await today();
     const trial = await company({ trialEnd: await plus(d, 7) });
     // the snapshot a plan choice takes for a trial company: Atelier quarter 897,00 + setup 990,00 HT
     await sql(
       `INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status, setup_ht_centimes)
-       VALUES ($1, 'atelier', 'quarterly', 89700, 89700, $2, 'pending', 99000)`,
+       VALUES ($1, 'atelier', 'semiannual', 179400, 179400, $2, 'pending', 0)`,
       [trial, `MOS-${trial.replaceAll('-', '').slice(0, 4)}-2612`],
     );
     const row = (await due(d)).find((r) => r.company_id === trial)!;
     expect(row.kind).toBe('trial_7d');
-    expect([Number(row.ht_centimes), Number(row.vat_centimes), Number(row.ttc_centimes)]).toEqual([188700, 37740, 226440]);
+    expect([Number(row.ht_centimes), Number(row.vat_centimes), Number(row.ttc_centimes)]).toEqual([179400, 35880, 215280]);
     // a paid company (a payment exists): a fee left on the row by mistake is never stated
     const P = await plus(d, 10);
-    const paid = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'quarterly' });
+    const paid = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'semiannual' });
     await sql(`UPDATE app.company_subscriptions SET setup_ht_centimes = 99000 WHERE company_id = $1`, [paid]);
     await sql(
       `INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
@@ -215,13 +215,13 @@ describe('amounts: TTC first, VAT 20 %, to the centime', () => {
     );
     const renew = (await due(d)).find((r) => r.company_id === paid)!;
     expect(renew.kind).toBe('renewal_10');
-    expect([Number(renew.ht_centimes), Number(renew.ttc_centimes)]).toEqual([89700, 107640]);
+    expect([Number(renew.ht_centimes), Number(renew.ttc_centimes)]).toEqual([179400, 215280]);
   });
 
   it('review C of #646: a legacy monthly company is never asked for a monthly amount in any paid e-mail (renewal_10, renewal_3, overdue_3, grace_end)', async () => {
     const d = await today();
     const P = await plus(d, 40);
-    const id = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'quarterly' });
+    const id = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'semiannual' });
     const oldRef = `MOS-${id.replaceAll('-', '').slice(0, 4)}-2612`;
     // the row and its payment as a version before 1392 wrote them (the 1518 guards are newer: bypassed here only)
     await t.asAdmin(async (q) => {
@@ -242,17 +242,17 @@ describe('amounts: TTC first, VAT 20 %, to the centime', () => {
            FROM app.billing_mail_due($1::date) WHERE company_id = $2`, [day, id]);
       expect(rows.map((r) => r.kind), kind).toEqual([kind]);
       const r = rows[0]!;
-      // the quarter of its tier, no setup fee (it already paid), and the year as the other choice: never 299,00 / 358,80 monthly
-      expect([r.period, r.monthly_closed, Number(r.ht_centimes), Number(r.vat_centimes), Number(r.ttc_centimes)], kind).toEqual(['quarterly', true, 89700, 17940, 107640]);
+      // six months of its tier, no setup fee (it already paid), and the year as the other choice: never 299,00 / 358,80 monthly
+      expect([r.period, r.monthly_closed, Number(r.ht_centimes), Number(r.vat_centimes), Number(r.ttc_centimes)], kind).toEqual(['semiannual', true, 179400, 35880, 215280]);
       expect([Number(r.yearly_ht_centimes), Number(r.yearly_vat_centimes), Number(r.yearly_ttc_centimes)], kind).toEqual([299000, 59800, 358800]);
-      // the reference a quarterly / yearly choice recorded now gets
+      // the reference a semiannual / yearly choice recorded now gets
       expect(r.payment_ref, kind).toBe(next);
     }
-    // an ordinary quarterly company: the period it pays, not closed, no yearly alternative
-    const q = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'quarterly' });
+    // an ordinary semiannual company: the period it pays, not closed, no yearly alternative
+    const q = await company({ state: 'active', paidUntil: P, tier: 'atelier', period: 'semiannual' });
     const qr = (await asMailer<{ period: string; monthly_closed: boolean; yearly_ttc_centimes: string | null; ttc_centimes: string }>(
       `SELECT period, monthly_closed, yearly_ttc_centimes::text, ttc_centimes::text FROM app.billing_mail_due($1::date) WHERE company_id = $2`, [await plus(P, -10), q]))[0]!;
-    expect(qr).toEqual({ period: 'quarterly', monthly_closed: false, yearly_ttc_centimes: null, ttc_centimes: '107640' });
+    expect(qr).toEqual({ period: 'semiannual', monthly_closed: false, yearly_ttc_centimes: null, ttc_centimes: '215280' });
   });
 
   it('a trial e-mail states no amount; a paid one needs a plan choice (no choice, no e-mail)', async () => {
@@ -388,7 +388,7 @@ describe('the owner\'s views: price grid and RISMA invoices', () => {
       expect(v.tiers.map((x) => [x.tier, x.label, x.quarterlyHtCentimes, x.quarterlyTtcCentimes, x.yearlyHtCentimes, x.yearlyTtcCentimes])).toEqual([
         ['atelier', 'Atelier', 89700, 107640, 299000, 358800],
         ['pro', 'Pro', 239700, 287640, 799000, 958800],
-        ['marches', 'Marchés', 449700, 539640, 1499000, 1798800],
+        ['marches', 'Marchés', 480000, 576000, 1600000, 1920000],
       ]);
     }
   });

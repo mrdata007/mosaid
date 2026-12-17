@@ -44,7 +44,7 @@ export default {
   faq: [
     ['Qui peut utiliser Mosaid Finance ?', 'Dans les entreprises où la version Beta est activée, le propriétaire et les personnes qui disposent des droits financiers requis peuvent ouvrir l’application. Les pages disponibles dépendent de la formule et des droits de chacun.'],
     ['D’où viennent les montants affichés ?', 'Mosaid les calcule à partir des pièces que vous avez saisies. Si un règlement manque, vérifiez la facture et les paiements enregistrés, puis actualisez la synthèse.'],
-    ['Mes clients reçoivent-ils automatiquement une relance ?', 'Non. Si vous avez le droit de relancer le client, vous pouvez modifier le texte proposé, le copier ou ouvrir WhatsApp. Vous décidez quand envoyer le message et vous l’envoyez vous-même.'],
+    ['Mes clients reçoivent-ils automatiquement une relance ?', 'Pas par Mosaid Finance : il prépare seulement des brouillons et n’envoie rien lui-même. Si vous avez le droit de relancer le client, vous pouvez modifier le texte proposé, le copier ou ouvrir WhatsApp, puis l’envoyer vous-même. Des relances automatiques par e-mail n’existent que si le gérant active ce mode dans les paramètres.'],
     ['Pourquoi la prévision affiche-t-elle des mouvements sans solde ?', 'Si le solde bancaire manque ou date de plus de 7 jours, seuls les flux connus sont affichés. Un accès limité à certaines données peut aussi empêcher le calcul du solde global.'],
     ['Puis-je utiliser Mosaid Finance en arabe sans activer Mosaid IA ?', 'Oui. Les pages sont disponibles en français et en arabe, même lorsque Mosaid IA est désactivée.'],
   ],

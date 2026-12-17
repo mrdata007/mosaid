@@ -58,12 +58,33 @@ export const ACCOUNTING_ENTRIES = [
   // cash.view) is never called for anyone else. unpaid / overdue: app.document_open over every
   // posted / confirmed document of the company, today (the same figures as the list fields).
   registerOp(accountingDashboard, {
-    sql: `WITH g AS (SELECT app.require_member() AS ok),
+    sql: `WITH g AS MATERIALIZED (
+            SELECT app.require_member() AS ok, date_trunc('week', app.today()::timestamp)::date AS monday
+          ),
           me AS MATERIALIZED (
             SELECT app.has_permission('sales.view') AND app.has_permission('payments.view') AS sales,
                    app.has_permission('purchases.view') AS bills,
                    app.has_permission('purchases.view') AND app.has_permission('supplier_payments.view') AS bill_pay,
                    app.has_permission('cash.view') AS cash
+          ), totals AS MATERIALIZED (
+            SELECT j.side, json_build_object('count', count(*) FILTER (WHERE o.open_centimes > 0)::int,
+                                     'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.open_centimes > 0), 0)::bigint) AS unpaid,
+                   json_build_object('count', count(*) FILTER (WHERE o.overdue_days > 0)::int,
+                                     'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint) AS overdue,
+                   CASE WHEN $1::boolean THEN json_build_object(
+                     'earlier', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date < g.monday - 7), 0)::text,
+                     'lastWeek', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date >= g.monday - 7 AND o.due_date < g.monday), 0)::text,
+                     'thisWeek', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date >= g.monday AND o.due_date < g.monday + 7), 0)::text,
+                     'nextWeek', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date >= g.monday + 7 AND o.due_date < g.monday + 14), 0)::text,
+                     'week2', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date >= g.monday + 14 AND o.due_date < g.monday + 21), 0)::text,
+                     'later', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date >= g.monday + 21), 0)::text,
+                     'undated', coalesce(sum(o.open_centimes) FILTER (WHERE $1::boolean AND o.due_date IS NULL), 0)::text
+                   ) END AS due
+              FROM g CROSS JOIN me
+              CROSS JOIN LATERAL (VALUES ('in', me.sales), ('out', me.bill_pay)) j(side, allowed)
+              LEFT JOIN LATERAL app.document_open(j.side, NULL, app.today()) o ON true
+             WHERE j.allowed
+             GROUP BY j.side
           )
           SELECT g.ok IS NULL AS checked,
                  CASE WHEN me.sales THEN (
@@ -71,13 +92,7 @@ export const ACCOUNTING_ENTRIES = [
                             'draft', (SELECT json_build_object('count', count(*)::int, 'centimes', coalesce(sum(i.ttc_centimes), 0)::bigint)
                                         FROM public.invoices i
                                        WHERE i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'draft'),
-                            -- Count and sum on the same rows (open > 0, open_centimes is already
-                            -- greatest(open, 0) in 0074, so this changes no figure, it states the rule).
-                            'unpaid', json_build_object('count', count(*) FILTER (WHERE o.open_centimes > 0)::int,
-                                                        'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.open_centimes > 0), 0)::bigint),
-                            'overdue', json_build_object('count', count(*) FILTER (WHERE o.overdue_days > 0)::int,
-                                                         'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint))
-                     FROM app.document_open('in', NULL, app.today()) o) END AS sales,
+                            'unpaid', so.unpaid, 'overdue', so.overdue)) END AS sales,
                  CASE WHEN me.bills THEN json_build_object(
                    'toValidate', (SELECT json_build_object('count', count(*)::int, 'centimes', coalesce(sum(b.total_centimes), 0)::bigint)
                                     FROM public.supplier_invoices b
@@ -86,21 +101,21 @@ export const ACCOUNTING_ENTRIES = [
                    'overdue', CASE WHEN me.bill_pay THEN bo.overdue END) END AS bills,
                  CASE WHEN me.cash THEN (
                    SELECT json_build_object('cashCentimes', c.cash_centimes, 'bankCentimes', c.bank_centimes, 'bankAsOf', c.bank_as_of, 'bankAccounts', c.accounts)
-                     FROM app.cash_position_detail() c) END AS cash
-            FROM g, me
-            -- Bills: ONE document_open('out') for unpaid and overdue (A3c), run only with bill_pay
-            -- (the WHERE is a one-time filter on me, so the function is not called otherwise).
-            LEFT JOIN LATERAL (
-              SELECT json_build_object('count', count(*) FILTER (WHERE o.open_centimes > 0)::int,
-                                       'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.open_centimes > 0), 0)::bigint) AS unpaid,
-                     json_build_object('count', count(*) FILTER (WHERE o.overdue_days > 0)::int,
-                                       'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint) AS overdue
-                FROM app.document_open('out', NULL, app.today()) o
-               WHERE me.bill_pay
-            ) bo ON true`,
-    params: () => [],
+                     FROM app.cash_position_detail() c) END AS cash,
+                 CASE WHEN $1::boolean THEN json_build_object(
+                   'sales', CASE WHEN me.sales THEN so.due END,
+                   'bills', CASE WHEN me.bill_pay THEN bo.due END,
+                   'positions', CASE WHEN me.cash THEN app.accounting_cash_history() END
+                 ) END AS charts
+            FROM g CROSS JOIN me
+            LEFT JOIN totals so ON so.side = 'in'
+            LEFT JOIN totals bo ON bo.side = 'out'`,
+    params: (input) => [input.includeCharts === true],
     guard: 'member_no_shop',
-    map: (rows) => ({ sales: col(rows, 'sales'), bills: col(rows, 'bills'), cash: col(rows, 'cash') }) as never,
+    map: (rows) => ({
+      sales: col(rows, 'sales'), bills: col(rows, 'bills'), cash: col(rows, 'cash'),
+      ...(col(rows, 'charts') === null ? {} : { charts: col(rows, 'charts') }),
+    }) as never,
   }),
 
   // Separate yearly sequences. Never expand a skipped range into individual numbers

@@ -144,6 +144,9 @@ export const AUDITED_TABLES = [
   // Projets (0066): tasks (chatter tracking) and timesheet lines (labour cost of a job)
   'project_tasks',
   'timesheet_lines',
+  // 1562
+  'project_collaborators',
+  'drive_workspace_actions',
   // Marchés publics (0068): the bid (header, lots, papers list, price lines with the owner's cost),
   // cautions and qualification rows
   'tenders',

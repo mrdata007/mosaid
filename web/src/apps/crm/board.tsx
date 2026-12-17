@@ -10,7 +10,7 @@
 import { crmStagesList, opportunitiesAggregate, opportunitiesCreate, opportunitiesList, opportunitiesSetStage } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { opKey, useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -163,6 +163,7 @@ const shortcuts = OPP_SEARCH.filters.filter(({ id }) => id === 'my_activities' |
 export function PipelineBoard() {
   const label = useLabel();
   const a = useAction();
+  const navigate = useNavigate();
   const granted = usePermissions();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -199,6 +200,13 @@ export function PipelineBoard() {
     }
   };
 
+  const pending = columns.some((c) => c.isPending);
+  const empty = !!stages.data?.length && columns.every((c) => c.isSuccess && c.data.rows.length === 0);
+  const showEmpty = empty && agg.isSuccess && quick === null;
+  const filtered = base.search || base.filters.some((id) => id !== 'mine');
+  const offerCreate = showEmpty && canWrite && !filtered;
+  const showNew = canWrite && !!stages.data?.length && !pending && quick === null && !offerCreate && !(empty && agg.isPending);
+
   let body;
   if (stages.isPending) body = <Loading rows={4} />;
   else if (stages.isError) body = <ErrorState error={stages.error} onRetry={() => void stages.refetch()} />;
@@ -212,15 +220,13 @@ export function PipelineBoard() {
     );
   } else {
     const failed = columns.find((c) => c.isError);
-    const pending = columns.some((c) => c.isPending);
-    const filtered = base.search || base.filters.some((id) => id !== 'mine');
-    const empty = !pending && columns.every((c) => (c.data?.rows.length ?? 0) === 0);
     const cols: BoardColumn<OppRow>[] = stages.data.map((s, i) => {
       const sum = agg.isSuccess ? agg.data.byStage.find((x) => x.stageId === s.id) : undefined;
       const title = stageLabel(s.name);
       return {
         id: s.id,
         folded: s.folded,
+        emptyState: empty || columns[i]?.isError || quick === s.id ? null : undefined,
         items: (columns[i]?.data?.rows ?? []) as OppRow[],
         head: (
           <header className="o-crm-col__head">
@@ -282,10 +288,11 @@ export function PipelineBoard() {
           }} />
         )}
         <Refusal error={refusal} />
-        {empty && !failed && quick === null && (
+        {showEmpty && (
           <Empty
-            title={label(ck(canWrite && !filtered ? 'board.emptyTitle' : 'board.nothingVisible'))}
-            help={label(ck(canWrite && !filtered ? 'board.emptyHelp' : 'board.checkFilters'))}
+            title={label(ck(offerCreate ? 'board.emptyTitle' : 'board.nothingVisible'))}
+            help={label(ck(offerCreate ? 'board.emptyHelp' : 'board.checkFilters'))}
+            action={offerCreate ? { label: label(ck('board.quickCreate')), onClick: () => void navigate(`${BASE}/new`) } : undefined}
           />
         )}
         {pending ? <Loading rows={4} /> : (
@@ -316,8 +323,8 @@ export function PipelineBoard() {
   }
   return (
     <div className="o-view" data-bureau="pipeline">
-      <ViewControlPanel search={OPP_SEARCH} prefsKey={PIPELINE_LIST.key} showNew={canWrite && !!stages.data?.length} newPath={`${BASE}/new`} />
-      <div className="o-content o-crm-board-content">{body}</div>
+      <ViewControlPanel search={OPP_SEARCH} prefsKey={PIPELINE_LIST.key} showNew={showNew} newPath={`${BASE}/new`} />
+      <div className="o-content o-crm-board-content" data-empty={empty || undefined}>{body}</div>
       {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
     </div>
   );

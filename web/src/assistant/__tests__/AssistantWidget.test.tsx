@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
+import { aiCreditsStatus, inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -24,6 +24,7 @@ import { Shell } from '../../shell/Shell';
 import { TalkToSaid } from '../../voice-chat/TalkToSaid';
 import { markNoticeSeen, VoiceChatProvider, type AudioDeps } from '../../voice-chat/context';
 import { AiGateProvider } from '../../terms/ai-gate';
+import { creditFixture } from '../../plan/__tests__/offers.fixtures';
 import { AssistantWidget } from '../AssistantWidget';
 
 const ITEM_ID = '00000000-0000-4000-8000-000000000555';
@@ -466,7 +467,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const { transport } = renderInShell({ routes: ANSWER });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
-    expect(within(dialog).getByText('Comment puis-je vous aider ?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Questions et analyses')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Comment puis-je vous aider/)).toBeNull();
     const group = within(dialog).getByRole('group', { name: 'Analyses suggérées' });
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual([
@@ -489,6 +491,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const { transport } = renderInShell({ routes: ANSWER });
     await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    expect(within(dialog).getByText('الأسئلة والتحليلات')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/كيف يمكنني مساعدتك/)).toBeNull();
     const group = within(dialog).getByRole('group', { name: 'تحليلات مقترحة' });
     expect(within(group).getAllByRole('button').map(c => c.textContent)).toEqual([
       'مستحقات الزبناء', 'الفواتير المتأخرة', 'مخزون منخفض', 'مبيعات هذا الشهر',
@@ -548,7 +552,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const mic = within(composer).getByRole('button', { name: 'Parler' });
     expect(mic).toHaveAttribute('aria-disabled', 'true');
     await user.click(mic);
-    expect(within(dialog).getByText('Bientôt disponible pour votre société')).toBeInTheDocument();
+    expect(within(dialog).getByText('Assistance vocale non activée pour votre société.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Bientôt disponible/i)).toBeNull();
   });
 
   it('Nouvelle conversation clears the thread and brings the suggestions back', async () => {
@@ -622,6 +627,8 @@ describe('UX-03: Mosaid IA budget-reached state & naming (FR & AR)', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    expect(within(dialog).getByText('الأسئلة والتحليلات')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/كيف يمكنني مساعدتك/)).toBeNull();
 
     expect(within(dialog).getByRole('heading', { name: 'Mosaid IA' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('بلغت ميزانية Mosaid IA لهذا الشهر حدها.')).toHaveLength(1);
@@ -659,6 +666,31 @@ describe('1521: Mosaid IA usage bar in the panel', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
     return { user, dialog };
   }
+
+  it('shows the credit warning and only opens the recovery choices on a confirmed 402 refusal', async () => {
+    vi.stubEnv('VITE_CONTACT_WHATSAPP', '000000000000');
+    const { user, dialog } = await openPanel(baseOps({
+      extra: [
+        fixture(aiCreditsStatus, creditFixture('basic', { usedCredits: 1240, pctUsed: 80, throttleState: 'warning_80' })),
+        fixture(aiCreditsStatus, creditFixture('basic', { usedCredits: 2000, pctUsed: 100, throttleState: 'exhausted' })),
+      ],
+    }), { 'POST /v1/text-chat/message': { status: 402, body: { code: 'AI_CREDITS_EXHAUSTED' } } });
+    const bar = await within(dialog).findByRole('progressbar', { name: 'Crédits IA utilisés' });
+    expect(bar).toHaveAttribute('aria-valuenow', '80');
+    expect(dialog).toHaveTextContent('1 240 / 2 000');
+    expect(within(dialog).getByRole('link', { name: 'Voir les recharges' })).toHaveAttribute('href', '/abonnement#recharges');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await user.type(within(dialog).getByLabelText('Message à Mosaid IA'), 'Test{Enter}');
+    const choices = await screen.findByRole('dialog', { name: 'Vos Crédits IA sont épuisés' });
+    expect(choices).toHaveTextContent(/factures.*UBL 2.1.*paie.*stock.*chèques/);
+    expect(within(choices).getAllByRole('link', { name: /Contacter Mosaid pour Pack/ })).toHaveLength(3);
+    expect(within(choices).getByRole('link', { name: 'Contacter Mosaid pour Pro' })).toBeVisible();
+    expect(within(choices).getByRole('link', { name: 'Contacter Mosaid pour Marchés' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(choices).not.toBeInTheDocument();
+    expect(dialog).toBeVisible();
+    await waitFor(() => expect(bar).toHaveAttribute('aria-valuenow', '100'));
+  });
 
   it('shows the share used and the reset day (ok level)', async () => {
     const { dialog } = await openPanel(baseOps({ usage: { usedPercent: 42, level: 'ok', resetsOn: '2027-01-01' } }));

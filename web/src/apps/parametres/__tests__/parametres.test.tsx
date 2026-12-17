@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { i18n, setLanguage } from '../../../i18n';
+import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -615,7 +615,7 @@ describe('Appareils', () => {
 
 describe('Paramètres généraux and Sociétés', () => {
   // 2026-11-30: one section at a time (the sidebar opens each); the same content, visited section by section
-  it('the general page: people and devices counts, links, no e-mail invitation, the AI switches disabled', async () => {
+  it('the general page: people and devices counts, links, no e-mail invitation, read-only AI connector cards', async () => {
     const { user } = renderAt('/a/parametres/general');
     const nav = await screen.findByRole('navigation', { name: 'Sections des paramètres' });
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Nouvelle personne' })).toHaveAttribute('href', '/a/parametres/nouvel-utilisateur');
@@ -634,7 +634,12 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(await screen.findAllByRole('textbox', { name: /mail/i })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'E-mail de récupération' })).toBeInTheDocument();
     await user.click(within(nav).getByRole('link', { name: 'Assistants IA' }));
-    expect(await screen.findByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+    const heading = await screen.findByRole('heading', { name: 'Assistants IA' });
+    const section = heading.closest('section')!;
+    expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
+    expect(within(section).getByText('Claude')).toBeInTheDocument();
+    expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
+    expect(within(section).getAllByText(/Connexion externe non ouverte/)).toHaveLength(2);
   });
 
   it('recovery links invalid input to the correction and clears it on edit without saving', async () => {
@@ -1103,5 +1108,39 @@ describe('company industry in Paramètres (1370)', () => {
     expect(detail).not.toHaveAttribute('aria-invalid');
     expect(saveDetail).toBeEnabled();
     expect(calls('company.set_industry').every((call) => !JSON.stringify(call.input).includes('\u200B'))).toBe(true);
+  });
+
+  it('BUG-022: section=ia shows Claude and ChatGPT read-only info cards in FR without disabled checkboxes or placeholder copy', async () => {
+    const initial = currentLanguage();
+    try {
+      await setLanguage('fr');
+      renderAt('/a/parametres/general?section=ia');
+      const heading = await screen.findByRole('heading', { name: 'Assistants IA' });
+      const section = heading.closest('section')!;
+      expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
+      expect(within(section).getByText('Claude')).toBeInTheDocument();
+      expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
+      expect(within(section).getAllByText(/Connexion externe non ouverte pour cette version/)).toHaveLength(2);
+      expect(within(section).queryByText(/Bientôt disponible/i)).toBeNull();
+    } finally {
+      await setLanguage(initial);
+    }
+  });
+
+  it('BUG-022: section=ia shows Claude and ChatGPT read-only info cards in AR without disabled checkboxes or placeholder copy', async () => {
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      renderAt('/a/parametres/general?section=ia');
+      const heading = await screen.findByRole('heading', { name: 'مساعدو الذكاء الاصطناعي' });
+      const section = heading.closest('section')!;
+      expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
+      expect(within(section).getByText('Claude')).toBeInTheDocument();
+      expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
+      expect(within(section).getAllByText(/الربط الخارجي غير متاح في هذا الإصدار/)).toHaveLength(2);
+      expect(within(section).queryByText(/قريباً/)).toBeNull();
+    } finally {
+      await setLanguage(initial);
+    }
   });
 });

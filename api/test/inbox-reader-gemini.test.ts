@@ -153,6 +153,8 @@ const done = (id: string) =>
 beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'Inbox Reader Gemini');
+  // Multiple concurrent worst-case reservations exceed the entire trial allowance.
+  await t.asAdmin(q => q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [C.co.companyId]));
   dir = mkdtempSync(join(tmpdir(), 'erp-inbox-gemini-'));
   master = parseMasterKey(randomBytes(32).toString('base64'), 't1')!;
   pool = poolFor(t, 4);

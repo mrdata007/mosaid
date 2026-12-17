@@ -221,6 +221,27 @@ describe('RLS meta', () => {
   // beneficiary RIBs and amounts), their prints and the payment-to-letter links: forced RLS, one policy TO app_owner,
   // no app_user privilege, definer functions only (the permission is checked there and again in the policy).
   for (const name of ['supplier_bank_details', 'bank_letters', 'bank_letter_prints', 'bank_letter_payments']) OWNER_POLICY.add(name);
+  // 1562. Only the scoped project and Drive functions may access these rows.
+  const workspaceTables = ['drive_workspace_actions', 'project_collaborators'];
+  for (const name of workspaceTables) OWNER_POLICY.add(name);
+
+  it('forces company isolation on 1562 tables for the definer and grants no direct application access', async () => {
+    const tables = await t.asAdmin(q => q(`
+      SELECT c.relname AS name, c.relowner::regrole::text AS owner, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+             p.polroles = ARRAY['app_owner'::regrole::oid] AS owner_policy, p.polcmd AS command,
+             pg_get_expr(p.polqual, c.oid) LIKE '%current_company_id()%' AS scoped_read,
+             pg_get_expr(p.polwithcheck, c.oid) LIKE '%current_company_id()%' AS scoped_write,
+             has_any_column_privilege('app_user', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS app_columns,
+             has_any_column_privilege('app_auth', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS auth_columns
+        FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
+       WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY($1::text[])
+       ORDER BY c.relname`, [workspaceTables]));
+    expect(tables).toEqual(workspaceTables.map(name => ({
+      name, owner: 'app_owner', rls: true, forced: true, owner_policy: true, command: '*',
+      scoped_read: true, scoped_write: true, app_columns: false, auth_columns: false,
+    })));
+  });
+
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

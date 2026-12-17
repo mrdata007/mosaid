@@ -3,6 +3,7 @@
 // partners.view, so prices and suppliers are visible). Amounts are the stored line values summed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { SetDraftAllocation } from './draft-allocation.js';
 import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 
@@ -36,7 +37,7 @@ export const PO_STATUSES = ['draft', 'sent', 'closed', 'cancelled'] as const;
  * waiting / late (A3d) = the purchase_orders.kpis counts, word for word: sent, not fully received,
  * expected date today or later or none (waiting) / before today (late); today = Africa/Casablanca.
  */
-export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'waiting', 'late'] as const;
+export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'to_send', 'waiting', 'late'] as const;
 /**
  * Received = base quantity on POSTED receipts (app.po_remaining's rule), per order line: nothing = no
  * line received; full = every line received >= ordered; partial otherwise. No lines -> nothing.
@@ -58,6 +59,8 @@ export const PurchaseOrderRow = z.strictObject({
   /** BCF-YYYY-NNNN (0099, app._doc_display_number); null for a draft ("demande de prix": no number yet). */
   displayNumber: z.string().nullable(),
   status: z.enum(PO_STATUSES),
+  /** A delivered RFQ is still a draft until the buyer confirms the order. */
+  rfqSentAt: Timestamp.nullable().optional(),
   orderDate: IsoDate.nullable(),
   expectedDate: IsoDate.nullable(),
   supplierId: Id,
@@ -166,7 +169,7 @@ export const purchaseOrdersGet = defineOp({
 const PoCounts = z.strictObject({ toSend: z.number().int(), waiting: z.number().int(), late: z.number().int() });
 /**
  * purchases.view. Header figures of the order list, all made in SQL (today = Africa/Casablanca):
- *   toSend  = drafts
+ *   toSend  = drafts without a successful RFQ delivery
  *   waiting = sent, not fully received, expected date today or later, or none
  *   late    = sent, not fully received, expected date before today
  *   mine    = the same three on the orders I made
@@ -301,7 +304,15 @@ export const itemsPurchaseHistory = defineOp({
   ),
 });
 
+export const receiptsSetAllocation = defineOp({
+  name: 'receipts.set_allocation',
+  input: SetDraftAllocation,
+  output: IdAnswer,
+});
+
 export const ReceiptRow = z.strictObject({
+  allocationReleased: z.boolean().optional(),
+  allocationVersion: z.number().int().nonnegative().optional(),
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
@@ -352,6 +363,7 @@ export const receiptsGet = defineOp({
         lineTotalCentimes: z.number().int().nullable(),
         vatCentimes: z.number().int().nullable(),
         poLineId: Id.nullable(),
+        allocatedQtyBase: Decimal.nullable().optional(),
         /** W2-C: the item's name and whether it is lot-tracked (lot + expiry asked on the line); absent on older answers. */
         itemName: z.string().nullable().optional(),
         tracksBatches: z.boolean().optional(),
@@ -466,7 +478,7 @@ export const purchaseOrdersRemaining = defineOp({
   name: 'purchase_orders.remaining',
   input: z.strictObject({ purchaseOrderId: Id }),
   output: z.array(
-    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal, overQtyBase: Decimal }),
+    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal, availableQtyBase: Decimal.optional(), overQtyBase: Decimal }),
   ),
 });
 
@@ -556,6 +568,7 @@ export const PURCHASING_OPS = [
   purchaseOrdersGet,
   receiptsList,
   receiptsGet,
+  receiptsSetAllocation,
   purchaseOrdersCreate,
   purchaseOrdersUpdate,
   purchaseOrdersSend,

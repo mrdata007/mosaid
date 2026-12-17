@@ -1,4 +1,4 @@
-import { AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
+import { AiCreditStatus, AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { runBatch, runOp, type BatchTx, type ExecDeps } from '../executor.js';
 import { fingerprint } from '../mcp/audit.js';
@@ -22,7 +22,11 @@ const get = REGISTRY.get('agent.thread_get')!;
 const append = INTERNAL_REGISTRY.get('agent._step_append')!;
 const propose = INTERNAL_REGISTRY.get('agent._action_propose')!;
 const publish = INTERNAL_REGISTRY.get('agent._action_publish')!;
-const allow = new Set([open,get,append,propose,publish]);
+const credits = REGISTRY.get('ai.credits_status')!;
+export class TurnExhausted extends ApiError {
+  constructor(readonly balance: AiCreditStatus) { super(402, 'AI_CREDITS_EXHAUSTED'); }
+}
+const allow = new Set([credits,open,get,append,propose,publish]);
 
 function batch<T>(exec: ExecDeps, token: string, work: (tx: BatchTx)=>Promise<T>) {
   return runBatch({...exec,aiChannel:true},token,{name:'agent.message',shop:false,stepUp:false},{},work,{
@@ -45,9 +49,12 @@ export async function claimTurn(exec:ExecDeps,token:string,input:Input) {
       if (thread.steps[0]?.argsSha256!==digest) throw new ApiError(409,'invalid_event');
       return {id,key,replay:thread};
     }
+    // Roll back a fresh thread on refusal. An authenticated digest match above needs no model.
+    const balance=AiCreditStatus.parse(await tx.run(credits,{}));
+    if (balance.throttleState==='exhausted') throw new TurnExhausted(balance);
     await tx.run(append,{threadId:id,clientEventId:deriveOpEventId(key,0),argsSha256:digest,
       kind:'route',outcome:'received',runState:'received'});
-    return {id,key,replay:null};
+    return {id,key,replay:null,balance};
   });
 }
 
@@ -65,6 +72,15 @@ export function currentThread(raw:unknown):Thread {
   return {...thread,runState:state};
 }
 
+const financeHandoffs = new Map([
+  ['finance.draft_follow_up', 'follow_up_handoff'],
+  ['finance.receivables', 'receivables_handoff'],
+  ['finance.weekly', 'weekly_handoff'],
+  ['finance.cash_forecast', 'forecast_handoff'],
+  ['finance.thirteen_weeks', 'treasury_handoff'],
+]);
+const handoffCodes = new Set(['bank_handoff', 'payment_handoff', 'instrument_required', 'manual_only', 'document_unavailable', 'supplier_not_found', ...financeHandoffs.values()]);
+
 export function replayTurn(saved:Thread,emit:Emit) {
   const thread=currentThread(saved);
   for (const step of thread.steps) if (step.kind==='tool_read')
@@ -73,13 +89,13 @@ export function replayTurn(saved:Thread,emit:Emit) {
     emit('proposal',{id:action.id,preview:action.preview});
   const last=thread.steps.at(-1);
   const code=thread.runState==='blocked' && last?.kind==='error' &&
-    (last.outcome==='bank_handoff' || last.outcome==='payment_handoff' || last.outcome==='instrument_required') ? last.outcome : undefined;
+    handoffCodes.has(last.outcome ?? '') ? last.outcome : undefined;
   emit('result',{threadId:thread.id,state:thread.runState,replay:true,...(code ? {code} : {})});
 }
 
-const safeErrors = new Set(['model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required','bank_handoff','payment_handoff','instrument_required',
+const safeErrors = new Set([...handoffCodes,'model_limit','model_timeout','tool_limit','instruction','customer','quantity','order_required',
   'item','record','op_not_allowed','invalid_input','not_found','ambiguous_customer','customer_exists','supplier_exists','customer_not_found',
-  'invalid_amount','invalid_date','invalid_rate','prices_mode_changed','supplier_not_found','invalid_location','invalid_item','invalid_unit','invalid_quantity','invalid_value','ambiguous_item','item_not_found','price_required','delivery_required','over_invoiced','preview_too_large',
+  'invalid_amount','invalid_date','invalid_rate','prices_mode_changed','invalid_location','invalid_item','invalid_unit','invalid_quantity','invalid_value','ambiguous_item','item_not_found','price_required','delivery_required','over_invoiced','preview_too_large',
   'invalid_transition','denied','credit_hold','pin_required','ai_budget_exceeded','ai_data_not_accepted',
   'ai_disabled','text_chat_off','agent_disabled','forbidden_role','rate_limited','missing_mentions','not_live','invalid_model_output']);
 
@@ -123,6 +139,8 @@ export async function runTurn(exec:ExecDeps,token:string,input:Input,claim:Await
       if (tool.kind==='read') {
         if (!tool.run) throw new Error('op_not_allowed');
         const answer=await tool.run(ctx,parsed.data);
+        // Finance reads deliberately return a manual screen in the AI channel.
+        if (plan.agent==='treasury_forecast') throw new Error(financeHandoffs.get(tool.name) ?? 'manual_only');
         if (tool.name==='erp.resolve_customer') customerId=answer.resultRefs.find(r=>r.type==='customer')?.id;
         await trace('tool_read','tool_read',{...fields,recordRefs:answer.resultRefs});
         emit('citation',{tool:tool.name,rows:answer.rows,recordRefs:answer.resultRefs});
@@ -130,7 +148,11 @@ export async function runTurn(exec:ExecDeps,token:string,input:Input,claim:Await
         continue;
       }
       await trace('proposing','proposal',fields);
-      const result=await tool.propose(ctx,parsed.data);
+      const result=await tool.propose(ctx,parsed.data).catch(error=>{
+        if (tool.name==='finance.draft_follow_up' && error instanceof Error && error.message==='manual_only')
+          throw new Error('follow_up_handoff');
+        throw error;
+      });
       const preview=AgentPreview.parse(result.preview);
       if (preview.needsPin!==tool.needsPin || !result.sourceDigest) throw new Error('invalid_input');
       signal.throwIfAborted();

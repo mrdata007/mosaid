@@ -282,7 +282,7 @@ export function DrivePage() {
         }
       />
       <div ref={viewport} className="o-docs__body">
-        <WorkspacePanel folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
+        <WorkspacePanel compact={library && narrow} folders={folderList} loading={folders.isPending} error={folders.error} retry={() => void folders.refetch()} ws={ws} onChoose={chooseWorkspace} open={open} onToggle={(id) => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))} binCount={(binCounts.data ?? []).reduce((n, c) => n + c.count, 0)} attached={attached} onAttached={toggleAttached} usage={usage.data ?? null} />
         <section ref={files} tabIndex={-1} className="o-docs__main" aria-label={label(k('title'))}>
           {library && (
             <header className="o-docs__heading">
@@ -308,8 +308,8 @@ export function DrivePage() {
             </nav>
           )}
           {ws.kind === 'all' && folderList.length > 0 && <label className="o-summary-controls">
-            {label(k('chooseArea'))}
-            <select className="o-field__input" value="" onChange={e => chooseWorkspace({ kind: 'folder', id: e.target.value })}>
+            {!library && label(k('chooseArea'))}
+            <select className="o-field__input" aria-label={label(k('chooseArea'))} value="" onChange={e => chooseWorkspace({ kind: 'folder', id: e.target.value })}>
               <option disabled value="">{label(k('chooseArea'))}</option>
               {folderList.map(f => <option key={f.id} value={f.id}>{folderPath(folderList, f.id, folderLabel)}</option>)}
             </select>
@@ -385,6 +385,7 @@ export function DrivePage() {
 }
 
 function WorkspacePanel(p: {
+  compact: boolean;
   folders: readonly Folder[];
   loading: boolean;
   error: unknown;
@@ -400,61 +401,73 @@ function WorkspacePanel(p: {
 }) {
   const label = useLabel();
   const tree = folderTree(p.folders, p.open);
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
   const active = (w: Workspace) => (w.kind === 'folder' ? p.ws.kind === 'folder' && p.ws.id === w.id : p.ws.kind === w.kind);
   return (
     <nav className="o-docs__panel" aria-label={label(k('panel.title'))}>
-      <h2 className="o-docs__panel-header">
-        <FolderIcon className="o-docs__panel-icon" />
-        {label(k('panel.title'))}
-      </h2>
-      {p.loading && <Loading rows={4} />}
-      {p.error ? <ErrorState error={p.error} onRetry={p.retry} /> : null}
-      <ul className="o-docs__tree">
-        <li>
-          <button type="button" className="o-docs__ws" aria-current={active({ kind: 'all' }) || undefined} onClick={() => p.onChoose({ kind: 'all' })}>
-            <CheckIcon className="o-docs__chosen" />
-            <span className="o-docs__ws-name">{label(k('panel.all'))}</span>
-          </button>
-        </li>
-        {tree.map(({ folder: f, depth, hasChildren }) => (
-          <li key={f.id} style={{ paddingInlineStart: `min(25%, calc(${depth} * var(--mo-s-4)))` }} data-depth={depth}>
-            <span className="o-docs__ws-line">
-              {hasChildren && (
-                <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: folderLabel(f) })} onClick={() => p.onToggle(f.id)}>
-                  <ChevronIcon className={p.open.has(f.id) ? 'o-docs__caret-open' : undefined} />
+      {p.compact && (
+        <button type="button" className="o-docs__expand" aria-expanded={expanded} aria-controls={panelId}
+          aria-label={label(k(expanded ? 'panel.collapse' : 'panel.expand'))}
+          onClick={() => setExpanded(!expanded)}>
+          <CaretDownIcon />
+          {label(k(expanded ? 'panel.less' : 'panel.more'))}
+        </button>
+      )}
+      <div className="o-docs__panel-body" id={panelId}>
+        <h2 className="o-docs__panel-header">
+          <FolderIcon className="o-docs__panel-icon" />
+          {label(k('panel.title'))}
+        </h2>
+        {p.loading && <Loading rows={4} />}
+        {p.error ? <ErrorState error={p.error} onRetry={p.retry} /> : null}
+        <ul className="o-docs__tree">
+          <li>
+            <button type="button" className="o-docs__ws" aria-current={active({ kind: 'all' }) || undefined} onClick={() => p.onChoose({ kind: 'all' })}>
+              <CheckIcon className="o-docs__chosen" />
+              <span className="o-docs__ws-name">{label(k('panel.all'))}</span>
+            </button>
+          </li>
+          {tree.map(({ folder: f, depth, hasChildren }) => (
+            <li key={f.id} style={{ paddingInlineStart: `min(25%, calc(${depth} * var(--mo-s-4)))` }} data-depth={depth}>
+              <span className="o-docs__ws-line">
+                {hasChildren && (
+                  <button type="button" className="o-docs__caret" aria-expanded={p.open.has(f.id)} aria-label={i18n.t('panel.toggle', { ns: 'documents', name: folderLabel(f) })} onClick={() => p.onToggle(f.id)}>
+                    <ChevronIcon className={p.open.has(f.id) ? 'o-docs__caret-open' : undefined} />
+                  </button>
+                )}
+                <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
+                  <CheckIcon className="o-docs__chosen" />
+                  {!showStubs() && <FolderIcon className="o-docs__folder" />}
+                  <span className="o-docs__ws-name">{folderLabel(f)}</span>
+                  {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
+                  {f.documentCount > 0 && <span className="o-docs__count">{f.documentCount}</span>}
                 </button>
-              )}
-              <button type="button" className="o-docs__ws" data-level={f.level} aria-current={active({ kind: 'folder', id: f.id }) || undefined} onClick={() => p.onChoose({ kind: 'folder', id: f.id })}>
-                <CheckIcon className="o-docs__chosen" />
-                {!showStubs() && <FolderIcon className="o-docs__folder" />}
-                <span className="o-docs__ws-name">{folderLabel(f)}</span>
-                {f.level === 'read' && <LockIcon className="o-docs__ws-ro" />}
-                {f.documentCount > 0 && <span className="o-docs__count">{f.documentCount}</span>}
-              </button>
-            </span>
+              </span>
+            </li>
+          ))}
+          <li>
+            <button type="button" className="o-docs__ws o-docs__ws--trash" aria-current={active({ kind: 'trash' }) || undefined} onClick={() => p.onChoose({ kind: 'trash' })}>
+              <TrashIcon className="o-docs__ws-icon" />
+              <CheckIcon className="o-docs__chosen" />
+              <span className="o-docs__ws-name">{label(k('panel.trash'))}</span>
+              {p.binCount > 0 && <span className="o-docs__count">{p.binCount}</span>}
+            </button>
           </li>
-        ))}
-        <li>
-          <button type="button" className="o-docs__ws o-docs__ws--trash" aria-current={active({ kind: 'trash' }) || undefined} onClick={() => p.onChoose({ kind: 'trash' })}>
-            <TrashIcon className="o-docs__ws-icon" />
-            <CheckIcon className="o-docs__chosen" />
-            <span className="o-docs__ws-name">{label(k('panel.trash'))}</span>
-            {p.binCount > 0 && <span className="o-docs__count">{p.binCount}</span>}
-          </button>
-        </li>
-      </ul>
-      <h2 className="o-docs__panel-header">{label(k('panel.attached'))}</h2>
-      <ul className="o-docs__checks">
-        {(['unlinked', 'linked'] as const).map((v) => (
-          <li key={v}>
-            <label className="o-docs__check">
-              <input type="checkbox" className="o-check" checked={p.attached.includes(v)} onChange={() => p.onAttached(v)} />
-              {label(k(`panel.${v}`))}
-            </label>
-          </li>
-        ))}
-      </ul>
-      {p.usage && <StorageMeter usage={p.usage} />}
+        </ul>
+        <h2 className="o-docs__panel-header">{label(k('panel.attached'))}</h2>
+        <ul className="o-docs__checks">
+          {(['unlinked', 'linked'] as const).map((v) => (
+            <li key={v}>
+              <label className="o-docs__check">
+                <input type="checkbox" className="o-check" checked={p.attached.includes(v)} onChange={() => p.onAttached(v)} />
+                {label(k(`panel.${v}`))}
+              </label>
+            </li>
+          ))}
+        </ul>
+        {p.usage && <StorageMeter usage={p.usage} />}
+      </div>
     </nav>
   );
 }

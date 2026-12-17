@@ -3,12 +3,21 @@
 // and stock come from the database. Posting and cancelling a posted note need a fresh PIN.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { SetDraftAllocation } from './draft-allocation.js';
 import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
 import { IsoDate, SalesVatExemptionArticle } from './sales.js';
 
 // ---- delivery notes ---------------------------------------------------------------------------
 
+export const deliveriesSetAllocation = defineOp({
+  name: 'deliveries.set_allocation',
+  input: SetDraftAllocation,
+  output: IdAnswer,
+});
+
 export const DeliveryRow = z.strictObject({
+  allocationReleased: z.boolean().optional(),
+  allocationVersion: z.number().int().nonnegative().optional(),
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
@@ -63,6 +72,7 @@ export const deliveriesGet = defineOp({
         qtyBase: Decimal.nullable().optional(),
         baseUnitId: Id.nullable().optional(),
         salesOrderLineId: Id.nullable(),
+        allocatedQtyBase: Decimal.nullable().optional(),
         /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
         returnedQty: Decimal,
         /** 0168: on DRAFT bons de retour (not counted anywhere yet), in the line unit. */
@@ -287,6 +297,7 @@ export const invoicesCancelDraft = defineOp({
 export const INVOICING_OPS = [
   deliveriesList,
   deliveriesGet,
+  deliveriesSetAllocation,
   deliveriesCreate,
   deliveriesSetLocation,
   deliveriesPost,

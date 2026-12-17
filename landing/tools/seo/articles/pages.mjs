@@ -67,7 +67,7 @@ const LIST = {
 
 const lists = ['fr', 'ar'].filter((lang) => sources[lang].length).map((lang) => ({
   ...LIST[lang],
-  file: indexOf[lang], lang, updated: pages.filter((p) => p.lang === lang).map((p) => p.updated).sort().at(-1),
+  file: indexOf[lang], lang, updated: pages.filter((p) => p.lang === lang).map((p) => p.modified ?? p.updated).sort().at(-1),
   alternates: sources[lang === 'fr' ? 'ar' : 'fr'].length ? { [lang === 'fr' ? 'ar' : 'fr']: indexOf[lang === 'fr' ? 'ar' : 'fr'] } : undefined,
   sections: Object.entries(GROUPS)
     .map(([id, name]) => [id, name[lang], pages.filter((p) => p.lang === lang && p.group === id)])

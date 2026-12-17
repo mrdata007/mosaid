@@ -148,7 +148,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   ) as Page<never> | undefined; // rows typed by the definition (defineList)
   const pending = noOp ? false : q.isPending;
   // a live selection action's dialog (e.g. V5 "Créer des factures"), on the ids chosen when it was clicked
-  const [acting, setActing] = useState<{ action: SelectionAction; ids: string[] } | null>(null);
+  const [acting, setActing] = useState<{ action: SelectionAction; ids: string[]; rows: readonly unknown[] } | null>(null);
   const [creating, setCreating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const queryKey = JSON.stringify(query);
@@ -287,7 +287,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             type="button"
             className="o-btn o-btn--secondary"
             aria-disabled={s.stub || undefined}
-            onClick={s.stub || !s.dialog ? undefined : () => setActing({ action: s, ids: rows.map(def.rowId).filter((id) => selected.has(id)) })}
+            onClick={s.stub || !s.dialog ? undefined : () => {
+              const chosen = rows.filter(row => selected.has(def.rowId(row)));
+              setActing({ action: s, ids: chosen.map(def.rowId), rows: chosen });
+            }}
           >
             {label(s.labelKey)}
           </button>
@@ -526,7 +529,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {exporting && page && <ExportDialog op={def.op.name} query={query} columns={columns.filter(c => !c.stub).map(c =>
         def.key === 'achats.receipts.list' && c.id === 'reference' ? 'reference2' : c.id)}
         total={page.total} onClose={() => setExporting(false)} />}
-      {acting?.action.dialog && <acting.action.dialog ids={acting.ids} onClose={() => setActing(null)} />}
+      {acting?.action.dialog && <acting.action.dialog ids={acting.ids} rows={acting.rows} onClose={() => setActing(null)} />}
       {creating && def.createDialog && <def.createDialog onClose={() => setCreating(false)} />}
     </div>
   );

@@ -1,0 +1,17 @@
+/* Sign-up blocks of the articles and guides (tools/seo/signup.mjs). Loaded after styles.css and pages.css; same tokens. */
+.sgn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-top: clamp(32px, 4vw, 48px); padding: 18px 22px; border: 1px solid var(--indigo-100); border-radius: var(--r-m); background: var(--indigo-50); }
+.sgn p { margin: 0; }
+.sgn__t { flex: 1 1 340px; font-size: 16px; line-height: 1.5; color: var(--ink-2); }
+.sgn__t strong { display: block; margin-bottom: 4px; font: 600 18px/1.35 var(--head); color: var(--ink); }
+.sgn__a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.sgn__a .btn { min-height: 44px; }
+.sgn__more { display: inline-block; min-height: 24px; padding-block: 4px; font-size: 15px; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
+.sgn__tag { display: inline-block; margin-inline-start: 2px; padding: 1px 7px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo); font: 600 12px/1.5 var(--body); letter-spacing: .02em; vertical-align: middle; }
+.doc__end .sgn__tag { background: rgba(255, 255, 255, .18); color: #fff; }
+html:lang(ar) .sgn__t { font-size: 17px; line-height: 1.75; }
+html:lang(ar) .sgn__t strong { font-weight: 700; line-height: 1.5; }
+@media (max-width: 760px) {
+  .sgn { padding: 16px 18px; }
+  .sgn__a { inline-size: 100%; }
+  .sgn__a .btn { flex: 1 1 100%; }
+}

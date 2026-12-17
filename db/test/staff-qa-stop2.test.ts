@@ -231,7 +231,7 @@ describe('bounds', () => {
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [9223372036854775807n.toString()]))).toBe('invalid_input');
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [0]))).toBe('ok');
     expect(await codeOf(w('budget', expl, randomUUID(), C.companyId, [1_000_000_000_000]))).toBe('ok');
-    expect((await w('budget', expl, randomUUID(), C.companyId, [null])).limitMicroUsd).toBe(12_000_000);
+    expect((await w('budget', expl, randomUUID(), C.companyId, [null])).limitMicroUsd).toBe(22_000_000);
     expect(await codeOf(w('quota', expl, randomUUID(), C.companyId, [-1]))).toBe('invalid_input');
     expect(await codeOf(w('quota', expl, randomUUID(), C.companyId, [null]))).toBe('invalid_input');
     // the database has no upper bound on a quota (the API caps at 1 TB)

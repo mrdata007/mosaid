@@ -17,7 +17,12 @@ const eventSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('citation'), tool: AgentToken.nullable(), recordRefs: z.array(AgentRecordRef).max(50),
     // Replay only carries references. Never render arbitrary server row contents as instructions or links.
-    rows: z.array(z.object({ handoff: z.enum(['approval', 'invoice_post']).optional() })).optional(),
+    rows: z.array(z.object({
+      handoff: z.enum(['approval', 'invoice_post']).optional(),
+      totalCentimes: z.int().nonnegative().nullable().optional(),
+      vatCentimes: z.int().nonnegative().nullable().optional(),
+      arithmetic: z.object({ status: z.enum(['valid', 'incomplete', 'mismatch']) }).optional(),
+    })).optional(),
   }),
   z.strictObject({ kind: z.literal('result'), ...thread, code: AgentToken.optional(), replay: z.boolean().optional() }),
 ]);

@@ -156,7 +156,7 @@
   },
   "notFound": {
     "title": "Page introuvable",
-    "help": "Cette adresse ne mène à aucun écran de Mosaid. Elle a peut-être changé ou contient une faute de frappe.",
+    "help": "Le lien a peut-être changé. Vérifiez l’adresse et réessayez.",
     "openApp": "Aller à {{name}}"
   },
   "phoneHint": {

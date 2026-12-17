@@ -174,7 +174,7 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
 }
 
 /** The lots-here query of one item at one place (stock.on_hand rows of the item, in stock, earliest expiry first). */
-const lotsHereInput = (itemId: string, locationId: string) =>
+export const lotsHereInput = (itemId: string, locationId: string) =>
   ({ filters: ['in_stock' as const], groupBy: 'item' as const, groupKey: { value: itemId }, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 50, locationId });
 
 /**

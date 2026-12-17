@@ -81,11 +81,9 @@ const access = (state: string, trial: string | null, day: string, graceUntil: st
 
 const newCompany = async (name: string): Promise<string> => (await seedCompany(t, name)).companyId;
 
-// 1518 (owner's terms of 2026-12-13/14): the FIRST paid period of a trial company, when quarterly, carries the one-time setup fee
-// (Atelier 990, Pro 1 990, Marches 3 990 DH HT); a yearly first period, a renewal and a plan change do not. VAT 20 % on the whole
-// invoice. These replace the plain quarterly amount wherever a test records a company's first payment.
-const Q1_ATELIER = 226440; // (897,00 + 990,00) HT + 377,40 TVA
-const Q1_PRO = 526440; // (2 397,00 + 1 990,00) HT + 877,40 TVA
+// Six months prepaid, 20% VAT and no setup fee (1560).
+const HALF_ATELIER = 215280;
+const HALF_PRO = 575280;
 
 let adm = '';
 let expl = '';
@@ -167,14 +165,14 @@ describe('access timeline: paid -> grace 1..10 -> read-only -> blocked', () => {
 });
 
 describe('plan choice: amounts from the grid, reference MOS-<4 hex>-<YYMM>', () => {
-  // 1518: a trial company's first quarterly choice carries the setup fee (VAT on the total); yearly never does
+  // All new plans have zero setup fees.
   it.each([
-    ['atelier', 'quarterly', 89700, 99000],
+    ['atelier', 'semiannual', 179400, 0],
     ['atelier', 'yearly', 299000, 0],
-    ['pro', 'quarterly', 239700, 199000],
+    ['pro', 'semiannual', 479400, 0],
     ['pro', 'yearly', 799000, 0],
-    ['marches', 'quarterly', 449700, 399000],
-    ['marches', 'yearly', 1499000, 0],
+    ['marches', 'semiannual', 960000, 0],
+    ['marches', 'yearly', 1600000, 0],
   ])('%s %s: %i centimes HT + setup %i, VAT 20 %% to the centime', async (tier, period, ht, setup) => {
     const co = await newCompany(`Grille ${tier} ${period}`);
     const r = await choose(adm, co, tier, period);
@@ -192,7 +190,7 @@ describe('plan choice: amounts from the grid, reference MOS-<4 hex>-<YYMM>', () 
 
   it('records a change of mind (same row, new amount), keeps the reference of the month, refuses bad input', async () => {
     const co = await newCompany('Changement SARL');
-    const a = await choose(adm, co, 'atelier', 'quarterly');
+    const a = await choose(adm, co, 'atelier', 'semiannual');
     const b = await choose(adm, co, 'pro', 'yearly');
     expect(b.paymentRef).toBe(a.paymentRef);
     expect(b).toMatchObject({ planTier: 'pro', period: 'yearly', amountHtCentimes: 799000 });
@@ -206,8 +204,8 @@ describe('plan choice: amounts from the grid, reference MOS-<4 hex>-<YYMM>', () 
     const a = randomUUID().replace(/^..../, 'abcd');
     const b = randomUUID().replace(/^..../, 'abcd');
     for (const id of [a, b]) await t.db.query(`INSERT INTO public.companies (id, name) VALUES ($1, $2)`, [id, `Même début ${id.slice(-4)}`]);
-    const ra = await choose(adm, a, 'atelier', 'quarterly');
-    const rb = await choose(adm, b, 'atelier', 'quarterly');
+    const ra = await choose(adm, a, 'atelier', 'semiannual');
+    const rb = await choose(adm, b, 'atelier', 'semiannual');
     expect(ra.paymentRef).not.toBe(rb.paymentRef);
     expect(String(ra.paymentRef)).toMatch(/^MOS-abcd-\d{4}$/);
     expect(String(rb.paymentRef)).toMatch(/^MOS-[0-9a-f]{4}-\d{4}$/);
@@ -215,17 +213,17 @@ describe('plan choice: amounts from the grid, reference MOS-<4 hex>-<YYMM>', () 
 });
 
 describe('« Paiement reçu »: extends paid_until by the period, journaled, with the invoice', () => {
-  it('a trial company pays a quarter: active at once, the period starts at the END of the trial, grace +10, the chosen tier, invoice FAC-<year>-<n> at 20 %', async () => {
+  it('a trial company pays a semester: active at once, the period starts at the END of the trial, grace +10, the chosen tier, invoice FAC-<year>-<n> at 20 %', async () => {
     const co = await newCompany('Premier paiement SARL');
     const day = await today();
     const trialEnd = (await sql<{ d: string }>(`SELECT trial_ends_on::text AS d FROM public.companies WHERE id = $1`, [co]))[0]!.d;
     expect(trialEnd > day).toBe(true);
-    const c = await choose(adm, co, 'atelier', 'quarterly');
-    expect(c.amountTtcCentimes).toBe(Q1_ATELIER); // (897,00 + 990,00 setup) HT + 377,40 TVA
-    const p = await pay(adm, co, day, Q1_ATELIER);
-    const end = await periodEnd(trialEnd, 3);
-    expect(p).toMatchObject({ companyId: co, planTier: 'atelier', period: 'quarterly', periodStart: trialEnd, paidUntil: end, graceUntil: await addDays(end, 10),
-                              htCentimes: 188700, setupHtCentimes: 99000, vatCentimes: 37740, ttcCentimes: Q1_ATELIER, reference: c.paymentRef });
+    const c = await choose(adm, co, 'atelier', 'semiannual');
+    expect(c.amountTtcCentimes).toBe(HALF_ATELIER); // (897,00 + 990,00 setup) HT + 377,40 TVA
+    const p = await pay(adm, co, day, HALF_ATELIER);
+    const end = await periodEnd(trialEnd, 6);
+    expect(p).toMatchObject({ companyId: co, planTier: 'atelier', period: 'semiannual', periodStart: trialEnd, paidUntil: end, graceUntil: await addDays(end, 10),
+                              htCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, ttcCentimes: HALF_ATELIER, reference: c.paymentRef });
     expect(String(p.invoiceNumber)).toMatch(new RegExp(`^FAC-${day.slice(0, 4)}-\\d{4}$`));
     const row = (await sql<{ plan_state: string; plan_tier: string; paid_until: string; grace_until: string }>(
       `SELECT plan_state::text, plan_tier, paid_until::text, grace_until::text FROM public.companies WHERE id = $1`, [co]))[0]!;
@@ -243,32 +241,32 @@ describe('« Paiement reçu »: extends paid_until by the period, journaled, wit
   it('a second payment before the end continues right after paid_until (no day lost, no day given)', async () => {
     const co = await newCompany('Renouvellement SARL');
     const day = await today();
-    await choose(adm, co, 'pro', 'quarterly');
-    const p1 = await pay(adm, co, day, Q1_PRO); // (2397,00 + 1990,00) HT + 877,40: the first period
-    expect(p1.setupHtCentimes).toBe(199000);
-    await choose(adm, co, 'pro', 'quarterly');
-    const p2 = await pay(adm, co, day, 287640, 'VIR 2e trimestre'); // a renewal: 2397,00 HT + 479,40, no setup fee
+    await choose(adm, co, 'pro', 'semiannual');
+    const p1 = await pay(adm, co, day, HALF_PRO); // Six months of Pro at 20% VAT
+    expect(p1.setupHtCentimes).toBe(0);
+    await choose(adm, co, 'pro', 'semiannual');
+    const p2 = await pay(adm, co, day, 575280, 'VIR 2e semestre'); // a renewal: 4794,00 HT + 958,80, no setup fee
     expect(p2.setupHtCentimes).toBe(0);
     expect(p2.periodStart).toBe(await addDays(String(p1.paidUntil), 1));
-    expect(p2.paidUntil).toBe(await periodEnd(String(p2.periodStart), 3));
-    expect(p2.reference).toBe('VIR 2e trimestre');
+    expect(p2.paidUntil).toBe(await periodEnd(String(p2.periodStart), 6));
+    expect(p2.reference).toBe('VIR 2e semestre');
     expect(Number(String(p2.invoiceNumber).slice(-4))).toBe(Number(String(p1.invoiceNumber).slice(-4)) + 1);
   });
 
   it('a payment during the grace continues too; after the grace it starts on the day the money arrived', async () => {
     const co = await newCompany('Retard SARL');
     const day = await today();
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     // paid until 3 days ago, grace still running
     await t.db.query(`UPDATE public.companies SET plan_state = 'active', paid_until = $2::date - 3, grace_until = $2::date + 7 WHERE id = $1`, [co, day]);
-    const p1 = await pay(adm, co, day, 107640); // review B of #646: 'active' with no payment = activated by hand, no setup fee
+    const p1 = await pay(adm, co, day, 215280); // review B of #646: 'active' with no payment = activated by hand, no setup fee
     expect(p1.periodStart).toBe(await addDays(day, -2));
     // now lapsed beyond the grace: read-only
     await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 30, grace_until = $2::date - 20 WHERE id = $1`, [co, day]);
-    await choose(adm, co, 'atelier', 'quarterly');
-    const p2 = await pay(adm, co, day, 107640, 'VIR RETARD');
+    await choose(adm, co, 'atelier', 'semiannual');
+    const p2 = await pay(adm, co, day, 215280, 'VIR RETARD');
     expect(p2.periodStart).toBe(day);
-    expect(p2.paidUntil).toBe(await periodEnd(day, 3));
+    expect(p2.paidUntil).toBe(await periodEnd(day, 6));
     const a = await sql<{ access: string }>(`SELECT app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now()), grace_until) AS access FROM public.companies WHERE id = $1`, [co]);
     expect(a[0]!.access).toBe('full');
   });
@@ -278,40 +276,40 @@ describe('« Paiement reçu »: extends paid_until by the period, journaled, wit
     const day = await today();
     const trialEnd = (await sql<{ d: string }>(`SELECT trial_ends_on::text AS d FROM public.companies WHERE id = $1`, [co]))[0]!.d;
     const c = await choose(adm, co, 'marches', 'yearly');
-    expect(c).toMatchObject({ amountHtCentimes: 1499000, vatCentimes: 299800, amountTtcCentimes: 1798800 });
-    const p = await pay(adm, co, day, 1798800);
+    expect(c).toMatchObject({ amountHtCentimes: 1600000, vatCentimes: 320000, amountTtcCentimes: 1920000 });
+    const p = await pay(adm, co, day, 1920000);
     expect(p.paidUntil).toBe(await periodEnd(trialEnd, 12)); // the period starts at the trial end
-    expect(p).toMatchObject({ htCentimes: 1499000, vatCentimes: 299800, ttcCentimes: 1798800 });
+    expect(p).toMatchObject({ htCentimes: 1600000, vatCentimes: 320000, ttcCentimes: 1920000 });
     expect((await get(adm, co)).payments).toHaveLength(1);
   });
 
   it('refuses a wrong amount, no plan choice, a future date, a locked company, a bad reference, a double entry', async () => {
     const co = await newCompany('Refus SARL');
     const day = await today();
-    expect(await codeOf(pay(adm, co, day, Q1_ATELIER))).toBe('no_plan_choice');
-    await choose(adm, co, 'atelier', 'quarterly');
-    expect(await codeOf(pay(adm, co, day, 89700))).toBe('amount_mismatch'); // HT instead of TTC
+    expect(await codeOf(pay(adm, co, day, HALF_ATELIER))).toBe('no_plan_choice');
+    await choose(adm, co, 'atelier', 'semiannual');
+    expect(await codeOf(pay(adm, co, day, 179400))).toBe('amount_mismatch'); // HT instead of TTC
     expect(await codeOf(pay(adm, co, day, 89641))).toBe('amount_mismatch');
-    expect(await codeOf(pay(adm, co, day, 107640))).toBe('amount_mismatch'); // 1518: the first quarter without its setup fee
-    expect(await codeOf(pay(adm, co, await addDays(day, 1), Q1_ATELIER))).toBe('invalid_input');
-    expect(await codeOf(pay(adm, co, await addDays(day, -400), Q1_ATELIER))).toBe('invalid_input');
-    expect(await codeOf(pay(adm, co, day, Q1_ATELIER, 'x'))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, day, 107640))).toBe('amount_mismatch'); // legacy three-month price
+    expect(await codeOf(pay(adm, co, await addDays(day, 1), HALF_ATELIER))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, await addDays(day, -400), HALF_ATELIER))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, day, HALF_ATELIER, 'x'))).toBe('invalid_input');
     expect(await codeOf(pay(adm, co, day, 0))).toBe('invalid_input');
-    expect(await codeOf(pay(adm, randomUUID(), day, Q1_ATELIER))).toBe('not_found');
+    expect(await codeOf(pay(adm, randomUUID(), day, HALF_ATELIER))).toBe('not_found');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
     expect((await sql<{ paid_until: string | null }>(`SELECT paid_until::text FROM public.companies WHERE id = $1`, [co]))[0]!.paid_until).toBeNull();
-    await pay(adm, co, day, Q1_ATELIER, 'VIR-001');
-    await choose(adm, co, 'atelier', 'quarterly');
-    expect(await codeOf(pay(adm, co, day, 107640, 'VIR-001'))).toBe('duplicate_payment');
+    await pay(adm, co, day, HALF_ATELIER, 'VIR-001');
+    await choose(adm, co, 'atelier', 'semiannual');
+    expect(await codeOf(pay(adm, co, day, 215280, 'VIR-001'))).toBe('duplicate_payment');
     await t.db.query(`UPDATE public.companies SET plan_state = 'locked' WHERE id = $1`, [co]);
-    expect(await codeOf(pay(adm, co, day, 107640, 'VIR-002'))).toBe('company_locked');
-    expect(await codeOf(choose(adm, co, 'pro', 'quarterly'))).toBe('company_locked');
+    expect(await codeOf(pay(adm, co, day, 215280, 'VIR-002'))).toBe('company_locked');
+    expect(await codeOf(choose(adm, co, 'pro', 'semiannual'))).toBe('company_locked');
   });
 
   it('a payment and its invoice are final: no update, no delete', async () => {
     const co = await newCompany('Final SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
-    await pay(adm, co, await today(), Q1_ATELIER);
+    await choose(adm, co, 'atelier', 'semiannual');
+    await pay(adm, co, await today(), HALF_ATELIER);
     await expect(t.db.query(`UPDATE app.subscription_payments SET reference = 'AUTRE' WHERE company_id = $1`, [co])).rejects.toThrow(/subscription_payment_is_final/);
     await expect(t.db.query(`DELETE FROM app.subscription_payments WHERE company_id = $1`, [co])).rejects.toThrow(/subscription_payment_is_final/);
   });
@@ -320,9 +318,9 @@ describe('« Paiement reçu »: extends paid_until by the period, journaled, wit
     const nums: number[] = [];
     for (let i = 0; i < 3; i++) {
       const co = await newCompany(`Numéro ${i}`);
-      await choose(adm, co, 'atelier', 'quarterly');
+      await choose(adm, co, 'atelier', 'semiannual');
       if (i === 1) expect(await codeOf(pay(adm, co, await today(), 1))).toBe('amount_mismatch');
-      const p = await pay(adm, co, await today(), Q1_ATELIER);
+      const p = await pay(adm, co, await today(), HALF_ATELIER);
       nums.push(Number(String(p.invoiceNumber).slice(-4)));
     }
     expect(nums[1]! - nums[0]!).toBe(1);
@@ -342,10 +340,10 @@ describe('invoice totals: 20 % VAT to the centime', () => {
   it('the stored invoice of each tier and period adds up, and the invoice data reads back for the PDF', async () => {
     const co = await newCompany('Totaux SARL');
     await t.db.query(`INSERT INTO public.company_legal_details (company_id, legal_name, ice, address, city) VALUES ($1, 'Totaux Industrie SARL', '001234567000089', '12 rue des Lilas', 'Casablanca')`, [co]);
-    await choose(adm, co, 'pro', 'quarterly');
-    const p = await pay(adm, co, await today(), Q1_PRO); // (2397,00 + 1990,00 setup) + 877,40
+    await choose(adm, co, 'pro', 'semiannual');
+    const p = await pay(adm, co, await today(), HALF_PRO); // Six months of Pro at 20% VAT
     const inv = await asStaff((q) => q<{ r: R }>('SELECT staff.payment_invoice($1, $2, $3) AS r', [adm, co, p.paymentId])).then((r) => r[0]!.r);
-    expect(inv).toMatchObject({ invoiceNumber: p.invoiceNumber, htCentimes: 438700, listHtCentimes: 438700, setupHtCentimes: 199000, discountReason: null, vatBp: 2000, vatCentimes: 87740, ttcCentimes: Q1_PRO, planLabel: 'Pro', period: 'quarterly' });
+    expect(inv).toMatchObject({ invoiceNumber: p.invoiceNumber, htCentimes: 479400, listHtCentimes: 479400, setupHtCentimes: 0, discountReason: null, vatBp: 2000, vatCentimes: 95880, ttcCentimes: HALF_PRO, planLabel: 'Pro', period: 'semiannual' });
     expect(inv.seller).toMatchObject({ legal_name: 'RISMA Technologies', ice: '003456789000012', tax_id: '54321098', trade_register: '123456' });
     expect(inv.buyer).toMatchObject({ legal_name: 'Totaux Industrie SARL', ice: '001234567000089', city: 'Casablanca', company_name: 'Totaux SARL' });
     const bad = await sql<{ n: number }>(`SELECT count(*)::int AS n FROM app.subscription_payments WHERE ttc_centimes <> ht_centimes + vat_centimes OR vat_centimes <> (ht_centimes * vat_bp + 5000) / 10000`);
@@ -358,12 +356,12 @@ describe('rights: only admin staff write; any staff reads', () => {
     const co = await newCompany('Droits SARL');
     const day = await today();
     for (const th of [lect, expl]) {
-      expect(await codeOf(choose(th, co, 'atelier', 'quarterly')), 'choice').toBe('forbidden_role');
-      expect(await codeOf(pay(th, co, day, 107640)), 'payment').toBe('forbidden_role');
+      expect(await codeOf(choose(th, co, 'atelier', 'semiannual')), 'choice').toBe('forbidden_role');
+      expect(await codeOf(pay(th, co, day, 215280)), 'payment').toBe('forbidden_role');
       expect(await codeOf(grace(th, co, 5)), 'grace').toBe('forbidden_role');
       expect(await codeOf(asStaff((q) => q('SELECT staff.payment_invoice($1, $2, $3)', [th, co, randomUUID()]))), 'invoice').toBe('forbidden_role');
     }
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
     expect(await get(lect, co)).toMatchObject({ companyId: co, phase: 'pending' });
     expect(await get(expl, co)).toMatchObject({ phase: 'pending' });
@@ -371,7 +369,7 @@ describe('rights: only admin staff write; any staff reads', () => {
 
   it('no session, no answer; no app role can touch the tables or call the helpers', async () => {
     const co = await newCompany('Mur SARL');
-    expect(await codeOf(choose(tokenHash(), co, 'atelier', 'quarterly'))).toBe('no_session');
+    expect(await codeOf(choose(tokenHash(), co, 'atelier', 'semiannual'))).toBe('no_session');
     expect(await codeOf(pay('nope', co, await today(), 1))).toBe('no_session');
     const r = await sql<{ who: string; t: boolean; f: boolean }>(
       `SELECT w.who,
@@ -398,10 +396,10 @@ describe('journal and replay', () => {
     const evChoice = randomUUID();
     const evPay = randomUUID();
     const evGrace = randomUUID();
-    const c = await choose(adm, co, 'atelier', 'quarterly', evChoice);
-    expect(await choose(adm, co, 'atelier', 'quarterly', evChoice)).toEqual(c);
-    const p = await pay(adm, co, day, Q1_ATELIER, null, evPay);
-    expect(await pay(adm, co, day, Q1_ATELIER, null, evPay)).toEqual(p);
+    const c = await choose(adm, co, 'atelier', 'semiannual', evChoice);
+    expect(await choose(adm, co, 'atelier', 'semiannual', evChoice)).toEqual(c);
+    const p = await pay(adm, co, day, HALF_ATELIER, null, evPay);
+    expect(await pay(adm, co, day, HALF_ATELIER, null, evPay)).toEqual(p);
     const g = await grace(adm, co, 5, evGrace);
     expect(await grace(adm, co, 5, evGrace)).toEqual(g);
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(1);
@@ -413,14 +411,14 @@ describe('journal and replay', () => {
       expect(r.company_id).toBe(co);
     }
     expect(rows[1]!.target).toBe(p.invoiceNumber);
-    expect(rows[1]!.after).toMatchObject({ planState: 'active', paidUntil: p.paidUntil, ttcCentimes: Q1_ATELIER, receivedOn: day, setupHtCentimes: 99000 });
+    expect(rows[1]!.after).toMatchObject({ planState: 'active', paidUntil: p.paidUntil, ttcCentimes: HALF_ATELIER, receivedOn: day, setupHtCentimes: 0 });
     // another content with the same event id is refused
-    expect(await codeOf(pay(adm, co, day, Q1_ATELIER, null, evPay, REASON + ' bis'))).toBe('invalid_event');
+    expect(await codeOf(pay(adm, co, day, HALF_ATELIER, null, evPay, REASON + ' bis'))).toBe('invalid_event');
   });
 
   it('a reason under 10 characters is refused and nothing changes (journal first)', async () => {
     const co = await newCompany('Motif SARL');
-    expect(await codeOf(choose(adm, co, 'atelier', 'quarterly', randomUUID(), 'ok'))).toBe('invalid_input');
+    expect(await codeOf(choose(adm, co, 'atelier', 'semiannual', randomUUID(), 'ok'))).toBe('invalid_input');
     expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [co])).toHaveLength(0);
   });
 });
@@ -430,8 +428,8 @@ describe('« Prolonger la grâce »', () => {
     const co = await newCompany('Grâce SARL');
     const day = await today();
     expect(await codeOf(grace(adm, co, 5))).toBe('invalid_input'); // not a paid company
-    await choose(adm, co, 'atelier', 'quarterly');
-    const p = await pay(adm, co, day, Q1_ATELIER);
+    await choose(adm, co, 'atelier', 'semiannual');
+    const p = await pay(adm, co, day, HALF_ATELIER);
     const g1 = await grace(adm, co, 5);
     expect(g1.graceUntil).toBe(await addDays(String(p.paidUntil), 15));
     // the grace ended long ago: counted from today
@@ -480,11 +478,11 @@ describe('billing flags, the companies list and the owner view', () => {
     const own = { userId: co.userIds.owner, companyId: co.companyId };
     const view = (u: { userId: string; companyId: string }) => t.asUser(u, (q) => q<{ s: R | null }>('SELECT app.subscription_status() AS s')).then((r) => r[0]!.s);
     expect(await view(own)).toBeNull();
-    await choose(adm, co.companyId, 'atelier', 'quarterly');
-    expect(await view(own)).toMatchObject({ phase: 'pending', planTier: 'atelier', period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER, paidUntil: null });
+    await choose(adm, co.companyId, 'atelier', 'semiannual');
+    expect(await view(own)).toMatchObject({ phase: 'pending', planTier: 'atelier', period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, amountTtcCentimes: HALF_ATELIER, paidUntil: null });
     const day = await today();
-    const p = await pay(adm, co.companyId, day, Q1_ATELIER);
-    expect(await view(own)).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 }); // the next transfer: the quarter only
+    const p = await pay(adm, co.companyId, day, HALF_ATELIER);
+    expect(await view(own)).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 }); // the next transfer: the semester only
     expect(await view(own)).toMatchObject({ phase: 'paid', paidUntil: p.paidUntil, graceUntil: p.graceUntil, daysToPaidUntil: expect.any(Number) });
     expect(await view({ userId: co.userIds.worker, companyId: co.companyId })).toBeNull();
     // overdue: 3 days past paid_until -> grace
@@ -498,7 +496,7 @@ describe('billing flags, the companies list and the owner view', () => {
 
   it('a company staff suspended shows as blocked, whatever its dates', async () => {
     const co = await newCompany('Suspendue SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     await sql(`UPDATE public.companies SET plan_state = 'locked' WHERE id = $1`, [co]);
     expect(await get(lect, co)).toMatchObject({ phase: 'blocked', access: 'blocked', planState: 'locked' });
   });
@@ -522,21 +520,21 @@ describe('F1: the same transfer is never recorded twice', () => {
   it('a second entry with an empty reference and a new event id is refused (one invoice); two real transfers of the day need their own references', async () => {
     const co = await newCompany('Double clic SARL');
     const day = await today();
-    await choose(adm, co, 'atelier', 'quarterly');
-    await pay(adm, co, day, Q1_ATELIER);
-    await choose(adm, co, 'atelier', 'quarterly');
-    expect(await codeOf(pay(adm, co, day, 107640))).toBe('duplicate_payment');
-    expect(await codeOf(pay(adm, co, day, 107640, null, randomUUID()))).toBe('duplicate_payment');
+    await choose(adm, co, 'atelier', 'semiannual');
+    await pay(adm, co, day, HALF_ATELIER);
+    await choose(adm, co, 'atelier', 'semiannual');
+    expect(await codeOf(pay(adm, co, day, 215280))).toBe('duplicate_payment');
+    expect(await codeOf(pay(adm, co, day, 215280, null, randomUUID()))).toBe('duplicate_payment');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(1);
     // a genuinely second transfer the same day: its own, different reference
-    const p2 = await pay(adm, co, day, 107640, 'VIR SECOND 1');
+    const p2 = await pay(adm, co, day, 215280, 'VIR SECOND 1');
     expect(p2.reference).toBe('VIR SECOND 1');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(2);
     // the same explicit reference again is a duplicate too
-    await choose(adm, co, 'atelier', 'quarterly');
-    expect(await codeOf(pay(adm, co, day, 107640, 'VIR SECOND 1'))).toBe('duplicate_payment');
+    await choose(adm, co, 'atelier', 'semiannual');
+    expect(await codeOf(pay(adm, co, day, 215280, 'VIR SECOND 1'))).toBe('duplicate_payment');
     // another day, empty reference: a new payment (next period) is fine
-    expect(await codeOf(pay(adm, co, await addDays(day, -1), 107640))).toBe('ok');
+    expect(await codeOf(pay(adm, co, await addDays(day, -1), 215280))).toBe('ok');
   });
 });
 
@@ -544,14 +542,14 @@ describe('F2: the received date cannot produce an ended period', () => {
   it('at most 31 days back; older dates refused with nothing written; 31 days back works for a lapsed company', async () => {
     const co = await newCompany('Vieille date SARL');
     const day = await today();
-    await choose(adm, co, 'atelier', 'quarterly');
-    for (const back of [32, 100, 400]) expect(await codeOf(pay(adm, co, await addDays(day, -back), 107640)), `${back} days`).toBe('invalid_input');
+    await choose(adm, co, 'atelier', 'semiannual');
+    for (const back of [32, 100, 400]) expect(await codeOf(pay(adm, co, await addDays(day, -back), 215280)), `${back} days`).toBe('invalid_input');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
     expect((await sql<{ paid_until: string | null }>(`SELECT paid_until::text FROM public.companies WHERE id = $1`, [co]))[0]!.paid_until).toBeNull();
     // a company lapsed beyond its grace: the period starts on the received day, still running today
     await sql(`UPDATE public.companies SET plan_state = 'active', paid_until = $2::date - 90, grace_until = $2::date - 80 WHERE id = $1`, [co, day]);
     const back = await addDays(day, -31);
-    const p = await pay(adm, co, back, 107640); // review B of #646: 'active' with no payment = activated by hand, no setup fee
+    const p = await pay(adm, co, back, 215280); // review B of #646: 'active' with no payment = activated by hand, no setup fee
     expect(p.periodStart).toBe(back);
     expect(String(p.paidUntil) >= day).toBe(true);
   });
@@ -568,9 +566,9 @@ describe('F3: the seller is frozen on the payment; no payment while RISMA is inc
     ['not an object', [] as unknown as object],
   ])('%s: seller_identity_incomplete, nothing written, no invoice number used', async (_label, seller) => {
     const co = await newCompany('Vendeur incomplet SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     const before = await sql<{ n: string }>(`SELECT coalesce(max(last_number), 0)::text AS n FROM app.platform_invoice_counters`);
-    expect(await codeOf(pay(adm, co, await today(), 107640, null, randomUUID(), REASON, seller))).toBe('seller_identity_incomplete');
+    expect(await codeOf(pay(adm, co, await today(), 215280, null, randomUUID(), REASON, seller))).toBe('seller_identity_incomplete');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
     const after = await sql<{ n: string }>(`SELECT coalesce(max(last_number), 0)::text AS n FROM app.platform_invoice_counters`);
     expect(after[0]!.n).toBe(before[0]!.n);
@@ -578,57 +576,58 @@ describe('F3: the seller is frozen on the payment; no payment while RISMA is inc
 
   it('the seller sent with the payment is stored as it was and read back with the invoice; the optional patente and CNSS travel with it', async () => {
     const co = await newCompany('Vendeur figé SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     const seller = { ...SELLER, patente: '12345678', cnss: '7654321' };
-    const p = await pay(adm, co, await today(), Q1_ATELIER, null, randomUUID(), REASON, seller);
+    const p = await pay(adm, co, await today(), HALF_ATELIER, null, randomUUID(), REASON, seller);
     const inv = await asStaff((q) => q<{ r: R }>('SELECT staff.payment_invoice($1, $2, $3) AS r', [adm, co, p.paymentId])).then((r) => r[0]!.r);
     expect(inv.seller).toEqual(seller);
   });
 });
 
-describe('plan choice: quarterly or yearly only; a price below the grid is a discount with its reason', () => {
+describe('plan choice: semiannual or yearly only; a price below the grid is a discount with its reason', () => {
   it('monthly is refused', async () => {
     const co = await newCompany('Mensuel SARL');
     expect(await codeOf(choose(adm, co, 'atelier', 'monthly'))).toBe('invalid_input');
+    expect(await codeOf(choose(adm, co, 'atelier', 'quarterly'))).toBe('invalid_input');
     expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [co])).toHaveLength(0);
   });
 
   it('a discount keeps the list price, needs a reason, never goes above the grid; the payment must match the discounted TTC; the invoice row carries both', async () => {
     const co = await newCompany('Remise SARL');
     const day = await today();
-    // 1 200,00 HT instead of 2 397,00
-    expect(await codeOf(choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 120000, null))).toBe('invalid_input'); // no reason
-    expect(await codeOf(choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 120000, 'ab'))).toBe('invalid_input'); // too short
-    expect(await codeOf(choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 239701, 'plus cher'))).toBe('invalid_input'); // above the grid
-    expect(await codeOf(choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 0, 'gratuit'))).toBe('invalid_input');
-    const c = await choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 120000, 'Remise de lancement');
-    // 1518: the discount is on the subscription only; the setup fee of the first quarter is added in full
-    expect(c).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 239700, setupHtCentimes: 199000, discountReason: 'Remise de lancement', vatCentimes: 63800, amountTtcCentimes: 382800 });
-    expect(await codeOf(pay(adm, co, day, Q1_PRO))).toBe('amount_mismatch'); // the grid price is no longer due
-    expect(await codeOf(pay(adm, co, day, 144000))).toBe('amount_mismatch'); // nor the discounted price without the fee
-    const p = await pay(adm, co, day, 382800);
-    expect(p).toMatchObject({ htCentimes: 319000, setupHtCentimes: 199000, vatCentimes: 63800, ttcCentimes: 382800 });
+    // 1 200,00 HT instead of 4 794,00
+    expect(await codeOf(choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 120000, null))).toBe('invalid_input'); // no reason
+    expect(await codeOf(choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 120000, 'ab'))).toBe('invalid_input'); // too short
+    expect(await codeOf(choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 479401, 'plus cher'))).toBe('invalid_input'); // above the grid
+    expect(await codeOf(choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 0, 'gratuit'))).toBe('invalid_input');
+    const c = await choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 120000, 'Remise de lancement');
+    // Apply VAT to the discounted six-month amount.
+    expect(c).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 479400, setupHtCentimes: 0, discountReason: 'Remise de lancement', vatCentimes: 24000, amountTtcCentimes: 144000 });
+    expect(await codeOf(pay(adm, co, day, HALF_PRO))).toBe('amount_mismatch'); // the grid price is no longer due
+    expect(await codeOf(pay(adm, co, day, 382800))).toBe('amount_mismatch'); // retired fee
+    const p = await pay(adm, co, day, 144000);
+    expect(p).toMatchObject({ htCentimes: 120000, setupHtCentimes: 0, vatCentimes: 24000, ttcCentimes: 144000 });
     const inv = await asStaff((q) => q<{ r: R }>('SELECT staff.payment_invoice($1, $2, $3) AS r', [adm, co, p.paymentId])).then((r) => r[0]!.r);
     // the invoice's list price = the subscription's list price + the fee (the discount line is list - charged, unchanged)
-    expect(inv).toMatchObject({ listHtCentimes: 438700, htCentimes: 319000, setupHtCentimes: 199000, discountReason: 'Remise de lancement' });
+    expect(inv).toMatchObject({ listHtCentimes: 479400, htCentimes: 120000, setupHtCentimes: 0, discountReason: 'Remise de lancement' });
     // the journal says it
     const j = await sql<{ before: R | null; after: R }>(`SELECT before, after FROM staff.audit_log WHERE action = 'company.record_plan_choice' AND company_id = $1 ORDER BY id DESC LIMIT 1`, [co]);
-    expect(j[0]!.after).toMatchObject({ discountReason: 'Remise de lancement', listHtCentimes: 239700 });
+    expect(j[0]!.after).toMatchObject({ discountReason: 'Remise de lancement', listHtCentimes: 479400 });
     // an amount equal to the grid is no discount (a reason given with it is ignored); a new choice without amount goes back to the grid
-    const same = await choose(adm, co, 'pro', 'quarterly', randomUUID(), REASON, 239700, 'inutile');
-    expect(same).toMatchObject({ amountHtCentimes: 239700, discountReason: null });
-    const back = await choose(adm, co, 'pro', 'quarterly');
-    expect(back).toMatchObject({ amountHtCentimes: 239700, discountReason: null });
+    const same = await choose(adm, co, 'pro', 'semiannual', randomUUID(), REASON, 479400, 'inutile');
+    expect(same).toMatchObject({ amountHtCentimes: 479400, discountReason: null });
+    const back = await choose(adm, co, 'pro', 'semiannual');
+    expect(back).toMatchObject({ amountHtCentimes: 479400, discountReason: null });
   });
 });
 
 describe('B4: no payment on a test company', () => {
   it('refused with test_company; the invoice counter is untouched', async () => {
     const co = await newCompany('Copie de test SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [co]);
     const before = await sql<{ n: string }>(`SELECT coalesce(max(last_number), 0)::text AS n FROM app.platform_invoice_counters`);
-    expect(await codeOf(pay(adm, co, await today(), 107640))).toBe('test_company');
+    expect(await codeOf(pay(adm, co, await today(), 215280))).toBe('test_company');
     expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
     expect((await sql<{ n: string }>(`SELECT coalesce(max(last_number), 0)::text AS n FROM app.platform_invoice_counters`))[0]!.n).toBe(before[0]!.n);
     expect(await get(lect, co)).toMatchObject({ testCompany: true });
@@ -670,11 +669,11 @@ describe('numbering, references, immutability: smaller review points', () => {
     const a = await newCompany('Trou A');
     const b = await newCompany('Trou B');
     const c = await newCompany('Trou C');
-    for (const co of [a, b, c]) await choose(adm, co, 'atelier', 'quarterly');
+    for (const co of [a, b, c]) await choose(adm, co, 'atelier', 'semiannual');
     const n = (p: R) => Number(String(p.invoiceNumber).slice(-4));
-    const p1 = await pay(adm, a, await today(), Q1_ATELIER);
-    expect(await codeOf(pay(adm, b, await today(), Q1_ATELIER, null, randomUUID(), 'ok'))).toBe('invalid_input'); // _audit refuses after the number was taken
-    const p2 = await pay(adm, c, await today(), Q1_ATELIER);
+    const p1 = await pay(adm, a, await today(), HALF_ATELIER);
+    expect(await codeOf(pay(adm, b, await today(), HALF_ATELIER, null, randomUUID(), 'ok'))).toBe('invalid_input'); // _audit refuses after the number was taken
+    const p2 = await pay(adm, c, await today(), HALF_ATELIER);
     expect(n(p2)).toBe(n(p1) + 1);
   });
 
@@ -684,9 +683,9 @@ describe('numbering, references, immutability: smaller review points', () => {
 
   it('a company already paid ahead gets the reference of the month after its paid_until', async () => {
     const co = await newCompany('Référence suivante SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
-    const p = await pay(adm, co, await today(), Q1_ATELIER);
-    const again = await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
+    const p = await pay(adm, co, await today(), HALF_ATELIER);
+    const again = await choose(adm, co, 'atelier', 'semiannual');
     const next = (await sql<{ d: string }>(`SELECT ($1::date + 1)::text AS d`, [p.paidUntil]))[0]!.d;
     expect(String(again.paymentRef).slice(-4)).toBe(next.slice(2, 4) + next.slice(5, 7));
   });
@@ -695,11 +694,11 @@ describe('numbering, references, immutability: smaller review points', () => {
     const day = await today();
     const yymm = day.slice(2, 4) + day.slice(5, 7);
     const a = await newCompany('Réf utilisée A');
-    await choose(adm, a, 'atelier', 'quarterly');
-    await pay(adm, a, day, Q1_ATELIER, `MOS-beef-${yymm}`);
+    await choose(adm, a, 'atelier', 'semiannual');
+    await pay(adm, a, day, HALF_ATELIER, `MOS-beef-${yymm}`);
     const bid = randomUUID().replace(/^..../, 'beef');
     await t.db.query(`INSERT INTO public.companies (id, name) VALUES ($1, 'Réf utilisée B')`, [bid]);
-    const rb = await choose(adm, bid, 'atelier', 'quarterly');
+    const rb = await choose(adm, bid, 'atelier', 'semiannual');
     expect(rb.paymentRef).not.toBe(`MOS-beef-${yymm}`);
     expect(String(rb.paymentRef)).toMatch(/^MOS-[0-9a-f]{4}-\d{4}$/);
   });
@@ -710,9 +709,9 @@ describe('numbering, references, immutability: smaller review points', () => {
     await t.db.query(`INSERT INTO public.company_legal_details (company_id, legal_name, ice) VALUES ($1, 'Sans ICE SARL', '001122334000055')`, [co]);
     expect(await get(lect, co)).toMatchObject({ buyerHasIce: true });
     expect((await get(lect, co)).priceGrid).toEqual([
-      { planTier: 'atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000, setupHtCentimes: 99000 },
-      { planTier: 'pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000, setupHtCentimes: 199000 },
-      { planTier: 'marches', quarterlyHtCentimes: 449700, yearlyHtCentimes: 1499000, setupHtCentimes: 399000 },
+      { planTier: 'atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000, setupHtCentimes: 0 },
+      { planTier: 'pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000, setupHtCentimes: 0 },
+      { planTier: 'marches', quarterlyHtCentimes: 480000, yearlyHtCentimes: 1600000, setupHtCentimes: 0 },
     ]);
   });
 });
@@ -741,7 +740,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('two payments at the same time k
       await c.exec('BEGIN');
       try {
         await c.exec('SET LOCAL ROLE app_staff');
-        const r = await c.query<{ r: R }>('SELECT staff.record_payment_once($1, $2, $3, $4::date, $5::bigint, NULL, $6::jsonb, $7) AS r', [th, randomUUID(), co, day, Q1_ATELIER, JSON.stringify(SELLER), REASON]);
+        const r = await c.query<{ r: R }>('SELECT staff.record_payment_once($1, $2, $3, $4::date, $5::bigint, NULL, $6::jsonb, $7) AS r', [th, randomUUID(), co, day, HALF_ATELIER, JSON.stringify(SELLER), REASON]);
         await c.exec('COMMIT');
         return Number(String(r[0]!.r.invoiceNumber).slice(-4));
       } catch (e) {
@@ -753,7 +752,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('two payments at the same time k
       for (let i = 0; i < 5; i++) {
         const a = await newCompany(`Course A ${i}`);
         const b = await newCompany(`Course B ${i}`);
-        for (const co of [a, b]) await choose(adm, co, 'atelier', 'quarterly');
+        for (const co of [a, b]) await choose(adm, co, 'atelier', 'semiannual');
         const day = await today();
         const [n1, n2] = await Promise.all([run(c1, adm, a, day), run(c2, adm2, b, day)]);
         expect(Math.abs(n1 - n2), `round ${i}`).toBe(1);
@@ -766,82 +765,82 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('two payments at the same time k
 });
 
 // ---------------------------------------------------------------------------------------------
-// 1518: the mandatory setup fee (owner's terms of 2026-12-13/14). Once, on the first paid period of a trial company; 0 when that
-// period is yearly; never on a renewal or a plan change; never for a company that already paid or that staff made active by hand.
+// Hybrid pricing keeps historical invoice fields and charges no new setup fee.
+
 // ---------------------------------------------------------------------------------------------
 
-describe('1518: setup fee on the first invoice only', () => {
+describe('1518: zero setup fee from the first invoice', () => {
   // review B S4: the row is read by its id AND the company it must belong to (another company's payment id finds nothing)
   const payRow = (id: unknown, company: string) =>
     sql<{ ht: string; setup: string; list: string; vat: string; ttc: string }>(
       `SELECT ht_centimes::text AS ht, setup_ht_centimes::text AS setup, list_ht_centimes::text AS list, vat_centimes::text AS vat, ttc_centimes::text AS ttc
          FROM app.subscription_payments WHERE id = $1 AND company_id = $2`, [id, company]).then((r) => Object.fromEntries(Object.entries(r[0]!).map(([k, v]) => [k, Number(v)])));
 
-  it('the fee per tier lives in plan_tiers: 990 / 1 990 / 3 990 DH HT', async () => {
+  it('all current tiers have zero setup fees', async () => {
     const rows = await sql<{ code: string; fee: number }>(`SELECT code, setup_fee_dh AS fee FROM public.plan_tiers ORDER BY sort_order`);
-    expect(rows).toEqual([{ code: 'atelier', fee: 990 }, { code: 'pro', fee: 1990 }, { code: 'marches', fee: 3990 }]);
+    expect(rows).toEqual([{ code: 'atelier', fee: 0 }, { code: 'pro', fee: 0 }, { code: 'marches', fee: 0 }]);
   });
 
   it.each([
-    // tier, first quarter HT, fee HT, VAT, TTC (to the centime)
-    ['atelier', 89700, 99000, 37740, 226440],
-    ['pro', 239700, 199000, 87740, 526440],
-    ['marches', 449700, 399000, 169740, 1018440],
-  ])('first quarterly period of a %s trial: quarter %i + fee %i HT, VAT %i, TTC %i; stored as its own amount on the payment', async (tier, q, fee, vat, ttc) => {
+    // tier, first semester HT, fee HT, VAT, TTC (to the centime)
+    ['atelier', 179400, 0, 35880, 215280],
+    ['pro', 479400, 0, 95880, 575280],
+    ['marches', 960000, 0, 192000, 1152000],
+  ])('first semiannual period of a %s trial: semester %i + fee %i HT, VAT %i, TTC %i; stored as its own amount on the payment', async (tier, q, fee, vat, ttc) => {
     const co = await newCompany(`Frais ${tier} SARL`);
-    const c = await choose(adm, co, tier, 'quarterly');
+    const c = await choose(adm, co, tier, 'semiannual');
     expect(c).toMatchObject({ amountHtCentimes: q, setupHtCentimes: fee, vatCentimes: vat, amountTtcCentimes: ttc });
-    expect(await codeOf(pay(adm, co, await today(), q + Math.round(q * 0.2)))).toBe('amount_mismatch'); // the quarter alone is not enough
+    expect(await codeOf(pay(adm, co, await today(), ttc + 1))).toBe('amount_mismatch'); // no extra charge, even one centime
     const p = await pay(adm, co, await today(), ttc);
     expect(p).toMatchObject({ htCentimes: q + fee, setupHtCentimes: fee, vatCentimes: vat, ttcCentimes: ttc });
     expect(await payRow(p.paymentId, co)).toEqual({ ht: q + fee, setup: fee, list: q + fee, vat, ttc });
-    // the snapshot is spent: the next transfer is the quarter only
+    // the snapshot is spent: the next transfer is the semester only
     const after = await get(adm, co);
     expect(after.subscription).toMatchObject({ amountHtCentimes: q, setupHtCentimes: 0, amountTtcCentimes: q + Math.round(q * 0.2) });
     expect(after.setupDue).toBe(false);
   });
 
-  it('first period yearly: no fee (waived with the annual plan), to the centime', async () => {
+  it('first period yearly: no fee, to the centime', async () => {
     const co = await newCompany('Frais annuel SARL');
-    expect((await get(adm, co)).setupDue).toBe(true); // a trial with no payment: a first quarter would carry it
+    expect((await get(adm, co)).setupDue).toBe(false); // a trial with no payment: no setup charge applies
     const c = await choose(adm, co, 'atelier', 'yearly');
     expect(c).toMatchObject({ amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 });
     const p = await pay(adm, co, await today(), 358800);
     expect(await payRow(p.paymentId, co)).toEqual({ ht: 299000, setup: 0, list: 299000, vat: 59800, ttc: 358800 });
   });
 
-  it('a change of mind before paying: quarterly (fee) then yearly (no fee) then quarterly again (fee)', async () => {
+  it('a change of mind before paying: semiannual (no fee) then yearly (no fee) then semiannual again (no fee)', async () => {
     const co = await newCompany('Frais hésitant SARL');
-    expect(await choose(adm, co, 'pro', 'quarterly')).toMatchObject({ setupHtCentimes: 199000, amountTtcCentimes: Q1_PRO });
+    expect(await choose(adm, co, 'pro', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: HALF_PRO });
     expect(await choose(adm, co, 'pro', 'yearly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 958800 });
-    expect(await choose(adm, co, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER });
+    expect(await choose(adm, co, 'atelier', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: HALF_ATELIER });
   });
 
-  it('renewal: the second quarter carries no fee', async () => {
+  it('renewal: the second semester carries no fee', async () => {
     const co = await newCompany('Frais renouvellement SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
-    const p1 = await pay(adm, co, await today(), Q1_ATELIER);
-    const c2 = await choose(adm, co, 'atelier', 'quarterly');
-    expect(c2).toMatchObject({ setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 });
-    expect(await codeOf(pay(adm, co, await today(), Q1_ATELIER, 'VIR RENOUV 2'))).toBe('amount_mismatch'); // the fee is never asked twice
-    const p2 = await pay(adm, co, await today(), 107640, 'VIR RENOUV 2');
+    await choose(adm, co, 'atelier', 'semiannual');
+    const p1 = await pay(adm, co, await today(), HALF_ATELIER);
+    const c2 = await choose(adm, co, 'atelier', 'semiannual');
+    expect(c2).toMatchObject({ setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 });
+    expect(await codeOf(pay(adm, co, await today(), HALF_ATELIER + 118800, 'VIR RENOUV 2'))).toBe('amount_mismatch'); // the fee is never asked twice
+    const p2 = await pay(adm, co, await today(), 215280, 'VIR RENOUV 2');
     expect(p2.periodStart).toBe(await addDays(String(p1.paidUntil), 1));
-    expect(await payRow(p2.paymentId, co)).toEqual({ ht: 89700, setup: 0, list: 89700, vat: 17940, ttc: 107640 });
+    expect(await payRow(p2.paymentId, co)).toEqual({ ht: 179400, setup: 0, list: 179400, vat: 35880, ttc: 215280 });
   });
 
-  it('plan change after a payment: upgrade to Pro quarterly carries no fee; started yearly then quarterly carries none either', async () => {
+  it('plan change after a payment: upgrade to Pro semiannual carries no fee; started yearly then semiannual carries none either', async () => {
     const co = await newCompany('Frais changement SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
-    await pay(adm, co, await today(), Q1_ATELIER);
-    const up = await choose(adm, co, 'pro', 'quarterly');
-    expect(up).toMatchObject({ planTier: 'pro', setupHtCentimes: 0, amountTtcCentimes: 287640 });
-    const p = await pay(adm, co, await today(), 287640, 'VIR PRO 1');
-    expect(p).toMatchObject({ planTier: 'pro', setupHtCentimes: 0, ttcCentimes: 287640 });
+    await choose(adm, co, 'atelier', 'semiannual');
+    await pay(adm, co, await today(), HALF_ATELIER);
+    const up = await choose(adm, co, 'pro', 'semiannual');
+    expect(up).toMatchObject({ planTier: 'pro', setupHtCentimes: 0, amountTtcCentimes: 575280 });
+    const p = await pay(adm, co, await today(), 575280, 'VIR PRO 1');
+    expect(p).toMatchObject({ planTier: 'pro', setupHtCentimes: 0, ttcCentimes: 575280 });
 
-    const yearly = await newCompany('Frais annuel puis trimestre SARL');
+    const yearly = await newCompany('Frais annuel puis semestre SARL');
     await choose(adm, yearly, 'atelier', 'yearly');
     await pay(adm, yearly, await today(), 358800);
-    expect(await choose(adm, yearly, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 });
+    expect(await choose(adm, yearly, 'atelier', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 });
   });
 
   it('existing subscribers are never charged: a company that already paid, one staff made active without a payment, a choice recorded before 1518', async () => {
@@ -849,19 +848,19 @@ describe('1518: setup fee on the first invoice only', () => {
     const paid = await newCompany('Frais déjà client SARL');
     await choose(adm, paid, 'atelier', 'yearly');
     await pay(adm, paid, await today(), 358800);
-    expect(await choose(adm, paid, 'marches', 'quarterly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 539640 });
+    expect(await choose(adm, paid, 'marches', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 1152000 });
     // active by hand, no payment (a pilot): not a trial any more
     const pilot = await newCompany('Frais pilote SARL');
     await sql(`UPDATE public.companies SET plan_state = 'active' WHERE id = $1`, [pilot]);
     expect((await get(adm, pilot)).setupDue).toBe(false);
-    expect(await choose(adm, pilot, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 });
-    expect(await pay(adm, pilot, await today(), 107640)).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 107640 });
+    expect(await choose(adm, pilot, 'atelier', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 });
+    expect(await pay(adm, pilot, await today(), 215280)).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 215280 });
     // a pending choice made before 1518 has the column default (0): it is paid at the amount it was quoted
     const old = await newCompany('Frais ancien choix SARL');
-    await choose(adm, old, 'atelier', 'quarterly');
+    await choose(adm, old, 'atelier', 'semiannual');
     await sql(`UPDATE app.company_subscriptions SET setup_ht_centimes = 0 WHERE company_id = $1`, [old]);
-    expect((await get(adm, old)).subscription).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 });
-    expect(await pay(adm, old, await today(), 107640)).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 107640 });
+    expect((await get(adm, old)).subscription).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 });
+    expect(await pay(adm, old, await today(), 215280)).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 215280 });
   });
 
   it('the stored fee can never exceed the invoice (database check)', async () => {
@@ -874,26 +873,26 @@ describe('1518: setup fee on the first invoice only', () => {
     const co = await seedCompany(t, 'Frais vue patron SARL');
     const own = { userId: co.userIds.owner, companyId: co.companyId };
     const offers = await t.asUser(own, (q) => q<{ o: R }>('SELECT app.plan_offers() AS o')).then((r) => r[0]!.o);
-    expect(offers.setupDue).toBe(true);
+    expect(offers.setupDue).toBe(false);
     expect((offers.tiers as R[]).map((x) => [x.tier, x.setupHtCentimes, x.setupTtcCentimes])).toEqual([
-      ['atelier', 99000, 118800], ['pro', 199000, 238800], ['marches', 399000, 478800]]);
-    // activation by transfer without a typed amount: the database's own due amount (quarter + fee)
+      ['atelier', 0, 0], ['pro', 0, 0], ['marches', 0, 0]]);
+    // activation by transfer without a typed amount: the database's own due amount (semester without fees)
     const day = await today();
     const r = await asStaff((q) => q<{ r: R }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, NULL, NULL, $7::jsonb, NULL) AS r',
-      [adm, randomUUID(), co.companyId, 'pro', 'quarterly', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
-    expect(r).toMatchObject({ ttcCentimes: Q1_PRO, setupHtCentimes: 199000 });
+      [adm, randomUUID(), co.companyId, 'pro', 'semiannual', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
+    expect(r).toMatchObject({ ttcCentimes: HALF_PRO, setupHtCentimes: 0 });
     const after = await t.asUser(own, (q) => q<{ o: R }>('SELECT app.plan_offers() AS o')).then((x) => x[0]!.o);
     expect(after.setupDue).toBe(false);
   });
 
-  it('MRR leaves the fee out (a quarter counts 897,00 / 3 per month, the fee nothing)', async () => {
+  it('MRR leaves the fee out (six months count 1 794,00 / 6 per month, the fee nothing)', async () => {
     const co = await newCompany('Frais MRR SARL');
     const day = await today();
     await sql(`UPDATE public.companies SET trial_ends_on = $2::date WHERE id = $1`, [co, day]); // the period starts today
     const mrr = () => sql<{ m: string }>(`SELECT mrr::text AS m FROM staff._mrr_at($1::date)`, [day]).then((x) => Number(x[0]!.m));
     const before = await mrr();
-    await choose(adm, co, 'atelier', 'quarterly');
-    await pay(adm, co, day, Q1_ATELIER);
+    await choose(adm, co, 'atelier', 'semiannual');
+    await pay(adm, co, day, HALF_ATELIER);
     expect((await mrr()) - before).toBe(29900);
   });
 });
@@ -910,7 +909,7 @@ describe('1518 review B: pilots and companies activated by hand never pay the se
 
   it.each([
     // period, plain TTC of the period (no fee), TTC with the fee (must be refused)
-    ['quarterly', 107640, Q1_ATELIER],
+    ['semiannual', 215280, 215280 + 118800],
     ['yearly', 358800, 358800 + 118800],
   ])('plan chosen (%s), THEN the pilot is activated by hand: every read and the payment drop the fee', async (period, plain, withFee) => {
     const co = await newCompany(`Pilote après choix ${period} SARL`);
@@ -927,7 +926,7 @@ describe('1518 review B: pilots and companies activated by hand never pay the se
     expect(row).toEqual([{ setup: '0', ttc: String(plain) }]);
   });
 
-  it.each([['quarterly', 107640], ['yearly', 358800]])('pilot activated by hand, THEN the plan is chosen (%s): no fee', async (period, plain) => {
+  it.each([['semiannual', 215280], ['yearly', 358800]])('pilot activated by hand, THEN the plan is chosen (%s): no fee', async (period, plain) => {
     const co = await newCompany(`Pilote avant choix ${period} SARL`);
     await setPlan(co, 'active');
     expect((await get(adm, co)).setupDue).toBe(false);
@@ -935,55 +934,55 @@ describe('1518 review B: pilots and companies activated by hand never pay the se
     expect(await pay(adm, co, await today(), plain)).toMatchObject({ setupHtCentimes: 0, ttcCentimes: plain });
   });
 
-  it('a pilot staff put back on trial stays a pilot: no fee on its first quarter, in either order', async () => {
+  it('a pilot staff put back on trial stays a pilot: no fee on its first semester, in either order', async () => {
     const a = await newCompany('Pilote remis en essai A SARL');
     await setPlan(a, 'active');
     await setPlan(a, 'trial');
     expect((await get(adm, a)).setupDue).toBe(false);
-    expect(await choose(adm, a, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 });
-    expect(await pay(adm, a, await today(), 107640)).toMatchObject({ setupHtCentimes: 0 });
+    expect(await choose(adm, a, 'atelier', 'semiannual')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 });
+    expect(await pay(adm, a, await today(), 215280)).toMatchObject({ setupHtCentimes: 0 });
 
     const b = await newCompany('Pilote remis en essai B SARL');
-    await choose(adm, b, 'pro', 'quarterly'); // still a real trial: the fee is quoted
+    await choose(adm, b, 'pro', 'semiannual'); // still a real trial: no fee is quoted
     await setPlan(b, 'active');
     await setPlan(b, 'trial');
-    expect((await get(adm, b)).subscription).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 287640 });
-    expect(await codeOf(pay(adm, b, await today(), Q1_PRO))).toBe('amount_mismatch');
+    expect((await get(adm, b)).subscription).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 575280 });
+    expect(await codeOf(pay(adm, b, await today(), HALF_PRO + 238800))).toBe('amount_mismatch'); // retired Pro setup fee
   });
 
   it('the activation by transfer of a pilot whose plan was chosen during its trial: default amount without the fee', async () => {
     const co = await newCompany('Pilote activation virement SARL');
-    await choose(adm, co, 'pro', 'quarterly');
+    await choose(adm, co, 'pro', 'semiannual');
     await setPlan(co, 'active');
     const day = await today();
     const r = await asStaff((q) => q<{ r: R }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, NULL, NULL, $7::jsonb, NULL) AS r',
-      [adm, randomUUID(), co, 'pro', 'quarterly', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
-    expect(r).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 287640 });
+      [adm, randomUUID(), co, 'pro', 'semiannual', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
+    expect(r).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 575280 });
   });
 
   it('the owner view follows the same rule (no fee once the pilot is active by hand)', async () => {
     const co = await seedCompany(t, 'Pilote vue patron SARL');
     const own = { userId: co.userIds.owner, companyId: co.companyId };
-    await choose(adm, co.companyId, 'atelier', 'quarterly');
+    await choose(adm, co.companyId, 'atelier', 'semiannual');
     const status = () => t.asUser(own, (q) => q<{ s: R }>('SELECT app.subscription_status() AS s')).then((r) => r[0]!.s);
-    expect(await status()).toMatchObject({ setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER });
+    expect(await status()).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: HALF_ATELIER });
     await setPlan(co.companyId, 'active');
-    expect(await status()).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 107640 });
+    expect(await status()).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 215280 });
     const offers = await t.asUser(own, (q) => q<{ o: R }>('SELECT app.plan_offers() AS o')).then((r) => r[0]!.o);
     expect(offers.setupDue).toBe(false);
   });
 
-  it('a real trial still pays the fee exactly once (replay of the same event, a second transfer, two choices in a row)', async () => {
+  it('a trial never pays a setup fee (replay of the same event, a second transfer, two choices in a row)', async () => {
     const co = await newCompany('Frais une seule fois SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
-    await choose(adm, co, 'atelier', 'quarterly'); // the choice recorded twice: one fee, not two
-    expect((await get(adm, co)).subscription).toMatchObject({ setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER });
+    await choose(adm, co, 'atelier', 'semiannual');
+    await choose(adm, co, 'atelier', 'semiannual'); // the choice recorded twice: no fee
+    expect((await get(adm, co)).subscription).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: HALF_ATELIER });
     const ev = randomUUID();
-    const p1 = await pay(adm, co, await today(), Q1_ATELIER, 'VIR UNE FOIS 1', ev);
-    expect(await pay(adm, co, await today(), Q1_ATELIER, 'VIR UNE FOIS 1', ev)).toEqual(p1); // the same click again
-    expect(await codeOf(pay(adm, co, await today(), Q1_ATELIER, 'VIR UNE FOIS 2'))).toBe('amount_mismatch');
+    const p1 = await pay(adm, co, await today(), HALF_ATELIER, 'VIR UNE FOIS 1', ev);
+    expect(await pay(adm, co, await today(), HALF_ATELIER, 'VIR UNE FOIS 1', ev)).toEqual(p1); // the same click again
+    expect(await pay(adm, co, await today(), HALF_ATELIER, 'VIR UNE FOIS 2')).toMatchObject({ setupHtCentimes: 0 });
     const fees = await sql<{ n: string }>(`SELECT sum(setup_ht_centimes)::text AS n FROM app.subscription_payments WHERE company_id = $1`, [co]);
-    expect(fees).toEqual([{ n: '99000' }]);
+    expect(fees).toEqual([{ n: '0' }]);
   });
 });
 
@@ -997,7 +996,7 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
   async function legacyMonthlySeeded(name: string, paid: boolean): Promise<SeededCompany> {
     const seeded = await seedCompany(t, name);
     const co = seeded.companyId;
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     // the rows as an old version wrote them: the 1518 guards are newer than them, so they are bypassed here only
     await t.asAdmin(async (q) => {
       await q(`SET LOCAL session_replication_role = replica`);
@@ -1035,7 +1034,7 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
 
   it('no route around it: the tables themselves refuse a new monthly payment row and a new monthly choice', async () => {
     const co = await newCompany('Mensuel direct SARL');
-    await choose(adm, co, 'atelier', 'quarterly');
+    await choose(adm, co, 'atelier', 'semiannual');
     expect(await codeOf(sql(`UPDATE app.company_subscriptions SET period = 'monthly' WHERE company_id = $1`, [co]))).toMatch(/monthly_closed/);
     const day = await today();
     expect(await codeOf(sql(`INSERT INTO app.subscription_payments (company_id, recorded_by, received_on, reference, plan_tier, plan_label, period, period_start, period_end,
@@ -1044,7 +1043,7 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
                    29900, 29900, 2000, 5980, 35880, 'FAC-1998-0001', $2::date, '{}'::jsonb, '{}'::jsonb)`, [co, day]))).toMatch(/monthly_closed/);
   });
 
-  it('the old monthly invoice stays readable; staff move the company to quarterly or yearly and it pays no setup fee (it already paid)', async () => {
+  it('the old monthly invoice stays readable; staff move the company to semiannual or yearly and it pays no setup fee (it already paid)', async () => {
     const co = await legacyMonthly('Ancien mensuel converti SARL', true);
     const g = await get(adm, co);
     expect(g.subscription).toMatchObject({ period: 'monthly' });
@@ -1052,30 +1051,30 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
     expect(old).toMatchObject({ period: 'monthly', ttcCentimes: 35880 });
     const inv = await asStaff((q) => q<{ r: R }>('SELECT staff.payment_invoice($1, $2, $3) AS r', [adm, co, old.id])).then((r) => r[0]!.r);
     expect(inv).toMatchObject({ period: 'monthly', ttcCentimes: 35880, setupHtCentimes: 0 });
-    // the conversion: a quarterly choice at its next renewal, no fee
-    expect(await choose(adm, co, 'atelier', 'quarterly')).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, amountTtcCentimes: 107640 });
+    // the conversion: a semiannual choice at its next renewal, no fee
+    expect(await choose(adm, co, 'atelier', 'semiannual')).toMatchObject({ period: 'semiannual', setupHtCentimes: 0, amountTtcCentimes: 215280 });
     const paidUntil = await paidUntilOf(co);
-    const p = await pay(adm, co, await today(), 107640, 'VIR TRIMESTRE 1');
-    expect(p).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, periodStart: await addDays(paidUntil, 1) });
+    const p = await pay(adm, co, await today(), 215280, 'VIR TRIMESTRE 1');
+    expect(p).toMatchObject({ period: 'semiannual', setupHtCentimes: 0, periodStart: await addDays(paidUntil, 1) });
     // or yearly, the same
     const y = await legacyMonthly('Ancien mensuel annuel SARL', true);
     expect(await choose(adm, y, 'atelier', 'yearly')).toMatchObject({ setupHtCentimes: 0, amountTtcCentimes: 358800 });
     expect(await pay(adm, y, await today(), 358800, 'VIR ANNUEL 1')).toMatchObject({ period: 'yearly', setupHtCentimes: 0 });
   });
 
-  it('the activation by transfer of a legacy monthly company re-records a quarterly / yearly choice first; monthly is refused', async () => {
+  it('the activation by transfer of a legacy monthly company re-records a semiannual / yearly choice first; monthly is refused', async () => {
     const co = await legacyMonthly('Ancien mensuel activation SARL', true);
     const day = await today();
     const r = await asStaff((q) => q<{ r: R }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, NULL, NULL, $7::jsonb, NULL) AS r',
-      [adm, randomUUID(), co, 'atelier', 'quarterly', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
-    expect(r).toMatchObject({ period: 'quarterly', setupHtCentimes: 0, ttcCentimes: 107640 });
+      [adm, randomUUID(), co, 'atelier', 'semiannual', day, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
+    expect(r).toMatchObject({ period: 'semiannual', setupHtCentimes: 0, ttcCentimes: 215280 });
     expect(await codeOf(asStaff((q) => q('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, NULL, NULL, $7::jsonb, NULL)',
       [adm, randomUUID(), co, 'atelier', 'monthly', day, JSON.stringify(SELLER)])))).toBe('invalid_input');
   });
 
   // ---- review C of #646: what a legacy monthly company is ASKED to pay is always something staff can record ----
-  const QUARTER = { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
-  const QUARTER_FIRST = { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 };
+  const SEMESTER = { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 };
+  const SEMESTER_FIRST = { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 };
   const YEAR = { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 };
   const ownerStatus = (co: SeededCompany) =>
     t.asUser({ userId: co.userIds.owner, companyId: co.companyId }, (q) => q<{ s: R }>('SELECT app.subscription_status() AS s')).then((r) => r[0]!.s);
@@ -1083,59 +1082,59 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
     (await asStaff((q) => q<R>('SELECT id, period, monthly_closed, amount_ttc_centimes::text AS ttc, yearly_ttc_centimes::text AS yttc FROM staff.renewals_list($1, 90)', [adm])))
       .find((r) => r.id === co);
 
-  it('owner page of a legacy monthly company that already paid: no monthly amount; monthly ended, next payment quarterly or yearly, no setup fee', async () => {
+  it('owner page of a legacy monthly company that already paid: no monthly amount; monthly ended, next payment semiannual or yearly, no setup fee', async () => {
     const co = await legacyMonthlySeeded('Mensuel page patron payé SARL', true);
     const s = await ownerStatus(co);
     expect(s).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, setupHtCentimes: null, amountTtcCentimes: null });
-    expect(s.nextOptions).toEqual([QUARTER, YEAR]);
-    expect(JSON.stringify(s)).not.toMatch(/\b(35880|29900|5980)\b/); // the monthly HT, VAT and TTC appear nowhere
+    expect(s.nextOptions).toEqual([SEMESTER, YEAR]);
+    expect(JSON.stringify(s)).not.toMatch(/\b(29900|5980)\b/); // monthly TTC equals VAT on six months
     expect(s.paymentRef).toMatch(/^MOS-/);
   });
 
-  it('owner page of a legacy monthly company still on trial that never paid: the normal first-invoice rule (quarter + fee; yearly without)', async () => {
+  it('owner page of a legacy monthly company still on trial that never paid: the normal first-invoice rule (semester without fees; yearly without)', async () => {
     const co = await legacyMonthlySeeded('Mensuel page patron essai SARL', false);
     const s = await ownerStatus(co);
     expect(s).toMatchObject({ period: 'monthly', monthlyClosed: true, amountHtCentimes: null, amountTtcCentimes: null });
-    expect(s.nextOptions).toEqual([QUARTER_FIRST, YEAR]);
+    expect(s.nextOptions).toEqual([SEMESTER_FIRST, YEAR]);
   });
 
-  it('a quarterly or yearly company has no nextOptions and its amounts as before', async () => {
+  it('a semiannual or yearly company has no nextOptions and its amounts as before', async () => {
     const co = await seedCompany(t, 'Trimestre normal page SARL');
-    await choose(adm, co.companyId, 'atelier', 'quarterly');
+    await choose(adm, co.companyId, 'atelier', 'semiannual');
     const s = await ownerStatus(co);
-    expect(s).toMatchObject({ period: 'quarterly', monthlyClosed: false, amountHtCentimes: 89700, setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER, nextOptions: null });
+    expect(s).toMatchObject({ period: 'semiannual', monthlyClosed: false, amountHtCentimes: 179400, setupHtCentimes: 0, amountTtcCentimes: HALF_ATELIER, nextOptions: null });
   });
 
   it('staff reads (company page, tenant drawer) show the next options, not a monthly amount due', async () => {
     const co = await legacyMonthly('Mensuel lecture staff SARL', true);
     const g = await get(adm, co);
-    expect(g.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [QUARTER, YEAR] });
+    expect(g.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [SEMESTER, YEAR] });
     const o = await asStaff((q) => q<{ r: R }>('SELECT staff.tenant_overview($1, $2) AS r', [adm, co])).then((r) => r[0]!.r);
-    expect(o.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [QUARTER, YEAR] });
+    expect(o.subscription).toMatchObject({ period: 'monthly', monthlyClosed: true, nextOptions: [SEMESTER, YEAR] });
   });
 
-  it('renewals list: a legacy monthly row states the quarterly and yearly amounts, never 358,80 monthly', async () => {
+  it('renewals list: a legacy monthly row states the semiannual and yearly amounts, never 358,80 monthly', async () => {
     const paid = await legacyMonthly('Mensuel échéance payé SARL', true);
-    expect(await renewalRow(paid)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '107640', yttc: '358800' });
+    expect(await renewalRow(paid)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '215280', yttc: '358800' });
     const trial = await legacyMonthly('Mensuel échéance essai SARL', false);
     await sql(`UPDATE public.companies SET trial_ends_on = app._casablanca_day(now()) + 5 WHERE id = $1`, [trial]);
-    expect(await renewalRow(trial)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '226440', yttc: '358800' });
-    // an ordinary quarterly row is unchanged
+    expect(await renewalRow(trial)).toMatchObject({ period: 'monthly', monthly_closed: true, ttc: '215280', yttc: '358800' });
+    // an ordinary semiannual row is unchanged
     const q = await newCompany('Trimestre échéance SARL');
-    await choose(adm, q, 'atelier', 'quarterly');
+    await choose(adm, q, 'atelier', 'semiannual');
     await sql(`UPDATE public.companies SET trial_ends_on = app._casablanca_day(now()) + 5 WHERE id = $1`, [q]);
-    expect(await renewalRow(q)).toMatchObject({ period: 'quarterly', monthly_closed: false, ttc: String(Q1_ATELIER), yttc: null });
+    expect(await renewalRow(q)).toMatchObject({ period: 'semiannual', monthly_closed: false, ttc: String(HALF_ATELIER), yttc: null });
   });
 
-  it('end to end: the amount the owner is shown is exactly what staff can record (quarterly, yearly, and a trial that never paid)', async () => {
-    // already paid, quarterly: plan choice then « Paiement reçu » with the owner's figure and reference
+  it('end to end: the amount the owner is shown is exactly what staff can record (semiannual, yearly, and a trial that never paid)', async () => {
+    // already paid, semiannual: plan choice then « Paiement reçu » with the owner's figure and reference
     const a = await legacyMonthlySeeded('Mensuel bout en bout A SARL', true);
     const sa = await ownerStatus(a);
     const qa = (sa.nextOptions as R[])[0]!;
     const ca = await choose(adm, a.companyId, 'atelier', String(qa.period));
     expect(ca).toMatchObject({ amountTtcCentimes: qa.amountTtcCentimes, paymentRef: sa.paymentRef });
-    expect(await pay(adm, a.companyId, await today(), Number(qa.amountTtcCentimes))).toMatchObject({ period: 'quarterly', ttcCentimes: qa.amountTtcCentimes });
-    expect(await ownerStatus(a)).toMatchObject({ period: 'quarterly', monthlyClosed: false, amountTtcCentimes: 107640, nextOptions: null });
+    expect(await pay(adm, a.companyId, await today(), Number(qa.amountTtcCentimes))).toMatchObject({ period: 'semiannual', ttcCentimes: qa.amountTtcCentimes });
+    expect(await ownerStatus(a)).toMatchObject({ period: 'semiannual', monthlyClosed: false, amountTtcCentimes: 215280, nextOptions: null });
     // already paid, yearly: one-click activation by transfer with the owner's yearly figure
     const b = await legacyMonthlySeeded('Mensuel bout en bout B SARL', true);
     const yb = ((await ownerStatus(b)).nextOptions as R[])[1]!;
@@ -1143,11 +1142,11 @@ describe('1518 review B: the old monthly formula is closed for any new period', 
     const r = await asStaff((q) => q<{ r: R }>('SELECT staff.activate_virement_once($1, $2, $3, $4, $5, $6::date, $7::bigint, NULL, $8::jsonb, NULL) AS r',
       [adm, randomUUID(), b.companyId, 'atelier', yb.period, day, yb.amountTtcCentimes, JSON.stringify(SELLER)])).then((x) => x[0]!.r);
     expect(r).toMatchObject({ period: 'yearly', ttcCentimes: yb.amountTtcCentimes });
-    // still on trial, never paid: the first quarter with the fee
+    // still on trial, never paid: the first semester without a fee
     const c = await legacyMonthlySeeded('Mensuel bout en bout C SARL', false);
     const qc = ((await ownerStatus(c)).nextOptions as R[])[0]!;
-    await choose(adm, c.companyId, 'atelier', 'quarterly');
-    expect(await pay(adm, c.companyId, await today(), Number(qc.amountTtcCentimes))).toMatchObject({ setupHtCentimes: 99000, ttcCentimes: 226440 });
+    await choose(adm, c.companyId, 'atelier', 'semiannual');
+    expect(await pay(adm, c.companyId, await today(), Number(qc.amountTtcCentimes))).toMatchObject({ setupHtCentimes: 0, ttcCentimes: 215280 });
   });
 });
 
@@ -1162,6 +1161,6 @@ describe('1518 review B: the raw migration replays', () => {
     expect(await sql<{ n: number }>(`SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = 'subscription_payments_no_monthly'`)).toEqual([{ n: 1 }]);
     // and the rule still works after the replay
     const co = await newCompany('Frais après rejeu SARL');
-    expect(await choose(adm, co, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 99000, amountTtcCentimes: Q1_ATELIER });
+    expect(await choose(adm, co, 'atelier', 'quarterly')).toMatchObject({ setupHtCentimes: 99000, amountTtcCentimes: 226440 });
   });
 });

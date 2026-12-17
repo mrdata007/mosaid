@@ -10,11 +10,13 @@
     "marches": "Marchés"
   },
   "period": {
+    "semiannual": "Semestriel",
     "quarterly": "Trimestriel",
     "yearly": "Annuel (12 mois pour le prix de 10)",
     "monthly": "Mensuel (ancienne formule)"
   },
   "periodShort": {
+    "semiannual": "Semestriel",
     "quarterly": "Trimestriel",
     "yearly": "Annuel",
     "monthly": "Mensuel"
@@ -109,7 +111,7 @@
     "graceUntil": "Accès complet jusqu'au",
     "subscription": "Abonnement choisi",
     "subscriptionValue": "{{plan}}, {{period}}, {{amount}} TTC",
-    "subscriptionMonthlyClosed": "{{plan}}, mensuel terminé. Prochain paiement : trimestriel {{quarter}} TTC ou annuel {{year}} TTC",
+    "subscriptionMonthlyClosed": "{{plan}}, prochain règlement semestriel {{quarter}} TTC ou annuel {{year}} TTC",
     "noSubscription": "Aucun abonnement choisi",
     "reference": "Référence à indiquer sur le virement",
     "timeline": "Historique",
@@ -165,7 +167,7 @@
     "kind_paid": "Abonnement",
     "kind_trial": "Essai",
     "monthlyClosed": "Mensuel terminé",
-    "amountMonthlyClosed": "Trimestriel {{quarter}} ou annuel {{year}}",
+    "amountMonthlyClosed": "Semestriel {{quarter}} ou annuel {{year}}",
     "in": "dans {{count}} jours",
     "in_one": "dans {{count}} jour",
     "today": "aujourd'hui",

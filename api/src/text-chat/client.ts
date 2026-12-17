@@ -1,3 +1,4 @@
+import type { AiCreditStatus } from '@erp/contract';
 // Gemini text chat client, through the inference gateway (ai/router): the text chat asks the router for
 // the workflow text_chat (or actions_read once the model is reading tool results), and the router's google
 // adapter sends the request. With no AI_ROUTES / AI_ENDPOINTS the request is byte-identical to the one this
@@ -51,6 +52,7 @@ export interface TextChatTurnMessage {
 export interface TextChatModelRequest {
   model: string;
   accounting?: {
+    credits?: AiCreditStatus;
     reserve(model: string, fallback: boolean): Promise<void>;
     meter(usage: TextChatModelUsage): void;
   };
@@ -61,6 +63,9 @@ export interface TextChatModelRequest {
 }
 
 export interface TextChatModelUsage {
+  cachedTokens?: number;
+  cacheWriteTokens?: number;
+  thoughtsTokens?: number;
   inputTokens: number;
   outputTokens: number;
 }
@@ -159,6 +164,7 @@ export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string, gw:
       let refused: unknown;
       const policy: CallPolicy = accounting ? {
         aiOn: true,
+        credits: accounting.credits,
         async reserve({ model, attempt }) {
           try {
             await accounting.reserve(model, attempt === 'fallback');

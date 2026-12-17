@@ -327,6 +327,30 @@ describe('CR-01 pipeline board', () => {
     expect(calls(opportunitiesList.name)).toHaveLength(reads);
   });
 
+  it('offers the full creation form once on the empty board and keeps stage shortcuts', async () => {
+    const { user, router, calls } = renderAt('/a/crm/pipeline', { server: { empty: true } });
+    const create = await screen.findByRole('button', { name: 'Créer une opportunité' });
+    expect(create.closest('.o-state')).toHaveTextContent('Créez votre première opportunité');
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Créer une opportunité dans Nouveau' })).toBeVisible();
+    await user.click(create);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/crm/pipeline/new'));
+    expect(calls('opportunities.create')).toHaveLength(0);
+  });
+
+  it('keeps a single primary action when opening and cancelling quick entry on the empty board', async () => {
+    const { user } = renderAt('/a/crm/pipeline', { server: { empty: true } });
+    const first = await region('Nouveau');
+    await user.click(within(first).getByRole('button', { name: 'Créer une opportunité dans Nouveau' }));
+    const form = within(first).getByRole('form', { name: 'Créer une opportunité' });
+    expect(within(form).getByRole('button', { name: 'Ajouter' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    expect(screen.queryByText('Créez votre première opportunité')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'Annuler' }));
+    expect(await screen.findByRole('button', { name: 'Créer une opportunité' })).toBeVisible();
+  });
+
   it('no matches for a shortcut is not a first-run prompt', async () => {
     const { user } = renderAt('/a/crm/pipeline', { server: { empty: true } });
     await user.click(await screen.findByRole('button', { name: /^Mes activités$/ }));

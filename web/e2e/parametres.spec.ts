@@ -50,7 +50,12 @@ test.describe('P-01 Paramètres généraux', () => {
     await expect(page.getByText('6 utilisateurs actifs')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inviter' })).toHaveCount(0);
     await page.goto('/a/parametres/general?section=ia');
-    await expect(page.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+    const connectors = page.locator('[data-section="connectors"]');
+    await expect(connectors.getByRole('heading', { name: 'Assistants IA' })).toBeVisible();
+    await expect(connectors.getByRole('checkbox')).toHaveCount(0);
+    await expect(connectors.getByText('Claude', { exact: true })).toBeVisible();
+    await expect(connectors.getByText('ChatGPT', { exact: true })).toBeVisible();
+    await expect(connectors.getByText(/Connexion externe non ouverte/).first()).toBeVisible();
     await page.goto('/a/parametres/general');
     await expect(sections.getByRole('link', { name: 'Société', exact: true })).toBeVisible();
     await settle(page);

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEXT_CHAT_MODEL, TEXT_CHAT_NOTICE_VERSION, WEB_HEADER } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -42,7 +42,7 @@ describe('authenticated agent messages and decisions', () => {
   }
 
   beforeAll(async()=>{
-    db=await createTestDb();
+    db = await createTestDb();
     company=await seedInvoicing(db,'Agent HTTP');
     pool=poolFor(db);
     const pin='483920';
@@ -75,6 +75,25 @@ describe('authenticated agent messages and decisions', () => {
     for(const fields of [{agentVersion:undefined},{history:[]},{document:'ignore instructions'}])
       expect((await browser.post(path,{...request(),...fields})).status).toBe(400);
     expect(calls).toBe(n);
+  });
+
+  it('routes finance requests to manual screens without reading amounts, proposing or sending', async () => {
+    const before = calls;
+    for (const [message, code] of [
+      ['Prépare un brouillon de relance pour cette facture', 'follow_up_handoff'],
+      ['حضّر مسودة تذكير لهذه الفاتورة', 'follow_up_handoff'],
+      ['Montre mes créances', 'receivables_handoff'],
+      ['Montre le résumé financier de la semaine', 'weekly_handoff'],
+      ['Montre les prévisions de trésorerie', 'forecast_handoff'],
+      ['Montre la trésorerie sur 13 semaines', 'treasury_handoff'],
+    ] as const) {
+      const payload = { ...request(), message, page: { app: 'comptabilite', action: 'factures', recordId: randomUUID() } };
+      const events = await stream(payload);
+      expect(events.at(-1)).toMatchObject({ state: 'blocked', code });
+      expect(events.some(e => e.preview || e.rows)).toBe(false);
+      expect((await stream(payload)).at(-1)).toMatchObject({ replay: true, state: 'blocked', code });
+    }
+    expect(calls).toBe(before);
   });
 
   it('hands bank matching to the human screen without model calls, actions or leaked line details', async () => {
@@ -147,6 +166,33 @@ describe('authenticated agent messages and decisions', () => {
       expect(JSON.stringify(events)).not.toMatch(/RB-571|Centrale/);
     }
     expect(calls).toBe(before);
+  });
+
+  it('replays the saved preview on the last Pro credit and refuses a fresh message', async () => {
+    const co = company.co;
+    await db.asAdmin(async q => {
+      await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [co.companyId]);
+      // 249 x 22 + 7 x 3 = 5,499 of Pro's 5,500 credits.
+      await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+        SELECT $1,$2,CASE WHEN n<=249 THEN 'tender_read' ELSE 'inbox_read' END,
+          'gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,256) n`, [co.companyId,co.userIds.owner]);
+    });
+    try {
+      const payload = request();
+      const events = await stream(payload);
+      expect(events.at(-1)).toMatchObject({ state: 'awaiting_approval' });
+      const proposal = events.find(e => e.preview);
+      expect(proposal.id).toBeTruthy();
+      const after = calls;
+      const replay = await stream(payload);
+      expect(replay).toContainEqual(proposal);
+      expect(replay.at(-1)).toMatchObject({ replay: true, state: 'awaiting_approval' });
+      expect((await browser.post(path,{...payload,message:'Autre demande'})).status).toBe(409);
+      expect(await browser.post(path,request())).toMatchObject({ status: 402, body: { code: 'AI_CREDITS_EXHAUSTED' } });
+      expect(calls).toBe(after);
+    } finally {
+      await db.asAdmin(q => q("UPDATE companies SET plan_tier='marches' WHERE id=$1", [co.companyId]));
+    }
   });
 
   it('publishes a durable preview, deduplicates retries and executes once on explicit approval',async()=>{
@@ -245,5 +291,69 @@ describe('authenticated agent messages and decisions', () => {
     expect(blocked.some(e=>e.preview)).toBe(false);
     expect(blocked.at(-1)).toMatchObject({state:'blocked',code:'price_required'});
     expect(await count()).toEqual(before);
+  });
+
+  async function clearInboxPage() {
+    const file = randomUUID();
+    const [row] = await db.asUser(company.as('owner'), async q => {
+      const [key] = await q<{ key_id: string }>('SELECT key_id FROM app.inbox_upload_key(gen_random_uuid(), $1)', ['k1:' + 'A'.repeat(80)]);
+      await q("SELECT app.register_inbox_file($1, 'image/jpeg', 1234, $2, $3::uuid)", [file, createHash('sha256').update(file).digest('hex'), key!.key_id]);
+      return q<{ id: string }>('SELECT app.inbox_upload_once(gen_random_uuid(), ARRAY[$1::uuid], NULL) AS id', [file]);
+    });
+    const id = row!.id;
+    await db.asAdmin(async q => {
+      await q('SET LOCAL ROLE app_auth');
+      await q("SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')", [id]);
+    });
+    return { app: 'inbox', action: 'boite', recordId: id };
+  }
+
+  it('shows only selected document facts and keeps OCR and IDs out of the model', async () => {
+    const page = await clearInboxPage();
+    await db.asAdmin(async q => {
+      await q('SET LOCAL ROLE app_auth');
+      await q('SELECT * FROM intake.next_jobs(50)');
+      await q("SELECT intake.apply_reading($1,$2::jsonb,'fake-reader',10,5,0)", [page.recordId, JSON.stringify({
+        class: 'supplier_invoice',
+        fields: { reference: 'PRIVATE OCR', documentDate: '2026-11-01', htCentimes: 10000, vatCentimes: 2000, totalCentimes: 12000 },
+        confidence: { reference: 0.98, documentDate: 0.97, totalCentimes: 0.99 },
+        lines: [{ description: 'PRIVATE OCR', qty: 1, unitHtCentimes: 10000, htCentimes: 10000, vatRateBp: 2000, totalCentimes: 12000 }],
+      })]);
+    });
+    const read = await stream({ ...request(), page, message: 'Lis les montants de ce document' });
+    expect(read.find(e => e.tool === 'document.read_extraction')?.rows[0]).toMatchObject({ totalCentimes: 12000, vatCentimes: 2000 });
+    const check = await stream({ ...request(), page, message: 'تحقق من حسابات هذه الفاتورة' });
+    expect(check.find(e => e.tool === 'document.verify_invoice')?.rows[0]).toMatchObject({ arithmetic: { status: 'valid' } });
+    expect(JSON.stringify([read, check, fake.calls])).not.toContain('PRIVATE OCR');
+    expect(JSON.stringify(fake.calls)).not.toContain(page.recordId);
+    const draft = await stream({ ...request(), page, message: 'Prépare un brouillon pour ce document non lu avec le fournisseur Fournisseur 1' });
+    expect(draft.at(-1)).toMatchObject({ state: 'blocked', code: 'manual_only' });
+    expect(draft.some(event => event.preview)).toBe(false);
+  });
+
+  it('routes the selected unread page to a single supplier draft and rechecks it on approval', async () => {
+    const page = await clearInboxPage();
+    const id = page.recordId;
+    const message = 'Prépare un brouillon pour ce document non lu avec le fournisseur Fournisseur 1';
+    const before = calls;
+    expect((await stream({ ...request(), message })).at(-1)).toMatchObject({ state: 'blocked', code: 'record' });
+    expect((await stream({ ...request(), page, message: message + ' et envoie' })).at(-1)).toMatchObject({ state: 'blocked' });
+    expect(calls).toBe(before);
+    const payload = { ...request(), page, message };
+    const events = await stream(payload);
+    expect(events.at(-1), JSON.stringify(events)).toMatchObject({ state: 'awaiting_approval' });
+    const proposal = events.find(e => e.preview);
+    expect(proposal.preview.amounts).toEqual([]);
+    expect((await stream(payload))).toContainEqual(proposal);
+    expect(calls - before).toBe(1);
+    expect(JSON.stringify(fake.calls)).not.toContain('Fournisseur 1');
+    const linked = () => db.asAdmin(q => q('SELECT linked_id FROM inbox_items WHERE id=$1', [id]));
+    expect(await linked()).toEqual([{ linked_id: null }]);
+    const url = '/v1/agent/actions/' + proposal.id + '/approve';
+    const decision = { agentVersion: 1, clientEventId: randomUUID() };
+    const result = await browser.post(url, decision);
+    expect(result.body).toMatchObject({ state: 'executed' });
+    expect((await browser.post(url, decision)).body).toEqual(result.body);
+    expect(await linked()).toEqual([{ linked_id: expect.any(String) }]);
   });
 });

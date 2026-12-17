@@ -237,6 +237,17 @@ beforeAll(async () => {
     [sourceId, owner],
   );
   await query(
+    'INSERT INTO project_collaborators(company_id,project_id,user_id,assigned,revision) VALUES ($1,$2,$3,true,1)',
+    [sourceId, project.id, owner],
+  );
+  await query(
+    `INSERT INTO drive_workspace_actions(company_id,folder_id,label,destination_id,enabled,revision)
+     SELECT a.company_id,a.id,'TEST filing',b.id,false,3
+       FROM drive_folders a JOIN drive_folders b ON b.company_id=a.company_id
+      WHERE a.company_id=$1 AND a.system_key='societe' AND b.system_key='projets'`,
+    [sourceId],
+  );
+  await query(
     `INSERT INTO timesheet_lines(company_id,employee_id,project_id,work_date,minutes,hourly_cost_centimes,created_by)
     VALUES ($1,$2,$3,current_date,90,5000,$4)`,
     [sourceId, source.prod.e1, project.id, owner],
@@ -561,6 +572,21 @@ it('copies the business graph and files, provisions an independent test seat, an
     [id],
   );
   expect(file.linked_id).toBe(newDraft);
+  expect(before.project_collaborators!.rows).toBe(1);
+  expect(copied.project_collaborators!.rows).toBe(0);
+  expect(await one(
+    `SELECT a.id<>s.id AS new_id, a.folder_id<>s.folder_id AS remapped_source,
+            a.destination_id<>s.destination_id AS remapped_target, a.enabled, a.revision,
+            f.system_key AS source_key, d.system_key AS target_key
+       FROM drive_workspace_actions a
+       JOIN drive_folders f ON (f.company_id,f.id)=(a.company_id,a.folder_id)
+       JOIN drive_folders d ON (d.company_id,d.id)=(a.company_id,a.destination_id)
+       JOIN drive_workspace_actions s ON s.company_id=$2 AND s.label=a.label
+      WHERE a.company_id=$1 AND a.label='TEST filing'`, [id, sourceId],
+  )).toEqual({
+    new_id: true, remapped_source: true, remapped_target: true, enabled: false, revision: 3,
+    source_key: 'societe', target_key: 'projets',
+  });
   expect(await one(
     `SELECT c.bill_id<>original.bill_id AS bill_remapped, c.account_id<>original.account_id AS account_remapped,
         b.supplier_ref, a.code, c.rate, c.period_end::text, c.assets

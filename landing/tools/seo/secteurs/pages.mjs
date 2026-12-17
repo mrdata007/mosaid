@@ -34,7 +34,7 @@ const SECTEURS = [
       },
     ],
     faq: [
-      ['Quelle formule convient à une entreprise de second œuvre ?', 'La formule Pro (799 DH HT/mois, 12 accès) inclut les chantiers, le pointage mobile, les stocks de chantier, les devis/factures, les chèques/LCN et la paie.'],
+      ['Quelle formule convient à une entreprise de second œuvre ?', 'La formule Pro (799 DH HT/mois, 3 à 8 utilisateurs) inclut les chantiers, le pointage mobile, les stocks de chantier, les devis/factures, les chèques/LCN et la paie.'],
       ['Les chefs d’équipe peuvent-ils pointer depuis leur téléphone ?', 'Oui, dans le navigateur du téléphone avec une connexion internet, sans application à télécharger.'],
     ],
   },
@@ -62,7 +62,7 @@ const SECTEURS = [
         id: 'decomptes-rg',
         h2: 'Gestion chantier décomptes et retenue de garantie',
         toc: 'Décomptes & RG',
-        body: `<p>Dans la formule <strong>Marchés</strong> (1 499 DH HT/mois), vous gérez vos appels d’offres, vos cautions bancaires, vos attachements, vos situations de travaux et vos décomptes avec avance et retenue de garantie (7 % CCAG-T).</p>
+        body: `<p>Dans la formule <strong>Marchés</strong> (1 600 DH HT/mois), vous gérez vos appels d’offres, vos cautions bancaires, vos attachements, vos situations de travaux et vos décomptes avec avance et retenue de garantie (7 % CCAG-T).</p>
 <p>Testez nos outils gratuits : <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a> et <a href="modeles/modele-situation-travaux-decompte-btp-excel.html">modèle Excel de décompte provisoire BTP</a>.</p>
 <p class="doc__note">Limites actuelles : Mosaid ne couvre pas les études de métrés sur plan ni la gestion de parc d’engins et de carburant.</p>`,
       },
@@ -102,7 +102,7 @@ const SECTEURS = [
     ],
     faq: [
       ['Mosaid fait-il du dessin 3D ou du calepinage de coupe ?', 'Non. Mosaid est un ERP de gestion d’atelier (devis, stock, ordres de fabrication, prix de revient, facturation, paie), pas un logiciel de CAO/DAO 3D.'],
-      ['Quelle formule choisir pour un atelier de fabrication ?', 'La formule Atelier (299 DH HT/mois) couvre devis, factures, achats et stock ; la formule Pro (799 DH HT/mois) ajoute les ordres de fabrication, le poste d’atelier, la paie et les chèques/LCN.'],
+      ['Quelle formule choisir pour un atelier de fabrication ?', 'La formule Basic (299 DH HT/mois) couvre devis, factures, achats et stock ; la formule Pro (799 DH HT/mois) ajoute les ordres de fabrication, le poste d’atelier, la paie et les chèques/LCN.'],
     ],
   },
   {
@@ -193,7 +193,7 @@ const SECTEURS = [
         id: 'limites-transport',
         h2: 'Périmètre transparent : ce que Mosaid ne fait pas aujourd’hui',
         toc: 'Limites actuelles',
-        body: `<p class="doc__note">Pour éviter toute mauvaise surprise : Mosaid n’est pas un logiciel télématique de gestion de flotte. Il ne gère pas aujourd’hui la géolocalisation GPS, le suivi kilométrique automatique, les carnets carburant/entretien par immatriculation ni l’optimisation des tournées. Si votre priorité est la facturation, les impayés, les LCN et la paie de vos équipes, testez-le gratuitement 30 jours.</p>
+        body: `<p class="doc__note">Pour éviter toute mauvaise surprise : Mosaid n’est pas un logiciel télématique de gestion de flotte. Il ne gère pas aujourd’hui la géolocalisation GPS, le suivi kilométrique automatique, les carnets carburant/entretien par immatriculation ni l’optimisation des tournées. Si votre priorité est la facturation, les impayés, les LCN et la paie de vos équipes, essayez Mosaid. Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p>
 <p>Consultez aussi notre article pratique sur le <a href="articles/prix-transport-marchandises.html">calcul du prix de transport de marchandises au Maroc</a>.</p>`,
       },
     ],
@@ -235,7 +235,7 @@ const HUB = {
     },
   ],
   faq: [
-    ['Puis-je tester Mosaid avec les données de mon secteur ?', 'Oui. L’essai gratuit de 30 jours sans carte bancaire permet d’importer vos propres clients, articles et stocks depuis Excel.'],
+    ['Puis-je tester Mosaid avec les données de mon secteur ?', 'Oui. L’essai gratuit de 7 jours sans carte bancaire permet d’importer vos propres clients, articles et stocks depuis Excel.'],
   ],
 };
 

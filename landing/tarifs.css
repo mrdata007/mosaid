@@ -3,10 +3,10 @@
 
 .nav__item > a[aria-current="page"] { background: var(--paper); }
 
-/* ---------- Toggle: every price has an .is-q (quarterly) and an .is-y (yearly) version ---------- */
+/* ---------- Toggle: every price has an .is-m (monthly) and an .is-y (yearly) version ---------- */
 .price-row { --d: flex; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .is-y { display: none; }
-.tarifs:has(#bill-y:checked) .is-q { display: none; }
+.tarifs:has(#bill-y:checked) .is-m { display: none; }
 .tarifs:has(#bill-y:checked) .is-y { display: var(--d, revert); }
 @supports not selector(:has(a)) { .bill { display: none; } }
 
@@ -26,7 +26,7 @@
 
 /* ---------- B. Plan cards ---------- */
 .tf-plans { background: var(--ground); padding: 44px 0 var(--sec); }
-.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 2.56vw, 37px); align-items: stretch; }
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 2.56vw, 37px); align-items: stretch; }
 .plan { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--border); border-radius: var(--r-m); padding: clamp(22px, 2.06vw, 30px); }
 .plan--pick { border-color: var(--indigo); box-shadow: 0 0 0 1px var(--indigo); }
 .plan__tag { min-height: 28px; }
@@ -34,14 +34,14 @@
 .plan__name { margin-top: 10px; font: 600 clamp(26px, 2.2vw, 32px)/1.1 var(--head); font-stretch: var(--wide); letter-spacing: -0.5px; }
 .plan__who { margin-top: 8px; font-size: 16px; line-height: 1.45; color: var(--text-2); }
 .plan__price { margin-top: 22px; }
+.plan__num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan__caps strong { font-weight: 600; color: var(--indigo-press); }
 .plan__price .price-row { margin: 0; }
 .plan__num { font: 800 clamp(48px, 4.44vw, 64px)/1 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; }
 .plan__unit { font: 500 18px/1.2 var(--body); color: var(--ink); }
-.plan__bill { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); min-height: 42px; }
-/* one-time setup fee, under the billed amount (offered with the annual plan) */
-.plan__setup { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--ink); }
-.plan__btn { width: 100%; margin-top: 22px; }
-.plan__nocard { margin-top: 10px; font-size: 13px; color: var(--muted); text-align: center; }
+.plan__bill { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--text-2); min-height: 24px; }
+.plan__btn { display: block; width: 100%; margin-top: 22px; padding-inline: 12px; font-weight: 600; }
+.plan__nocard { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.45; text-wrap: balance; }
 .plan__caps { list-style: none; margin: 22px 0 0; padding: 20px 0 0; border-top: 1px solid var(--border); display: grid; gap: 10px; }
 .plan__caps li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.4; }
 .plan__caps .icon { color: var(--indigo); margin-top: 1px; }
@@ -96,13 +96,12 @@
 
 /* ---------- E. Extras and terms ---------- */
 .tf-extras__lead { max-width: 640px; margin-top: 22px; }
-.extras { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(24px, 2.56vw, 37px); margin-top: clamp(32px, 3.6vw, 52px); }
+.extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 2.56vw, 37px); margin-top: clamp(32px, 3.6vw, 52px); }
 .extra { display: flex; flex-direction: column; gap: 10px; min-height: 220px; padding: 22px; border: 1px solid var(--border); border-radius: var(--r-m); background: #fff; }
 .extra__ico { width: 26px; height: 26px; color: var(--indigo); }
 .extra h3 { font: 400 var(--h3)/1.25 var(--head); }
 .extra__price { font: 600 clamp(24px, 2.08vw, 30px)/1.1 var(--head); }
 .extra__price small { font: 400 14px/1.4 var(--body); color: var(--text-2); }
-.extra__price--text { font-size: var(--h3); }
 .extra p:last-child { margin-top: auto; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 
 /* ---------- F. FAQ ---------- */
@@ -131,15 +130,16 @@ html:lang(ar) .tf-h1 { font-weight: 700; line-height: 1.25; font-size: clamp(36p
 html:lang(ar) .plan__name, html:lang(ar) .steps__big, html:lang(ar) .extra__price { line-height: 1.3; }
 html:lang(ar) .q summary h3, html:lang(ar) .extra h3 { font-weight: 600; line-height: 1.5; }
 html:lang(ar) .cmp__group { font-size: 14px; text-transform: none; }
-html:lang(ar) .plan__unit { font-size: 17px; font-weight: 600; }
+html:lang(ar) .plan__unit { font-size: 16px; font-weight: 600; flex-basis: 100%; }
+html:lang(ar) .plan__bill { min-height: 3em; }
 html:lang(ar) .final h2 { text-transform: none; }
 html:lang(ar) .steps__big { font-weight: 700; }
 html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head); font-weight: 800; line-height: 1; }
 
 /* ---------- Medium ---------- */
 @media (min-width: 1000px) {
-  .plan__who { min-height: 70px; }
-  html:lang(ar) .plan__who { min-height: 92px; }
+  .plan__who { min-height: 48px; }
+  html:lang(ar) .plan__who { min-height: 56px; }
 }
 @media (max-width: 999px) {
   .plans { grid-template-columns: 1fr; gap: 20px; }
@@ -150,15 +150,16 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
 }
 @media (min-width: 761px) and (max-width: 1100px) {
   .cmp__col { width: 150px; }
-  .extras { grid-template-columns: 1fr 1fr; }
+  .extra { padding: 18px; }
 }
 
 /* ---------- Phone ---------- */
 @media (max-width: 760px) {
-  .tf-hero { padding-top: calc(var(--nav-h) + 62px); }
+  .tf-hero { padding-top: calc(var(--nav-h) + 82px); }
   .tf-h1 { margin-top: 22px; }
   .tf-lead { margin-top: 18px; }
-  .bill { margin-top: 26px; }
+  .bill { margin-top: 26px; max-width: 100%; }
+  .bill label > span { padding-inline: 11px; }
   .tf-plans { padding: 30px 0 48px; }
   .plan__tag:empty { display: none; }
   .plan__tag { min-height: 0; }
@@ -192,11 +193,12 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
 /* Polish (landing/PLAN-polish.md) */
 @media (min-width: 1101px) { .extra h3 { min-height: 2.5em; } html:lang(ar) .extra h3 { min-height: 3em; } }
 .extra__price { min-height: 1.4em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-.extra__price--text { font-size: clamp(20px, 1.7vw, 24px); }
 .cmp__no { display: inline-block; width: 14px; height: 2px; border-radius: 2px; background: #9092A6; font-size: 0; vertical-align: middle; }
 .cmp__pick .cmp__no { background: #7C7E94; }
 .tf-compare .head-row .link-arrow .icon, [dir="rtl"] .tf-compare .head-row .link-arrow .icon { transform: rotate(-90deg); }
 .tf-compare .head-row .link-arrow:hover .icon, [dir="rtl"] .tf-compare .head-row .link-arrow:hover .icon { transform: rotate(-90deg) translateX(3px); }
-/* a feature that is not offered yet */
-.cmp__soon { font-size: 14px; color: var(--text-2); }
+@media (max-width: 370px) {
+  .bill label > span { padding-inline: 7px; font-size: 14px; }
+  .bill__tag { padding-inline: 6px; }
+}
 .cmp tbody th[scope="row"] a { display: inline-block; min-height: 24px; padding-block: 3px; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }

@@ -67,7 +67,7 @@ function companyCore(c: Record<string, unknown>) {
     quotaBytes: num(c.quotaBytes),
     // plans
     planTier: c.planTier,
-    maxLogins: num(c.maxLogins),
+    maxLogins: c.maxLogins === null ? null : num(c.maxLogins),
     activeLogins: num(c.activeLogins),
     monthlyAiDocs: num(c.monthlyAiDocs),
     extraAiDocs: num(c.extraAiDocs),

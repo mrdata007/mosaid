@@ -65,7 +65,7 @@ export const mailOutboxList = defineOp({
       id: Id,
       createdAt: Timestamp,
       kind: z.enum(['c1_reminder', 'c2_quote', 'c3_statement', 'i1_owner', 'm1_new', 'm2_deadlines', 'collection_reminder', 'document_send', 'instrument_due']),
-      recipientKind: z.enum(['customer', 'member']),
+      recipientKind: z.enum(['customer', 'member', 'supplier']),
       recipientName: z.string().nullable(),
       periodKey: z.string(),
       status: MailOutboxStatus,

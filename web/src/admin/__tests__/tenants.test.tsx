@@ -66,7 +66,7 @@ const overview = (over: Record<string, unknown> = {}) => ({
   billing: null,
   seats: { maxLogins: 10, activeLogins: 3, activeUsers: 4, totalUsers: 5, byRole: [{ role: 'Gérant', owner: true, active: 1 }, { role: 'Magasin', owner: false, active: 3 }] },
   modules: { sectors: ['btp'], industries: ['menuiserie'], constructionPack: true, extraAiDocs: 100, monthlyAiDocs: 200, usedAiDocs: 12, aiSwitchesOn: 2, aiSwitchesTotal: 3 },
-  subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 239700, amountTtcCentimes: 287640 },
+  subscription: { planTier: 'pro', period: 'semiannual', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 479400, amountTtcCentimes: 575280 },
   priceGrid: [
     { planTier: 'atelier', label: 'Atelier', quarterlyHtCentimes: 89700, yearlyHtCentimes: 299000 },
     { planTier: 'pro', label: 'Pro', quarterlyHtCentimes: 239700, yearlyHtCentimes: 799000 },
@@ -228,9 +228,9 @@ describe('tenants directory', () => {
   const rel = () => {
     const T = todayIso();
     const start = addDays(T, 31);
-    return { T, paidUntil: addDays(T, 30), graceUntil: addDays(T, 40), start, end: periodEnd(start, 'quarterly') };
+    return { T, paidUntil: addDays(T, 30), graceUntil: addDays(T, 40), start, end: periodEnd(start, 'semiannual') };
   };
-  const answer = (end: string) => ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'quarterly', periodStart: end, paidUntil: end, graceUntil: end, ttcCentimes: 287640, reference: 'VIR 777' } });
+  const answer = (end: string) => ok({ data: { companyId: A, paymentId: B, invoiceNumber: 'FAC-2026-0002', planTier: 'pro', period: 'semiannual', periodStart: end, paidUntil: end, graceUntil: end, ttcCentimes: 575280, reference: 'VIR 777' } });
 
   it('activation by transfer: one POST with plan, amount, reference and note, no typed date; toast; list and overview reload', async () => {
     const d = rel();
@@ -243,7 +243,7 @@ describe('tenants directory', () => {
     const { user, calls } = renderTenants(routes, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveAttribute('readonly');
-    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveValue('2876,40');
+    expect(within(form).getByLabelText('Montant reçu à confirmer (TTC)')).toHaveValue('5752,80');
     expect(within(form).getByLabelText('Début de la période')).toHaveValue(formatDay(d.start));
     expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveAttribute('readonly');
     expect(within(form).getByLabelText("Renouvellement (payé jusqu'au)")).toHaveValue(formatDay(d.end));
@@ -251,7 +251,7 @@ describe('tenants directory', () => {
     await user.type(within(form).getByLabelText('Note interne'), 'Reçu par la banque');
     await user.click(within(form).getByRole('button', { name: 'Activer' }));
     await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'quarterly', receivedOn: d.T, amountTtcCentimes: 287640, reference: 'VIR 777', note: 'Reçu par la banque' });
+    expect(posted[0]).toMatchObject({ tier: 'pro', period: 'semiannual', receivedOn: d.T, amountTtcCentimes: 575280, reference: 'VIR 777', note: 'Reçu par la banque' });
     expect(posted[0]).not.toHaveProperty('paidUntil');
     expect(await screen.findByText(/Virement enregistré : accès payé jusqu'au/)).toBeInTheDocument();
     await waitFor(() => expect(listCalls(calls)).toBe(2));
@@ -290,9 +290,9 @@ describe('tenants directory', () => {
   });
 
   it('changing plan while the agreed price was below the grid warns that the discount is dropped', async () => {
-    const o = overview({ subscription: { planTier: 'pro', period: 'quarterly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, amountTtcCentimes: 120000 } });
+    const o = overview({ subscription: { planTier: 'pro', period: 'semiannual', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, amountTtcCentimes: 120000 } });
     // 1519: the recorded discount comes from the activation form's own read
-    const ref = activationRefOf({ planTier: 'pro', period: 'quarterly', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, listHtCentimes: 239700, discountReason: 'Remise' });
+    const ref = activationRefOf({ planTier: 'pro', period: 'semiannual', paymentRef: 'MOS-1111-2701', amountHtCentimes: 100000, listHtCentimes: 479400, discountReason: 'Remise' });
     const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/overview`]: [ok(o)], [`GET /tenants/${A}/activation-ref`]: [ok(ref)] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(within(form).queryByText(/cette remise est abandonnée/)).toBeNull();
@@ -308,7 +308,7 @@ describe('tenants directory', () => {
       subscription: {
         planTier: 'atelier', period: 'monthly', status: 'pending', paymentRef: 'MOS-4242-2612', amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
         nextOptions: [
-          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 },
+          { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 },
           { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
         ],
       },
@@ -331,8 +331,8 @@ describe('tenants directory', () => {
     expect(await within(form).findByText(/cette remise est abandonnée/)).toBeInTheDocument();
   });
 
-  it('follow-up #646: a quarterly row shows its stored reference; changing the period shows the next one (a new plan choice is recorded first)', async () => {
-    const ref = activationRefOf({ planTier: 'pro', period: 'quarterly', paymentRef: 'MOS-1111-2701', nextPaymentRef: 'MOS-1111-2702', amountHtCentimes: 239700, listHtCentimes: 239700 });
+  it('follow-up #646: a semiannual row shows its stored reference; changing the period shows the next one (a new plan choice is recorded first)', async () => {
+    const ref = activationRefOf({ planTier: 'pro', period: 'semiannual', paymentRef: 'MOS-1111-2701', nextPaymentRef: 'MOS-1111-2702', amountHtCentimes: 479400, listHtCentimes: 479400 });
     const { user } = renderTenants({ ...base(), [`GET /tenants/${A}/activation-ref`]: [ok(ref)] }, `/abonnements?open=${A}&act=1`);
     const form = await screen.findByRole('form', { name: 'Activer un virement' });
     expect(await within(form).findByText('Laissez vide pour utiliser MOS-1111-2701')).toBeInTheDocument();
@@ -432,12 +432,12 @@ describe('renewals', () => {
     await waitFor(() => expect(screen.getByTestId('url').textContent).toBe(`/abonnements?open=${A}&act=1`));
   });
 
-  it('review C of #646: a legacy monthly row shows the quarter and the year of its tier and « Mensuel terminé », never the monthly amount', async () => {
-    const monthly = { ...rows[0]!, period: 'monthly', amountTtcCentimes: 107640, monthlyClosed: true, yearlyTtcCentimes: 358800 };
+  it('review C of #646: a legacy monthly row shows the semester and the year of its tier and « Mensuel terminé », never the monthly amount', async () => {
+    const monthly = { ...rows[0]!, period: 'monthly', amountTtcCentimes: 215280, monthlyClosed: true, yearlyTtcCentimes: 358800 };
     renderTenants({ 'GET /session': [sessionAs('lecture')], 'GET /renewals': [ok({ rows: [monthly], total: 1 })] }, '/renouvellements');
     const table = await screen.findByRole('table');
     const r = within(table).getAllByRole('row');
-    expect(r[1]).toHaveTextContent(/Trimestriel 1\s076,40 DH ou annuel 3\s588,00 DH/);
+    expect(r[1]).toHaveTextContent(/Semestriel 2\s152,80 DH ou annuel 3\s588,00 DH/);
     expect(r[1]).toHaveTextContent('Mensuel terminé');
     expect(r[1]!.textContent).not.toMatch(/358,80/);
   });
@@ -447,7 +447,7 @@ describe('renewals', () => {
       subscription: {
         planTier: 'atelier', period: 'monthly', status: 'active', paymentRef: 'MOS-1111-2701', amountHtCentimes: 29900, amountTtcCentimes: 35880, monthlyClosed: true,
         nextOptions: [
-          { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+          { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 },
           { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
         ],
       },
@@ -456,7 +456,7 @@ describe('renewals', () => {
     await screen.findByRole('table');
     await user.click(screen.getByRole('row', { name: 'Ouvrir la fiche de Menuiserie Atlas' }));
     const dlg = await screen.findByRole('dialog', { name: 'Fiche de Menuiserie Atlas' });
-    expect(await within(dlg).findByText(/Atelier, mensuel terminé\. Prochain paiement : trimestriel 1\s076,40 DH TTC ou annuel 3\s588,00 DH TTC/)).toBeInTheDocument();
+    expect(await within(dlg).findByText(/Atelier, prochain règlement semestriel 2\s152,80 DH TTC ou annuel 3\s588,00 DH TTC/)).toBeInTheDocument();
     expect(dlg.textContent).not.toMatch(/358,80/);
   });
 
@@ -551,6 +551,7 @@ describe('activation rules (same as the database)', () => {
     expect(periodStart({ receivedOn: '2026-12-09', planState: 'trial', paidUntil: null, graceUntil: null, trialEndsOn: '2026-12-01' })).toBe('2026-12-09');
   });
   it('the end is the day before the same day 3 or 12 months later', () => {
+    expect(periodEnd('2026-12-09', 'semiannual')).toBe('2027-06-08');
     expect(periodEnd('2026-12-09', 'quarterly')).toBe('2027-03-08');
     expect(periodEnd('2026-12-09', 'yearly')).toBe('2027-12-08');
     expect(periodEnd('2026-11-30', 'quarterly')).toBe('2027-02-27');
@@ -573,6 +574,7 @@ describe('activation rules (same as the database)', () => {
       { planTier: 'marches', label: 'Marchés', quarterlyHtCentimes: 449700, yearlyHtCentimes: 1499000, setupHtCentimes: 399000 },
     ];
     const trial = overview({ planState: 'trial', subscription: null, priceGrid: grid, setupDue: true }) as unknown as TenantOverview;
+    expect(gridTtc(trial, 'atelier', 'semiannual')).toBe(215280);
     expect(setupHt(trial, 'atelier', 'quarterly')).toBe(99000);
     expect(gridTtc(trial, 'atelier', 'quarterly')).toBe(226440); // (897,00 + 990,00) HT + 377,40
     expect(gridTtc(trial, 'pro', 'quarterly')).toBe(526440);

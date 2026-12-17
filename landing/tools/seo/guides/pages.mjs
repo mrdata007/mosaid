@@ -1,5 +1,7 @@
 // 2026 Moroccan regulatory & business pillar guides under /guides/ (French).
 // Honest scope rules per docs/seo/README.md; cross-linked to /outils/, /modeles/, and Mosaid modules.
+import revisionPages from './revision-page.mjs';
+
 const updated = '2026-12-06';
 const extraCss = ['outils.css'];
 
@@ -84,7 +86,8 @@ const GUIDES = [
     h1: 'TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %',
     lead: 'Tour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.',
     card: ['Guide TVA Maroc 2026', 'Taux 20 % et 10 %, retenue à la source TVA et droit de timbre 0,25 %.'],
-    related: ['comptabilite-facturation-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
+    modified: '2026-12-17',
+    related: ['outils/calculateur-droit-de-timbre-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
     sections: [
       {
         id: 'taux-2026',
@@ -96,7 +99,7 @@ const GUIDES = [
         id: 'ras-timbre',
         h2: 'Retenue à la source sur la TVA (RAS/TVA) et droit de timbre 0,25 %',
         toc: 'RAS TVA et timbre',
-        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> tout règlement en espèces d’une facture commerciale supporte un droit de timbre proportionnel de 0,25 % (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
+        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
 <p class="doc__note">Mosaid affiche un résumé mensuel de TVA collectée et déductible par taux (20 %, 10 %, 0 %) pour votre comptable, mais ne dépose pas vos déclarations sur SIMPL-TVA et ne calcule pas automatiquement la retenue à la source.</p>`,
       },
     ],
@@ -139,61 +142,38 @@ const GUIDES = [
       ['Une offre de travaux à -21 % sous l’estimation peut-elle être retenue ?', 'Non : sous le décret 2-22-431, toute offre de travaux inférieure de plus de 20 % à l’estimation du maître d’ouvrage est écartée comme anormalement basse.'],
     ],
   },
-  {
-    file: 'guides/revision-prix-marches-btp-index-bat6.html',
-    lang: 'fr',
-    updated,
-    parent: 'guides/index.html',
-    crumb: 'Révision des prix BTP (BAT6)',
-    article: true,
-    title: 'Révision des prix marchés publics Maroc (index BAT6) | Mosaid',
-    description: 'Guide chiffré de la révision des prix des marchés BTP au Maroc (arrêté 3-302-15) : formule P/P0, index BAT6, BAT1 et TP, et impact sur vos décomptes.',
-    h1: 'Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)',
-    lead: 'Comment appliquer la formule de révision des prix prévue dans votre CPS sur un marché de travaux pluriannuel au Maroc, avec un exemple chiffré sur l’index BAT6.',
-    card: ['Révision des prix BTP & BAT6', 'Arrêté 3-302-15, formule P/P0, index BAT6/BAT1/TP et exemple chiffré.'],
-    related: ['logiciel-btp-suivi-chantier.html', 'outils/calculateur-retenue-garantie-btp.html', 'articles/revision-prix-marches-publics-travaux.html'],
-    sections: [
-      {
-        id: 'formule',
-        h2: 'La formule réglementaire P / P0 (arrêté n° 3-302-15)',
-        toc: 'Formule P/P0',
-        body: `<p>Pour les marchés publics de travaux à prix révisables, la révision des prix marchés publics Maroc s’appuie sur l’arrêté du Chef du gouvernement n° 3-302-15 et les index mensuels publiés par le ministère de l’Équipement (tels que <strong>BAT6</strong> pour le bâtiment tous corps d’état, <strong>BAT1</strong> ou les index <strong>TP</strong>).</p>
-<p>La formule type est : <strong>P / P0 = k + a × (BAT6 / BAT6₀)</strong>, où <em>k</em> est la partie fixe (souvent 0,15) et <em>a</em> le coefficient pondérateur (souvent 0,85, avec k + a = 1). BAT6₀ correspond à l’index du mois de la date limite de remise des offres, et BAT6 à celui du mois d’exécution des travaux.</p>`,
-      },
-      {
-        id: 'exemple',
-        h2: 'Exemple chiffré sur l’index BAT6',
-        toc: 'Exemple chiffré',
-        body: `<p>Supposons un décompte de travaux HT de <strong>500 000 DH</strong>, avec la formule <code>0,15 + 0,85 × (BAT6 / BAT6₀)</code>, un index de base BAT6₀ = 180,0 et un index du mois d’exécution BAT6 = 189,0 :</p>
-<ul><li>Coefficient : <code>0,15 + 0,85 × (189,0 / 180,0) = 0,15 + 0,8925 = 1,0425</code> (soit +4,25 %).</li><li>Montant HT révisé : <code>500 000 × 1,0425 = 521 250 DH HT</code> (+21 250 DH de révision).</li></ul>
-<p>Pensez ensuite à intégrer la TVA et la retenue de garantie (7 % CCAG-T) avec notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie BTP</a>.</p>`,
-      },
-    ],
-    faq: [
-      ['Où trouver les valeurs officielles des index BAT6, BAT1 et TP ?', 'Les index globaux mensuels sont publiés officiellement par le ministère de l’Équipement et de l’Eau au Maroc.'],
-      ['Un marché à prix ferme peut-il faire l’objet d’une révision des prix ?', 'Non, sauf dispositions exceptionnelles prévues par la réglementation (variation du taux de TVA par exemple). Seuls les marchés stipulés à prix révisables dans le CPS appliquent la formule d’indexation.'],
-    ],
-  },
+  // The price revision reference page (French and Arabic) lives in revision-page.mjs.
+  ...revisionPages,
   {
     file: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-17',
     parent: 'guides/index.html',
+    alternates: { ar: 'guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html' },
     crumb: 'Guide LCN et chèques Maroc',
     article: true,
-    title: 'LCN et chèques au Maroc : aval, escompte et impayés | Mosaid',
-    description: 'Guide complet de la lettre de change normalisée (LCN) et du chèque au Maroc : mentions obligatoires, aval, escompte, prorogation et incidents Bank Al-Maghrib.',
-    h1: 'Gestion des LCN (lettres de change normalisées) et chèques au Maroc',
-    lead: 'Maîtrisez le cycle complet de vos effets de commerce et chèques au Maroc : mentions obligatoires, aval, escompte, prorogation d’échéance et gestion des incidents Bank Al-Maghrib.',
-    card: ['Guide LCN & chèques Maroc', 'Mentions obligatoires, aval, escompte, prorogation et impayés BAM.'],
-    related: ['logiciel-cheques-lcn-maroc.html', 'modeles/modele-echeancier-cheques-lcn-excel.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    title: 'Chèque et LCN au Maroc : règles, rejet et recours | Mosaid',
+    description: 'Chèque rejeté ou LCN impayée : présentation sous 20 jours ou 5 jours ouvrables, protêt, mise en demeure de 30 jours (loi 71-24) et recours du porteur.',
+    h1: 'Chèque et LCN au Maroc : règles, rejet et recours du porteur',
+    lead: 'Un chèque se présente dans les 20 jours de sa date ; une LCN, le jour de l’échéance ou l’un des cinq jours ouvrables suivants. En cas de rejet, gardez le justificatif de la banque, faites dresser le protêt de la LCN dans les cinq jours ouvrables et agissez avant la prescription. Voici les règles, l’aval, l’escompte et les recours.',
+    card: ['Chèque et LCN : rejet et recours', 'Délais de présentation, protêt, mise en demeure, prescription, aval et escompte.'],
+    related: ['articles/cheques-lcn-portefeuille.html', 'logiciel-cheques-lcn-maroc.html', 'modeles/modele-echeancier-cheques-lcn-excel.html'],
     sections: [
       {
         id: 'regles-lcn',
-        h2: 'Chèque vs LCN Maroc (lettre de change normalisée)',
-        toc: 'Chèque vs LCN',
-        body: `<p>Au Maroc, le chèque est un instrument de paiement payable à vue (il ne sert pas légalement d’instrument de crédit), tandis que la <strong>LCN Maroc (lettre de change normalisée)</strong> permet d’accorder un délai de paiement à une date d’échéance précise.</p>
+        h2: 'Les règles : chèque, LCN, aval et escompte',
+        toc: 'Règles',
+        body: `<p>Au Maroc, le chèque est un instrument de paiement payable à vue (il ne sert pas légalement d’instrument de crédit), tandis que la <strong>LCN Maroc (lettre de change normalisée)</strong> permet d’accorder un délai de paiement à une date d’échéance précise. Ce qu’est une LCN et comment la contrôler à la réception est expliqué dans notre article <a href="articles/cheques-lcn-portefeuille.html">LCN banque : définition, délais et impayés</a>.</p>
 <ul><li><strong>Aval :</strong> garantie donnée par un tiers (ou une banque) qui s’engage solidairement au paiement de la LCN à l’échéance.</li><li><strong>Escompte :</strong> cession de la LCN à votre banque avant échéance pour obtenir de la trésorerie immédiate moyennant agios.</li><li><strong>Prorogation :</strong> report exceptionnel de l’échéance demandé par écrit avant la présentation en banque afin d’éviter un incident de paiement.</li></ul>`,
+      },
+      {
+        id: 'rejet',
+        h2: 'Chèque ou LCN rejeté : délais et recours du porteur',
+        toc: 'Rejet et recours',
+        body: `<p>Les délais ci-dessous viennent du code de commerce (loi n° 15-95), dans sa version modifiée par la loi n° 71-24 publiée au Bulletin officiel fin janvier 2026, d’après le texte consolidé de la Présidence du ministère public. Ils courent vite : notez-les dès la remise en banque.</p>
+<table><thead><tr><th>Situation</th><th>Délai ou règle</th></tr></thead><tbody><tr><td>Chèque émis et payable au Maroc : présentation</td><td>20 jours à compter de la date portée</td></tr><tr><td>Chèque sans provision : avant les poursuites</td><td>Mise en demeure du tireur, qui dispose de 30 jours pour régulariser</td></tr><tr><td>Provision insuffisante</td><td>La banque tirée propose un paiement à hauteur de la somme disponible ; le porteur ne peut pas le refuser (article 273)</td></tr><tr><td>Porteur d’un chèque contre le tireur et les endosseurs</td><td>1 an après l’expiration du délai de présentation (article 295)</td></tr><tr><td>LCN à date fixe : présentation</td><td>Le jour de l’échéance ou l’un des cinq jours ouvrables suivants</td></tr><tr><td>LCN impayée : protêt faute de paiement</td><td>Dans les cinq jours ouvrables suivant le jour de paiement</td></tr><tr><td>Porteur d’une LCN contre les endosseurs et le tireur</td><td>1 an à compter du protêt ou, avec clause sans frais, de l’échéance</td></tr><tr><td>Action contre le tiré qui a accepté la LCN</td><td>3 ans à compter de l’échéance</td></tr></tbody></table>
+<p>En pratique, le jour du rejet : conservez le justificatif remis par la banque, prévenez le commercial, demandez le protêt de la LCN sans attendre et envoyez une relance écrite. Un chèque ne peut faire l’objet d’une opposition qu’en cas de perte, de vol, d’utilisation frauduleuse, de falsification ou de redressement ou liquidation judiciaire du porteur : un litige commercial se règle à part. Pour un dossier ancien ou contesté, faites-vous conseiller par un avocat.</p>`,
       },
       {
         id: 'incidents',
@@ -205,7 +185,62 @@ const GUIDES = [
     ],
     faq: [
       ['Quelle est la principale différence entre un chèque et une LCN au Maroc ?', 'Le chèque est payable à vue dès sa présentation en banque, alors que la LCN comporte une date d’échéance future permettant un crédit fournisseur encadré.'],
+      ['Que faire quand une LCN revient impayée ?', 'Conservez le justificatif de la banque et faites dresser le protêt dans les cinq jours ouvrables suivant le jour de paiement : sans protêt utile, vous pouvez perdre vos recours contre les endosseurs et le tireur.'],
       ['Comment éviter les rejets matériels sur les chèques et LCN émis ?', 'En veillant à la concordance exacte entre le montant en chiffres et en lettres (en français ou en arabe) et en utilisant une impression calibrée sur vos formules bancaires.'],
+    ],
+    sources: [
+      'Loi n° 15-95 formant code de commerce — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/a923fb5e-ae74-423e-b5d1-78be1d281d89/Dahir+1-96-83+code+de+commerce.pdf?MOD=AJPERES — consulté le 2026-11-27',
+      'مدونة التجارة وفق آخر تعديلات القانون رقم 71.24 (code de commerce consolidé, version arabe, février 2026, art. 273, 295, 316) — Présidence du ministère public — https://www.pmp.ma/wp-content/uploads/2025/09/%D9%85%D8%AF%D9%88%D9%86%D8%A9-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%86%D8%B3%D8%AE%D8%A9-%D9%86%D9%87%D8%A7%D8%A6%D9%8A%D8%A9-2.pdf — consulté le 2026-11-27',
+    ],
+  },
+  // Arabic twin of the cheque and LCN guide (SEO plan step 5): rules, rejection and recourse. The article
+  // articles/ar-cheques-lcn-portefeuille.html answers the other search ("what is an LCN").
+  {
+    file: 'guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html',
+    lang: 'ar',
+    updated: '2026-12-17',
+    parent: 'ar-cheques-lcn.html',
+    alternates: { fr: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html' },
+    crumb: 'رفض الشيك والكمبيالة',
+    article: true,
+    title: 'رفض الشيك أو الكمبيالة LCN بالمغرب: الآجال والرجوع | Mosaid',
+    description: 'شيك مرفوض أو كمبيالة LCN غير مؤداة: التقديم خلال 20 يوماً أو 5 أيام عمل، والاحتجاج، وإعذار 30 يوماً (القانون 71.24)، وحق الحامل في الرجوع.',
+    h1: 'الشيك والكمبيالة (LCN) بالمغرب: القواعد والرفض وحق الرجوع',
+    lead: 'يُقدَّم الشيك للأداء داخل 20 يوماً من تاريخه، وتُقدَّم الكمبيالة (LCN) يوم استحقاقها أو في أحد أيام العمل الخمسة الموالية. فإذا رُفض الأداء، احتفظ بالوثيقة التي يسلمها لك البنك، واطلب إقامة احتجاج عدم الوفاء على الكمبيالة داخل أيام العمل الخمسة، وتحرّك قبل التقادم. إليك القواعد، والضمان الاحتياطي، والخصم، وطرق الرجوع.',
+    card: ['رفض الشيك والكمبيالة: الآجال والرجوع', 'آجال التقديم، والاحتجاج، والإعذار، والتقادم، والضمان الاحتياطي والخصم.'],
+    related: ['articles/ar-cheques-lcn-portefeuille.html', 'ar-cheques-lcn.html', 'articles/ar-delais-paiement-relance-impayes.html'],
+    sections: [
+      {
+        id: 'qawaid',
+        h2: 'القواعد: الشيك والكمبيالة والضمان الاحتياطي والخصم',
+        toc: 'القواعد',
+        body: `<p>في المغرب، الشيك أداة أداء تُستحق بمجرد الاطلاع، ولا يُعدّ قانوناً أداة ائتمان. أما <strong>الكمبيالة الموحدة (<bdi dir="ltr">LCN</bdi>)</strong>، أي <bdi dir="ltr" lang="fr">lettre de change normalisée</bdi>، فتمنح الزبون أجلاً للأداء إلى تاريخ استحقاق محدد. ما هي <bdi dir="ltr">LCN</bdi> وكيف تتحقق منها عند استلامها؟ الجواب في مقالنا <a href="articles/ar-cheques-lcn-portefeuille.html">LCN بالعربية: معنى الكمبيالة الموحدة وآجالها في البنك</a>.</p>
+<ul><li><strong>الضمان الاحتياطي (<bdi dir="ltr" lang="fr">aval</bdi>):</strong> يلتزم به شخص من الغير أو بنك، فيضمن على وجه التضامن أداء الكمبيالة عند استحقاقها.</li><li><strong>الخصم (<bdi dir="ltr" lang="fr">escompte</bdi>):</strong> تنقل الكمبيالة إلى بنكك قبل استحقاقها فتحصل على السيولة فوراً، مقابل فوائد الخصم وعمولاته.</li><li><strong>تمديد الاستحقاق (<bdi dir="ltr" lang="fr">prorogation</bdi>):</strong> تأجيل استثنائي لتاريخ الاستحقاق يُطلب كتابةً قبل تقديم الكمبيالة إلى البنك، تفادياً لعارض أداء.</li></ul>`,
+      },
+      {
+        id: 'rafd',
+        h2: 'شيك أو كمبيالة مرفوضة: الآجال وحق الحامل في الرجوع',
+        toc: 'الرفض والرجوع',
+        body: `<p>الآجال التالية مأخوذة من مدونة التجارة (القانون رقم 15.95) كما عدّلها القانون رقم 71.24 المنشور في الجريدة الرسمية أواخر يناير 2026، حسب النص المحيَّن الذي نشرته رئاسة النيابة العامة. وهي آجال تمضي بسرعة، فدوّنها يوم الإيداع في البنك.</p>
+<table><thead><tr><th>الوضعية</th><th>الأجل أو القاعدة</th></tr></thead><tbody><tr><td>شيك صادر ومستحق الأداء بالمغرب: التقديم</td><td><bdi dir="ltr">20</bdi> يوماً من التاريخ المبيَّن فيه</td></tr><tr><td>شيك بدون مؤونة: قبل المتابعة</td><td>إعذار الساحب، وله <bdi dir="ltr">30</bdi> يوماً لتسوية وضعيته</td></tr><tr><td>مؤونة غير كافية</td><td>يعرض البنك المسحوب عليه أداء المبلغ المتوفر، ولا يحق للحامل رفضه (المادة 273)</td></tr><tr><td>رجوع حامل الشيك على الساحب والمظهرين</td><td>سنة من انقضاء أجل التقديم (المادة 295)</td></tr><tr><td>كمبيالة مستحقة في تاريخ محدد: التقديم</td><td>يوم الاستحقاق أو أحد أيام العمل الخمسة الموالية</td></tr><tr><td>كمبيالة غير مؤداة: احتجاج عدم الوفاء</td><td>داخل أيام العمل الخمسة الموالية ليوم الأداء</td></tr><tr><td>رجوع حامل الكمبيالة على المظهرين والساحب</td><td>سنة من تاريخ الاحتجاج، أو من تاريخ الاستحقاق إذا تضمنت شرط الرجوع بدون مصاريف</td></tr><tr><td>دعوى ضد المسحوب عليه الذي قبل الكمبيالة</td><td><bdi dir="ltr">3</bdi> سنوات من تاريخ الاستحقاق</td></tr></tbody></table>
+<p>عملياً، يوم الرفض: احتفظ بالوثيقة التي يسلمها البنك، وأخبر المكلف بالزبون، واطلب إقامة احتجاج عدم الوفاء على الكمبيالة دون انتظار، وأرسل تذكيراً كتابياً. ولا يُقبل التعرض على الشيك إلا في حالات الضياع أو السرقة أو الاستعمال التدليسي أو التزوير، أو التسوية أو التصفية القضائية للحامل؛ أما النزاع التجاري فيُعالَج بمعزل عن ذلك. وفي ملف قديم أو متنازع عليه، استشر محامياً.</p>`,
+      },
+      {
+        id: 'awarid',
+        h2: 'عوارض الأداء لدى بنك المغرب وتتبع الأوراق التجارية',
+        toc: 'العوارض والتتبع',
+        body: `<p>إذا رجع شيك أو كمبيالة دون أداء لانعدام المؤونة أو عدم كفايتها، يُصرَّح بذلك لدى المصلحة المركزية لعوارض الأداء التابعة لبنك المغرب، وقد يؤدي ذلك إلى المنع البنكي من إصدار الشيكات.</p>
+<p>لذلك فالتتبع الدقيق للأوراق التجارية ضرورة لا ترف. ابدأ بـ<a href="modeles/modele-echeancier-cheques-lcn-excel.html">نموذج Excel لجدولة الشيكات والكمبيالات</a> (بالفرنسية)، أو انتقل إلى <a href="ar-cheques-lcn.html">وحدة الشيكات والكمبيالات في Mosaid</a>: محفظة واردة وصادرة، وجداول الإيداع، والسندات غير المؤداة، وطباعة مضبوطة على مطبوعات البنك. ولا يشمل العرض الحالي الخصم ولا التظهير.</p>`,
+      },
+    ],
+    faq: [
+      ['ما الفرق الأساسي بين الشيك والكمبيالة (LCN) بالمغرب؟', 'الشيك يُؤدّى بمجرد تقديمه إلى البنك، أما الكمبيالة فتحمل تاريخ استحقاق لاحقاً، فتسمح بأجل أداء منظَّم للزبون.'],
+      ['ماذا أفعل إذا رجعت الكمبيالة دون أداء؟', 'احتفظ بالوثيقة التي يسلمها البنك، واطلب إقامة احتجاج عدم الوفاء داخل أيام العمل الخمسة الموالية ليوم الأداء: بدون احتجاج في وقته، قد تفقد حق الرجوع على المظهرين والساحب.'],
+      ['كيف أتفادى رفض الشيكات والكمبيالات التي أصدرها لأسباب شكلية؟', 'بالتأكد من التطابق التام بين المبلغ بالأرقام والمبلغ بالحروف (بالعربية أو بالفرنسية)، وباستعمال طباعة مضبوطة على مطبوعات البنك.'],
+    ],
+    sources: [
+      'مدونة التجارة، القانون رقم 15.95 (بالفرنسية) — الخزينة العامة للمملكة — https://www.tgr.gov.ma/wps/wcm/connect/a923fb5e-ae74-423e-b5d1-78be1d281d89/Dahir+1-96-83+code+de+commerce.pdf?MOD=AJPERES — اطلع عليه في 2026-11-27',
+      'مدونة التجارة وفق آخر تعديلات القانون رقم 71.24 (فبراير 2026، المواد 273 و295 و316) — رئاسة النيابة العامة — https://www.pmp.ma/wp-content/uploads/2025/09/%D9%85%D8%AF%D9%88%D9%86%D8%A9-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%86%D8%B3%D8%AE%D8%A9-%D9%86%D9%87%D8%A7%D8%A6%D9%8A%D8%A9-2.pdf — اطلع عليه في 2026-11-27',
     ],
   },
   {
@@ -267,8 +302,8 @@ const HUB = {
   <li><a class="outils-card" href="guides/loi-69-21-delais-paiement-simpl-maroc.html"><span class="outils-card__tag">Délais de paiement</span><strong>Loi 69-21 et déclaration trimestrielle SIMPL</strong><span>Seuil de 2 MDH, calcul des amendes BAM + 0,85 %/mois et pièges à éviter.</span></a></li>
   <li><a class="outils-card" href="guides/tva-maroc-2026-retenue-source-timbre.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>TVA 2026 (20 % / 10 %), RAS TVA et timbre 0,25 %</strong><span>Fin du 7 % et 14 %, retenue à la source et paiement en espèces.</span></a></li>
   <li><a class="outils-card" href="guides/marches-publics-tpme-offre-basse-enregistrement.html"><span class="outils-card__tag">Décret 2-22-431</span><strong>Marchés réservés TPME (30 %) et offre basse</strong><span>Quota TPME, seuils 20 % / 25 % et enregistrement à 0,1 %.</span></a></li>
-  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Révision des prix BTP (arrêté 3-302-15 &amp; BAT6)</strong><span>Formule P/P0, index BAT6 / BAT1 / TP et exemple chiffré.</span></a></li>
-  <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Gestion des LCN et chèques au Maroc</strong><span>Aval, escompte, prorogation et incidents Bank Al-Maghrib.</span></a></li>
+  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Index de révision des prix 2026 (BAT6, TR, OA)</strong><span>Barème d’indexation officiel par mois, calculateur et modèle Excel.</span></a></li>
+  <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Chèque et LCN au Maroc : règles, rejet et recours</strong><span>Délais de présentation, protêt, recours, aval, escompte et incidents Bank Al-Maghrib.</span></a></li>
   <li><a class="outils-card" href="guides/paie-marocaine-2026-cnss-amo-damancom.html"><span class="outils-card__tag">Paie &amp; Social</span><strong>Paie marocaine 2026 : CNSS, AMO et Damancom</strong><span>Barème IR 2026, prime d’ancienneté, STC et fichier BDS.</span></a></li>
 </ul>`,
     },

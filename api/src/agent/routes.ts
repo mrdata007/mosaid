@@ -1,3 +1,4 @@
+import { exhausted } from '../ai/credits.js';
 import { PassThrough } from 'node:stream';
 import { isPayrollOp, isPlanReadOp, WEB_HEADER, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -10,7 +11,10 @@ import { bearerToken, cookieValue, type WebCookies } from '../http.js';
 import { REGISTRY } from '../registry/index.js';
 import { decideAction } from './decide.js';
 import { createAgentGateway } from './gateway.js';
-import { AgentMessage, claimTurn, currentThread, runTurn, type Emit, type Tools } from './loop.js';
+import { AgentMessage, TurnExhausted, claimTurn, currentThread, runTurn, type Emit, type Tools } from './loop.js';
+import { documentTools } from './tools/document/index.js';
+import { financeTools } from './tools/finance/index.js';
+import type { FinanceRuntime } from './tools/finance/runtime.js';
 import { salesTools } from './tools/erp/index.js';
 import { AGENT_BUDGETS, assertNoTenantFields, opsNeedPin, type ToolDef } from './types.js';
 
@@ -18,14 +22,14 @@ const decisionBody=z.strictObject({agentVersion:z.literal(1),clientEventId:z.uui
 const params=z.strictObject({id:z.uuid()});
 
 export function agentTools(exec:ExecDeps,additional:readonly ToolDef<any>[]=[]):Tools {
-  const sales=salesTools({
+  const runtime: FinanceRuntime = {
     read:(ctx,work)=>runBatch({...exec,aiChannel:true},ctx.token,{name:'agent.read',stepUp:false,shop:false},{},work,{
       commit:false,requireFullPlan:true,allowEntry:entry=>REGISTRY.get(entry.op.name)===entry && isPlanReadOp(entry.op.name)
         && !isPayrollOp(entry.op.name) && !opsNeedPin([entry.op.name]),
     }),
-  });
+  };
   const tools=new Map<string,ToolDef<any>>();
-  for(const tool of [...Object.values(sales),...additional]){
+  for(const tool of [...Object.values(salesTools(runtime)),...Object.values(documentTools(runtime)),...Object.values(financeTools(runtime)),...additional]){
     assertNoTenantFields(tool.input,tool.name);
     if(tools.has(tool.name) || !tool.ops.length || opsNeedPin(tool.ops)) throw new Error('agent_tool_policy');
     for(const name of tool.ops){
@@ -78,8 +82,14 @@ export function registerAgentRoutes(app:FastifyInstance,exec:ExecDeps,config:Con
     if(!parsed.success) throw new ApiError(400,'invalid_input');
     const cancelled=new AbortController();
     const signal=AbortSignal.any([cancelled.signal,AbortSignal.timeout(AGENT_BUDGETS.turnTimeoutMs)]);
-    const claim=await claimTurn(exec,token,parsed.data);
-    const {ask,takeMetrics}=createAgentGateway(config,exec,token,signal,testRouter);
+    let claim;
+    try {
+      claim=await claimTurn(exec,token,parsed.data);
+    } catch (error) {
+      if (error instanceof TurnExhausted) return exhausted(reply,error.balance);
+      throw error;
+    }
+    const {ask,takeMetrics}=createAgentGateway(config,exec,token,signal,testRouter,claim.balance);
     const stream=new PassThrough();
     reply.raw.once('close',()=>cancelled.abort());
     const emit:Emit=(event,data)=>{

@@ -1,0 +1,42 @@
+.o-pick-lines,
+.o-pick-move {
+  display: grid;
+  gap: var(--mo-s-3);
+  margin-block: var(--mo-s-3);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-pick-lines {
+  padding-inline-start: var(--mo-s-6);
+}
+
+.o-pick-move {
+  padding: 0;
+  border: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.o-pick-move label {
+  display: grid;
+  gap: var(--mo-s-1);
+  min-inline-size: 0;
+}
+
+.o-pick-move :is(select, input, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-radius: var(--mo-r-md);
+  border: var(--o-hairline) solid var(--mo-line);
+  padding: var(--mo-s-2) var(--mo-s-3);
+  background: var(--mo-surface);
+  color: var(--mo-text);
+  font: inherit;
+}
+
+.o-pick-move :is(select, input, textarea, button) {
+  min-block-size: var(--design-hit);
+  @media (width < 48em), (pointer: coarse) {
+    min-block-size: var(--mo-s-10);
+  }
+}

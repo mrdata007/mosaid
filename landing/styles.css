@@ -515,9 +515,10 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .mpanel > a.btn { position: sticky; bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 16px 20px; border: 0; border-radius: 14px; text-align: center; font: 600 18px/1.2 var(--head); box-shadow: 0 10px 24px rgba(59, 43, 245, .28); }
   .mpanel > a.btn::after { content: "→"; font-size: 20px; line-height: 1; }
   html[dir="rtl"] .mpanel > a.btn::after { content: "←"; }
-  .announce a { font-size: 13px; min-height: 30px; }
+  .announce a { font-size: 13px; min-height: 30px; line-height: 1.3; text-wrap: balance; }
+  .announce a .icon { flex-shrink: 0; }
   .hide-s { display: none; }
-  .hero { padding-top: calc(var(--nav-h) + 50px); }
+  .hero { padding-top: calc(var(--nav-h) + 66px); }
   .hero__inner { padding-block: 14px 0; min-height: 440px; }
   .badge { font-size: 12px; }
   .hero__h1 { margin-top: 16px; }

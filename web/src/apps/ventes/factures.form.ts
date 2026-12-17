@@ -44,7 +44,7 @@ import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReview
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
 import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
-import { CreditSendDialog, InvoiceSendDialog } from './send-document';
+import { CreditSendDialog, InvoiceSendDialog } from './sales-mail-dialog';
 import { CreditPaymentDialog } from './credit-payment';
 import { InvoiceDueStrip } from './factures.due';
 import { InvoiceEntries, InvoiceInformation } from './InvoiceSources';

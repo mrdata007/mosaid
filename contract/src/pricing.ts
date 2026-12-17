@@ -57,11 +57,11 @@ export const AiCreditStatus = z.strictObject({
   const tier = PRICING_TIERS[s.currentTier];
   const state = s.pctUsed === 100 ? 'exhausted' : s.pctUsed >= PRICING_TERMS.warningPercent ? 'warning_80' : 'ok';
   // The private spend cap can advance the public meter, never lower it.
-  const minimum = s.totalCredits === 0 ? 100 : Number(100n * BigInt(s.usedCredits) / BigInt(s.totalCredits));
+  // A downgrade can reduce the allowance below audited usage. Only the percentage is capped.
+  const minimum = s.usedCredits >= s.totalCredits ? 100 : Number(100n * BigInt(s.usedCredits) / BigInt(s.totalCredits));
   const reject = (field: string) => ctx.addIssue({ code: 'custom', path: [field], message: 'Inconsistent credit status' });
   if (s.baseCredits !== tier.baseCredits) reject('baseCredits');
   if (s.totalCredits !== s.baseCredits + s.bonusCredits + s.rolloverCredits) reject('totalCredits');
-  if (s.usedCredits > s.totalCredits) reject('usedCredits');
   if (s.pctUsed < minimum) reject('pctUsed');
   if (s.throttleState !== state) reject('throttleState');
   if (s.xhighAllowed && (!tier.xhighAllowed || state !== 'ok')) reject('xhighAllowed');

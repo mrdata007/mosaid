@@ -15,6 +15,12 @@
   [data-customer] .o-list-view.o-mp-reco {
     overflow: auto;
 
+    /* The whole list scrolls here. The filters must keep their own height
+       when the rows below are taller than the viewport. */
+    @media (width >= 48em) {
+      > .o-status-tabs { flex-shrink: 0; }
+    }
+
     > .o-content {
       flex: 1 0 auto;
       overflow: visible;
@@ -1009,6 +1015,14 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
 
 .o-list__expand:hover {
   color: var(--o-color-text);
+}
+
+/* A phone held sideways can use the desktop list without a mouse. */
+@media (pointer: coarse), (width < 48em) {
+  html[data-customer] .o-action-manager :is(.o-list__expand, .o-pager__buttons > .o-pager__btn) {
+    min-inline-size: var(--design-target);
+    min-block-size: var(--design-target);
+  }
 }
 
 .o-list__expand-cell {

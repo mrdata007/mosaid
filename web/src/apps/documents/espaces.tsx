@@ -3,7 +3,7 @@
 // the folder's tag categories are drive_tags.list rows with its folderId (save_category). Every write needs
 // drive.manage (the server checks it again). System folders (Société, Ventes, Achats, RH, …) keep their place:
 // the parent field is read only for them, archive is not offered.
-// Not in the database: the "Actions N" smart button (workflow rules, DO-21: stub), the Actif toggle of the
+// Not in the database: the Actif toggle of the
 // list (archive is a gear action), the rules per folder in the list (drive_folders.list has no access: the two
 // group columns are replica-only stubs; gap A-DO-2), deleting a tag category (no op: refused in plain words).
 import { folderLabel } from './folder-label';
@@ -251,7 +251,10 @@ export const ESPACE_FORM: FormDef<Espace, EspaceDraft, CatLine> = {
   extraSteps: [],
   actions: () => [],
   smartButtons: (r) => [
-    { id: 'actions', labelKey: k('espaces.smart.actions'), count: null, icon: 'swap', stub: true },
+    ...(r.level === 'write' && !r.archived ? [{
+      id: 'actions', labelKey: k('espaces.smart.actions'), count: null, icon: 'swap' as const,
+      to: `/a/documents/actions?ws=${r.id}`, needs: MANAGE,
+    }] : []),
     { id: 'documents', labelKey: k('espaces.smart.documents'), count: r.documentCount, icon: 'document', to: `/a/documents/documents?ws=${r.id}` },
   ],
   gear: (r) =>

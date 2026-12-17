@@ -414,6 +414,76 @@ describe('accounting.dashboard and the open sums of the lists', () => {
     expect(list.totals.openCentimes).toBe(160000);
   });
 
+  it('keeps charts opt-in and totals the same outstanding centimes for each authorized side', async () => {
+    type Due = Record<string, string>;
+    type Point = { asOf: string; cashCentimes: string | null; bankCentimes: string | null; bankAsOf: string | null };
+    type Figures = { charts: { sales: Due | null; bills: Due | null; positions: Point[] | null } };
+    const read = (role: Role) => data<Figures>('accounting.dashboard', tok(D, role), { includeCharts: true });
+    const total = (series: Due) => Object.values(series).reduce((sum, value) => sum + BigInt(value), 0n);
+    expect(await data('accounting.dashboard', tok(D, 'owner'))).not.toHaveProperty('charts');
+    const { charts } = await read('owner');
+    expect(total(charts.sales!)).toBe(160000n); // one partial settlement, no draft
+    expect(total(charts.bills!)).toBe(0n); // the only bill is proposed
+    expect(charts.positions).toHaveLength(6);
+    expect(charts.positions?.at(-1)).toEqual({
+      asOf: await dbToday(t), cashCentimes: null, bankCentimes: null, bankAsOf: null,
+    });
+    expect((await read('finance')).charts.positions).toEqual(charts.positions);
+    expect((await read('ventes')).charts).toMatchObject({ sales: charts.sales, bills: null, positions: null });
+    expect((await read('achats')).charts).toMatchObject({ sales: null, bills: charts.bills, positions: null });
+    expect((await read('checker')).charts).toMatchObject({ sales: null, bills: null, positions: null });
+    expect((await op('accounting.dashboard', 'shop', { includeCharts: true })).status).toBe(403);
+  });
+
+  it('uses each Monday boundary, the prior Sunday and the actual posted date after applying customer terms', async () => {
+    const company = await seedInvoicing(t, 'TEST Dashboard dates', { live: true });
+    await t.asUser(company.as('owner'), q => q('SELECT app.set_company_prices_include_vat(false)'));
+    const today = new Date(`${await dbToday(t)}T00:00:00Z`);
+    const monday = today.getTime() - ((today.getUTCDay() + 6) % 7) * 86400000;
+    const day = (offset: number) => new Date(monday + offset * 86400000).toISOString().slice(0, 10);
+    const dates = [-8, -7, -1, 0, 6, 7, 13, 14, 20, 21];
+    for (const [i, offset] of dates.entries()) {
+      await postedInvoice(company, [{ ...LINE, qty: i + 1 }], day(-9), day(offset));
+    }
+    const read = () => data('accounting.dashboard', tok(company, 'owner'), { includeCharts: true });
+    expect(await read()).toMatchObject({
+      sales: { unpaid: { count: 10, centimes: 3300000 } },
+      charts: { sales: {
+        earlier: '60000', lastWeek: '300000', thisWeek: '540000', nextWeek: '780000',
+        week2: '1020000', later: '600000', undated: '0',
+      } },
+    });
+    // seedInvoicing gives the customer 30 days. An omitted due date resolves to Monday + 21 on posting.
+    const finalId = await postedInvoice(company, [{ ...LINE, qty: 11 }], day(-9), null);
+    await t.asAdmin(async q => {
+      expect(await q('SELECT due_date::text AS due FROM invoices WHERE company_id=$1 AND id=$2',
+        [company.co.companyId, finalId])).toEqual([{ due: day(21) }]);
+    });
+    const buyer = tok(company, 'achats');
+    for (const [index, dueDate] of [null, day(7)].entries()) {
+      const fileId = randomUUID();
+      await t.asUser(company.as('achats'), q => q("SELECT app.register_file($1, 'document', 'application/pdf', 1000, $2)",
+        [fileId, String(index + 1).repeat(64)]));
+      const { id } = await data<{ id: string }>('bills.propose', buyer, {
+        clientEventId: randomUUID(), fileId, kind: 'invoice',
+        header: { supplierId: company.p.supplier, supplierRef: 'DUE-' + index, invoiceDate: day(-9), dueDate,
+          totalCentimes: 12000, vatCentimes: 2000 },
+        lines: [{ description: 'TEST', qty: 1, lineTotalCentimes: 12000, vatCentimes: 2000, vatRateBp: 2000 }],
+      });
+      await data('bills.confirm', buyer, { clientEventId: randomUUID(), billId: id });
+    }
+    const dashboard = await data('accounting.dashboard', tok(company, 'owner'), { includeCharts: true });
+    expect(dashboard).toMatchObject({
+      sales: { unpaid: { count: 11, centimes: 3960000 } },
+      charts: { sales: {
+        earlier: '60000', lastWeek: '300000', thisWeek: '540000', nextWeek: '780000',
+        week2: '1020000', later: '1260000', undated: '0',
+      }, bills: {
+        earlier: '12000', lastWeek: '0', thisWeek: '0', nextWeek: '12000', week2: '0', later: '0', undated: '0',
+      } },
+    });
+  });
+
   it('sections follow the permissions: ventes (sales only), achats (bills only), checker (none), finance (all); shop -> 403', async () => {
     const shape = async (role: Role) => {
       const d = await data<Dash>('accounting.dashboard', tok(D, role));

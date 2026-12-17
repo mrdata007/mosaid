@@ -26,6 +26,9 @@ import {
   driveDocumentsUnlink,
   driveEventsList,
   driveFoldersArchive,
+  driveActionsList,
+  driveActionsSave,
+  driveActionsRun,
   driveFoldersGet,
   driveFoldersList,
   driveFoldersMove,
@@ -101,6 +104,25 @@ export const DRIVE_ENTRIES = [
     params: (i) => [i.id],
     guard: { permission: 'drive.view' },
     map: (rows) => col(rows, 'folder') as never,
+  }),
+
+  registerOp(driveActionsList, {
+    sql: `SELECT app.drive_workspace_actions($1,$2) AS list`,
+    params: (i) => [i.folderId, i.config],
+    guard: { anyOf: ['drive.manage', 'drive.upload'] },
+    map: (rows) => arr(rows, 'list'),
+  }),
+  registerOp(driveActionsSave, {
+    sql: `SELECT app.drive_save_workspace_action_once($1,$2,$3,$4,$5,$6,$7,$8)::text AS id`,
+    params: (i) => [i.clientEventId, i.folderId, i.id, i.revision, i.label, i.destinationId, i.tagId, i.enabled],
+    guard: { permission: 'drive.manage' },
+    map: idOf,
+  }),
+  registerOp(driveActionsRun, {
+    sql: `SELECT app.drive_run_workspace_action_once($1,$2,$3,$4)::text AS id`,
+    params: (i) => [i.clientEventId, i.documentId, i.actionId, i.revision],
+    guard: { permission: 'drive.upload' },
+    map: idOf,
   }),
 
   registerOp(driveFoldersSave, {

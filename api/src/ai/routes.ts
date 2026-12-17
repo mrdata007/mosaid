@@ -1,3 +1,4 @@
+import { creditStatus, exhausted } from './credits.js';
 // POST /v1/ai/tender-read  { clientEventId, tenderId, documentIds }  -> { proposalId, status, replay }
 // POST /v1/ai/tender-go    { clientEventId, tenderId }               -> { proposalId, status, replay }
 // (0140 / 0141, Marchés AI; REVIEW STOP: AI path + company data + outside text.)
@@ -252,6 +253,9 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     if (!body.success) return reply.code(400).send({ code: 'invalid_input' });
     const client = deps.client;
     if (!client) return reply.code(503).send({ code: 'ai_unavailable' });
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
+    if (!balance.xhighAllowed) return reply.code(403).send({ code: 'ai_xhigh_disabled' });
     const b = (await runOp(exec, ops.readBegin, token, body.data)) as unknown as BeginAnswer;
     if (b.replay) return AiRunAnswer.parse({ proposalId: b.proposalId, status: b.status, replay: true });
 
@@ -316,6 +320,8 @@ export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
     if (!body.success) return reply.code(400).send({ code: 'invalid_input' });
     const client = deps.client;
     if (!client) return reply.code(503).send({ code: 'ai_unavailable' });
+    const balance = await creditStatus(exec, token);
+    if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
     const b = (await runOp(exec, ops.goBegin, token, body.data)) as unknown as BeginAnswer;
     if (b.replay) return AiRunAnswer.parse({ proposalId: b.proposalId, status: b.status, replay: true });
 

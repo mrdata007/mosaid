@@ -9,6 +9,7 @@ import { useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
+import { formatBigIntMoney } from '../i18n/format';
 import { currentLanguage } from '../i18n';
 import { pageContext } from './page-context';
 import { streamAgent, type AgentEvent } from './AgentStream';
@@ -21,10 +22,36 @@ type Props = {
   threads: OpOutput<typeof agentThreadsList>;
   onBack: () => void;
   onLink: () => void;
+  onCreditsExhausted?: () => void;
+  onRefreshCredits?: () => void;
 };
+
+// Never use a route supplied by a model or a streamed row.
+function handoff(code?: string) {
+  switch (code) {
+    case 'bank_handoff': return ['comptabilite', 'rapprocher', 'agent.bankLink'] as const;
+    case 'document_unavailable':
+    case 'manual_only': return ['inbox', 'boite', 'agent.inboxLink'] as const;
+    case 'supplier_not_found': return ['achats', 'fournisseurs', 'agent.supplierLink'] as const;
+    case 'follow_up_handoff':
+    case 'receivables_handoff': return ['finance', 'creances', 'agent.receivablesLink'] as const;
+    case 'weekly_handoff': return ['finance', 'resume', 'agent.weeklyLink'] as const;
+    case 'forecast_handoff': return ['comptabilite', 'tresorerie-previsionnelle', 'agent.forecastLink'] as const;
+    case 'treasury_handoff': return ['finance', 'tresorerie', 'agent.treasuryLink'] as const;
+    default: return undefined;
+  }
+}
 
 function statusKey(state: string, code?: string) {
   if (code === 'ai_budget_exceeded') return 'budgetReached';
+  if (code === 'follow_up_handoff') return 'agent.followUpHandoff';
+  if (code === 'receivables_handoff') return 'agent.receivablesHandoff';
+  if (code === 'weekly_handoff') return 'agent.weeklyHandoff';
+  if (code === 'forecast_handoff') return 'agent.forecastHandoff';
+  if (code === 'treasury_handoff') return 'agent.treasuryHandoff';
+  if (code === 'document_unavailable') return 'agent.documentUnavailable';
+  if (code === 'manual_only') return 'agent.documentManual';
+  if (code === 'supplier_not_found') return 'agent.supplierMissing';
   if (code === 'bank_handoff') return 'agent.bankHandoff';
   if (code === 'payment_handoff') return 'agent.paymentHandoff';
   if (code === 'instrument_required') return 'agent.instrumentRequired';
@@ -45,7 +72,7 @@ function statusKey(state: string, code?: string) {
   }
 }
 
-export default function AgentPanel({ threads, onBack, onLink }: Props) {
+export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted, onRefreshCredits }: Props) {
   const { t } = useTranslation('assistant');
   const { apps } = useShellConfig();
   const granted = usePermissions();
@@ -59,8 +86,11 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
   const [message, setMessage] = useState<Message>();
   const [threadId, setThreadId] = useState<string>();
   const [proposal, setProposal] = useState<Proposal>();
-  const [bankHandoff, setBankHandoff] = useState(false);
-  const bank = bankHandoff && findAction(apps, 'comptabilite', 'rapprocher');
+  const [target, setTarget] = useState<ReturnType<typeof handoff>>();
+  const destination = target && findAction(apps, target[0], target[1]);
+  const item = target?.[0] === 'inbox' && message?.page?.app === 'inbox' && message.page.action === 'boite'
+    ? message.page.recordId : undefined;
+  const [documentResult, setDocumentResult] = useState('');
   const [refs, setRefs] = useState<Citation[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,7 +111,8 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
     setProposal(undefined);
     setResolvedId(undefined);
     setRefs([]);
-    setBankHandoff(false);
+    setDocumentResult('');
+    setTarget(undefined);
     setStatus('');
     setRetry(false);
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -112,10 +143,20 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
       setDraft('');
       await streamAgent(task, controller.signal, event => {
         if (event.kind === 'proposal') setProposal(event);
-        else if (event.kind === 'citation') setRefs(previous => [...previous, ...event.recordRefs]);
-        else {
+        else if (event.kind === 'citation') {
+          setRefs(previous => [...previous, ...event.recordRefs]);
+          const row = event.rows?.[0];
+          if (event.tool === 'document.read_extraction' && row) {
+            const amount = (value?: number | null) => value == null ? '—' : formatBigIntMoney(BigInt(value));
+            setDocumentResult(t('agent.documentAmounts', { total: amount(row.totalCentimes), vat: amount(row.vatCentimes) }));
+          }
+          if (event.tool === 'document.verify_invoice' && row?.arithmetic) {
+            setDocumentResult(t(row.arithmetic.status === 'valid' ? 'agent.documentValid'
+              : row.arithmetic.status === 'mismatch' ? 'agent.documentMismatch' : 'agent.documentIncomplete'));
+          }
+        } else {
           setThreadId(event.threadId);
-          setBankHandoff(event.kind === 'result' && event.state === 'blocked' && event.code === 'bank_handoff');
+          setTarget(event.kind === 'result' && event.state === 'blocked' ? handoff(event.code) : undefined);
           setStatus(t(statusKey(event.state, event.kind === 'result' ? event.code : undefined)));
           if (event.kind === 'result' && event.replay &&
               !['awaiting_approval', 'done', 'blocked', 'failed', 'expired'].includes(event.state)) setRetry(true);
@@ -123,7 +164,10 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
       });
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiFailure && error.code === 'network' && typeof task !== 'string') {
+      if (error instanceof ApiFailure && error.status === 402 && error.code === 'AI_CREDITS_EXHAUSTED' && onCreditsExhausted) {
+        setStatus(t('budgetReached'));
+        onCreditsExhausted();
+      } else if (error instanceof ApiFailure && error.code === 'network' && typeof task !== 'string') {
         setRetry(true);
         setStatus(t('agent.interrupted'));
       } else {
@@ -132,6 +176,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
     } finally {
       active.current = null;
       setBusy(false);
+      if (!controller.signal.aborted) onRefreshCredits?.();
       void cache.invalidateQueries({ queryKey: [agentThreadsList.name] });
     }
   }
@@ -141,8 +186,10 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
       <div className="mo-asst-thread" ref={scroll} data-testid="agent-turn" data-thread-id={threadId}>
         {message && <div className="mo-asst-msg mo-asst-msg--user"><bdi className="mo-asst-msg__text">{message.message}</bdi></div>}
         {!resolved && <div role="status" className="mo-asst-msg__text">{status || t('agent.intro')}</div>}
-        {bank && granted.has('bank.view') && grantsApp(granted, bank.app) && grantsAction(granted, bank.action) && (
-          <Link className="mo-asst-link" to="/a/comptabilite/rapprocher" onClick={onLink}>{t('agent.bankLink')}</Link>
+        {documentResult && <p className="mo-asst-msg__text">{documentResult}</p>}
+        {target && destination && (target[1] !== 'rapprocher' || granted.has('bank.view'))
+          && grantsApp(granted, destination.app) && grantsAction(granted, destination.action) && (
+          <Link className="mo-asst-link" to={'/a/' + target[0] + '/' + target[1] + (item ? '?item=' + item : '')} onClick={onLink}>{t(target[2])}</Link>
         )}
         {refs.map(({ type, id }) => {
           const invoice = type === 'invoice';

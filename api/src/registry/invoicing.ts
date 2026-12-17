@@ -8,6 +8,7 @@ import {
   deliveriesGet,
   deliveriesList,
   deliveriesPost,
+  deliveriesSetAllocation,
   deliveriesSetLocation,
   invoicesCancelDraft,
   invoicesCreateFromDeliveries,
@@ -39,6 +40,7 @@ export const INVOICING_ENTRIES = [
             SELECT d.id, d.number, d.year, d.status, d.delivery_date, d.customer_id, c.name AS customer_name, d.sales_order_id,
                    app._doc_display_number('sales_order', so.year, so.number) AS sales_order_display_number,
                    d.created_at, d.created_by,
+                   d.allocation_released, d.allocation_version,
                    EXISTS (SELECT 1 FROM ti WHERE ti.v = d.id) AS to_invoice
               FROM public.delivery_notes d
               JOIN public.customers c ON c.company_id = d.company_id AND c.id = d.customer_id
@@ -82,6 +84,7 @@ export const INVOICING_ENTRIES = [
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'salesOrderDisplayNumber', r.sales_order_display_number,
                            'toInvoice', r.to_invoice, 'createdAt', r.created_at,
+                           'allocationVersion', r.allocation_version, 'allocationReleased', r.allocation_released,
                            'invoices', coalesce((
                              SELECT json_agg(json_build_object('id', v.invoice_id, 'displayNumber', v.invoice_display_number, 'status', v.invoice_status)
                                              ORDER BY v.invoice_created_at, v.invoice_id)
@@ -110,6 +113,7 @@ export const INVOICING_ENTRIES = [
                            'salesOrderDisplayNumber', app._doc_display_number('sales_order', so.year, so.number),
                            'toInvoice', EXISTS (SELECT 1 FROM app.delivery_notes_to_invoice(ARRAY[d.id]) v),
                            'createdAt', d.created_at, 'locationId', d.location_id,
+                           'allocationVersion', d.allocation_version, 'allocationReleased', d.allocation_released,
                            -- 0220: the live invoices holding a line of this note
                            'invoices', coalesce((
                              SELECT json_agg(json_build_object('id', v.invoice_id, 'displayNumber', v.invoice_display_number, 'status', v.invoice_status)
@@ -119,10 +123,13 @@ export const INVOICING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'qtyBase', l.qty_base::text, 'baseUnitId', item.base_unit_id, 'salesOrderLineId', l.sales_order_line_id,
+                                      'allocatedQtyBase', alloc.allocated::numeric(14,3)::text,
                                       'returnedQty', coalesce(rt.returned_qty, 0)::numeric(14,3)::text,
                                       'draftReturnQty', coalesce(rt.draft_qty, 0)::numeric(14,3)::text) ORDER BY l.position)
                                FROM public.delivery_note_lines l
                                JOIN public.items item ON item.company_id = l.company_id AND item.id = l.item_id
+                               LEFT JOIN app.draft_order_allocations('delivery', d.sales_order_id) alloc
+                                      ON alloc.document_id = d.id AND alloc.line_id = l.id
                                LEFT JOIN app.delivery_note_line_returns(ARRAY(SELECT x.id FROM public.delivery_note_lines x
                                                                               WHERE x.company_id = d.company_id AND x.delivery_note_id = d.id)) rt
                                       ON rt.delivery_note_line_id = l.id
@@ -143,6 +150,12 @@ export const INVOICING_ENTRIES = [
     map: (rows) => col(rows, 'note') as never,
   }),
 
+  registerOp(deliveriesSetAllocation, {
+    sql: `SELECT app.set_draft_allocation_once($1::uuid, 'delivery', $2::uuid[], $3::integer[], $4::boolean)::text AS id`,
+    params: (i) => [i.clientEventId, i.drafts.map(d => d.id), i.drafts.map(d => d.version), i.allocate],
+    guard: { permission: 'sales.manage' },
+    map: idOf,
+  }),
   registerOp(deliveriesCreate, {
     // 0102: the three delivery writes are replay-safe on clientEventId (none = the plain function).
     sql: `SELECT app.create_delivery_note_once($1::uuid, $2, $3::jsonb, $4, $5, $6)::text AS id`,

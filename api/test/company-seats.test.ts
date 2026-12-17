@@ -39,9 +39,9 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  await app.close();
-  await pool.end();
-  await t.db.close();
+  await app?.close();
+  await pool?.end();
+  await t?.db.close();
 });
 
 // ---- a tiny browser (cookie jar) -------------------------------------------------------------------

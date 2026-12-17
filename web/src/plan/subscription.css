@@ -1,0 +1,321 @@
+/* Only /abonnement. The transfer notice in the global strip and the lock screen stay independent. */
+html[data-customer] .o-offers[data-bureau="offers"] {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  container-type: inline-size;
+  padding: var(--mo-s-5) var(--bureau-pad) var(--mo-s-8);
+  scroll-padding-block: var(--mo-s-5);
+  overflow-wrap: anywhere;
+
+  > * {
+    max-inline-size: var(--o-plan-offers-max);
+    margin: 0 auto var(--bureau-gap);
+  }
+  :is(p, h1, h2) { margin: 0; }
+  svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  .o-offers__head, .o-offer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mo-s-3);
+  }
+  .o-offers__title { font-size: var(--bureau-title); }
+  .o-offers__back, .o-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--mo-s-3);
+    min-block-size: var(--bureau-hit);
+    padding-inline: var(--mo-s-5);
+    text-align: center;
+    text-decoration: none;
+    border-radius: var(--mo-r-md);
+    white-space: normal;
+    font-weight: var(--mo-weight-bold);
+  }
+  .o-offers__back {
+    color: var(--bureau-link);
+    padding-inline: var(--mo-s-4);
+    &:hover { background: var(--bureau-tint); }
+  }
+  .o-offer, .o-offers__packs, .o-plan-transfer, .o-plan-history, .o-invoices, .o-offers__empty, .o-offers__terms {
+    background: var(--bureau-card);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+  }
+  > :is(.o-plan-transfer, .o-plan-history) {
+    padding-inline: var(--mo-s-5);
+    > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--mo-s-4);
+      min-block-size: var(--bureau-hit);
+      font-weight: var(--mo-weight-bold);
+      color: var(--mo-text);
+      text-decoration: none;
+      cursor: pointer;
+      list-style: none;
+      --chevron-turn: 45deg;
+      &:dir(rtl) { --chevron-turn: -45deg; }
+      &::-webkit-details-marker { display: none; }
+      &::after {
+        content: "";
+        flex: none;
+        inline-size: var(--mo-s-3);
+        block-size: var(--mo-s-3);
+        border-block-end: var(--mo-s-1) solid var(--bureau-link);
+        border-inline-end: var(--mo-s-1) solid var(--bureau-link);
+        transform: rotate(var(--chevron-turn));
+      }
+      &:focus-visible { outline: var(--mo-s-1) solid var(--bureau-link); }
+    }
+    &[open] > summary {
+      border-block-end: var(--bureau-border);
+      &::after { transform: rotate(calc(var(--chevron-turn) + 180deg)); }
+    }
+    > p, > ul { margin-block: var(--mo-s-3); }
+    > :last-child { margin-block-end: var(--mo-s-5); }
+    bdi { white-space: normal; font-variant-numeric: tabular-nums; }
+    > a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--bureau-hit);
+      color: var(--bureau-link);
+      font-weight: var(--mo-weight-bold);
+    }
+  }
+  .o-offers__overview, .o-offers__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mo-s-4) var(--mo-s-6);
+  }
+  .o-offers__overview {
+    background: var(--bureau-card);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    padding: var(--mo-s-5) var(--mo-s-6);
+
+    .mo-credits, .o-offers__usage { flex: 1 1 20em; }
+    .o-offers__context { flex: 1.25 1 24em; }
+    .o-offers__context strong { display: block; font-weight: var(--mo-weight-bold); }
+    .o-offers__context p { margin-block-start: var(--mo-s-2); color: var(--mo-muted); }
+  }
+  .o-offers__usage {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--mo-s-3);
+    min-block-size: var(--mo-s-10);
+    > [role="status"] { flex: 1; }
+  }
+  .o-offers__toolbar {
+    scroll-margin-block-start: var(--mo-s-3);
+    > h2 { font-size: var(--bureau-section); }
+  }
+  .o-offers__period {
+    display: inline-grid;
+    grid-template-columns: auto auto auto;
+    align-items: stretch;
+    min-inline-size: 0;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-2);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+    border-radius: var(--mo-r-md);
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: var(--mo-s-2) var(--mo-s-3);
+      min-block-size: var(--bureau-hit);
+      min-inline-size: 0;
+      padding: var(--mo-s-2) var(--mo-s-4);
+      border: var(--o-hairline) solid transparent;
+      border-radius: var(--mo-r-sm);
+      background: transparent;
+      color: var(--mo-text);
+      font: inherit;
+      font-weight: var(--mo-weight-bold);
+      cursor: pointer;
+
+      &:hover { background: var(--bureau-wash); }
+      &[aria-pressed="true"] {
+        color: var(--bureau-link);
+        background: var(--bureau-tint);
+        border-color: currentColor;
+      }
+    }
+    span {
+      color: var(--mo-ok-ink);
+      background: var(--mo-ok-bg);
+      padding: var(--mo-s-1) var(--mo-s-3);
+      border-radius: var(--mo-r-full);
+      font-size: var(--bureau-small);
+    }
+  }
+  .o-offers__cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--bureau-gap);
+  }
+  .o-offer {
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mo-s-4);
+    padding: var(--mo-s-5);
+    &[data-current] {
+      box-shadow: inset 0 0 0 var(--mo-s-1) var(--bureau-link), var(--bureau-shadow);
+    }
+  }
+  .o-offer__name { font-size: var(--mo-text-xl); }
+  .o-offer__featured, .o-offer__current {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-2) var(--mo-s-3);
+    border-radius: var(--mo-r-full);
+    background: var(--bureau-tint);
+    color: var(--bureau-link);
+    font-size: var(--bureau-small);
+    font-weight: var(--mo-weight-bold);
+    svg { inline-size: var(--mo-s-4); block-size: var(--mo-s-4); }
+  }
+  .o-offer__featured {
+    background: var(--mo-ok-bg);
+    color: var(--mo-ok-ink);
+  }
+  .o-offer__rate {
+    display: grid;
+    align-content: start;
+    gap: var(--mo-s-2);
+    padding: var(--mo-s-4);
+    border-radius: var(--mo-r-md);
+    background: var(--mo-surface-2);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .o-offer[data-current] .o-offer__rate { background: var(--bureau-wash); }
+  .o-offer__price {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--mo-s-1) var(--mo-s-3);
+    font-weight: var(--mo-weight-bold);
+    strong {
+      white-space: nowrap;
+      font-size: var(--mo-text-2xl);
+      line-height: 1.2;
+      font-weight: var(--mo-weight-wordmark);
+    }
+    span { font-size: var(--mo-text-sm); }
+  }
+  .o-offer__ht, .o-offers__terms, .o-invoices__reference > span {
+    color: var(--mo-muted);
+    font-size: var(--mo-text-sm);
+    line-height: 1.5;
+  }
+  .o-offer__included {
+    flex: 1;
+    display: grid;
+    align-content: start;
+    gap: var(--mo-s-3);
+    list-style: none;
+    padding: var(--mo-s-4) 0 0;
+    border-block-start: var(--bureau-border);
+    margin: 0;
+    li {
+      display: flex;
+      gap: var(--mo-s-3);
+      align-items: flex-start;
+      svg { margin-block-start: var(--mo-s-1); color: var(--bureau-link); }
+    }
+  }
+  .o-offer__button {
+    inline-size: 100%;
+    color: var(--mo-nav-text);
+    background: var(--mo-indigo);
+    box-shadow: none;
+    border-color: transparent;
+    &:hover, &:active { background: var(--mo-indigo-press); }
+  }
+  .o-offers__terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mo-s-2) var(--mo-s-7);
+    padding: var(--mo-s-5) var(--mo-s-6);
+    padding-inline-start: var(--mo-s-8);
+    li { text-wrap: balance; }
+    li::marker { color: var(--bureau-link); }
+  }
+  .o-invoices, .o-offers__empty, .o-offers__packs { padding: var(--mo-s-6); }
+  .o-offers__empty {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--mo-s-4);
+    p { flex: 1 0 100%; font-size: var(--bureau-section); font-weight: var(--mo-weight-bold); }
+  }
+  .o-invoices__title { font-size: var(--bureau-section); }
+  .o-invoices__list { list-style: none; margin: 0; padding: 0; }
+  .o-invoices__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr) auto;
+    gap: var(--mo-s-5);
+    align-items: center;
+    margin-block-start: var(--mo-s-5);
+    padding-block-start: var(--mo-s-5);
+    border-block-start: var(--bureau-border);
+    font-variant-numeric: tabular-nums;
+  }
+  .o-invoices__reference { display: grid; gap: var(--mo-s-2); }
+  .o-invoices__number { font-weight: var(--mo-weight-bold); justify-self: start; }
+  .o-invoices__total { font-size: var(--bureau-section); text-align: end; }
+  .o-invoices__empty, .o-invoices__error { margin-block-start: var(--mo-s-3); color: var(--mo-muted); }
+  .o-invoices__error { color: var(--o-color-text-danger); }
+
+  @supports (grid-template-rows: subgrid) {
+    @container (inline-size >= 52em) {
+      .o-offer {
+        display: grid;
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+      }
+      .o-offers__cards:not(:has(.o-offer__button)) .o-offer { grid-row: span 3; }
+      .o-offer__button { grid-row: 3; }
+      .o-offer__included { grid-row: -2; }
+    }
+  }
+  @container (inline-size < 52em) {
+    .o-offers__cards, .o-invoices__row { grid-template-columns: minmax(0, 1fr); }
+    .o-invoices__row { gap: var(--mo-s-3); }
+    .o-invoices__total { text-align: start; }
+    .o-offers__empty .o-btn { inline-size: 100%; }
+  }
+  @container (inline-size < 35em) {
+    .o-offers__period {
+      inline-size: 100%;
+      grid-template-columns: 1fr 1fr 1.5fr;
+      button { padding-inline: var(--mo-s-2); }
+      span { padding-inline: var(--mo-s-2); }
+    }
+    .o-offers__overview, .o-offers__packs { padding: var(--mo-s-5); }
+  }
+  @media (pointer: coarse), (width < 56em) {
+    --bureau-hit: var(--mo-s-10);
+    padding-inline: var(--mo-s-4);
+  }
+  @media (forced-colors: active) {
+    .o-offer { border: var(--o-hairline) solid CanvasText; }
+    .o-offer[data-current] { outline: var(--mo-s-1) solid Highlight; }
+  }
+}

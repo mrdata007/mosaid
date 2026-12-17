@@ -12,7 +12,7 @@ export interface InvoiceData {
   receivedOn: string;
   reference: string;
   planLabel: string;
-  period: 'monthly' | 'quarterly' | 'yearly';
+  period: 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
   periodStart: string;
   periodEnd: string;
   /** List price of the whole invoice (subscription list price + setup fee, 1518). */
@@ -33,6 +33,7 @@ const frDate = (iso: string): string => iso.split('-').reverse().join('/');
 const PERIOD_FR: Record<InvoiceData['period'], string> = {
   monthly: 'mensuel',
   quarterly: 'trimestriel',
+  semiannual: 'semestriel',
   yearly: 'annuel (12 mois pour le prix de 10)',
 };
 

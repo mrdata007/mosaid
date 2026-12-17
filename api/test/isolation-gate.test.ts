@@ -191,6 +191,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'devices', op: 'devices.list', expect: 'own_200', payload: () => ({}) },
   { family: 'discount_limits', op: 'discount_limits.list', expect: 'own_200', payload: () => ({}) },
   { family: 'drive', op: 'drive.record_documents', expect: 'foreign_empty', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { family: 'drive_actions', op: 'drive_actions.list', expect: 'foreign_refuse', payload: (r) => ({ folderId: r.driveFolder, config: false }) },
   { family: 'drive_documents', op: 'drive_documents.get', expect: 'foreign_empty', payload: (r) => ({ id: r.driveDoc }) },
   { family: 'drive_events', op: 'drive_events.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
   { family: 'drive_folders', op: 'drive_folders.get', expect: 'foreign_empty', payload: (r) => ({ id: r.driveFolder }) },

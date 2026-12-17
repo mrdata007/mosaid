@@ -4,7 +4,7 @@
 // cancelled project is read-only), the smart buttons from projects.get (a null count = no button, M-PR-61) and the
 // W8b tabs: Feuilles de temps, Bilan (costs.view), Journal (projects.manage) — those two are not drawn and never
 // fetched without their code. "Nouveau" opens the PR-11 dialog over the list (?new=1).
-import { chantiersGet, customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
+import { chantiersGet, customersList, membersPick, projectsAccept, projectsCancel, projectsClose, projectsCreate, projectsGet, projectsList, projectsReopen, projectsSetFiling, projectsSetHealth, projectsUpdate, projectTagsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -22,11 +22,12 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { showStubs } from '../../views/replica';
 import { useToast } from '../../views/states/states';
 import { BilanPanel, JournalPanel } from './bilan';
+import { ProjectCollaborators } from './ProjectCollaborators';
 import { ProjectsEmpty } from './empty';
 import { withProjectEvent } from './events';
 import { boardPath, costBasisMarkerText, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
 import { ProjectCard, ProjectsFilters } from './ProjectDirectory';
-import { ProjectLinesPanel } from './timesheets';
+import { ProjectLinesDialog, ProjectLinesPanel } from './timesheets';
 import { pk, Refusal, Row } from './ui';
 
 /** The project as the form shows it; sitePath = its chantier (L8: a chantier IS a project, same id), null = none or not visible. */
@@ -47,7 +48,7 @@ export const PROJECT_SEARCH = {
     { id: 'cancelled', labelKey: pk('status.cancelled'), group: 2 },
     { id: 'favourites', labelKey: pk('filters.favourites'), group: 3, stub: true as const },
     { id: 'unassigned', labelKey: pk('filters.unassigned'), group: 3, stub: true as const },
-    { id: 'archived', labelKey: pk('filters.archived'), group: 4, stub: true as const },
+    { id: 'archived', labelKey: pk('filters.archived'), group: 4 },
   ],
   groupBys: [
     { id: 'manager', labelKey: pk('groupBy.manager') },
@@ -116,7 +117,7 @@ export const PROJETS_KANBAN = defineKanban({
   title: (r) => r.name,
   subtitle: (r) => [r.customerName ?? '', i18n.t('kanban.tasks', { ns: 'projet', count: r.openTaskCount })].filter(Boolean).join(' · '),
   badge: (r) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: statusKey(r.status) }),
-  openPath: (r) => boardPath(r.id),
+  openPath: (r) => isFiled(r) ? `/a/projet/projets/${r.id}` : boardPath(r.id),
   groupLabelKey: (g, key) => (key === null ? null : g === 'status' ? statusKey(key as ProjectStatus) : g === 'health' ? healthKey(key as Health) : null),
 });
 
@@ -366,9 +367,47 @@ function useHealthOptions(): Option[] {
 type PF = FieldDef<ProjectDraft, Project>;
 const fa = (id: string, o: Partial<FormAction<Project>> = {}): FormAction<Project> => ({ id, labelKey: pk(`actions.${id}`), ...o });
 
+const isFiled = (r: Pick<Project, 'filingState'>) => r.filingState === 'archived' || r.filingState === 'removed';
+
+function filingAction(action: 'archive' | 'restore' | 'remove', version: number): FormAction<Project> {
+  const id = action === 'remove' ? 'delete' : action;
+  const titleKey = pk(`actions.${id}`);
+  return fa(id, {
+    needs: ['projects.manage'], requiresClean: true, destructive: action === 'remove',
+    confirm: {
+      titleKey, confirmKey: titleKey, bodyKey: pk(`filing.${action}`),
+      values: rec => ({ name: rec.name }),
+    },
+    run: (client, rec) => withProjectEvent(`project.filing.${rec.id}.${version}.${action}`,
+      clientEventId => client.callOp(projectsSetFiling, { clientEventId, projectId: rec.id, version, action })),
+    errorKeys: {
+      document_linked: pk('filing.linked'), value_changed: pk('filing.changed'),
+      invalid_transition: pk('errors.invalid_transition'), invalid_event: pk('errors.invalid_event'),
+    },
+  });
+}
+
+// A null filingState is the API's name-only projection. A missing field is
+// the older response shape, used by established form and replica fixtures.
+function projectGear(r: Project | null): FormAction<Project>[] {
+  if (!r || r.filingState === null) return [];
+  const out: FormAction<Project>[] = [];
+  if (r.filingState !== 'removed') out.push(fa('timesheets', { needs: ['timesheets.log'], dialog: ProjectLinesDialog }));
+  if (!r.canManage) return out;
+  if (r.filingVersion != null) out.push(filingAction(isFiled(r) ? 'restore' : 'archive', r.filingVersion));
+  if (!isFiled(r)) {
+    out.push(fa('duplicate', {
+      needs: ['projects.manage'], requiresClean: true, opens: 'duplicate',
+      confirm: { titleKey: pk('actions.duplicate'), bodyKey: pk('projectCopy.help'), confirmKey: pk('taskCopy.prepare') },
+    }));
+    if (r.status === 'draft' && r.filingVersion != null) out.push(filingAction('remove', r.filingVersion));
+  }
+  return out;
+}
+
 /** The lifecycle buttons (W8a rule 2) and their dialogs. */
 export function projectActions(r: Project | null): FormAction<Project>[] {
-  if (!r) return [];
+  if (!r || r.filingState === null || isFiled(r)) return [];
   const which = lifecycleButtons(r);
   const out: FormAction<Project>[] = [];
   if (which.includes('accept')) out.push(fa('accept', { primary: true, dialog: AcceptDialog }));
@@ -388,6 +427,7 @@ export function projectActions(r: Project | null): FormAction<Project>[] {
 }
 
 export function projectSmartButtons(r: Project): SmartButton[] {
+  if (r.filingState === null || r.filingState === 'removed') return [];
   const out: SmartButton[] = [{ id: 'tasks', labelKey: pk('smart.tasks'), count: r.taskCount, icon: 'inout', to: boardPath(r.id) }];
   // L8: the chantier of this project (the chantier form already links back to the project)
   if (r.sitePath) out.push({ id: 'site', labelKey: pk('smart.site'), count: null, icon: 'document', to: r.sitePath, fit: true });
@@ -400,7 +440,10 @@ export function projectSmartButtons(r: Project): SmartButton[] {
   if (r.orderCount !== null) out.push({ id: 'orders', labelKey: pk('smart.orders'), count: r.orderCount, icon: 'sales', inert: true });
   if (r.invoiceCount !== null) out.push({ id: 'invoices', labelKey: pk('smart.invoices'), count: r.invoiceCount, icon: 'invoice', inert: true });
   out.push({ id: 'documents', labelKey: pk('smart.documents'), count: r.documentCount, icon: 'document', inert: true });
-  out.push({ id: 'collaborators', labelKey: pk('smart.collaborators'), count: null, icon: 'swap', stub: true });
+  if (r.canManage && r.filingVersion != null) out.push({
+    id: 'collaborators', labelKey: pk('smart.collaborators'), count: null, icon: 'swap', needs: ['projects.manage'],
+    to: `/a/projet/projets/${r.id}?collaborators=1`,
+  });
   return out;
 }
 
@@ -438,6 +481,15 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   title: (r) => r?.name ?? null,
   groupLabels: [pk('directory.sectionInfo'), pk('directory.sectionTracking')],
   toDraft: projectDraft,
+  duplicate: (source, base) => ({
+    ...base,
+    name: source.name,
+    description: source.description,
+    taskLabel: source.taskLabel ?? '',
+    tags: [...source.tagIds],
+    allocated: formatMinutes(source.allocatedMinutes),
+    customer: source.customerId && source.customerName ? { value: source.customerId, label: source.customerName } : null,
+  }),
   // C1b: "Créer le projet" on a won tender (navigation state, never the URL)
   prefill: (state, base) => {
     const p = parseProjectPrefill(state);
@@ -452,7 +504,7 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
   },
   save: saveProject,
   saveErrorKeys: { project_closed: pk('errors.project_closed'), invalid_event: pk('errors.invalid_event') },
-  canEdit: (r) => r === null || (r.canManage && !isFrozen(r.status)),
+  canEdit: (r) => r === null || (r.filingState !== null && r.canManage && !isFiled(r) && !isFrozen(r.status)),
   status: (r) => r?.status ?? 'draft',
   steps: [
     { id: 'draft', labelKey: statusKey('draft') },
@@ -460,15 +512,17 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
     { id: 'closed', labelKey: statusKey('closed') },
   ],
   extraSteps: [{ id: 'cancelled', labelKey: statusKey('cancelled') }],
-  banner: (r) =>
-    r.status === 'cancelled'
+  banner: (r) => isFiled(r)
+    ? { tone: 'info', labelKey: r.canManage ? pk(`filing.${r.filingState}`) : pk('filing.readOnly') }
+    : r.status === 'cancelled'
       ? { tone: 'danger', labelKey: pk('banner.cancelled'), text: i18n.t('banner.cancelled', { ns: 'projet', reason: r.cancelReason ?? '' }) }
       : r.status === 'closed'
         ? { tone: 'info', labelKey: pk('banner.closed') }
         : null,
+  notice: ProjectCollaborators,
   smartButtons: projectSmartButtons,
   actions: (r) => projectActions(r),
-  gear: (r) => (r ? [fa('timesheets', { stub: true }), fa('archive', { stub: true }), fa('duplicate', { stub: true }), fa('delete', { stub: true })] : []),
+  gear: projectGear,
   left: [
     { id: 'taskLabel', labelKey: pk('fields.taskLabel'), widget: 'char', get: (d) => d.taskLabel, set: (d, v) => ({ ...d, taskLabel: String(v ?? '') }), placeholderKey: pk('fields.taskLabelPlaceholder') } satisfies PF,
     { id: 'customer', labelKey: pk('fields.customer'), widget: 'many2one', opens: 'customer', source: customerSource, get: (d) => d.customer, set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }), readOnly: frozenOrNew, needs: ['partners.view'] } satisfies PF,
@@ -487,9 +541,9 @@ export const PROJECT_FORM: FormDef<Project, ProjectDraft> = {
       left: [{ id: 'description', labelKey: pk('tabs.description'), widget: 'text', get: (d) => d.description, set: (d, v) => ({ ...d, description: String(v ?? '') }), placeholderKey: pk('fields.descriptionPlaceholder') } satisfies PF],
     },
     { id: 'parametres', labelKey: pk('tabs.settings'), stub: true },
-    { id: 'feuilles', labelKey: pk('tabs.timesheets'), panel: ProjectLinesPanel, needs: ['timesheets.log'], when: (r) => r !== null },
-    { id: 'bilan', labelKey: pk('tabs.bilan'), panel: BilanPanel, needs: ['costs.view'], when: (r) => r !== null && r.canSeeCosts },
-    { id: 'journal', labelKey: pk('tabs.journal'), panel: JournalPanel, needs: ['projects.manage'], when: (r) => r !== null },
+    { id: 'feuilles', labelKey: pk('tabs.timesheets'), panel: ProjectLinesPanel, needs: ['timesheets.log'], when: (r) => r !== null && r.filingState !== null && r.filingState !== 'removed' },
+    { id: 'bilan', labelKey: pk('tabs.bilan'), panel: BilanPanel, needs: ['costs.view'], when: (r) => r !== null && r.filingState !== null && r.canSeeCosts },
+    { id: 'journal', labelKey: pk('tabs.journal'), panel: JournalPanel, needs: ['projects.manage'], when: (r) => r !== null && r.filingState !== null },
   ],
 };
 

@@ -1,5 +1,7 @@
 // Free no-signup interactive calculators under /outils/ (French).
 // Built by landing/tools/seo/build.mjs via template.mjs (uses ../outils.css and ../outils.js).
+// The stamp duty calculator (SEO plan step 3) is in timbre-page.mjs.
+import TIMBRE from './timbre-page.mjs';
 const updated = '2026-12-09';
 const extraCss = ['outils.css'];
 const extraJs = ['words.js', 'outils.js'];
@@ -8,7 +10,7 @@ const EST = '<p class="calc__disclaimer">Estimation indicative, à vérifier ave
 const CTA = `<div class="calc__cta">
     <p class="calc__cta-q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
     <a class="calc__cta-btn" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
-    <p class="calc__cta-note">30 jours gratuits, sans carte bancaire.</p>
+    <p class="calc__cta-note">Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p>
   </div>`;
 
 // One field of the free invoice generator form (outils/generateur-facture-gratuit.html). The ids are read by landing/outils-facture.js.
@@ -313,14 +315,14 @@ const TOOLS = [
         toc: 'Hypothèses',
         body: `<p class="doc__note"><strong>Vérifiez le texte en vigueur</strong> (loi 69-21 au Bulletin officiel, notes de la DGI sur tax.gov.ma) : les points ci-dessous sont les hypothèses de départ du calculateur, pas une lecture juridique de la loi.</p>
 <p>La <strong>loi n° 69-21</strong> encadre les délais de paiement entre entreprises au Maroc :</p>
-<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de 30 jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
+<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de trente jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
 <p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>`,
       },
     ],
     faq: [
       ['Quelles entreprises sont concernées par la loi 69-21 ?', 'Le champ d’application (seuil de chiffre d’affaires, obligations de déclaration) doit être vérifié dans le texte en vigueur et dans les notes de la DGI sur tax.gov.ma. Ce calculateur ne les applique pas à votre place.'],
       ['Ce calcul est-il une base de déclaration ?', 'Non. C’est une estimation indicative à vérifier avec votre comptable et avec le texte en vigueur : les taux saisis sont des hypothèses modifiables.'],
-      ['Comment le calculateur traite-t-il 10 jours de retard ?', 'Dans ce modèle, toute tranche de 30 jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.'],
+      ['Comment le calculateur traite-t-il 10 jours de retard ?', 'Dans ce modèle, toute tranche de trente jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.'],
     ],
   },
   {
@@ -637,7 +639,7 @@ const TOOLS = [
 <tr><td><strong>Prix TTC du lot (marge de 25 %)</strong></td><td class="num"><strong>7 480,16</strong></td></tr>
 </tbody></table></div>
 <p>Le même 25 % donne donc 6 233,47 DH ou 5 843,88 DH selon qu’on le lit sur le prix ou sur le coût. Dans le premier cas, la porte coûte 389,59 DH et se vend 519,46 DH HT. Un prix de revient juste ne dit rien sur le marché : comparez-le ensuite aux prix de vos concurrents.</p>
-<p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="logiciel-erp-maroc.html">l’essayer gratuitement pendant 30 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>`,
+<p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="logiciel-erp-maroc.html">l’essayer gratuitement pendant 7 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>`,
       },
     ],
     faq: [
@@ -876,7 +878,7 @@ const TOOLS = [
   <aside class="inv-cta" aria-label="Mosaid">
     <p class="inv-cta__q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
     <a class="btn btn--primary btn--lg" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
-    <p class="inv-cta__note">30 jours gratuits, sans carte bancaire.</p>
+    <p class="inv-cta__note">Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p>
   </aside>
   ${EST}
 </div>`,
@@ -915,14 +917,14 @@ const TOOLS = [
 const HUB = {
   file: 'outils/index.html',
   lang: 'fr',
-  updated,
+  updated: '2026-12-17',
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '9 outils gratuits pour les PME au Maroc : facture, prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, TVA et marge.',
+  description: '10 outils gratuits pour PME au Maroc : facture, prix de référence, retenue de garantie, salaire 2026, loi 69-21, droit de timbre, devis, TVA, marge.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Neuf outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '9 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient, TVA et marge.'],
+  lead: 'Dix outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -939,6 +941,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-tva-marge.html"><span class="outils-card__tag">Prix &amp; marges</span><strong>Calculateur TVA et marge commerciale</strong><span>HT ↔ TTC aux cinq taux de TVA, prix de vente, marge en DH, taux de marge, taux de marque et coefficient.</span></a></li>
+  <li><a class="outils-card" href="outils/calculateur-droit-de-timbre-maroc.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>Calculateur du droit de timbre 0,25 % (espèces)</strong><span>Droit de timbre sur les factures réglées en espèces (CGI 2026, article 252-I-B) et registre Excel mensuel.</span></a></li>
   <li><a class="outils-card" href="outils/generateur-facture-gratuit.html"><span class="outils-card__tag">Facturation</span><strong>Générateur de facture gratuit (Maroc)</strong><span>Facture avec ICE, IF, RC, TVA par taux et montant en lettres, à imprimer ou à enregistrer en PDF.</span></a></li>
 </ul>`,
     },
@@ -947,13 +950,13 @@ const HUB = {
       h2: 'Des outils autonomes reliés à votre gestion quotidienne',
       toc: 'À propos',
       body: `<p>Ces calculateurs répondent aux questions ponctuelles des PME marocaines : vérifier un prix de référence avant un dépôt sur marchespublics.gov.ma, simuler un recrutement au barème IR 2026, contrôler une retenue de garantie ou relire un chèque en lettres.</p>
-<p>Lorsque vous souhaitez réunir vos devis, vos factures, vos stocks, vos chantiers, votre paie, vos chèques et vos marchés publics au même endroit sans ressaisie, vous pouvez essayer <a href="logiciel-erp-maroc.html">Mosaid gratuitement pendant 30 jours</a>.</p>`,
+<p>Lorsque vous souhaitez réunir vos devis, vos factures, vos stocks, vos chantiers, votre paie, vos chèques et vos marchés publics au même endroit sans ressaisie, vous pouvez essayer <a href="logiciel-erp-maroc.html">Mosaid gratuitement pendant 7 jours</a>.</p>`,
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les neuf outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les dix outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };
 
-export default [HUB, ...TOOLS];
+export default [HUB, ...TOOLS, TIMBRE];

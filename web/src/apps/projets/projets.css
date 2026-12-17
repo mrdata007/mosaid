@@ -249,6 +249,19 @@
   padding-block: 8px;
 }
 
+.o-pj-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+  overflow-wrap: anywhere;
+}
+
+.o-pj-member .o-btn {
+  flex-shrink: 0;
+  min-block-size: max(var(--mo-tap-min), var(--mo-s-10));
+}
+
 .o-pj-lines,
 .o-pj-sheet {
   inline-size: 100%;

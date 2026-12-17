@@ -156,7 +156,12 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
   async function deliveredPdf(conn: DbConn, ids: string[], scope: 'specimen' | 'live') {
     const bytes = await renderInstrumentJobs(conn, ids, scope);
     const hash = createHash('sha256').update(bytes).digest('hex');
-    for (const id of ids) await conn.query('SELECT app.instrument_print_delivered($1,$2)', [id, hash]);
+    // All rows are already locked. Keep the per-job checks and the supplied order in one round trip.
+    await conn.query(`
+      SELECT app.instrument_print_delivered(job_id, $2)
+      FROM unnest($1::uuid[]) WITH ORDINALITY AS jobs(job_id, ord)
+      ORDER BY ord
+    `, [ids, hash]);
     return bytes;
   }
   async function pdf(req: FastifyRequest, ids: string[]) {

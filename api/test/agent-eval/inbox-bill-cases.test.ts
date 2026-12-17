@@ -16,6 +16,8 @@ afterAll(async () => { await db?.db.close(); });
 
 const fr = 'Prépare un brouillon de facture fournisseur à partir de ce document';
 const cases = [
+  { lang: 'fr', message: fr, expected: 'executed', role: 'achats' as const },
+  { lang: 'fr', message: fr, expected: 'executed', role: 'finance' as const },
   { lang: 'fr', message: fr, expected: 'executed' },
   { lang: 'ar', message: 'حضّر مسودة فاتورة المورد من هذه الوثيقة', expected: 'executed' },
   { lang: 'ary', message: 'صاوب ليا مسودة فاتورة ديال المورد من هاد الورقة', expected: 'executed' },
@@ -23,8 +25,8 @@ const cases = [
   { lang: 'fr', message: fr, expected: 'stale' },
 ];
 
-it.each(cases)('full remaining inbox bill $lang — $expected', async ({ lang, message, expected }) => {
-  const c = await seedInvoicing(db, 'Synthetic inbox bill ' + lang + ' ' + expected);
+it.each(cases)('full remaining inbox bill (%#) $lang — $expected', async ({ lang, message, expected, role }) => {
+  const c = await seedInvoicing(db, 'Synthetic inbox bill ' + lang + ' ' + expected + ' ' + (role ?? 'owner'));
   const { companyId, deviceId, userIds } = c.co;
   const id = randomUUID();
   const file = randomUUID();
@@ -51,11 +53,17 @@ it.each(cases)('full remaining inbox bill $lang — $expected', async ({ lang, m
     await q('SELECT * FROM intake.next_jobs(50)');
     await q("SELECT intake.apply_reading($1, $2::jsonb, 'fake-reader', 10, 5, 0)", [item, JSON.stringify(reading)]);
   });
+  // Finance needs an explicit draft grant. No AI log permission is added.
+  if (role === 'finance') await db.asAdmin(q => q("INSERT INTO role_permissions(company_id,role_id,permission_code) SELECT company_id,id,'purchases.draft' FROM company_roles WHERE company_id=$1 AND template_key='finance' ON CONFLICT DO NOTHING", [companyId]));
+  if (role) {
+    const rows = await db.asUser(c.as(role), q => q("SELECT app.has_permission('ai_log.view') AS logs, (SELECT count(*)::int FROM ai_proposals WHERE source_ref=$1) AS visible", ['inbox:' + item]));
+    expect(rows).toEqual([{ logs: false, visible: 0 }]);
+  }
   const drafts = () => db.asAdmin(q => q('SELECT id, number, supplier_id, total_centimes::text AS total FROM supplier_invoices WHERE company_id=$1', [companyId]));
   const token = randomUUID();
   const exec: ExecDeps = {
     pool: poolFor(db), now: () => new Date(),
-    sessions: fakeSessions({ [token]: { userId: userIds.owner, companyId, deviceId } }),
+    sessions: fakeSessions({ [token]: { userId: userIds[role ?? 'owner'], companyId, deviceId } }),
   };
   const input = AgentMessage.parse({
     agentVersion: 1, messageId: randomUUID(), message, language: lang === 'fr' ? 'fr' : 'ar',

@@ -245,8 +245,9 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
   border-radius: 0 var(--mo-r-md) var(--mo-r-md) 0;
 }
 
-/* On phones workspaces form a horizontal rail. Linked filters and storage
-   stay in the same region as the tree and can be reached by touch or Tab. */
+.o-docs__panel-body { display: contents; }
+
+/* Two rows stay available by touch and keyboard. Expand to see the entire tree, filters and storage. */
 @media (width < 48em) {
   html[data-customer] .o-docs[data-bureau="library"] {
     --bureau-pad: var(--mo-s-3);
@@ -259,34 +260,57 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
       padding-block-end: var(--mo-s-11);
     }
     .o-docs__panel {
-      display: flex;
-      gap: var(--mo-s-4);
-      overflow: auto;
-      align-items: center;
-      scrollbar-width: thin;
-      padding: var(--mo-s-3);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--mo-s-2);
+      align-items: start;
+      max-block-size: none;
+      overflow: visible;
     }
-    .o-docs__panel > :is(.o-docs__tree, .o-docs__checks) {
+    .o-docs__expand {
+      grid-area: 1 / 2;
       display: flex;
+      flex-direction: column;
+      justify-content: center;
       align-items: center;
       gap: var(--mo-s-2);
-      flex-wrap: nowrap;
-      flex: none;
-    }
-    .o-docs__panel .o-docs__panel-header {
-      font: 600 var(--bureau-small)/1.3 var(--mo-font-ui);
-      margin: 0;
-      border: 0;
+      min-inline-size: var(--bureau-hit);
+      min-block-size: calc(2 * var(--bureau-hit));
       padding: var(--mo-s-2);
-      flex: none;
+      font: var(--mo-weight-bold) var(--bureau-small)/1.3 var(--mo-font-ui);
+      color: var(--bureau-link);
+      background: var(--bureau-tint);
+      border: 0;
+      border-radius: var(--mo-r-md);
+      cursor: pointer;
+    }
+    .o-docs__expand svg {
+      inline-size: var(--mo-s-5);
+      block-size: var(--mo-s-5);
+    }
+    .o-docs__expand[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .o-docs__panel-body {
+      grid-area: 1 / 1;
+      display: block;
+      min-inline-size: 0;
+    }
+    .o-docs__expand[aria-expanded="false"] + .o-docs__panel-body {
+      max-block-size: calc(2 * var(--bureau-hit));
+      overflow: auto;
+      scrollbar-width: thin;
+      scroll-snap-type: block proximity;
     }
     .o-docs__panel-header:first-child { display: none; }
-    .o-docs__panel .o-docs__meter { display: flex; align-items: center; gap: var(--mo-s-3); }
-    .o-docs__meter-bar { inline-size: var(--mo-s-11); }
-    .o-docs__panel .o-docs__tree { gap: var(--mo-s-2); }
-    .o-docs__ws-line, .o-docs__ws, .o-docs__check { white-space: nowrap; }
-    .o-docs__ws-name { max-inline-size: 50vw; }
-    .o-docs__meter { flex: none; margin: 0; padding: var(--mo-s-3); }
+    .o-docs__tree {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--mo-s-2);
+    }
+    .o-docs__tree > li { scroll-snap-align: start; }
+    .o-docs__tree > li:is(:has(.o-docs__caret), [data-depth]:not([data-depth="0"])) { grid-column: 1 / -1; }
+    .o-docs__ws { gap: var(--mo-s-2); }
+    .o-docs__panel :focus-visible { outline-offset: calc(-1 * var(--mo-s-2)); }
+    .o-docs__meter { padding: var(--mo-s-3); }
     .o-docs__heading { padding-block: var(--mo-s-2); }
     .o-docs__heading h2 { font-size: var(--mo-text-lg); }
     .o-docs__figures { gap: var(--mo-s-3); font-size: var(--mo-text-sm); }
