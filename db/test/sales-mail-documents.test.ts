@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, type TestDb } from '../src/testing.js';
+import { createTestDb, MIGRATIONS_DIR, type TestDb } from '../src/testing.js';
 import { seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 describe('sales mail reservations for non-fiscal documents', () => {
@@ -60,6 +62,33 @@ describe('sales mail reservations for non-fiscal documents', () => {
     }
     expect(await accounting()).toEqual(before);
     expect(await db.asAdmin(q => q("SELECT 1 FROM record_notes WHERE record_type = 'sales_order' AND record_id = $1", [id]))).toHaveLength(2);
+  });
+
+  it('retains an uncertain pro forma through raw replay and allows an immediate retry only after a known failure', async () => {
+    const id = await quote();
+    const { outboxId } = await claim('quote_proforma', id);
+    await finish('quote_proforma', id, outboxId, 'unknown');
+    const sql = await readFile(join(MIGRATIONS_DIR, '1565_sales_order_proforma_mail.sql'), 'utf8');
+    await db.db.exec(sql);
+    await db.db.exec(sql);
+    expect(await claim('quote_proforma', id)).toMatchObject({ refusal: 'send_in_progress' });
+    const unrelated = await claim('quote', id);
+    expect(unrelated.outboxId).toBeTruthy();
+    await finish('quote', id, unrelated.outboxId, 'failed');
+    const retry = await claim('quote', id);
+    expect(retry.outboxId).toBeTruthy();
+    expect(retry.outboxId).not.toBe(unrelated.outboxId);
+    await finish('quote', id, retry.outboxId, 'sent');
+    expect(await db.asAdmin(q => q(
+      "SELECT status FROM public.mail_outbox WHERE company_id=$1 AND id=$2", [c.co.companyId, outboxId],
+    ))).toEqual([{ status: 'unknown' }]);
+    await db.asAdmin(q => q(
+      "UPDATE public.mail_outbox SET updated_at = now() - interval '4 minutes' WHERE company_id=$1 AND id=$2",
+      [c.co.companyId, outboxId],
+    ));
+    const afterHold = await claim('quote_proforma', id);
+    expect(afterHold.outboxId).toBeTruthy();
+    await finish('quote_proforma', id, afterHold.outboxId, 'sent');
   });
 
   it('rejects foreign, cancelled, mismatched and unprivileged sources before any claim', async () => {

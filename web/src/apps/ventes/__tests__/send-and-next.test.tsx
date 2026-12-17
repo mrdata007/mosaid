@@ -152,8 +152,19 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(sends()).toHaveLength(1);
   });
 
+  it('a sender without partners.edit can send once without offering or requesting a change to the customer', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const dialog = await openSend(user);
+    const field = await within(dialog).findByLabelText('E-mail du client');
+    expect(within(dialog).queryByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' })).toBeNull();
+    await user.type(field, 'demande@example.test');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ to: 'demande@example.test', saveToCustomer: false });
+  });
+
   it('a card without e-mail: the person types the address; "Enregistrer cette adresse" is ticked by default and sent', async () => {
-    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view', 'partners.edit'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
     const dialog = await openSend(user);
     expect(await within(dialog).findByText("Ce client n'a pas d'e-mail sur sa fiche. Tapez son adresse ci-dessous.")).toBeInTheDocument();
     const box = within(dialog).getByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' });
@@ -169,7 +180,7 @@ describe('Envoyer par e-mail — a quote', () => {
   });
 
   it('unticked: the address is used once and not kept; a card that has an e-mail shows no such box', async () => {
-    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view', 'partners.edit'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
     const dialog = await openSend(user);
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' }));
     await user.type(within(dialog).getByLabelText('E-mail du client'), 'une-fois@exemple.ma');

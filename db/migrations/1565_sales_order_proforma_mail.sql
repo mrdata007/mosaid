@@ -37,6 +37,74 @@ CREATE OR REPLACE FUNCTION app._sales_send_doc(p_kind text, p_id uuid)
   END
   $$;
 
+-- A connection lost after provider acceptance leaves an uncertain delivery.
+-- Keep the same in-flight protection for that claim as for a pending send.
+CREATE OR REPLACE FUNCTION app.sales_send_claim(p_kind text, p_id uuid, p_to text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company    uuid;
+    v_customer   uuid;
+    v_status     text;
+    v_prep       jsonb;
+    v_to         text := lower(btrim(coalesce(p_to, '')));
+    v_as_of      date;
+    v_cap        integer;
+    v_sent_today integer;
+    v_outbox_id  uuid;
+    v_prefix     text;
+  BEGIN
+    PERFORM app.require_permission('sales.manage');
+    v_company := app.current_company_id();
+    -- invalid_transition / not_found come from the document check
+    SELECT d.customer_id, d.doc_status INTO v_customer, v_status FROM app._sales_send_doc(p_kind, p_id) d;
+    IF v_to = '' OR length(v_to) > 254 OR v_to !~ '^[^@[:space:],;<>"'']+@[^@[:space:],;<>"'']+\.[^@[:space:],;<>"'']+$' THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+
+    -- one send at a time per document: no two e-mails from a double tap, whatever the answers' order
+    PERFORM pg_advisory_xact_lock(hashtextextended('sales_send:' || v_company::text || ':' || p_id::text, 0));
+    v_prefix := 'doc:' || p_kind || ':' || p_id::text || ':';
+    IF EXISTS (
+      SELECT 1 FROM public.mail_outbox o
+       WHERE o.company_id = v_company AND o.kind = 'document_send' AND starts_with(o.period_key, v_prefix)
+         AND ((o.status IN ('sending', 'unknown') AND o.updated_at > now() - interval '3 minutes')
+              OR (o.status = 'sent' AND o.updated_at > now() - interval '20 seconds'))
+    ) THEN
+      RETURN jsonb_build_object('refusal', 'send_in_progress');
+    END IF;
+
+    -- the daily cap is exact: one send of the company at a time past this point (released at the end of the statement)
+    PERFORM pg_advisory_xact_lock(hashtextextended('sales_send_cap:' || v_company::text, 0));
+
+    v_prep := app.sales_send_prepare(p_kind, p_id);
+    IF (v_prep ->> 'companyEmail') IS NULL THEN
+      RETURN jsonb_build_object('refusal', 'company_email_missing');
+    END IF;
+
+    -- the company's daily cap, shared with the other e-mails (default 200)
+    v_as_of := app.today();
+    SELECT coalesce(ms.daily_cap, 200) INTO v_cap
+      FROM (SELECT 1) one
+      LEFT JOIN public.mail_settings ms ON ms.company_id = v_company;
+    SELECT count(*)::integer INTO v_sent_today
+      FROM public.mail_outbox x
+     WHERE x.company_id = v_company
+       AND x.status IN ('sending', 'sent', 'unknown')
+       AND app._casablanca_day(coalesce(x.sent_at, x.updated_at)) = v_as_of;
+    IF v_sent_today >= v_cap THEN
+      RAISE EXCEPTION 'quota_exceeded';
+    END IF;
+
+    INSERT INTO public.mail_outbox (company_id, kind, recipient_kind, recipient_id, period_key, status, attempts)
+    VALUES (v_company, 'document_send', 'customer', v_customer, v_prefix || left(replace(gen_random_uuid()::text, '-', ''), 16), 'sending', 1)
+    RETURNING id INTO v_outbox_id;
+
+    RETURN v_prep || jsonb_build_object('outboxId', v_outbox_id, 'companyId', v_company);
+  END
+  $$;
+
 CREATE OR REPLACE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, p_to text, p_status text, p_error text DEFAULT NULL, p_save boolean DEFAULT false)
   RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -81,7 +149,7 @@ CREATE OR REPLACE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, 
       INSERT INTO public.record_notes (company_id, record_type, record_id, kind, author_user_id, body, client_event_id)
       VALUES (v_company, v_record, p_id, 'note', app.current_user_id(), v_note, p_outbox_id)
       ON CONFLICT (company_id, client_event_id) DO NOTHING;
-      IF coalesce(p_save, false) THEN
+      IF coalesce(p_save, false) AND app.has_permission('partners.edit') THEN
         UPDATE public.customers c SET email = v_to
          WHERE c.company_id = v_company AND c.id = v_customer AND c.email IS NULL;
       END IF;
@@ -90,6 +158,9 @@ CREATE OR REPLACE FUNCTION app.sales_send_finish(p_outbox_id uuid, p_kind text, 
   $$;
 
 ALTER FUNCTION app._sales_send_doc(text, uuid) OWNER TO app_owner;
+ALTER FUNCTION app.sales_send_claim(text, uuid, text) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.sales_send_claim(text, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.sales_send_claim(text, uuid, text) TO app_user;
 ALTER FUNCTION app.sales_send_finish(uuid, text, uuid, text, text, text, boolean) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._sales_send_doc(text, uuid),
   app.sales_send_finish(uuid, text, uuid, text, text, text, boolean) FROM PUBLIC;

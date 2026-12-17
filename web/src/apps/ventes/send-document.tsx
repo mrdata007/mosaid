@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
 import { openPdf } from '../../views/preview/pdf';
@@ -71,6 +72,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
   const [error, setError] = useState<ErrorKey | null>(null);
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(true);
+  const canEditCustomer = usePermissions().has('partners.edit');
   const sending = useRef(false);
   const proForma = isProForma(kind);
   const title = credit ? t('factureForm.actions.sendPrint')
@@ -139,7 +141,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     let unknown = false;
     try {
       await client.route(async () => {
-        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: noCardEmail && save });
+        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save });
         if (res.status >= 400 && res.body && typeof res.body === 'object') {
           if ('markedSent' in res.body && typeof res.body.markedSent === 'boolean') marked = res.body.markedSent;
           unknown = 'deliveryUnknown' in res.body && res.body.deliveryUnknown === true;
@@ -211,7 +213,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
               {t('send.errors.badAddress')}
             </span>
           )}
-          {noCardEmail && (
+          {canEditCustomer && noCardEmail && (
             <label className="o-send__check">
               <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> {t('send.saveToCustomer')}
             </label>

@@ -146,6 +146,29 @@ describe('POST /v1/sales/send-document', () => {
     expect(await customerEmail()).toBe('tape@exemple.ma');
   });
 
+  it('uses a one-off address but cannot update a contact without partners.edit even when requested', async () => {
+    const id = await newQuote();
+    const r = C.co.roleIds.ventes;
+    const params = [C.co.companyId, r];
+    await setCustomerMail(null);
+    await admin("DELETE FROM role_permissions WHERE company_id=$1 AND role_id=$2 AND permission_code='partners.edit'", params);
+    try {
+      const rights = await t.asUser(C.as('ventes'), q => q(
+        "SELECT app.has_permission('sales.manage') AS send, app.has_permission('partners.edit') AS edit",
+      ));
+      expect(rights).toEqual([{ send: true, edit: false }]);
+      const before = mailer.sent.length;
+      const res = await send('ventes', body('quote_proforma', id, { to: 'new@example.test', saveToCustomer: true }));
+      expect(res.statusCode).toBe(200);
+      expect(mailer.sent).toHaveLength(before + 1);
+      expect(await customerEmail()).toBeNull();
+      expect(await quoteStatus(id)).toBe('draft');
+    } finally {
+      await admin("INSERT INTO role_permissions(company_id,role_id,permission_code) VALUES ($1,$2,'partners.edit')", params);
+      await setCustomerMail('client@example.ma');
+    }
+  });
+
   it('not kept when not asked, and never overwrites an address already on the card; no address = refused', async () => {
     await age();
     await setCustomerMail(null);
@@ -281,6 +304,29 @@ describe('POST /v1/sales/send-document', () => {
       expect(result.json()).toEqual({ code: 'mail_send_failed', markedSent: true, deliveryUnknown: true });
       expect(await quoteStatus(id)).toBe('sent');
       expect((await admin("SELECT status FROM mail_outbox WHERE company_id=$1 AND period_key LIKE $2", [C.co.companyId, 'doc:quote:' + id + ':%']))[0]).toEqual({ status: 'unknown' });
+    } finally {
+      lost.mockRestore();
+    }
+  });
+
+  it('does not deliver a pro forma twice when acceptance is followed by a lost response', async () => {
+    const id = await newQuote();
+    const request = body('quote_proforma', id);
+    const before = mailer.sent.length;
+    const lost = vi.spyOn(mailer, 'send').mockImplementationOnce(async (m) => {
+      await real(m);
+      throw new Error('TEST response lost after delivery');
+    });
+    try {
+      const first = await send('office', request);
+      expect(first.statusCode).toBe(502);
+      expect(first.json()).toMatchObject({ deliveryUnknown: true, markedSent: false });
+      const retry = await send('office', request);
+      expect(retry.statusCode).toBe(409);
+      expect(retry.json()).toMatchObject({ code: 'send_in_progress' });
+      expect(lost).toHaveBeenCalledTimes(1);
+      expect(mailer.sent).toHaveLength(before + 1);
+      expect(await quoteStatus(id)).toBe('draft');
     } finally {
       lost.mockRestore();
     }
