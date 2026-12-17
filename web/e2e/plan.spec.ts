@@ -1,18 +1,18 @@
 // Plan 4b Brief W in the built app (plan.status and the refusals answered by invented fixtures): the
 // owner's trial home with the gold strip; an expired (read-only) company: the order PDF still opens, a new
 // customer is refused with the plain sentence; a blocked company: the lock page, /abonnement, sign-out.
-import { customersCreate } from '@erp/contract';
+import { aiCreditsStatus, customersCreate } from '@erp/contract';
 import { expect, test } from '@playwright/test';
-import { failure } from '../src/api/transport';
+import { failure, fixture } from '../src/api/transport';
 import { demoPlan } from '../src/apps/fixtures';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
-import { withOffers } from '../src/plan/__tests__/offers.fixtures';
+import { INVOICES, OFFERS, creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
 const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
 
 test('trial home: the gold strip above the navbar with the days left and the offers link', async ({ page }) => {
-  await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))] });
+  await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))], first: [fixture(aiCreditsStatus, creditFixture())] });
   await page.goto('/');
   const strip = page.locator('.o-plan-strip');
   await expect(strip).toHaveText(/Essai gratuit : il vous reste 12 jours\./);
@@ -23,9 +23,14 @@ test('trial home: the gold strip above the navbar with the days left and the off
   await strip.getByRole('link', { name: 'Voir les offres' }).click();
   await expect(page).toHaveURL(/\/abonnement$/);
   await expect(page.locator('.o-offer')).toHaveCount(3);
-  // 1455: the grid's names and the TTC price first; no "Prix sur demande"
-  await expect(page.locator('.o-offer__name')).toHaveText(['Atelier', 'Pro', 'Marchés']);
-  await expect(page.locator('.o-offer').first()).toContainText('TTC par trimestre');
+  // The catalogue is HT per month. The payment accordion and invoices keep the exact server TTC.
+  await expect(page.locator('.o-offer__name')).toHaveText(['Basic', 'Pro', 'Marchés']);
+  await expect(page.locator('.o-offer').first()).toContainText('HT/mois');
+  await expect(page.locator('.o-offers__terms')).toContainText('TVA de 20 %');
+  await expect(page.locator('.o-offer__current')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Crédits IA utilisés' })).toHaveAttribute('aria-valuenow', '0');
+  await page.getByRole('button', { name: /Annuel.*2 mois offerts/ }).click();
+  await expect(page.locator('.o-offer__ht').first()).toContainText(/2\s990\sDH.*HT\/an/);
   await expect(page.locator('.o-offers')).not.toContainText('Prix sur demande');
   // hidden for the day (12 > 7), stays hidden after a reload
   await page.goto('/');
@@ -34,6 +39,38 @@ test('trial home: the gold strip above the navbar with the days left and the off
   await page.reload();
   await expect(page.locator('.o-navbar')).toBeVisible();
   await expect(strip).toHaveCount(0);
+});
+
+test('direct subscription visit keeps the current plan badge and the invoice date accessible', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: phone ? 'dark' : 'light' });
+  const plan = withOffers(demoPlan({ state: 'active' }), { tier: 'marches', invoices: INVOICES, offers: { ...OFFERS, setupDue: false } });
+  const seen = await mockApi(page, { plan: [plan], first: [fixture(aiCreditsStatus, creditFixture('marches'))] });
+  await page.goto('/abonnement?lang=' + (phone ? 'ar' : 'fr'));
+  const root = page.locator('main.o-offers');
+  await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
+  await expect(root.locator('.o-offer__current')).toHaveCount(1);
+  await expect(root.locator('[data-card="marches"] .o-offer__current')).toBeVisible();
+  await expect(root.locator('.o-offer').first()).not.toHaveCSS('box-shadow', 'none');
+  const invoice = root.locator('.o-invoices__row');
+  await expect(invoice).toContainText('FAC-2026-0007');
+  await expect(invoice).toContainText('01/12/2026');
+  expect(seen.filter((request) => request.path.includes('/plan/invoices/'))).toHaveLength(0);
+  const contacts = root.locator('.o-offer__button');
+  if (await contacts.count()) {
+    await expect(contacts).toHaveCount(3);
+    const colors = await contacts.evaluateAll((links) => links.map((link) => getComputedStyle(link).backgroundColor));
+    expect(new Set(colors).size).toBe(1);
+    expect(colors[0]).not.toBe('rgba(0, 0, 0, 0)');
+  }
+  for (const action of await root.locator('a,button').all()) {
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeInViewport();
+    const size = await action.boundingBox();
+    expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(phone ? 48 : 44);
+  }
+  expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
 test('expired (read-only): the red strip; the order PDF still opens; a new customer is refused with the plain sentence', async ({ page }) => {

@@ -7,7 +7,7 @@ import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
 import '../i18n/ns/views';
 
-import { agentThreadsList, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
+import { agentThreadsList, aiCreditsStatus, TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, textChatStatus, type OpOutput } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Fragment,
@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
-import { opKey, useApiClient } from '../api/query';
+import { opKey, useApiClient, useOp } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
@@ -35,6 +35,8 @@ import { currentLanguage } from '../i18n';
 import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { contactHref } from '../plan/contact';
+import { usePlan } from '../plan/context';
+import { CreditBalance } from '../plan/CreditMeter';
 import { usePermissions } from '../shell/context';
 import { ArrowRightIcon, BarChartIcon, ClockIcon, CloseIcon, InvoiceIcon, LayersIcon } from '../views/icons';
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
@@ -49,6 +51,7 @@ import { showsUsage, textBlock } from './text-reason';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT } from './usage';
 import './panel.css';
 
+const CreditLimit = lazy(() => import('../plan/CreditLimit'));
 const AgentPanel = lazy(() => import('./AgentPanel'));
 const SP = ' ';
 const COMMA = ', ';
@@ -428,6 +431,8 @@ export default function AssistantPanel({
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [limitOpen, setLimitOpen] = useState(false);
+  const canManage = usePlan()?.isOwner === true;
   const [disabledHint, setDisabledHint] = useState<string | null>(null);
   const [budgetHitAt, setBudgetHitAt] = useState<{ status: typeof textStatus } | null>(null);
 
@@ -462,7 +467,16 @@ export default function AssistantPanel({
   // reads 100 % at once, before the refreshed status arrives: the bar must match the wall people hit. It is never
   // drawn for another reason (AI text not accepted, switch off, role, unavailable): no false "100 %".
   const usage = textStatus?.usage;
-  const showUsage = Boolean(usage && textStatus?.available && textStatus?.on && textStatus?.allowed) && showsUsage(block);
+  const canReadCredits = Boolean(textStatus?.available && textStatus.on && textStatus.allowed) && showsUsage(block);
+  const balance = useOp(aiCreditsStatus, {}, { enabled: canReadCredits, retry: false });
+  const credits = canReadCredits ? balance.data : undefined;
+  // On older servers the existing meter is the only balance available. A legacy budget refusal
+  // also takes precedence over an out-of-date credit response.
+  const showBalance = credits && (!budgetBlocked || credits.throttleState === 'exhausted');
+  const showUsage = !showBalance && Boolean(usage) && canReadCredits;
+  function refreshCredits() {
+    if (canReadCredits) void queryClient.invalidateQueries({ queryKey: opKey(aiCreditsStatus, {}) });
+  }
   const usagePct = budgetBlocked ? 100 : (usage?.usedPercent ?? 0);
   const usageLevel = budgetBlocked ? 'exhausted' : (usage?.level ?? 'ok');
   const resetDay = formatResetDay(usage?.resetsOn ?? nextMonthStart());
@@ -572,6 +586,7 @@ export default function AssistantPanel({
     setDraft('');
     onAddItem({ id: `u-${crypto.randomUUID()}`, kind: 'text', role: 'user', text: message });
     setSending(true);
+    let creditRefused = false;
     try {
       const history = items
         .filter((m): m is Extract<ThreadItem, { kind: 'text' }> => m.kind === 'text' && !m.isError)
@@ -600,6 +615,11 @@ export default function AssistantPanel({
         links: answer.links,
       });
     } catch (err) {
+      if (err instanceof ApiFailure && err.status === 402 && err.code === 'AI_CREDITS_EXHAUSTED') {
+        creditRefused = true;
+        setLimitOpen(true);
+        return;
+      }
       const code = textErrorKey(err);
       if (code === 'ai_budget_exceeded') {
         setBudgetHitAt({ status: textStatus });
@@ -615,7 +635,8 @@ export default function AssistantPanel({
       }
     } finally {
       setSending(false);
-      requestAnimationFrame(() => inputRef.current?.focus());
+      refreshCredits();
+      if (!creditRefused) requestAnimationFrame(() => inputRef.current?.focus());
     }
   }
 
@@ -697,10 +718,22 @@ export default function AssistantPanel({
         </div>
       </header>
 
+      {showBalance && (
+        <div className="mo-asst-credits">
+          <CreditBalance status={credits} canManage={canManage} onNavigate={onClose} />
+        </div>
+      )}
+      {limitOpen && (
+        <Suspense fallback={<p role="status">{t('thinking')}</p>}>
+          <CreditLimit status={credits} canManage={canManage} pending={balance.isFetching} onClose={() => setLimitOpen(false)} />
+        </Suspense>
+      )}
       {showActions ? (
         <Suspense fallback={<p role="status">{t('thinking')}</p>}>
           <AgentPanel
             threads={threads.data}
+            onCreditsExhausted={() => setLimitOpen(true)}
+            onRefreshCredits={refreshCredits}
             onBack={() => {
               setActions(false);
               void queryClient.invalidateQueries({ queryKey: opKey(textChatStatus, TEXT_STATUS_INPUT) });
@@ -823,7 +856,7 @@ export default function AssistantPanel({
         {budgetBlocked ? (
           <div className="mo-asst-budget" role="status" data-reason="budget">
             <p className="mo-asst-budget__text">{t('budgetReached')}</p>
-            {!showUsage && <p className="mo-asst-budget__text">{t('usage.reset', { date: resetDay })}</p>}
+            {!showUsage && !showBalance && <p className="mo-asst-budget__text">{t('usage.reset', { date: resetDay })}</p>}
             <div className="mo-asst-budget__actions">
               <Link className="mo-asst-budget__cta mo-asst-budget__cta--primary" to="/abonnement" onClick={handleLinkClick}>
                 {t('budgetChoosePlan')}

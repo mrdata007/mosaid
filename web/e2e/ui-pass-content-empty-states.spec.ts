@@ -1,5 +1,6 @@
 // UI Pass 2026-12-10 PR 4 (UI-19..UI-24): calc_annex label, Inbox dd/mm/yyyy & column width, Ventes AA contrast, desktop copy, /abonnement accordion & current CTA, clean empty states.
 import {
+  aiCreditsStatus,
   aiDraftsList,
   bankAccountsList,
   discountLimitsList,
@@ -10,7 +11,7 @@ import { expect, test } from './settled';
 import { fixture } from '../src/api/transport';
 import { DEMO_PERMISSIONS, demoPlan } from '../src/apps/fixtures';
 import { inboxServer } from '../src/apps/inbox/fixtures';
-import { withOffers } from '../src/plan/__tests__/offers.fixtures';
+import { creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { defaultOps, mockApi, signedIn } from './mock-api';
 
 const PERMS = [
@@ -31,6 +32,7 @@ function contentOps() {
   const ib = inboxServer({ permissions: ['inbox.view', 'inbox.process'] }).entries;
   const override = new Set<unknown>([
     driveDocumentsList,
+    aiCreditsStatus,
     aiDraftsList,
     bankAccountsList,
     discountLimitsList,
@@ -99,7 +101,15 @@ function contentOps() {
     ]),
     fixture(bankAccountsList, []),
     fixture(discountLimitsList, { roles: [], people: [] }),
-    fixture(planStatus, withOffers(demoPlan({ daysLeft: 20, isOwner: true }), { tier: 'atelier' })),
+    fixture(planStatus, withOffers(demoPlan({ state: 'active', isOwner: true }), {
+      tier: 'atelier',
+      subscription: {
+        phase: 'paid', paidUntil: '2027-03-31', graceUntil: '2027-04-10', daysToPaidUntil: 60,
+        planTier: 'atelier', period: 'yearly', paymentRef: 'MOS-TEST-2612',
+        amountHtCentimes: 299000, setupHtCentimes: 0, amountTtcCentimes: 358800,
+      },
+    })),
+    fixture(aiCreditsStatus, creditFixture('basic')),
     ...ib,
     ...defaultOps({ permissions: PERMS }).filter((e) => !override.has(e.op)),
   ];
@@ -142,18 +152,25 @@ test.describe('UI pass PR 4: Content, Contrast, Plan & Empty States (UI-19..UI-2
     await expect(page.locator('.o-content, main').first()).toBeVisible();
     expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/\bTouchez\b/i);
 
-    // UI-23: /abonnement bank-transfer accordion has spacing above plan cards and current plan uses secondary CTA
+    // UI-23: /abonnement bank-transfer accordion has spacing below the comparison and the current plan badge leaves all contact buttons the same colour
     await page.goto('/abonnement?lang=fr');
     const transfer = page.locator('.o-offers > .o-plan-transfer');
-    const cards = page.locator('.o-offers__cards');
+    const terms = page.locator('.o-offers__terms');
     await expect(transfer).toBeVisible();
-    const [tBox, cBox] = await Promise.all([transfer.boundingBox(), cards.boundingBox()]);
-    expect(cBox!.y - (tBox!.y + tBox!.height)).toBeGreaterThanOrEqual(12);
-    await expect(page.locator('.o-offer[data-current]')).toHaveAttribute('data-card', 'atelier');
+    const [tBox, termsBox] = await Promise.all([transfer.boundingBox(), terms.boundingBox()]);
+    expect(tBox!.y - (termsBox!.y + termsBox!.height)).toBeGreaterThanOrEqual(12);
+    await expect(page.locator('.o-offer[data-current]')).toHaveAttribute('data-card', 'basic');
     await expect(page.locator('.o-offer[data-current] .o-offer__current')).toBeVisible();
     if ((await page.locator('.o-offer__button').count()) > 0) {
-      await expect(page.locator('.o-offer[data-current] .o-offer__button')).toHaveClass(/o-btn--secondary/);
-      await expect(page.locator('.o-offer:not([data-current]) .o-offer__button').first()).toHaveClass(/o-btn--primary/);
+      const contacts = page.locator('.o-offer__button');
+      await expect(contacts).toHaveCount(3);
+      await expect(contacts).toHaveClass([/o-btn--primary/, /o-btn--primary/, /o-btn--primary/]);
+      const backgrounds = await contacts.evaluateAll((links) => links.map((link) => {
+        const style = getComputedStyle(link);
+        return [style.backgroundColor, style.backgroundImage, style.color].join('|');
+      }));
+      expect(new Set(backgrounds).size).toBe(1);
+      expect(backgrounds[0]).not.toContain('rgba(0, 0, 0, 0)|none|');
     }
 
     // UI-24: Empty custom screen (Comptes bancaires) renders its domain message without generic "Aucun enregistrement trouvé"

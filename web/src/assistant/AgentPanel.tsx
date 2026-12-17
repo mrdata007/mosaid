@@ -21,6 +21,8 @@ type Props = {
   threads: OpOutput<typeof agentThreadsList>;
   onBack: () => void;
   onLink: () => void;
+  onCreditsExhausted?: () => void;
+  onRefreshCredits?: () => void;
 };
 
 function statusKey(state: string, code?: string) {
@@ -45,7 +47,7 @@ function statusKey(state: string, code?: string) {
   }
 }
 
-export default function AgentPanel({ threads, onBack, onLink }: Props) {
+export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted, onRefreshCredits }: Props) {
   const { t } = useTranslation('assistant');
   const { apps } = useShellConfig();
   const granted = usePermissions();
@@ -123,7 +125,10 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
       });
     } catch (error) {
       if (controller.signal.aborted) return;
-      if (error instanceof ApiFailure && error.code === 'network' && typeof task !== 'string') {
+      if (error instanceof ApiFailure && error.status === 402 && error.code === 'AI_CREDITS_EXHAUSTED' && onCreditsExhausted) {
+        setStatus(t('budgetReached'));
+        onCreditsExhausted();
+      } else if (error instanceof ApiFailure && error.code === 'network' && typeof task !== 'string') {
         setRetry(true);
         setStatus(t('agent.interrupted'));
       } else {
@@ -132,6 +137,7 @@ export default function AgentPanel({ threads, onBack, onLink }: Props) {
     } finally {
       active.current = null;
       setBusy(false);
+      if (!controller.signal.aborted) onRefreshCredits?.();
       void cache.invalidateQueries({ queryKey: [agentThreadsList.name] });
     }
   }

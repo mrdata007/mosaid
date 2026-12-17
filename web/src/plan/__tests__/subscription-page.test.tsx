@@ -1,6 +1,6 @@
-// 1455: the subscription page. The plan names and prices of the grid (TTC first), in French and in Arabic with Western digits;
+// 1455: the subscription page. The plan names and prices of the catalogue (HT per month), in French and in Arabic with Western digits;
 // the owner's RISMA invoices with a PDF download (owner only, the server refuses everyone else); empty and error states.
-import { mePermissions, planStatus, type SubscriptionNextOptionValue } from '@erp/contract';
+import { aiCreditsStatus, mePermissions, planStatus, type SubscriptionNextOptionValue } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -17,7 +17,8 @@ import { i18n, setLanguage } from '../../i18n';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../shell/context';
 import { FormView } from '../../views/form/FormView';
-import { INVOICE_ID, INVOICES, withOffers } from './offers.fixtures';
+import { transferOptionLabel } from '../context';
+import { INVOICE_ID, INVOICES, creditFixture, withOffers } from './offers.fixtures';
 
 const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
@@ -30,7 +31,8 @@ const PDF = { fileName: 'FAC-2026-0007.pdf', pdfBase64: btoa('%PDF-1.4 test'), b
 
 function renderAt(plan: DemoPlan, pdf: (() => { status: number; body: unknown }) | null = () => ({ status: 200, body: PDF })) {
   const transport = fixtureTransport(
-    [fixture(mePermissions, ['sales.view']), fixture(planStatus, plan), ...companyServer(), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries],
+    [fixture(mePermissions, ['sales.view']), fixture(planStatus, plan),
+      fixture(aiCreditsStatus, creditFixture(plan.state === 'active' ? 'pro' : 'trial')), ...companyServer(), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries],
     {
       'GET /v1/web/session': () => ({ status: 200, body: { state: 'signed_in', displayName: 'Samir' } }),
       ...(pdf ? { [`POST /v1/plan/invoices/${INVOICE_ID}/pdf`]: pdf } : {}),
@@ -54,60 +56,71 @@ afterEach(async () => {
 });
 
 describe('plan names and prices', () => {
-  it('in Arabic: the Arabic plan names, the TTC price first, Western digits only', async () => {
+  it('in Arabic: the Arabic plan names, monthly price before tax, Western digits only', async () => {
     await setLanguage('ar');
     renderAt(withOffers(demoPlan({ daysLeft: 20 })));
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
-    expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['أتولييه', 'برو', 'الصفقات']);
-    expect(plain(cards[1]!)).toContain('2 876,40 DH');
-    expect(plain(cards[1]!)).toContain('بعد احتساب الضريبة');
+    expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['بيسيك', 'برو', 'الصفقات']);
+    expect(plain(cards[1]!)).toContain('799 DH');
+    expect(plain(cards[1]!)).toContain('دون الضريبة شهرياً');
     expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
   });
 
-  it('the plan the company is on is marked', async () => {
+  it('only the current plan has the badge and all three contact buttons are primary', async () => {
     vi.stubEnv('VITE_CONTACT_WHATSAPP', '212600000000');
-    renderAt(withOffers(demoPlan({ daysLeft: 20 }), { tier: 'pro' }));
+    renderAt(withOffers(demoPlan({ state: 'active' }), { tier: 'atelier' }));
+    await screen.findByText('Votre formule actuelle');
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const cards = [...document.querySelectorAll('.o-offer')];
     expect(cards.map((c) => c.textContent!.includes('Votre formule actuelle'))).toEqual([false, true, false]);
     expect(cards.map((c) => c.hasAttribute('data-current'))).toEqual([false, true, false]);
-    expect(cards[1]!.querySelector('.o-offer__button')).toHaveClass('o-btn--secondary');
-    expect(cards[0]!.querySelector('.o-offer__button')).toHaveClass('o-btn--primary');
+    for (const card of cards) {
+      const contact = card.querySelector('.o-offer__button');
+      expect(contact).toHaveClass('o-btn', 'o-btn--primary');
+      expect(contact).not.toHaveClass('o-btn--secondary');
+    }
     vi.unstubAllEnvs();
   });
 });
 
-describe('1518: the terms of the site (quarterly or yearly, transfer only, setup fee on the first quarterly invoice)', () => {
-  it('a trial company: each card states its setup fee (HT and TTC), waived with the yearly plan; the terms are under the cards', async () => {
-    renderAt(withOffers(demoPlan({ daysLeft: 20 })));
+describe('the published catalogue supersedes the quarterly grid and setup fees', () => {
+  it('a trial shows all three billing terms, HT totals and the trial conditions without setup fees', async () => {
+    const { user } = renderAt(withOffers(demoPlan({ daysLeft: 7 }), { tier: 'marches' }));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const cards = [...document.querySelectorAll('.o-offer')];
-    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual([
-      'Mise en service : 990,00 DH HT (1 188,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
-      'Mise en service : 1 990,00 DH HT (2 388,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
-      'Mise en service : 3 990,00 DH HT (4 788,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
-    ]);
+    const prices = () => cards.map((c) => plain(c.querySelector('.o-offer__price')));
+    expect(prices()).toEqual(['299 DH HT/mois', '799 DH HT/mois', '1 600 DH HT/mois']);
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__ht')))).toEqual(['Ou 2 990 DH HT/an', 'Ou 7 990 DH HT/an', 'Ou 16 000 DH HT/an']);
+    expect(plain(document.querySelector('.o-offers__context'))).toContain('Nouveaux comptes · 7 jours d’essai gratuit avec 200 Crédits IA, sans carte bancaire.');
+    expect(plain(document.querySelector('.o-offers__context'))).toContain('Virement bancaire pour 6 ou 12 mois payés d’avance');
+    expect(screen.queryByText('Votre formule actuelle')).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Fonction verrouillée/ })).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: '6 mois' }));
+    expect(prices()).toEqual(['299 DH HT/mois', '799 DH HT/mois', '1 600 DH HT/mois']);
+    expect(screen.getAllByText('6 mois payés d’avance par virement')).toHaveLength(3);
+    await user.click(screen.getByRole('button', { name: /Annuel.*2 mois offerts/ }));
+    expect(prices()).toEqual(['249 DH HT/mois', '666 DH HT/mois', '1 333 DH HT/mois']);
+    expect(cards.map((c) => plain(c.querySelector('.o-offer__ht')))).toEqual(['2 990 DH HT/an', '7 990 DH HT/an', '16 000 DH HT/an']);
     const terms = plain(document.querySelector('.o-offers__terms'));
-    expect(terms).toContain('par trimestre ou par an');
-    expect(terms).toContain('Pas de paiement au mois.');
-    expect(terms).toContain('virement bancaire uniquement : pas de chèque, pas de carte');
-    expect(terms).toContain('import de vos données');
-    expect(document.body.textContent).not.toMatch(/1 500|mise en route gratuite|par chèque/i);
+    expect(terms).toContain('TVA de 20 % en sus');
+    expect(terms).toContain('Sans frais de mise en service');
+    expect(terms).toContain('22 Crédits IA');
+    expect(plain(document.body)).not.toMatch(/1 500|mise en route gratuite|par chèque|trimestr|Mise en service :|1 188,00|2 388,00|4 788,00/i);
   });
 
-  it('a company that already paid: no fee to pay, the setup terms line is gone, transfer only stays', async () => {
+  it('a company that already paid sees no setup charge and the same prepaid transfer conditions', async () => {
     const plan = withOffers(demoPlan({ state: 'active' }));
     renderAt({ ...plan, offers: { ...plan.offers!, setupDue: false } });
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const cards = [...document.querySelectorAll('.o-offer')];
-    expect(cards.map((c) => plain(c.querySelector('.o-offer__setup')))).toEqual(Array(3).fill('Mise en service déjà réglée ou offerte : rien de plus à payer.'));
-    const terms = plain(document.querySelector('.o-offers__terms'));
-    expect(terms).toContain('virement bancaire uniquement');
-    expect(terms).not.toContain('import de vos données');
+    expect(cards).toHaveLength(3);
+    for (const card of cards) expect(plain(card)).not.toMatch(/mise en service|trimestre|import de vos données/i);
+    expect(plain(document.querySelector('.o-offers__terms'))).toContain('Sans frais de mise en service');
+    expect(plain(document.querySelector('.o-offers__context'))).toContain('Virement bancaire pour 6 ou 12 mois payés d’avance');
   });
 
-  it('the transfer box of a first quarter: the total with the fee, and the fee on its own line', async () => {
+  it('the historical first quarter retains the total and fee, with no payment instructions', async () => {
     renderAt(
       withOffers(demoPlan({ daysLeft: 20 }), {
         subscription: {
@@ -126,24 +139,46 @@ describe('1518: the terms of the site (quarterly or yearly, transfer only, setup
     );
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('Montant à virer : 2 264,40 DH TTC (1 887,00 DH HT)');
+    expect(box).toContain('Ancienne formule · 3 mois');
+    expect(box).toContain('Trimestriel (3 mois) : 2 264,40 DH TTC (1 887,00 DH HT)');
+    expect(box).toContain('Ancienne référence : MOS-ab12-2612');
+    expect(box).toContain('Ce montant n’est plus payable.');
+    expect(box).not.toMatch(/Montant à virer|Envoyer la preuve|RIB de Mosaid/);
     expect(box).toContain('Dont mise en service (une seule fois) : 990,00 DH HT');
   });
 
-  it('in Arabic: the setup fee and the terms, Western digits only', async () => {
+  it('in Arabic: no setup fee and the prepaid terms, Western digits only', async () => {
     await setLanguage('ar');
     renderAt(withOffers(demoPlan({ daysLeft: 20 })));
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
-    expect(plain(document.querySelector('.o-offer__setup'))).toContain('مصاريف الانطلاق: 990,00 DH');
+    expect(plain(document.querySelector('.o-offers__context'))).toContain('بتحويل بنكي مقدماً لمدة 6 أو 12 شهراً');
+    expect(plain(document.body)).not.toContain('مصاريف الانطلاق');
     const terms = plain(document.querySelector('.o-offers__terms'));
-    expect(terms).toContain('التحويل البنكي فقط');
-    expect(terms).toContain('لا يوجد دفع شهري');
+    expect(terms).toContain('دون رسوم التفعيل');
+    expect(terms).toContain('بنسبة 20 %');
     expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
   });
 });
 
+describe('prepaid transfer labels', () => {
+  it.each([
+    ['fr', 'Semestriel (6 mois)', 'Annuel (12 mois)'],
+    ['ar', 'نصف سنوي (6 أشهر)', 'سنوي (12 شهرًا)'],
+  ] as const)('only 6 and 12 months are shown as payable in %s', async (language, six, twelve) => {
+    await setLanguage(language);
+    for (const [period, label] of [['semiannual', six], ['yearly', twelve]] as const) {
+      const key = transferOptionLabel(period);
+      expect(key).not.toBeNull();
+      expect(i18n.t(`plan:${key!}`, { ttc: 'TTC', ht: 'HT' })).toContain(label);
+    }
+    expect(transferOptionLabel('monthly')).toBeNull();
+    expect(transferOptionLabel('quarterly')).toBeNull();
+    expect(transferOptionLabel('unknown')).toBeNull();
+  });
+});
+
 // review C of #646: a company still on an old monthly choice is never asked for a monthly amount (staff could not record it)
-describe('a legacy monthly company: monthly payment has ended, the next payment is quarterly or yearly', () => {
+describe('a legacy monthly company: quarterly amounts are historical, only supported transfers are offered', () => {
   const QUARTER = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
   const QUARTER_FIRST = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 };
   const YEAR = { period: 'yearly' as const, amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 };
@@ -165,15 +200,16 @@ describe('a legacy monthly company: monthly payment has ended, the next payment 
       },
     });
 
-  it('already paid: no monthly amount; quarterly 1 076,40 or yearly 3 588,00 TTC, no setup fee, the reference', async () => {
+  it('already paid: no monthly amount, quarterly history and a yearly offer with the reference', async () => {
     renderAt(monthly('active', [QUARTER, YEAR]));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel ou annuel, au choix :');
-    expect(box).toContain('Trimestriel (3 mois) : 1 076,40 DH TTC (897,00 DH HT)');
+    expect(box).toContain('Le paiement mensuel a pris fin. Choisissez une durée pour votre prochain virement.');
+    expect(box).toContain('Ancien tarif · non payable. Trimestriel (3 mois) : 1 076,40 DH TTC (897,00 DH HT)');
+    expect(plain(document.querySelector('.o-plan-transfer__options'))).toBe('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
     expect(box).toContain('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
     expect(box).toContain('Référence à écrire sur le virement : MOS-ab12-2702');
-    expect(box).toContain('Indiquez la formule choisie (trimestrielle ou annuelle) avec votre preuve de paiement.');
+    expect(box).toContain('Indiquez la durée choisie avec votre preuve de paiement.');
     expect(box).not.toMatch(/358,80|299,00|Montant à virer|mise en service/);
   });
 
@@ -192,7 +228,8 @@ describe('a legacy monthly company: monthly payment has ended, the next payment 
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const box = plain(document.querySelector('.o-plan-transfer'));
     expect(box).toContain('انتهى الدفع الشهري');
-    expect(box).toContain('1 076,40 DH');
+    expect(box).toContain('التعرفة السابقة · غير متاحة للدفع. فصلي (3 أشهر): 1 076,40 DH');
+    expect(plain(document.querySelector('.o-plan-transfer__options'))).not.toContain('1 076,40 DH');
     expect(box).toContain('3 588,00 DH');
     expect(box).not.toMatch(/[٠-٩۰-۹]/);
   });
@@ -208,6 +245,7 @@ describe('the RISMA invoices', () => {
     const { user, calls } = renderAt(withOffers(demoPlan({ daysLeft: 20 }), { invoices: INVOICES }));
     const section = await screen.findByRole('region', { name: 'Vos factures Mosaid' });
     expect(within(section).getByText(/FAC-2026-0007/)).toBeInTheDocument();
+    expect(plain(section)).toContain('Émise le 01/12/2026');
     expect(plain(section)).toContain('Du 01/12/2026 au 28/02/2027');
     expect(plain(section)).toContain('2 876,40 DH TTC');
     await user.click(within(section).getByRole('button', { name: 'Télécharger la facture FAC-2026-0007 en PDF' }));
@@ -222,9 +260,11 @@ describe('the RISMA invoices', () => {
   });
 
   it('a non-owner never sees the section', async () => {
-    renderAt(withOffers(demoPlan({ daysLeft: 20, isOwner: false })));
+    const { calls } = renderAt(withOffers(demoPlan({ daysLeft: 20, isOwner: false })));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     expect(screen.queryByRole('region', { name: 'Vos factures Mosaid' })).toBeNull();
+    expect(calls(aiCreditsStatus.name)).toHaveLength(0);
+    expect(document.querySelector('.o-plan-transfer, #recharges, .mo-credits')).toBeNull();
   });
 
   it('a refused or failed download says so in plain words, never a code', async () => {
