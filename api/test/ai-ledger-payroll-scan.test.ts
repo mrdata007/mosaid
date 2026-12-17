@@ -30,9 +30,9 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
   'app.ledger_close_checklist': ['income tax (67 accounts), production runs, stock movements',
     '04c1f16f5269e0c413536552902f55e8e1a9858c8aacb34d0be561d482d8d8fa'],
   'app.ledger_checks_by_partner': ['customer / supplier partner lines only (re-reviewed 1485: endorsed joins the payment status lists, no new ledger read); re-reviewed 1570: the customer document side subtracts deposit HT from invoice lines via app._advance_line_ht, which reads invoices / invoice_lines only, no new ledger read',
-    'b3fad01c2b4e5c273ccc25fe7beee5aad49b5ca0ad0baf52ca155a43ffa7962c'],
+    'f865abbf205d6bd32a2074be272ed4ddb0e5be6e19b565c58467fe5e458342ac'],
   'app._ledger_checks_sales': ['customer partner accounts, 7 accounts and VAT lines of invoices (re-reviewed 1485: endorsed joins the payment status list, no new ledger read); re-reviewed 1570: the document side of receivables and sales_ht subtracts deposit HT from invoice lines via app._advance_line_ht, which reads invoices / invoice_lines only, no new ledger read',
-    '0813a8df3e11a8caa04ebb1c0acf271569f5ff9a37302f6a1e7a0fd26635f86c'],
+    'a6f18277fdbbb89dfcd6bef7ce2b9c148dd1df4d65c6692b00bdb74f54572349'],
   'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts (re-reviewed 1485: endorsed joins the payment status list, no new ledger read)',
     '8a53365dedd89cd19c79f5714ff1f4e2cf0113e6fa697c9e2ab836157b41dccc'],
   // W4-4 (1031), W4-1 (1035), W4-5 (1166) & W4-7b (1189): a payroll or occasional payment's hidden entry credits
