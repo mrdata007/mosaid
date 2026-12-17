@@ -396,24 +396,15 @@ function ActivityTypesSection() {
   );
 }
 
-/** AI assistants (connectors): the switches arrive with the MCP web step; drawn disabled, said plainly. */
+/** AI assistants (connectors): external connectors are not opened yet; display calm read-only status cards (BUG-022). */
 function ConnectorsSection() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="connectors" title={t('general.connectors')}>
       {(['claude', 'chatgpt'] as const).map((x) => (
-        <div key={x} className="o-settings__box">
-          <div className="o-settings__left">
-            <input type="checkbox" className="o-check o-settings__check" id={`connector-${x}`} disabled checked={false} readOnly />
-          </div>
-          <div className="o-settings__right">
-            <label className="o-settings__title" htmlFor={`connector-${x}`}>
-              {t(`general.connector.${x}`)}
-            </label>
-            <div className="o-settings__desc">{t('general.connectorHelp')}</div>
-            <div className="o-settings__desc o-settings__note">{t('general.connectorLater')}</div>
-          </div>
-        </div>
+        <Box key={x} title={t(`general.connector.${x}`)} desc={t('general.connectorHelp')}>
+          <p className="o-settings__desc o-settings__note">{t('general.connectorLater')}</p>
+        </Box>
       ))}
     </Section>
   );
