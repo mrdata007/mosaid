@@ -189,6 +189,7 @@ export function Many2One({
       <input
         ref={input}
         id={id}
+        name={id}
         className="o-field__input"
         role="combobox"
         aria-label={label}

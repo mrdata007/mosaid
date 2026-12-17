@@ -133,6 +133,7 @@
     "productSetup": "Aucun produit trouvé. Créez-le ici ou ajoutez le produit et son unité dans Ventes › Produits.",
     "productAsk": "Aucun produit trouvé. Pour continuer, demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité, puis relancez la recherche ici.",
     "savedTotal": "Total TTC",
+    "newTitle": "Nouveau devis",
     "draftTitle": "Devis",
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
     "customer": "Client",
@@ -144,7 +145,7 @@
     "deliveryAddress": "Adresse de livraison",
     "paymentTerms": "Conditions de paiement",
     "pricesIncludeVat": "Prix TTC",
-    "tabLines": "Lignes de la commande",
+    "tabLines": "Lignes du devis",
     "tabOptional": "Produits optionnels",
     "tabOther": "Autres informations",
     "line": {

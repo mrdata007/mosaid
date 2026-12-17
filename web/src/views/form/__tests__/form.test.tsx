@@ -92,7 +92,7 @@ describe('form: read and states', () => {
     try {
       renderForm(path(), [demoQuote('cancelled')]);
       await screen.findByText('Annulé', { selector: '.o-statusbar__step' });
-      expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Lignes de la commande', 'Autres informations']);
+      expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Lignes du devis', 'Autres informations']);
       expect(screen.getByText(DEMO_CUSTOMERS[0]!.name)).toHaveClass('o-field__text--link');
     } finally {
       vi.unstubAllEnvs();
@@ -216,7 +216,7 @@ describe('form: editing', () => {
 
   it('a refused save puts the cursor on the first invalid field (FW4, MOS-UI-003)', async () => {
     const { user } = renderForm('/a/ventes/devis/new', []);
-    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' });
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     const client = await screen.findByRole('combobox', { name: 'Client' });
     expect(client).toHaveAttribute('aria-invalid', 'true');
@@ -236,7 +236,7 @@ describe('form: editing', () => {
 
   it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
     const client = screen.getByRole('combobox', { name: 'Client' });
@@ -600,5 +600,18 @@ describe('form: synchronous re-entry guard (BUG-011)', () => {
     await user.type(qtyAfterSave, '5');
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }));
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(2));
+  });
+});
+
+describe('form: line inputs have non-empty id and name attributes (BUG-038)', () => {
+  it('sets id and name on every editable line input and select element', async () => {
+    renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const fields = document.querySelectorAll('.o-lines__row input, .o-lines__row select');
+    expect(fields.length).toBeGreaterThan(0);
+    for (const el of fields) {
+      expect(el.getAttribute('id')?.trim()).toBeTruthy();
+      expect(el.getAttribute('name')?.trim()).toBeTruthy();
+    }
   });
 });

@@ -39,7 +39,7 @@ for (const width of [375, 894, 1280]) {
     await mockApi(page);
     await page.setViewportSize({ width, height: 700 });
     await page.goto('/a/ventes/devis/new');
-    await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeVisible();
     // the second line too (a longer table): each line's list is on top
     await page.getByRole('button', { name: 'Ajouter un produit' }).click();
     await typeAndPick(page, '#product-1', 'lampe', 'Lampe en cuivre');
@@ -67,7 +67,7 @@ test('new quote: a tap or click on the empty product field lists products at onc
 test('new quote: opens with one empty product line, ready to type in', async ({ page }) => {
   await mockApi(page);
   await page.goto('/a/ventes/devis/new');
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Produit 1' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('');
 });

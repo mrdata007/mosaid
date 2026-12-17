@@ -16,7 +16,7 @@ async function ready(page: Page, path: string, title: string) {
 test('new quote from the list: Client, a line, save -> the draft opens with server totals', async ({ page }) => {
   await page.goto('/a/ventes/devis');
   await page.getByRole('link', { name: 'Nouveau' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Client' }).fill('Safi');
   await page.getByRole('option', { name: 'Céramique Safi' }).click();
   await page.getByRole('button', { name: 'Ajouter un produit' }).click();
@@ -40,7 +40,7 @@ test('leaving with unsaved changes asks first', async ({ page }) => {
 });
 
 const STATES = [
-  ['new', '/a/ventes/devis/new', 'Nouveau'],
+  ['new', '/a/ventes/devis/new', 'Nouveau devis'],
   ['draft', `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Devis'],
   ['sent', `/a/ventes/devis/${FORM_QUOTES.sent}`, 'DV-2026-1042'],
   ['accepted', `/a/ventes/devis/${FORM_QUOTES.accepted}`, 'DV-2026-1042'],
