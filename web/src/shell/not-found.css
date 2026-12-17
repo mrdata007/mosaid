@@ -12,7 +12,7 @@
   color: var(--design-ink);
   border: var(--o-hairline) solid var(--design-rule);
   border-radius: var(--design-radius);
-  box-shadow: var(--mo-e-1);
+  box-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent);
   text-align: center;
   overflow-wrap: anywhere;
 }
