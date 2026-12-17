@@ -39,7 +39,7 @@ const CHROME = {
     cta: 'Créer mon compte', announce: 'Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire)', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: 'Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).',
-    articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
+    articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, revised: (date) => `mis à jour le ${date}`, sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
     legalLink: 'Mentions légales',
     menus: [
@@ -90,7 +90,7 @@ const CHROME = {
     cta: 'أنشئ حسابي', announce: 'تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية)', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: 'تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية).',
-    articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
+    articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, revised: (date) => `وحُيّن يوم ${date}`, sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
     legalLink: 'إشعارات قانونية',
     menus: [
@@ -289,7 +289,7 @@ function structuredData(page, c, crumbs) {
   if (page.article) {
     graph.push({
       '@type': 'Article', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
-      datePublished: page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
+      datePublished: page.published ?? page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
       author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` }, image: `${SITE}/img/og/mosaid-${page.lang}.png`,
     });
   }
@@ -320,6 +320,13 @@ function section(s) {
     </section>`;
 }
 
+// "Publié le …" of an article; a page with its own first publication date (page.published) also says when it was updated.
+function dateLine(page, c) {
+  const day = (d) => new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(d));
+  if (!page.published || page.published === page.updated) return `<time datetime="${page.updated}">${c.published(day(page.updated))}</time>`;
+  return `<time datetime="${page.published}">${c.published(day(page.published))}</time>, <time datetime="${page.updated}">${c.revised(day(page.updated))}</time>`;
+}
+
 export function renderPage(page, pages, stamp, dialogs = {}) {
   // The request dialog of the home page in the same language; without it (English) the buttons open demo.html.
   const dialog = dialogs[page.lang] ?? '';
@@ -344,7 +351,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       ${breadcrumb}
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
-      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.updated)))}</time></p>` : ''}
+      ${page.article ? `<p class="doc__date">${dateLine(page, c)}</p>` : ''}
       <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>`;
@@ -358,7 +365,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${trialText(c.endText, page.lang)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
+    <aside class="doc__end"><h2>${esc(page.end?.[0] ?? c.endTitle)}</h2><p>${trialText(page.end?.[1] ?? c.endText, page.lang)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
   </div>
 </main>`;
   const html = `<!doctype html>
